@@ -1,21 +1,25 @@
 using PdfPixel.Geometry;
+using PdfPixel.PdfPanel.Rendering;
 using PdfPixel.PdfPanel.Thumbnails;
+using System;
 using System.ComponentModel;
 
 namespace PdfPixel.PdfPanel.Mvvm;
 
 /// <summary>
-/// Bindable thumbnail of a page as a PNG file, produced and kept while it is visible.
+/// Bindable thumbnail of a page, requested while it is visible and drawn on a target of the view model's factory.
 /// </summary>
 public sealed class PdfThumbnailViewModel : INotifyPropertyChanged
 {
     private readonly PdfPanelThumbnails _thumbnails;
-    private bool _isVisible;
+    private readonly IPdfPanelRasterTargetFactory _targetFactory;
+    private PdfPanelThumbnailRequest? _request;
     private int _reportedRotation;
 
-    internal PdfThumbnailViewModel(PdfPanelThumbnails thumbnails, PdfPanelPage page)
+    internal PdfThumbnailViewModel(PdfPanelThumbnails thumbnails, IPdfPanelRasterTargetFactory targetFactory, PdfPanelPage page)
     {
         _thumbnails = thumbnails;
+        _targetFactory = targetFactory;
         Page = page;
         _reportedRotation = page.Rotation;
     }
@@ -44,58 +48,50 @@ public sealed class PdfThumbnailViewModel : INotifyPropertyChanged
     public PdfSize? Size => _thumbnails.GetSize(PageNumber);
 
     /// <summary>
-    /// Thumbnail as a PNG file, or <see langword="null"/> when it is not visible or not ready.
+    /// Host's target the thumbnail was drawn on, at its top-left corner, or <see langword="null"/> when it is not
+    /// visible or not ready.
     /// </summary>
-    public byte[]? Png => _isVisible ? _thumbnails.GetPng(PageNumber) : null;
+    public IPdfPanelRasterTarget? Target => _request?.Target;
 
     /// <summary>
-    /// Whether the thumbnail is shown by the view: setting it produces the thumbnail and keeps it, clearing it lets it be evicted.
+    /// Whether the thumbnail is shown by the view: the thumbnail is requested while it is, and its target returned
+    /// when it no longer is.
     /// </summary>
     public bool IsVisible
     {
-        get => _isVisible;
+        get => _request != null;
 
         set
         {
-            if (_isVisible == value)
+            if (IsVisible == value)
             {
                 return;
             }
 
-            _isVisible = value;
-
             if (value)
             {
-                _thumbnails.Request(PageNumber, PdfPanelThumbnailFormats.Png, pin: true);
+                _request = _thumbnails.Request(PageNumber, _targetFactory);
+                _request.Ready += OnRequestReady;
             }
-            else
+            else if (_request != null)
             {
-                _thumbnails.Release(PageNumber);
+                _request.Ready -= OnRequestReady;
+                _request.Dispose();
+                _request = null;
             }
 
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsVisible)));
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Png)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Target)));
         }
     }
 
     /// <summary>
-    /// Reports <see cref="Png"/> of the thumbnail that became ready while it is visible.
+    /// Reports <see cref="Size"/> and <see cref="Target"/> of the thumbnail drawn.
     /// </summary>
-    internal void OnThumbnailReady()
-    {
-        if (_isVisible)
-        {
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Png)));
-        }
-    }
-
-    /// <summary>
-    /// Reports the dropped thumbnail.
-    /// </summary>
-    internal void OnCleared()
+    private void OnRequestReady(object? sender, EventArgs args)
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Size)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Png)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Target)));
     }
 
     /// <summary>

@@ -1,5 +1,6 @@
 ﻿using System;
 using PdfPixel.Functions;
+using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 
@@ -41,7 +42,8 @@ internal partial class PdfColorSpaceResolver
         PdfObject? lookupObject = colorSpaceArray.GetObject(3);
         if (lookupObject != null)
         {
-            ReadOnlyMemory<byte> lookupData = lookupObject.Stream.DecodeAsMemory();
+            using PdfMemoryBlock lookupBlock = lookupObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
+            ReadOnlyMemory<byte> lookupData = lookupBlock.Memory;
             if (!lookupData.IsEmpty)
             {
                 lookupTableBytes = lookupData.ToArray();
@@ -175,8 +177,8 @@ internal partial class PdfColorSpaceResolver
         byte[]? iccProfileBytes = null;
         if (pdfObject.HasStream)
         {
-            ReadOnlyMemory<byte> iccData = pdfObject.Stream.DecodeAsMemory();
-            iccProfileBytes = iccData.ToArray();
+            using PdfMemoryBlock iccData = pdfObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
+            iccProfileBytes = iccData.Memory.ToArray();
         }
 
         return new PdfIccColorSpaceConverter(componentCount, alternateConverter, iccProfileBytes);

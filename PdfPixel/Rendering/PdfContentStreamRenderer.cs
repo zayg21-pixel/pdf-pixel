@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
+using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Streams;
@@ -43,36 +44,40 @@ internal class PdfContentStreamRenderer
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        List<ReadOnlyMemory<byte>> contentStreams = GetPageContentStreams(pageContentStreams);
+        using PdfMemoryBlock content = DecodePageContentStreams(pageContentStreams, observer);
 
-        if (contentStreams.Count == 0)
+        if (content.Memory.IsEmpty)
         {
             return;
         }
 
         // Create unified context that treats all streams as one continuous stream
-        PdfParseContext parseContext = new(contentStreams, _host.Document);
+        PdfParseContext parseContext = new(content.Memory, _host.Document);
 
         PdfGraphicsState state = new(_host, clipBounds, new HashSet<uint>(), observer, renderingParameters);
 
         RenderContext(processor, ref parseContext, state);
     }
 
-    private static List<ReadOnlyMemory<byte>> GetPageContentStreams(IReadOnlyList<PdfObjectStream> pageContentStreams)
+    /// <summary>
+    /// Decodes <paramref name="pageContentStreams"/> into one block of the document's memory pool, a zero byte between
+    /// two streams.
+    /// </summary>
+    private PdfMemoryBlock DecodePageContentStreams(IReadOnlyList<PdfObjectStream> pageContentStreams, IPdfExecutionObserver observer)
     {
-        List<ReadOnlyMemory<byte>> contentStreams = [];
+        using PdfMemoryBlockWriter writer = new(_host.Document.MemoryPool, initialLength: 0, (int)PdfMemoryCategory.ContentStreams);
 
         foreach (PdfObjectStream contentStream in pageContentStreams)
         {
-            ReadOnlyMemory<byte> contentData = contentStream.DecodeAsMemory();
-
-            if (!contentData.IsEmpty)
+            if (writer.Length > 0)
             {
-                contentStreams.Add(contentData);
+                writer.WriteByte(0);
             }
+
+            contentStream.DecodeInto(writer, observer);
         }
 
-        return contentStreams;
+        return writer.Detach();
     }
 
     /// <summary>

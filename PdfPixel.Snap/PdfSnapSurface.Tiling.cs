@@ -1,6 +1,7 @@
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
+using PdfPixel.Memory;
 using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Pattern;
 using PdfPixel.Snap.Rasterization;
@@ -125,8 +126,8 @@ public sealed partial class PdfSnapSurface
         // painted area's bounds in pattern space; a window layer is meant never to be bigger than the surface.
         PdfIntegerRectangle windowBounds = new(0, 0, width, height);
         SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(windowGroup, parent: null);
-        using SnapMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(windowBounds, resolvedGroup));
-        using SnapLayer layer = new(SnapLayer.CreateResult(windowBounds, resolvedGroup, block.Array), windowBounds, resolvedGroup, parent: null, Scratch, GetConverters(), keepsShape: true);
+        using PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(windowBounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
+        using SnapLayer layer = new(SnapLayer.CreateResult(windowBounds, resolvedGroup, block.Memory), windowBounds, resolvedGroup, parent: null, Scratch, GetConverters(), keepsShape: true);
         BeginLocalDrawing(layer, windowMatrix, visibleRegion: null);
 
         try

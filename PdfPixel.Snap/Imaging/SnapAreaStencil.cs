@@ -1,4 +1,5 @@
 using PdfPixel.Geometry;
+using PdfPixel.Imaging.Processing;
 using PdfPixel.Snap.Rasterization;
 using System;
 using System.Runtime.CompilerServices;
@@ -14,7 +15,7 @@ internal sealed class SnapAreaStencil : SnapImageStencil
 {
     private const int BitsPerByte = 8;
 
-    private readonly SnapImageReader _reader;
+    private readonly PdfImageTileRowReader _reader;
     private readonly int _width;
     private readonly int _height;
     private readonly bool _paintsOnZero;
@@ -24,7 +25,7 @@ internal sealed class SnapAreaStencil : SnapImageStencil
     private readonly SnapScratchBuffer _scratch;
 
     public SnapAreaStencil(
-        SnapImageReader reader,
+        PdfImageTileRowReader reader,
         int width,
         int height,
         bool paintsOnZero,

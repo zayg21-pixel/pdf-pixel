@@ -21,13 +21,13 @@ internal abstract class PdfRowImageDecoder : PdfImageDecoder
     }
 
     /// <inheritdoc />
-    protected override PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, IPdfExecutionObserver? observer)
+    public override PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, int tileSize, IPdfExecutionObserver? observer)
     {
-        PdfImageSampleInfo sampleInfo = SelectSamples(targetSize, observer);
+        PdfImageSampleInfo sampleInfo = SelectSamples(targetSize, tileSize, observer);
         PdfIntegerRectangle regionTiles = GetRegionTileRange(sampleInfo, region);
 
         _tiles.SetSamples(sampleInfo, plane: 0);
-        _tiles.SetCache(Cache, Image);
+        _tiles.SetImage(Image);
 
         if (_regionTiles != regionTiles)
         {
@@ -67,9 +67,10 @@ internal abstract class PdfRowImageDecoder : PdfImageDecoder
     }
 
     /// <summary>
-    /// Returns the samples the image is decoded to with at least <paramref name="targetSize"/> samples per axis.
+    /// Returns the samples the image is decoded to with at least <paramref name="targetSize"/> samples per axis, in
+    /// square tiles of <paramref name="tileSize"/> samples.
     /// </summary>
-    protected abstract PdfImageSampleInfo SelectSamples(in PdfIntegerSize targetSize, IPdfExecutionObserver? observer);
+    protected abstract PdfImageSampleInfo SelectSamples(in PdfIntegerSize targetSize, int tileSize, IPdfExecutionObserver? observer);
 
     /// <summary>
     /// Starts decoding the rows of <paramref name="samples"/>, reconstructing at least <paramref name="regions"/>, in

@@ -9,6 +9,7 @@ using PdfPixel.Encryption;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Memory;
 using PdfPixel.OptionalContent;
 using PdfPixel.Snap;
 using PdfPixel.Transparency;
@@ -44,8 +45,9 @@ internal static class PdfUtilities
         // A font substitutor is used to substitute system fonts for fonts not embedded in the PDF, and
         // PdfDocumentReader is the entry point for parsing PDF files.
         PdfFontSubstitutor fontSubstitutor = PdfFontSubstitutorFactory.Create(NullLoggerFactory.Instance);
+        PdfMemoryPool memoryPool = new();
 
-        return new(NullLoggerFactory.Instance, fontSubstitutor);
+        return new(NullLoggerFactory.Instance, fontSubstitutor, memoryPool);
     }
 
     /// <summary>
@@ -87,11 +89,11 @@ internal static class PdfUtilities
 
             // Optional content groups are the PDF's layers; the default states render every layer in its
             // default visibility state.
-            yield return (page.PageNumber, RenderPage(commandCache, page, document.OptionalContentProperties.GetDefaultStates()));
+            yield return (page.PageNumber, RenderPage(commandCache, page, document.OptionalContentProperties.GetDefaultStates(), document.MemoryPool));
         }
     }
 
-    private static PdfImageSamples RenderPage(CommandCache commandCache, IPdfPage page, PdfOptionalContentStates optionalContentStates)
+    private static PdfImageSamples RenderPage(CommandCache commandCache, IPdfPage page, PdfOptionalContentStates optionalContentStates, PdfMemoryPool memoryPool)
     {
         // CropBox is the visible page area in PDF units; scale it to get the output image size.
         int width = (int)(page.CropBox.Width * Scale);
@@ -121,13 +123,12 @@ internal static class PdfUtilities
             PdfAnnotationStates.Empty,
             executionObserver);
 
-        return RenderWithSnap(page, width, height, executionContext, executionObserver);
+        return RenderWithSnap(page, width, height, executionContext, executionObserver, memoryPool);
     }
 
-    private static PdfImageSamples RenderWithSnap(IPdfPage page, int width, int height, PdfCommandExecutionContext executionContext, IPdfExecutionObserver executionObserver)
+    private static PdfImageSamples RenderWithSnap(IPdfPage page, int width, int height, PdfCommandExecutionContext executionContext, IPdfExecutionObserver executionObserver, PdfMemoryPool memoryPool)
     {
-        PdfSnapImageCache imageCache = new(tileSize: 256, putCapacityMegabytes: 0, rentCapacityMegabytes: 0);
-        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, new PdfSnapMemoryPool(), imageCache);
+        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, memoryPool);
         // The surface draws premultiplied RGBA over nothing straight onto the samples; the page is shown over white paper.
         PdfImageChannel[] channels = [PdfImageChannel.Component(0), PdfImageChannel.Component(1), PdfImageChannel.Component(2), PdfImageChannel.Alpha];
         PdfImageSamples samples = new(width, height, PdfImageSampleFormat.Integer, OutputBitsPerComponent, channels, isPremultiplied: true);

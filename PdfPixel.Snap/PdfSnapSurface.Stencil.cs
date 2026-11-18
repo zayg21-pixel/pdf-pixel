@@ -56,7 +56,7 @@ public sealed partial class PdfSnapSurface
     private SnapImageStencil? CreateImageStencil(IPdfImageDecoder decoder, in SnapImageArea area)
     {
         PdfImageSampleInfo samples = SelectImageTiles(decoder, area).Samples;
-        bool paintsOnZero = StencilPaintsOnZero(decoder.Decode);
+        bool paintsOnZero = PdfImageSourceSteps.PaintsOnZero(decoder.Decode);
 
         if (samples.ComponentCount * samples.BitsPerComponent != 1)
         {
@@ -74,7 +74,7 @@ public sealed partial class PdfSnapSurface
         }
         else
         {
-            SnapImageSourceSteps stencilSteps = SnapImageSourceSteps.ForStencil(samples);
+            PdfImageSourceSteps stencilSteps = PdfImageSourceSteps.ForStencil(samples);
             SnapImagePlacement coverage = CreatePlacement(decoder, readsAlpha: false, invertsSamples: paintsOnZero, samples, stencilSteps, area);
 
             return new SnapPlacedStencil(coverage, area.Footprint, GetDrawLimits(), Scratch);
@@ -84,7 +84,16 @@ public sealed partial class PdfSnapSurface
     private SnapAreaStencil CreateAreaStencil(IPdfImageDecoder decoder, PdfImageSampleInfo samples, in SnapImageArea area, bool paintsOnZero)
     {
         PdfIntegerSize sampleSize = samples.Grid.ImageSize;
-        SnapImageReader reader = new(decoder, readsAlpha: false, invertsSamples: false, samples, _executionContext.ExecutionObserver, 0, sampleSize.Width, Scratch.MemoryPool);
+        PdfImageTileRowReader reader = new(
+            decoder,
+            readsAlpha: false,
+            invertsSamples: false,
+            samples,
+            _executionContext.ExecutionObserver,
+            0,
+            sampleSize.Width,
+            Scratch.MemoryPool,
+            (int)PdfSnapMemoryCategory.ImageRows);
 
         return new SnapAreaStencil(reader, sampleSize.Width, sampleSize.Height, paintsOnZero, area.UnitToDevice, _executionContext.Parameters.Antialias, GetDrawLimits(), Scratch);
     }
@@ -123,7 +132,16 @@ public sealed partial class PdfSnapSurface
             columnEnds[column] -= windowStart;
         }
 
-        SnapImageReader reader = new(decoder, readsAlpha: false, invertsSamples: false, samples, _executionContext.ExecutionObserver, windowStart, windowEnd - windowStart, Scratch.MemoryPool);
+        PdfImageTileRowReader reader = new(
+            decoder,
+            readsAlpha: false,
+            invertsSamples: false,
+            samples,
+            _executionContext.ExecutionObserver,
+            windowStart,
+            windowEnd - windowStart,
+            Scratch.MemoryPool,
+            (int)PdfSnapMemoryCategory.ImageRows);
 
         return new SnapAlignedStencil(reader, vertical, visible, readsBottomUp: unitToDevice.ScaleY < 0, paintsOnZero, columnStarts, columnEnds);
     }

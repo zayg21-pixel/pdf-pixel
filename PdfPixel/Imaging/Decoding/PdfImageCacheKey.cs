@@ -1,23 +1,27 @@
+using PdfPixel.Geometry;
 using System;
 
 namespace PdfPixel.Imaging.Decoding;
 
 /// <summary>
-/// Identifies decoded data of one image in an <see cref="IPdfImageCache"/>: which plane, at which reduction, which part.
+/// Identifies decoded data of one image in a <see cref="PdfImageCache"/>: which plane, at which reduction, split into
+/// which tiles, which part.
 /// </summary>
-public readonly struct PdfImageCacheKey : IEquatable<PdfImageCacheKey>
+internal readonly struct PdfImageCacheKey : IEquatable<PdfImageCacheKey>
 {
     /// <summary>
     /// Initializes a key of <paramref name="part"/> of <paramref name="plane"/> decoded at
-    /// <paramref name="descaleFactor"/>.
+    /// <paramref name="descaleFactor"/> into tiles of <paramref name="tileSize"/>.
     /// </summary>
     /// <param name="plane">The plane: 0 for the colors, 1 for an opacity channel decoded apart.</param>
     /// <param name="descaleFactor">The power-of-two reduction the samples are decoded at; 1 for the stored size.</param>
+    /// <param name="tileSize">The size of the tiles the samples are decoded into, or <see langword="null"/> for samples decoded whole.</param>
     /// <param name="part">The tile index, or 0 for samples decoded whole.</param>
-    public PdfImageCacheKey(int plane, int descaleFactor, int part)
+    public PdfImageCacheKey(int plane, int descaleFactor, PdfIntegerSize? tileSize, int part)
     {
         Plane = plane;
         DescaleFactor = descaleFactor;
+        TileSize = tileSize;
         Part = part;
     }
 
@@ -32,6 +36,11 @@ public readonly struct PdfImageCacheKey : IEquatable<PdfImageCacheKey>
     public int DescaleFactor { get; }
 
     /// <summary>
+    /// Gets the size of the tiles the samples are decoded into, or <see langword="null"/> for samples decoded whole.
+    /// </summary>
+    public PdfIntegerSize? TileSize { get; }
+
+    /// <summary>
     /// Gets the tile index, or 0 for samples decoded whole.
     /// </summary>
     public int Part { get; }
@@ -41,6 +50,7 @@ public readonly struct PdfImageCacheKey : IEquatable<PdfImageCacheKey>
     {
         return Plane == other.Plane
             && DescaleFactor == other.DescaleFactor
+            && TileSize == other.TileSize
             && Part == other.Part;
     }
 
@@ -48,7 +58,7 @@ public readonly struct PdfImageCacheKey : IEquatable<PdfImageCacheKey>
     public override bool Equals(object? obj) => obj is PdfImageCacheKey other && Equals(other);
 
     /// <inheritdoc />
-    public override int GetHashCode() => HashCode.Combine(Plane, DescaleFactor, Part);
+    public override int GetHashCode() => HashCode.Combine(Plane, DescaleFactor, TileSize, Part);
 
     /// <summary>
     /// Determines whether two keys identify the same data.

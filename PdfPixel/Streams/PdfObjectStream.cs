@@ -1,5 +1,6 @@
 using PdfPixel.Encryption;
 using PdfPixel.Encryption.Decryption;
+using PdfPixel.Memory;
 using PdfPixel.Objects;
 using System;
 using System.Collections.Generic;
@@ -130,30 +131,35 @@ public sealed class PdfObjectStream
     }
 
     /// <summary>
-    /// Decodes the stream and returns a readable <see cref="Stream"/> (caller disposes).
+    /// Decodes the stream and returns a readable, seekable <see cref="Stream"/> over the decoded bytes, held in the
+    /// document's memory pool for <paramref name="category"/> until the stream is disposed (caller disposes).
     /// </summary>
-    public Stream DecodeAsStream()
+    public Stream DecodeAsStream(int category) => new PdfMemoryBlockStream(DecodeAsMemory(category));
+
+    /// <summary>
+    /// Decodes the stream into a block of the document's memory pool rented for <paramref name="category"/>, as long
+    /// as the decoded bytes (caller disposes).
+    /// </summary>
+    public PdfMemoryBlock DecodeAsMemory(int category, IPdfExecutionObserver? observer = default)
     {
         if (!HasContent)
         {
-            return Stream.Null;
+            return _streamDecoder.MemoryPool.Rent(0, category);
         }
 
-        return new BufferedStream(_streamDecoder.DecodeContentAsStream(GetRawStream(), Filters), PdfStreamDecoder.StreamChunkSize);
+        return _streamDecoder.DecodeContentStream(GetRawStream(), GetRawLength(), Filters, category, observer);
     }
 
     /// <summary>
-    /// Decodes the stream and returns the decoded bytes as memory.
+    /// Decodes the stream, appending the decoded bytes to <paramref name="writer"/>.
     /// </summary>
-    public ReadOnlyMemory<byte> DecodeAsMemory(IPdfExecutionObserver? observer = default)
+    internal void DecodeInto(PdfMemoryBlockWriter writer, IPdfExecutionObserver? observer)
     {
-        if (!HasContent)
+        if (HasContent)
         {
-            return ReadOnlyMemory<byte>.Empty;
+            _streamDecoder.DecodeContentStream(GetRawStream(), Filters, writer, observer);
         }
-
-        int rawLength = (_inlineData != null) ? _inlineData.Length : _streamReference.GetValueOrDefault().Length;
-
-        return _streamDecoder.DecodeContentStream(GetRawStream(), rawLength, Filters, observer);
     }
+
+    private int GetRawLength() => (_inlineData != null) ? _inlineData.Length : _streamReference.GetValueOrDefault().Length;
 }

@@ -1,0 +1,102 @@
+using System;
+using System.IO;
+
+namespace PdfPixel.Memory;
+
+/// <summary>
+/// Bytes written into a block of a <see cref="PdfMemoryPool"/> that grows as they are appended.
+/// </summary>
+internal sealed class PdfMemoryBlockWriter : IDisposable
+{
+    private const int ReadLength = 4096;
+
+    private readonly PdfMemoryPool _memoryPool;
+    private readonly int _category;
+    private PdfMemoryBlock _block;
+    private int _length;
+    private bool _isDetached;
+
+    public PdfMemoryBlockWriter(PdfMemoryPool memoryPool, int initialLength, int category)
+    {
+        _memoryPool = memoryPool;
+        _category = category;
+        _block = memoryPool.Rent(Math.Max(initialLength, ReadLength), category);
+    }
+
+    /// <summary>
+    /// Gets the number of bytes written.
+    /// </summary>
+    public int Length => _length;
+
+    /// <summary>
+    /// Appends <paramref name="value"/>.
+    /// </summary>
+    public void WriteByte(byte value)
+    {
+        EnsureCapacity(_length + 1);
+        _block.Bytes[_block.Offset + _length] = value;
+        _length++;
+    }
+
+    /// <summary>
+    /// Appends every byte read from <paramref name="source"/> until its end, notifying <paramref name="observer"/>
+    /// after each read.
+    /// </summary>
+    public void ReadFrom(Stream source, IPdfExecutionObserver? observer)
+    {
+        while (true)
+        {
+            if (_length == _block.Memory.Length)
+            {
+                int nextByte = source.ReadByte();
+
+                if (nextByte < 0)
+                {
+                    break;
+                }
+
+                WriteByte((byte)nextByte);
+            }
+
+            int read = source.Read(_block.Bytes, _block.Offset + _length, Math.Min(_block.Memory.Length - _length, ReadLength));
+
+            if (read == 0)
+            {
+                break;
+            }
+
+            _length += read;
+            observer?.Notify();
+        }
+    }
+
+    /// <summary>
+    /// Returns the block holding the bytes written, as long as them; the caller owns it from now on.
+    /// </summary>
+    public PdfMemoryBlock Detach()
+    {
+        _isDetached = true;
+
+        return _block.WithLength(_length);
+    }
+
+    private void EnsureCapacity(int length)
+    {
+        if (length > _block.Memory.Length)
+        {
+            PdfMemoryBlock larger = _memoryPool.Rent(Math.Max(length, _block.Memory.Length * 2), _category);
+            _block.Memory.Span.Slice(0, _length).CopyTo(larger.Memory.Span);
+            _block.Dispose();
+            _block = larger;
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        if (!_isDetached)
+        {
+            _block.Dispose();
+        }
+    }
+}

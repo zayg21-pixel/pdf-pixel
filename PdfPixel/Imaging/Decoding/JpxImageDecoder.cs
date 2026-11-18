@@ -17,35 +17,38 @@ internal class JpxImageDecoder : PdfImageDecoder
     private readonly JpxTileSource _colorTiles = new(plane: 0);
     private readonly JpxTileSource _alphaTiles = new(plane: 1);
 
-    private ReadOnlyMemory<byte> _encodedData;
     private JpxHeader? _header;
     private PdfColorSpaceConverter? _resolvedConverter;
     private int _descaleFactor;
-    private bool _hasReaders;
+    private bool _hasLayouts;
 
     public JpxImageDecoder(PdfImage image)
         : base(image)
     {
     }
 
-    protected override PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, IPdfExecutionObserver? observer)
+    /// <inheritdoc />
+    /// <remarks>
+    /// The image is decoded on the codestream's own tiles, whatever <paramref name="tileSize"/> asks for.
+    /// </remarks>
+    public override PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, int tileSize, IPdfExecutionObserver? observer)
     {
-        EnsureReaders(targetSize, observer);
+        EnsureLayouts(targetSize, observer);
 
         if (_colorTiles.SampleInfo == null)
         {
             throw new InvalidOperationException($"JPX image has no color components (Reference={Image.Reference}).");
         }
 
-        _colorTiles.SelectRegion(region, Cache, Image);
-        _alphaTiles.SelectRegion(region, Cache, Image);
+        _colorTiles.SelectRegion(region, Image);
+        _alphaTiles.SelectRegion(region, Image);
 
         return new PdfImageDecodeInfo(_colorTiles.SampleInfo, _alphaTiles.SampleInfo);
     }
 
-    public override PdfImageTile? GetTile(int tileIndex, IPdfExecutionObserver? observer) => _colorTiles.GetTile(tileIndex, observer);
+    public override PdfImageTile? GetTile(int tileIndex, IPdfExecutionObserver? observer) => GetSourceTile(_colorTiles, tileIndex, observer);
 
-    public override PdfImageTile? GetAlphaTile(int tileIndex, IPdfExecutionObserver? observer) => _alphaTiles.GetTile(tileIndex, observer);
+    public override PdfImageTile? GetAlphaTile(int tileIndex, IPdfExecutionObserver? observer) => GetSourceTile(_alphaTiles, tileIndex, observer);
 
     protected override void DropTiles()
     {
@@ -54,10 +57,10 @@ internal class JpxImageDecoder : PdfImageDecoder
     }
 
     /// <summary>
-    /// Creates the tile readers for the reduction carrying at least <paramref name="targetSize"/> samples, unless they
-    /// exist for it.
+    /// Sets the tile layouts for the reduction carrying at least <paramref name="targetSize"/> samples, unless they
+    /// are set for it.
     /// </summary>
-    private void EnsureReaders(in PdfIntegerSize targetSize, IPdfExecutionObserver? observer)
+    private void EnsureLayouts(in PdfIntegerSize targetSize, IPdfExecutionObserver? observer)
     {
         JpxHeader header = EnsureHeader(observer);
         PdfColorSpaceConverter resolvedConverter = EnsureConverter(header);
@@ -66,15 +69,12 @@ internal class JpxImageDecoder : PdfImageDecoder
             ? SelectDescaleFactor(sourceSize, targetSize, resolvedConverter, 1 << header.CodingStyle.DecompositionLevels)
             : 1;
 
-        if (_hasReaders && _descaleFactor == descaleFactor)
+        if (_hasLayouts && _descaleFactor == descaleFactor)
         {
             return;
         }
 
-        ReadOnlyMemory<byte> codestream = _encodedData.Slice(header.CodestreamOffset);
-        JpxTileReader colorReader = new(header, codestream, new JpxDecodingParameters(descaleFactor, GetColorComponents(header)));
-
-        _colorTiles.SetReader(colorReader, resolvedConverter, descaleFactor);
+        _colorTiles.SetLayout(header, new JpxDecodingParameters(descaleFactor, GetColorComponents(header)), resolvedConverter);
 
         if (IncludesOpacityComponent() && header.OpacityComponentIndex >= 0)
         {
@@ -82,7 +82,6 @@ internal class JpxImageDecoder : PdfImageDecoder
             // tile parts of the whole codestream again; only tier 1 is split by component. One reader selecting the
             // color and opacity components, filling both caches on one decode of a tile, does both once.
             int[] opacityComponent = [header.OpacityComponentIndex];
-            JpxTileReader alphaReader = new(header, codestream, new JpxDecodingParameters(descaleFactor, opacityComponent));
             PdfColorSpaceConverter? grayColorSpace = PdfColorSpaceResolver.ResolveDeviceConverter(1);
 
             if (grayColorSpace == null)
@@ -90,11 +89,32 @@ internal class JpxImageDecoder : PdfImageDecoder
                 throw new InvalidOperationException("No device color space has one component.");
             }
 
-            _alphaTiles.SetReader(alphaReader, grayColorSpace, descaleFactor);
+            _alphaTiles.SetLayout(header, new JpxDecodingParameters(descaleFactor, opacityComponent), grayColorSpace);
         }
 
         _descaleFactor = descaleFactor;
-        _hasReaders = true;
+        _hasLayouts = true;
+    }
+
+    /// <summary>
+    /// Returns the tile at <paramref name="tileIndex"/> of <paramref name="source"/>, decoding it from the codestream
+    /// when the image cache does not hold it.
+    /// </summary>
+    private PdfImageTile? GetSourceTile(JpxTileSource source, int tileIndex, IPdfExecutionObserver? observer)
+    {
+        if (source.SampleInfo == null)
+        {
+            return null;
+        }
+
+        if (!source.Contains(tileIndex))
+        {
+            JpxHeader header = EnsureHeader(observer);
+
+            source.DecodeTile(tileIndex, GetDecodedStream(observer).Slice(header.CodestreamOffset), observer);
+        }
+
+        return source.GetTile(tileIndex);
     }
 
     /// <summary>
@@ -110,10 +130,8 @@ internal class JpxImageDecoder : PdfImageDecoder
             return _header;
         }
 
-        ReadOnlyMemory<byte> encodedData = Image.Stream.DecodeAsMemory(observer);
-        var header = JpxHeader.Parse(encodedData.Span);
+        var header = JpxHeader.Parse(GetDecodedStream(observer).Span);
 
-        _encodedData = encodedData;
         _header = header;
 
         return header;
@@ -185,12 +203,15 @@ internal class JpxImageDecoder : PdfImageDecoder
     }
 
     /// <summary>
-    /// The tiles one tile reader decodes into the image cache, the selection dropping those outside the selected region.
+    /// The tiles one tile reader decodes into the image cache, the selection dropping those outside the selected region;
+    /// the reader is created on the first tile the cache does not hold and dropped with the selection.
     /// </summary>
     private sealed class JpxTileSource
     {
         private readonly PdfImageTileSelection _tiles = new();
         private readonly int _plane;
+        private JpxHeader? _header;
+        private JpxDecodingParameters _parameters;
         private JpxTileReader? _reader;
         private PdfIntegerRectangle? _regionTiles;
 
@@ -199,19 +220,22 @@ internal class JpxImageDecoder : PdfImageDecoder
         public PdfImageSampleInfo? SampleInfo { get; private set; }
 
         /// <summary>
-        /// Reads tiles through <paramref name="reader"/>, decoding at <paramref name="descaleFactor"/>, from now on,
-        /// dropping the tiles of the previous reader.
+        /// Reads tiles of the codestream of <paramref name="header"/> with <paramref name="parameters"/> from now on,
+        /// dropping the tiles of the previous layout.
         /// </summary>
-        public void SetReader(JpxTileReader reader, PdfColorSpaceConverter colorSpace, int descaleFactor)
+        public void SetLayout(JpxHeader header, in JpxDecodingParameters parameters, PdfColorSpaceConverter colorSpace)
         {
-            PdfTileInfo grid = new(new PdfIntegerSize(reader.Width, reader.Height), new PdfIntegerSize(reader.TileWidth, reader.TileHeight));
+            JpxTileLayout layout = new(header, parameters);
+            PdfTileInfo grid = new(new PdfIntegerSize(layout.Width, layout.Height), new PdfIntegerSize(layout.TileWidth, layout.TileHeight));
 
-            _reader = reader;
-            SampleInfo = new PdfImageSampleInfo(grid, descaleFactor, reader.BitsPerComponent, reader.ComponentCount, colorSpace);
+            _header = header;
+            _parameters = parameters;
+            _reader = null;
+            SampleInfo = new PdfImageSampleInfo(grid, parameters.DescaleFactor, layout.BitsPerComponent, layout.ComponentCount, colorSpace);
             _regionTiles = null;
         }
 
-        public void SelectRegion(PdfRectangle? region, IPdfImageCache cache, PdfImage image)
+        public void SelectRegion(PdfRectangle? region, PdfImage image)
         {
             if (SampleInfo == null)
             {
@@ -221,7 +245,7 @@ internal class JpxImageDecoder : PdfImageDecoder
             PdfIntegerRectangle regionTiles = GetRegionTileRange(SampleInfo, region);
 
             _tiles.SetSamples(SampleInfo, _plane);
-            _tiles.SetCache(cache, image);
+            _tiles.SetImage(image);
 
             if (_regionTiles != regionTiles)
             {
@@ -230,37 +254,45 @@ internal class JpxImageDecoder : PdfImageDecoder
             }
         }
 
-        public PdfImageTile? GetTile(int tileIndex, IPdfExecutionObserver? observer)
+        public bool Contains(int tileIndex) => _tiles.Contains(tileIndex);
+
+        public PdfImageTile? GetTile(int tileIndex) => _tiles.GetTile(tileIndex);
+
+        /// <summary>
+        /// Decodes the tile at <paramref name="tileIndex"/> from <paramref name="codestream"/> into the image cache.
+        /// </summary>
+        public void DecodeTile(int tileIndex, in ReadOnlyMemory<byte> codestream, IPdfExecutionObserver? observer)
         {
-            if (_reader == null || SampleInfo == null)
+            if (_header == null || SampleInfo == null)
             {
-                return null;
+                throw new InvalidOperationException("No layout is set.");
             }
 
-            if (!_tiles.Contains(tileIndex))
+            if (_reader == null)
             {
-                PdfIntegerRectangle bounds = SampleInfo.Grid.GetTilePosition(tileIndex);
-                Span<byte> tile = _tiles.GetTileForWriting(tileIndex);
-
-                try
-                {
-                    _reader.ReadTile(tileIndex, tile, PdfImageTileSelection.GetRowStride(SampleInfo, bounds.Width), 0, new JpxObserver(observer));
-                }
-                catch
-                {
-                    _tiles.Remove(tileIndex);
-                    throw;
-                }
-
-                _tiles.Complete(tileIndex);
+                _reader = new JpxTileReader(_header, codestream, _parameters);
             }
 
-            return _tiles.GetTile(tileIndex);
+            PdfIntegerRectangle bounds = SampleInfo.Grid.GetTilePosition(tileIndex);
+            Span<byte> tile = _tiles.GetTileForWriting(tileIndex);
+
+            try
+            {
+                _reader.ReadTile(tileIndex, tile, PdfImageTileSelection.GetRowStride(SampleInfo, bounds.Width), 0, new JpxObserver(observer));
+            }
+            catch
+            {
+                _tiles.Remove(tileIndex);
+                throw;
+            }
+
+            _tiles.Complete(tileIndex);
         }
 
         public void Clear()
         {
             _tiles.Clear();
+            _reader = null;
             _regionTiles = null;
         }
     }

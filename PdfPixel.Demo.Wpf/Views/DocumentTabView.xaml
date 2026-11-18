@@ -218,18 +218,22 @@
                                             Loaded="ThumbnailItem_Loaded"
                                             Unloaded="ThumbnailItem_Unloaded"
                                             MouseLeftButtonUp="ThumbnailItem_MouseLeftButtonUp">
-                                    <Image Source="{Binding Png}"
-                                           Width="{Binding Size.Width}"
-                                           Height="{Binding Size.Height}"
-                                           Stretch="Fill"
-                                           RenderOptions.BitmapScalingMode="NearestNeighbor">
-                                        <Image.LayoutTransform>
+                                    <Rectangle Width="{Binding Size.Width}"
+                                               Height="{Binding Size.Height}"
+                                               RenderOptions.BitmapScalingMode="NearestNeighbor">
+                                        <Rectangle.Fill>
+                                            <ImageBrush ImageSource="{Binding Target.Bitmap}"
+                                                        Stretch="None"
+                                                        AlignmentX="Left"
+                                                        AlignmentY="Top" />
+                                        </Rectangle.Fill>
+                                        <Rectangle.LayoutTransform>
                                             <TransformGroup>
                                                 <ScaleTransform ScaleX="0.5" ScaleY="0.5" />
                                                 <RotateTransform Angle="{Binding Rotation}" />
                                             </TransformGroup>
-                                        </Image.LayoutTransform>
-                                    </Image>
+                                        </Rectangle.LayoutTransform>
+                                    </Rectangle>
                                     <TextBlock Text="{Binding Page.Label}" HorizontalAlignment="Center" Margin="0 2 0 0" />
                                 </StackPanel>
                             </DataTemplate>

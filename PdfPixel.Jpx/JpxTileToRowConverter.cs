@@ -27,32 +27,34 @@ public sealed class JpxTileToRowConverter
         }
 
         _tileReader = tileReader ?? throw new ArgumentNullException(nameof(tileReader));
-        _rowBytes = tileReader.GetRowBytes(tileReader.Width);
-        _band = new byte[_rowBytes * Math.Min(tileReader.TileHeight, tileReader.Height)];
+        JpxTileLayout layout = tileReader.Layout;
 
-        int componentCount = tileReader.ComponentCount;
+        _rowBytes = tileReader.GetRowBytes(layout.Width);
+        _band = new byte[_rowBytes * Math.Min(layout.TileHeight, layout.Height)];
+
+        int componentCount = layout.ComponentCount;
         int opacityComponentIndex = header.OpacityComponentIndex;
 
         HasAlphaChannel = opacityComponentIndex >= 0
             && componentCount > 0
-            && tileReader.ComponentSelection[componentCount - 1] == opacityComponentIndex;
+            && layout.ComponentSelection[componentCount - 1] == opacityComponentIndex;
         ColorComponentCount = componentCount - (HasAlphaChannel ? 1 : 0);
     }
 
     /// <summary>
     /// Gets the image width in pixels.
     /// </summary>
-    public int Width => _tileReader.Width;
+    public int Width => _tileReader.Layout.Width;
 
     /// <summary>
     /// Gets the image height in pixels.
     /// </summary>
-    public int Height => _tileReader.Height;
+    public int Height => _tileReader.Layout.Height;
 
     /// <summary>
     /// Gets the total number of components per pixel (including alpha when present).
     /// </summary>
-    public int ComponentCount => _tileReader.ComponentCount;
+    public int ComponentCount => _tileReader.Layout.ComponentCount;
 
     /// <summary>
     /// Gets the number of color (non-alpha) components per pixel.
@@ -69,7 +71,7 @@ public sealed class JpxTileToRowConverter
     /// Gets the bit depth per component as declared in the JPX header (capped at 16).
     /// Callers must use this value rather than the PDF /BitsPerComponent entry.
     /// </summary>
-    public int BitsPerComponent => _tileReader.BitsPerComponent;
+    public int BitsPerComponent => _tileReader.Layout.BitsPerComponent;
 
     /// <summary>
     /// Gets the current row index (0-based).
@@ -94,11 +96,11 @@ public sealed class JpxTileToRowConverter
             throw new ArgumentException($"Row buffer too small. Required: {_rowBytes}, provided: {rowBuffer.Length}");
         }
 
-        int tileRow = _currentRow / _tileReader.TileHeight;
+        int tileRow = _currentRow / _tileReader.Layout.TileHeight;
 
         EnsureTileRowLoaded(tileRow, observer);
 
-        int rowWithinTile = _currentRow - (tileRow * _tileReader.TileHeight);
+        int rowWithinTile = _currentRow - (tileRow * _tileReader.Layout.TileHeight);
 
         _band.AsSpan(rowWithinTile * _rowBytes, _rowBytes).CopyTo(rowBuffer);
         _currentRow++;
@@ -124,7 +126,7 @@ public sealed class JpxTileToRowConverter
 
             int tileIndex = (tileRow * _tileReader.TilesHorizontal) + tileColumn;
 
-            _tileReader.ReadTile(tileIndex, _band, _rowBytes, tileColumn * _tileReader.TileWidth, observer);
+            _tileReader.ReadTile(tileIndex, _band, _rowBytes, tileColumn * _tileReader.Layout.TileWidth, observer);
         }
 
         _loadedTileRow = tileRow;

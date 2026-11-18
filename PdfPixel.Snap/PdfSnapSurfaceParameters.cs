@@ -1,5 +1,5 @@
 using PdfPixel.Color.ColorSpace;
-using PdfPixel.Imaging.Decoding;
+using PdfPixel.Memory;
 using System;
 
 namespace PdfPixel.Snap;
@@ -11,16 +11,14 @@ public sealed class PdfSnapSurfaceParameters
 {
     /// <summary>
     /// Initializes parameters for surfaces whose root composites in <paramref name="rootColorSpace"/>, drawing their
-    /// layers in <paramref name="memoryPool"/> and decoding images into <paramref name="imageCache"/>.
+    /// layers in <paramref name="memoryPool"/>.
     /// </summary>
     /// <param name="rootColorSpace">The color space the root layer composites in.</param>
     /// <param name="memoryPool">The memory layers are drawn in.</param>
-    /// <param name="imageCache">The cache images are decoded into.</param>
-    public PdfSnapSurfaceParameters(PdfColorSpaceConverter rootColorSpace, PdfSnapMemoryPool memoryPool, IPdfImageCache imageCache)
+    public PdfSnapSurfaceParameters(PdfColorSpaceConverter rootColorSpace, PdfMemoryPool memoryPool)
     {
         RootColorSpace = rootColorSpace ?? throw new ArgumentNullException(nameof(rootColorSpace));
         MemoryPool = memoryPool ?? throw new ArgumentNullException(nameof(memoryPool));
-        ImageCache = imageCache ?? throw new ArgumentNullException(nameof(imageCache));
     }
 
     /// <summary>
@@ -31,10 +29,5 @@ public sealed class PdfSnapSurfaceParameters
     /// <summary>
     /// Gets the memory layers are drawn in.
     /// </summary>
-    public PdfSnapMemoryPool MemoryPool { get; }
-
-    /// <summary>
-    /// Gets the cache images are decoded into.
-    /// </summary>
-    public IPdfImageCache ImageCache { get; }
+    public PdfMemoryPool MemoryPool { get; }
 }

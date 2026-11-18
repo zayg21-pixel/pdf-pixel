@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.Logging;
 using PdfPixel.Encryption;
 using PdfPixel.Fonts.Substitution;
+using PdfPixel.Memory;
 using System;
 using System.IO;
 
@@ -14,15 +15,18 @@ public class PdfDocumentReader
 {
     private readonly ILoggerFactory _loggerFactory;
     private readonly IFontSubstitutor _fontSubstitutor;
+    private readonly PdfMemoryPool _memoryPool;
     private readonly ILogger _logger;
 
     /// <summary>
-    /// Initializes the reader with a logger factory and font source for non-embedded font substitution.
+    /// Initializes the reader with a logger factory, a font source for non-embedded font substitution and the memory
+    /// pool of the documents it reads.
     /// </summary>
-    public PdfDocumentReader(ILoggerFactory loggerFactory, IFontSubstitutor fontSubstitutor)
+    public PdfDocumentReader(ILoggerFactory loggerFactory, IFontSubstitutor fontSubstitutor, PdfMemoryPool memoryPool)
     {
         _loggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
         _fontSubstitutor = fontSubstitutor ?? throw new ArgumentNullException(nameof(fontSubstitutor));
+        _memoryPool = memoryPool ?? throw new ArgumentNullException(nameof(memoryPool));
         _logger = loggerFactory.CreateLogger<PdfDocumentReader>();
     }
 
@@ -60,7 +64,7 @@ public class PdfDocumentReader
 
         try
         {
-            document = new PdfDocument(_loggerFactory, _fontSubstitutor, stream, onCredentialRequested);
+            document = new PdfDocument(_loggerFactory, _fontSubstitutor, _memoryPool, stream, onCredentialRequested);
         }
         catch (PdfAuthenticationException)
         {

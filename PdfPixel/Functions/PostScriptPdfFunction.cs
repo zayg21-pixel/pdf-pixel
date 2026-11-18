@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.PostScript;
@@ -145,7 +146,8 @@ public sealed class PostScriptPdfFunction : PdfFunction
             return null;
         }
 
-        ReadOnlyMemory<byte> streamData = functionObject.Stream.DecodeAsMemory();
+        using PdfMemoryBlock streamBlock = functionObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
+        ReadOnlyMemory<byte> streamData = streamBlock.Memory;
         if (streamData.Length == 0)
         {
             return null;

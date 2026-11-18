@@ -33,4 +33,19 @@ public sealed class PdfImageDecodingParameters
     /// to decode at full size.
     /// </summary>
     public PdfIntegerSize? MaximumSize { get; set; }
+
+    /// <summary>
+    /// The edge length, in samples, of the tiles the image is decoded into when its encoding has no tiles of its own.
+    /// </summary>
+    public int ImageTileSize { get; set; } = 1024;
+
+    /// <summary>
+    /// When the decoded data of the image is dropped. Defaults to <see cref="PdfImageCacheMode.Automatic"/>.
+    /// </summary>
+    public PdfImageCacheMode ImageCacheMode { get; set; } = PdfImageCacheMode.Automatic;
+
+    /// <summary>
+    /// The bytes of decoded image data kept after the decode in <see cref="PdfImageCacheMode.Automatic"/> mode.
+    /// </summary>
+    public long ImageCacheCapacity { get; set; } = 32 * 1024 * 1024;
 }

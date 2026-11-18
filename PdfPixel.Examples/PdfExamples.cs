@@ -14,6 +14,7 @@ using PdfPixel.Commands.Execution;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Encoding;
 using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Memory;
 using PdfPixel.OptionalContent;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Snap;
@@ -66,7 +67,10 @@ internal static class PdfExamples
 
         // ...and a font substitutor, which supplies system fonts for fonts not embedded in the PDF.
         PdfFontSubstitutor fontSubstitutor = PdfFontSubstitutorFactory.Create(loggerFactory);
-        PdfDocumentReader reader = new(loggerFactory, fontSubstitutor);
+
+        // ...and a memory pool, which the documents it reads rent their working memory from.
+        PdfMemoryPool memoryPool = new();
+        PdfDocumentReader reader = new(loggerFactory, fontSubstitutor, memoryPool);
 
         // The reader parses lazily from the stream it is handed, so give it the whole file in memory.
         byte[] fileBytes = File.ReadAllBytes(ExamplePaths.Input(Format, SourceFile));
@@ -116,11 +120,8 @@ internal static class PdfExamples
             PdfAnnotationStates.Empty,
             executionObserver);
 
-        // Snap blends in DeviceRGB, reuses its working memory through the pool, and keeps decoded
-        // image tiles in the cache.
-        PdfSnapMemoryPool memoryPool = new();
-        PdfSnapImageCache imageCache = new();
-        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, memoryPool, imageCache);
+        // Snap blends in DeviceRGB and draws its layers in the same memory pool.
+        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, memoryPool);
 
         // Executes each drawing command immediately onto the pixels.
         using PdfSnapSurface surface = new(pixels, surfaceParameters, executionContext, NullLogger<PdfSnapSurface>.Instance);

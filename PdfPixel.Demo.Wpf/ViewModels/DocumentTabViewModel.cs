@@ -10,6 +10,7 @@ using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Encryption;
 using PdfPixel.Geometry;
+using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.PdfPanel;
 using PdfPixel.PdfPanel.Mvvm;
@@ -45,6 +46,7 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
     private DocumentTabRequest _request;
     private int _pageNumber;
     private PdfPanelAutoScaleMode _autoScaleMode;
+    private IPdfDocument _pdfDocument;
     private PdfPanelDocument _document;
     private PdfFileLocation _selectedPdfFile;
     private string _title = EmptyTabTitle;
@@ -69,7 +71,8 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
         _loggerFactory = new ObservableLoggerFactory(LogMessages, _logMessagesLock);
         _actionHandler = new DocumentActionHandler(this, openTab, _loggerFactory.CreateLogger<DocumentActionHandler>());
         _fontSubstitutor = PdfFontSubstitutorFactory.Create(_loggerFactory);
-        _reader = new PdfDocumentReader(_loggerFactory, _fontSubstitutor);
+        PdfMemoryPool memoryPool = new();
+        _reader = new PdfDocumentReader(_loggerFactory, _fontSubstitutor, memoryPool);
 
         PanelInterface = new PdfPanelInterface { OnPanelRendered = OnPanelRendered };
         RotatePageCommand = new RelayCommand(RotatePage);
@@ -120,7 +123,7 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
 
     public PdfPanelInterface PanelInterface { get; }
 
-    public PdfPanelConfiguration PanelConfiguration { get; } = new() { PageCornerRadius = 4 };
+    public PdfPanelConfiguration PanelConfiguration { get; } = new() { PageCornerRadius = 0 };
 
     public ObservableCollection<PdfFileLocation> PdfFiles { get; } = [];
 
@@ -300,6 +303,7 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
         }
 
         _request = request;
+        _pdfDocument = document;
         Title = GetTitle(document, request.FileName);
         SidePanel = DocumentSidePanel.None;
         Document = PdfPanelDocument.FromDocument(document, _loggerFactory, SynchronizationContext.Current);
@@ -496,8 +500,9 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
     {
         var currentDocument = Document;
         Document = null;
-        currentDocument?.Document.Dispose();
         currentDocument?.Dispose();
+        _pdfDocument?.Dispose();
+        _pdfDocument = null;
     }
 
     public void Dispose() => CloseDocument();

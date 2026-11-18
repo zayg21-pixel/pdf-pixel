@@ -1,3 +1,4 @@
+using PdfPixel.Memory;
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
@@ -13,7 +14,7 @@ public sealed class PdfImageSamples : IPdfImageRowTarget
     private const int MaximumIntegerBitsPerComponent = 16;
 
     private readonly PdfImageChannel[] _channels;
-    private readonly byte[] _buffer;
+    private readonly Memory<byte> _buffer;
     private readonly int _length;
 
     /// <summary>
@@ -42,13 +43,8 @@ public sealed class PdfImageSamples : IPdfImageRowTarget
     /// <param name="bitsPerComponent">Bit depth of each sample: 1 to 16 for integers, 32 for floats.</param>
     /// <param name="channels">What each stored channel of a pixel holds, in storage order.</param>
     /// <param name="isPremultiplied">Whether the color channels are premultiplied by the alpha channel.</param>
-    public PdfImageSamples(byte[] buffer, int width, int height, PdfImageSampleFormat format, int bitsPerComponent, PdfImageChannel[] channels, bool isPremultiplied)
+    public PdfImageSamples(in Memory<byte> buffer, int width, int height, PdfImageSampleFormat format, int bitsPerComponent, PdfImageChannel[] channels, bool isPremultiplied)
     {
-        if (buffer == null)
-        {
-            throw new ArgumentNullException(nameof(buffer));
-        }
-
         if (width < 0)
         {
             throw new ArgumentOutOfRangeException(nameof(width), "Width must not be negative.");
@@ -132,20 +128,28 @@ public sealed class PdfImageSamples : IPdfImageRowTarget
     /// <summary>
     /// Gets a read-only view over all rows, with no padding between rows.
     /// </summary>
-    public ReadOnlySpan<byte> Pixels => _buffer.AsSpan(0, _length);
+    public ReadOnlySpan<byte> Pixels => _buffer.Span.Slice(0, _length);
 
     /// <summary>
     /// Gets the memory of all rows, with no padding between rows.
     /// </summary>
-    internal ReadOnlyMemory<byte> Memory => _buffer.AsMemory(0, _length);
+    internal ReadOnlyMemory<byte> Memory => _buffer.Slice(0, _length);
 
     /// <inheritdoc />
-    public Span<byte> GetRow(int rowIndex) => _buffer.AsSpan(rowIndex * RowBytes, RowBytes);
+    public Span<byte> GetRow(int rowIndex) => _buffer.Span.Slice(rowIndex * RowBytes, RowBytes);
 
     /// <summary>
-    /// Pins the sample buffer and returns the handle the caller must free.
+    /// Pins the rows and returns them at the address of the first row, pinned until the caller disposes them.
     /// </summary>
-    public GCHandle PinBuffer() => GCHandle.Alloc(_buffer, GCHandleType.Pinned);
+    public PdfPinnedMemory PinPixels()
+    {
+        if (!MemoryMarshal.TryGetArray<byte>(_buffer, out ArraySegment<byte> segment) || segment.Array == null)
+        {
+            throw new InvalidOperationException("The samples are not held in an array.");
+        }
+
+        return new PdfPinnedMemory(segment.Array, segment.Offset);
+    }
 
     /// <summary>
     /// Returns a buffer for the rows of samples of the given dimensions and layout, empty when they are invalid so the

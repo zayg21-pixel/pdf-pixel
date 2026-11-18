@@ -7,7 +7,7 @@ namespace PdfPixel.Jpx;
 
 /// <summary>
 /// Reads the tiles of a JPEG 2000 codestream into buffers, the selected components of a sample packed together at
-/// <see cref="BitsPerComponent"/>, in the order of the component selection.
+/// <see cref="JpxTileLayout.BitsPerComponent"/>, in the order of the component selection.
 /// </summary>
 public sealed class JpxTileReader
 {
@@ -35,30 +35,18 @@ public sealed class JpxTileReader
 
         _tileProvider = new JpxTileProvider(header, codestream, parameters);
         _tile = _tileProvider.CreateTile();
-
-        // TODO: [HIGH] Account for the reference grid origin. The image spans Xsiz - XOsiz by
-        // Ysiz - YOsiz, but these take Xsiz and Ysiz whole, so an image whose origin is away from
-        // zero comes out too large by the origin and its samples land at the wrong offset. The
-        // tile grid needs the same treatment, since a tile starts at XTOsiz + index * XTsiz.
-        // Covered by the failing baboon-offset-image and baboon-offset-tile corpus files.
-        Width = parameters.ReduceDimension((int)header.Width);
-        Height = parameters.ReduceDimension((int)header.Height);
-        TileWidth = parameters.ReduceDimension((int)header.TileWidth);
-        TileHeight = parameters.ReduceDimension((int)header.TileHeight);
+        Layout = new JpxTileLayout(header, parameters);
 
         IReadOnlyList<int> componentSelection = _tileProvider.ComponentSelection;
         int componentCount = componentSelection.Count;
-        int precisionBits = 0;
 
         _components = new int[componentCount];
 
         for (int index = 0; index < componentCount; index++)
         {
             _components[index] = componentSelection[index];
-            precisionBits = Math.Max(precisionBits, header.Components[_components[index]].PrecisionBits);
         }
 
-        BitsPerComponent = Math.Min(16, Math.Max(1, precisionBits));
         _sampleBias = new int[componentCount];
         _sampleShift = new int[componentCount];
         _componentPlanes = new int[componentCount][];
@@ -68,29 +56,14 @@ public sealed class JpxTileReader
             JpxComponent componentInfo = header.Components[_components[index]];
 
             _sampleBias[index] = (componentInfo.IsSigned) ? 1 << (componentInfo.PrecisionBits - 1) : 0;
-            _sampleShift[index] = BitsPerComponent - componentInfo.PrecisionBits;
+            _sampleShift[index] = Layout.BitsPerComponent - componentInfo.PrecisionBits;
         }
     }
 
     /// <summary>
-    /// Gets the image width in samples, at the decoded resolution.
+    /// Gets the size, tile grid and sample layout the tiles are read with.
     /// </summary>
-    public int Width { get; }
-
-    /// <summary>
-    /// Gets the image height in samples, at the decoded resolution.
-    /// </summary>
-    public int Height { get; }
-
-    /// <summary>
-    /// Gets the width of a tile in samples, at the decoded resolution.
-    /// </summary>
-    public int TileWidth { get; }
-
-    /// <summary>
-    /// Gets the height of a tile in samples, at the decoded resolution.
-    /// </summary>
-    public int TileHeight { get; }
+    public JpxTileLayout Layout { get; }
 
     /// <summary>
     /// Gets the number of tile columns.
@@ -108,35 +81,20 @@ public sealed class JpxTileReader
     public int TotalTiles => _tileProvider.TotalTiles;
 
     /// <summary>
-    /// Gets the components read, by index in the codestream, in the order they are packed.
-    /// </summary>
-    public IReadOnlyList<int> ComponentSelection => _components;
-
-    /// <summary>
-    /// Gets the number of components packed per sample.
-    /// </summary>
-    public int ComponentCount => _components.Length;
-
-    /// <summary>
-    /// Gets the bit depth components are packed at: the largest precision of the selected components, at most 16.
-    /// </summary>
-    public int BitsPerComponent { get; }
-
-    /// <summary>
     /// Returns the samples the tile at <paramref name="tileIndex"/> covers, at the decoded resolution.
     /// </summary>
     public JpxRectangle GetTileBounds(int tileIndex)
     {
-        int x = (tileIndex % TilesHorizontal) * TileWidth;
-        int y = (tileIndex / TilesHorizontal) * TileHeight;
+        int x = (tileIndex % TilesHorizontal) * Layout.TileWidth;
+        int y = (tileIndex / TilesHorizontal) * Layout.TileHeight;
 
-        return new JpxRectangle(x, y, Math.Min(TileWidth, Width - x), Math.Min(TileHeight, Height - y));
+        return new JpxRectangle(x, y, Math.Min(Layout.TileWidth, Layout.Width - x), Math.Min(Layout.TileHeight, Layout.Height - y));
     }
 
     /// <summary>
     /// Returns the number of bytes <paramref name="width"/> packed samples take.
     /// </summary>
-    public int GetRowBytes(int width) => ((width * ComponentCount * BitsPerComponent) + 7) / 8;
+    public int GetRowBytes(int width) => ((width * _components.Length * Layout.BitsPerComponent) + 7) / 8;
 
     /// <summary>
     /// Decodes the tile at <paramref name="tileIndex"/> and writes its rows to <paramref name="destination"/>, one
@@ -173,7 +131,7 @@ public sealed class JpxTileReader
             Span<byte> rowBytes = destination.Slice(row * rowStride, rowStride);
             int sampleRowOffset = row * _tile.Width;
 
-            switch (BitsPerComponent)
+            switch (Layout.BitsPerComponent)
             {
                 case 8:
                 {
@@ -198,7 +156,7 @@ public sealed class JpxTileReader
 
     /// <summary>
     /// Brings the first <paramref name="sampleCount"/> samples of every selected component to unsigned codes at
-    /// <see cref="BitsPerComponent"/>, in place: a signed component is biased by half its range, and a component
+    /// <see cref="JpxTileLayout.BitsPerComponent"/>, in place: a signed component is biased by half its range, and a component
     /// whose precision differs is shifted by the difference. A component selected twice is adjusted once.
     /// </summary>
     private void AdjustSamples(int sampleCount)
@@ -299,14 +257,14 @@ public sealed class JpxTileReader
     }
 
     /// <summary>
-    /// Writes <paramref name="width"/> samples of a tile row packed at <see cref="BitsPerComponent"/>, most significant
+    /// Writes <paramref name="width"/> samples of a tile row packed at <see cref="JpxTileLayout.BitsPerComponent"/>, most significant
     /// bit first, from sample column <paramref name="sampleOffset"/> of <paramref name="row"/>. The bits of the first
     /// and last bytes outside the samples are kept.
     /// </summary>
     private void WritePackedRow(in Span<byte> row, int sampleRowOffset, int sampleOffset, int width)
     {
         int componentCount = _components.Length;
-        int bitsPerComponent = BitsPerComponent;
+        int bitsPerComponent = Layout.BitsPerComponent;
         uint codeMask = (1u << bitsPerComponent) - 1u;
         int bitPosition = sampleOffset * componentCount * bitsPerComponent;
         int byteIndex = bitPosition >> 3;

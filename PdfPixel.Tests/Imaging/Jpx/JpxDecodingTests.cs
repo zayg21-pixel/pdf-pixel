@@ -82,7 +82,7 @@ public class JpxDecodingTests
     /// their first cell.
     /// </summary>
     [Theory(Skip = "Needs the reference grid origin: the image spans Xsiz - XOsiz by Ysiz - YOsiz, "
-        + "and a tile starts at XTOsiz + index * XTsiz. See the TODO in JpxTileReader.")]
+        + "and a tile starts at XTOsiz + index * XTsiz. See the TODO in JpxTileLayout.")]
     [InlineData("baboon-offset-image.j2k")]
     [InlineData("baboon-offset-tile.j2k")]
     public void ReferenceGridOffsets_DecodeCloseToGolden(string fileName) => AssertDecodesCloseToGolden(fileName);

@@ -1,4 +1,5 @@
 using PdfPixel.Geometry;
+using PdfPixel.Memory;
 using PdfPixel.Snap.Transparency;
 using System;
 
@@ -44,7 +45,7 @@ internal sealed class SnapTextObject : IDisposable
     /// Gets or sets the block the knockout group's result is in, rented from the scratch buffer,
     /// <see langword="null"/> until the group is open.
     /// </summary>
-    public SnapMemoryBlock? GroupBlock { get; set; }
+    public PdfMemoryBlock? GroupBlock { get; set; }
 
     /// <summary>
     /// Gets or sets the outlines, in device space, the glyphs add to the clip when the text object ends,

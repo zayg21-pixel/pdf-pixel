@@ -1,4 +1,5 @@
 using PdfPixel.Geometry;
+using PdfPixel.Imaging.Processing;
 using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Snap.Rasterization;
 using System;
@@ -13,7 +14,7 @@ namespace PdfPixel.Snap.Imaging;
 /// </summary>
 internal sealed class SnapAlignedStencil : SnapImageStencil
 {
-    private readonly SnapImageReader _reader;
+    private readonly PdfImageTileRowReader _reader;
     private readonly PdfImageRowAxisMapping _vertical;
     private readonly PdfIntegerRectangle _pixels;
     private readonly bool _readsBottomUp;
@@ -30,7 +31,7 @@ internal sealed class SnapAlignedStencil : SnapImageStencil
     /// column's sample footprint.
     /// </summary>
     public SnapAlignedStencil(
-        SnapImageReader reader,
+        PdfImageTileRowReader reader,
         in PdfImageRowAxisMapping vertical,
         in PdfIntegerRectangle pixels,
         bool readsBottomUp,

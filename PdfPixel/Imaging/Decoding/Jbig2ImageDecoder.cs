@@ -3,6 +3,7 @@ using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
 using PdfPixel.Jbig2;
+using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Streams;
 using System;
@@ -26,11 +27,11 @@ internal sealed class Jbig2ImageDecoder : PdfImageDecoder
             ?? PdfColorSpaceResolver.ResolveDeviceConverter(PdfColorSpaceType.DeviceGray);
     }
 
-    protected override PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, IPdfExecutionObserver? observer)
+    public override PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, int tileSize, IPdfExecutionObserver? observer)
     {
-        PdfImageSampleInfo sampleInfo = EnsureSampleInfo();
+        PdfImageSampleInfo sampleInfo = EnsureSampleInfo(tileSize);
 
-        _samples = Cache.Find(Image, WholeImageKey);
+        _samples = Image.Document.ObjectCache.Images.FindDecoded(Image, WholeImageKey);
 
         if (_samples == null)
         {
@@ -52,11 +53,11 @@ internal sealed class Jbig2ImageDecoder : PdfImageDecoder
 
     protected override void DropTiles() => _samples = null;
 
-    private PdfImageSampleInfo EnsureSampleInfo()
+    private PdfImageSampleInfo EnsureSampleInfo(int tileSize)
     {
-        if (_sampleInfo == null)
+        if (_sampleInfo == null || !HasTileSize(_sampleInfo, tileSize))
         {
-            _sampleInfo = new PdfImageSampleInfo(CreateGrid(new PdfIntegerSize(Image.Width, Image.Height)), descaleFactor: 1, Image.BitsPerComponent, 1, _colorSpaceConverter);
+            _sampleInfo = new PdfImageSampleInfo(CreateGrid(new PdfIntegerSize(Image.Width, Image.Height), tileSize), descaleFactor: 1, Image.BitsPerComponent, 1, _colorSpaceConverter);
         }
 
         return _sampleInfo;
@@ -65,22 +66,26 @@ internal sealed class Jbig2ImageDecoder : PdfImageDecoder
     /// <summary>
     /// Decodes the page and puts its rows, every bit inverted, into the cache.
     /// </summary>
-    private byte[] DecodeSamples(IPdfExecutionObserver? observer)
+    private ReadOnlyMemory<byte> DecodeSamples(IPdfExecutionObserver? observer)
     {
         Jbig2Bitmap bitmap = DecodeBitmap(observer);
-        byte[] samples = bitmap.ReadOnlyData.ToArray();
+        PdfMemoryBlock samples = Image.Document.MemoryPool.Rent(bitmap.ReadOnlyData.Length, (int)PdfMemoryCategory.ImageData);
+        Span<byte> data = samples.Memory.Span;
 
-        Invert(samples);
+        // TODO: Decode the page straight into the block once JBIG2 takes an allocator (POOLING-TODO step 1, item 9).
+        bitmap.ReadOnlyData.CopyTo(data);
+        Invert(data);
 
         _rowStride = bitmap.Stride;
-        Cache.Put(Image, WholeImageKey, samples);
+        Image.Document.ObjectCache.Images.PutDecoded(Image, WholeImageKey, samples);
 
-        return samples;
+        return samples.Memory;
     }
 
     private Jbig2Bitmap DecodeBitmap(IPdfExecutionObserver? observer)
     {
-        ReadOnlyMemory<byte> imageData = Image.Stream.DecodeAsMemory(observer);
+        using PdfMemoryBlock imageBlock = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.ImageStreams, observer);
+        ReadOnlyMemory<byte> imageData = imageBlock.Memory;
 
         if (imageData.IsEmpty)
         {
@@ -122,7 +127,8 @@ internal sealed class Jbig2ImageDecoder : PdfImageDecoder
 
     private static Jbig2SegmentCache? DecodeGlobalsCache(PdfObject globalsObject)
     {
-        ReadOnlyMemory<byte> globalsData = globalsObject.Stream.DecodeAsMemory();
+        using PdfMemoryBlock globalsBlock = globalsObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
+        ReadOnlyMemory<byte> globalsData = globalsBlock.Memory;
         if (globalsData.IsEmpty)
         {
             return null;

@@ -9,6 +9,7 @@ using PdfPixel.Fonts.Mapping;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Forms;
 using PdfPixel.Imaging.Decoding;
+using PdfPixel.Memory;
 using PdfPixel.Navigation;
 using PdfPixel.Objects;
 using PdfPixel.OptionalContent;
@@ -41,6 +42,7 @@ internal class PdfDocument : IPdfDocumentInternal
     /// </summary>
     /// <param name="loggerFactory">The logger factory for creating loggers.</param>
     /// <param name="fontSubstitutor">The font source substituted typefaces are loaded from.</param>
+    /// <param name="memoryPool">The memory pool the document rents from.</param>
     /// <param name="fileStream">The input stream containing the PDF file data.</param>
     /// <param name="onCredentialRequested">Called when the empty user password does not decrypt the document.</param>
     /// <exception cref="PdfInvalidDocumentException">Thrown if the catalog root is not found.</exception>
@@ -48,12 +50,14 @@ internal class PdfDocument : IPdfDocumentInternal
     public PdfDocument(
         ILoggerFactory loggerFactory,
         IFontSubstitutor fontSubstitutor,
+        PdfMemoryPool memoryPool,
         Stream fileStream,
         PdfCredentialRequestedCallback? onCredentialRequested)
     {
         LoggerFactory = loggerFactory;
+        MemoryPool = memoryPool;
         _logger = loggerFactory.CreateLogger<PdfDocument>();
-        _streamDecoder = new PdfStreamDecoder(loggerFactory);
+        _streamDecoder = new PdfStreamDecoder(loggerFactory, memoryPool);
         FontProvider = new FontProvider(fontSubstitutor, this);
         _objectCache = new PdfDocumentObjectCache(this);
         _colorSpaceResolver = new PdfColorSpaceResolver(this);
@@ -131,6 +135,9 @@ internal class PdfDocument : IPdfDocumentInternal
 
     /// <inheritdoc/>
     public ILoggerFactory LoggerFactory { get; }
+
+    /// <inheritdoc/>
+    public PdfMemoryPool MemoryPool { get; }
 
     /// <inheritdoc />
     public FontProvider FontProvider { get; }
@@ -236,6 +243,9 @@ internal class PdfDocument : IPdfDocumentInternal
     PdfStreamDecoder IPdfDocumentInternal.StreamDecoder => _streamDecoder;
 
     BufferedStream IPdfDocumentInternal.Stream => _stream;
+
+    /// <inheritdoc />
+    public void TrimImageCache(long capacity) => _objectCache.Images.Trim(capacity);
 
     /// <summary>
     /// Resolves the catalog of <paramref name="crossReference"/>.

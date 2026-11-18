@@ -20,10 +20,6 @@ namespace PdfPixel.Snap;
 
 public sealed partial class PdfSnapSurface
 {
-    private const int FloatBitsPerComponent = sizeof(float) * 8;
-
-    private static readonly PdfRange[] UnitDecode = [new PdfRange(0f, 1f)];
-
     // The image occupies the unit square of user space with its first row at the top.
     private static readonly PdfRectangle ImageFootprint = new(0, 0, 1, 1);
 
@@ -84,7 +80,7 @@ public sealed partial class PdfSnapSurface
             return;
         }
 
-        DrawImage(decoder, GetMaskImage(image)?.Decoder, paint, source, ImageMatrix);
+        DrawImage(decoder, image.MaskImage?.Decoder, paint, source, ImageMatrix);
     }
 
     /// <summary>
@@ -136,31 +132,10 @@ public sealed partial class PdfSnapSurface
         }
         finally
         {
-            decoder.ReleaseTiles();
-            maskDecoder?.ReleaseTiles();
-        }
-    }
+            PdfCommandExecutionParameters parameters = _executionContext.Parameters;
 
-    /// <summary>
-    /// Returns the image <paramref name="image"/> is masked by: its soft mask or its stencil mask, or
-    /// <see langword="null"/> when no image masks it.
-    /// </summary>
-    private static PdfImage? GetMaskImage(PdfImage image)
-    {
-        switch (image.MaskKind)
-        {
-            case PdfImageMaskKind.SoftMask:
-            {
-                return image.SoftMask;
-            }
-            case PdfImageMaskKind.Mask:
-            {
-                return image.Mask;
-            }
-            default:
-            {
-                return null;
-            }
+            decoder.ReleaseTiles(parameters.ImageCacheMode, parameters.ImageCacheCapacity);
+            maskDecoder?.ReleaseTiles(parameters.ImageCacheMode, parameters.ImageCacheCapacity);
         }
     }
 
@@ -212,7 +187,7 @@ public sealed partial class PdfSnapSurface
         PdfImageSampleInfo samples = decodeInfo.Samples;
         PdfPaint samplesPaint = paint.WithColorSpace(samples.ColorSpace, paint.DeviceColorMapping);
         PdfColorSpaceConverter colorSpace = samplesPaint.DeviceColorMapping.Map(samplesPaint.ColorSpace);
-        PdfRange[] decode = GetColorDecode(decoder.Decode, colorSpace, samples.ComponentCount, samples.BitsPerComponent);
+        PdfRange[] decode = PdfImageSourceSteps.GetColorDecode(decoder.Decode, colorSpace, samples.ComponentCount, samples.BitsPerComponent);
         PdfPalette? palette = null;
         PdfPaint imagePaint = samplesPaint;
 
@@ -237,7 +212,7 @@ public sealed partial class PdfSnapSurface
             colorKey = decoder.ColorKeyMask;
         }
 
-        SnapImageSourceSteps colorSteps = SnapImageSourceSteps.ForColors(samples, decode, colorKey, palette);
+        PdfImageSourceSteps colorSteps = PdfImageSourceSteps.ForColors(samples, decode, colorKey, palette);
         SnapImagePlacement colors = CreatePlacement(decoder, readsAlpha: false, invertsSamples: false, samples, colorSteps, area);
 
         try
@@ -262,7 +237,7 @@ public sealed partial class PdfSnapSurface
         in SnapImageArea area,
         PdfImageDecodeInfo decodeInfo,
         PdfRange[] decode,
-        SnapImageSourceSteps colorSteps,
+        PdfImageSourceSteps colorSteps,
         SnapImagePlacement colors,
         PdfPalette? palette,
         PdfPaint imagePaint)
@@ -278,7 +253,7 @@ public sealed partial class PdfSnapSurface
                 if (maskDecoder != null)
                 {
                     PdfImageSampleInfo maskSamples = SelectImageTiles(maskDecoder, area).Samples;
-                    SnapImageSourceSteps maskSteps = SnapImageSourceSteps.ForMask(maskSamples, GetMaskDecode(maskDecoder.Decode));
+                    PdfImageSourceSteps maskSteps = PdfImageSourceSteps.ForMask(maskSamples, PdfImageSourceSteps.GetMaskDecode(maskDecoder.Decode));
 
                     mask = CreatePlacement(maskDecoder, readsAlpha: false, invertsSamples: false, maskSamples, maskSteps, area);
                     matte = decoder.Matte;
@@ -293,11 +268,11 @@ public sealed partial class PdfSnapSurface
 
                 if (alphaSamples != null)
                 {
-                    mask = CreatePlacement(decoder, readsAlpha: true, invertsSamples: false, alphaSamples, SnapImageSourceSteps.ForMask(alphaSamples, UnitDecode), area);
+                    mask = CreatePlacement(decoder, readsAlpha: true, invertsSamples: false, alphaSamples, PdfImageSourceSteps.ForMask(alphaSamples, PdfImageSourceSteps.GetMaskDecode(null)), area);
 
                     if (maskKind == PdfImageMaskKind.PremultipliedSoftMaskInData && palette == null)
                     {
-                        matte = GetDecodedZero(decode);
+                        matte = PdfImageSourceSteps.GetDecodedZero(decode);
                     }
                 }
 
@@ -375,7 +350,7 @@ public sealed partial class PdfSnapSurface
             region = unitToDevice.Invert().MapRect(_state.VisibleRegion.Value);
         }
 
-        return decoder.SelectTiles(targetSize, region, _imageCache, _executionContext.ExecutionObserver);
+        return decoder.SelectTiles(targetSize, region, _executionContext.Parameters.ImageTileSize, _executionContext.ExecutionObserver);
     }
 
     private SnapImagePlacement CreatePlacement(
@@ -383,12 +358,14 @@ public sealed partial class PdfSnapSurface
         bool readsAlpha,
         bool invertsSamples,
         PdfImageSampleInfo samples,
-        SnapImageSourceSteps sourceSteps,
+        PdfImageSourceSteps sourceSteps,
         in SnapImageArea area)
     {
         PdfIntegerSize sampleSize = samples.Grid.ImageSize;
         PdfMatrix unitToDevice = area.UnitToDevice;
         PdfIntegerRectangle visible = area.Visible;
+        IPdfExecutionObserver observer = _executionContext.ExecutionObserver;
+        var memoryCategory = (int)PdfSnapMemoryCategory.ImageRows;
 
         if (area.IsAligned)
         {
@@ -396,7 +373,18 @@ public sealed partial class PdfSnapSurface
             PdfImageRowAxisMapping vertical = PdfSnapGrid.GetImageRowMapping(sampleSize.Height, visible, unitToDevice);
             bool mirrors = unitToDevice.ScaleX < 0;
             bool readsBottomUp = unitToDevice.ScaleY < 0;
-            SnapImageRowSource rowSource = CreateRowSource(decoder, readsAlpha, invertsSamples, samples, sourceSteps, horizontal, vertical, readsBottomUp, mirrors, keptRowCount: 1);
+            PdfImageRowSource rowSource = sourceSteps.CreateRowSource(
+                decoder,
+                readsAlpha,
+                invertsSamples,
+                horizontal,
+                vertical,
+                readsBottomUp,
+                mirrors,
+                keptRowCount: 1,
+                observer,
+                Scratch.MemoryPool,
+                memoryCategory);
 
             return new SnapAlignedImagePlacement(rowSource, visible);
         }
@@ -404,7 +392,18 @@ public sealed partial class PdfSnapSurface
         {
             SnapResizedImageGrid grid = PdfSnapGrid.GetResizedImageGrid(sampleSize, visible, unitToDevice);
             int bandRowCount = GetBandRowCount(grid.DeviceToResized, visible.Width, grid.Vertical.DestinationCount);
-            SnapImageRowSource rowSource = CreateRowSource(decoder, readsAlpha, invertsSamples, samples, sourceSteps, grid.Horizontal, grid.Vertical, grid.ReadsBottomUp, mirrors: false, bandRowCount);
+            PdfImageRowSource rowSource = sourceSteps.CreateRowSource(
+                decoder,
+                readsAlpha,
+                invertsSamples,
+                grid.Horizontal,
+                grid.Vertical,
+                grid.ReadsBottomUp,
+                mirrors: false,
+                bandRowCount,
+                observer,
+                Scratch.MemoryPool,
+                memoryCategory);
 
             return new SnapTransformedImagePlacement(rowSource, grid.DeviceToResized, visible, grid.Horizontal.DestinationCount, grid.Vertical.DestinationCount);
         }
@@ -419,203 +418,6 @@ public sealed partial class PdfSnapSurface
         int crossedRows = (int)Math.Ceiling(Math.Abs(deviceToResized.SkewY) * visibleWidth) + 2;
 
         return Math.Max(1, Math.Min(resizedHeight, crossedRows));
-    }
-
-    private SnapImageRowSource CreateRowSource(
-        IPdfImageDecoder decoder,
-        bool readsAlpha,
-        bool invertsSamples,
-        PdfImageSampleInfo samples,
-        SnapImageSourceSteps sourceSteps,
-        in PdfImageRowAxisMapping horizontal,
-        in PdfImageRowAxisMapping vertical,
-        bool readsBottomUp,
-        bool mirrors,
-        int keptRowCount)
-    {
-        int channelCount = sourceSteps.ChannelCount;
-        PdfImageRowInterpolationMode? interpolation = null;
-
-        if (horizontal.Grows || vertical.Grows)
-        {
-            interpolation = GetInterpolationMode(decoder, sourceSteps);
-        }
-
-        (IPdfImageRowProcessingStep[] resizeSteps, PdfIntegerRectangle window) = CreateResize(sourceSteps, horizontal, vertical, interpolation);
-        SnapImageReader reader = new(decoder, readsAlpha, invertsSamples, samples, _executionContext.ExecutionObserver, window.Left, window.Width, Scratch.MemoryPool);
-        IPdfImageRowProcessingStep[] steps = sourceSteps.Create(window.Width, resizeSteps, mirrors);
-
-        return new SnapImageRowSource(
-            reader,
-            window.Top,
-            window.Height,
-            samples.Grid.ImageSize.Height,
-            readsBottomUp,
-            steps,
-            channelCount,
-            horizontal.DestinationCount,
-            keptRowCount,
-            Scratch.MemoryPool);
-    }
-
-    /// <summary>
-    /// Returns how a source is interpolated where it is enlarged, by its <see cref="SnapImageInterpolation"/>, or
-    /// <see langword="null"/> when it is not.
-    /// </summary>
-    private static PdfImageRowInterpolationMode? GetInterpolationMode(IPdfImageDecoder decoder, SnapImageSourceSteps sourceSteps)
-    {
-        if (sourceSteps.Interpolation == SnapImageInterpolation.ByArea)
-        {
-            return PdfImageRowInterpolationMode.Area;
-        }
-        else if (sourceSteps.Interpolation == SnapImageInterpolation.AsRequested && decoder.Interpolate)
-        {
-            return PdfImageRowInterpolationMode.Linear;
-        }
-        else
-        {
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// Returns the steps resizing to device scale, on packed codes or on floats after a palette or color key, and the
-    /// source window they read: the box resize, followed when there is an <paramref name="interpolation"/> by the
-    /// interpolation of the axes that grow, which the box resize then keeps at their source samples. Where both axes
-    /// map one source sample to one destination sample there is nothing to resize: packed codes are only unpacked.
-    /// </summary>
-    private static (IPdfImageRowProcessingStep[] Steps, PdfIntegerRectangle Window) CreateResize(
-        SnapImageSourceSteps sourceSteps,
-        in PdfImageRowAxisMapping horizontal,
-        in PdfImageRowAxisMapping vertical,
-        PdfImageRowInterpolationMode? interpolation)
-    {
-        if (interpolation == null && horizontal.IsOneToOne && vertical.IsOneToOne)
-        {
-            int left = horizontal.GetNearestSource(0);
-            int top = vertical.GetNearestSource(0);
-            PdfIntegerRectangle window = new(left, top, left + horizontal.DestinationCount, top + vertical.DestinationCount);
-
-            if (sourceSteps.AveragesCodes)
-            {
-                return ([new PdfImageRowUnpackStep(window.Width, sourceSteps.ChannelCount, sourceSteps.BitsPerComponent)], window);
-            }
-            else
-            {
-                return ([], window);
-            }
-        }
-        else if (interpolation != null)
-        {
-            PdfImageRowAxisMapping boxHorizontal = GetBoxMapping(horizontal);
-            PdfImageRowAxisMapping boxVertical = GetBoxMapping(vertical);
-            PdfImageRowResizeStep box = CreateBoxResize(sourceSteps, boxHorizontal, boxVertical);
-            PdfImageRowInterpolationStep interpolationStep = new(sourceSteps.ChannelCount, interpolation.Value, horizontal, vertical);
-
-            return ([box, interpolationStep], box.SourceWindow);
-        }
-        else
-        {
-            PdfImageRowResizeStep box = CreateBoxResize(sourceSteps, horizontal, vertical);
-
-            return ([box], box.SourceWindow);
-        }
-    }
-
-    /// <summary>
-    /// Returns the mapping the box resize uses along an axis that is interpolated after it: the source samples the
-    /// interpolation reads where the axis grows, otherwise the axis as it is.
-    /// </summary>
-    private static PdfImageRowAxisMapping GetBoxMapping(in PdfImageRowAxisMapping mapping)
-    {
-        if (mapping.Grows)
-        {
-            return mapping.GetSourceSamplesMapping(mapping.GetInterpolationRange());
-        }
-        else
-        {
-            return mapping;
-        }
-    }
-
-    private static PdfImageRowResizeStep CreateBoxResize(
-        SnapImageSourceSteps sourceSteps,
-        in PdfImageRowAxisMapping horizontal,
-        in PdfImageRowAxisMapping vertical)
-    {
-        if (sourceSteps.AveragesCodes)
-        {
-            return new PdfImageRowResizeStep(sourceSteps.ChannelCount, PdfImageSampleFormat.Integer, sourceSteps.BitsPerComponent, horizontal, vertical);
-        }
-        else
-        {
-            return new PdfImageRowResizeStep(sourceSteps.ChannelCount, PdfImageSampleFormat.Float, FloatBitsPerComponent, horizontal, vertical);
-        }
-    }
-
-    /// <summary>
-    /// Returns the image's /Decode, or the default of ISO 32000-2 Table 88.
-    /// </summary>
-    private static PdfRange[] GetColorDecode(PdfRange[]? decode, PdfColorSpaceConverter colorSpace, int componentCount, int bitsPerComponent)
-    {
-        if (decode?.Length == componentCount)
-        {
-            return decode;
-        }
-
-        var defaultDecode = new PdfRange[componentCount];
-
-        if (colorSpace is PdfIndexedColorSpaceConverter)
-        {
-            defaultDecode[0] = new PdfRange(0f, (1 << bitsPerComponent) - 1);
-            return defaultDecode;
-        }
-
-        PdfRange[]? componentRanges = colorSpace.ComponentRanges;
-
-        for (int componentIndex = 0; componentIndex < componentCount; componentIndex++)
-        {
-            if (componentRanges?.Length == componentCount)
-            {
-                defaultDecode[componentIndex] = componentRanges[componentIndex];
-            }
-            else
-            {
-                defaultDecode[componentIndex] = new PdfRange(0f, 1f);
-            }
-        }
-
-        return defaultDecode;
-    }
-
-    private static PdfRange[] GetMaskDecode(PdfRange[]? decode)
-    {
-        if (decode?.Length == 1)
-        {
-            return decode;
-        }
-
-        return UnitDecode;
-    }
-
-    /// <summary>
-    /// Returns whether a stencil mask paints where the sample is zero (ISO 32000-2 8.9.6.2); a Decode of [1 0] swaps it.
-    /// </summary>
-    private static bool StencilPaintsOnZero(PdfRange[]? decode) => decode == null || decode.Length < 1 || decode[0].Min < decode[0].Max;
-
-    /// <summary>
-    /// Returns what each component's code 0 decodes to: the matte of colors premultiplied with an opacity channel.
-    /// </summary>
-    private static float[] GetDecodedZero(PdfRange[] decode)
-    {
-        var values = new float[decode.Length];
-
-        for (int component = 0; component < decode.Length; component++)
-        {
-            values[component] = decode[component].Min;
-        }
-
-        return values;
     }
 
     private readonly struct SnapImageArea
@@ -635,165 +437,6 @@ public sealed partial class PdfSnapSurface
         public bool IsAligned { get; }
 
         public SnapImageFootprint Footprint { get; }
-    }
-
-    /// <summary>
-    /// The row-processing steps of one image source around its resize.
-    /// </summary>
-    private sealed class SnapImageSourceSteps
-    {
-        private readonly PdfImageSampleInfo _samples;
-        private readonly PdfRange[]? _decode;
-        private readonly int[]? _colorKey;
-        private readonly PdfPalette? _palette;
-
-        private SnapImageSourceSteps(
-            PdfImageSampleInfo samples,
-            PdfRange[]? decode,
-            int[]? colorKey,
-            PdfPalette? palette,
-            int componentCount,
-            SnapImageInterpolation interpolation)
-        {
-            _samples = samples;
-            _decode = decode;
-            _colorKey = colorKey;
-            _palette = palette;
-            ComponentCount = componentCount;
-            Interpolation = interpolation;
-        }
-
-        public int ComponentCount { get; }
-
-        /// <summary>
-        /// Gets how the source is interpolated where it is enlarged.
-        /// </summary>
-        public SnapImageInterpolation Interpolation { get; }
-
-        /// <summary>
-        /// Gets the components, plus the color key's shape when there is one.
-        /// </summary>
-        public int ChannelCount => ComponentCount + ((_colorKey != null) ? 1 : 0);
-
-        public static SnapImageSourceSteps ForColors(PdfImageSampleInfo samples, PdfRange[] decode, int[]? colorKey, PdfPalette? palette)
-        {
-            int componentCount = (palette != null) ? palette.BaseColorSpace.Components : samples.ComponentCount;
-            var interpolation = SnapImageInterpolation.AsRequested;
-
-            if (samples.BitsPerComponent == 1)
-            {
-                interpolation = SnapImageInterpolation.ByArea;
-            }
-
-            return new SnapImageSourceSteps(samples, decode, colorKey, palette, componentCount, interpolation);
-        }
-
-        public static SnapImageSourceSteps ForMask(PdfImageSampleInfo samples, PdfRange[] decode)
-            => new(samples, decode, null, null, 1, SnapImageInterpolation.AsRequested);
-
-        public static SnapImageSourceSteps ForStencil(PdfImageSampleInfo samples)
-            => new(samples, null, null, null, 1, SnapImageInterpolation.Never);
-
-        /// <summary>
-        /// Gets whether the source, without palette or color key, is resized by averaging its packed codes before
-        /// Decode.
-        /// </summary>
-        public bool AveragesCodes => _palette == null && _colorKey == null;
-
-        public int BitsPerComponent => _samples.BitsPerComponent;
-
-        public IPdfImageRowProcessingStep[] Create(int width, IPdfImageRowProcessingStep[] resizeSteps, bool mirrors)
-        {
-            List<IPdfImageRowProcessingStep> steps = [];
-
-            if (AveragesCodes)
-            {
-                steps.AddRange(resizeSteps);
-
-                if (_decode != null && !IsUnitDecode(_decode))
-                {
-                    steps.Add(new PdfImageRowDecodeStep(_decode, ChannelCount));
-                }
-            }
-            else
-            {
-                AddUnpackedSteps(steps, width, resizeSteps);
-            }
-
-            if (mirrors)
-            {
-                steps.Add(new PdfImageRowMirrorStep(ChannelCount));
-            }
-
-            return steps.ToArray();
-        }
-
-        /// <summary>
-        /// Returns whether every range of <paramref name="decode"/> is 0 to 1, so that it maps samples onto themselves.
-        /// </summary>
-        private static bool IsUnitDecode(PdfRange[] decode)
-        {
-            foreach (PdfRange range in decode)
-            {
-                if (range.Min != 0f || range.Max != 1f)
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        /// <summary>
-        /// Adds the color key on raw codes, unpack and Decode or the palette lookup, and premultiplies by the key around
-        /// the resize.
-        /// </summary>
-        private void AddUnpackedSteps(List<IPdfImageRowProcessingStep> steps, int width, IPdfImageRowProcessingStep[] resizeSteps)
-        {
-            int bitsPerComponent = _samples.BitsPerComponent;
-            int componentCount = _samples.ComponentCount;
-            bool hasColorKey = _colorKey != null;
-
-            if (_colorKey != null)
-            {
-                steps.Add(new PdfImageRowColorKeyMaskStep(width, componentCount, bitsPerComponent, _colorKey));
-            }
-
-            if (_palette != null && _decode != null)
-            {
-                steps.Add(new PdfImageRowLookupStep(CreatePaletteSampler(_palette, _decode), width, bitsPerComponent, ComponentCount, hasColorKey));
-            }
-            else
-            {
-                steps.Add(new PdfImageRowUnpackStep(width, ChannelCount, bitsPerComponent));
-
-                if (_decode != null && !IsUnitDecode(_decode))
-                {
-                    steps.Add(new PdfImageRowDecodeStep(_decode, ChannelCount));
-                }
-            }
-
-            if (hasColorKey)
-            {
-                steps.Add(new PdfImageRowPremultiplyStep(ComponentCount, PdfImageSampleFormat.Float, FloatBitsPerComponent));
-            }
-
-            steps.AddRange(resizeSteps);
-
-            if (hasColorKey)
-            {
-                steps.Add(new PdfImageRowUnpremultiplyStep(ComponentCount, PdfImageSampleFormat.Float, FloatBitsPerComponent));
-            }
-        }
-
-        private static PdfColorSampler CreatePaletteSampler(PdfPalette palette, PdfRange[] decode)
-        {
-            int baseComponentCount = palette.BaseColorSpace.Components;
-            PdfChainedColorTransform baseIdentity = new(new ChainedColorTransform(), baseComponentCount, baseComponentCount);
-            IPdfColorTransform[] transforms = [new PdfDecodeColorTransform(decode), new PdfPaletteColorTransform(palette, baseIdentity)];
-
-            return new PdfColorSampler(transforms);
-        }
     }
 
     private readonly struct SnapImageGeometry : ISnapGeometry

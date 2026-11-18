@@ -4,6 +4,7 @@ using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
+using PdfPixel.Memory;
 using PdfPixel.Objects;
 using System;
 using System.Collections.Generic;
@@ -19,9 +20,9 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     /// <summary>
     /// The key of samples decoded whole, at their stored size.
     /// </summary>
-    protected static readonly PdfImageCacheKey WholeImageKey = new(plane: 0, descaleFactor: 1, part: 0);
+    protected static readonly PdfImageCacheKey WholeImageKey = new(plane: 0, descaleFactor: 1, tileSize: null, part: 0); // TODO: belongs to PdfImageCacheKey
 
-    private IPdfImageCache? _cache;
+    private PdfMemoryBlock? _decodedStream;
 
     /// <summary>
     /// Initializes the base decoder of <paramref name="image"/>.
@@ -38,12 +39,6 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     /// Source PDF image to decode.
     /// </summary>
     protected PdfImage Image { get; }
-
-    /// <summary>
-    /// Gets the cache the selected tiles are decoded into and kept in.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">No tiles are selected.</exception>
-    protected IPdfImageCache Cache => _cache ?? throw new InvalidOperationException("No tiles are selected.");
 
     /// <inheritdoc />
     public PdfImageMaskKind MaskKind => Image.MaskKind;
@@ -109,12 +104,7 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     }
 
     /// <inheritdoc />
-    public PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, IPdfImageCache cache, IPdfExecutionObserver? observer)
-    {
-        _cache = cache ?? throw new ArgumentNullException(nameof(cache));
-
-        return SelectTiles(targetSize, region, observer);
-    }
+    public abstract PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, int tileSize, IPdfExecutionObserver? observer);
 
     /// <inheritdoc />
     public abstract PdfImageTile? GetTile(int tileIndex, IPdfExecutionObserver? observer);
@@ -123,22 +113,18 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     public virtual PdfImageTile? GetAlphaTile(int tileIndex, IPdfExecutionObserver? observer) => null;
 
     /// <inheritdoc />
-    public void ReleaseTiles()
+    public void ReleaseTiles(PdfImageCacheMode cacheMode, long cacheCapacity)
     {
         DropTiles();
+        _decodedStream?.Dispose();
+        _decodedStream = null;
+        Image.Document.ObjectCache.Images.ReleaseDecoded(Image);
 
-        if (_cache != null)
+        if (cacheMode == PdfImageCacheMode.Automatic)
         {
-            _cache.Release(Image);
-            _cache = null;
+            Image.Document.ObjectCache.Images.Trim(cacheCapacity);
         }
     }
-
-    /// <summary>
-    /// Selects the tiles <see cref="GetTile"/> returns until the next selection, decoded into and kept in
-    /// <see cref="Cache"/>.
-    /// </summary>
-    protected abstract PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, IPdfExecutionObserver? observer);
 
     /// <summary>
     /// Drops the decoder's references to the selected tiles, which go back to the cache.
@@ -148,15 +134,29 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     }
 
     /// <summary>
-    /// Returns the tile grid over <paramref name="sampleSize"/> decoded samples, in tiles of the cache's tile size
-    /// rounded up to whole bytes of samples.
+    /// Returns the image's decoded stream, rented from the memory pool until <see cref="ReleaseTiles"/>.
     /// </summary>
-    protected PdfTileInfo CreateGrid(in PdfIntegerSize sampleSize)
+    protected ReadOnlyMemory<byte> GetDecodedStream(IPdfExecutionObserver? observer)
     {
-        int tileSize = (Math.Max(1, Cache.TileSize) + 7) & ~7;
+        if (_decodedStream == null)
+        {
+            _decodedStream = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.ImageStreams, observer);
+        }
 
-        return new PdfTileInfo(sampleSize, new PdfIntegerSize(tileSize, tileSize));
+        return _decodedStream.Value.Memory;
     }
+
+    /// <summary>
+    /// Returns the tile grid over <paramref name="sampleSize"/> decoded samples, in square tiles of
+    /// <paramref name="tileSize"/> samples.
+    /// </summary>
+    protected static PdfTileInfo CreateGrid(in PdfIntegerSize sampleSize, int tileSize) => new(sampleSize, new PdfIntegerSize(tileSize, tileSize));
+
+    /// <summary>
+    /// Returns whether <paramref name="samples"/> are split into square tiles of <paramref name="tileSize"/> samples.
+    /// </summary>
+    protected static bool HasTileSize(PdfImageSampleInfo samples, int tileSize)
+        => samples.Grid.TileWidth == tileSize && samples.Grid.TileHeight == tileSize;
 
     /// <summary>
     /// Returns a view over the tile at <paramref name="tileIndex"/> of samples held whole in <paramref name="data"/>,

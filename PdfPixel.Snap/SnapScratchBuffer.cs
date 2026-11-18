@@ -1,3 +1,4 @@
+using PdfPixel.Memory;
 using PdfPixel.Snap.Clipping;
 using PdfPixel.Snap.Rasterization;
 using System;
@@ -13,7 +14,7 @@ internal sealed class SnapScratchBuffer
     /// <summary>
     /// Initializes the buffers of a surface drawing its layers in <paramref name="memoryPool"/>.
     /// </summary>
-    public SnapScratchBuffer(PdfSnapMemoryPool memoryPool) => MemoryPool = memoryPool ?? throw new ArgumentNullException(nameof(memoryPool));
+    public SnapScratchBuffer(PdfMemoryPool memoryPool) => MemoryPool = memoryPool ?? throw new ArgumentNullException(nameof(memoryPool));
 
     private readonly ScratchRow<float> _sourceTerms = new();
     private readonly ScratchRow<float> _backdropColors = new();
@@ -28,7 +29,7 @@ internal sealed class SnapScratchBuffer
     private readonly ScratchRow<float> _rowMask = new();
     private readonly ScratchRow<SnapCoverageRun> _stencilRuns = new();
 
-    public PdfSnapMemoryPool MemoryPool { get; }
+    public PdfMemoryPool MemoryPool { get; }
 
     public SnapEdgeList Edges { get; } = new();
 

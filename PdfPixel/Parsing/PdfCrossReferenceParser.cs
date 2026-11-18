@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
+using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 
@@ -53,7 +54,8 @@ internal sealed class PdfCrossReferenceParser
     /// <param name="entries">The index the entries are added to.</param>
     public void ApplyCrossReferenceStream(PdfObject crossReferenceStream, Dictionary<PdfReference, PdfObjectInfo> entries)
     {
-        ReadOnlyMemory<byte> decoded = crossReferenceStream.Stream.DecodeAsMemory();
+        using PdfMemoryBlock decodedBlock = crossReferenceStream.Stream.DecodeAsMemory((int)PdfMemoryCategory.FileStructure);
+        ReadOnlyMemory<byte> decoded = decodedBlock.Memory;
         if (decoded.IsEmpty)
         {
             _logger.LogWarning("Cross-reference stream {Reference} decoded to nothing.", crossReferenceStream.Reference);
@@ -303,7 +305,8 @@ internal sealed class PdfCrossReferenceParser
             return null;
         }
 
-        ReadOnlyMemory<byte> decoded = xrefObject.Stream.DecodeAsMemory();
+        using PdfMemoryBlock decodedBlock = xrefObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.FileStructure);
+        ReadOnlyMemory<byte> decoded = decodedBlock.Memory;
         if (decoded.IsEmpty)
         {
             _logger.LogWarning("Decoded xref stream empty.");

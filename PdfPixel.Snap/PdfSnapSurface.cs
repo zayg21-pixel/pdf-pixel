@@ -7,6 +7,7 @@ using PdfPixel.Content;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Decoding;
 using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Memory;
 using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Text;
 using PdfPixel.Snap.Transparency;
@@ -41,8 +42,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     private readonly Stack<SnapGraphicsState> _savedStates = [];
     private readonly HashSet<PdfCommandKind> _reportedUnsupportedKinds = []; // TODO: remove
     private readonly SnapLayer _root;
-    private readonly SnapMemoryBlock? _rootBlock;
-    private readonly IPdfImageCache _imageCache;
+    private readonly PdfMemoryBlock? _rootBlock;
     private readonly float[] _sourceColor; // TODO: probably better use stack alloc
     private readonly float[] _groupColor;
     private PdfCommandExecutionContext _executionContext;
@@ -79,12 +79,12 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         _root.MarkAllPainted();
     }
 
-    private PdfSnapSurface(int width, int height, SnapMemoryBlock rootBlock, PdfSnapSurfaceParameters parameters, PdfCommandExecutionContext executionContext, ILogger<PdfSnapSurface> logger)
+    private PdfSnapSurface(int width, int height, in PdfMemoryBlock rootBlock, PdfSnapSurfaceParameters parameters, PdfCommandExecutionContext executionContext, ILogger<PdfSnapSurface> logger)
         : this(CreateRootResult(width, height, rootBlock, parameters), rootBlock, parameters, executionContext, logger)
     {
     }
 
-    private PdfSnapSurface(PdfImageSamples rootSamples, SnapMemoryBlock? rootBlock, PdfSnapSurfaceParameters parameters, PdfCommandExecutionContext executionContext, ILogger<PdfSnapSurface> logger)
+    private PdfSnapSurface(PdfImageSamples rootSamples, PdfMemoryBlock? rootBlock, PdfSnapSurfaceParameters parameters, PdfCommandExecutionContext executionContext, ILogger<PdfSnapSurface> logger)
     {
         if (parameters == null)
         {
@@ -94,7 +94,6 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         Width = rootSamples.Width;
         Height = rootSamples.Height;
         Scratch = new SnapScratchBuffer(parameters.MemoryPool);
-        _imageCache = parameters.ImageCache;
         _executionContext = executionContext ?? throw new ArgumentNullException(nameof(executionContext));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         PdfIntegerRectangle rootBounds = new(0, 0, Width, Height);
@@ -227,7 +226,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     /// Rents the block of the transparent root a surface of <paramref name="width"/> by <paramref name="height"/>
     /// pixels owns.
     /// </summary>
-    private static SnapMemoryBlock RentRootBlock(int width, int height, PdfSnapSurfaceParameters parameters)
+    private static PdfMemoryBlock RentRootBlock(int width, int height, PdfSnapSurfaceParameters parameters)
     {
         if (parameters == null)
         {
@@ -246,18 +245,18 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
 
         SnapLayerGroup resolvedRootGroup = SnapLayerGroup.Resolve(CreateRootGroup(parameters.RootColorSpace), parent: null);
 
-        return parameters.MemoryPool.Rent(SnapLayer.GetResultLength(new PdfIntegerRectangle(0, 0, width, height), resolvedRootGroup));
+        return parameters.MemoryPool.Rent(SnapLayer.GetResultLength(new PdfIntegerRectangle(0, 0, width, height), resolvedRootGroup), (int)PdfSnapMemoryCategory.Root);
     }
 
     /// <summary>
     /// Creates the transparent root of a surface of <paramref name="width"/> by <paramref name="height"/> pixels in
     /// <paramref name="rootBlock"/>.
     /// </summary>
-    private static PdfImageSamples CreateRootResult(int width, int height, SnapMemoryBlock rootBlock, PdfSnapSurfaceParameters parameters)
+    private static PdfImageSamples CreateRootResult(int width, int height, in PdfMemoryBlock rootBlock, PdfSnapSurfaceParameters parameters)
     {
         SnapLayerGroup resolvedRootGroup = SnapLayerGroup.Resolve(CreateRootGroup(parameters.RootColorSpace), parent: null);
 
-        return SnapLayer.CreateResult(new PdfIntegerRectangle(0, 0, width, height), resolvedRootGroup, rootBlock.Array);
+        return SnapLayer.CreateResult(new PdfIntegerRectangle(0, 0, width, height), resolvedRootGroup, rootBlock.Memory);
     }
 
     /// <summary>

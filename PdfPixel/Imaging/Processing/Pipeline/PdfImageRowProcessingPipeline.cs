@@ -15,7 +15,7 @@ public sealed class PdfImageRowProcessingPipeline
     private readonly IPdfImageRowSource _source;
     private readonly IPdfImageRowProcessingStep[] _steps;
     private readonly IPdfImageRowTarget _target;
-    private readonly byte[] _buffer;
+    private readonly Memory<byte> _buffer;
     private readonly int[] _outputLengths;
     private bool _hasOutputLengths;
     private int _nextInputRow;
@@ -30,12 +30,12 @@ public sealed class PdfImageRowProcessingPipeline
     /// <param name="steps">Steps each row runs through, in order.</param>
     /// <param name="target">Rows the produced rows are written into.</param>
     /// <param name="buffer">Buffer the steps work in, at least <see cref="GetBufferLength"/> bytes long.</param>
-    public PdfImageRowProcessingPipeline(IPdfImageRowSource source, IPdfImageRowProcessingStep[] steps, IPdfImageRowTarget target, byte[] buffer)
+    public PdfImageRowProcessingPipeline(IPdfImageRowSource source, IPdfImageRowProcessingStep[] steps, IPdfImageRowTarget target, in Memory<byte> buffer)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _steps = steps ?? throw new ArgumentNullException(nameof(steps));
         _target = target ?? throw new ArgumentNullException(nameof(target));
-        _buffer = buffer ?? throw new ArgumentNullException(nameof(buffer));
+        _buffer = buffer;
 
         if (steps.Length == 0)
         {
@@ -138,7 +138,7 @@ public sealed class PdfImageRowProcessingPipeline
                 return;
             }
 
-            Span<byte> output = _buffer.AsSpan(0, _outputLengths[stepIndex]);
+            Span<byte> output = _buffer.Span.Slice(0, _outputLengths[stepIndex]);
             step.Process(input, output, inputRowIndex);
 
             if (!outputRow.IsEmpty)

@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Diagnostics;
+using PdfPixel.Memory;
 using PdfPixel.PanelDiagnostics.Utilities;
 using PdfPixel.PdfPanel;
-using PdfPixel.PdfPanel.Rendering;
 using PdfPixel.Fonts.Substitution;
 using System.Diagnostics;
 
@@ -10,7 +10,7 @@ namespace PdfPixel.PanelDiagnostics.Commands;
 
 /// <summary>
 /// Replays a script of user interactions against a <see cref="PdfPanelContext"/>, logging script commands,
-/// presented frames and the time the panel thread is blocked.
+/// tile changes and the time the panel thread is blocked.
 /// </summary>
 internal static class ReplayCommand
 {
@@ -19,14 +19,17 @@ internal static class ReplayCommand
 
     /// <summary>
     /// Opens <paramref name="pdfFile"/> in a panel and replays <paramref name="scriptFile"/> against it, profiled as
-    /// <paramref name="profile"/> asks, the trace written next to the script.
+    /// <paramref name="profile"/> asks, the trace written next to the script. With <paramref name="placeholders"/>, the
+    /// thumbnails of the visible pages are requested after every render, as a host drawing them as placeholders does.
+    /// Every produced thumbnail is saved as a PNG file into <paramref name="thumbnailDirectory"/> when it is given.
     /// </summary>
-    public static void Run(FileInfo pdfFile, FileInfo scriptFile, ProfileMode profile)
+    public static void Run(FileInfo pdfFile, FileInfo scriptFile, ProfileMode profile, bool placeholders, DirectoryInfo? thumbnailDirectory)
     {
         List<PanelScriptLine> script = PanelScriptLine.ParseFile(scriptFile.FullName);
 
         using ILoggerFactory loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-        PdfDocumentReader reader = new(loggerFactory, PdfFontSubstitutorFactory.Create(loggerFactory));
+        PdfMemoryPool memoryPool = new();
+        PdfDocumentReader reader = new(loggerFactory, PdfFontSubstitutorFactory.Create(loggerFactory), memoryPool);
         using IPdfDocument document = reader.Read(new MemoryStream(File.ReadAllBytes(pdfFile.FullName)));
 
         Stopwatch clock = Stopwatch.StartNew();
@@ -34,8 +37,9 @@ internal static class ReplayCommand
         SynchronizationContext.SetSynchronizationContext(synchronizationContext);
 
         using PdfPanelDocument panelDocument = PdfPanelDocument.FromDocument(document, loggerFactory, synchronizationContext);
-        PanelRenderTarget renderTarget = new(clock);
-        using PdfPanelContext context = new(panelDocument, renderTarget);
+        PanelTileLog tileLog = new(clock);
+        using PdfPanelContext context = new(panelDocument, tileLog);
+        context.Tiles.TilesChanged += tileLog.OnTilesChanged;
 
         // TODO: temporary tile size override for the retained-memory investigation, remove when done.
         string? tileSize = Environment.GetEnvironmentVariable("PDFPIXEL_TILE_SIZE");
@@ -48,9 +52,22 @@ internal static class ReplayCommand
         context.PanelWidth = DefaultPanelWidth;
         context.PanelHeight = DefaultPanelHeight;
 
+        PanelPlaceholders? placeholderThumbnails = null;
+
+        if (placeholders)
+        {
+            placeholderThumbnails = new PanelPlaceholders(clock, new PanelThumbnailTargetFactory(thumbnailDirectory?.FullName));
+        }
+
+        void Execute(string text, PanelScriptLine? line)
+        {
+            ExecuteLine(context, clock, text, line);
+            placeholderThumbnails?.Update(context);
+        }
+
         void Replay()
         {
-            Execute(context, clock, "open", null);
+            Execute("open", null);
 
             foreach (PanelScriptLine line in script)
             {
@@ -61,7 +78,7 @@ internal static class ReplayCommand
                     continue;
                 }
 
-                Execute(context, clock, line.Text, line);
+                Execute(line.Text, line);
             }
         }
 
@@ -86,7 +103,7 @@ internal static class ReplayCommand
     /// Applies <paramref name="line"/> to <paramref name="context"/>, when one is given, then synchronizes and renders the panel,
     /// logging the time it took.
     /// </summary>
-    private static void Execute(PdfPanelContext context, Stopwatch clock, string text, PanelScriptLine? line)
+    private static void ExecuteLine(PdfPanelContext context, Stopwatch clock, string text, PanelScriptLine? line)
     {
         TimeSpan start = clock.Elapsed;
         Console.WriteLine($"{start.TotalMilliseconds,10:F1} ms  > {text}");

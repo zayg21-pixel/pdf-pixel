@@ -1,13 +1,7 @@
 using PdfPixel.Annotations;
-using PdfPixel.Annotations.Icons;
-using PdfPixel.Annotations.Rendering;
-using PdfPixel.Color;
-using PdfPixel.Color.Paint;
-using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.PdfPanel.Input;
-using PdfPixel.PdfPanel.Rendering;
 using System;
 using System.Collections.Generic;
 
@@ -16,10 +10,6 @@ namespace PdfPixel.PdfPanel.Annotations;
 internal static class PdfAnnotationExtensions
 {
     private const float BubbleSize = 16f;
-
-    private static readonly PdfPaint BubbleBorderPaint = new(PdfPaintStyle.Fill, new PdfRgbaColor(180f / 255f, 140f / 255f, 60f / 255f));
-
-    private static readonly PdfPaint BubbleBackgroundPaint = new(PdfPaintStyle.Fill, new PdfRgbaColor(1f, 1f, 235f / 255f));
 
     /// <summary>
     /// Gets whether the panel shows a bubble for the annotation: a markup annotation with content to show in a popup,
@@ -45,19 +35,6 @@ internal static class PdfAnnotationExtensions
     /// Gets the rectangle of a bubble placed at <paramref name="anchor"/>, in the space of its bubble matrix.
     /// </summary>
     public static PdfRectangle GetBubbleRectangle(in PdfPoint anchor) => new(anchor.X - BubbleSize, anchor.Y, anchor.X, anchor.Y + BubbleSize);
-
-    /// <summary>
-    /// Records the bubble placed at <paramref name="anchor"/> in <paramref name="visualState"/>.
-    /// </summary>
-    public static void RenderBubble(IPdfCommandProcessor processor, in PdfPoint anchor, PdfAnnotationVisualStateKind visualState)
-    {
-        PdfAnnotationIconDefinition? bubbleIcon = PdfAnnotationGraphics.GetAnnotationBubbleIcon(visualState);
-
-        if (bubbleIcon != null)
-        {
-            PdfAnnotationGraphics.RenderIcon(processor, bubbleIcon, GetBubbleRectangle(anchor), BubbleBorderPaint, BubbleBackgroundPaint);
-        }
-    }
 
     /// <summary>
     /// Gets whether the panel lets the user interact with the annotation.

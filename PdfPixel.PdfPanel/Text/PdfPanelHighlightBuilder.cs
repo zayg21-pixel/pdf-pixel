@@ -1,22 +1,22 @@
-using PdfPixel.Color.Paint;
-using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Text;
 using System;
+using System.Collections.Generic;
 
 namespace PdfPixel.PdfPanel.Text;
 
 /// <summary>
-/// Records text highlights in unscaled page space.
+/// Builds the strips of text highlights in unscaled page space.
 /// </summary>
 internal static class PdfPanelHighlightBuilder
 {
     /// <summary>
-    /// Records the characters of <paramref name="range"/> as one strip per line, merging characters whose top differs
+    /// Returns the characters of <paramref name="range"/> as one strip per line, merging characters whose top differs
     /// by less than <paramref name="lineMergeThreshold"/> of the strip height.
     /// </summary>
-    public static void DrawHighlight(PdfCommandRecorder recorder, PdfWord[] words, in PdfPanelTextRange range, PdfPaint paint, float lineMergeThreshold)
+    public static List<PdfRectangle> GetStrips(PdfWord[] words, in PdfPanelTextRange range, float lineMergeThreshold)
     {
+        List<PdfRectangle> strips = [];
         PdfRectangle? currentStrip = null;
 
         foreach (PdfCharacter character in PdfPanelText.EnumerateCharacters(words, range))
@@ -33,22 +33,16 @@ internal static class PdfPanelHighlightBuilder
             }
             else
             {
-                DrawStrip(recorder, currentStrip.Value, paint);
+                strips.Add(currentStrip.Value);
                 currentStrip = box;
             }
         }
 
         if (currentStrip != null)
         {
-            DrawStrip(recorder, currentStrip.Value, paint);
+            strips.Add(currentStrip.Value);
         }
-    }
 
-    private static void DrawStrip(PdfCommandRecorder recorder, in PdfRectangle strip, PdfPaint paint)
-    {
-        PdfPathBuilder builder = new();
-        builder.AddRect(strip);
-
-        recorder.Process(new DrawPathCommand(builder.ToPath(), paint));
+        return strips;
     }
 }

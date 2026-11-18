@@ -17,12 +17,7 @@ internal sealed partial class PdfPanelScheduler : IDisposable
     private readonly IPdfExecutionObserverFactory _observerFactory;
     private readonly PdfTextExtractor _textExtractor = new();
     private readonly PdfTextExtractionProperties _textExtractionProperties = new();
-
-    private readonly PdfSnapSurfaceParameters _surfaceParameters = new(
-        PdfDeviceRgbColorSpaceConverter.Instance,
-        new PdfSnapMemoryPool(),
-        new PdfSnapImageCache());
-
+    private readonly PdfSnapSurfaceParameters _surfaceParameters;
     private PdfPageContentTiler? _tiler;
 
     /// <summary>
@@ -33,12 +28,13 @@ internal sealed partial class PdfPanelScheduler : IDisposable
         _panelDocument = panelDocument ?? throw new ArgumentNullException(nameof(panelDocument));
         _observerFactory = observerFactory ?? throw new ArgumentNullException(nameof(observerFactory));
         _processingQueue = processingQueue;
+        _surfaceParameters = new PdfSnapSurfaceParameters(PdfDeviceRgbColorSpaceConverter.Instance, panelDocument.Document.MemoryPool);
     }
 
     /// <summary>
     /// Clears the extracted content of every page; <see cref="PdfPanelDocument.ExtractedContentCleared"/> is raised when done.
     /// </summary>
-    public void ClearExtractedContent() => EnqueueClear(CachedContentType.Words | CachedContentType.Thumbnail);
+    public void ClearExtractedContent() => EnqueueClear(CachedContentType.Words);
 
     private void EnqueueClear(CachedContentType contentTypes)
         => _processingQueue.Enqueue(new PdfPageClearCacheWorkItem(_panelDocument.Pages,_panelDocument.DocumentLocker, contentTypes, OnExtractedContentCleared));
@@ -47,8 +43,6 @@ internal sealed partial class PdfPanelScheduler : IDisposable
     {
         _panelDocument.NotifyExtractedContentCleared(contentTypes);
         EnqueueNextTextExtraction();
-        RequestPinnedThumbnails();
-        EnqueueNextThumbnail();
     }
 
     /// <inheritdoc />

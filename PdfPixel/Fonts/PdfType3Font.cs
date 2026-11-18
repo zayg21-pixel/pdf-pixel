@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
+using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Rendering;
@@ -18,9 +19,10 @@ namespace PdfPixel.Fonts;
 /// Each character is defined by a PDF content stream that draws the glyph
 /// Limited to 256 characters (single-byte encoding)
 /// </summary>
-public class PdfType3Font : PdfSingleByteFont
+public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
 {
     private readonly Dictionary<PdfCharacterCode, PdfType3CharacterInfo> _characterInfos = [];
+    private readonly List<PdfMemoryBlock> _contentBlocks = [];
     private readonly PdfResourceNode? _resources;
 
     /// <summary>
@@ -170,11 +172,15 @@ public class PdfType3Font : PdfSingleByteFont
             return PdfType3CharacterInfo.Undefined;
         }
 
-        ReadOnlyMemory<byte> streamData = charObject.Stream.DecodeAsMemory();
+        PdfMemoryBlock streamBlock = charObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.Type3Glyphs);
+        ReadOnlyMemory<byte> streamData = streamBlock.Memory;
         if (streamData.IsEmpty)
         {
+            streamBlock.Dispose();
             return PdfType3CharacterInfo.Undefined;
         }
+
+        _contentBlocks.Add(streamBlock);
 
         (PdfSize advancement, PdfRectangle? boundingBox) = ParseMetrics(new PdfParseContext(streamData, Document));
 
@@ -288,5 +294,17 @@ public class PdfType3Font : PdfSingleByteFont
         IPdfTypeface typeface = resolution.Typeface ?? Document.FontProvider.GetFallbackTypeface(SubstitutionInfo);
 
         return new PdfGlyphResolution(typeface, [GetGid(characterCode)], isMappedByFont: true);
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        foreach (PdfMemoryBlock block in _contentBlocks)
+        {
+            block.Dispose();
+        }
+
+        _contentBlocks.Clear();
+        _characterInfos.Clear();
     }
 }

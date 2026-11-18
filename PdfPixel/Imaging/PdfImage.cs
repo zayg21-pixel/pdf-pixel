@@ -231,6 +231,23 @@ public class PdfImage : PdfXObject
     public PdfImageMaskKind MaskKind { get; }
 
     /// <summary>
+    /// Gets the image that masks this one by <see cref="MaskKind"/>: its soft mask or its stencil mask, or
+    /// <see langword="null"/> when no image masks it.
+    /// </summary>
+    public PdfImage? MaskImage
+    {
+        get
+        {
+            return MaskKind switch
+            {
+                PdfImageMaskKind.SoftMask => SoftMask,
+                PdfImageMaskKind.Mask => Mask,
+                _ => null
+            };
+        }
+    }
+
+    /// <summary>
     /// Gets the decoder of the image's samples, or <see langword="null"/> when its encoding is not supported.
     /// </summary>
     public IPdfImageDecoder? Decoder { get; }
@@ -249,9 +266,10 @@ public class PdfImage : PdfXObject
     }
 
     /// <summary>
-    /// Decodes the whole image to 8-bit pixels at its stored size, or reduced to fit within
-    /// <see cref="PdfImageDecodingParameters.MaximumSize"/>, with device color spaces resolved through the
-    /// document's output intent.
+    /// Decodes the whole image to unpremultiplied 8-bit RGBA pixels at its stored size, the larger of its own and its
+    /// mask's when the mask is applied, or reduced to fit within <see cref="PdfImageDecodingParameters.MaximumSize"/>,
+    /// with device color spaces resolved through the document's output intent. A stencil mask image is black, its
+    /// stencil as alpha.
     /// </summary>
     /// <param name="parameters">Masks to apply, color conversion options and the size to fit within.</param>
     /// <param name="observer">Observer notified as decoding progresses, which can cancel it.</param>
@@ -272,42 +290,7 @@ public class PdfImage : PdfXObject
             throw new ArgumentNullException(nameof(observer));
         }
 
-        // ImageDecodingContext context = new(this, Document.ContentHost, parameters);
-        // PdfImageDecoder? decoder = PdfImageDecoder.GetDecoder(this, context, Document.LoggerFactory);
-        //
-        // if (decoder == null)
-        // {
-        //     throw new ArgumentException($"Decoder for image {Type} is not defined.");
-        // }
-        //
-        // PdfTileInfo tileInfo = new(new PdfIntegerSize(Width, Height), new PdfIntegerSize(context.DefaultTileSize, context.DefaultTileSize));
-        // PdfImageTileDecodingPass pass = new(decoder, tileInfo);
-        // MaskAlphaRowSource? alphaRowSource = MaskAlphaRowSource.Create(decoder, tileInfo, Document.LoggerFactory);
-        //
-        // PdfImage? mask = decoder.AppliedMask;
-        // PdfIntegerSize sampleSize = new(
-        //     Math.Max(Width, mask?.Width ?? 0),
-        //     Math.Max(Height, mask?.Height ?? 0));
-        //
-        // PdfMatrix decodingMatrix = GetDecodingMatrix(sampleSize, parameters.MaximumSize);
-        // PdfIntegerSize outputSize = PdfImageCommandUtilities.GetScaledSize(decodingMatrix, sampleSize) ?? sampleSize;
-        //
-        // SkiaImagePipelineFactory pipelineFactory = new(executionContext: null);
-        // pass.Begin(decodingMatrix, outputSize, tileIndexesToDecode: null, pipelineFactory, producesMask: false, observer);
-        // alphaRowSource?.Initialize(outputSize, tileIndexesToDecode: null, pipelineFactory, observer);
-        //
-        // PdfImageTile[]? tiles = pass.DecodeNextTiles(alphaRowSource, observer);
-        //
-        // pass.End();
-        // alphaRowSource?.Cleanup();
-        //
-        // if (tiles == null)
-        // {
-        //     throw new InvalidOperationException($"Image {Reference} produced no pixels.");
-        // }
-        //
-        // return tiles[0].Image ?? throw new InvalidOperationException($"Image {Reference} produced no pixels.");
-        return null;
+        return PdfImagePixelDecoder.Decode(this, parameters, observer);
     }
 
     /// <summary>

@@ -8,6 +8,7 @@ using PdfPixel.Fonts.Substitution;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Encoding;
 using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Memory;
 using PdfPixel.Snap;
 using System.Diagnostics;
 using PdfPixel.Commands.Cache;
@@ -39,8 +40,11 @@ internal sealed class Program
         // ...and a font substitutor, used to substitute system fonts for fonts not embedded in the PDF.
         PdfFontSubstitutor fontSubstitutor = PdfFontSubstitutorFactory.Create(loggerFactory);
 
+        // ...and a memory pool, which the documents it reads rent their working memory from.
+        PdfMemoryPool memoryPool = new();
+
         // PdfDocumentReader is the entry point for parsing PDF files.
-        PdfDocumentReader reader = new(loggerFactory, fontSubstitutor);
+        PdfDocumentReader reader = new(loggerFactory, fontSubstitutor, memoryPool);
 
         // The reader needs a seekable, readable stream; it reads the whole document into memory.
         using FileStream fileStream = File.OpenRead(pdfPath);
@@ -55,11 +59,8 @@ internal sealed class Program
         // Holds the values command execution reuses across every page of the document.
         using CommandCache commandCache = new();
 
-        // Snap blends in DeviceRGB, reuses its working memory through the pool, and keeps decoded image tiles in
-        // the cache, across every page.
-        PdfSnapMemoryPool memoryPool = new();
-        PdfSnapImageCache imageCache = new();
-        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, memoryPool, imageCache);
+        // Snap blends in DeviceRGB and draws its layers in the same memory pool, across every page.
+        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, memoryPool);
 
         // The pixels of each page: 8-bit red, green, blue and alpha, premultiplied.
         PdfImageChannel[] rgbaChannels = [PdfImageChannel.Component(0), PdfImageChannel.Component(1), PdfImageChannel.Component(2), PdfImageChannel.Alpha];

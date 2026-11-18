@@ -1,4 +1,5 @@
 using PdfPixel.Geometry;
+using PdfPixel.Imaging.Processing.Pipeline;
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -13,14 +14,14 @@ namespace PdfPixel.Snap.Imaging;
 /// </summary>
 internal sealed class SnapTransformedImagePlacement : SnapImagePlacement
 {
-    private readonly SnapImageRowSource _source;
+    private readonly PdfImageRowSource _source;
     private readonly PdfMatrix _deviceToResized;
     private readonly PdfIntegerRectangle _visibleArea;
     private readonly int _resizedWidth;
     private readonly int _resizedHeight;
 
     public SnapTransformedImagePlacement(
-        SnapImageRowSource source,
+        PdfImageRowSource source,
         in PdfMatrix deviceToResized,
         in PdfIntegerRectangle visibleArea,
         int resizedWidth,

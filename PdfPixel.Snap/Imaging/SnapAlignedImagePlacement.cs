@@ -1,4 +1,5 @@
 using PdfPixel.Geometry;
+using PdfPixel.Imaging.Processing.Pipeline;
 using System;
 
 namespace PdfPixel.Snap.Imaging;
@@ -8,10 +9,10 @@ namespace PdfPixel.Snap.Imaging;
 /// </summary>
 internal sealed class SnapAlignedImagePlacement : SnapImagePlacement
 {
-    private readonly SnapImageRowSource _source;
+    private readonly PdfImageRowSource _source;
     private readonly PdfIntegerRectangle _visibleArea;
 
-    public SnapAlignedImagePlacement(SnapImageRowSource source, in PdfIntegerRectangle visibleArea)
+    public SnapAlignedImagePlacement(PdfImageRowSource source, in PdfIntegerRectangle visibleArea)
         : base(source.ChannelCount)
     {
         _source = source;

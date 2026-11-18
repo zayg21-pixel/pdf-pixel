@@ -1,5 +1,6 @@
 using PdfPixel.Color;
 using PdfPixel.Geometry;
+using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Streams;
@@ -96,8 +97,8 @@ internal class GouraudMeshDecoder
             throw new ArgumentNullException(nameof(stream));
         }
 
-        ReadOnlyMemory<byte> memory = stream.DecodeAsMemory();
-        UintBitReader bitReader = new(memory.Span);
+        using PdfMemoryBlock memory = stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
+        UintBitReader bitReader = new(memory.Memory.Span);
 
         if (_readFlag)
         {

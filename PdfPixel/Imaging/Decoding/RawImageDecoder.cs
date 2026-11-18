@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
+using PdfPixel.Memory;
 using System;
 using System.IO;
 
@@ -25,19 +26,19 @@ internal class RawImageDecoder : PdfImageDecoder
             ?? PdfColorSpaceResolver.ResolveDeviceConverter(defaultColorSpace);
     }
 
-    protected override PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, IPdfExecutionObserver? observer)
+    public override PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, int tileSize, IPdfExecutionObserver? observer)
     {
-        PdfImageSampleInfo sampleInfo = EnsureSampleInfo();
+        PdfImageSampleInfo sampleInfo = EnsureSampleInfo(tileSize);
 
-        _data = Cache.Find(Image, WholeImageKey);
+        _data = Image.Document.ObjectCache.Images.FindDecoded(Image, WholeImageKey);
 
         if (_data == null)
         {
             int rowStride = PdfImageTileSelection.GetRowStride(sampleInfo, Image.Width);
-            ReadOnlyMemory<byte> data = ReadData(rowStride * Image.Height, observer);
+            PdfMemoryBlock data = ReadData(rowStride * Image.Height, observer);
 
-            _data = data;
-            Cache.Put(Image, WholeImageKey, data);
+            _data = data.Memory;
+            Image.Document.ObjectCache.Images.PutDecoded(Image, WholeImageKey, data);
         }
 
         return new PdfImageDecodeInfo(sampleInfo, null);
@@ -57,24 +58,25 @@ internal class RawImageDecoder : PdfImageDecoder
 
     protected override void DropTiles() => _data = null;
 
-    private PdfImageSampleInfo EnsureSampleInfo()
+    private PdfImageSampleInfo EnsureSampleInfo(int tileSize)
     {
-        if (_sampleInfo == null)
+        if (_sampleInfo == null || !HasTileSize(_sampleInfo, tileSize))
         {
             int componentCount = (Image.HasImageMask) ? 1 : _colorSpaceConverter.Components;
 
-            _sampleInfo = new PdfImageSampleInfo(CreateGrid(new PdfIntegerSize(Image.Width, Image.Height)), descaleFactor: 1, Image.BitsPerComponent, componentCount, _colorSpaceConverter);
+            _sampleInfo = new PdfImageSampleInfo(CreateGrid(new PdfIntegerSize(Image.Width, Image.Height), tileSize), descaleFactor: 1, Image.BitsPerComponent, componentCount, _colorSpaceConverter);
         }
 
         return _sampleInfo;
     }
 
-    private ReadOnlyMemory<byte> ReadData(int length, IPdfExecutionObserver? observer)
+    private PdfMemoryBlock ReadData(int length, IPdfExecutionObserver? observer)
     {
-        ReadOnlyMemory<byte> data = Image.Stream.DecodeAsMemory(observer);
+        PdfMemoryBlock data = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.ImageData, observer);
 
-        if (data.Length < length)
+        if (data.Memory.Length < length)
         {
+            data.Dispose();
             throw new EndOfStreamException("Premature end of raw stream at image row");
         }
 

@@ -1,53 +1,39 @@
 using PdfPixel.Geometry;
 using PdfPixel.Imaging;
-using PdfPixel.Imaging.Processing.Pipeline;
-using PdfPixel.PdfPanel.Caching;
 using PdfPixel.PdfPanel.Rendering;
 using PdfPixel.PdfPanel.Scheduling;
 using System;
+using System.Collections.Generic;
 
 namespace PdfPixel.PdfPanel.Thumbnails;
 
 /// <summary>
-/// Page thumbnails of the panel: the page's embedded thumbnail image or a rendering of the page, as PNG files, opaque
-/// 8-bit RGB samples or both.
+/// Page thumbnails of the panel, produced for the requests the host holds, each drawn on a target of
+/// <see cref="RenderMaximumSize"/> rented from the requester's factory.
 /// </summary>
-public sealed class PdfPanelThumbnails
+public sealed class PdfPanelThumbnails : IDisposable
 {
     internal const bool DefaultUsePageThumbnails = false;
-    internal const int DefaultMaximumCount = 50;
-    internal const PdfPanelThumbnailPlaceholderMode DefaultPlaceholderMode = PdfPanelThumbnailPlaceholderMode.VisiblePages;
 
     internal static readonly PdfIntegerSize DefaultRenderMaximumSize = new(400, 400);
 
     private readonly PdfPanelDocument _panelDocument;
     private readonly PdfPanelScheduler _scheduler;
+    private readonly HashSet<PdfPanelThumbnailRequest> _requests = [];
     private bool _usePageThumbnails = DefaultUsePageThumbnails;
     private PdfIntegerSize _renderMaximumSize = DefaultRenderMaximumSize;
-    private int _maximumCount = DefaultMaximumCount;
-    private PdfPanelThumbnailPlaceholderMode _placeholderMode = DefaultPlaceholderMode;
+    private PdfPanelTileChannelOrder _channelOrder = PdfPanelRenderer.DefaultTileChannelOrder;
 
     internal PdfPanelThumbnails(PdfPanelDocument panelDocument, PdfPanelScheduler scheduler)
     {
         _panelDocument = panelDocument ?? throw new ArgumentNullException(nameof(panelDocument));
         _scheduler = scheduler ?? throw new ArgumentNullException(nameof(scheduler));
         UpdateSchedulingSettings();
+        _panelDocument.ThumbnailRendered += OnThumbnailRendered;
     }
 
     /// <summary>
-    /// Raised when the thumbnail of a requested page is ready in its requested forms; it is read with
-    /// <see cref="GetPng"/> or <see cref="GetSamples"/>.
-    /// </summary>
-    public event EventHandler<PdfPanelThumbnailEventArgs>? ThumbnailReady;
-
-    /// <summary>
-    /// Raised when every thumbnail was dropped, after a setting or the visibility of a layer changed.
-    /// Pinned thumbnails are produced again.
-    /// </summary>
-    public event EventHandler? Cleared;
-
-    /// <summary>
-    /// Whether the page's embedded thumbnail image is used when present. Changing it clears the thumbnails.
+    /// Whether the page's embedded thumbnail image is used when present.
     /// </summary>
     public bool UsePageThumbnails
     {
@@ -59,13 +45,13 @@ public sealed class PdfPanelThumbnails
             {
                 _usePageThumbnails = value;
                 UpdateSchedulingSettings();
+                Clear();
             }
         }
     }
 
     /// <summary>
-    /// Size in pixels a thumbnail is fitted within, keeping its aspect ratio; a thumbnail image is only reduced.
-    /// Changing it clears the thumbnails.
+    /// Size in pixels a thumbnail is fitted within.
     /// </summary>
     public PdfIntegerSize RenderMaximumSize
     {
@@ -77,42 +63,25 @@ public sealed class PdfPanelThumbnails
             {
                 _renderMaximumSize = value;
                 UpdateSchedulingSettings();
+                Clear();
             }
         }
     }
 
     /// <summary>
-    /// Maximum number of thumbnails kept, the ones nearest to the first visible page.
-    /// Pinned thumbnails, and the thumbnails of visible pages while <see cref="PlaceholderMode"/> is not
-    /// <see cref="PdfPanelThumbnailPlaceholderMode.None"/>, are kept beyond it.
+    /// Order of the channels of the thumbnails' pixels.
     /// </summary>
-    public int MaximumCount
+    internal PdfPanelTileChannelOrder ChannelOrder
     {
-        get => _maximumCount;
+        get => _channelOrder;
 
         set
         {
-            if (_maximumCount != value)
+            if (_channelOrder != value)
             {
-                _maximumCount = value;
+                _channelOrder = value;
                 UpdateSchedulingSettings();
-            }
-        }
-    }
-
-    /// <summary>
-    /// Pages whose thumbnails are produced without being requested and drawn in place of pages that have no decoded content yet.
-    /// </summary>
-    public PdfPanelThumbnailPlaceholderMode PlaceholderMode
-    {
-        get => _placeholderMode;
-
-        set
-        {
-            if (_placeholderMode != value)
-            {
-                _placeholderMode = value;
-                UpdateSchedulingSettings();
+                Clear();
             }
         }
     }
@@ -124,6 +93,7 @@ public sealed class PdfPanelThumbnails
     public PdfSize? GetSize(int pageNumber)
     {
         PdfImage? pageThumbnail = GetPageThumbnail(pageNumber);
+
         if (pageThumbnail != null)
         {
             return GetDecodedSize(pageThumbnail);
@@ -135,55 +105,105 @@ public sealed class PdfPanelThumbnails
     }
 
     /// <summary>
-    /// Returns the thumbnail of a page as a PNG file, or <see langword="null"/> when it is not ready in that form.
+    /// Requests the thumbnail of a page, drawn once produced on a target rented from <paramref name="targetFactory"/>;
+    /// disposing the returned request cancels it or returns its target.
     /// </summary>
     /// <param name="pageNumber">1-based page number.</param>
-    public byte[]? GetPng(int pageNumber)
+    /// <param name="targetFactory">The factory the thumbnail's target is rented from and returned to.</param>
+    public PdfPanelThumbnailRequest Request(int pageNumber, IPdfPanelRasterTargetFactory targetFactory)
     {
-        using LockedContent<PdfPageThumbnail> lockedThumbnail = _panelDocument.Pages[pageNumber - 1].CacheEntry.Thumbnail.GetContent();
+        if (pageNumber < 1 || pageNumber > _panelDocument.Pages.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pageNumber));
+        }
 
-        return lockedThumbnail.Content?.Png;
+        if (targetFactory == null)
+        {
+            throw new ArgumentNullException(nameof(targetFactory));
+        }
+
+        PdfPanelThumbnailRequest request = new(this, pageNumber, targetFactory);
+        _requests.Add(request);
+        _scheduler.RequestThumbnail(request);
+
+        return request;
     }
 
     /// <summary>
-    /// Returns the thumbnail of a page as opaque 8-bit RGB samples, or <see langword="null"/> when it is not ready in
-    /// that form.
+    /// Produces the thumbnail of every request again, each keeping its target until the new one is drawn.
     /// </summary>
-    /// <param name="pageNumber">1-based page number.</param>
-    public PdfImageSamples? GetSamples(int pageNumber)
+    internal void Clear()
     {
-        using LockedContent<PdfPageThumbnail> lockedThumbnail = _panelDocument.Pages[pageNumber - 1].CacheEntry.Thumbnail.GetContent();
-
-        return lockedThumbnail.Content?.Samples;
+        foreach (PdfPanelThumbnailRequest request in _requests)
+        {
+            _scheduler.CancelThumbnail(request);
+            _scheduler.RequestThumbnail(request);
+        }
     }
 
     /// <summary>
-    /// Starts producing the thumbnail of a page in <paramref name="formats"/>, unless it is ready or pending in them.
-    /// <see cref="ThumbnailReady"/> is raised when it is produced in every requested form.
-    /// A pinned thumbnail is kept beyond <see cref="MaximumCount"/> and produced again in its requested forms after the
-    /// thumbnails are cleared, until <see cref="Release"/> is called for the page.
+    /// Forgets <paramref name="request"/>, cancelling it while it is pending and returning its target; does nothing
+    /// when it was already released.
     /// </summary>
-    /// <param name="pageNumber">1-based page number.</param>
-    /// <param name="formats">Forms the thumbnail is produced in.</param>
-    /// <param name="pin">Whether the thumbnail is pinned.</param>
-    public void Request(int pageNumber, PdfPanelThumbnailFormats formats, bool pin) => _scheduler.RequestThumbnail(pageNumber, formats, pin);
+    internal void Release(PdfPanelThumbnailRequest request)
+    {
+        if (!_requests.Remove(request))
+        {
+            return;
+        }
+
+        CancelRequest(request);
+    }
+
+    private void CancelRequest(PdfPanelThumbnailRequest request)
+    {
+        _scheduler.CancelThumbnail(request);
+
+        if (request.Target != null)
+        {
+            request.TargetFactory.Release(request.Target);
+            request.ClearTarget();
+        }
+    }
 
     /// <summary>
-    /// Cancels producing the thumbnail of a page and unpins it; a ready thumbnail is kept until it is evicted.
+    /// Draws <paramref name="thumbnail"/> on the target of its request, still held and waiting for it, rented at
+    /// <see cref="RenderMaximumSize"/> unless it holds one of that size.
     /// </summary>
-    /// <param name="pageNumber">1-based page number.</param>
-    public void Release(int pageNumber) => _scheduler.ReleaseThumbnail(pageNumber);
+    private void OnThumbnailRendered(PdfPageRenderedThumbnail thumbnail)
+    {
+        using (thumbnail)
+        {
+            PdfPanelThumbnailRequest request = thumbnail.Request;
 
-    /// <summary>
-    /// Raises <see cref="Cleared"/>.
-    /// </summary>
-    internal void OnExtractedContentCleared() => Cleared?.Invoke(this, EventArgs.Empty);
+            if (!_scheduler.CompleteThumbnail(thumbnail) || !_requests.Contains(request))
+            {
+                return;
+            }
 
-    /// <summary>
-    /// Raises <see cref="ThumbnailReady"/> for the thumbnail produced by the request of a page.
-    /// </summary>
-    internal void OnPageThumbnailRendered(PageThumbnailRenderedEventArgs args)
-        => ThumbnailReady?.Invoke(this, new PdfPanelThumbnailEventArgs(args.PageNumber));
+            if (thumbnail.Samples == null)
+            {
+                return;
+            }
+
+            IPdfPanelRasterTarget? target = request.Target;
+
+            if (target != null && (target.Width != _renderMaximumSize.Width || target.Height != _renderMaximumSize.Height))
+            {
+                request.TargetFactory.Release(target);
+                request.ClearTarget();
+                target = null;
+            }
+
+            if (target == null)
+            {
+                target = request.TargetFactory.Rent(_renderMaximumSize.Width, _renderMaximumSize.Height);
+            }
+
+            target.Write(thumbnail.Samples);
+            request.SetDrawn(target, new PdfIntegerSize(thumbnail.Samples.Width, thumbnail.Samples.Height));
+        }
+    }
 
     private void UpdateSchedulingSettings()
     {
@@ -191,8 +211,7 @@ public sealed class PdfPanelThumbnails
         {
             UsePageThumbnails = _usePageThumbnails,
             RenderMaximumSize = _renderMaximumSize,
-            MaximumCount = _maximumCount,
-            PlaceholderMode = _placeholderMode
+            ChannelOrder = _channelOrder
         };
 
         _scheduler.SetThumbnailSettings(settings);
@@ -209,7 +228,7 @@ public sealed class PdfPanelThumbnails
     }
 
     /// <summary>
-    /// Size <see cref="PdfImage.DecodePng"/> produces for <paramref name="pageThumbnail"/> with
+    /// Size <see cref="PdfImage.DecodePixels"/> produces for <paramref name="pageThumbnail"/> with
     /// <see cref="RenderMaximumSize"/> as the maximum size.
     /// </summary>
     private PdfSize GetDecodedSize(PdfImage pageThumbnail)
@@ -226,5 +245,18 @@ public sealed class PdfPanelThumbnails
         return new PdfSize(
             Math.Max(1, (int)(pageThumbnail.Width * scale)),
             Math.Max(1, (int)(pageThumbnail.Height * scale)));
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _panelDocument.ThumbnailRendered -= OnThumbnailRendered;
+
+        foreach (PdfPanelThumbnailRequest request in _requests)
+        {
+            CancelRequest(request);
+        }
+
+        _requests.Clear();
     }
 }

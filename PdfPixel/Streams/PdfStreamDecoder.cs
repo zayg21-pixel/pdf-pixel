@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Tiff.Streams;
@@ -19,17 +20,45 @@ public sealed class PdfStreamDecoder
     private readonly ILogger<PdfStreamDecoder> _logger;
 
     /// <summary>
-    /// Initializes a new <see cref="PdfStreamDecoder"/> using the provided logger factory.
+    /// Initializes a new <see cref="PdfStreamDecoder"/> using the provided logger factory, decoding into blocks of
+    /// <paramref name="memoryPool"/>.
     /// </summary>
-    public PdfStreamDecoder(ILoggerFactory loggerFactory) => _logger = loggerFactory.CreateLogger<PdfStreamDecoder>();
+    public PdfStreamDecoder(ILoggerFactory loggerFactory, PdfMemoryPool memoryPool)
+    {
+        _logger = loggerFactory.CreateLogger<PdfStreamDecoder>();
+        MemoryPool = memoryPool ?? throw new ArgumentNullException(nameof(memoryPool));
+    }
 
     /// <summary>
-    /// Decode the full stream into memory (filters + predictor) and return the resulting bytes.
+    /// Gets the memory pool streams are decoded into.
     /// </summary>
-    public ReadOnlyMemory<byte> DecodeContentStream(
+    public PdfMemoryPool MemoryPool { get; }
+
+    /// <summary>
+    /// Decode the full stream (filters + predictor) into a block rented for <paramref name="category"/>, as long as
+    /// the resulting bytes.
+    /// </summary>
+    public PdfMemoryBlock DecodeContentStream(
         Stream rawStream,
         int rawLength,
         IReadOnlyList<PdfStreamFilter> filters,
+        int category,
+        IPdfExecutionObserver? observer)
+    {
+        using PdfMemoryBlockWriter writer = new(MemoryPool, rawLength, category);
+
+        DecodeContentStream(rawStream, filters, writer, observer);
+
+        return writer.Detach();
+    }
+
+    /// <summary>
+    /// Decode the full stream (filters + predictor), appending the resulting bytes to <paramref name="writer"/>.
+    /// </summary>
+    internal void DecodeContentStream(
+        Stream rawStream,
+        IReadOnlyList<PdfStreamFilter> filters,
+        PdfMemoryBlockWriter writer,
         IPdfExecutionObserver? observer)
     {
         if (rawStream == null)
@@ -39,29 +68,7 @@ public sealed class PdfStreamDecoder
 
         using Stream final = DecodeContentAsStream(rawStream, filters);
 
-        var buffer = new byte[(rawLength > 0) ? rawLength : StreamChunkSize];
-        int length = 0;
-        int read;
-        while ((read = final.Read(buffer, length, Math.Min(buffer.Length - length, StreamChunkSize))) > 0)
-        {
-            length += read;
-            observer?.Notify();
-
-            if (length == buffer.Length)
-            {
-                int nextByte = final.ReadByte();
-                if (nextByte < 0)
-                {
-                    break;
-                }
-
-                Array.Resize(ref buffer, Math.Max(buffer.Length * 2, StreamChunkSize));
-                buffer[length] = (byte)nextByte;
-                length++;
-            }
-        }
-
-        return new ReadOnlyMemory<byte>(buffer, 0, length);
+        writer.ReadFrom(final, observer);
     }
 
     /// <summary>

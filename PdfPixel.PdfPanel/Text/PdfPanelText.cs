@@ -1,9 +1,6 @@
 using PdfPixel.Color;
-using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 using PdfPixel.PdfPanel.Input;
-using PdfPixel.PdfPanel.Rendering;
-using PdfPixel.Commands;
 using PdfPixel.Text;
 using System;
 using System.Collections.Generic;
@@ -25,7 +22,6 @@ public sealed class PdfPanelText
 
     private readonly PdfPanelDocument _panelDocument;
     private readonly PdfPanelInput _input;
-    private readonly PdfPanelGraphics _graphics;
     private readonly StringBuilder _textBuilder = new();
     private readonly bool[] _extractedPages;
     private int _extractedPageCount;
@@ -38,17 +34,12 @@ public sealed class PdfPanelText
     private bool _isPointerOverText;
 
     /// <summary>
-    /// Initializes a new <see cref="PdfPanelText"/> with the given panel document and graphics,
-    /// and subscribes it to the given input.
+    /// Initializes a new <see cref="PdfPanelText"/> with the given panel document, and subscribes it to the given input.
     /// </summary>
-    internal PdfPanelText(
-        PdfPanelDocument panelDocument,
-        PdfPanelInput input,
-        PdfPanelGraphics graphics)
+    internal PdfPanelText(PdfPanelDocument panelDocument, PdfPanelInput input)
     {
         _panelDocument = panelDocument ?? throw new ArgumentNullException(nameof(panelDocument));
         _input = input ?? throw new ArgumentNullException(nameof(input));
-        _graphics = graphics ?? throw new ArgumentNullException(nameof(graphics));
         _extractedPages = new bool[panelDocument.Pages.Count];
 
         for (int pageNumber = 1; pageNumber <= _extractedPages.Length; pageNumber++)
@@ -73,6 +64,12 @@ public sealed class PdfPanelText
     /// Raised when <see cref="IsTextExtracted"/> becomes <see langword="true"/>.
     /// </summary>
     public event EventHandler? TextExtracted;
+
+    /// <summary>
+    /// Raised when the strips <see cref="GetSelectionStrips"/> returns for a page changed, or the color they are
+    /// highlighted with.
+    /// </summary>
+    public event EventHandler<PdfPanelSelectionChangedEventArgs>? SelectionChanged;
 
     /// <summary>
     /// Whether the words of every page are extracted, not only of the pages that are rendered.
@@ -179,6 +176,29 @@ public sealed class PdfPanelText
     }
 
     /// <summary>
+    /// Returns the selected characters of the given page as one strip per line, in unscaled page space, empty when the
+    /// selection is on another page or the page's characters have not been extracted yet.
+    /// </summary>
+    public IReadOnlyList<PdfRectangle> GetSelectionStrips(int pageNumber)
+    {
+        PdfPanelTextRange? selection = GetSelection();
+
+        if (selection == null || selection.Value.PageNumber != pageNumber)
+        {
+            return Array.Empty<PdfRectangle>();
+        }
+
+        PdfWord[]? words = GetWords(pageNumber);
+
+        if (words == null)
+        {
+            return Array.Empty<PdfRectangle>();
+        }
+
+        return PdfPanelHighlightBuilder.GetStrips(words, selection.Value, LineMergeThreshold);
+    }
+
+    /// <summary>
     /// Returns the area the characters in <paramref name="range"/> cover, in unscaled page space,
     /// or <see langword="null"/> if the page's characters have not been extracted yet.
     /// </summary>
@@ -204,8 +224,8 @@ public sealed class PdfPanelText
     }
 
     /// <summary>
-    /// Clamps the selection to the characters of <see cref="SelectionPageNumber"/> and updates the selection graphics
-    /// when the selection or its appearance changed.
+    /// Clamps the selection to the characters of <see cref="SelectionPageNumber"/> and raises
+    /// <see cref="SelectionChanged"/> when the selection or its appearance changed.
     /// </summary>
     internal void Synchronize()
     {
@@ -225,12 +245,12 @@ public sealed class PdfPanelText
             return;
         }
 
-        UpdateGraphics(selection);
+        RaiseSelectionChanged(selection);
     }
 
     /// <summary>
     /// Raises <see cref="PageTextExtracted"/> for the given page, and <see cref="TextExtracted"/> when it was the last page without words.
-    /// Updates the selection graphics when the selection is on that page.
+    /// Raises <see cref="SelectionChanged"/> when the selection is on that page.
     /// </summary>
     internal void OnPageTextExtracted(int pageNumber)
     {
@@ -250,11 +270,11 @@ public sealed class PdfPanelText
         }
 
         ClampSelection();
-        UpdateGraphics(GetSelection());
+        RaiseSelectionChanged(GetSelection());
     }
 
     /// <summary>
-    /// Marks again the pages whose words are extracted and updates the selection graphics.
+    /// Marks again the pages whose words are extracted and raises <see cref="SelectionChanged"/> for the selection.
     /// </summary>
     internal void OnExtractedContentCleared()
     {
@@ -267,7 +287,7 @@ public sealed class PdfPanelText
         }
 
         ClampSelection();
-        UpdateGraphics(GetSelection());
+        RaiseSelectionChanged(GetSelection());
     }
 
     private void MarkExtracted(int pageNumber)
@@ -313,36 +333,27 @@ public sealed class PdfPanelText
         SelectionLength = Math.Max(Math.Min(SelectionLength, characterCount - SelectionStart), 0);
     }
 
-    private void UpdateGraphics(PdfPanelTextRange? selection)
+    /// <summary>
+    /// Remembers <paramref name="selection"/> as the one drawn and raises <see cref="SelectionChanged"/> for the page it
+    /// left and the page it is on.
+    /// </summary>
+    private void RaiseSelectionChanged(PdfPanelTextRange? selection)
     {
-        if (_drawnSelection != null && _drawnSelection.Value.PageNumber != selection?.PageNumber)
-        {
-            _graphics.Update(_drawnSelection.Value.PageNumber, PdfPanelGraphicsLayer.Selection, null);
-        }
-
-        if (selection != null)
-        {
-            _graphics.Update(selection.Value.PageNumber, PdfPanelGraphicsLayer.Selection, CreateSelectionRecording(selection.Value));
-        }
+        PdfPanelTextRange? previousSelection = _drawnSelection;
 
         _drawnSelection = selection;
         _drawnSelectionColor = SelectionColor;
         _drawnLineMergeThreshold = LineMergeThreshold;
-    }
 
-    private PdfCommandRecorder? CreateSelectionRecording(in PdfPanelTextRange selection)
-    {
-        PdfWord[]? words = GetWords(selection.PageNumber);
-
-        if (words == null)
+        if (previousSelection != null && previousSelection.Value.PageNumber != selection?.PageNumber)
         {
-            return null;
+            SelectionChanged?.Invoke(this, new PdfPanelSelectionChangedEventArgs(previousSelection.Value.PageNumber));
         }
 
-        PdfCommandRecorder recorder = new();
-        PdfPanelHighlightBuilder.DrawHighlight(recorder, words, selection, new PdfPaint(PdfPaintStyle.Fill, SelectionColor), LineMergeThreshold);
-
-        return recorder;
+        if (selection != null)
+        {
+            SelectionChanged?.Invoke(this, new PdfPanelSelectionChangedEventArgs(selection.Value.PageNumber));
+        }
     }
 
     private void OnPointerMoved(object? sender, PdfPanelPointerEventArgs args)
@@ -512,10 +523,16 @@ public sealed class PdfPanelText
         }
     }
 
+    /// <summary>
+    /// Returns the index of the character whose box is nearest to <paramref name="point"/>, the one whose center is
+    /// nearest among boxes at the same distance (such as boxes the point is inside), or <see langword="null"/> when the
+    /// nearest box is farther than <paramref name="maxDistance"/>.
+    /// </summary>
     private static int? HitTestCharacterNearest(PdfWord[] words, in PdfPoint point, float? maxDistance = null)
     {
         int closestIndex = 0;
         float closestDistance = float.MaxValue;
+        float closestCenterDistance = float.MaxValue;
 
         foreach (PdfWord word in words)
         {
@@ -524,13 +541,14 @@ public sealed class PdfPanelText
                 for (int characterIndex = 0; characterIndex < part.Characters.Length; characterIndex++)
                 {
                     PdfRectangle characterBox = part.Characters[characterIndex].BoundingBox;
-                    float dx = point.X - characterBox.MidX;
-                    float dy = point.Y - characterBox.MidY;
-                    float distance = (dx * dx) + (dy * dy);
+                    float distance = GetSquaredDistance(point, characterBox);
+                    float centerDistance = GetSquaredDistance(point, characterBox.MidX, characterBox.MidY);
 
-                    if (distance < closestDistance)
+                    if (distance < closestDistance
+                        || (distance == closestDistance && centerDistance < closestCenterDistance))
                     {
                         closestDistance = distance;
+                        closestCenterDistance = centerDistance;
                         closestIndex = part.StartIndex + characterIndex;
                     }
                 }
@@ -543,6 +561,26 @@ public sealed class PdfPanelText
         }
 
         return closestIndex;
+    }
+
+    /// <summary>
+    /// Returns the squared distance from <paramref name="point"/> to the nearest point of <paramref name="box"/>, zero
+    /// inside it.
+    /// </summary>
+    private static float GetSquaredDistance(in PdfPoint point, in PdfRectangle box)
+    {
+        float dx = Math.Max(Math.Max(box.Left - point.X, point.X - box.Right), 0);
+        float dy = Math.Max(Math.Max(box.Top - point.Y, point.Y - box.Bottom), 0);
+
+        return (dx * dx) + (dy * dy);
+    }
+
+    private static float GetSquaredDistance(in PdfPoint point, float x, float y)
+    {
+        float dx = point.X - x;
+        float dy = point.Y - y;
+
+        return (dx * dx) + (dy * dy);
     }
 
     /// <summary>

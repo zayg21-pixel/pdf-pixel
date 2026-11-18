@@ -15,7 +15,6 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
 
     private readonly PdfColorSpaceConverter _colorSpaceConverter;
 
-    private ReadOnlyMemory<byte> _encodedData;
     private JpegHeader? _header;
     private PdfImageSampleInfo? _sampleInfo;
     private int _descaleFactor;
@@ -28,17 +27,17 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
             ?? PdfColorSpaceResolver.ResolveDeviceConverter(PdfColorSpaceType.DeviceRGB);
     }
 
-    protected override PdfImageSampleInfo SelectSamples(in PdfIntegerSize targetSize, IPdfExecutionObserver? observer)
+    protected override PdfImageSampleInfo SelectSamples(in PdfIntegerSize targetSize, int tileSize, IPdfExecutionObserver? observer)
     {
         JpegHeader header = EnsureHeader(observer);
         PdfIntegerSize sampleSize = GetSampleSize(header);
         int descaleFactor = SelectDescaleFactor(sampleSize, targetSize, _colorSpaceConverter, MaxDescaleFactor);
 
-        if (_sampleInfo == null || _descaleFactor != descaleFactor)
+        if (_sampleInfo == null || _descaleFactor != descaleFactor || !HasTileSize(_sampleInfo, tileSize))
         {
             PdfIntegerSize decodedSize = new(Descale(sampleSize.Width, descaleFactor), Descale(sampleSize.Height, descaleFactor));
 
-            _sampleInfo = new PdfImageSampleInfo(CreateGrid(decodedSize), descaleFactor, Image.BitsPerComponent, _colorSpaceConverter.Components, _colorSpaceConverter);
+            _sampleInfo = new PdfImageSampleInfo(CreateGrid(decodedSize, tileSize), descaleFactor, Image.BitsPerComponent, _colorSpaceConverter.Components, _colorSpaceConverter);
             _descaleFactor = descaleFactor;
         }
 
@@ -50,7 +49,7 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
         JpegHeader header = EnsureHeader(observer);
         List<PdfIntegerRectangle> mappedRegions = MapRegionsToStoredGrid(regions, _descaleFactor);
 
-        _jpegRowDecoder = CreateJpegDecoder(_encodedData, header, _descaleFactor, ToJpegRegions(mappedRegions));
+        _jpegRowDecoder = CreateJpegDecoder(GetDecodedStream(observer), header, _descaleFactor, ToJpegRegions(mappedRegions));
     }
 
     protected override bool TryReadRow(in Span<byte> destination, IPdfExecutionObserver? observer)
@@ -77,16 +76,13 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
             return _header;
         }
 
-        ReadOnlyMemory<byte> encodedData = Image.Stream.DecodeAsMemory(observer);
-
-        var header = JpegHeader.Parse(encodedData.Span);
+        var header = JpegHeader.Parse(GetDecodedStream(observer).Span);
 
         if (header == null || header.ContentOffset < 0)
         {
             throw new InvalidOperationException($"JPEG header is invalid (Reference={Image.Reference}).");
         }
 
-        _encodedData = encodedData;
         _header = header;
 
         return header;

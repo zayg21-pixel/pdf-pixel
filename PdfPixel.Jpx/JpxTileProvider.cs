@@ -132,7 +132,7 @@ public readonly struct JpxTileProvider
     /// opacity component last. A selection holding some but not all of the components the multiple component
     /// transform combines is rejected (ITU-T T.800 Annex G).
     /// </summary>
-    private static int[] ResolveComponentSelection(JpxHeader header, in JpxDecodingParameters decodingParameters)
+    internal static int[] ResolveComponentSelection(JpxHeader header, in JpxDecodingParameters decodingParameters)
     {
         IReadOnlyList<int>? requestedSelection = decodingParameters.ComponentSelection;
 

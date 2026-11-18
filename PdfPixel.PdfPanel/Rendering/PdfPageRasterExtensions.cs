@@ -22,7 +22,6 @@ internal static class PdfPageRasterExtensions
     public const int RasterBytesPerPixel = 4;
 
     private const int BitsPerComponent = 8;
-    private const int RgbBytesPerPixel = 3;
 
     // A pixel read as a little-endian 32-bit value holds red in its lowest byte and alpha in its highest.
     private const int AlphaShift = 24;
@@ -31,13 +30,26 @@ internal static class PdfPageRasterExtensions
     private const uint ComponentSpread = 0x00010101u;
 
     private static readonly PdfImageChannel[] RgbaChannels = [PdfImageChannel.Component(0), PdfImageChannel.Component(1), PdfImageChannel.Component(2), PdfImageChannel.Alpha];
+    private static readonly PdfImageChannel[] BgraChannels = [PdfImageChannel.Component(2), PdfImageChannel.Component(1), PdfImageChannel.Component(0), PdfImageChannel.Alpha];
 
     /// <summary>
-    /// Creates premultiplied 8-bit RGBA samples of <paramref name="width"/> by <paramref name="height"/> pixels over
-    /// <paramref name="buffer"/>, at least <paramref name="width"/> × <paramref name="height"/> × 4 bytes long.
+    /// Creates premultiplied 8-bit samples of <paramref name="width"/> by <paramref name="height"/> pixels in
+    /// <paramref name="channelOrder"/> over <paramref name="buffer"/>, at least <paramref name="width"/> ×
+    /// <paramref name="height"/> × 4 bytes long.
     /// </summary>
-    public static PdfImageSamples CreateRasterSamples(byte[] buffer, int width, int height)
-        => new(buffer, width, height, PdfImageSampleFormat.Integer, BitsPerComponent, RgbaChannels, isPremultiplied: true);
+    public static PdfImageSamples CreateRasterSamples(in Memory<byte> buffer, int width, int height, PdfPanelTileChannelOrder channelOrder)
+        => new(buffer, width, height, PdfImageSampleFormat.Integer, BitsPerComponent, GetChannels(channelOrder), isPremultiplied: true);
+
+    /// <summary>
+    /// Creates opaque 8-bit samples of <paramref name="width"/> by <paramref name="height"/> pixels in
+    /// <paramref name="channelOrder"/>, alpha last and always opaque, over <paramref name="buffer"/>, at least
+    /// <paramref name="width"/> × <paramref name="height"/> × 4 bytes long.
+    /// </summary>
+    public static PdfImageSamples CreateOpaqueSamples(in Memory<byte> buffer, int width, int height, PdfPanelTileChannelOrder channelOrder)
+        => new(buffer, width, height, PdfImageSampleFormat.Integer, BitsPerComponent, GetChannels(channelOrder), isPremultiplied: false);
+
+    private static PdfImageChannel[] GetChannels(PdfPanelTileChannelOrder channelOrder)
+        => (channelOrder == PdfPanelTileChannelOrder.Bgra) ? BgraChannels : RgbaChannels;
 
     /// <summary>
     /// Returns the command that draws <paramref name="pageGroup"/> onto an isolated, transparent root blending in
@@ -61,27 +73,17 @@ internal static class PdfPageRasterExtensions
     }
 
     /// <summary>
-    /// Writes <paramref name="region"/> of these premultiplied 8-bit RGBA samples into <paramref name="target"/>, the
-    /// size of the region, composited over white paper: each color becomes c + 255 − α. The target holds 8-bit red,
-    /// green and blue, followed by an alpha made opaque when it has one.
+    /// Writes <paramref name="region"/> of these premultiplied 8-bit samples, alpha last, into <paramref name="target"/>,
+    /// opaque samples the size of the region in the same channel order, composited over white paper: each color
+    /// becomes c + 255 − α and the alpha 255.
     /// </summary>
     public static void CopyOverPaper(this PdfImageSamples samples, in PdfIntegerRectangle region, PdfImageSamples target)
     {
-        bool targetHasAlpha = target.Channels.Count == RasterBytesPerPixel;
-
         for (int row = 0; row < region.Height; row++)
         {
             Span<byte> sourceRow = samples.GetRow(region.Top + row).Slice(region.Left * RasterBytesPerPixel, region.Width * RasterBytesPerPixel);
-            ReadOnlySpan<uint> sourcePixels = MemoryMarshal.Cast<byte, uint>(sourceRow);
 
-            if (targetHasAlpha)
-            {
-                CopyRowOverPaper(sourcePixels, MemoryMarshal.Cast<byte, uint>(target.GetRow(row)));
-            }
-            else
-            {
-                CopyRowOverPaperWithoutAlpha(sourcePixels, target.GetRow(row));
-            }
+            CopyRowOverPaper(MemoryMarshal.Cast<byte, uint>(sourceRow), MemoryMarshal.Cast<byte, uint>(target.GetRow(row)));
         }
     }
 
@@ -113,32 +115,6 @@ internal static class PdfPageRasterExtensions
         for (; index < count; index++)
         {
             Unsafe.Add(ref firstTarget, index) = ComposeOverPaper(Unsafe.Add(ref firstSource, index));
-        }
-    }
-
-    /// <summary>
-    /// Composites premultiplied RGBA pixels over white into RGB pixels. Every pixel but the last is written as four
-    /// bytes, its fourth byte overwritten by the next pixel.
-    /// </summary>
-    private static void CopyRowOverPaperWithoutAlpha(in ReadOnlySpan<uint> source, in Span<byte> target)
-    {
-        ref uint firstSource = ref MemoryMarshal.GetReference(source);
-        ref byte firstTarget = ref MemoryMarshal.GetReference(target);
-        int lastIndex = source.Length - 1;
-
-        for (int index = 0; index < lastIndex; index++)
-        {
-            Unsafe.WriteUnaligned(ref Unsafe.Add(ref firstTarget, index * RgbBytesPerPixel), ComposeOverPaper(Unsafe.Add(ref firstSource, index)));
-        }
-
-        if (lastIndex >= 0)
-        {
-            uint lastPixel = ComposeOverPaper(Unsafe.Add(ref firstSource, lastIndex));
-            ref byte lastTarget = ref Unsafe.Add(ref firstTarget, lastIndex * RgbBytesPerPixel);
-
-            lastTarget = (byte)lastPixel;
-            Unsafe.Add(ref lastTarget, 1) = (byte)(lastPixel >> 8);
-            Unsafe.Add(ref lastTarget, 2) = (byte)(lastPixel >> 16);
         }
     }
 

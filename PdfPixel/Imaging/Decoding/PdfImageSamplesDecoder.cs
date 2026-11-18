@@ -97,7 +97,7 @@ public sealed class PdfImageSamplesDecoder : IPdfImageDecoder
     public float[]? Matte => null;
 
     /// <inheritdoc />
-    public PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, IPdfImageCache cache, IPdfExecutionObserver? observer)
+    public PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, int tileSize, IPdfExecutionObserver? observer)
     {
         if (_colorTile == null)
         {
@@ -119,7 +119,7 @@ public sealed class PdfImageSamplesDecoder : IPdfImageDecoder
     public PdfImageTile? GetAlphaTile(int tileIndex, IPdfExecutionObserver? observer) => _alphaTile;
 
     /// <inheritdoc />
-    public void ReleaseTiles()
+    public void ReleaseTiles(PdfImageCacheMode cacheMode, long cacheCapacity)
     {
     }
 

@@ -11,6 +11,7 @@ using PdfPixel.Commands.Execution;
 using PdfPixel.Content;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging;
+using PdfPixel.Memory;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Objects;
 using PdfPixel.Fonts.Substitution;
@@ -41,10 +42,11 @@ internal static class ContentExamples
     {
         Console.WriteLine($"[Content] Extracting the text and images of {SourceFile}...");
 
-        // PdfDocumentReader needs a logger factory and a font substitutor, as for rendering.
+        // PdfDocumentReader needs a logger factory, a font substitutor and a memory pool, as for rendering.
         ILoggerFactory loggerFactory = NullLoggerFactory.Instance;
         PdfFontSubstitutor fontSubstitutor = PdfFontSubstitutorFactory.Create(loggerFactory);
-        PdfDocumentReader reader = new(loggerFactory, fontSubstitutor);
+        PdfMemoryPool memoryPool = new();
+        PdfDocumentReader reader = new(loggerFactory, fontSubstitutor, memoryPool);
 
         // The reader parses lazily from the stream it is handed, so give it the whole file in memory.
         byte[] fileBytes = File.ReadAllBytes(ExamplePaths.Input("Pdf", SourceFile));
@@ -69,9 +71,7 @@ internal static class ContentExamples
             executionObserver);
 
         // Extraction needs no pixels: a Snap surface of zero size draws nothing and only builds the content tree.
-        PdfSnapMemoryPool memoryPool = new();
-        PdfSnapImageCache imageCache = new();
-        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, memoryPool, imageCache);
+        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, memoryPool);
         using PdfSnapSurface surface = new(0, 0, surfaceParameters, executionContext, NullLogger<PdfSnapSurface>.Instance);
 
         // Content is collected into the tree, and nothing is rendered.
@@ -159,8 +159,6 @@ internal static class ContentExamples
             // cannot be decoded.
             byte[]? png = image.DecodePng(decodingParameters, executionObserver);
 
-            // TODO: PdfImage.DecodePng always returns null until the image decoding pipeline moves out of Snap;
-            // drop this check when it decodes again.
             if (png == null)
             {
                 Console.WriteLine($"[Content]   {image.Width}x{image.Height} image not decoded");

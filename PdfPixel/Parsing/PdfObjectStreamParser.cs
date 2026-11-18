@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Extensions.Logging;
+using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 
@@ -11,7 +12,7 @@ namespace PdfPixel.Parsing;
 /// Responsible for enumerating object streams and materializing the contained indirect objects.
 /// Also provides lazy single-object extraction support used by the general object parser.
 /// </summary>
-internal class PdfObjectStreamParser
+internal class PdfObjectStreamParser : IDisposable
 {
     private readonly ILogger<PdfObjectStreamParser> _logger;
     private readonly IPdfDocumentInternal _pdfDocument;
@@ -119,8 +120,34 @@ internal class PdfObjectStreamParser
             return null;
         }
 
-        ReadOnlyMemory<byte> decoded = containerObject.Stream.DecodeAsMemory();
-        if (decoded.IsEmpty)
+        PdfMemoryBlock decodedBlock = containerObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.ObjectStreams);
+
+        try
+        {
+            ObjectStreamContent? content = ReadContainer(containerObject, containerObjectNumber, decodedBlock);
+
+            if (content == null)
+            {
+                decodedBlock.Dispose();
+            }
+
+            return content;
+        }
+        catch
+        {
+            decodedBlock.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Indexes the header of the container decoded into <paramref name="decodedBlock"/>, which the returned content
+    /// owns; returns null when the container is malformed.
+    /// </summary>
+    private ObjectStreamContent? ReadContainer(PdfObject containerObject, uint containerObjectNumber, in PdfMemoryBlock decodedBlock)
+    {
+        ReadOnlyMemory<byte> decoded = decodedBlock.Memory;
+        if (decoded.IsEmpty || containerObject.Dictionary == null)
         {
             return null;
         }
@@ -175,17 +202,19 @@ internal class PdfObjectStreamParser
             Array.Resize(ref relativeOffsets, parsedCount);
         }
 
-        return new ObjectStreamContent(decoded, firstOffset, relativeOffsets);
+        return new ObjectStreamContent(decodedBlock, firstOffset, relativeOffsets);
     }
 
     /// <summary>
     /// What a compressed object needs from the object stream containing it.
     /// </summary>
-    private sealed class ObjectStreamContent
+    private sealed class ObjectStreamContent : IDisposable
     {
-        public ObjectStreamContent(in ReadOnlyMemory<byte> decoded, int firstOffset, int[] relativeOffsets)
+        private readonly PdfMemoryBlock _decodedBlock;
+
+        public ObjectStreamContent(in PdfMemoryBlock decodedBlock, int firstOffset, int[] relativeOffsets)
         {
-            Decoded = decoded;
+            _decodedBlock = decodedBlock;
             FirstOffset = firstOffset;
             RelativeOffsets = relativeOffsets;
         }
@@ -193,7 +222,7 @@ internal class PdfObjectStreamParser
         /// <summary>
         /// Decoded container stream bytes.
         /// </summary>
-        public ReadOnlyMemory<byte> Decoded { get; }
+        public ReadOnlyMemory<byte> Decoded => _decodedBlock.Memory;
 
         /// <summary>
         /// Byte offset of the first contained object, from the container's /First entry.
@@ -204,5 +233,19 @@ internal class PdfObjectStreamParser
         /// Relative offset of each contained object, indexed by its position in the container.
         /// </summary>
         public int[] RelativeOffsets { get; }
+
+        /// <inheritdoc />
+        public void Dispose() => _decodedBlock.Dispose();
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        foreach (ObjectStreamContent container in _containers.Values)
+        {
+            container.Dispose();
+        }
+
+        _containers.Clear();
     }
 }

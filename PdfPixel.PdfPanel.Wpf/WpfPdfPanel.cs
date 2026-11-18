@@ -5,11 +5,14 @@ using PdfPixel.PdfPanel.Layout;
 using PdfPixel.PdfPanel.Mvvm;
 using PdfPixel.PdfPanel.Rendering;
 using PdfPixel.PdfPanel.Text;
+using PdfPixel.PdfPanel.Thumbnails;
 using PdfPixel.PdfPanel.Wpf.Drawing;
 using PdfPixel.Geometry;
 using PdfPixel.Navigation;
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Diagnostics.CodeAnalysis;
 using System.Windows;
 using System.Windows.Input;
@@ -35,9 +38,10 @@ public partial class WpfPdfPanel : FrameworkElement
         typeof(WpfPdfPanel));
 
     private readonly VisualCollection children;
+    private readonly WpfPanelPages _pages = new();
+    private readonly WpfRasterTargetFactory _thumbnailTargetFactory = new();
 
     private PdfPanelContext? _context;
-    private IPdfPanelRenderTargetFactory? _renderTargetFactory;
     private bool _updatingScale;
     private bool _updatingPages;
     private PdfDestination? _pendingDestination;
@@ -50,6 +54,7 @@ public partial class WpfPdfPanel : FrameworkElement
         UseLayoutRounding = true;
         RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.NearestNeighbor);
         children = new VisualCollection(this);
+        children.Add(_pages.Visual);
         SetValue(SearchResultsPropertyKey, new ObservableCollection<PdfPanelSearchMatch>());
         Layout = new PdfPanelVerticalLayout();
         Configuration = new PdfPanelConfiguration();
@@ -70,8 +75,6 @@ public partial class WpfPdfPanel : FrameworkElement
 
     /// <inheritdoc />
     protected override int VisualChildrenCount => children.Count;
-
-    internal DrawingVisual? DrawingVisual { get; private set; }
 
     /// <summary>
     /// Size of the panel surface in device pixels.
@@ -98,11 +101,6 @@ public partial class WpfPdfPanel : FrameworkElement
         PresentationSource source = PresentationSource.FromVisual(this);
         ((HwndSource)source)?.AddHook(Hook);
 
-        DrawingVisual = new DrawingVisual();
-        children.Add(DrawingVisual);
-
-        _renderTargetFactory = new WpfPdfPanelRenderTargetFactory(this);
-
         InvalidateVisual();
     }
 
@@ -112,9 +110,6 @@ public partial class WpfPdfPanel : FrameworkElement
         ((HwndSource)source)?.RemoveHook(Hook);
 
         DisposeContext();
-        _context = null;
-
-        _renderTargetFactory = null;
     }
 
     /// <inheritdoc />
@@ -132,10 +127,28 @@ public partial class WpfPdfPanel : FrameworkElement
         }
 
         Update();
-        _context?.Render();
+        Render();
 
         return base.ArrangeOverride(finalSize);
     }
+
+    /// <summary>
+    /// Renders the context and brings the page visuals to its visible pages.
+    /// </summary>
+    private void Render()
+    {
+        if (_context == null)
+        {
+            return;
+        }
+
+        _context.Render();
+
+        Vector snapOffset = new(this.SnapPosition(HostOffset.X, HostScale.X), this.SnapPosition(HostOffset.Y, HostScale.Y));
+        _pages.Update(HostScale, snapOffset, GetPlaceholderMode());
+    }
+
+    private PdfPanelThumbnailPlaceholderMode GetPlaceholderMode() => (Configuration ?? PdfPanelConfiguration.Default).ThumbnailPlaceholderMode;
 
     private void ResetContent()
     {
@@ -144,7 +157,7 @@ public partial class WpfPdfPanel : FrameworkElement
         HorizontalOffset = 0;
         VerticalOffset = 0;
 
-        _context?.Reset();
+        DisposeContext();
     }
 
     /// <inheritdoc />
@@ -160,11 +173,6 @@ public partial class WpfPdfPanel : FrameworkElement
 
         Size size = new(ActualWidth, ActualHeight);
         drawingContext.DrawRectangle(brush, null, new Rect(size));
-
-        if (DrawingVisual != null)
-        {
-            drawingContext.DrawDrawing(DrawingVisual.Drawing);
-        }
     }
 
     /// <inheritdoc />
@@ -207,7 +215,7 @@ public partial class WpfPdfPanel : FrameworkElement
             return;
         }
 
-        if (Document == null || _renderTargetFactory == null)
+        if (Document == null)
         {
             return;
         }
@@ -215,7 +223,8 @@ public partial class WpfPdfPanel : FrameworkElement
         DisposeContext();
         ClearSearchResults();
 
-        _context = new PdfPanelContext(Document, _renderTargetFactory);
+        _context = new PdfPanelContext(Document, _pages.TileTargetFactory);
+        _pages.Attach(_context);
         _context.ReferenceScale = ReferenceScale;
         _context.Scale = (float)Scale * _context.ReferenceScale;
         _context.AutoScaleMode = AutoScaleMode;
@@ -231,7 +240,7 @@ public partial class WpfPdfPanel : FrameworkElement
         PdfOutlinesViewModel outlines = new(Document, _context.Actions);
         outlines.Changed += OnViewModelChanged;
         SetValue(OutlinesPropertyKey, outlines);
-        PdfThumbnailsViewModel thumbnails = new(_context.Thumbnails, Document, _context.Actions);
+        PdfThumbnailsViewModel thumbnails = new(_context.Thumbnails, Document, _context.Actions, _thumbnailTargetFactory);
         thumbnails.Changed += OnViewModelChanged;
         SetValue(ThumbnailsPropertyKey, thumbnails);
         PdfAttachmentsViewModel attachments = new(Document);
@@ -276,7 +285,9 @@ public partial class WpfPdfPanel : FrameworkElement
         _context.Actions.ActionRequested -= OnActionRequested;
         _context.Search.MatchesChanged -= OnSearchMatchesChanged;
         _context.Text.TextExtracted -= OnTextExtracted;
+        _pages.Detach();
         _context.Dispose();
+        _context = null;
     }
 
     private void OnTextExtracted(object? sender, EventArgs e) => SetValue(IsTextExtractedPropertyKey, true);
@@ -312,6 +323,9 @@ public partial class WpfPdfPanel : FrameworkElement
         _context.ReferenceScale = ReferenceScale;
         _context.Layout = Layout;
         (Configuration ?? PdfPanelConfiguration.Default).ApplyConfiguration(_context);
+        _context.Renderer.TileChannelOrder = PdfPanelTileChannelOrder.Bgra;
+
+        // TODO: draw PanelInterface.OnPanelPageRendered and OnPanelRendered as native overlays; nothing calls them now.
         _context.Renderer.OnPanelPageRendered = PanelInterface?.OnPanelPageRendered;
         _context.Renderer.OnPanelRendered = PanelInterface?.OnPanelRendered;
         _context.Search.Query = SearchQuery;
@@ -382,12 +396,15 @@ public partial class WpfPdfPanel : FrameworkElement
             case PdfPanelInterfaceAction.RequestRedraw:
                 {
                     Update();
-                    _context?.Present();
+
+                    // TODO: draw the overlays of PanelInterface again once the host draws them.
+                    Render();
                     break;
                 }
             case PdfPanelInterfaceAction.RequestPresent:
                 {
-                    _context?.Present();
+                    // TODO: draw the overlays of PanelInterface again once the host draws them.
+                    Render();
                     break;
                 }
             case PdfPanelInterfaceAction.ScrollToDestination when e.Destination != null:

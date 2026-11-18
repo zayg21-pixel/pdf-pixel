@@ -38,7 +38,6 @@ internal static partial class PdfPanelInterop
         target.AllowImageSelection = ReadBoolean(source, "allowImageSelection", target.AllowImageSelection);
         target.ShowSearchHighlights = ReadBoolean(source, "showSearchHighlights", target.ShowSearchHighlights);
         target.UsePageThumbnails = ReadBoolean(source, "usePageThumbnails", target.UsePageThumbnails);
-        target.ThumbnailMaximumCount = ReadInt32(source, "thumbnailMaximumCount", target.ThumbnailMaximumCount);
         target.ThumbnailPlaceholderMode = ReadThumbnailPlaceholderMode(source, "thumbnailPlaceholderMode", target.ThumbnailPlaceholderMode);
         target.Antialias = ReadBoolean(source, "antialias", target.Antialias);
         target.TileSize = ReadInt32(source, "tileSize", target.TileSize);
@@ -229,7 +228,6 @@ internal static partial class PdfPanelInterop
         {
             "none" => PdfPanelThumbnailPlaceholderMode.None,
             "visiblePages" => PdfPanelThumbnailPlaceholderMode.VisiblePages,
-            "nearestPages" => PdfPanelThumbnailPlaceholderMode.NearestPages,
             _ => currentValue
         };
     }

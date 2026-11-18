@@ -5,7 +5,9 @@ using PdfPixel.Commands;
 using PdfPixel.Commands.Execution;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Memory;
 using PdfPixel.OptionalContent;
+using PdfPixel.PdfPanel.Caching;
 using PdfPixel.Snap;
 using System;
 using System.Threading;
@@ -14,16 +16,14 @@ using System.Threading.Tasks;
 namespace PdfPixel.PdfPanel.Rendering;
 
 /// <summary>
-/// Renders page thumbnails with Snap on one surface the size of the largest thumbnail.
+/// Renders page thumbnails with Snap on one surface the size of the largest thumbnail, into opaque rasters rented from
+/// the document's memory pool.
 /// </summary>
 internal sealed class PdfPageThumbnailRasterizer : IDisposable
 {
-    private const int ThumbnailBitsPerComponent = 8;
-
-    private static readonly PdfImageChannel[] ThumbnailChannels = [PdfImageChannel.Component(0), PdfImageChannel.Component(1), PdfImageChannel.Component(2)];
-
     private readonly object _locker = new();
-    private readonly byte[] _surfaceBuffer;
+    private readonly PdfMemoryPool _memoryPool;
+    private readonly PdfMemoryBlock _surfaceBlock;
     private readonly PdfImageSamples _surfaceSamples;
     private readonly PdfSnapSurface _surface;
     private bool _rendering;
@@ -33,9 +33,14 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
     /// Initializes a rasterizer of thumbnails fitted within <paramref name="maximumSize"/>.
     /// </summary>
     /// <param name="maximumSize">Size in pixels a thumbnail is fitted within.</param>
+    /// <param name="channelOrder">Order of the channels of the thumbnails' pixels.</param>
     /// <param name="panelDocument">Document whose pages are rendered.</param>
     /// <param name="surfaceParameters">Parameters of the Snap surface the thumbnails are rendered on.</param>
-    public PdfPageThumbnailRasterizer(in PdfIntegerSize maximumSize, PdfPanelDocument panelDocument, PdfSnapSurfaceParameters surfaceParameters)
+    public PdfPageThumbnailRasterizer(
+        in PdfIntegerSize maximumSize,
+        PdfPanelTileChannelOrder channelOrder,
+        PdfPanelDocument panelDocument,
+        PdfSnapSurfaceParameters surfaceParameters)
     {
         if (panelDocument == null)
         {
@@ -43,6 +48,7 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
         }
 
         MaximumSize = maximumSize;
+        ChannelOrder = channelOrder;
 
         PdfCommandExecutionContext initialContext = new(
             panelDocument.CommandCache,
@@ -55,8 +61,9 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
         int surfaceWidth = Math.Max(1, maximumSize.Width);
         int surfaceHeight = Math.Max(1, maximumSize.Height);
 
-        _surfaceBuffer = new byte[surfaceWidth * surfaceHeight * PdfPageRasterExtensions.RasterBytesPerPixel];
-        _surfaceSamples = PdfPageRasterExtensions.CreateRasterSamples(_surfaceBuffer, surfaceWidth, surfaceHeight);
+        _memoryPool = panelDocument.Document.MemoryPool;
+        _surfaceBlock = _memoryPool.Rent(surfaceWidth * surfaceHeight * PdfPageRasterExtensions.RasterBytesPerPixel, (int)PdfPanelMemoryCategory.Surfaces);
+        _surfaceSamples = PdfPageRasterExtensions.CreateRasterSamples(_surfaceBlock.Memory, surfaceWidth, surfaceHeight, channelOrder);
         _surface = new PdfSnapSurface(_surfaceSamples, surfaceParameters, initialContext, panelDocument.Document.LoggerFactory.CreateLogger<PdfSnapSurface>());
     }
 
@@ -66,8 +73,20 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
     public PdfIntegerSize MaximumSize { get; }
 
     /// <summary>
+    /// Gets the order of the channels of the thumbnails' pixels.
+    /// </summary>
+    public PdfPanelTileChannelOrder ChannelOrder { get; }
+
+    /// <summary>
+    /// Rents a thumbnail raster of <paramref name="width"/> by <paramref name="height"/> pixels, at most
+    /// <see cref="MaximumSize"/>, in <see cref="ChannelOrder"/> from the document's memory pool; its pixels are undefined.
+    /// </summary>
+    public PdfPageRaster RentRaster(int width, int height) => PdfPageRaster.Rent(_memoryPool, width, height, ChannelOrder, PdfPanelMemoryCategory.Thumbnails);
+
+    /// <summary>
     /// Renders <paramref name="recording"/>, the content of <paramref name="page"/>, fitted within
-    /// <see cref="MaximumSize"/> over white paper and returns it as opaque 8-bit RGB samples; throws
+    /// <see cref="MaximumSize"/> over white paper and returns it as an opaque raster rented with
+    /// <see cref="RentRaster"/>; throws
     /// <see cref="OperationCanceledException"/> once the rasterizer is disposed.
     /// </summary>
     /// <param name="page">The page the recording belongs to.</param>
@@ -76,7 +95,7 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
     /// The optional content states to render with, or <see langword="null"/> for the document's default configuration.
     /// </param>
     /// <param name="observer">The observer that cancels the rendering.</param>
-    public async ValueTask<PdfImageSamples> RenderAsync(
+    public async ValueTask<PdfPageRaster> RenderAsync(
         PdfPanelPage page,
         PdfCommandRecorder recording,
         PdfOptionalContentStates? optionalContentStates,
@@ -120,6 +139,7 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
                 if (_disposed)
                 {
                     _surface.Dispose();
+                    _surfaceBlock.Dispose();
                 }
             }
         }
@@ -137,7 +157,7 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
             Math.Max(1, (int)Math.Round(pageSize.Height * scale)));
     }
 
-    private async ValueTask<PdfImageSamples> RenderPageAsync(
+    private async ValueTask<PdfPageRaster> RenderPageAsync(
         PdfPanelPage page,
         PdfCommandRecorder recording,
         PdfOptionalContentStates? optionalContentStates,
@@ -147,7 +167,11 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
         PdfIntegerSize renderSize = GetRenderSize(pageSize, MaximumSize);
         float renderScale = GetRenderScale(pageSize, MaximumSize);
         PdfIntegerRectangle renderPixels = new(0, 0, Math.Min(renderSize.Width, _surface.Width), Math.Min(renderSize.Height, _surface.Height));
-        PdfCommandExecutionParameters executionParameters = new() { DeviceProfiles = page.DeviceProfiles };
+        PdfCommandExecutionParameters executionParameters = new()
+        {
+            DeviceProfiles = page.DeviceProfiles,
+            ImageCacheCapacity = PdfPanelDocument.ImageCacheCapacity
+        };
         PdfOptionalContentStates statesToRender;
 
         if (optionalContentStates != null)
@@ -171,7 +195,7 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
         renderAreaBuilder.AddRect(new PdfRectangle(renderPixels.Left, renderPixels.Top, renderPixels.Right, renderPixels.Bottom));
         PdfPath renderArea = renderAreaBuilder.ToPath();
 
-        _surfaceBuffer.AsSpan().Clear();
+        _surfaceBlock.Memory.Span.Clear();
         DrawGroupCommand pageGroup;
 
         lock (page.PanelDocument.DocumentLocker)
@@ -185,10 +209,10 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
         _surface.Concat(PdfMatrix.CreateScale(renderScale, renderScale));
         await _surface.ProcessAsync(pageGroup.GetRootContent()).ConfigureAwait(false);
 
-        PdfImageSamples samples = new(renderPixels.Width, renderPixels.Height, PdfImageSampleFormat.Integer, ThumbnailBitsPerComponent, ThumbnailChannels, isPremultiplied: false);
-        _surfaceSamples.CopyOverPaper(renderPixels, samples);
+        PdfPageRaster raster = RentRaster(renderPixels.Width, renderPixels.Height);
+        _surfaceSamples.CopyOverPaper(renderPixels, raster.Samples);
 
-        return samples;
+        return raster;
     }
 
     private static float GetRenderScale(in PdfSize pageSize, in PdfIntegerSize maximumSize)
@@ -204,6 +228,7 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
             if (!_rendering)
             {
                 _surface.Dispose();
+                _surfaceBlock.Dispose();
             }
         }
     }

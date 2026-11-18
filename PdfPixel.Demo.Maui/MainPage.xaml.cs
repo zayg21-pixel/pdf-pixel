@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Actions;
+using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.PdfPanel;
 using PdfPixel.PdfPanel.Actions;
@@ -22,7 +23,8 @@ public partial class MainPage : ContentPage
         InitializeComponent();
 
         _loggerFactory = loggerFactory;
-        _reader = new PdfDocumentReader(loggerFactory, PdfFontSubstitutorFactory.Create(loggerFactory));
+        PdfMemoryPool memoryPool = new();
+        _reader = new PdfDocumentReader(loggerFactory, PdfFontSubstitutorFactory.Create(loggerFactory), memoryPool);
 
         PdfPanelConfiguration configuration = new()
         {

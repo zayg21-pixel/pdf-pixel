@@ -47,9 +47,9 @@ public interface IPdfImageDecoder
     /// </summary>
     /// <param name="targetSize">The fewest samples per axis the image is drawn with.</param>
     /// <param name="region">The part of the unit square the image occupies that will be read, first row at the top; <see langword="null"/> for all of it.</param>
-    /// <param name="cache">The cache tiles are decoded into and kept in until <see cref="ReleaseTiles"/>.</param>
+    /// <param name="tileSize">The edge length, in samples, of the tiles the image is decoded into when its encoding has no tiles of its own.</param>
     /// <param name="observer">Observer notified on progress; may be null.</param>
-    PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, IPdfImageCache cache, IPdfExecutionObserver? observer);
+    PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, int tileSize, IPdfExecutionObserver? observer);
 
     /// <summary>
     /// Returns the selected tile at <paramref name="tileIndex"/>, decoding it first when needed, or
@@ -64,7 +64,10 @@ public interface IPdfImageDecoder
     PdfImageTile? GetAlphaTile(int tileIndex, IPdfExecutionObserver? observer);
 
     /// <summary>
-    /// Returns the selected tiles to the cache they were selected with.
+    /// Releases the selected tiles; in <see cref="PdfImageCacheMode.Automatic"/> mode, then drops the decoded data of the
+    /// images released longest ago until the decoded image data fits <paramref name="cacheCapacity"/>.
     /// </summary>
-    void ReleaseTiles();
+    /// <param name="cacheMode">When the decoded data of the image is dropped.</param>
+    /// <param name="cacheCapacity">The bytes of decoded image data kept in <see cref="PdfImageCacheMode.Automatic"/> mode.</param>
+    void ReleaseTiles(PdfImageCacheMode cacheMode, long cacheCapacity);
 }

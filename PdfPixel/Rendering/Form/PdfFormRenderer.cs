@@ -3,6 +3,7 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Forms;
 using PdfPixel.Geometry;
+using PdfPixel.Memory;
 using PdfPixel.Parsing;
 using PdfPixel.Tagging;
 using PdfPixel.Transparency;
@@ -127,7 +128,8 @@ internal class PdfFormRenderer
     {
         PdfCommandRecorder recorder = new();
 
-        ReadOnlyMemory<byte> content = formXObject.Stream.DecodeAsMemory();
+        using PdfMemoryBlock contentBlock = formXObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.ContentStreams);
+        ReadOnlyMemory<byte> content = contentBlock.Memory;
         if (!content.IsEmpty)
         {
             PdfContentHost formHost = formXObject.GetFormHost(graphicsState);

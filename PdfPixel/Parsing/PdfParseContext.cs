@@ -1,13 +1,11 @@
 using PdfPixel.Objects;
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Parsing;
 
 /// <summary>
-/// High-performance PDF parse context over one or many memory chunks treated uniformly.
+/// High-performance PDF parse context over one memory block.
 /// </summary>
 internal ref struct PdfParseContext
 {
@@ -41,40 +39,6 @@ internal ref struct PdfParseContext
     {
         _data = data;
         Document = document ?? throw new ArgumentNullException(nameof(document));
-    }
-
-    /// <summary>
-    /// Construct a content stream context from a list of memory chunks.
-    /// </summary>
-    /// <param name="chunks">The list of chunks representing one logical stream.</param>
-    /// <param name="document">Document the content stream belongs to, which its values are parsed for.</param>
-    internal PdfParseContext(List<ReadOnlyMemory<byte>> chunks, IPdfDocumentInternal document)
-    {
-        if (chunks == null)
-        {
-            throw new ArgumentNullException(nameof(chunks));
-        }
-
-        if (chunks.Count == 1)
-        {
-            _data = chunks[0].Span;
-        }
-        else
-        {
-            Memory<byte> total = new byte[chunks.Sum(x => x.Length + 1) - 1];
-            int start = 0;
-            for (int i = 0; i < chunks.Count; i++)
-            {
-                ReadOnlyMemory<byte> chunk = chunks[i];
-                chunk.CopyTo(total.Slice(start, chunk.Length));
-                start += chunk.Length + 1; // add 1 padding byte between chunks to set correct /0 separator between chunks
-            }
-
-            _data = total.Span;
-        }
-
-        Document = document ?? throw new ArgumentNullException(nameof(document));
-        Cursor = new PdfContentStreamCursor();
     }
 
     /// <summary>

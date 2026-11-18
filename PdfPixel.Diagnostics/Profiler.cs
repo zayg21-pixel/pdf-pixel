@@ -19,6 +19,8 @@ public static class Profiler
 {
     private const int TopCount = 25;
 
+    private const int LargeObjectCallerDepth = 4;
+
     private const int CircularBufferMegabytes = 256;
 
     private const double BytesPerMegabyte = 1024.0 * 1024.0;
@@ -432,7 +434,7 @@ public static class Profiler
     {
         List<string> callers = [];
 
-        for (TraceCallStack? frame = stack; frame != null && callers.Count < 2; frame = frame.Caller)
+        for (TraceCallStack? frame = stack; frame != null && callers.Count < LargeObjectCallerDepth; frame = frame.Caller)
         {
             if (IsRenderingFrame(frame))
             {

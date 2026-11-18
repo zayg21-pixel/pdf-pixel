@@ -2,6 +2,7 @@
 using PdfPixel.Commands;
 using PdfPixel.Forms;
 using PdfPixel.Geometry;
+using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Rendering;
@@ -57,7 +58,8 @@ internal static class SoftMaskUtilities
         PdfGraphicsState sourceState,
         in PdfMatrix worldToMaskForm)
     {
-        ReadOnlyMemory<byte> contentData = maskForm.Stream.DecodeAsMemory();
+        using PdfMemoryBlock contentBlock = maskForm.Stream.DecodeAsMemory((int)PdfMemoryCategory.ContentStreams);
+        ReadOnlyMemory<byte> contentData = contentBlock.Memory;
 
         if (contentData.IsEmpty)
         {

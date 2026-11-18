@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 
@@ -133,7 +134,8 @@ public sealed class SampledPdfFunction : PdfFunction
             totalSamples = (int)nextTotal;
         }
 
-        ReadOnlyMemory<byte> raw = functionObject.Stream.DecodeAsMemory();
+        using PdfMemoryBlock rawBlock = functionObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
+        ReadOnlyMemory<byte> raw = rawBlock.Memory;
         if (raw.Length == 0)
         {
             return null;

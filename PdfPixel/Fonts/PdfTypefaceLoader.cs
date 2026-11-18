@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using PdfPixel.Fonts.Cff;
 using PdfPixel.Fonts.Sfnt;
 using PdfPixel.Fonts.Type1;
+using PdfPixel.Memory;
 using System;
 using System.Buffers.Binary;
 using System.IO;
@@ -80,7 +81,7 @@ public sealed class PdfTypefaceLoader
     /// </summary>
     private IPdfTypeface LoadTypeface()
     {
-        Stream decodedStream = _fontFile.Stream.DecodeAsStream();
+        Stream decodedStream = _fontFile.Stream.DecodeAsStream((int)PdfMemoryCategory.Fonts);
         ReadOnlyFontStream fontStream = ReadOnlyFontStream.Create(decodedStream, leaveOpen: false);
 
         PdfFontProgramLayout detectedLayout = DetectLayout(fontStream);

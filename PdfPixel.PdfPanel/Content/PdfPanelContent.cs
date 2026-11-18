@@ -1,10 +1,7 @@
 using PdfPixel.Color;
-using PdfPixel.Color.Paint;
-using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.PdfPanel.Input;
-using PdfPixel.PdfPanel.Rendering;
 using System;
 
 namespace PdfPixel.PdfPanel.Content;
@@ -22,25 +19,16 @@ public sealed class PdfPanelContent
 
     private readonly PdfPanelDocument _panelDocument;
     private readonly PdfPanelInput _input;
-    private readonly PdfPanelGraphics _graphics;
     private PdfPanelContentItem? _activeNamedContent;
-    private PdfPanelImageContentItem? _drawnSelection;
-    private PdfRgbaColor _drawnBorderColor;
-    private float _drawnBorderThickness;
-    private float _drawnScale;
 
     /// <summary>
-    /// Initializes a new <see cref="PdfPanelContent"/> with the given panel document and graphics,
-    /// and subscribes it to the given input.
+    /// Initializes a new <see cref="PdfPanelContent"/> with the given panel document, and subscribes it to the given
+    /// input.
     /// </summary>
-    internal PdfPanelContent(
-        PdfPanelDocument panelDocument,
-        PdfPanelInput input,
-        PdfPanelGraphics graphics)
+    internal PdfPanelContent(PdfPanelDocument panelDocument, PdfPanelInput input)
     {
         _panelDocument = panelDocument ?? throw new ArgumentNullException(nameof(panelDocument));
         _input = input ?? throw new ArgumentNullException(nameof(input));
-        _graphics = graphics ?? throw new ArgumentNullException(nameof(graphics));
 
         _input.PointerMoved += OnPointerMoved;
         _input.PointerPressed += OnPointerPressed;
@@ -86,9 +74,9 @@ public sealed class PdfPanelContent
     public PdfPanelImageContentItem? SelectedImage { get; private set; }
 
     /// <summary>
-    /// Updates the selection graphics when the selection, its appearance or <paramref name="scale"/> changed.
+    /// Clears the active content and the selected image when hovering or image selection is off.
     /// </summary>
-    internal void Synchronize(float scale)
+    internal void Synchronize()
     {
         if (!AllowHover)
         {
@@ -99,45 +87,6 @@ public sealed class PdfPanelContent
         {
             SelectedImage = null;
         }
-
-        if (SelectedImage == _drawnSelection
-            && SelectionBorderColor.Equals(_drawnBorderColor)
-            && SelectionBorderThickness == _drawnBorderThickness
-            && scale == _drawnScale)
-        {
-            return;
-        }
-
-        UpdateGraphics(SelectedImage, scale);
-    }
-
-    private void UpdateGraphics(PdfPanelImageContentItem? selection, float scale)
-    {
-        if (_drawnSelection != null && _drawnSelection.PageNumber != selection?.PageNumber)
-        {
-            _graphics.Update(_drawnSelection.PageNumber, PdfPanelGraphicsLayer.ContentSelection, null);
-        }
-
-        if (selection != null)
-        {
-            _graphics.Update(selection.PageNumber, PdfPanelGraphicsLayer.ContentSelection, CreateSelectionRecording(selection, scale));
-        }
-
-        _drawnSelection = selection;
-        _drawnBorderColor = SelectionBorderColor;
-        _drawnBorderThickness = SelectionBorderThickness;
-        _drawnScale = scale;
-    }
-
-    private PdfCommandRecorder CreateSelectionRecording(PdfPanelImageContentItem selection, float scale)
-    {
-        PdfCommandRecorder recorder = new();
-        PdfPathBuilder border = new();
-        border.AddRect(selection.BoundingBox);
-
-        recorder.Process(new DrawPathCommand(border.ToPath(), new PdfPaint(new PdfStrokeStyle(SelectionBorderThickness / scale), SelectionBorderColor)));
-
-        return recorder;
     }
 
     private void OnPointerMoved(object? sender, PdfPanelPointerEventArgs args) => UpdateActiveContent(args);

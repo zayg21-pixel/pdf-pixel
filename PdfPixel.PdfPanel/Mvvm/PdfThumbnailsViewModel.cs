@@ -1,4 +1,5 @@
 using PdfPixel.PdfPanel.Actions;
+using PdfPixel.PdfPanel.Rendering;
 using PdfPixel.PdfPanel.Thumbnails;
 using System;
 using System.Collections.Generic;
@@ -14,12 +15,14 @@ public sealed class PdfThumbnailsViewModel
     private readonly List<PdfThumbnailViewModel> _items;
 
     /// <summary>
-    /// Initializes a view model over <paramref name="thumbnails"/> of the pages of <paramref name="document"/>.
+    /// Initializes a view model over <paramref name="thumbnails"/> of the pages of <paramref name="document"/>, the
+    /// visible ones drawn on targets of <paramref name="targetFactory"/>.
     /// </summary>
     /// <param name="thumbnails">The panel's thumbnails.</param>
     /// <param name="document">The panel's document.</param>
     /// <param name="actions">The panel's actions, navigating to activated pages.</param>
-    public PdfThumbnailsViewModel(PdfPanelThumbnails thumbnails, PdfPanelDocument document, PdfPanelActions actions)
+    /// <param name="targetFactory">The factory the visible thumbnails' targets are rented from and returned to.</param>
+    public PdfThumbnailsViewModel(PdfPanelThumbnails thumbnails, PdfPanelDocument document, PdfPanelActions actions, IPdfPanelRasterTargetFactory targetFactory)
     {
         if (thumbnails == null)
         {
@@ -31,16 +34,18 @@ public sealed class PdfThumbnailsViewModel
             throw new ArgumentNullException(nameof(document));
         }
 
+        if (targetFactory == null)
+        {
+            throw new ArgumentNullException(nameof(targetFactory));
+        }
+
         _actions = actions ?? throw new ArgumentNullException(nameof(actions));
         _items = new List<PdfThumbnailViewModel>(document.Pages.Count);
 
         foreach (PdfPanelPage page in document.Pages)
         {
-            _items.Add(new PdfThumbnailViewModel(thumbnails, page));
+            _items.Add(new PdfThumbnailViewModel(thumbnails, targetFactory, page));
         }
-
-        thumbnails.ThumbnailReady += OnThumbnailReady;
-        thumbnails.Cleared += OnCleared;
     }
 
     /// <summary>
@@ -76,16 +81,6 @@ public sealed class PdfThumbnailsViewModel
         foreach (PdfThumbnailViewModel item in _items)
         {
             item.Synchronize();
-        }
-    }
-
-    private void OnThumbnailReady(object? sender, PdfPanelThumbnailEventArgs args) => _items[args.PageNumber - 1].OnThumbnailReady();
-
-    private void OnCleared(object? sender, EventArgs args)
-    {
-        foreach (PdfThumbnailViewModel item in _items)
-        {
-            item.OnCleared();
         }
     }
 }

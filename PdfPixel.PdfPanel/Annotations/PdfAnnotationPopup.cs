@@ -1,4 +1,5 @@
 using PdfPixel.Annotations;
+using PdfPixel.Color;
 using PdfPixel.Geometry;
 using PdfPixel.OptionalContent;
 using System;
@@ -55,6 +56,16 @@ public class PdfAnnotationPopup
     public IReadOnlyList<PdfAnnotationMessage> Messages { get; }
 
     /// <summary>
+    /// Color of the border of every bubble.
+    /// </summary>
+    public static readonly PdfRgbaColor BubbleBorderColor = new(180f / 255f, 140f / 255f, 60f / 255f);
+
+    /// <summary>
+    /// Color of the background of every bubble.
+    /// </summary>
+    public static readonly PdfRgbaColor BubbleBackgroundColor = new(1f, 1f, 235f / 255f);
+
+    /// <summary>
     /// Gets whether <paramref name="pdfPoint"/>, in PDF coordinates, is over the annotation or its bubble at the given
     /// scale and the scale of a zoom of 100%. Used for hit-testing.
     /// </summary>
@@ -68,7 +79,7 @@ public class PdfAnnotationPopup
     public bool IsOverContent(in PdfPoint pdfPoint, float scale, float referenceScale)
     {
         PdfAnnotation annotation = PageAnnotation.Content;
-        (PdfPoint annotationPoint, _) = ToAnnotationPoint(pdfPoint, scale, referenceScale);
+        PdfPoint annotationPoint = ToAnnotationPoint(pdfPoint, scale, referenceScale);
         float displayScale = (annotation.IsNoZoom()) ? referenceScale : scale;
         float tolerance = HoverTolerance / (displayScale * PageAnnotation.Page.UserUnit);
 
@@ -81,29 +92,43 @@ public class PdfAnnotationPopup
     /// </summary>
     public bool IsOverBubble(in PdfPoint pdfPoint, float scale, float referenceScale)
     {
+        PdfRectangle? bubbleRectangle = GetBubbleRectangle(scale, referenceScale);
+
+        return bubbleRectangle != null && bubbleRectangle.Value.Contains(GetPanelPage().FromPdfPoint(pdfPoint));
+    }
+
+    /// <summary>
+    /// Returns the square the bubble of the annotation fills at the given scale and the scale of a zoom of 100%, in the
+    /// page's content coordinates: the same size on screen at every scale and inside the page, for the host to draw the
+    /// bubble upright in; <see langword="null"/> when the annotation shows none or is hidden.
+    /// </summary>
+    public PdfRectangle? GetBubbleRectangle(float scale, float referenceScale)
+    {
         PdfAnnotation annotation = PageAnnotation.Content;
 
-        if (!annotation.ShouldDisplayBubble())
+        if (!annotation.ShouldDisplayBubble() || !annotation.IsVisible(isActive: false))
         {
-            return false;
+            return null;
         }
 
-        (PdfPoint annotationPoint, int rotation) = ToAnnotationPoint(pdfPoint, scale, referenceScale);
-        PdfPoint bubbleAnchor = annotation.ContentStart;
-        PdfMatrix bubbleMatrix = annotation.GetBubbleMatrix(bubbleAnchor, scale, referenceScale, rotation, PageAnnotation.Page.CropBox);
+        PdfPanelPage page = GetPanelPage();
+        PdfPoint anchor = annotation.ContentStart;
+        PdfMatrix bubbleToPage = annotation.GetBubbleMatrix(anchor, scale, referenceScale, page.Rotation, PageAnnotation.Page.CropBox)
+            .PostConcat(annotation.GetDisplayMatrix(scale, referenceScale, page.Rotation));
 
-        return PdfAnnotationExtensions.GetBubbleRectangle(bubbleAnchor).Contains(bubbleMatrix.Invert().MapPoint(annotationPoint));
+        return page.FromPdfRect(bubbleToPage.MapRect(PdfAnnotationExtensions.GetBubbleRectangle(anchor)));
     }
 
     /// <summary>
     /// Returns <paramref name="pdfPoint"/> in the space the annotation is drawn in at the given scale and the scale of a
-    /// zoom of 100%, and the rotation of its page.
+    /// zoom of 100%.
     /// </summary>
-    private (PdfPoint AnnotationPoint, int Rotation) ToAnnotationPoint(in PdfPoint pdfPoint, float scale, float referenceScale)
+    private PdfPoint ToAnnotationPoint(in PdfPoint pdfPoint, float scale, float referenceScale)
     {
-        int rotation = _panelDocument.Pages[PageAnnotation.Page.PageNumber - 1].Rotation;
-        PdfMatrix displayMatrix = PageAnnotation.Content.GetDisplayMatrix(scale, referenceScale, rotation);
+        PdfMatrix displayMatrix = PageAnnotation.Content.GetDisplayMatrix(scale, referenceScale, GetPanelPage().Rotation);
 
-        return (displayMatrix.Invert().MapPoint(pdfPoint), rotation);
+        return displayMatrix.Invert().MapPoint(pdfPoint);
     }
+
+    private PdfPanelPage GetPanelPage() => _panelDocument.Pages[PageAnnotation.Page.PageNumber - 1];
 }

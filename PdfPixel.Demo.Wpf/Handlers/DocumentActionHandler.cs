@@ -3,6 +3,7 @@ using PdfPixel.Actions;
 using PdfPixel.Demo.Wpf.ViewModels;
 using PdfPixel.Demo.Wpf.Views;
 using PdfPixel.Files;
+using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.PdfPanel.Actions;
 using PdfPixel.PdfPanel.Mvvm;
@@ -332,7 +333,16 @@ public sealed class DocumentActionHandler
             return null;
         }
 
-        return GetEmbeddedFile(fileSpecification)?.Stream.DecodeAsMemory().ToArray();
+        PdfEmbeddedFile embeddedFile = GetEmbeddedFile(fileSpecification);
+
+        if (embeddedFile == null)
+        {
+            return null;
+        }
+
+        using PdfMemoryBlock data = embeddedFile.Stream.DecodeAsMemory((int)PdfMemoryCategory.EmbeddedFiles);
+
+        return data.Memory.ToArray();
     }
 
     private static string GetFileName(PdfFileSpecification fileSpecification)

@@ -15,6 +15,7 @@ using PdfPixel.Text;
 using PdfPixel.Encryption;
 using PdfPixel.Imaging.Encoding;
 using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Memory;
 using PdfPixel.Snap;
 
 namespace PdfPixel.Diagnostics;
@@ -98,11 +99,6 @@ internal sealed class Program
             Description = "Renders only a centered square of this many pixels of the scaled page, the way a viewer draws its visible area."
         };
 
-        Option<bool> cacheTilesOption = new("--cache-tiles")
-        {
-            Description = "Keeps decoded image tiles across draws, the way a viewer records pages, instead of dropping each tile once drawn."
-        };
-
         RootCommand rootCommand = new("Records and replays a PDF page, reporting decode and rasterization timings.")
         {
             pdfArgument,
@@ -116,8 +112,7 @@ internal sealed class Program
             passwordOption,
             profileOption,
             textOnlyOption,
-            viewportOption,
-            cacheTilesOption
+            viewportOption
         };
 
         rootCommand.SetAction(parseResult =>
@@ -134,8 +129,7 @@ internal sealed class Program
                 parseResult.GetValue(passwordOption),
                 parseResult.GetValue(profileOption),
                 parseResult.GetValue(textOnlyOption),
-                parseResult.GetValue(viewportOption),
-                parseResult.GetValue(cacheTilesOption));
+                parseResult.GetValue(viewportOption));
 
             return 0;
         });
@@ -155,8 +149,7 @@ internal sealed class Program
         string? password,
         ProfileMode profile,
         bool textOnly,
-        int? viewport,
-        bool cacheTiles)
+        int? viewport)
     {
         if (pdfFile == null)
         {
@@ -172,8 +165,11 @@ internal sealed class Program
         // ...and a font substitutor, used to substitute system fonts for fonts not embedded in the PDF.
         PdfFontSubstitutor fontSubstitutor = PdfFontSubstitutorFactory.Create(loggerFactory);
 
+        // ...and a memory pool, which the documents it reads rent their working memory from.
+        PdfMemoryPool memoryPool = new();
+
         // PdfDocumentReader is the entry point for parsing PDF files.
-        PdfDocumentReader reader = new(loggerFactory, fontSubstitutor);
+        PdfDocumentReader reader = new(loggerFactory, fontSubstitutor, memoryPool);
 
         // Each PDF gets its own output subfolder, named after the source file, under pdfs/.
         string outputDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "pdfs", Path.GetFileNameWithoutExtension(pdfPath));
@@ -221,7 +217,6 @@ internal sealed class Program
                     profile,
                     textOnly,
                     viewport,
-                    cacheTiles,
                     recordMilliseconds,
                     renderMilliseconds);
             }
@@ -281,7 +276,6 @@ internal sealed class Program
         ProfileMode profile,
         bool textOnly,
         int? viewport,
-        bool cacheTiles,
         double[][] recordMilliseconds,
         double[][] renderMilliseconds)
     {
@@ -299,10 +293,6 @@ internal sealed class Program
 
         // Holds the values command execution reuses across every replay of the document.
         using CommandCache commandCache = new();
-
-        // With --cache-tiles, decoded images stay for the next draws of the document; without it nothing stays after a draw.
-        int imageCacheMegabytes = cacheTiles ? 32 : 0;
-        PdfSnapImageCache imageCache = new(tileSize: 256, putCapacityMegabytes: imageCacheMegabytes, rentCapacityMegabytes: imageCacheMegabytes);
 
         // Optional content groups are the PDF's layers; the default states render every layer in its default visibility state.
         PdfOptionalContentStates optionalContentStates = document.OptionalContentProperties.GetDefaultStates();
@@ -423,7 +413,7 @@ internal sealed class Program
 
                 replayStopwatch.Start();
 
-                PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, new PdfSnapMemoryPool(), imageCache);
+                PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, document.MemoryPool);
                 PdfSnapSurface surface = new(bounds.Width, bounds.Height, surfaceParameters, executionContext, loggerFactory.CreateLogger<PdfSnapSurface>());
                 surface.Process(new ConcatMatrixCommand(PdfMatrix.CreateTranslation(-bounds.Left, -bounds.Top)));
 

@@ -2,6 +2,7 @@ using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Memory;
 using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Painting;
 using PdfPixel.Transparency;
@@ -24,9 +25,9 @@ internal sealed class SnapLayer : IDisposable
     private readonly int _componentCount;
     private readonly int _pixelStride;
     private readonly SnapLayerPixels _pixels;
-    private readonly SnapMemoryBlock? _groupAlpha;
-    private readonly SnapMemoryBlock? _groupShape;
-    private readonly SnapMemoryBlock? _backdrop;
+    private readonly PdfMemoryBlock? _groupAlpha;
+    private readonly PdfMemoryBlock? _groupShape;
+    private readonly PdfMemoryBlock? _backdrop;
     private readonly PdfIntegerRectangle _backdropBounds;
     private readonly SnapScratchBuffer _scratch;
     private SnapColorConverterCache _converters;
@@ -82,9 +83,11 @@ internal sealed class SnapLayer : IDisposable
 
         if (!Isolated && parent != null)
         {
+            PdfMemoryBlock backdrop = RentPlane(pixelCount * _pixelStride);
+
             _groupAlpha = RentPlane(pixelCount);
-            _backdrop = RentPlane(pixelCount * _pixelStride);
-            CopyInitialBackdrop(parent, _backdrop);
+            _backdrop = backdrop;
+            CopyInitialBackdrop(parent, backdrop);
         }
 
         _paintedBounds = _backdropBounds;
@@ -96,7 +99,7 @@ internal sealed class SnapLayer : IDisposable
     /// <paramref name="block"/>, at least <see cref="GetResultLength"/> bytes long: premultiplied float samples of the
     /// group's components and alpha.
     /// </summary>
-    public static PdfImageSamples CreateResult(in PdfIntegerRectangle bounds, SnapLayerGroup group, byte[] block)
+    public static PdfImageSamples CreateResult(in PdfIntegerRectangle bounds, SnapLayerGroup group, in Memory<byte> block)
     {
         if (group == null)
         {
@@ -208,7 +211,7 @@ internal sealed class SnapLayer : IDisposable
 
             if (_groupAlpha != null)
             {
-                SnapGroupCompositing.AccumulateGroupAlphas(row, AsFloats(_groupAlpha, firstPixel, count));
+                SnapGroupCompositing.AccumulateGroupAlphas(row, AsFloats(_groupAlpha.Value, firstPixel, count));
             }
         }
         else
@@ -304,7 +307,7 @@ internal sealed class SnapLayer : IDisposable
 
         if (_groupAlpha != null)
         {
-            groupAlphas = AsFloats(_groupAlpha, firstPixel, runCount);
+            groupAlphas = AsFloats(_groupAlpha.Value, firstPixel, runCount);
         }
 
         SnapSourceRow row = new(y, start, runCount, SnapRowValues.One, coverage, shapes, SnapRowValues.One, mask, paint.Alpha, paint.AlphaIsShape);
@@ -402,9 +405,9 @@ internal sealed class SnapLayer : IDisposable
 
         if (_backdrop != null && _groupAlpha != null)
         {
-            ReadOnlySpan<float> backdrops = AsFloats(_backdrop, firstPixel * _pixelStride, count * _pixelStride);
+            ReadOnlySpan<float> backdrops = AsFloats(_backdrop.Value, firstPixel * _pixelStride, count * _pixelStride);
             Span<float> values = _scratch.GetGroupResults(count * _pixelStride);
-            SnapGroupCompositing.FactorOutBackdrop(results, backdrops, AsFloats(_groupAlpha, firstPixel, count), values, _componentCount);
+            SnapGroupCompositing.FactorOutBackdrop(results, backdrops, AsFloats(_groupAlpha.Value, firstPixel, count), values, _componentCount);
 
             return values;
         }
@@ -421,7 +424,7 @@ internal sealed class SnapLayer : IDisposable
             throw new InvalidOperationException("The layer does not keep its group shape.");
         }
 
-        return AsFloats(_groupShape, GetPixelIndex(left, y), count);
+        return AsFloats(_groupShape.Value, GetPixelIndex(left, y), count);
     }
 
     /// <summary>
@@ -478,7 +481,7 @@ internal sealed class SnapLayer : IDisposable
 
             if (_groupAlpha != null)
             {
-                SnapGroupCompositing.AccumulateGroupAlphas(row, AsFloats(_groupAlpha, firstPixel, count));
+                SnapGroupCompositing.AccumulateGroupAlphas(row, AsFloats(_groupAlpha.Value, firstPixel, count));
             }
         }
         else if (_backdrop == null || _groupAlpha == null)
@@ -487,9 +490,9 @@ internal sealed class SnapLayer : IDisposable
         }
         else
         {
-            ReadOnlySpan<float> backdrops = AsFloats(_backdrop, firstPixel * _pixelStride, count * _pixelStride);
+            ReadOnlySpan<float> backdrops = AsFloats(_backdrop.Value, firstPixel * _pixelStride, count * _pixelStride);
             SnapRowValues sourceTerms = GetSourceTerms(row, blendMode, backdrops);
-            SnapGroupCompositing.ComposeKnockout(row, sourceTerms, backdrops, results, AsFloats(_groupAlpha, firstPixel, count), _componentCount);
+            SnapGroupCompositing.ComposeKnockout(row, sourceTerms, backdrops, results, AsFloats(_groupAlpha.Value, firstPixel, count), _componentCount);
         }
     }
 
@@ -528,7 +531,7 @@ internal sealed class SnapLayer : IDisposable
         {
             if (_backdrop != null)
             {
-                AsFloats(_backdrop, GetPixelIndex(left, y) * _pixelStride, values.Length).CopyTo(values);
+                AsFloats(_backdrop.Value, GetPixelIndex(left, y) * _pixelStride, values.Length).CopyTo(values);
             }
         }
         else
@@ -540,7 +543,7 @@ internal sealed class SnapLayer : IDisposable
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void CopyInitialBackdrop(SnapLayer parent, SnapMemoryBlock backdrop)
+    private void CopyInitialBackdrop(SnapLayer parent, in PdfMemoryBlock backdrop)
     {
         int rowLength = _backdropBounds.Width * _pixelStride;
 
@@ -572,7 +575,7 @@ internal sealed class SnapLayer : IDisposable
         }
         else
         {
-            return AsFloats(_groupShape, firstPixel, count);
+            return AsFloats(_groupShape.Value, firstPixel, count);
         }
     }
 
@@ -616,16 +619,16 @@ internal sealed class SnapLayer : IDisposable
     /// <summary>
     /// Rents a block of <paramref name="valueCount"/> cleared float values from the scratch buffer.
     /// </summary>
-    private SnapMemoryBlock RentPlane(int valueCount)
+    private PdfMemoryBlock RentPlane(int valueCount)
     {
-        SnapMemoryBlock block = _scratch.MemoryPool.Rent(valueCount * sizeof(float));
-        AsFloats(block, 0, valueCount).Clear();
+        PdfMemoryBlock block = _scratch.MemoryPool.Rent(valueCount * sizeof(float), (int)PdfSnapMemoryCategory.Layers);
+        block.Memory.Span.Clear();
 
         return block;
     }
 
-    private static Span<float> AsFloats(SnapMemoryBlock block, int firstValue, int valueCount)
-        => MemoryMarshal.Cast<byte, float>(block.Array.AsSpan()).Slice(firstValue, valueCount);
+    private static Span<float> AsFloats(scoped in PdfMemoryBlock block, int firstValue, int valueCount)
+        => MemoryMarshal.Cast<byte, float>(block.Memory.Span).Slice(firstValue, valueCount);
 
 
     private static void ClearRows(PdfImageSamples samples)

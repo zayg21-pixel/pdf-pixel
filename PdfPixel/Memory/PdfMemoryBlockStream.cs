@@ -1,0 +1,120 @@
+using System;
+using System.IO;
+
+namespace PdfPixel.Memory;
+
+/// <summary>
+/// A read-only, seekable stream over the bytes of a <see cref="PdfMemoryBlock"/>, which it disposes when disposed.
+/// </summary>
+public sealed class PdfMemoryBlockStream : Stream
+{
+    private readonly PdfMemoryBlock _block;
+    private long _position;
+
+    /// <summary>
+    /// Initializes a stream over <paramref name="block"/>, which the stream owns from now on.
+    /// </summary>
+    public PdfMemoryBlockStream(in PdfMemoryBlock block) => _block = block;
+
+    /// <inheritdoc />
+    public override bool CanRead => true;
+
+    /// <inheritdoc />
+    public override bool CanSeek => true;
+
+    /// <inheritdoc />
+    public override bool CanWrite => false;
+
+    /// <inheritdoc />
+    public override long Length => _block.Memory.Length;
+
+    /// <inheritdoc />
+    public override long Position
+    {
+        get => _position;
+
+        set
+        {
+            if (value < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value));
+            }
+
+            _position = value;
+        }
+    }
+
+    /// <inheritdoc />
+    public override int Read(byte[] buffer, int offset, int count) => ReadInto(buffer.AsSpan(offset, count));
+
+#if !NETSTANDARD2_0
+    /// <inheritdoc />
+    public override int Read(Span<byte> buffer) => ReadInto(buffer);
+#endif
+
+    /// <inheritdoc />
+    public override int ReadByte()
+    {
+        if (_position >= Length)
+        {
+            return -1;
+        }
+
+        byte value = _block.Memory.Span[(int)_position];
+        _position++;
+
+        return value;
+    }
+
+    /// <inheritdoc />
+    public override long Seek(long offset, SeekOrigin origin)
+    {
+        long position = origin switch
+        {
+            SeekOrigin.Begin => offset,
+            SeekOrigin.Current => _position + offset,
+            SeekOrigin.End => Length + offset,
+            _ => throw new ArgumentOutOfRangeException(nameof(origin))
+        };
+
+        Position = position;
+
+        return _position;
+    }
+
+    /// <inheritdoc />
+    public override void Flush()
+    {
+    }
+
+    /// <inheritdoc />
+    public override void SetLength(long value) => throw new NotSupportedException("The stream is read-only.");
+
+    /// <inheritdoc />
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException("The stream is read-only.");
+
+    private int ReadInto(in Span<byte> buffer)
+    {
+        if (_position >= Length)
+        {
+            return 0;
+        }
+
+        var count = (int)Math.Min(buffer.Length, Length - _position);
+        _block.Memory.Span.Slice((int)_position, count).CopyTo(buffer);
+        _position += count;
+
+        return count;
+    }
+
+    /// <inheritdoc />
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _block.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+}

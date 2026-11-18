@@ -1,10 +1,16 @@
 # PDF Pixel
 
+> [!CAUTION]
+> ## 🚧 Major rework in progress 🚧
+> PDF Pixel is in the middle of a large rework: the renderer and the viewer panel are being rebuilt. Until it is done,
+> the public API changes without notice, and parts of the library are incomplete or broken. Do not use this branch for
+> anything you depend on.
+
 [![NuGet](https://img.shields.io/nuget/v/PdfPixel.svg)](https://www.nuget.org/packages/PdfPixel/)
 [![Publish NuGet Package](https://github.com/zayg21-pixel/pdf-pixel/actions/workflows/nuget-publish.yml/badge.svg)](https://github.com/zayg21-pixel/pdf-pixel/actions/workflows/nuget-publish.yml)
 [![CI](https://github.com/zayg21-pixel/pdf-pixel/actions/workflows/ci.yml/badge.svg)](https://github.com/zayg21-pixel/pdf-pixel/actions/workflows/ci.yml)
 
-PDF Pixel is a native C# PDF library for .NET, designed for specification-compliant PDF rendering. Its rasterizer, PdfPixel.Snap, implements the ISO 32000-2 imaging model, transparency included, in managed code. It depends on no external PDF framework: only standard Microsoft libraries, bundled Adobe CMap resources for character mapping and the bundled URW Core 35 fonts for the Standard 14 fonts. A viewer panel embeds PDF viewing in WPF and browser applications.
+PDF Pixel is a native C# PDF library for .NET, designed for specification-compliant PDF rendering. Pages are drawn by its own renderer, PdfPixel.Snap, written entirely in managed code. It depends on no external PDF framework: only standard Microsoft libraries, bundled Adobe CMap resources for character mapping and the bundled URW Core 35 fonts for the Standard 14 fonts. A viewer panel embeds PDF viewing in WPF and browser applications.
 
 ---
 

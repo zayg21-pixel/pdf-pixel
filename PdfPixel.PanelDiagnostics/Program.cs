@@ -24,11 +24,23 @@ internal sealed class Program
             DefaultValueFactory = _ => ProfileMode.None
         };
 
+        Option<bool> placeholdersOption = new("--placeholders")
+        {
+            Description = "Requests the thumbnails of the visible pages after every render, as a host drawing them as placeholders does."
+        };
+
+        Option<DirectoryInfo?> saveThumbnailsOption = new("--save-thumbnails")
+        {
+            Description = "Saves every produced thumbnail as a PNG file into this directory."
+        };
+
         RootCommand rootCommand = new("Replays a script of user interactions against a PDF panel, logging frames and blocked time.")
         {
             pdfArgument,
             scriptArgument,
-            profileOption
+            profileOption,
+            placeholdersOption,
+            saveThumbnailsOption
         };
 
         rootCommand.SetAction(parseResult =>
@@ -41,7 +53,7 @@ internal sealed class Program
                 return 1;
             }
 
-            ReplayCommand.Run(pdfFile, scriptFile, parseResult.GetValue(profileOption));
+            ReplayCommand.Run(pdfFile, scriptFile, parseResult.GetValue(profileOption), parseResult.GetValue(placeholdersOption), parseResult.GetValue(saveThumbnailsOption));
 
             return 0;
         });

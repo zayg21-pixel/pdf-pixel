@@ -3,6 +3,7 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Memory;
 using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Transparency;
 using PdfPixel.Transparency;
@@ -89,8 +90,8 @@ public sealed partial class PdfSnapSurface
 
         PdfTransparencyGroupContext maskGroup = new(source.Group.Group.ColorSpace, isolated: true, knockout: false);
         SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(maskGroup, parent: null);
-        using SnapMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(bounds, resolvedGroup));
-        using SnapLayer layer = new(SnapLayer.CreateResult(bounds, resolvedGroup, block.Array), bounds, resolvedGroup, parent: null, Scratch, GetConverters(), keepsShape: false);
+        using PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(bounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
+        using SnapLayer layer = new(SnapLayer.CreateResult(bounds, resolvedGroup, block.Memory), bounds, resolvedGroup, parent: null, Scratch, GetConverters(), keepsShape: false);
         BeginLocalDrawing(layer, _state.DeviceMatrix, _state.VisibleRegion);
 
         try
@@ -131,8 +132,8 @@ public sealed partial class PdfSnapSurface
         PdfIntegerRectangle resultPixels = new(painted.Left - layerBounds.Left, painted.Top - layerBounds.Top, painted.Right - layerBounds.Left, painted.Bottom - layerBounds.Top);
         SnapResultRows rows = new(layer.Result, resultPixels);
         IPdfImageRowProcessingStep[] steps = GetMaskValueSteps(source, layer.ColorSpace);
-        using SnapMemoryBlock buffer = Scratch.MemoryPool.Rent(PdfImageRowProcessingPipeline.GetBufferLength(steps, rows.RowLength));
-        PdfImageRowProcessingPipeline pipeline = new(rows, steps, mask, buffer.Array);
+        using PdfMemoryBlock buffer = Scratch.MemoryPool.Rent(PdfImageRowProcessingPipeline.GetBufferLength(steps, rows.RowLength), (int)PdfSnapMemoryCategory.ImageRows);
+        PdfImageRowProcessingPipeline pipeline = new(rows, steps, mask, buffer.Memory);
 
         pipeline.ProcessUntilRow(rows.RowCount - 1);
     }

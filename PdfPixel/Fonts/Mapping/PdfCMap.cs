@@ -1,3 +1,4 @@
+using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using System;
@@ -443,7 +444,8 @@ public class PdfCMap
     /// <param name="useCMapDepth">The number of /UseCMap entries followed to reach this stream.</param>
     private static PdfCMap? FromObject(PdfObject cmapObject, int useCMapDepth)
     {
-        ReadOnlyMemory<byte> data = cmapObject.Stream.DecodeAsMemory();
+        using PdfMemoryBlock dataBlock = cmapObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
+        ReadOnlyMemory<byte> data = dataBlock.Memory;
         if (data.IsEmpty)
         {
             return null;

@@ -1,8 +1,5 @@
 using PdfPixel.Color;
-using PdfPixel.Color.Paint;
-using PdfPixel.Commands;
 using PdfPixel.Geometry;
-using PdfPixel.PdfPanel.Rendering;
 using PdfPixel.Text;
 using System;
 using System.Collections.Generic;
@@ -27,7 +24,6 @@ public sealed class PdfPanelSearch
     private readonly PdfPanelContext _context;
     private readonly PdfPanelText _text;
     private readonly PdfPanelDocument _panelDocument;
-    private readonly PdfPanelGraphics _graphics;
     private readonly SortedDictionary<int, List<PdfPanelSearchMatch>> _pageMatches = [];
     private readonly List<PdfPanelSearchMatch> _matches = [];
     private readonly List<int> _characterIndexes = [];
@@ -48,18 +44,23 @@ public sealed class PdfPanelSearch
     /// <summary>
     /// Initializes the search of the text of <paramref name="text"/> across the pages of <paramref name="panelDocument"/>.
     /// </summary>
-    internal PdfPanelSearch(PdfPanelContext context, PdfPanelText text, PdfPanelDocument panelDocument, PdfPanelGraphics graphics)
+    internal PdfPanelSearch(PdfPanelContext context, PdfPanelText text, PdfPanelDocument panelDocument)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _text = text ?? throw new ArgumentNullException(nameof(text));
         _panelDocument = panelDocument ?? throw new ArgumentNullException(nameof(panelDocument));
-        _graphics = graphics ?? throw new ArgumentNullException(nameof(graphics));
     }
 
     /// <summary>
     /// Raised when <see cref="Matches"/> changes.
     /// </summary>
     public event EventHandler? MatchesChanged;
+
+    /// <summary>
+    /// Raised when the strips <see cref="GetMatchStrips"/> or <see cref="GetCurrentMatchStrips"/> returns for a page
+    /// changed, or the colors they are highlighted with.
+    /// </summary>
+    public event EventHandler<PdfPanelSearchHighlightsChangedEventArgs>? HighlightsChanged;
 
     /// <summary>
     /// Text to search for in the document, or <see langword="null"/> when no search is active.
@@ -119,8 +120,22 @@ public sealed class PdfPanelSearch
     public void Previous() => SelectMatch(-1);
 
     /// <summary>
+    /// Returns the highlighted search matches of the given page other than the current match as one strip per line of
+    /// each match, in unscaled page space, empty when the highlights are hidden, the page has no matches or its
+    /// characters have not been extracted yet.
+    /// </summary>
+    public IReadOnlyList<PdfRectangle> GetMatchStrips(int pageNumber) => GetHighlightStrips(pageNumber, current: false);
+
+    /// <summary>
+    /// Returns the highlighted current search match as one strip per line, in unscaled page space, empty when the
+    /// highlights are hidden, the current match is on another page or the page's characters have not been extracted
+    /// yet.
+    /// </summary>
+    public IReadOnlyList<PdfRectangle> GetCurrentMatchStrips(int pageNumber) => GetHighlightStrips(pageNumber, current: true);
+
+    /// <summary>
     /// Searches every page with extracted characters for <see cref="Query"/> when the query or the match options
-    /// differ from the last search, and updates the match graphics that changed.
+    /// differ from the last search, and raises <see cref="HighlightsChanged"/> for the pages whose highlights changed.
     /// </summary>
     internal void Synchronize()
     {
@@ -149,7 +164,7 @@ public sealed class PdfPanelSearch
 
             foreach (int pageNumber in _pageMatches.Keys)
             {
-                UpdateGraphics(pageNumber);
+                RaiseHighlightsChanged(pageNumber);
             }
 
             return;
@@ -167,12 +182,12 @@ public sealed class PdfPanelSearch
 
         if (previousPageNumber != null)
         {
-            UpdateGraphics(previousPageNumber.Value);
+            RaiseHighlightsChanged(previousPageNumber.Value);
         }
 
         if (currentPageNumber != null && currentPageNumber != previousPageNumber)
         {
-            UpdateGraphics(currentPageNumber.Value);
+            RaiseHighlightsChanged(currentPageNumber.Value);
         }
     }
 
@@ -192,11 +207,11 @@ public sealed class PdfPanelSearch
         }
 
         RebuildMatches();
-        UpdateGraphics(pageNumber);
+        RaiseHighlightsChanged(pageNumber);
     }
 
     /// <summary>
-    /// Searches every page with extracted characters again for the last searched query and updates the match graphics.
+    /// Searches every page with extracted characters again for the last searched query and raises <see cref="HighlightsChanged"/> for them.
     /// </summary>
     internal void OnExtractedContentCleared()
     {
@@ -204,7 +219,7 @@ public sealed class PdfPanelSearch
 
         foreach (int pageNumber in _pageMatches.Keys)
         {
-            UpdateGraphics(pageNumber);
+            RaiseHighlightsChanged(pageNumber);
         }
     }
 
@@ -246,7 +261,7 @@ public sealed class PdfPanelSearch
     {
         foreach (int pageNumber in _pageMatches.Keys)
         {
-            _graphics.Update(pageNumber, PdfPanelGraphicsLayer.SearchMatches, null);
+            RaiseHighlightsChanged(pageNumber);
         }
 
         _pageMatches.Clear();
@@ -261,34 +276,38 @@ public sealed class PdfPanelSearch
         RebuildMatches();
     }
 
-    private void UpdateGraphics(int pageNumber)
-        => _graphics.Update(pageNumber, PdfPanelGraphicsLayer.SearchMatches, CreateMatchesRecording(pageNumber));
+    private void RaiseHighlightsChanged(int pageNumber)
+        => HighlightsChanged?.Invoke(this, new PdfPanelSearchHighlightsChangedEventArgs(pageNumber));
 
-    private PdfCommandRecorder? CreateMatchesRecording(int pageNumber)
+    /// <summary>
+    /// Returns the strips of the highlighted matches of the page that are the current match when
+    /// <paramref name="current"/> is set, or that are not when it is not.
+    /// </summary>
+    private List<PdfRectangle> GetHighlightStrips(int pageNumber, bool current)
     {
+        List<PdfRectangle> strips = [];
+
         if (!_drawnShowHighlights || !_pageMatches.TryGetValue(pageNumber, out List<PdfPanelSearchMatch>? pageMatches))
         {
-            return null;
+            return strips;
         }
 
         PdfWord[]? words = _text.GetWords(pageNumber);
 
         if (words == null)
         {
-            return null;
+            return strips;
         }
-
-        PdfCommandRecorder recorder = new();
-        PdfPaint matchPaint = new(PdfPaintStyle.Fill, _drawnMatchColor);
-        PdfPaint currentMatchPaint = new(PdfPaintStyle.Fill, _drawnCurrentMatchColor);
 
         foreach (PdfPanelSearchMatch match in pageMatches)
         {
-            PdfPaint paint = (match.Range == _drawnCurrentMatch?.Range) ? currentMatchPaint : matchPaint;
-            PdfPanelHighlightBuilder.DrawHighlight(recorder, words, match.Range, paint, _drawnLineMergeThreshold);
+            if ((match.Range == _drawnCurrentMatch?.Range) == current)
+            {
+                strips.AddRange(PdfPanelHighlightBuilder.GetStrips(words, match.Range, _drawnLineMergeThreshold));
+            }
         }
 
-        return recorder;
+        return strips;
     }
 
     private bool SearchPageCharacters(int pageNumber)

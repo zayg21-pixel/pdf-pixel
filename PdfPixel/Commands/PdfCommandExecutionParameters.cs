@@ -1,4 +1,5 @@
 ﻿using PdfPixel.Color;
+using PdfPixel.Imaging;
 using System;
 using System.Runtime.CompilerServices;
 
@@ -16,7 +17,8 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
     public bool Antialias { get; set; } = true;
 
     /// <summary>
-    /// Standard image tile size.
+    /// The edge length, in samples, of the tiles images are decoded into when their encoding has no tiles of its own,
+    /// and the largest step of a tiling pattern cell, in device pixels.
     /// </summary>
     public int ImageTileSize { get; set; } = 1024;
 
@@ -24,6 +26,16 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
     /// The color spaces device gray, RGB and CMYK values are converted with.
     /// </summary>
     public PdfDeviceProfiles DeviceProfiles { get; set; } = PdfDeviceProfiles.Default;
+
+    /// <summary>
+    /// When the decoded data of the images drawn is dropped. Defaults to <see cref="PdfImageCacheMode.Automatic"/>.
+    /// </summary>
+    public PdfImageCacheMode ImageCacheMode { get; set; } = PdfImageCacheMode.Automatic;
+
+    /// <summary>
+    /// The bytes of decoded image data kept after a draw in <see cref="PdfImageCacheMode.Automatic"/> mode.
+    /// </summary>
+    public long ImageCacheCapacity { get; set; } = 32 * 1024 * 1024;
 
     /// <inheritdoc />
     public bool Equals(PdfCommandExecutionParameters? other)
@@ -40,7 +52,9 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
 
         return Antialias == other.Antialias
             && ImageTileSize == other.ImageTileSize
-            && ReferenceEquals(DeviceProfiles, other.DeviceProfiles);
+            && ReferenceEquals(DeviceProfiles, other.DeviceProfiles)
+            && ImageCacheMode == other.ImageCacheMode
+            && ImageCacheCapacity == other.ImageCacheCapacity;
     }
 
     /// <inheritdoc />
@@ -52,7 +66,9 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
         return HashCode.Combine(
             Antialias,
             ImageTileSize,
-            RuntimeHelpers.GetHashCode(DeviceProfiles));
+            RuntimeHelpers.GetHashCode(DeviceProfiles),
+            ImageCacheMode,
+            ImageCacheCapacity);
     }
 
     /// <summary>
@@ -80,7 +96,9 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
         {
             Antialias = Antialias,
             ImageTileSize = ImageTileSize,
-            DeviceProfiles = DeviceProfiles
+            DeviceProfiles = DeviceProfiles,
+            ImageCacheMode = ImageCacheMode,
+            ImageCacheCapacity = ImageCacheCapacity
         };
     }
 

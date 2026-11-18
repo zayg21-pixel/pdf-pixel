@@ -2,6 +2,7 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Memory;
 using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Rasterization;
@@ -105,8 +106,8 @@ public sealed partial class PdfSnapSurface
         {
             PdfIntegerRectangle groupBounds = GetSourceBounds(source, geometryBounds);
             SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(source.Group, _state.Target);
-            using SnapMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(groupBounds, resolvedGroup));
-            using SnapLayer group = new(SnapLayer.CreateResult(groupBounds, resolvedGroup, block.Array), groupBounds, resolvedGroup, _state.Target, Scratch, GetConverters(), keepsShape: true);
+            using PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(groupBounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
+            using SnapLayer group = new(SnapLayer.CreateResult(groupBounds, resolvedGroup, block.Memory), groupBounds, resolvedGroup, _state.Target, Scratch, GetConverters(), keepsShape: true);
 
             DrawGroupContent(source, group);
             geometry.Draw(new SnapGroupRowPainter(this, group, paint));
@@ -235,9 +236,9 @@ public sealed partial class PdfSnapSurface
             // TODO: Draws before the one opening the group are already composited into the parent, so they are not
             // knocked out by the draws after it.
             SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(TextObjectGroup, _textObject.Parent);
-            SnapMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(_textObject.Limits, resolvedGroup));
+            PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(_textObject.Limits, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
             _textObject.GroupBlock = block;
-            PdfImageSamples result = SnapLayer.CreateResult(_textObject.Limits, resolvedGroup, block.Array);
+            PdfImageSamples result = SnapLayer.CreateResult(_textObject.Limits, resolvedGroup, block.Memory);
             _textObject.Group = new SnapLayer(result, _textObject.Limits, resolvedGroup, _textObject.Parent, Scratch, GetConverters(), keepsShape: true);
             _state.Target = _textObject.Group;
         }

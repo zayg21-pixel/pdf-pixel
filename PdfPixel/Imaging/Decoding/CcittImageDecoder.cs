@@ -3,6 +3,7 @@ using PdfPixel.Ccitt;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
+using PdfPixel.Memory;
 using PdfPixel.Streams;
 using System;
 
@@ -22,19 +23,19 @@ internal sealed class CcittImageDecoder : PdfImageDecoder
             ?? PdfColorSpaceResolver.ResolveDeviceConverter(PdfColorSpaceType.DeviceGray);
     }
 
-    protected override PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, IPdfExecutionObserver? observer)
+    public override PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, int tileSize, IPdfExecutionObserver? observer)
     {
-        PdfImageSampleInfo sampleInfo = EnsureSampleInfo();
+        PdfImageSampleInfo sampleInfo = EnsureSampleInfo(tileSize);
 
-        _data = Cache.Find(Image, WholeImageKey);
+        _data = Image.Document.ObjectCache.Images.FindDecoded(Image, WholeImageKey);
 
         if (_data == null)
         {
             int rowStride = PdfImageTileSelection.GetRowStride(sampleInfo, sampleInfo.Grid.ImageSize.Width);
-            byte[] data = DecodeBitmap(sampleInfo.Grid.ImageSize, rowStride, observer);
+            PdfMemoryBlock data = DecodeBitmap(sampleInfo.Grid.ImageSize, rowStride, observer);
 
-            _data = data;
-            Cache.Put(Image, WholeImageKey, data);
+            _data = data.Memory;
+            Image.Document.ObjectCache.Images.PutDecoded(Image, WholeImageKey, data);
         }
 
         return new PdfImageDecodeInfo(sampleInfo, null);
@@ -54,23 +55,24 @@ internal sealed class CcittImageDecoder : PdfImageDecoder
 
     protected override void DropTiles() => _data = null;
 
-    private PdfImageSampleInfo EnsureSampleInfo()
+    private PdfImageSampleInfo EnsureSampleInfo(int tileSize)
     {
-        if (_sampleInfo == null)
+        if (_sampleInfo == null || !HasTileSize(_sampleInfo, tileSize))
         {
             var parameters = Image.DecodeParameters as PdfCcittFaxDecodeParameters;
             int columns = parameters?.Columns ?? Image.Width;
             int rows = parameters?.Rows ?? Image.Height;
 
-            _sampleInfo = new PdfImageSampleInfo(CreateGrid(new PdfIntegerSize(columns, rows)), descaleFactor: 1, Image.BitsPerComponent, 1, _colorSpaceConverter);
+            _sampleInfo = new PdfImageSampleInfo(CreateGrid(new PdfIntegerSize(columns, rows), tileSize), descaleFactor: 1, Image.BitsPerComponent, 1, _colorSpaceConverter);
         }
 
         return _sampleInfo;
     }
 
-    private byte[] DecodeBitmap(in PdfIntegerSize size, int rowStride, IPdfExecutionObserver? observer)
+    private PdfMemoryBlock DecodeBitmap(in PdfIntegerSize size, int rowStride, IPdfExecutionObserver? observer)
     {
-        ReadOnlyMemory<byte> encodedData = Image.Stream.DecodeAsMemory(observer);
+        using PdfMemoryBlock encodedBlock = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.ImageStreams, observer);
+        ReadOnlyMemory<byte> encodedData = encodedBlock.Memory;
 
         if (encodedData.IsEmpty)
         {
@@ -86,14 +88,25 @@ internal sealed class CcittImageDecoder : PdfImageDecoder
         int rows = size.Height;
 
         CcittRowDecoder rowDecoder = new(encodedData, size.Width, rows, blackIs1, k, endOfLine, byteAlign, endOfBlock);
-        var data = new byte[rowStride * rows];
+        PdfMemoryBlock data = Image.Document.MemoryPool.Rent(rowStride * rows, (int)PdfMemoryCategory.ImageData);
+        Span<byte> samples = data.Memory.Span;
         int decodedRowCount = 0;
 
-        while (decodedRowCount < rows
-            && rowDecoder.DecodeNextRow(data.AsSpan(decodedRowCount * rowStride, rowStride)))
+        samples.Clear();
+
+        try
         {
-            decodedRowCount++;
-            observer?.Notify();
+            while (decodedRowCount < rows
+                && rowDecoder.DecodeNextRow(samples.Slice(decodedRowCount * rowStride, rowStride)))
+            {
+                decodedRowCount++;
+                observer?.Notify();
+            }
+        }
+        catch
+        {
+            data.Dispose();
+            throw;
         }
 
         if (decodedRowCount < rows)

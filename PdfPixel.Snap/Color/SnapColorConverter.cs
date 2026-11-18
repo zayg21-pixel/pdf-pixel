@@ -29,7 +29,13 @@ internal sealed class SnapColorConverter
         IsIdentity = key.TransferFunction == null
             && ReferenceEquals(key.DeviceColorMapping.Map(key.SourceColorSpace), key.TargetColorSpace);
 
-        IPdfColorTransform colorTransform = CreateTransform(key.SourceColorSpace, key.DeviceColorMapping, key, deviceProfiles);
+        IPdfColorTransform colorTransform = PdfColorTransformFactory.Create(
+            key.SourceColorSpace,
+            key.DeviceColorMapping,
+            key.TargetColorSpace,
+            key.RenderingIntent,
+            key.UseBlackPointCompensation,
+            deviceProfiles);
 
         if (key.TransferFunction == null)
         {
@@ -108,62 +114,6 @@ internal sealed class SnapColorConverter
             {
                 throw new NotSupportedException($"No transfer function applies to the {colorModel} color model.");
             }
-        }
-    }
-
-    private static IPdfColorTransform CreateTransform(PdfColorSpaceConverter colorSpace, PdfDeviceColorMapping deviceColorMapping, in SnapColorConverterKey key, PdfDeviceProfiles deviceProfiles)
-    {
-        PdfColorSpaceConverter mappedColorSpace = deviceColorMapping.Map(colorSpace);
-
-        // A default color space converts with device color spaces as is, so its own device fallbacks do not map back to it.
-        if (mappedColorSpace != colorSpace)
-        {
-            return CreateTransform(mappedColorSpace, PdfDeviceColorMapping.None, key, deviceProfiles);
-        }
-
-        switch (colorSpace)
-        {
-            case PdfIndexedColorSpaceConverter indexed:
-            {
-                return new PdfPaletteColorTransform(indexed.Palette, CreateTransform(indexed.BaseColorSpace, deviceColorMapping, key, deviceProfiles));
-            }
-            case PdfSeparationColorSpaceConverter separation:
-            {
-                return new PdfTintColorTransform(separation.Components, separation.TintTransform, CreateTransform(separation.AlternateSpace, deviceColorMapping, key, deviceProfiles));
-            }
-            case PdfDeviceNColorSpaceConverter deviceN:
-            {
-                return new PdfTintColorTransform(deviceN.Components, deviceN.TintTransform, CreateTransform(deviceN.AlternateSpace, deviceColorMapping, key, deviceProfiles));
-            }
-            case PdfPatternColorSpaceConverter { UnderlyingColorSpace: { } underlyingColorSpace }:
-            {
-                return CreateTransform(underlyingColorSpace, deviceColorMapping, key, deviceProfiles);
-            }
-            default:
-            {
-                return CreateTargetTransform(colorSpace, key, deviceProfiles);
-            }
-        }
-    }
-
-    private static PdfChainedColorTransform CreateTargetTransform(PdfColorSpaceConverter colorSpace, in SnapColorConverterKey key, PdfDeviceProfiles deviceProfiles)
-    {
-        PdfColorSpaceConverter targetColorSpace = key.TargetColorSpace;
-        int targetComponentCount = targetColorSpace.Components;
-
-        if (ReferenceEquals(colorSpace, targetColorSpace))
-        {
-            return new PdfChainedColorTransform(new ChainedColorTransform(), colorSpace.Components, targetComponentCount);
-        }
-        else
-        {
-            ChainedColorTransform profileConnectionTransform = colorSpace.GetProfileConnectionTransform(key.RenderingIntent, key.UseBlackPointCompensation)
-                ?? deviceProfiles.GetProfileConnectionTransform(colorSpace.Components, key.RenderingIntent, key.UseBlackPointCompensation);
-            ChainedColorTransform fromProfileConnectionTransform = targetColorSpace.GetFromProfileConnectionTransform(key.RenderingIntent, key.UseBlackPointCompensation)
-                ?? deviceProfiles.GetFromProfileConnectionTransform(targetComponentCount, key.RenderingIntent, key.UseBlackPointCompensation);
-            ChainedColorTransform toTargetTransform = new(profileConnectionTransform, fromProfileConnectionTransform);
-
-            return new PdfChainedColorTransform(toTargetTransform, colorSpace.Components, targetComponentCount);
         }
     }
 }

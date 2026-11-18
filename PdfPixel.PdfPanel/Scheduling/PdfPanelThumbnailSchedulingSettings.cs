@@ -1,5 +1,5 @@
 using PdfPixel.Geometry;
-using PdfPixel.PdfPanel.Thumbnails;
+using PdfPixel.PdfPanel.Rendering;
 
 namespace PdfPixel.PdfPanel.Scheduling;
 
@@ -19,13 +19,7 @@ internal struct PdfPanelThumbnailSchedulingSettings
     public PdfIntegerSize RenderMaximumSize { get; set; }
 
     /// <summary>
-    /// Maximum number of thumbnails kept, the ones nearest to the first visible page.
-    /// Pinned thumbnails, and the thumbnails of visible pages while there are placeholders, are kept beyond it.
+    /// Order of the channels of the thumbnails' pixels.
     /// </summary>
-    public int MaximumCount { get; set; }
-
-    /// <summary>
-    /// Pages whose thumbnails are produced without being requested and drawn in place of pages that have no decoded content yet.
-    /// </summary>
-    public PdfPanelThumbnailPlaceholderMode PlaceholderMode { get; set; }
+    public PdfPanelTileChannelOrder ChannelOrder { get; set; }
 }

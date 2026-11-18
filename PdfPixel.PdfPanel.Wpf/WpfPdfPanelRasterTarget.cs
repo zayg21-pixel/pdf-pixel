@@ -1,0 +1,45 @@
+using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Memory;
+using PdfPixel.PdfPanel.Rendering;
+using System;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace PdfPixel.PdfPanel.Wpf;
+
+/// <summary>
+/// A target a <see cref="WpfPdfPanel"/> draws a content tile or a page thumbnail on: a premultiplied BGRA bitmap,
+/// written in place.
+/// </summary>
+public sealed class WpfPdfPanelRasterTarget : IPdfPanelRasterTarget
+{
+    private const double BitmapDpi = 96;
+
+    internal WpfPdfPanelRasterTarget(int width, int height)
+        => Bitmap = new WriteableBitmap(width, height, BitmapDpi, BitmapDpi, PixelFormats.Pbgra32, null);
+
+    /// <summary>
+    /// Gets the bitmap of the pixels.
+    /// </summary>
+    public WriteableBitmap Bitmap { get; }
+
+    /// <inheritdoc />
+    public int Width => Bitmap.PixelWidth;
+
+    /// <inheritdoc />
+    public int Height => Bitmap.PixelHeight;
+
+    /// <inheritdoc />
+    public void Write(PdfImageSamples samples)
+    {
+        if (samples == null)
+        {
+            throw new ArgumentNullException(nameof(samples));
+        }
+
+        using PdfPinnedMemory pixels = samples.PinPixels();
+
+        Bitmap.WritePixels(new Int32Rect(0, 0, samples.Width, samples.Height), pixels.Address, samples.RowBytes * samples.Height, samples.RowBytes);
+    }
+}

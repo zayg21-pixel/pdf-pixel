@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Fonts.Cff;
 using PdfPixel.Fonts.Mapping;
+using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using System;
@@ -195,8 +196,8 @@ public class PdfCidFont : PdfFont
         if (cidToGidObj != null)
         {
             // Load as stream data
-            ReadOnlyMemory<byte> cidToGidData = cidToGidObj.Stream.DecodeAsMemory();
-            return PdfCidToGidMap.FromStreamData(cidToGidData);
+            using PdfMemoryBlock cidToGidData = cidToGidObj.Stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
+            return PdfCidToGidMap.FromStreamData(cidToGidData.Memory);
         }
 
         return null;

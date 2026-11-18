@@ -5,6 +5,7 @@ using PdfPixel.Encryption;
 using PdfPixel.Files;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Forms;
+using PdfPixel.Memory;
 using PdfPixel.Navigation;
 using PdfPixel.Objects;
 using PdfPixel.OptionalContent;
@@ -147,4 +148,16 @@ public interface IPdfDocument : IPdfAssociatedFilesHost, IDisposable
     /// Gets the logger factory used for creating loggers.
     /// </summary>
     ILoggerFactory LoggerFactory { get; }
+
+    /// <summary>
+    /// Gets the memory pool the document rents from.
+    /// </summary>
+    PdfMemoryPool MemoryPool { get; }
+
+    /// <summary>
+    /// Drops the decoded data of the images released longest ago until the decoded image data fits
+    /// <paramref name="capacity"/> bytes; the data of an image being drawn is kept.
+    /// </summary>
+    /// <param name="capacity">The bytes of decoded image data to keep at most.</param>
+    void TrimImageCache(long capacity);
 }
