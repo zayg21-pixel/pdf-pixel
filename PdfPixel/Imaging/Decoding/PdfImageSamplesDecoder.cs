@@ -119,7 +119,7 @@ public sealed class PdfImageSamplesDecoder : IPdfImageDecoder
     public PdfImageTile? GetAlphaTile(int tileIndex, IPdfExecutionObserver? observer) => _alphaTile;
 
     /// <inheritdoc />
-    public void ReleaseTiles(PdfImageCacheMode cacheMode, long cacheCapacity)
+    public void ReleaseTiles(PdfImageCacheParameters cacheParameters)
     {
     }
 

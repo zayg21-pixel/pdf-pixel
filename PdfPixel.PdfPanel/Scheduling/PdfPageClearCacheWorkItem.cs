@@ -6,28 +6,33 @@ using System.Threading.Tasks;
 namespace PdfPixel.PdfPanel.Scheduling;
 
 /// <summary>
-/// Work item that clears the given types of cached content of pages under the document lock,
-/// then invokes a callback when one is given.
+/// Work item that clears the given types of cached content of pages under the document lock, then invokes a callback
+/// when one is given.
 /// </summary>
 internal sealed class PdfPageClearCacheWorkItem : IWorkItem
 {
+    private readonly PdfPanelDocument _panelDocument;
     private readonly IReadOnlyList<PdfPanelPage> _pages;
-    private readonly object _documentLocker;
     private readonly CachedContentType _contentTypes;
+    private readonly long _wholeImageCacheCapacity;
     private readonly Action<CachedContentType>? _onCleared;
 
     /// <summary>
-    /// Initializes the work item for the given pages and content types.
+    /// Initializes the work item for the given pages of <paramref name="panelDocument"/> and content types;
+    /// <see cref="CachedContentType.WholeImages"/> trims the document's images decoded whole to
+    /// <paramref name="wholeImageCacheCapacity"/> bytes after the pages are cleared.
     /// </summary>
     public PdfPageClearCacheWorkItem(
+        PdfPanelDocument panelDocument,
         IReadOnlyList<PdfPanelPage> pages,
-        object documentLocker,
         CachedContentType contentTypes,
+        long wholeImageCacheCapacity,
         Action<CachedContentType>? onCleared)
     {
+        _panelDocument = panelDocument ?? throw new ArgumentNullException(nameof(panelDocument));
         _pages = pages ?? throw new ArgumentNullException(nameof(pages));
-        _documentLocker = documentLocker ?? throw new ArgumentNullException(nameof(documentLocker));
         _contentTypes = contentTypes;
+        _wholeImageCacheCapacity = wholeImageCacheCapacity;
         _onCleared = onCleared;
     }
 
@@ -37,11 +42,16 @@ internal sealed class PdfPageClearCacheWorkItem : IWorkItem
     /// <inheritdoc />
     public ValueTask ProcessAsync()
     {
-        lock (_documentLocker)
+        lock (_panelDocument.DocumentLocker)
         {
             foreach (PdfPanelPage page in _pages)
             {
                 page.CacheEntry.Clear(_contentTypes);
+            }
+
+            if ((_contentTypes & CachedContentType.WholeImages) != 0)
+            {
+                _panelDocument.Document.ImageCache.WholeImages.Trim(_wholeImageCacheCapacity);
             }
         }
 

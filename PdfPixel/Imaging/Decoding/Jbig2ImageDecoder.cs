@@ -27,11 +27,13 @@ internal sealed class Jbig2ImageDecoder : PdfImageDecoder
             ?? PdfColorSpaceResolver.ResolveDeviceConverter(PdfColorSpaceType.DeviceGray);
     }
 
+    protected override PdfDecodedImageCache DecodedCache => Image.Document.ImageCache.WholeImages;
+
     public override PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, int tileSize, IPdfExecutionObserver? observer)
     {
         PdfImageSampleInfo sampleInfo = EnsureSampleInfo(tileSize);
 
-        _samples = Image.Document.ObjectCache.Images.FindDecoded(Image, WholeImageKey);
+        _samples = DecodedCache.FindDecoded(Image, PdfImageCacheKey.WholeImage);
 
         if (_samples == null)
         {
@@ -53,6 +55,8 @@ internal sealed class Jbig2ImageDecoder : PdfImageDecoder
 
     protected override void DropTiles() => _samples = null;
 
+    protected override long GetCacheCapacity(PdfImageCacheParameters cacheParameters) => cacheParameters.WholeImageCacheCapacity;
+
     private PdfImageSampleInfo EnsureSampleInfo(int tileSize)
     {
         if (_sampleInfo == null || !HasTileSize(_sampleInfo, tileSize))
@@ -69,7 +73,7 @@ internal sealed class Jbig2ImageDecoder : PdfImageDecoder
     private ReadOnlyMemory<byte> DecodeSamples(IPdfExecutionObserver? observer)
     {
         Jbig2Bitmap bitmap = DecodeBitmap(observer);
-        PdfMemoryBlock samples = Image.Document.MemoryPool.Rent(bitmap.ReadOnlyData.Length, (int)PdfMemoryCategory.ImageData);
+        PdfMemoryBlock samples = Image.Document.MemoryPool.Rent(bitmap.ReadOnlyData.Length, (int)PdfMemoryCategory.WholeImages);
         Span<byte> data = samples.Memory.Span;
 
         // TODO: Decode the page straight into the block once JBIG2 takes an allocator (POOLING-TODO step 1, item 9).
@@ -77,7 +81,7 @@ internal sealed class Jbig2ImageDecoder : PdfImageDecoder
         Invert(data);
 
         _rowStride = bitmap.Stride;
-        Image.Document.ObjectCache.Images.PutDecoded(Image, WholeImageKey, samples);
+        DecodedCache.PutDecoded(Image, PdfImageCacheKey.WholeImage, samples);
 
         return samples.Memory;
     }

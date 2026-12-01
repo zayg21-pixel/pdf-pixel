@@ -26,11 +26,13 @@ internal class RawImageDecoder : PdfImageDecoder
             ?? PdfColorSpaceResolver.ResolveDeviceConverter(defaultColorSpace);
     }
 
+    protected override PdfDecodedImageCache DecodedCache => Image.Document.ImageCache.WholeImages;
+
     public override PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, int tileSize, IPdfExecutionObserver? observer)
     {
         PdfImageSampleInfo sampleInfo = EnsureSampleInfo(tileSize);
 
-        _data = Image.Document.ObjectCache.Images.FindDecoded(Image, WholeImageKey);
+        _data = DecodedCache.FindDecoded(Image, PdfImageCacheKey.WholeImage);
 
         if (_data == null)
         {
@@ -38,7 +40,7 @@ internal class RawImageDecoder : PdfImageDecoder
             PdfMemoryBlock data = ReadData(rowStride * Image.Height, observer);
 
             _data = data.Memory;
-            Image.Document.ObjectCache.Images.PutDecoded(Image, WholeImageKey, data);
+            DecodedCache.PutDecoded(Image, PdfImageCacheKey.WholeImage, data);
         }
 
         return new PdfImageDecodeInfo(sampleInfo, null);
@@ -58,6 +60,8 @@ internal class RawImageDecoder : PdfImageDecoder
 
     protected override void DropTiles() => _data = null;
 
+    protected override long GetCacheCapacity(PdfImageCacheParameters cacheParameters) => cacheParameters.WholeImageCacheCapacity;
+
     private PdfImageSampleInfo EnsureSampleInfo(int tileSize)
     {
         if (_sampleInfo == null || !HasTileSize(_sampleInfo, tileSize))
@@ -72,7 +76,7 @@ internal class RawImageDecoder : PdfImageDecoder
 
     private PdfMemoryBlock ReadData(int length, IPdfExecutionObserver? observer)
     {
-        PdfMemoryBlock data = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.ImageData, observer);
+        PdfMemoryBlock data = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.WholeImages, observer);
 
         if (data.Memory.Length < length)
         {

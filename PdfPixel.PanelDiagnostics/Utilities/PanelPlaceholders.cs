@@ -57,6 +57,20 @@ internal sealed class PanelPlaceholders
         }
     }
 
+    /// <summary>
+    /// Disposes every request, as a host closing the document does.
+    /// </summary>
+    public void Clear()
+    {
+        foreach (PdfPanelThumbnailRequest request in _requests.Values)
+        {
+            request.Ready -= OnReady;
+            request.Dispose();
+        }
+
+        _requests.Clear();
+    }
+
     private void OnReady(object? sender, EventArgs args)
     {
         if (sender is PdfPanelThumbnailRequest request)

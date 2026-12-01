@@ -41,7 +41,7 @@ internal sealed class Program
         PdfFontSubstitutor fontSubstitutor = PdfFontSubstitutorFactory.Create(loggerFactory);
 
         // ...and a memory pool, which the documents it reads rent their working memory from.
-        PdfMemoryPool memoryPool = new();
+        using PdfMemoryPool memoryPool = new();
 
         // PdfDocumentReader is the entry point for parsing PDF files.
         PdfDocumentReader reader = new(loggerFactory, fontSubstitutor, memoryPool);

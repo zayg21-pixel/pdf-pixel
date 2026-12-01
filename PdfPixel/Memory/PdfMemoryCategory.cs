@@ -12,53 +12,58 @@ public enum PdfMemoryCategory
     General = 0,
 
     /// <summary>
-    /// Decoded image tiles and whole images kept by the document's image cache.
+    /// Decoded image tiles kept by the document's image cache.
     /// </summary>
-    ImageData = 1,
+    ImageTiles = 1,
+
+    /// <summary>
+    /// Images decoded whole, kept by the document's image cache.
+    /// </summary>
+    WholeImages = 2,
 
     /// <summary>
     /// Decoded image streams while an image is drawn.
     /// </summary>
-    ImageStreams = 2,
+    ImageStreams = 3,
+
+    /// <summary>
+    /// Sample and output rows of images decoded whole, released when the decoding ends.
+    /// </summary>
+    ImageRows = 4,
 
     /// <summary>
     /// Page, form, tiling pattern and soft mask content streams while they are recorded.
     /// </summary>
-    ContentStreams = 3,
+    ContentStreams = 5,
 
     /// <summary>
     /// Decoded object streams, kept for the document's lifetime.
     /// </summary>
-    ObjectStreams = 4,
+    ObjectStreams = 6,
 
     /// <summary>
     /// Embedded font programs, kept by their typefaces.
     /// </summary>
-    Fonts = 5,
+    Fonts = 7,
 
     /// <summary>
     /// Resources decoded and parsed once: functions, CMaps, CID to GID maps, indexed lookups, ICC profiles, meshes and
     /// JBIG2 globals.
     /// </summary>
-    Resources = 6,
+    Resources = 8,
 
     /// <summary>
     /// Cross-reference streams while the file is opened.
     /// </summary>
-    FileStructure = 7,
+    FileStructure = 9,
 
     /// <summary>
     /// Embedded files decoded for the user.
     /// </summary>
-    EmbeddedFiles = 8,
+    EmbeddedFiles = 10,
 
     /// <summary>
     /// Type 3 glyph procedures, kept by their fonts for the document's lifetime.
     /// </summary>
-    Type3Glyphs = 9,
-
-    /// <summary>
-    /// Sample and output rows of images decoded whole, released when the decoding ends.
-    /// </summary>
-    ImageRows = 10
+    Type3Glyphs = 11
 }

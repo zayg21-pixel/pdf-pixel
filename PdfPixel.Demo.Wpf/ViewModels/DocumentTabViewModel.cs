@@ -36,8 +36,10 @@ namespace PdfPixel.Demo.Wpf.ViewModels;
 public class DocumentTabViewModel : ObservableObject, IDisposable
 {
     private const string EmptyTabTitle = "New tab";
+    private const long MemoryPoolCapacity = 32 * 1024 * 1024;
 
     private readonly PdfFontSubstitutor _fontSubstitutor;
+    private readonly PdfMemoryPool _memoryPool = new();
     private readonly PdfDocumentReader _reader;
     private readonly ObservableLoggerFactory _loggerFactory;
     private readonly DocumentActionHandler _actionHandler;
@@ -71,8 +73,7 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
         _loggerFactory = new ObservableLoggerFactory(LogMessages, _logMessagesLock);
         _actionHandler = new DocumentActionHandler(this, openTab, _loggerFactory.CreateLogger<DocumentActionHandler>());
         _fontSubstitutor = PdfFontSubstitutorFactory.Create(_loggerFactory);
-        PdfMemoryPool memoryPool = new();
-        _reader = new PdfDocumentReader(_loggerFactory, _fontSubstitutor, memoryPool);
+        _reader = new PdfDocumentReader(_loggerFactory, _fontSubstitutor, _memoryPool);
 
         PanelInterface = new PdfPanelInterface { OnPanelRendered = OnPanelRendered };
         RotatePageCommand = new RelayCommand(RotatePage);
@@ -293,6 +294,7 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
         }
 
         CloseDocument();
+        _memoryPool.Trim(MemoryPoolCapacity);
 
         IPdfDocument document = ReadDocumentWithPasswordPrompt(request.Data);
         if (document == null)
@@ -505,5 +507,9 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
         _pdfDocument = null;
     }
 
-    public void Dispose() => CloseDocument();
+    public void Dispose()
+    {
+        CloseDocument();
+        _memoryPool.Dispose();
+    }
 }

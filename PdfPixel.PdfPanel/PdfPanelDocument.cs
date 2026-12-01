@@ -21,11 +21,6 @@ namespace PdfPixel.PdfPanel;
 /// </summary>
 public sealed class PdfPanelDocument : IDisposable
 {
-    /// <summary>
-    /// The bytes of decoded image data the document keeps after a page's tiles or a thumbnail are rasterized.
-    /// </summary>
-    internal const long ImageCacheCapacity = 128 * 1024 * 1024; // TODO: [HIGH] shall live in parameters, and, we still need a better strategy to retain cache for visible pages
-
     private readonly PdfPanelPage[] _pages;
     private readonly object _disposeLocker = new();
     private bool _disposed;

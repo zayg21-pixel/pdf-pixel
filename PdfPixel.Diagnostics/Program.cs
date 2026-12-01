@@ -166,7 +166,7 @@ internal sealed class Program
         PdfFontSubstitutor fontSubstitutor = PdfFontSubstitutorFactory.Create(loggerFactory);
 
         // ...and a memory pool, which the documents it reads rent their working memory from.
-        PdfMemoryPool memoryPool = new();
+        using PdfMemoryPool memoryPool = new();
 
         // PdfDocumentReader is the entry point for parsing PDF files.
         PdfDocumentReader reader = new(loggerFactory, fontSubstitutor, memoryPool);
@@ -280,7 +280,7 @@ internal sealed class Program
         double[][] renderMilliseconds)
     {
         // Re-open and re-parse the document every iteration so no per-document decode cache
-        // (e.g. PdfDocumentObjectCache.Images) can mask real decode cost on later iterations.
+        // (e.g. IPdfDocument.ImageCache) can mask real decode cost on later iterations.
         // Pages within one iteration share the document, the same way a viewer reads it.
         // The file is read into memory before the clock starts, so disk access stays out of the timings.
         using MemoryStream documentStream = new(File.ReadAllBytes(pdfPath));

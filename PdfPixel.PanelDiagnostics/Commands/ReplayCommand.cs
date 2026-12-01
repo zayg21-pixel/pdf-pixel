@@ -16,10 +16,12 @@ internal static class ReplayCommand
 {
     private const int DefaultPanelWidth = 1280;
     private const int DefaultPanelHeight = 960;
+    private const long MemoryPoolCapacity = 32 * 1024 * 1024;
 
     /// <summary>
     /// Opens <paramref name="pdfFile"/> in a panel and replays <paramref name="scriptFile"/> against it, profiled as
-    /// <paramref name="profile"/> asks, the trace written next to the script. With <paramref name="placeholders"/>, the
+    /// <paramref name="profile"/> asks, the trace written next to the script. Every document the script opens is read
+    /// through one reader and memory pool, trimmed to 32 megabytes before each, as the WPF demo's tab reads them. With <paramref name="placeholders"/>, the
     /// thumbnails of the visible pages are requested after every render, as a host drawing them as placeholders does.
     /// Every produced thumbnail is saved as a PNG file into <paramref name="thumbnailDirectory"/> when it is given.
     /// </summary>
@@ -28,57 +30,106 @@ internal static class ReplayCommand
         List<PanelScriptLine> script = PanelScriptLine.ParseFile(scriptFile.FullName);
 
         using ILoggerFactory loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-        PdfMemoryPool memoryPool = new();
+        using PdfMemoryPool memoryPool = new();
         PdfDocumentReader reader = new(loggerFactory, PdfFontSubstitutorFactory.Create(loggerFactory), memoryPool);
-        using IPdfDocument document = reader.Read(new MemoryStream(File.ReadAllBytes(pdfFile.FullName)));
 
         Stopwatch clock = Stopwatch.StartNew();
         using PanelSynchronizationContext synchronizationContext = new(clock);
         SynchronizationContext.SetSynchronizationContext(synchronizationContext);
 
-        using PdfPanelDocument panelDocument = PdfPanelDocument.FromDocument(document, loggerFactory, synchronizationContext);
-        PanelTileLog tileLog = new(clock);
-        using PdfPanelContext context = new(panelDocument, tileLog);
-        context.Tiles.TilesChanged += tileLog.OnTilesChanged;
+        PanelOpenDocument? openDocument = null;
+        float panelWidth = DefaultPanelWidth;
+        float panelHeight = DefaultPanelHeight;
 
-        // TODO: temporary tile size override for the retained-memory investigation, remove when done.
-        string? tileSize = Environment.GetEnvironmentVariable("PDFPIXEL_TILE_SIZE");
-
-        if (tileSize != null)
+        void Open(string path, string text)
         {
-            context.Renderer.TileSize = int.Parse(tileSize, System.Globalization.CultureInfo.InvariantCulture);
+            TimeSpan start = clock.Elapsed;
+            Console.WriteLine($"{start.TotalMilliseconds,10:F1} ms  > {text}");
+            openDocument = new PanelOpenDocument(path, reader, loggerFactory, clock, synchronizationContext, placeholders, thumbnailDirectory);
+            openDocument.Context.PanelWidth = panelWidth;
+            openDocument.Context.PanelHeight = panelHeight;
+            openDocument.Render();
+            TimeSpan end = clock.Elapsed;
+            Console.WriteLine($"{end.TotalMilliseconds,10:F1} ms  < {text} took {(end - start).TotalMilliseconds:F1} ms");
         }
 
-        context.PanelWidth = DefaultPanelWidth;
-        context.PanelHeight = DefaultPanelHeight;
-
-        PanelPlaceholders? placeholderThumbnails = null;
-
-        if (placeholders)
+        void Close(string text)
         {
-            placeholderThumbnails = new PanelPlaceholders(clock, new PanelThumbnailTargetFactory(thumbnailDirectory?.FullName));
-        }
+            Console.WriteLine($"{clock.Elapsed.TotalMilliseconds,10:F1} ms  > {text}");
 
-        void Execute(string text, PanelScriptLine? line)
-        {
-            ExecuteLine(context, clock, text, line);
-            placeholderThumbnails?.Update(context);
+            if (openDocument == null)
+            {
+                Console.WriteLine("no document is open");
+                return;
+            }
+
+            openDocument.Dispose();
+            openDocument = null;
+
+            // Notifications posted before the close are still delivered, as the host's thread would deliver them.
+            synchronizationContext.Run(TimeSpan.FromSeconds(1));
+            ReportMemoryPool(memoryPool);
         }
 
         void Replay()
         {
-            Execute("open", null);
+            Open(pdfFile.FullName, $"open {pdfFile.Name}");
+
+            long[] peakSizes = new long[memoryPool.CategorySizes.Length];
 
             foreach (PanelScriptLine line in script)
             {
-                if (line.Name == "sleep")
+                // TODO: temporary peak per category for the document unload leak investigation, remove when done.
+                for (int category = 0; category < peakSizes.Length; category++)
                 {
-                    Console.WriteLine($"{clock.Elapsed.TotalMilliseconds,10:F1} ms  > {line.Text}");
-                    synchronizationContext.Run(TimeSpan.FromSeconds(line.Arguments[0]));
-                    continue;
+                    peakSizes[category] = Math.Max(peakSizes[category], memoryPool.CategorySizes[category]);
                 }
 
-                Execute(line.Text, line);
+                if (line.Name == "close" || line.Name == "open")
+                {
+                    for (int category = 0; category < peakSizes.Length; category++)
+                    {
+                        if (peakSizes[category] != 0)
+                        {
+                            Console.WriteLine($"memory: category {category} peaked at {peakSizes[category] / 1048576.0:F1} MB");
+                        }
+                    }
+
+                    Array.Clear(peakSizes);
+                }
+
+                switch (line.Name)
+                {
+                    case "sleep":
+                        Console.WriteLine($"{clock.Elapsed.TotalMilliseconds,10:F1} ms  > {line.Text}");
+                        synchronizationContext.Run(TimeSpan.FromSeconds(line.Arguments[0]));
+                        break;
+                    case "open":
+                        if (openDocument != null)
+                        {
+                            Close("close");
+                        }
+
+                        memoryPool.Trim(MemoryPoolCapacity);
+
+                        if (line.Path != null)
+                        {
+                            Open(line.Path, line.Text);
+                        }
+
+                        break;
+                    case "close":
+                        Close(line.Text);
+                        break;
+                    case "size":
+                        panelWidth = line.Arguments[0];
+                        panelHeight = line.Arguments[1];
+                        ExecuteLine(openDocument, clock, line);
+                        break;
+                    default:
+                        ExecuteLine(openDocument, clock, line);
+                        break;
+                }
             }
         }
 
@@ -97,27 +148,72 @@ internal static class ReplayCommand
         {
             Profiler.CollectHeapDump(outputDirectory);
         }
+
+        openDocument?.Dispose();
     }
 
     /// <summary>
-    /// Applies <paramref name="line"/> to <paramref name="context"/>, when one is given, then synchronizes and renders the panel,
-    /// logging the time it took.
+    /// Logs the live managed memory after a full collection, the bytes <paramref name="memoryPool"/> holds and every
+    /// category that still has blocks rented.
     /// </summary>
-    private static void ExecuteLine(PdfPanelContext context, Stopwatch clock, string text, PanelScriptLine? line)
+    private static void ReportMemoryPool(PdfMemoryPool memoryPool)
     {
-        TimeSpan start = clock.Elapsed;
-        Console.WriteLine($"{start.TotalMilliseconds,10:F1} ms  > {text}");
+        long liveBytes = GC.GetTotalMemory(forceFullCollection: true);
 
-        if (line != null)
+        // TODO: temporary read of the pool's arrays for the document unload leak investigation, remove when done.
+        System.Reflection.FieldInfo? arraysField = typeof(PdfMemoryPool).GetField("_arrays", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        System.Collections.IList? arrays = (System.Collections.IList?)arraysField?.GetValue(memoryPool);
+        long poolBytes = 0;
+        int arrayCount = 0;
+
+        if (arrays != null)
         {
-            Apply(context, line);
+            foreach (object array in arrays)
+            {
+                byte[]? bytes = (byte[]?)array.GetType().GetProperty("Bytes")?.GetValue(array);
+
+                if (bytes != null)
+                {
+                    poolBytes += bytes.Length;
+                    Console.WriteLine($"memory: array {bytes.Length / 1048576} MB");
+                }
+
+                arrayCount++;
+            }
         }
 
-        context.Synchronize();
-        context.Render();
+        Console.WriteLine($"memory: live {liveBytes / 1048576.0:F1} MB, pool holds {poolBytes / 1048576.0:F1} MB in {arrayCount} arrays");
+        ReadOnlySpan<long> categorySizes = memoryPool.CategorySizes;
+
+        for (int category = 0; category < categorySizes.Length; category++)
+        {
+            if (categorySizes[category] != 0)
+            {
+                Console.WriteLine($"memory: category {category} still rents {categorySizes[category]} bytes");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Applies <paramref name="line"/> to the panel of <paramref name="openDocument"/>, then synchronizes and renders it,
+    /// logging the time it took.
+    /// </summary>
+    private static void ExecuteLine(PanelOpenDocument? openDocument, Stopwatch clock, PanelScriptLine line)
+    {
+        TimeSpan start = clock.Elapsed;
+        Console.WriteLine($"{start.TotalMilliseconds,10:F1} ms  > {line.Text}");
+
+        if (openDocument == null)
+        {
+            Console.WriteLine("no document is open");
+            return;
+        }
+
+        Apply(openDocument.Context, line);
+        openDocument.Render();
 
         TimeSpan end = clock.Elapsed;
-        Console.WriteLine($"{end.TotalMilliseconds,10:F1} ms  < {text} took {(end - start).TotalMilliseconds:F1} ms");
+        Console.WriteLine($"{end.TotalMilliseconds,10:F1} ms  < {line.Text} took {(end - start).TotalMilliseconds:F1} ms");
     }
 
     private static void Apply(PdfPanelContext context, PanelScriptLine line)

@@ -1,8 +1,6 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Color.ColorSpace;
-using PdfPixel.Imaging;
 using PdfPixel.Imaging.Decoding;
-using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Text;
@@ -31,18 +29,12 @@ internal class PdfDocumentObjectCache : IDisposable
         _pdfObjectParser = new PdfObjectParser(document);
         _recoveryScanner = new PdfXrefRecoveryScanner(document);
         _logger = document.LoggerFactory.CreateLogger<PdfDocumentObjectCache>();
-        Images = new PdfImageCache(document.MemoryPool, (int)PdfMemoryCategory.ImageData);
     }
 
     /// <summary>
     /// Document object index collection.
     /// </summary>
     public Dictionary<PdfReference, PdfObjectInfo> ObjectIndex { get; private set; } = [];
-
-    /// <summary>
-    /// Images the document keeps for reuse, among them the inline images read from its content streams.
-    /// </summary>
-    public PdfImageCache Images { get; }
 
     /// <summary>
     /// Takes <paramref name="objectIndex"/> as the object index. Until called, no object resolves.
@@ -61,7 +53,7 @@ internal class PdfDocumentObjectCache : IDisposable
     {
         DisposeCachedObjects();
         _objectsByType.Clear();
-        Images.Clear();
+        _document.ImageCache.Clear();
         _pdfObjectParser.Dispose();
         _pdfObjectParser = new PdfObjectParser(_document);
         ObjectIndex = new Dictionary<PdfReference, PdfObjectInfo>();
@@ -236,7 +228,6 @@ internal class PdfDocumentObjectCache : IDisposable
     public void Dispose()
     {
         DisposeCachedObjects();
-        Images.Dispose();
         _pdfObjectParser.Dispose();
     }
 }

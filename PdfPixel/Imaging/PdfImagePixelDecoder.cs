@@ -66,8 +66,8 @@ internal static class PdfImagePixelDecoder
         }
         finally
         {
-            decoder.ReleaseTiles(parameters.ImageCacheMode, parameters.ImageCacheCapacity);
-            maskDecoder?.ReleaseTiles(parameters.ImageCacheMode, parameters.ImageCacheCapacity);
+            decoder.ReleaseTiles(parameters.ImageCacheParameters);
+            maskDecoder?.ReleaseTiles(parameters.ImageCacheParameters);
         }
     }
 

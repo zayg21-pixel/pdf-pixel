@@ -1,4 +1,5 @@
 using PdfPixel.Geometry;
+using PdfPixel.Memory;
 using PdfPixel.Snap.Rasterization;
 using System;
 
@@ -83,10 +84,11 @@ internal sealed class SnapClip
         PdfPathFillType fillType,
         bool areaCoverage,
         in PdfIntegerRectangle surfaceBounds,
-        SnapClipBuffer buffer)
+        PdfMemoryPool memoryPool)
     {
         SnapClip currentClip = current ?? CreateRectangle(surfaceBounds);
-        SnapClipBuilder builder = new(currentClip, buffer);
+        using PdfMemoryBlock row = memoryPool.Rent(SnapClipRuns.GetRowLength(currentClip.Bounds.Width), (int)PdfSnapMemoryCategory.Rasterization);
+        SnapClipBuilder builder = new(currentClip, row.Memory);
         rasterizer.Rasterize(edges, fillType, areaCoverage, currentClip.Bounds, ref builder);
 
         return builder.ToClip();

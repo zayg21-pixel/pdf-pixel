@@ -1,7 +1,9 @@
 using PdfPixel.Color;
+using PdfPixel.Memory;
 using PdfPixel.Snap.Color;
 using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Snap.Shading;
 
@@ -9,26 +11,31 @@ namespace PdfPixel.Snap.Shading;
 /// An axial or radial shading's colors along t from 0 to 1, interpolated in the shading's color space and then
 /// converted, one entry per device pixel t runs across.
 /// </summary>
-internal sealed class SnapGradientRamp
+internal sealed class SnapGradientRamp : IDisposable
 {
     public const int MaximumEntryCount = 1024;
 
     private const int MinimumEntryCount = 2;
 
-    private readonly float[] _colors;
+    private readonly PdfMemoryBlock _colors;
     private readonly int _componentCount;
     private readonly int _entryCount;
 
+    /// <summary>
+    /// Initializes a ramp whose colors are rented from <paramref name="memoryPool"/>.
+    /// </summary>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public SnapGradientRamp(PdfColor[] stopColors, float[] stopPositions, float deviceLength, SnapColorConverter converter, int componentCount)
+    public SnapGradientRamp(PdfColor[] stopColors, float[] stopPositions, float deviceLength, SnapColorConverter converter, int componentCount, PdfMemoryPool memoryPool)
     {
         _componentCount = componentCount;
         _entryCount = (int)Math.Max(MinimumEntryCount, Math.Min(MaximumEntryCount, Math.Ceiling(deviceLength) + 1));
-        _colors = new float[_entryCount * componentCount];
+        _colors = memoryPool.Rent(_entryCount * componentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
 
-        var components = new float[stopColors[0].Components.Length];
+        using PdfMemoryBlock componentsBlock = memoryPool.Rent(stopColors[0].Components.Length * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
+        Span<float> components = MemoryMarshal.Cast<byte, float>(componentsBlock.Memory.Span);
+        Span<float> colors = Colors;
         int stopIndex = 0;
 
         for (int entry = 0; entry < _entryCount; entry++)
@@ -51,18 +58,26 @@ internal sealed class SnapGradientRamp
                 components[component] = start[component] + ((end[component] - start[component]) * weight);
             }
 
-            converter.Convert(ref components[0], ref _colors[entry * componentCount]);
+            converter.Convert(ref components[0], ref colors[entry * componentCount]);
         }
     }
 
     /// <summary>
-    /// Returns the color at <paramref name="t"/>, clamped to 0 to 1.
+    /// Gets the converted colors of every entry, one after another.
     /// </summary>
-    public ReadOnlySpan<float> GetColor(float t)
+    public Span<float> Colors => MemoryMarshal.Cast<byte, float>(_colors.Memory.Span);
+
+    /// <summary>
+    /// Returns where the color at <paramref name="t"/>, clamped to 0 to 1, starts in <see cref="Colors"/>.
+    /// </summary>
+    public int GetColorOffset(float t)
     {
         float clamped = Math.Max(0, Math.Min(1, t));
         var entry = (int)((clamped * (_entryCount - 1)) + 0.5f);
 
-        return new ReadOnlySpan<float>(_colors, entry * _componentCount, _componentCount);
+        return entry * _componentCount;
     }
+
+    /// <inheritdoc />
+    public void Dispose() => _colors.Dispose();
 }

@@ -12,7 +12,8 @@ public enum PdfImageCacheMode
     Automatic,
 
     /// <summary>
-    /// The data is kept until <see cref="IPdfDocument.TrimImageCache"/> is called.
+    /// The data is kept until <see cref="PdfDecodedImageCache.Trim"/> is called on the caches of
+    /// <see cref="IPdfDocument.ImageCache"/>.
     /// </summary>
     Manual
 }

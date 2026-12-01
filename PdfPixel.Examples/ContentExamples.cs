@@ -45,7 +45,7 @@ internal static class ContentExamples
         // PdfDocumentReader needs a logger factory, a font substitutor and a memory pool, as for rendering.
         ILoggerFactory loggerFactory = NullLoggerFactory.Instance;
         PdfFontSubstitutor fontSubstitutor = PdfFontSubstitutorFactory.Create(loggerFactory);
-        PdfMemoryPool memoryPool = new();
+        using PdfMemoryPool memoryPool = new();
         PdfDocumentReader reader = new(loggerFactory, fontSubstitutor, memoryPool);
 
         // The reader parses lazily from the stream it is handed, so give it the whole file in memory.

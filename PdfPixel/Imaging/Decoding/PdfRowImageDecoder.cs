@@ -11,14 +11,18 @@ namespace PdfPixel.Imaging.Decoding;
 /// </summary>
 internal abstract class PdfRowImageDecoder : PdfImageDecoder
 {
-    private readonly PdfImageTileSelection _tiles = new();
+    private readonly PdfImageTileSelection _tiles;
     private PdfImageSampleInfo? _sampleInfo;
     private PdfIntegerRectangle? _regionTiles;
 
     protected PdfRowImageDecoder(PdfImage image)
         : base(image)
     {
+        _tiles = new PdfImageTileSelection(image, DecodedCache, plane: 0);
     }
+
+    /// <inheritdoc />
+    protected sealed override PdfDecodedImageCache DecodedCache => Image.Document.ImageCache.Tiles;
 
     /// <inheritdoc />
     public override PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, int tileSize, IPdfExecutionObserver? observer)
@@ -26,8 +30,7 @@ internal abstract class PdfRowImageDecoder : PdfImageDecoder
         PdfImageSampleInfo sampleInfo = SelectSamples(targetSize, tileSize, observer);
         PdfIntegerRectangle regionTiles = GetRegionTileRange(sampleInfo, region);
 
-        _tiles.SetSamples(sampleInfo, plane: 0);
-        _tiles.SetImage(Image);
+        _tiles.SetSamples(sampleInfo);
 
         if (_regionTiles != regionTiles)
         {
@@ -65,6 +68,9 @@ internal abstract class PdfRowImageDecoder : PdfImageDecoder
         _tiles.Clear();
         _regionTiles = null;
     }
+
+    /// <inheritdoc />
+    protected override long GetCacheCapacity(PdfImageCacheParameters cacheParameters) => cacheParameters.TileCacheCapacity;
 
     /// <summary>
     /// Returns the samples the image is decoded to with at least <paramref name="targetSize"/> samples per axis, in

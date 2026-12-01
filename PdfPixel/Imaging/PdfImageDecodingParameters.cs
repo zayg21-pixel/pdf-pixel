@@ -40,12 +40,7 @@ public sealed class PdfImageDecodingParameters
     public int ImageTileSize { get; set; } = 1024;
 
     /// <summary>
-    /// When the decoded data of the image is dropped. Defaults to <see cref="PdfImageCacheMode.Automatic"/>.
+    /// When the decoded data of the image is dropped from the document's image cache.
     /// </summary>
-    public PdfImageCacheMode ImageCacheMode { get; set; } = PdfImageCacheMode.Automatic;
-
-    /// <summary>
-    /// The bytes of decoded image data kept after the decode in <see cref="PdfImageCacheMode.Automatic"/> mode.
-    /// </summary>
-    public long ImageCacheCapacity { get; set; } = 32 * 1024 * 1024;
+    public PdfImageCacheParameters ImageCacheParameters { get; set; } = new();
 }

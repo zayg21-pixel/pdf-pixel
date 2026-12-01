@@ -4,6 +4,7 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Commands.Execution;
 using PdfPixel.Geometry;
+using PdfPixel.Imaging;
 using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
 using PdfPixel.OptionalContent;
@@ -94,11 +95,13 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
     /// <param name="optionalContentStates">
     /// The optional content states to render with, or <see langword="null"/> for the document's default configuration.
     /// </param>
+    /// <param name="imageCacheParameters">When the decoded data of the images drawn is dropped.</param>
     /// <param name="observer">The observer that cancels the rendering.</param>
     public async ValueTask<PdfPageRaster> RenderAsync(
         PdfPanelPage page,
         PdfCommandRecorder recording,
         PdfOptionalContentStates? optionalContentStates,
+        PdfImageCacheParameters imageCacheParameters,
         IPdfCancellableExecutionObserver observer)
     {
         if (page == null)
@@ -109,6 +112,11 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
         if (recording == null)
         {
             throw new ArgumentNullException(nameof(recording));
+        }
+
+        if (imageCacheParameters == null)
+        {
+            throw new ArgumentNullException(nameof(imageCacheParameters));
         }
 
         if (observer == null)
@@ -128,7 +136,7 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
 
         try
         {
-            return await RenderPageAsync(page, recording, optionalContentStates, observer).ConfigureAwait(false);
+            return await RenderPageAsync(page, recording, optionalContentStates, imageCacheParameters, observer).ConfigureAwait(false);
         }
         finally
         {
@@ -161,6 +169,7 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
         PdfPanelPage page,
         PdfCommandRecorder recording,
         PdfOptionalContentStates? optionalContentStates,
+        PdfImageCacheParameters imageCacheParameters,
         IPdfCancellableExecutionObserver observer)
     {
         PdfSize pageSize = page.Size;
@@ -170,7 +179,7 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
         PdfCommandExecutionParameters executionParameters = new()
         {
             DeviceProfiles = page.DeviceProfiles,
-            ImageCacheCapacity = PdfPanelDocument.ImageCacheCapacity
+            ImageCacheParameters = imageCacheParameters
         };
         PdfOptionalContentStates statesToRender;
 

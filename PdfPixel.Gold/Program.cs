@@ -1,6 +1,7 @@
 using PdfPixel.Gold.Manifest;
 using PdfPixel.Gold.Commands;
 using PdfPixel.Gold.Utilities;
+using PdfPixel.Memory;
 
 namespace PdfPixel.Gold;
 
@@ -42,7 +43,9 @@ internal sealed class Program
 
         if (command == "add")
         {
-            return await AddCommand.RunAsync(paths, PdfUtilities.CreateReader(), manifest, commandArguments);
+            using PdfMemoryPool addMemoryPool = new();
+
+            return await AddCommand.RunAsync(paths, PdfUtilities.CreateReader(addMemoryPool), manifest, commandArguments);
         }
 
         if (command == "remove")
@@ -63,7 +66,8 @@ internal sealed class Program
             return 1;
         }
 
-        PdfDocumentReader reader = PdfUtilities.CreateReader();
+        using PdfMemoryPool memoryPool = new();
+        PdfDocumentReader reader = PdfUtilities.CreateReader(memoryPool);
 
         if (command == "generate")
         {

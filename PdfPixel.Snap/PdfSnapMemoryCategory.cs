@@ -33,5 +33,15 @@ public enum PdfSnapMemoryCategory
     /// <summary>
     /// Tiling window planes.
     /// </summary>
-    TilingWindows = 36
+    TilingWindows = 36,
+
+    /// <summary>
+    /// Gradient ramps, mesh colors and positions, and function shading grids, held while the shading is drawn.
+    /// </summary>
+    Shadings = 37,
+
+    /// <summary>
+    /// Edge lists, rasterizer rows and clip rows, held while a shape is rasterized.
+    /// </summary>
+    Rasterization = 38
 }

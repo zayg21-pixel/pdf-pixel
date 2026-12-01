@@ -23,6 +23,8 @@ public sealed class PdfPanelThumbnails : IDisposable
     private bool _usePageThumbnails = DefaultUsePageThumbnails;
     private PdfIntegerSize _renderMaximumSize = DefaultRenderMaximumSize;
     private PdfPanelTileChannelOrder _channelOrder = PdfPanelRenderer.DefaultTileChannelOrder;
+    private long _imageTileCacheCapacity = PdfPanelRenderer.DefaultImageTileCacheCapacity;
+    private long _wholeImageCacheCapacity = PdfPanelRenderer.DefaultWholeImageCacheCapacity;
 
     internal PdfPanelThumbnails(PdfPanelDocument panelDocument, PdfPanelScheduler scheduler)
     {
@@ -82,6 +84,40 @@ public sealed class PdfPanelThumbnails : IDisposable
                 _channelOrder = value;
                 UpdateSchedulingSettings();
                 Clear();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Bytes of decoded image tiles the document keeps after a thumbnail is rasterized.
+    /// </summary>
+    internal long ImageTileCacheCapacity
+    {
+        get => _imageTileCacheCapacity;
+
+        set
+        {
+            if (_imageTileCacheCapacity != value)
+            {
+                _imageTileCacheCapacity = value;
+                UpdateSchedulingSettings();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Bytes of images decoded whole the document keeps after a thumbnail is rasterized.
+    /// </summary>
+    internal long WholeImageCacheCapacity
+    {
+        get => _wholeImageCacheCapacity;
+
+        set
+        {
+            if (_wholeImageCacheCapacity != value)
+            {
+                _wholeImageCacheCapacity = value;
+                UpdateSchedulingSettings();
             }
         }
     }
@@ -207,11 +243,17 @@ public sealed class PdfPanelThumbnails : IDisposable
 
     private void UpdateSchedulingSettings()
     {
+        PdfImageCacheParameters imageCacheParameters = new()
+        {
+            TileCacheCapacity = _imageTileCacheCapacity,
+            WholeImageCacheCapacity = _wholeImageCacheCapacity
+        };
         PdfPanelThumbnailSchedulingSettings settings = new()
         {
             UsePageThumbnails = _usePageThumbnails,
             RenderMaximumSize = _renderMaximumSize,
-            ChannelOrder = _channelOrder
+            ChannelOrder = _channelOrder,
+            ImageCacheParameters = imageCacheParameters
         };
 
         _scheduler.SetThumbnailSettings(settings);

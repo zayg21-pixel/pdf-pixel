@@ -14,8 +14,8 @@ namespace PdfPixel.Imaging.Decoding;
 /// </summary>
 internal class JpxImageDecoder : PdfImageDecoder
 {
-    private readonly JpxTileSource _colorTiles = new(plane: 0);
-    private readonly JpxTileSource _alphaTiles = new(plane: 1);
+    private readonly JpxTileSource _colorTiles;
+    private readonly JpxTileSource _alphaTiles;
 
     private JpxHeader? _header;
     private PdfColorSpaceConverter? _resolvedConverter;
@@ -25,7 +25,11 @@ internal class JpxImageDecoder : PdfImageDecoder
     public JpxImageDecoder(PdfImage image)
         : base(image)
     {
+        _colorTiles = new JpxTileSource(plane: 0, image, DecodedCache);
+        _alphaTiles = new JpxTileSource(plane: 1, image, DecodedCache);
     }
+
+    protected sealed override PdfDecodedImageCache DecodedCache => Image.Document.ImageCache.Tiles;
 
     /// <inheritdoc />
     /// <remarks>
@@ -40,8 +44,8 @@ internal class JpxImageDecoder : PdfImageDecoder
             throw new InvalidOperationException($"JPX image has no color components (Reference={Image.Reference}).");
         }
 
-        _colorTiles.SelectRegion(region, Image);
-        _alphaTiles.SelectRegion(region, Image);
+        _colorTiles.SelectRegion(region);
+        _alphaTiles.SelectRegion(region);
 
         return new PdfImageDecodeInfo(_colorTiles.SampleInfo, _alphaTiles.SampleInfo);
     }
@@ -55,6 +59,8 @@ internal class JpxImageDecoder : PdfImageDecoder
         _colorTiles.Clear();
         _alphaTiles.Clear();
     }
+
+    protected override long GetCacheCapacity(PdfImageCacheParameters cacheParameters) => cacheParameters.TileCacheCapacity;
 
     /// <summary>
     /// Sets the tile layouts for the reduction carrying at least <paramref name="targetSize"/> samples, unless they
@@ -208,14 +214,13 @@ internal class JpxImageDecoder : PdfImageDecoder
     /// </summary>
     private sealed class JpxTileSource
     {
-        private readonly PdfImageTileSelection _tiles = new();
-        private readonly int _plane;
+        private readonly PdfImageTileSelection _tiles;
         private JpxHeader? _header;
         private JpxDecodingParameters _parameters;
         private JpxTileReader? _reader;
         private PdfIntegerRectangle? _regionTiles;
 
-        public JpxTileSource(int plane) => _plane = plane;
+        public JpxTileSource(int plane, PdfImage image, PdfDecodedImageCache cache) => _tiles = new PdfImageTileSelection(image, cache, plane);
 
         public PdfImageSampleInfo? SampleInfo { get; private set; }
 
@@ -235,7 +240,7 @@ internal class JpxImageDecoder : PdfImageDecoder
             _regionTiles = null;
         }
 
-        public void SelectRegion(PdfRectangle? region, PdfImage image)
+        public void SelectRegion(PdfRectangle? region)
         {
             if (SampleInfo == null)
             {
@@ -244,8 +249,7 @@ internal class JpxImageDecoder : PdfImageDecoder
 
             PdfIntegerRectangle regionTiles = GetRegionTileRange(SampleInfo, region);
 
-            _tiles.SetSamples(SampleInfo, _plane);
-            _tiles.SetImage(image);
+            _tiles.SetSamples(SampleInfo);
 
             if (_regionTiles != regionTiles)
             {

@@ -1,21 +1,47 @@
 using PdfPixel.Geometry;
 using PdfPixel.Geometry.PathOperations;
-using PdfPixel.Objects;
+using PdfPixel.Memory;
 using System;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Snap.Rasterization;
 
 /// <summary>
-/// The non-horizontal edges of one outline to be filled, in pixel coordinates, with the bounds they span.
+/// The non-horizontal edges of one outline to be filled, in pixel coordinates, with the bounds they span, held in a
+/// block of a memory pool until the list is disposed.
 /// </summary>
-internal sealed class SnapEdgeList : IPdfLineSink
+internal sealed class SnapEdgeList : IPdfLineSink, IDisposable
 {
     // Largest distance, in device pixels, a flattened curve may stray from the true curve (ISO 32000-2 10.7.2).
     private const float FlatteningTolerance = 0.1f;
 
-    private readonly PdfValueList<SnapEdge> _edges = new();
+    private const int MinimumCapacity = 64;
 
-    public ReadOnlySpan<SnapEdge> Edges => _edges.Items;
+    private readonly PdfMemoryPool _memoryPool;
+    private PdfMemoryBlock? _block;
+    private int _count;
+    private int _capacity;
+
+    /// <summary>
+    /// Initializes an empty list whose edges are held in blocks of <paramref name="memoryPool"/>.
+    /// </summary>
+    public SnapEdgeList(PdfMemoryPool memoryPool) => _memoryPool = memoryPool;
+
+    public ReadOnlySpan<SnapEdge> Edges
+    {
+        get
+        {
+            if (_block == null)
+            {
+                return ReadOnlySpan<SnapEdge>.Empty;
+            }
+            else
+            {
+                return MemoryMarshal.Cast<byte, SnapEdge>(_block.Value.Memory.Span).Slice(0, _count);
+            }
+        }
+    }
 
     public float MinX { get; private set; } = float.MaxValue;
 
@@ -25,9 +51,12 @@ internal sealed class SnapEdgeList : IPdfLineSink
 
     public float MaxY { get; private set; } = float.MinValue;
 
+    /// <summary>
+    /// Removes every edge, keeping their block for the next ones.
+    /// </summary>
     public void Clear()
     {
-        _edges.Clear();
+        _count = 0;
         MinX = float.MaxValue;
         MinY = float.MaxValue;
         MaxX = float.MinValue;
@@ -56,8 +85,20 @@ internal sealed class SnapEdgeList : IPdfLineSink
             return;
         }
 
+        PdfMemoryBlock block;
+
+        if (_block == null || _count == _capacity)
+        {
+            block = Grow();
+        }
+        else
+        {
+            block = _block.Value;
+        }
+
         SnapEdge edge = new(lineStart.X, lineStart.Y, lineEnd.X, lineEnd.Y);
-        _edges.Add(edge);
+        Unsafe.Add(ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapEdge>(block.Memory.Span)), _count) = edge;
+        _count++;
 
         MinX = Math.Min(MinX, Math.Min(lineStart.X, lineEnd.X));
         MaxX = Math.Max(MaxX, Math.Max(lineStart.X, lineEnd.X));
@@ -77,4 +118,35 @@ internal sealed class SnapEdgeList : IPdfLineSink
     }
 
     private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+
+    /// <summary>
+    /// Moves the edges into a block of twice the capacity, returning the old block to the pool, and returns the new one.
+    /// </summary>
+    private PdfMemoryBlock Grow()
+    {
+        int capacity = Math.Max(MinimumCapacity, _capacity * 2);
+        PdfMemoryBlock block = _memoryPool.Rent(capacity * Unsafe.SizeOf<SnapEdge>(), (int)PdfSnapMemoryCategory.Rasterization);
+
+        if (_block != null)
+        {
+            _block.Value.Memory.Span.CopyTo(block.Memory.Span);
+            _block.Value.Dispose();
+        }
+
+        _block = block;
+        _capacity = capacity;
+
+        return block;
+    }
+
+    /// <summary>
+    /// Returns the block of the edges to the pool.
+    /// </summary>
+    public void Dispose()
+    {
+        _block?.Dispose();
+        _block = null;
+        _count = 0;
+        _capacity = 0;
+    }
 }

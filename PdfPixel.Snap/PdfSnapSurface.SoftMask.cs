@@ -172,7 +172,7 @@ public sealed partial class PdfSnapSurface
         {
             float backdropAlpha = ResolveColor(source.BackdropPaint, _sourceColor);
             SnapSolidRowPainter backdropPainter = new(this, _sourceColor, backdropAlpha, source.BackdropPaint);
-            Draw(rootBounds, PdfPathFillType.Winding, areaCoverage: false, backdropPainter);
+            Draw(rootBounds, backdropPainter);
         }
 
         PdfMatrix recordingMatrix = source.Group.Recording.Matrix;

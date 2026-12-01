@@ -2,6 +2,7 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Fonts;
 using PdfPixel.Geometry;
+using PdfPixel.Memory;
 using PdfPixel.Rendering.Text;
 using PdfPixel.Snap.Clipping;
 using PdfPixel.Snap.Painting;
@@ -114,7 +115,8 @@ public sealed partial class PdfSnapSurface
         }
         else
         {
-            SnapClippedCoverageSink<SnapShapeRowSink<TPainter>> clippedSink = new(_state.Clip, Scratch.ClipBuffer, rowSink);
+            using PdfMemoryBlock clipRow = Scratch.MemoryPool.Rent(SnapClipRuns.GetRowLength(_state.Clip.Bounds.Width), (int)PdfSnapMemoryCategory.Rasterization);
+            SnapClippedCoverageSink<SnapShapeRowSink<TPainter>> clippedSink = new(_state.Clip, clipRow.Memory, rowSink);
             DrawGlyphStencils(glyphs, matrix, ref clippedSink);
         }
     }
@@ -156,7 +158,7 @@ public sealed partial class PdfSnapSurface
             int subpixelX = stepX - (originX * SnapGlyphStencilCache.SubpixelSteps);
             int subpixelY = stepY - (originY * SnapGlyphStencilCache.SubpixelSteps);
 
-            SnapStencil? stencil = cache.GetStencil(glyphId.Value, glyphToDevice, subpixelX, subpixelY, areaCoverage, Scratch.Edges, Scratch.Rasterizer);
+            SnapStencil? stencil = cache.GetStencil(glyphId.Value, glyphToDevice, subpixelX, subpixelY, areaCoverage, Rasterizer, Scratch.MemoryPool);
 
             if (stencil != null)
             {

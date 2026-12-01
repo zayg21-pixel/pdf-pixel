@@ -22,6 +22,7 @@ internal sealed class PdfPageThumbnailWorkItem : IWorkItem
     private readonly PdfPanelPage _page;
     private readonly PdfImage? _pageThumbnail;
     private readonly PdfPageThumbnailRasterizer _rasterizer;
+    private readonly PdfImageCacheParameters _imageCacheParameters;
     private readonly PdfOptionalContentStates? _optionalContentStates;
     private readonly IPdfCancellableExecutionObserver _observer;
     private readonly Action<PdfPageRenderedThumbnail> _onCompleted;
@@ -36,6 +37,7 @@ internal sealed class PdfPageThumbnailWorkItem : IWorkItem
         PdfPanelPage page,
         PdfImage? pageThumbnail,
         PdfPageThumbnailRasterizer rasterizer,
+        PdfImageCacheParameters imageCacheParameters,
         PdfOptionalContentStates? optionalContentStates,
         IPdfCancellableExecutionObserver observer,
         Action<PdfPageRenderedThumbnail> onCompleted)
@@ -44,6 +46,7 @@ internal sealed class PdfPageThumbnailWorkItem : IWorkItem
         _page = page ?? throw new ArgumentNullException(nameof(page));
         _pageThumbnail = pageThumbnail;
         _rasterizer = rasterizer ?? throw new ArgumentNullException(nameof(rasterizer));
+        _imageCacheParameters = imageCacheParameters ?? throw new ArgumentNullException(nameof(imageCacheParameters));
         _optionalContentStates = optionalContentStates;
         _observer = observer ?? throw new ArgumentNullException(nameof(observer));
         _onCompleted = onCompleted ?? throw new ArgumentNullException(nameof(onCompleted));
@@ -99,7 +102,7 @@ internal sealed class PdfPageThumbnailWorkItem : IWorkItem
         PdfImageDecodingParameters decodingParameters = new()
         {
             MaximumSize = _rasterizer.MaximumSize,
-            ImageCacheCapacity = PdfPanelDocument.ImageCacheCapacity
+            ImageCacheParameters = _imageCacheParameters
         };
         PdfImageSamples? decoded;
 
@@ -141,6 +144,6 @@ internal sealed class PdfPageThumbnailWorkItem : IWorkItem
             }
         }
 
-        return _rasterizer.RenderAsync(_page, recording, _optionalContentStates, _observer);
+        return _rasterizer.RenderAsync(_page, recording, _optionalContentStates, _imageCacheParameters, _observer);
     }
 }

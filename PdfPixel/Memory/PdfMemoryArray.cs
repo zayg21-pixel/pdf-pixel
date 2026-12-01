@@ -20,7 +20,7 @@ internal sealed class PdfMemoryArray
 
         for (int index = 0; index < segmentCount; index++)
         {
-            Segments[index] = new PdfMemorySegment(pool, index * pool.SegmentLength);
+            Segments[index] = new PdfMemorySegment(this, index * pool.SegmentLength);
         }
     }
 
@@ -29,6 +29,25 @@ internal sealed class PdfMemoryArray
     public byte[] Bytes { get; }
 
     public PdfMemorySegment[] Segments { get; }
+
+    /// <summary>
+    /// Gets whether no block is rented from the array.
+    /// </summary>
+    public bool IsUnused
+    {
+        get
+        {
+            foreach (PdfMemorySegment segment in Segments)
+            {
+                if (segment.UsedBytes != 0)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
 
     public int GetGeneration(int offset) => _generations[offset >> _smallestOrder];
 
@@ -75,21 +94,5 @@ internal sealed class PdfMemoryArray
         }
 
         return null;
-    }
-
-    public void TakeSegments(int firstSegment, int segmentCount)
-    {
-        for (int index = firstSegment; index < firstSegment + segmentCount; index++)
-        {
-            Segments[index].TakeWhole();
-        }
-    }
-
-    public void ReleaseSegments(int firstSegment, int segmentCount)
-    {
-        for (int index = firstSegment; index < firstSegment + segmentCount; index++)
-        {
-            Segments[index].ReleaseWhole();
-        }
     }
 }

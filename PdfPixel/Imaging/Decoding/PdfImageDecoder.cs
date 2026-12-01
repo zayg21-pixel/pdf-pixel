@@ -17,11 +17,6 @@ namespace PdfPixel.Imaging.Decoding;
 /// </summary>
 internal abstract class PdfImageDecoder : IPdfImageDecoder
 {
-    /// <summary>
-    /// The key of samples decoded whole, at their stored size.
-    /// </summary>
-    protected static readonly PdfImageCacheKey WholeImageKey = new(plane: 0, descaleFactor: 1, tileSize: null, part: 0); // TODO: belongs to PdfImageCacheKey
-
     private PdfMemoryBlock? _decodedStream;
 
     /// <summary>
@@ -39,6 +34,11 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     /// Source PDF image to decode.
     /// </summary>
     protected PdfImage Image { get; }
+
+    /// <summary>
+    /// The cache of the document the decoded data of the image is kept in.
+    /// </summary>
+    protected abstract PdfDecodedImageCache DecodedCache { get; }
 
     /// <inheritdoc />
     public PdfImageMaskKind MaskKind => Image.MaskKind;
@@ -113,16 +113,16 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     public virtual PdfImageTile? GetAlphaTile(int tileIndex, IPdfExecutionObserver? observer) => null;
 
     /// <inheritdoc />
-    public void ReleaseTiles(PdfImageCacheMode cacheMode, long cacheCapacity)
+    public void ReleaseTiles(PdfImageCacheParameters cacheParameters)
     {
         DropTiles();
         _decodedStream?.Dispose();
         _decodedStream = null;
-        Image.Document.ObjectCache.Images.ReleaseDecoded(Image);
+        DecodedCache.ReleaseDecoded(Image);
 
-        if (cacheMode == PdfImageCacheMode.Automatic)
+        if (cacheParameters.Mode == PdfImageCacheMode.Automatic)
         {
-            Image.Document.ObjectCache.Images.Trim(cacheCapacity);
+            DecodedCache.Trim(GetCacheCapacity(cacheParameters));
         }
     }
 
@@ -132,6 +132,13 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     protected virtual void DropTiles()
     {
     }
+
+    /// <summary>
+    /// Returns the bytes of decoded data <see cref="DecodedCache"/> keeps in <see cref="PdfImageCacheMode.Automatic"/>
+    /// mode.
+    /// </summary>
+    /// <param name="cacheParameters">When the decoded data of the image is dropped.</param>
+    protected abstract long GetCacheCapacity(PdfImageCacheParameters cacheParameters);
 
     /// <summary>
     /// Returns the image's decoded stream, rented from the memory pool until <see cref="ReleaseTiles"/>.

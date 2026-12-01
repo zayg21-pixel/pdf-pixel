@@ -13,13 +13,17 @@ namespace PdfPixel.Snap.Shading;
 internal readonly struct SnapFunctionShadingPainter : ISnapRowPainter
 {
     private readonly PdfSnapSurface _surface;
-    private readonly float[] _gridColors;
+    private readonly Memory<byte> _gridColors;
     private readonly int _width;
     private readonly int _height;
     private readonly PdfMatrix _deviceToGrid;
     private readonly PdfPaint _paint;
 
-    public SnapFunctionShadingPainter(PdfSnapSurface surface, float[] gridColors, int width, int height, in PdfMatrix deviceToGrid, PdfPaint paint)
+    /// <summary>
+    /// Initializes a painter of the grid of <paramref name="width"/> by <paramref name="height"/> colors held as floats
+    /// in <paramref name="gridColors"/>.
+    /// </summary>
+    public SnapFunctionShadingPainter(PdfSnapSurface surface, in Memory<byte> gridColors, int width, int height, in PdfMatrix deviceToGrid, PdfPaint paint)
     {
         _surface = surface;
         _gridColors = gridColors;
@@ -41,13 +45,14 @@ internal readonly struct SnapFunctionShadingPainter : ISnapRowPainter
         PdfPoint rowStart = _deviceToGrid.MapPoint(new PdfPoint(left + 0.5f, y + 0.5f));
         ref float shape = ref MemoryMarshal.GetReference(shapes);
         ref float color = ref MemoryMarshal.GetReference(colors);
+        ref float gridColors = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(_gridColors.Span));
 
         for (int index = 0; index < count; index++)
         {
             if (shape > 0)
             {
                 PdfPoint gridPoint = new(rowStart.X + (index * _deviceToGrid.ScaleX), rowStart.Y + (index * _deviceToGrid.SkewY));
-                SampleBilinear(gridPoint, componentCount, ref color);
+                SampleBilinear(ref gridColors, gridPoint, componentCount, ref color);
             }
 
             shape = ref Unsafe.Add(ref shape, 1);
@@ -62,7 +67,7 @@ internal readonly struct SnapFunctionShadingPainter : ISnapRowPainter
 #else
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void SampleBilinear(in PdfPoint point, int componentCount, ref float color)
+    private void SampleBilinear(ref float gridColors, in PdfPoint point, int componentCount, ref float color)
     {
         float gridX = point.X - 0.5f;
         float gridY = point.Y - 0.5f;
@@ -70,7 +75,6 @@ internal readonly struct SnapFunctionShadingPainter : ISnapRowPainter
         var top = (int)Math.Floor(gridY);
         float horizontalWeight = gridX - left;
         float verticalWeight = gridY - top;
-        ref float gridColors = ref MemoryMarshal.GetReference(_gridColors.AsSpan());
         ref float topLeft = ref Unsafe.Add(ref gridColors, GetCell(left, top) * componentCount);
         ref float topRight = ref Unsafe.Add(ref gridColors, GetCell(left + 1, top) * componentCount);
         ref float bottomLeft = ref Unsafe.Add(ref gridColors, GetCell(left, top + 1) * componentCount);

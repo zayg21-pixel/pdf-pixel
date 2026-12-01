@@ -28,14 +28,9 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
     public PdfDeviceProfiles DeviceProfiles { get; set; } = PdfDeviceProfiles.Default;
 
     /// <summary>
-    /// When the decoded data of the images drawn is dropped. Defaults to <see cref="PdfImageCacheMode.Automatic"/>.
+    /// When the decoded data of the images drawn is dropped from the document's image cache.
     /// </summary>
-    public PdfImageCacheMode ImageCacheMode { get; set; } = PdfImageCacheMode.Automatic;
-
-    /// <summary>
-    /// The bytes of decoded image data kept after a draw in <see cref="PdfImageCacheMode.Automatic"/> mode.
-    /// </summary>
-    public long ImageCacheCapacity { get; set; } = 32 * 1024 * 1024;
+    public PdfImageCacheParameters ImageCacheParameters { get; set; } = new();
 
     /// <inheritdoc />
     public bool Equals(PdfCommandExecutionParameters? other)
@@ -53,8 +48,7 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
         return Antialias == other.Antialias
             && ImageTileSize == other.ImageTileSize
             && ReferenceEquals(DeviceProfiles, other.DeviceProfiles)
-            && ImageCacheMode == other.ImageCacheMode
-            && ImageCacheCapacity == other.ImageCacheCapacity;
+            && ImageCacheParameters.Equals(other.ImageCacheParameters);
     }
 
     /// <inheritdoc />
@@ -67,8 +61,7 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
             Antialias,
             ImageTileSize,
             RuntimeHelpers.GetHashCode(DeviceProfiles),
-            ImageCacheMode,
-            ImageCacheCapacity);
+            ImageCacheParameters);
     }
 
     /// <summary>
@@ -97,8 +90,7 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
             Antialias = Antialias,
             ImageTileSize = ImageTileSize,
             DeviceProfiles = DeviceProfiles,
-            ImageCacheMode = ImageCacheMode,
-            ImageCacheCapacity = ImageCacheCapacity
+            ImageCacheParameters = ImageCacheParameters.Clone()
         };
     }
 

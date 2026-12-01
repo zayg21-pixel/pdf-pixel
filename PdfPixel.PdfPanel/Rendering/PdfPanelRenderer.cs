@@ -15,6 +15,8 @@ public sealed class PdfPanelRenderer
     internal const int DefaultTileSize = 512;
     internal const int DefaultLookAheadPageCount = 1;
     internal const PdfPanelTileChannelOrder DefaultTileChannelOrder = PdfPanelTileChannelOrder.Rgba;
+    internal const long DefaultImageTileCacheCapacity = 32 * 1024 * 1024;
+    internal const long DefaultWholeImageCacheCapacity = 32 * 1024 * 1024;
 
     internal static readonly PdfRgbaColor DefaultBackgroundColor = new(211f / 255f, 211f / 255f, 211f / 255f);
     internal static readonly TimeSpan DefaultScrollContentUpdateDelay = TimeSpan.Zero;
@@ -62,6 +64,17 @@ public sealed class PdfPanelRenderer
     /// Number of pages ahead of the visible pages in the scroll direction whose content is decoded after them.
     /// </summary>
     public int LookAheadPageCount { get; set; } = DefaultLookAheadPageCount;
+
+    /// <summary>
+    /// Bytes of decoded image tiles the document keeps after a page's tiles or a thumbnail are rasterized.
+    /// </summary>
+    public long ImageTileCacheCapacity { get; set; } = DefaultImageTileCacheCapacity;
+
+    /// <summary>
+    /// Bytes of images decoded whole the document keeps after pages leave the panel's pages or a thumbnail is
+    /// rasterized.
+    /// </summary>
+    public long WholeImageCacheCapacity { get; set; } = DefaultWholeImageCacheCapacity;
 
     // TODO: no frame surface is drawn anymore; OnPanelPageRendered and OnPanelRendered are not called until the host
     // draws overlays natively.

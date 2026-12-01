@@ -19,7 +19,12 @@ internal enum CachedContentType
     Words = 1 << 1,
 
     /// <summary>
+    /// Images decoded whole the document keeps for its pages, trimmed to a capacity.
+    /// </summary>
+    WholeImages = 1 << 2,
+
+    /// <summary>
     /// Every kind of cached content.
     /// </summary>
-    All = Content | Words
+    All = Content | Words | WholeImages
 }

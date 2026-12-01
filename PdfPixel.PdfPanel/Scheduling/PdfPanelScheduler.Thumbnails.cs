@@ -90,6 +90,7 @@ internal sealed partial class PdfPanelScheduler
             _panelDocument.Pages[request.PageNumber - 1],
             GetPageThumbnail(request.PageNumber),
             GetThumbnailRasterizer(),
+            _thumbnailSettings.ImageCacheParameters,
             _panelDocument.OptionalContentStates,
             observer,
             _panelDocument.NotifyThumbnailRendered));

@@ -15,7 +15,7 @@ internal sealed class Program
 
         Argument<FileInfo> scriptArgument = new("script")
         {
-            Description = "Path to the script to replay, one command per line: size <w> <h>, zoom <scale>, scroll <x> <y>, scroll_relative <dx> <dy>, page <n>, sleep <seconds>."
+            Description = "Path to the script to replay, one command per line: size <w> <h>, zoom <scale>, scroll <x> <y>, scroll_relative <dx> <dy>, page <n>, sleep <seconds>, close (closes the document and reports what its memory pool still holds), open <pdf path, relative to the script>."
         };
 
         Option<ProfileMode> profileOption = new("--profile")

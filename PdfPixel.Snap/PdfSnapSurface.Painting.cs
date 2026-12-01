@@ -1,6 +1,7 @@
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
+using PdfPixel.Memory;
 using PdfPixel.Snap.Clipping;
 using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Painting;
@@ -116,20 +117,22 @@ public sealed partial class PdfSnapSurface
             pixels = PdfSnapGrid.GetShapePixels(outline, deviceMatrix);
         }
 
-        if (pixels == null)
+        if (pixels != null)
         {
-            Scratch.Edges.Clear();
-            Scratch.Edges.AddPath(outline, deviceMatrix);
+            Draw(pixels.Value, painter);
         }
-
-        Draw(pixels, outline.FillType, _executionContext.Parameters.Antialias, painter);
+        else
+        {
+            using SnapEdgeList edges = new(Scratch.MemoryPool);
+            edges.AddPath(outline, deviceMatrix);
+            Draw(edges, outline.FillType, _executionContext.Parameters.Antialias, painter);
+        }
     }
 
     /// <summary>
-    /// Draws the whole <paramref name="pixels"/>, or the edge list when <see langword="null"/>, within the draw limits
-    /// and the clip.
+    /// Draws the whole <paramref name="pixels"/> within the draw limits and the clip.
     /// </summary>
-    private void Draw<TPainter>(PdfIntegerRectangle? pixels, PdfPathFillType fillType, bool areaCoverage, TPainter painter)
+    private void Draw<TPainter>(in PdfIntegerRectangle pixels, TPainter painter)
         where TPainter : ISnapRowPainter
     {
         SnapShapeRowSink<TPainter> rowSink = new(painter, Scratch);
@@ -137,25 +140,34 @@ public sealed partial class PdfSnapSurface
 
         if (_state.Clip == null || _state.Clip.IsRectangle)
         {
-            Rasterize(pixels, fillType, areaCoverage, limits, ref rowSink);
+            Rasterizer.FillRectangle(pixels, limits, ref rowSink);
         }
         else
         {
-            SnapClippedCoverageSink<SnapShapeRowSink<TPainter>> clippedSink = new(_state.Clip, Scratch.ClipBuffer, rowSink);
-            Rasterize(pixels, fillType, areaCoverage, limits, ref clippedSink);
+            using PdfMemoryBlock clipRow = Scratch.MemoryPool.Rent(SnapClipRuns.GetRowLength(_state.Clip.Bounds.Width), (int)PdfSnapMemoryCategory.Rasterization);
+            SnapClippedCoverageSink<SnapShapeRowSink<TPainter>> clippedSink = new(_state.Clip, clipRow.Memory, rowSink);
+            Rasterizer.FillRectangle(pixels, limits, ref clippedSink);
         }
     }
 
-    private void Rasterize<TSink>(PdfIntegerRectangle? pixels, PdfPathFillType fillType, bool areaCoverage, in PdfIntegerRectangle limits, ref TSink sink)
-        where TSink : ISnapCoverageSink
+    /// <summary>
+    /// Draws the outline of <paramref name="edges"/> within the draw limits and the clip.
+    /// </summary>
+    private void Draw<TPainter>(SnapEdgeList edges, PdfPathFillType fillType, bool areaCoverage, TPainter painter)
+        where TPainter : ISnapRowPainter
     {
-        if (pixels != null)
+        SnapShapeRowSink<TPainter> rowSink = new(painter, Scratch);
+        PdfIntegerRectangle limits = GetDrawLimits();
+
+        if (_state.Clip == null || _state.Clip.IsRectangle)
         {
-            Scratch.Rasterizer.FillRectangle(pixels.Value, limits, ref sink);
+            Rasterizer.Rasterize(edges, fillType, areaCoverage, limits, ref rowSink);
         }
         else
         {
-            Scratch.Rasterizer.Rasterize(Scratch.Edges, fillType, areaCoverage, limits, ref sink);
+            using PdfMemoryBlock clipRow = Scratch.MemoryPool.Rent(SnapClipRuns.GetRowLength(_state.Clip.Bounds.Width), (int)PdfSnapMemoryCategory.Rasterization);
+            SnapClippedCoverageSink<SnapShapeRowSink<TPainter>> clippedSink = new(_state.Clip, clipRow.Memory, rowSink);
+            Rasterizer.Rasterize(edges, fillType, areaCoverage, limits, ref clippedSink);
         }
     }
 

@@ -48,9 +48,6 @@ internal sealed class PdfPageContentTiler : IDisposable
         TileSize = tileSize;
         ChannelOrder = channelOrder;
 
-        // TODO: [HIGH] Create a cache abstraction that reuses the large caches across documents (the scheduler's
-        // PdfMemoryPool, which the tiler's and the thumbnail rasterizer's rasters are rented from); today every document
-        // creates its own, so switching documents allocates them again while the old ones wait for garbage collection.
         _memoryPool = panelDocument.Document.MemoryPool;
 
         PdfCommandExecutionContext initialContext = new(
@@ -158,7 +155,7 @@ internal sealed class PdfPageContentTiler : IDisposable
         {
             lock (page.Page.PanelDocument.DocumentLocker)
             {
-                page.Page.PanelDocument.Document.TrimImageCache(PdfPanelDocument.ImageCacheCapacity);
+                page.Page.PanelDocument.Document.ImageCache.Tiles.Trim(request.ImageTileCacheCapacity);
             }
 
             if (rasterizedTiles.Count > 0)
@@ -332,11 +329,12 @@ internal sealed class PdfPageContentTiler : IDisposable
         in PdfRectangle visibleRegion,
         IPdfCancellableExecutionObserver observer)
     {
+        PdfImageCacheParameters imageCacheParameters = new() { Mode = PdfImageCacheMode.Manual };
         PdfCommandExecutionParameters executionParameters = new()
         {
             Antialias = request.Antialias,
             DeviceProfiles = page.DeviceProfiles,
-            ImageCacheMode = PdfImageCacheMode.Manual
+            ImageCacheParameters = imageCacheParameters
         };
 
         return new PdfCommandExecutionContext(

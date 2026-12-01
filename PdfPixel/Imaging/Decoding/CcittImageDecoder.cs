@@ -23,11 +23,13 @@ internal sealed class CcittImageDecoder : PdfImageDecoder
             ?? PdfColorSpaceResolver.ResolveDeviceConverter(PdfColorSpaceType.DeviceGray);
     }
 
+    protected override PdfDecodedImageCache DecodedCache => Image.Document.ImageCache.WholeImages;
+
     public override PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, int tileSize, IPdfExecutionObserver? observer)
     {
         PdfImageSampleInfo sampleInfo = EnsureSampleInfo(tileSize);
 
-        _data = Image.Document.ObjectCache.Images.FindDecoded(Image, WholeImageKey);
+        _data = DecodedCache.FindDecoded(Image, PdfImageCacheKey.WholeImage);
 
         if (_data == null)
         {
@@ -35,7 +37,7 @@ internal sealed class CcittImageDecoder : PdfImageDecoder
             PdfMemoryBlock data = DecodeBitmap(sampleInfo.Grid.ImageSize, rowStride, observer);
 
             _data = data.Memory;
-            Image.Document.ObjectCache.Images.PutDecoded(Image, WholeImageKey, data);
+            DecodedCache.PutDecoded(Image, PdfImageCacheKey.WholeImage, data);
         }
 
         return new PdfImageDecodeInfo(sampleInfo, null);
@@ -54,6 +56,8 @@ internal sealed class CcittImageDecoder : PdfImageDecoder
     }
 
     protected override void DropTiles() => _data = null;
+
+    protected override long GetCacheCapacity(PdfImageCacheParameters cacheParameters) => cacheParameters.WholeImageCacheCapacity;
 
     private PdfImageSampleInfo EnsureSampleInfo(int tileSize)
     {
@@ -88,7 +92,7 @@ internal sealed class CcittImageDecoder : PdfImageDecoder
         int rows = size.Height;
 
         CcittRowDecoder rowDecoder = new(encodedData, size.Width, rows, blackIs1, k, endOfLine, byteAlign, endOfBlock);
-        PdfMemoryBlock data = Image.Document.MemoryPool.Rent(rowStride * rows, (int)PdfMemoryCategory.ImageData);
+        PdfMemoryBlock data = Image.Document.MemoryPool.Rent(rowStride * rows, (int)PdfMemoryCategory.WholeImages);
         Span<byte> samples = data.Memory.Span;
         int decodedRowCount = 0;
 

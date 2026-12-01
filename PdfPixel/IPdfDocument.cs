@@ -5,6 +5,7 @@ using PdfPixel.Encryption;
 using PdfPixel.Files;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Forms;
+using PdfPixel.Imaging;
 using PdfPixel.Memory;
 using PdfPixel.Navigation;
 using PdfPixel.Objects;
@@ -155,9 +156,7 @@ public interface IPdfDocument : IPdfAssociatedFilesHost, IDisposable
     PdfMemoryPool MemoryPool { get; }
 
     /// <summary>
-    /// Drops the decoded data of the images released longest ago until the decoded image data fits
-    /// <paramref name="capacity"/> bytes; the data of an image being drawn is kept.
+    /// Gets the images the document keeps for reuse.
     /// </summary>
-    /// <param name="capacity">The bytes of decoded image data to keep at most.</param>
-    void TrimImageCache(long capacity);
+    PdfImageCache ImageCache { get; }
 }

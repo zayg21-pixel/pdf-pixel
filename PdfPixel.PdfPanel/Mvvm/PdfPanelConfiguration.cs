@@ -46,6 +46,8 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
     private TimeSpan _scrollContentUpdateDelay = PdfPanelRenderer.DefaultScrollContentUpdateDelay;
     private TimeSpan _zoomContentUpdateDelay = PdfPanelRenderer.DefaultZoomContentUpdateDelay;
     private int _lookAheadPageCount = PdfPanelRenderer.DefaultLookAheadPageCount;
+    private long _imageTileCacheCapacity = PdfPanelRenderer.DefaultImageTileCacheCapacity;
+    private long _wholeImageCacheCapacity = PdfPanelRenderer.DefaultWholeImageCacheCapacity;
     private float _textCharacterHitRadius = PdfPanelText.DefaultCharacterHitRadius;
     private float _textLineMergeThreshold = PdfPanelText.DefaultLineMergeThreshold;
 
@@ -313,6 +315,25 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// Bytes of decoded image tiles the document keeps after a page's tiles or a thumbnail are rasterized.
+    /// </summary>
+    public long ImageTileCacheCapacity
+    {
+        get => _imageTileCacheCapacity;
+        set => SetProperty(ref _imageTileCacheCapacity, value, nameof(ImageTileCacheCapacity));
+    }
+
+    /// <summary>
+    /// Bytes of images decoded whole the document keeps after pages leave the panel's pages or a thumbnail is
+    /// rasterized.
+    /// </summary>
+    public long WholeImageCacheCapacity
+    {
+        get => _wholeImageCacheCapacity;
+        set => SetProperty(ref _wholeImageCacheCapacity, value, nameof(WholeImageCacheCapacity));
+    }
+
+    /// <summary>
     /// Distance from a character within which the pointer counts as being over it, in unscaled panel space.
     /// </summary>
     public float TextCharacterHitRadius
@@ -367,6 +388,8 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
         context.Renderer.ScrollContentUpdateDelay = ScrollContentUpdateDelay;
         context.Renderer.ZoomContentUpdateDelay = ZoomContentUpdateDelay;
         context.Renderer.LookAheadPageCount = LookAheadPageCount;
+        context.Renderer.ImageTileCacheCapacity = ImageTileCacheCapacity;
+        context.Renderer.WholeImageCacheCapacity = WholeImageCacheCapacity;
         context.Text.CharacterHitRadius = TextCharacterHitRadius;
         context.Text.LineMergeThreshold = TextLineMergeThreshold;
     }

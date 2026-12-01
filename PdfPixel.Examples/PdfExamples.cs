@@ -69,7 +69,7 @@ internal static class PdfExamples
         PdfFontSubstitutor fontSubstitutor = PdfFontSubstitutorFactory.Create(loggerFactory);
 
         // ...and a memory pool, which the documents it reads rent their working memory from.
-        PdfMemoryPool memoryPool = new();
+        using PdfMemoryPool memoryPool = new();
         PdfDocumentReader reader = new(loggerFactory, fontSubstitutor, memoryPool);
 
         // The reader parses lazily from the stream it is handed, so give it the whole file in memory.

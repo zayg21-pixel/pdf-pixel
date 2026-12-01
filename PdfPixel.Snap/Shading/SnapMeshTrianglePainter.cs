@@ -22,15 +22,17 @@ internal readonly struct SnapMeshTrianglePainter : ISnapRowPainter
     private readonly PdfColor _color1;
     private readonly PdfColor _color2;
     private readonly float _inverseArea;
-    private readonly float[] _components;
+    private readonly Memory<byte> _components;
     private readonly PdfIntegerRectangle _meshBounds;
     private readonly int _componentCount;
-    private readonly float[] _colors;
-    private readonly bool[] _hasColor;
+    private readonly Memory<byte> _colors;
+    private readonly Memory<byte> _hasColor;
 
     /// <summary>
     /// Initializes a painter for a triangle in pixel coordinates whose doubled signed area is
-    /// <paramref name="doubleArea"/>.
+    /// <paramref name="doubleArea"/>, gathering into the floats of <paramref name="colors"/> and the booleans of
+    /// <paramref name="hasColor"/>, one per pixel of <paramref name="meshBounds"/>, with the floats of
+    /// <paramref name="components"/> as its working color.
     /// </summary>
     public SnapMeshTrianglePainter(
         SnapColorConverter converter,
@@ -41,11 +43,11 @@ internal readonly struct SnapMeshTrianglePainter : ISnapRowPainter
         in PdfColor color1,
         in PdfColor color2,
         float doubleArea,
-        float[] components,
+        in Memory<byte> components,
         in PdfIntegerRectangle meshBounds,
         int componentCount,
-        float[] colors,
-        bool[] hasColor)
+        in Memory<byte> colors,
+        in Memory<byte> hasColor)
     {
         _converter = converter;
         _point0 = point0;
@@ -71,13 +73,14 @@ internal readonly struct SnapMeshTrianglePainter : ISnapRowPainter
         ref float color0 = ref MemoryMarshal.GetReference(_color0.Components.Span);
         ref float color1 = ref MemoryMarshal.GetReference(_color1.Components.Span);
         ref float color2 = ref MemoryMarshal.GetReference(_color2.Components.Span);
-        ref float components = ref MemoryMarshal.GetReference(_components.AsSpan());
-        int componentCount = _components.Length;
+        Span<float> componentValues = MemoryMarshal.Cast<byte, float>(_components.Span);
+        ref float components = ref MemoryMarshal.GetReference(componentValues);
+        int componentCount = componentValues.Length;
         float centerY = y + 0.5f;
         int rowStart = ((y - _meshBounds.Top) * _meshBounds.Width) + (left - _meshBounds.Left);
         ref float shape = ref MemoryMarshal.GetReference(shapes);
-        ref bool hasColor = ref Unsafe.Add(ref MemoryMarshal.GetReference(_hasColor.AsSpan()), rowStart);
-        ref float color = ref Unsafe.Add(ref MemoryMarshal.GetReference(_colors.AsSpan()), rowStart * _componentCount);
+        ref bool hasColor = ref Unsafe.Add(ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, bool>(_hasColor.Span)), rowStart);
+        ref float color = ref Unsafe.Add(ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(_colors.Span)), rowStart * _componentCount);
 
         for (int index = 0; index < shapes.Length; index++)
         {

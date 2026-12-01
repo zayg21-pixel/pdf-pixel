@@ -1,4 +1,5 @@
 using PdfPixel.Snap.Rasterization;
+using System;
 
 namespace PdfPixel.Snap.Clipping;
 
@@ -9,15 +10,19 @@ internal struct SnapClippedCoverageSink<TSink> : ISnapCoverageSink
     where TSink : ISnapCoverageSink
 {
     private readonly SnapClip _clip;
-    private readonly SnapClipBuffer _buffer;
+    private readonly Memory<byte> _row;
     private TSink _sink;
 
-    public SnapClippedCoverageSink(SnapClip clip, SnapClipBuffer buffer, TSink sink)
+    /// <summary>
+    /// Initializes a sink passing rows on to <paramref name="sink"/> intersected with <paramref name="clip"/>, merging
+    /// each in <paramref name="row"/>, of <see cref="SnapClipRuns.GetRowLength"/> bytes for the width of
+    /// <paramref name="clip"/>.
+    /// </summary>
+    public SnapClippedCoverageSink(SnapClip clip, in Memory<byte> row, TSink sink)
     {
         _clip = clip;
-        _buffer = buffer;
+        _row = row;
         _sink = sink;
-        buffer.Prepare(clip.Bounds.Width);
     }
 
     /// <summary>
@@ -28,7 +33,7 @@ internal struct SnapClippedCoverageSink<TSink> : ISnapCoverageSink
     /// <inheritdoc />
     public void AddRow(in SnapCoverageRow row)
     {
-        SnapCoverageRow clippedRow = SnapClipRuns.Intersect(row, _clip.GetRow(row.Y), _buffer);
+        SnapCoverageRow clippedRow = SnapClipRuns.Intersect(row, _clip.GetRow(row.Y), _row, _clip.Bounds.Width);
 
         if (clippedRow.Runs.Length > 0)
         {

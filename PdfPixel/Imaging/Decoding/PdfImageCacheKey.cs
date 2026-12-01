@@ -10,6 +10,11 @@ namespace PdfPixel.Imaging.Decoding;
 internal readonly struct PdfImageCacheKey : IEquatable<PdfImageCacheKey>
 {
     /// <summary>
+    /// The key of samples decoded whole, at their stored size.
+    /// </summary>
+    public static readonly PdfImageCacheKey WholeImage = new(plane: 0, descaleFactor: 1, tileSize: null, part: 0);
+
+    /// <summary>
     /// Initializes a key of <paramref name="part"/> of <paramref name="plane"/> decoded at
     /// <paramref name="descaleFactor"/> into tiles of <paramref name="tileSize"/>.
     /// </summary>

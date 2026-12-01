@@ -37,6 +37,7 @@ internal readonly struct SnapParametricShadingPainter : ISnapRowPainter
         int componentCount = _surface.ComponentCount;
         Span<float> colors = _surface.GetRowColors(count);
         PdfPoint rowStart = _deviceToShading.MapPoint(new PdfPoint(left + 0.5f, y + 0.5f));
+        ReadOnlySpan<float> rampColors = _ramp.Colors;
         ref float shape = ref MemoryMarshal.GetReference(shapes);
         int colorOffset = 0;
 
@@ -52,7 +53,7 @@ internal readonly struct SnapParametricShadingPainter : ISnapRowPainter
                 }
                 else
                 {
-                    _ramp.GetColor(parameter.Value).CopyTo(colors.Slice(colorOffset, componentCount));
+                    rampColors.Slice(_ramp.GetColorOffset(parameter.Value), componentCount).CopyTo(colors.Slice(colorOffset, componentCount));
                 }
             }
 

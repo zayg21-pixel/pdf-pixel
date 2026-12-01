@@ -1,4 +1,5 @@
 using PdfPixel.Geometry;
+using PdfPixel.Memory;
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -8,7 +9,8 @@ namespace PdfPixel.Snap.Rasterization;
 /// <summary>
 /// Scan converts outlines into coverage rows, top to bottom, holding only the current row. Area coverage accumulates
 /// the signed area each edge sweeps across the row (as FreeType's smooth rasterizer); point sampling covers the pixels
-/// whose centers are inside, so abutting shapes share an edge with neither gap nor overlap.
+/// whose centers are inside, so abutting shapes share an edge with neither gap nor overlap. Its working memory is rented
+/// from a memory pool for each outline and returned when the outline is done.
 /// </summary>
 internal sealed class SnapRasterizer
 {
@@ -17,30 +19,89 @@ internal sealed class SnapRasterizer
     private const float EmptyCoverage = 0.5f / 255;
     private const float FullCoverage = 1 - (0.5f / 255);
 
-    private const int MinimumCapacity = 16;
-
-    private PreparedEdge[] _edges = [];
-    private float[] _edgeTops = [];
-    private int[] _activeEdges = [];
-    private float[] _accumulation = [];
-    private float[] _coverage = [];
-    private SnapCoverageRun[] _runs = [];
-    private float[] _crossingPositions = [];
-    private int[] _crossingWindings = [];
+    private readonly PdfMemoryPool _memoryPool;
+    private Memory<byte> _edges;
+    private Memory<byte> _rowEnds;
+    private Memory<byte> _activeEdges;
+    private Memory<byte> _accumulation;
+    private Memory<byte> _coverage;
+    private Memory<byte> _runs;
+    private Memory<byte> _crossingPositions;
     private int _touchedLeft;
     private int _touchedRight;
 
     /// <summary>
-    /// Writes the coverage of <paramref name="edges"/> within <paramref name="limits"/> to <paramref name="sink"/>.
+    /// Initializes a rasterizer renting its working memory from <paramref name="memoryPool"/>.
+    /// </summary>
+    public SnapRasterizer(PdfMemoryPool memoryPool) => _memoryPool = memoryPool;
+
+    /// <summary>
+    /// Returns the bytes of working memory rasterizing up to <paramref name="edgeCount"/> edges within
+    /// <paramref name="bounds"/> takes.
+    /// </summary>
+    public static int GetWorkingLength(int edgeCount, in PdfIntegerRectangle bounds, bool areaCoverage)
+    {
+        int width = bounds.Width;
+        int rowLength;
+
+        if (areaCoverage)
+        {
+            rowLength = ((width + 2) + width) * sizeof(float);
+        }
+        else
+        {
+            rowLength = edgeCount * sizeof(float);
+        }
+
+        return (edgeCount * (Unsafe.SizeOf<PreparedEdge>() + sizeof(int)))
+            + ((bounds.Height + 1) * sizeof(int))
+            + (width * Unsafe.SizeOf<SnapCoverageRun>())
+            + rowLength;
+    }
+
+    /// <summary>
+    /// Writes the coverage of <paramref name="edges"/> within <paramref name="limits"/> to <paramref name="sink"/>, in
+    /// working memory rented for it.
     /// </summary>
     public void Rasterize<TSink>(SnapEdgeList edges, PdfPathFillType fillType, bool areaCoverage, in PdfIntegerRectangle limits, ref TSink sink)
         where TSink : ISnapCoverageSink
     {
-        ReadOnlySpan<SnapEdge> edgeSpan = edges.Edges;
+        PdfIntegerRectangle? bounds = GetBounds(edges, limits);
 
-        if (edgeSpan.Length == 0)
+        if (bounds == null)
         {
             return;
+        }
+
+        using PdfMemoryBlock block = _memoryPool.Rent(GetWorkingLength(edges.Edges.Length, bounds.Value, areaCoverage), (int)PdfSnapMemoryCategory.Rasterization);
+        RasterizeWithin(edges.Edges, fillType, areaCoverage, bounds.Value, block.Memory, ref sink);
+    }
+
+    /// <summary>
+    /// Writes the coverage of <paramref name="edges"/> within <paramref name="limits"/> to <paramref name="sink"/>, in
+    /// <paramref name="working"/>, at least <see cref="GetWorkingLength"/> bytes for the edges and the limits.
+    /// </summary>
+    public void Rasterize<TSink>(SnapEdgeList edges, PdfPathFillType fillType, bool areaCoverage, in PdfIntegerRectangle limits, in Memory<byte> working, ref TSink sink)
+        where TSink : ISnapCoverageSink
+    {
+        PdfIntegerRectangle? bounds = GetBounds(edges, limits);
+
+        if (bounds == null)
+        {
+            return;
+        }
+
+        RasterizeWithin(edges.Edges, fillType, areaCoverage, bounds.Value, working, ref sink);
+    }
+
+    /// <summary>
+    /// Returns the pixels of <paramref name="limits"/> the edges reach, or <see langword="null"/> when there are none.
+    /// </summary>
+    private static PdfIntegerRectangle? GetBounds(SnapEdgeList edges, in PdfIntegerRectangle limits)
+    {
+        if (edges.Edges.Length == 0)
+        {
+            return null;
         }
 
         PdfIntegerRectangle edgeBounds = PdfSnapGrid.RoundOut(new PdfRectangle(edges.MinX, edges.MinY, edges.MaxX, edges.MaxY));
@@ -48,19 +109,61 @@ internal sealed class SnapRasterizer
 
         if (bounds.Width <= 0 || bounds.Height <= 0)
         {
-            return;
+            return null;
         }
 
-        PrepareEdges(edgeSpan, bounds.Left);
-        PrepareRow(bounds.Width);
+        return bounds;
+    }
+
+    private void RasterizeWithin<TSink>(in ReadOnlySpan<SnapEdge> edgeSpan, PdfPathFillType fillType, bool areaCoverage, in PdfIntegerRectangle bounds, in Memory<byte> memory, ref TSink sink)
+        where TSink : ISnapCoverageSink
+    {
+        int edgeCount = edgeSpan.Length;
+        int width = bounds.Width;
+        int edgesLength = edgeCount * Unsafe.SizeOf<PreparedEdge>();
+        int activeEdgesLength = edgeCount * sizeof(int);
+        int rowEndsLength = (bounds.Height + 1) * sizeof(int);
+        int runsLength = width * Unsafe.SizeOf<SnapCoverageRun>();
+        int accumulationLength = 0;
+        int coverageLength = 0;
+        int crossingPositionsLength = 0;
 
         if (areaCoverage)
         {
-            RasterizeArea(edgeSpan.Length, fillType, bounds, ref sink);
+            accumulationLength = (width + 2) * sizeof(float);
+            coverageLength = width * sizeof(float);
         }
         else
         {
-            RasterizePoints(edgeSpan.Length, fillType, bounds, ref sink);
+            crossingPositionsLength = edgeCount * sizeof(float);
+        }
+
+        int offset = 0;
+
+        _edges = memory.Slice(offset, edgesLength);
+        offset += edgesLength;
+        _activeEdges = memory.Slice(offset, activeEdgesLength);
+        offset += activeEdgesLength;
+        _rowEnds = memory.Slice(offset, rowEndsLength);
+        offset += rowEndsLength;
+        _runs = memory.Slice(offset, runsLength);
+        offset += runsLength;
+        _accumulation = memory.Slice(offset, accumulationLength);
+        offset += accumulationLength;
+        _coverage = memory.Slice(offset, coverageLength);
+        offset += coverageLength;
+        _crossingPositions = memory.Slice(offset, crossingPositionsLength);
+
+        PrepareEdges(edgeSpan, bounds, areaCoverage);
+
+        if (areaCoverage)
+        {
+            _accumulation.Span.Clear();
+            RasterizeArea(fillType, bounds, ref sink);
+        }
+        else
+        {
+            RasterizePoints(fillType, bounds, ref sink);
         }
     }
 
@@ -80,22 +183,13 @@ internal sealed class SnapRasterizer
             return;
         }
 
-        EnsureCapacity(ref _runs, 1);
-        _runs[0] = new SnapCoverageRun(bounds.Left, bounds.Width, isFull: true);
-        ReadOnlySpan<SnapCoverageRun> runs = _runs.AsSpan(0, 1);
+        Span<SnapCoverageRun> runs = stackalloc SnapCoverageRun[1];
+        runs[0] = new SnapCoverageRun(bounds.Left, bounds.Width, isFull: true);
 
         for (int y = bounds.Top; y < bounds.Bottom; y++)
         {
             SnapCoverageRow row = new(y, bounds.Left, runs, ReadOnlySpan<float>.Empty);
             sink.AddRow(row);
-        }
-    }
-
-    private static void EnsureCapacity<T>(ref T[] array, int count)
-    {
-        if (array.Length < count)
-        {
-            array = new T[Math.Max(Math.Max(MinimumCapacity, count), array.Length * 2)];
         }
     }
 
@@ -124,54 +218,114 @@ internal sealed class SnapRasterizer
         }
     }
 
+    /// <summary>
+    /// Returns the first row of <paramref name="bounds"/> an edge whose top is <paramref name="top"/> takes part in, or
+    /// <see langword="null"/> when it takes part in none: with area coverage the row its top lies in, with point sampling
+    /// the row of the first pixel center at or below its top.
+    /// </summary>
+    private static int? GetFirstRow(float top, in PdfIntegerRectangle bounds, bool areaCoverage)
+    {
+        if (areaCoverage)
+        {
+            if (top >= bounds.Bottom)
+            {
+                return null;
+            }
+
+            return (top < bounds.Top) ? bounds.Top : (int)Math.Floor(top);
+        }
+        else
+        {
+            if (top > bounds.Bottom - 0.5f)
+            {
+                return null;
+            }
+
+            return (top - 0.5f <= bounds.Top) ? bounds.Top : (int)Math.Ceiling(top - 0.5f);
+        }
+    }
+
+    /// <summary>
+    /// Prepares the edges that take part in a row of <paramref name="bounds"/>, grouped by their first row:
+    /// <see cref="_rowEnds"/> holds, per row from the top of <paramref name="bounds"/>, where the group of that row ends.
+    /// </summary>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void PrepareEdges(in ReadOnlySpan<SnapEdge> edges, int left)
+    private void PrepareEdges(in ReadOnlySpan<SnapEdge> edges, in PdfIntegerRectangle bounds, bool areaCoverage)
     {
         int edgeCount = edges.Length;
+        int height = bounds.Height;
+        Span<int> rowEndValues = MemoryMarshal.Cast<byte, int>(_rowEnds.Span);
 
-        EnsureCapacity(ref _edges, edgeCount);
-        EnsureCapacity(ref _edgeTops, edgeCount);
-        EnsureCapacity(ref _activeEdges, edgeCount);
-        EnsureCapacity(ref _crossingPositions, edgeCount);
-        EnsureCapacity(ref _crossingWindings, edgeCount);
+        rowEndValues.Clear();
+
+        int top = bounds.Top;
+        int left = bounds.Left;
+        ref SnapEdge firstEdge = ref MemoryMarshal.GetReference(edges);
+        ref int rowEnds = ref MemoryMarshal.GetReference(rowEndValues);
+        ref PreparedEdge preparedEdges = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, PreparedEdge>(_edges.Span));
+        ref SnapEdge edge = ref firstEdge;
 
         for (int index = 0; index < edgeCount; index++)
         {
-            PreparedEdge prepared = new(edges[index], left);
-            _edges[index] = prepared;
-            _edgeTops[index] = prepared.Top;
+            int? firstRow = GetFirstRow(Math.Min(edge.StartY, edge.EndY), bounds, areaCoverage);
+
+            if (firstRow != null)
+            {
+                Unsafe.Add(ref rowEnds, firstRow.Value - top + 1)++;
+            }
+
+            edge = ref Unsafe.Add(ref edge, 1);
         }
 
-        Array.Sort(_edgeTops, _edges, 0, edgeCount);
-    }
+        ref int rowEnd = ref Unsafe.Add(ref rowEnds, 1);
 
-    private void PrepareRow(int width)
-    {
-        EnsureCapacity(ref _coverage, width);
-        EnsureCapacity(ref _accumulation, width + 2);
-        EnsureCapacity(ref _runs, width);
-        Array.Clear(_accumulation, 0, width + 2);
+        for (int row = 1; row <= height; row++)
+        {
+            rowEnd += Unsafe.Add(ref rowEnd, -1);
+            rowEnd = ref Unsafe.Add(ref rowEnd, 1);
+        }
+
+        edge = ref firstEdge;
+
+        for (int index = 0; index < edgeCount; index++)
+        {
+            int? firstRow = GetFirstRow(Math.Min(edge.StartY, edge.EndY), bounds, areaCoverage);
+
+            if (firstRow != null)
+            {
+                ref int position = ref Unsafe.Add(ref rowEnds, firstRow.Value - top);
+                Unsafe.Add(ref preparedEdges, position) = new PreparedEdge(edge, left);
+                position++;
+            }
+
+            edge = ref Unsafe.Add(ref edge, 1);
+        }
     }
 
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void RasterizeArea<TSink>(int edgeCount, PdfPathFillType fillType, in PdfIntegerRectangle bounds, ref TSink sink)
+    private void RasterizeArea<TSink>(PdfPathFillType fillType, in PdfIntegerRectangle bounds, ref TSink sink)
         where TSink : ISnapCoverageSink
     {
         int width = bounds.Width;
         int nextEdge = 0;
         int activeCount = 0;
+        ref int rowEnds = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(_rowEnds.Span));
+        ref int activeEdges = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(_activeEdges.Span));
+        ref PreparedEdge preparedEdges = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, PreparedEdge>(_edges.Span));
+        ref float accumulation = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(_accumulation.Span));
 
         for (int y = bounds.Top; y < bounds.Bottom; y++)
         {
             float rowBottom = y + 1;
+            int rowEnd = Unsafe.Add(ref rowEnds, y - bounds.Top);
 
-            while (nextEdge < edgeCount && _edgeTops[nextEdge] < rowBottom)
+            while (nextEdge < rowEnd)
             {
-                _activeEdges[activeCount] = nextEdge;
+                Unsafe.Add(ref activeEdges, activeCount) = nextEdge;
                 activeCount++;
                 nextEdge++;
             }
@@ -187,20 +341,20 @@ internal sealed class SnapRasterizer
 
             for (int activeIndex = 0; activeIndex < activeCount; activeIndex++)
             {
-                int edgeIndex = _activeEdges[activeIndex];
-                ref PreparedEdge edge = ref _edges[edgeIndex];
+                int edgeIndex = Unsafe.Add(ref activeEdges, activeIndex);
+                ref PreparedEdge edge = ref Unsafe.Add(ref preparedEdges, edgeIndex);
 
                 if (edge.Bottom <= y)
                 {
                     continue;
                 }
 
-                _activeEdges[keptCount] = edgeIndex;
+                Unsafe.Add(ref activeEdges, keptCount) = edgeIndex;
                 keptCount++;
 
                 float top = Math.Max(edge.Top, y);
                 float bottom = Math.Min(edge.Bottom, rowBottom);
-                AccumulateClippedPiece(edge.GetX(top), edge.GetX(bottom), (bottom - top) * edge.Direction, width);
+                AccumulateClippedPiece(ref accumulation, edge.GetX(top), edge.GetX(bottom), (bottom - top) * edge.Direction, width);
             }
 
             activeCount = keptCount;
@@ -221,11 +375,11 @@ internal sealed class SnapRasterizer
 #else
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void AccumulateClippedPiece(float startX, float endX, float signedHeight, int width)
+    private void AccumulateClippedPiece(ref float accumulation, float startX, float endX, float signedHeight, int width)
     {
         if (startX >= 0 && startX <= width && endX >= 0 && endX <= width)
         {
-            AccumulatePiece(startX, endX, signedHeight);
+            AccumulatePiece(ref accumulation, startX, endX, signedHeight);
             return;
         }
 
@@ -257,7 +411,7 @@ internal sealed class SnapRasterizer
             float pieceStartX = Math.Max(0, Math.Min(width, startX + (deltaX * pieceStart)));
             float pieceEndX = Math.Max(0, Math.Min(width, startX + (deltaX * pieceEnd)));
 
-            AccumulatePiece(pieceStartX, pieceEndX, signedHeight * (pieceEnd - pieceStart));
+            AccumulatePiece(ref accumulation, pieceStartX, pieceEndX, signedHeight * (pieceEnd - pieceStart));
         }
     }
 
@@ -270,7 +424,7 @@ internal sealed class SnapRasterizer
 #else
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void AccumulatePiece(float startX, float endX, float signedHeight)
+    private void AccumulatePiece(ref float accumulation, float startX, float endX, float signedHeight)
     {
         float left = Math.Min(startX, endX);
         float right = Math.Max(startX, endX);
@@ -278,7 +432,7 @@ internal sealed class SnapRasterizer
         var leftColumn = (int)leftFloor;
         var rightCeiling = (float)Math.Ceiling(right);
         var rightColumn = (int)rightCeiling;
-        ref float leftCell = ref Unsafe.Add(ref MemoryMarshal.GetReference(_accumulation.AsSpan()), leftColumn);
+        ref float leftCell = ref Unsafe.Add(ref accumulation, leftColumn);
 
         _touchedLeft = Math.Min(_touchedLeft, leftColumn);
 
@@ -336,6 +490,9 @@ internal sealed class SnapRasterizer
     private void EmitAreaRow<TSink>(int y, int left, int width, PdfPathFillType fillType, ref TSink sink)
         where TSink : ISnapCoverageSink
     {
+        Span<float> accumulationValues = MemoryMarshal.Cast<byte, float>(_accumulation.Span);
+        Span<float> coverageValues = MemoryMarshal.Cast<byte, float>(_coverage.Span);
+        Span<SnapCoverageRun> runs = MemoryMarshal.Cast<byte, SnapCoverageRun>(_runs.Span);
         int firstColumn = _touchedLeft;
         int endColumn = Math.Min(width, _touchedRight + 1);
         int runCount = 0;
@@ -343,8 +500,8 @@ internal sealed class SnapRasterizer
         var runIsFull = false;
         var inRun = false;
         float winding = 0;
-        ref float accumulation = ref Unsafe.Add(ref MemoryMarshal.GetReference(_accumulation.AsSpan()), firstColumn);
-        ref float coverageValue = ref Unsafe.Add(ref MemoryMarshal.GetReference(_coverage.AsSpan()), firstColumn);
+        ref float accumulation = ref Unsafe.Add(ref MemoryMarshal.GetReference(accumulationValues), firstColumn);
+        ref float coverageValue = ref Unsafe.Add(ref MemoryMarshal.GetReference(coverageValues), firstColumn);
 
         for (int column = firstColumn; column < endColumn; column++)
         {
@@ -359,7 +516,7 @@ internal sealed class SnapRasterizer
 
             if (inRun && (!isCovered || isFull != runIsFull))
             {
-                _runs[runCount] = new SnapCoverageRun(left + runStart, column - runStart, runIsFull);
+                runs[runCount] = new SnapCoverageRun(left + runStart, column - runStart, runIsFull);
                 runCount++;
                 inRun = false;
             }
@@ -374,15 +531,15 @@ internal sealed class SnapRasterizer
 
         if (inRun)
         {
-            _runs[runCount] = new SnapCoverageRun(left + runStart, endColumn - runStart, runIsFull);
+            runs[runCount] = new SnapCoverageRun(left + runStart, endColumn - runStart, runIsFull);
             runCount++;
         }
 
-        Array.Clear(_accumulation, firstColumn, _touchedRight - firstColumn + 1);
+        accumulationValues.Slice(firstColumn, _touchedRight - firstColumn + 1).Clear();
 
         if (runCount > 0)
         {
-            SnapCoverageRow row = new(y, left, _runs.AsSpan(0, runCount), _coverage.AsSpan(0, width));
+            SnapCoverageRow row = new(y, left, runs.Slice(0, runCount), coverageValues.Slice(0, width));
             sink.AddRow(row);
         }
     }
@@ -390,51 +547,62 @@ internal sealed class SnapRasterizer
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void RasterizePoints<TSink>(int edgeCount, PdfPathFillType fillType, in PdfIntegerRectangle bounds, ref TSink sink)
+    private void RasterizePoints<TSink>(PdfPathFillType fillType, in PdfIntegerRectangle bounds, ref TSink sink)
         where TSink : ISnapCoverageSink
     {
         int nextEdge = 0;
         int activeCount = 0;
+        ref int rowEnds = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(_rowEnds.Span));
+        ref int activeEdges = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(_activeEdges.Span));
+        ref float crossingPositions = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(_crossingPositions.Span));
+        ref PreparedEdge preparedEdges = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, PreparedEdge>(_edges.Span));
 
         for (int y = bounds.Top; y < bounds.Bottom; y++)
         {
             float centerY = y + 0.5f;
+            int rowEnd = Unsafe.Add(ref rowEnds, y - bounds.Top);
 
             // An edge holds the pixel centers in [top, bottom): a center on its lower end belongs to the edge below,
             // so a shared vertex is counted once.
-            while (nextEdge < edgeCount && _edgeTops[nextEdge] <= centerY)
+            while (nextEdge < rowEnd)
             {
-                _activeEdges[activeCount] = nextEdge;
+                Unsafe.Add(ref activeEdges, activeCount) = nextEdge;
                 activeCount++;
                 nextEdge++;
             }
 
             int keptCount = 0;
-            int crossingCount = 0;
 
             for (int activeIndex = 0; activeIndex < activeCount; activeIndex++)
             {
-                int edgeIndex = _activeEdges[activeIndex];
-                ref PreparedEdge edge = ref _edges[edgeIndex];
+                int edgeIndex = Unsafe.Add(ref activeEdges, activeIndex);
+                ref PreparedEdge edge = ref Unsafe.Add(ref preparedEdges, edgeIndex);
 
                 if (centerY >= edge.Bottom)
                 {
                     continue;
                 }
 
-                _activeEdges[keptCount] = edgeIndex;
+                float crossing = edge.GetX(centerY);
+                int position = keptCount;
+
+                while (position > 0 && Unsafe.Add(ref crossingPositions, position - 1) > crossing)
+                {
+                    Unsafe.Add(ref activeEdges, position) = Unsafe.Add(ref activeEdges, position - 1);
+                    Unsafe.Add(ref crossingPositions, position) = Unsafe.Add(ref crossingPositions, position - 1);
+                    position--;
+                }
+
+                Unsafe.Add(ref activeEdges, position) = edgeIndex;
+                Unsafe.Add(ref crossingPositions, position) = crossing;
                 keptCount++;
-                _crossingPositions[crossingCount] = edge.GetX(centerY);
-                _crossingWindings[crossingCount] = (int)edge.Direction;
-                crossingCount++;
             }
 
             activeCount = keptCount;
 
-            if (crossingCount > 1)
+            if (keptCount > 1)
             {
-                Array.Sort(_crossingPositions, _crossingWindings, 0, crossingCount);
-                EmitPointRow(y, bounds.Left, bounds.Width, crossingCount, fillType, ref sink);
+                EmitPointRow(y, bounds.Left, bounds.Width, keptCount, fillType, ref sink);
             }
         }
     }
@@ -445,12 +613,16 @@ internal sealed class SnapRasterizer
     private void EmitPointRow<TSink>(int y, int left, int width, int crossingCount, PdfPathFillType fillType, ref TSink sink)
         where TSink : ISnapCoverageSink
     {
+        Span<SnapCoverageRun> runs = MemoryMarshal.Cast<byte, SnapCoverageRun>(_runs.Span);
         int runCount = 0;
         int winding = 0;
+        ref PreparedEdge preparedEdges = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, PreparedEdge>(_edges.Span));
+        ref int activeEdges = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(_activeEdges.Span));
+        ref float crossingPositions = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(_crossingPositions.Span));
 
         for (int index = 0; index < crossingCount - 1; index++)
         {
-            winding += _crossingWindings[index];
+            winding += (int)Unsafe.Add(ref preparedEdges, Unsafe.Add(ref activeEdges, index)).Direction;
 
             bool isInside = (fillType == PdfPathFillType.EvenOdd)
                 ? (winding & 1) != 0
@@ -462,29 +634,29 @@ internal sealed class SnapRasterizer
             }
 
             // Pixel i is covered when its center i + 0.5 lies in [start, end).
-            var firstColumn = (int)Math.Max(0, Math.Ceiling(_crossingPositions[index] - 0.5));
-            var endColumn = (int)Math.Min(width, Math.Ceiling(_crossingPositions[index + 1] - 0.5));
+            var firstColumn = (int)Math.Max(0, Math.Ceiling(Unsafe.Add(ref crossingPositions, index) - 0.5));
+            var endColumn = (int)Math.Min(width, Math.Ceiling(Unsafe.Add(ref crossingPositions, index + 1) - 0.5));
 
             if (endColumn <= firstColumn)
             {
                 continue;
             }
 
-            if (runCount > 0 && _runs[runCount - 1].Left + _runs[runCount - 1].Count == left + firstColumn)
+            if (runCount > 0 && runs[runCount - 1].Left + runs[runCount - 1].Count == left + firstColumn)
             {
-                SnapCoverageRun previous = _runs[runCount - 1];
-                _runs[runCount - 1] = new SnapCoverageRun(previous.Left, previous.Count + endColumn - firstColumn, isFull: true);
+                SnapCoverageRun previous = runs[runCount - 1];
+                runs[runCount - 1] = new SnapCoverageRun(previous.Left, previous.Count + endColumn - firstColumn, isFull: true);
             }
             else
             {
-                _runs[runCount] = new SnapCoverageRun(left + firstColumn, endColumn - firstColumn, isFull: true);
+                runs[runCount] = new SnapCoverageRun(left + firstColumn, endColumn - firstColumn, isFull: true);
                 runCount++;
             }
         }
 
         if (runCount > 0)
         {
-            SnapCoverageRow row = new(y, left, _runs.AsSpan(0, runCount), ReadOnlySpan<float>.Empty);
+            SnapCoverageRow row = new(y, left, runs.Slice(0, runCount), ReadOnlySpan<float>.Empty);
             sink.AddRow(row);
         }
     }

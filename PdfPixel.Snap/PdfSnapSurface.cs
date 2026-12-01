@@ -9,6 +9,7 @@ using PdfPixel.Imaging.Decoding;
 using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
 using PdfPixel.Snap.Color;
+using PdfPixel.Snap.Rasterization;
 using PdfPixel.Snap.Text;
 using PdfPixel.Snap.Transparency;
 using PdfPixel.Tagging;
@@ -94,6 +95,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         Width = rootSamples.Width;
         Height = rootSamples.Height;
         Scratch = new SnapScratchBuffer(parameters.MemoryPool);
+        Rasterizer = new SnapRasterizer(parameters.MemoryPool);
         _executionContext = executionContext ?? throw new ArgumentNullException(nameof(executionContext));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         PdfIntegerRectangle rootBounds = new(0, 0, Width, Height);
@@ -121,6 +123,8 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     private bool IsEmpty => Width == 0 || Height == 0;
 
     internal SnapScratchBuffer Scratch { get; }
+
+    internal SnapRasterizer Rasterizer { get; }
 
     private SnapColorConverterCache GetConverters() => SnapColorConverterCache.Get(_executionContext.Cache, _executionContext.Parameters.DeviceProfiles);
 

@@ -1,6 +1,7 @@
 using PdfPixel.Commands.Cache;
 using PdfPixel.Fonts;
 using PdfPixel.Geometry;
+using PdfPixel.Memory;
 using PdfPixel.Snap.Rasterization;
 using System;
 using System.Collections.Generic;
@@ -47,7 +48,7 @@ internal sealed class SnapGlyphStencilCache : ICommandCacheItem
     /// Returns the stencil of <paramref name="glyphId"/> at a subpixel position in 1/<see cref="SubpixelSteps"/> steps,
     /// ignoring the translation of <paramref name="glyphToDevice"/>, or <see langword="null"/> when it has no outline.
     /// </summary>
-    public SnapStencil? GetStencil(ushort glyphId, in PdfMatrix glyphToDevice, int subpixelX, int subpixelY, bool areaCoverage, SnapEdgeList edges, SnapRasterizer rasterizer)
+    public SnapStencil? GetStencil(ushort glyphId, in PdfMatrix glyphToDevice, int subpixelX, int subpixelY, bool areaCoverage, SnapRasterizer rasterizer, PdfMemoryPool memoryPool)
     {
         (ushort GlyphId, int SubpixelX, int SubpixelY) slotKey = (glyphId, subpixelX, subpixelY);
 
@@ -56,7 +57,7 @@ internal sealed class SnapGlyphStencilCache : ICommandCacheItem
             return slot.Stencil;
         }
 
-        SnapStencil? stencil = Rasterize(glyphId, glyphToDevice, subpixelX, subpixelY, areaCoverage, edges, rasterizer);
+        SnapStencil? stencil = Rasterize(glyphId, glyphToDevice, subpixelX, subpixelY, areaCoverage, rasterizer, memoryPool);
         _slots[slotKey] = new Slot(glyphToDevice, areaCoverage, stencil);
 
         return stencil;
@@ -65,7 +66,7 @@ internal sealed class SnapGlyphStencilCache : ICommandCacheItem
     /// <inheritdoc />
     public void Dispose() => _slots.Clear();
 
-    private SnapStencil? Rasterize(ushort glyphId, in PdfMatrix glyphToDevice, int subpixelX, int subpixelY, bool areaCoverage, SnapEdgeList edges, SnapRasterizer rasterizer)
+    private SnapStencil? Rasterize(ushort glyphId, in PdfMatrix glyphToDevice, int subpixelX, int subpixelY, bool areaCoverage, SnapRasterizer rasterizer, PdfMemoryPool memoryPool)
     {
         ReadOnlyMemory<byte> pathData = Typeface.GetPath(glyphId);
 
@@ -83,7 +84,7 @@ internal sealed class SnapGlyphStencilCache : ICommandCacheItem
             glyphToDevice.ScaleY,
             subpixelY / (float)SubpixelSteps);
 
-        edges.Clear();
+        using SnapEdgeList edges = new(memoryPool);
         edges.AddPath(outline, placement);
 
         if (edges.Edges.Length == 0)

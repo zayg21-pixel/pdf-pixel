@@ -6,36 +6,45 @@ using System;
 namespace PdfPixel.Imaging.Processing;
 
 /// <summary>
-/// The tiles of one set of samples a decoder reads while an image is drawn, found in or decoded into its document's
-/// <see cref="PdfImageCache"/>, each put into it once decoded.
+/// The tiles of one set of samples a decoder reads while an image is drawn, found in or decoded into a
+/// <see cref="PdfDecodedImageCache"/>, each put into it once decoded.
 /// </summary>
 internal sealed class PdfImageTileSelection
 {
+    private readonly PdfImage _image;
+    private readonly PdfDecodedImageCache _cache;
+    private readonly int _plane;
     private ReadOnlyMemory<byte>?[] _tiles = [];
     private PdfMemoryBlock?[] _writtenTiles = [];
     private PdfImageSampleInfo? _samples;
-    private int _plane;
-    private PdfImage? _image;
 
     /// <summary>
-    /// Selects tiles of <paramref name="samples"/> of <paramref name="plane"/>, dropping every tile of other samples.
+    /// Initializes the selection of the tiles of <paramref name="plane"/> of <paramref name="image"/>, found in and
+    /// decoded into <paramref name="cache"/>.
     /// </summary>
-    public void SetSamples(PdfImageSampleInfo samples, int plane)
+    /// <param name="image">The image the tiles are decoded from.</param>
+    /// <param name="cache">The cache the tiles are found in and put into.</param>
+    /// <param name="plane">The plane: 0 for the colors, 1 for an opacity channel decoded apart.</param>
+    public PdfImageTileSelection(PdfImage image, PdfDecodedImageCache cache, int plane)
+    {
+        _image = image;
+        _cache = cache;
+        _plane = plane;
+    }
+
+    /// <summary>
+    /// Selects tiles of <paramref name="samples"/>, dropping every tile of other samples.
+    /// </summary>
+    public void SetSamples(PdfImageSampleInfo samples)
     {
         if (!ReferenceEquals(_samples, samples))
         {
             DisposeWrittenTiles();
             _samples = samples;
-            _plane = plane;
             _tiles = new ReadOnlyMemory<byte>?[samples.Grid.TotalTiles];
             _writtenTiles = new PdfMemoryBlock?[samples.Grid.TotalTiles];
         }
     }
-
-    /// <summary>
-    /// Finds and decodes the tiles of <paramref name="image"/> in its document's image cache from now on.
-    /// </summary>
-    public void SetImage(PdfImage image) => _image = image ?? throw new ArgumentNullException(nameof(image));
 
     /// <summary>
     /// Returns whether the tile at <paramref name="tileIndex"/> is decoded, looking for it in the cache.
@@ -47,8 +56,7 @@ internal sealed class PdfImageTileSelection
             return true;
         }
 
-        PdfImage image = GetImage();
-        ReadOnlyMemory<byte>? cached = image.Document.ObjectCache.Images.FindDecoded(image, GetKey(tileIndex));
+        ReadOnlyMemory<byte>? cached = _cache.FindDecoded(_image, GetKey(tileIndex));
 
         if (cached == null)
         {
@@ -120,9 +128,7 @@ internal sealed class PdfImageTileSelection
             throw new InvalidOperationException("The tile was not written.");
         }
 
-        PdfImage image = GetImage();
-
-        image.Document.ObjectCache.Images.PutDecoded(image, GetKey(tileIndex), block.Value);
+        _cache.PutDecoded(_image, GetKey(tileIndex), block.Value);
         _tiles[tileIndex] = block.Value.Memory;
         _writtenTiles[tileIndex] = null;
     }
@@ -157,13 +163,12 @@ internal sealed class PdfImageTileSelection
     }
 
     /// <summary>
-    /// Drops every tile and the image.
+    /// Drops every tile.
     /// </summary>
     public void Clear()
     {
         DisposeWrittenTiles();
         Array.Clear(_tiles, 0, _tiles.Length);
-        _image = null;
     }
 
     /// <summary>
@@ -180,7 +185,7 @@ internal sealed class PdfImageTileSelection
             PdfIntegerRectangle bounds = samples.Grid.GetTilePosition(tileIndex);
             int length = GetRowStride(samples, bounds.Width) * bounds.Height;
 
-            block = GetImage().Document.MemoryPool.Rent(length, (int)PdfMemoryCategory.ImageData);
+            block = _image.Document.MemoryPool.Rent(length, (int)PdfMemoryCategory.ImageTiles);
 
             // Rows a truncated image never reaches stay zero.
             block.Value.Memory.Span.Clear();
@@ -209,15 +214,5 @@ internal sealed class PdfImageTileSelection
         PdfIntegerSize tileSize = new(_samples.Grid.TileWidth, _samples.Grid.TileHeight);
 
         return new PdfImageCacheKey(_plane, _samples.DescaleFactor, tileSize, tileIndex);
-    }
-
-    private PdfImage GetImage()
-    {
-        if (_image == null)
-        {
-            throw new InvalidOperationException("No image is set.");
-        }
-
-        return _image;
     }
 }

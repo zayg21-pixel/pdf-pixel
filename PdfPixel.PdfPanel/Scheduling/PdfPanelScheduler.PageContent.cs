@@ -54,6 +54,7 @@ internal sealed partial class PdfPanelScheduler
             }
         }
 
+        _wholeImageCacheCapacity = request.WholeImageCacheCapacity;
         EvictContentCache();
 
         foreach (ContentUpdatePage page in request.Pages)
@@ -93,7 +94,7 @@ internal sealed partial class PdfPanelScheduler
     }
 
     /// <summary>
-    /// Clears the decoded content of the pages that are not in the last request.
+    /// Clears the decoded content of the pages that are not in the last request, then trims the images decoded whole.
     /// </summary>
     private void EvictContentCache()
     {
@@ -118,7 +119,12 @@ internal sealed partial class PdfPanelScheduler
 
         if (evictedPages.Count > 0)
         {
-            _processingQueue.Enqueue(new PdfPageClearCacheWorkItem(evictedPages, _panelDocument.DocumentLocker, CachedContentType.Content, null));
+            _processingQueue.Enqueue(new PdfPageClearCacheWorkItem(
+                _panelDocument,
+                evictedPages,
+                CachedContentType.Content | CachedContentType.WholeImages,
+                _wholeImageCacheCapacity,
+                null));
         }
     }
 }

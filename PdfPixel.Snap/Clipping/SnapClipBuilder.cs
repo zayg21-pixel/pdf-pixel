@@ -12,7 +12,7 @@ namespace PdfPixel.Snap.Clipping;
 internal struct SnapClipBuilder : ISnapCoverageSink
 {
     private readonly SnapClip _current;
-    private readonly SnapClipBuffer _buffer;
+    private readonly Memory<byte> _row;
     private readonly PdfIntegerRectangle _limits;
     private readonly PdfValueList<SnapClipRun> _runs;
     private readonly PdfValueList<float> _values;
@@ -23,10 +23,14 @@ internal struct SnapClipBuilder : ISnapCoverageSink
     private int _right;
     private int _bottom;
 
-    public SnapClipBuilder(SnapClip current, SnapClipBuffer buffer)
+    /// <summary>
+    /// Initializes a builder intersecting with <paramref name="current"/>, merging each row in <paramref name="row"/>,
+    /// of <see cref="SnapClipRuns.GetRowLength"/> bytes for the width of <paramref name="current"/>.
+    /// </summary>
+    public SnapClipBuilder(SnapClip current, in Memory<byte> row)
     {
         _current = current;
-        _buffer = buffer;
+        _row = row;
         _limits = current.Bounds;
         _runs = new PdfValueList<SnapClipRun>();
         _values = new PdfValueList<float>();
@@ -36,7 +40,6 @@ internal struct SnapClipBuilder : ISnapCoverageSink
         _top = int.MaxValue;
         _right = int.MinValue;
         _bottom = int.MinValue;
-        buffer.Prepare(_limits.Width);
     }
 
     /// <inheritdoc />
@@ -44,7 +47,7 @@ internal struct SnapClipBuilder : ISnapCoverageSink
     {
         AddRowsUntil(row.Y);
 
-        AppendRow(SnapClipRuns.Intersect(row, _current.GetRow(row.Y), _buffer));
+        AppendRow(SnapClipRuns.Intersect(row, _current.GetRow(row.Y), _row, _limits.Width));
 
         _nextY = row.Y + 1;
     }

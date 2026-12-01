@@ -1,13 +1,11 @@
 using PdfPixel.Memory;
-using PdfPixel.Snap.Clipping;
 using PdfPixel.Snap.Rasterization;
 using System;
 
 namespace PdfPixel.Snap;
 
 /// <summary>
-/// The reusable working rows, edge list, rasterizer and clip buffer of a surface, and the memory pool its layers are
-/// drawn in.
+/// The reusable working rows of a surface, and the memory pool its layers are drawn in.
 /// </summary>
 internal sealed class SnapScratchBuffer
 {
@@ -30,12 +28,6 @@ internal sealed class SnapScratchBuffer
     private readonly ScratchRow<SnapCoverageRun> _stencilRuns = new();
 
     public PdfMemoryPool MemoryPool { get; }
-
-    public SnapEdgeList Edges { get; } = new();
-
-    public SnapRasterizer Rasterizer { get; } = new();
-
-    public SnapClipBuffer ClipBuffer { get; } = new();
 
     public Span<float> GetSourceTerms(int length) => _sourceTerms.Get(length);
 

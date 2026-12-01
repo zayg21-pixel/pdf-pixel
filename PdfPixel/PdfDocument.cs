@@ -8,6 +8,7 @@ using PdfPixel.Files;
 using PdfPixel.Fonts.Mapping;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Forms;
+using PdfPixel.Imaging;
 using PdfPixel.Imaging.Decoding;
 using PdfPixel.Memory;
 using PdfPixel.Navigation;
@@ -56,6 +57,7 @@ internal class PdfDocument : IPdfDocumentInternal
     {
         LoggerFactory = loggerFactory;
         MemoryPool = memoryPool;
+        ImageCache = new PdfImageCache(memoryPool);
         _logger = loggerFactory.CreateLogger<PdfDocument>();
         _streamDecoder = new PdfStreamDecoder(loggerFactory, memoryPool);
         FontProvider = new FontProvider(fontSubstitutor, this);
@@ -138,6 +140,9 @@ internal class PdfDocument : IPdfDocumentInternal
 
     /// <inheritdoc/>
     public PdfMemoryPool MemoryPool { get; }
+
+    /// <inheritdoc/>
+    public PdfImageCache ImageCache { get; }
 
     /// <inheritdoc />
     public FontProvider FontProvider { get; }
@@ -244,9 +249,6 @@ internal class PdfDocument : IPdfDocumentInternal
 
     BufferedStream IPdfDocumentInternal.Stream => _stream;
 
-    /// <inheritdoc />
-    public void TrimImageCache(long capacity) => _objectCache.Images.Trim(capacity);
-
     /// <summary>
     /// Resolves the catalog of <paramref name="crossReference"/>.
     /// </summary>
@@ -283,6 +285,7 @@ internal class PdfDocument : IPdfDocumentInternal
     public void Dispose()
     {
         _objectCache.Dispose();
+        ImageCache.Clear();
         FontProvider.Dispose();
         _stream.Dispose();
     }

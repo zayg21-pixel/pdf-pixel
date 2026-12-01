@@ -14,17 +14,25 @@ internal static class SnapClipRuns
     private static readonly float[] One = [1f];
 
     /// <summary>
-    /// Returns the pixels inside both <paramref name="coverage"/> and <paramref name="clip"/>.
+    /// Returns the bytes of the row a merge of a clip <paramref name="width"/> pixels wide writes into.
+    /// </summary>
+    public static int GetRowLength(int width) => width * (Unsafe.SizeOf<SnapCoverageRun>() + sizeof(float));
+
+    /// <summary>
+    /// Returns the pixels inside both <paramref name="coverage"/> and <paramref name="clip"/>, written into
+    /// <paramref name="row"/>, the row of a clip <paramref name="width"/> pixels wide.
     /// </summary>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public static SnapCoverageRow Intersect(in SnapCoverageRow coverage, in SnapClipRow clip, SnapClipBuffer buffer)
+    public static SnapCoverageRow Intersect(in SnapCoverageRow coverage, in SnapClipRow clip, in Memory<byte> row, int width)
     {
         ReadOnlySpan<SnapCoverageRun> coverageRuns = coverage.Runs;
         ReadOnlySpan<SnapClipRun> clipRuns = clip.Runs;
-        Span<SnapCoverageRun> runs = buffer.Runs;
-        Span<float> values = buffer.Values;
+        Span<byte> rowBytes = row.Span;
+        int runsLength = width * Unsafe.SizeOf<SnapCoverageRun>();
+        Span<SnapCoverageRun> runs = MemoryMarshal.Cast<byte, SnapCoverageRun>(rowBytes.Slice(0, runsLength));
+        Span<float> values = MemoryMarshal.Cast<byte, float>(rowBytes.Slice(runsLength));
         int runCount = 0;
         int coverageIndex = 0;
         int clipIndex = 0;

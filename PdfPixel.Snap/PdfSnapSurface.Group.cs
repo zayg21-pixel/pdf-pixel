@@ -332,7 +332,7 @@ public sealed partial class PdfSnapSurface
         public void Draw<TPainter>(TPainter painter)
             where TPainter : ISnapRowPainter
         {
-            _surface.Draw(_pixels, PdfPathFillType.Winding, areaCoverage: false, painter);
+            _surface.Draw(_pixels, painter);
         }
     }
 }

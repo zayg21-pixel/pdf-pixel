@@ -38,14 +38,13 @@ internal static class PdfUtilities
     private const uint ComponentSpread = 0x00010101u;
 
     /// <summary>
-    /// Creates the reader every command renders with.
+    /// Creates the reader every command renders with, reading into <paramref name="memoryPool"/>.
     /// </summary>
-    public static PdfDocumentReader CreateReader()
+    public static PdfDocumentReader CreateReader(PdfMemoryPool memoryPool)
     {
         // A font substitutor is used to substitute system fonts for fonts not embedded in the PDF, and
         // PdfDocumentReader is the entry point for parsing PDF files.
         PdfFontSubstitutor fontSubstitutor = PdfFontSubstitutorFactory.Create(NullLoggerFactory.Instance);
-        PdfMemoryPool memoryPool = new();
 
         return new(NullLoggerFactory.Instance, fontSubstitutor, memoryPool);
     }

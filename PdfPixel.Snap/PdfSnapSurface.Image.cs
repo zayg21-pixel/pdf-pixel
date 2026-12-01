@@ -134,8 +134,8 @@ public sealed partial class PdfSnapSurface
         {
             PdfCommandExecutionParameters parameters = _executionContext.Parameters;
 
-            decoder.ReleaseTiles(parameters.ImageCacheMode, parameters.ImageCacheCapacity);
-            maskDecoder?.ReleaseTiles(parameters.ImageCacheMode, parameters.ImageCacheCapacity);
+            decoder.ReleaseTiles(parameters.ImageCacheParameters);
+            maskDecoder?.ReleaseTiles(parameters.ImageCacheParameters);
         }
     }
 
@@ -454,12 +454,16 @@ public sealed partial class PdfSnapSurface
         public void Draw<TPainter>(TPainter painter)
             where TPainter : ISnapRowPainter
         {
-            if (_footprint.Pixels == null)
+            if (_footprint.Pixels != null)
             {
-                _footprint.AddOutline(_surface.Scratch.Edges);
+                _surface.Draw(_footprint.Pixels.Value, painter);
             }
-
-            _surface.Draw(_footprint.Pixels, PdfPathFillType.Winding, areaCoverage: false, painter);
+            else
+            {
+                using SnapEdgeList edges = new(_surface.Scratch.MemoryPool);
+                _footprint.AddOutline(edges);
+                _surface.Draw(edges, PdfPathFillType.Winding, areaCoverage: false, painter);
+            }
         }
     }
 }

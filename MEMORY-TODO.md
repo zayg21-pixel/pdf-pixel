@@ -22,7 +22,6 @@ End-and-back (2026-11-16, tile 512, tile pool capped by the request's tile capac
 18. Large-object-heap gaps make up ~200 MB of the peak (322 MB live + 205 MB fragmentation at 16 s); `DOTNET_GCConserveMemory=5` peaks at 491 MB instead of 591.
 19. Two byte arrays over 10 MB alive besides the PDF file, holder not identified (full-page roots?).
 3. `SnapGlyphStencilCache`: one per typeface in the document's `CommandCache`, never evicted, no size limit.
-4. `SnapScratchBuffer` working rows, edge list and clip buffer only grow; never shrunk on `Reset`.
 5. Content items (holding `PdfImage`) and words kept for every visited page; content items to be cleared with the page content.
 8. `PdfImageSamples` allocations not attributed to a caller (~70 MB at tile 1024).
 9. `PdfSnapSurface.DrawGroup` allocating on the large object heap through an inlined frame (50–260 MB at tile 1024), not attributed.

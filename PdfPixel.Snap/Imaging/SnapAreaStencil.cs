@@ -1,5 +1,6 @@
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
+using PdfPixel.Memory;
 using PdfPixel.Snap.Rasterization;
 using System;
 using System.Runtime.CompilerServices;
@@ -22,7 +23,8 @@ internal sealed class SnapAreaStencil : SnapImageStencil
     private readonly PdfMatrix _sampleToDevice;
     private readonly bool _areaCoverage;
     private readonly PdfIntegerRectangle _limits;
-    private readonly SnapScratchBuffer _scratch;
+    private readonly SnapRasterizer _rasterizer;
+    private readonly PdfMemoryPool _memoryPool;
 
     public SnapAreaStencil(
         PdfImageTileRowReader reader,
@@ -32,7 +34,8 @@ internal sealed class SnapAreaStencil : SnapImageStencil
         in PdfMatrix unitToDevice,
         bool areaCoverage,
         in PdfIntegerRectangle limits,
-        SnapScratchBuffer scratch)
+        SnapRasterizer rasterizer,
+        PdfMemoryPool memoryPool)
     {
         _reader = reader;
         _width = width;
@@ -41,7 +44,8 @@ internal sealed class SnapAreaStencil : SnapImageStencil
         _sampleToDevice = unitToDevice.PreConcat(PdfMatrix.CreateScale(1f / width, 1f / height));
         _areaCoverage = areaCoverage;
         _limits = limits;
-        _scratch = scratch;
+        _rasterizer = rasterizer;
+        _memoryPool = memoryPool;
     }
 
     /// <inheritdoc />
@@ -52,16 +56,14 @@ internal sealed class SnapAreaStencil : SnapImageStencil
     {
         // TODO: [MEDIUM] Rasterized at every draw; once Type 3 glyph recordings are cached, rasterize it once into a
         // SnapStencil per quarter-pixel position, as glyph outlines are.
-        SnapEdgeList edges = _scratch.Edges;
-
-        edges.Clear();
+        using SnapEdgeList edges = new(_memoryPool);
 
         for (int row = 0; row < _height; row++)
         {
             AddRowCells(edges, _reader.ReadRow(row), row);
         }
 
-        _scratch.Rasterizer.Rasterize(edges, PdfPathFillType.Winding, _areaCoverage, _limits, ref sink);
+        _rasterizer.Rasterize(edges, PdfPathFillType.Winding, _areaCoverage, _limits, ref sink);
     }
 
 #if !NETSTANDARD2_0

@@ -17,6 +17,8 @@ internal sealed class ContentUpdateRequest
         int tileSize,
         PdfPanelTileChannelOrder tileChannelOrder,
         bool antialias,
+        long imageTileCacheCapacity,
+        long wholeImageCacheCapacity,
         PdfOptionalContentStates optionalContentStates,
         PdfAnnotationStates annotationStates,
         ContentUpdatePage[] pages)
@@ -25,6 +27,8 @@ internal sealed class ContentUpdateRequest
         TileSize = tileSize;
         TileChannelOrder = tileChannelOrder;
         Antialias = antialias;
+        ImageTileCacheCapacity = imageTileCacheCapacity;
+        WholeImageCacheCapacity = wholeImageCacheCapacity;
         OptionalContentStates = optionalContentStates;
         AnnotationStates = annotationStates;
         Pages = pages;
@@ -49,6 +53,16 @@ internal sealed class ContentUpdateRequest
     /// Whether the tiles are rasterized with antialiasing.
     /// </summary>
     public bool Antialias { get; }
+
+    /// <summary>
+    /// Bytes of decoded image tiles the document keeps after a page's tiles are rasterized.
+    /// </summary>
+    public long ImageTileCacheCapacity { get; }
+
+    /// <summary>
+    /// Bytes of images decoded whole the document keeps after the pages the request no longer holds are evicted.
+    /// </summary>
+    public long WholeImageCacheCapacity { get; }
 
     /// <summary>
     /// ON/OFF state of the optional content groups the content is rendered with.

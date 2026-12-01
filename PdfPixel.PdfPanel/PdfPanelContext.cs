@@ -242,6 +242,8 @@ public sealed class PdfPanelContext : IDisposable
         Search.Synchronize();
         Content.Synchronize();
         Thumbnails.ChannelOrder = Renderer.TileChannelOrder;
+        Thumbnails.ImageTileCacheCapacity = Renderer.ImageTileCacheCapacity;
+        Thumbnails.WholeImageCacheCapacity = Renderer.WholeImageCacheCapacity;
         _scheduler.SetTextExtractionSettings(Text.ExtractText);
     }
 
@@ -431,7 +433,16 @@ public sealed class PdfPanelContext : IDisposable
             return;
         }
 
-        ContentUpdateRequest request = new(Scale, Renderer.TileSize, Renderer.TileChannelOrder, Renderer.Antialias, optionalContentStates, annotationStates, requestPages);
+        ContentUpdateRequest request = new(
+            Scale,
+            Renderer.TileSize,
+            Renderer.TileChannelOrder,
+            Renderer.Antialias,
+            Renderer.ImageTileCacheCapacity,
+            Renderer.WholeImageCacheCapacity,
+            optionalContentStates,
+            annotationStates,
+            requestPages);
         TimeSpan contentUpdateDelay;
 
         if (latestRequest != null && latestRequest.Scale != Scale)
@@ -456,7 +467,7 @@ public sealed class PdfPanelContext : IDisposable
 
     /// <summary>
     /// Returns whether <paramref name="request"/> was built with the current scale, tile size, tile channel order,
-    /// antialiasing and <paramref name="optionalContentStates"/>.
+    /// antialiasing, image cache capacities and <paramref name="optionalContentStates"/>.
     /// </summary>
     private bool HasSettings(ContentUpdateRequest request, PdfOptionalContentStates optionalContentStates)
     {
@@ -464,6 +475,8 @@ public sealed class PdfPanelContext : IDisposable
             && request.TileSize == Renderer.TileSize
             && request.TileChannelOrder == Renderer.TileChannelOrder
             && request.Antialias == Renderer.Antialias
+            && request.ImageTileCacheCapacity == Renderer.ImageTileCacheCapacity
+            && request.WholeImageCacheCapacity == Renderer.WholeImageCacheCapacity
             && request.OptionalContentStates == optionalContentStates;
     }
 

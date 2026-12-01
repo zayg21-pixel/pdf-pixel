@@ -64,10 +64,9 @@ public interface IPdfImageDecoder
     PdfImageTile? GetAlphaTile(int tileIndex, IPdfExecutionObserver? observer);
 
     /// <summary>
-    /// Releases the selected tiles; in <see cref="PdfImageCacheMode.Automatic"/> mode, then drops the decoded data of the
-    /// images released longest ago until the decoded image data fits <paramref name="cacheCapacity"/>.
+    /// Releases the selected tiles; in <see cref="PdfImageCacheMode.Automatic"/> mode, then trims the cache the image's
+    /// decoded data is kept in to its capacity.
     /// </summary>
-    /// <param name="cacheMode">When the decoded data of the image is dropped.</param>
-    /// <param name="cacheCapacity">The bytes of decoded image data kept in <see cref="PdfImageCacheMode.Automatic"/> mode.</param>
-    void ReleaseTiles(PdfImageCacheMode cacheMode, long cacheCapacity);
+    /// <param name="cacheParameters">When the decoded data of the image is dropped.</param>
+    void ReleaseTiles(PdfImageCacheParameters cacheParameters);
 }

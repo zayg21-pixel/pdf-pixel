@@ -3,6 +3,7 @@ using PdfPixel.Geometry;
 using PdfPixel.Imaging.Decoding;
 using PdfPixel.Imaging.Processing;
 using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Memory;
 using PdfPixel.Snap.Clipping;
 using PdfPixel.Snap.Imaging;
 using PdfPixel.Snap.Painting;
@@ -77,7 +78,7 @@ public sealed partial class PdfSnapSurface
             PdfImageSourceSteps stencilSteps = PdfImageSourceSteps.ForStencil(samples);
             SnapImagePlacement coverage = CreatePlacement(decoder, readsAlpha: false, invertsSamples: paintsOnZero, samples, stencilSteps, area);
 
-            return new SnapPlacedStencil(coverage, area.Footprint, GetDrawLimits(), Scratch);
+            return new SnapPlacedStencil(coverage, area.Footprint, GetDrawLimits(), Rasterizer, Scratch.MemoryPool);
         }
     }
 
@@ -95,7 +96,16 @@ public sealed partial class PdfSnapSurface
             Scratch.MemoryPool,
             (int)PdfSnapMemoryCategory.ImageRows);
 
-        return new SnapAreaStencil(reader, sampleSize.Width, sampleSize.Height, paintsOnZero, area.UnitToDevice, _executionContext.Parameters.Antialias, GetDrawLimits(), Scratch);
+        return new SnapAreaStencil(
+            reader,
+            sampleSize.Width,
+            sampleSize.Height,
+            paintsOnZero,
+            area.UnitToDevice,
+            _executionContext.Parameters.Antialias,
+            GetDrawLimits(),
+            Rasterizer,
+            Scratch.MemoryPool);
     }
 
 #if !NETSTANDARD2_0
@@ -157,7 +167,8 @@ public sealed partial class PdfSnapSurface
         }
         else
         {
-            SnapClippedCoverageSink<SnapShapeRowSink<TPainter>> clippedSink = new(_state.Clip, Scratch.ClipBuffer, rowSink);
+            using PdfMemoryBlock clipRow = Scratch.MemoryPool.Rent(SnapClipRuns.GetRowLength(_state.Clip.Bounds.Width), (int)PdfSnapMemoryCategory.Rasterization);
+            SnapClippedCoverageSink<SnapShapeRowSink<TPainter>> clippedSink = new(_state.Clip, clipRow.Memory, rowSink);
             stencil.Rasterize(ref clippedSink);
         }
     }

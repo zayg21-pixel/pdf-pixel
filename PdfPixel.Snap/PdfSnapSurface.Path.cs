@@ -94,10 +94,10 @@ public sealed partial class PdfSnapSurface
         }
         else
         {
-            Scratch.Edges.Clear();
-            Scratch.Edges.AddPath(outline, deviceMatrix);
+            using SnapEdgeList edges = new(Scratch.MemoryPool);
+            edges.AddPath(outline, deviceMatrix);
 
-            _state.Clip = SnapClip.Intersect(_state.Clip, Scratch.Rasterizer, Scratch.Edges, outline.FillType, _executionContext.Parameters.Antialias, targetBounds, Scratch.ClipBuffer);
+            _state.Clip = SnapClip.Intersect(_state.Clip, Rasterizer, edges, outline.FillType, _executionContext.Parameters.Antialias, targetBounds, Scratch.MemoryPool);
         }
     }
 

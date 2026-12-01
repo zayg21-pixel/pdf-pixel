@@ -391,7 +391,7 @@ public class PdfImage : PdfXObject
 
         PdfContentStreamCursor cursor = context.Cursor ?? throw new InvalidOperationException("Inline images are read only from a content stream context.");
         IPdfDocumentInternal document = context.Document ?? throw new InvalidOperationException("Inline images are read only from a content stream context.");
-        PdfImageCache imageCache = document.ObjectCache.Images;
+        PdfImageCache imageCache = document.ImageCache;
         int imageStart = cursor.InlineImageStart;
         int dataStart = cursor.InlineImageDataStart;
 
