@@ -65,5 +65,10 @@ public enum PdfMemoryCategory
     /// <summary>
     /// Type 3 glyph procedures, kept by their fonts for the document's lifetime.
     /// </summary>
-    Type3Glyphs = 11
+    Type3Glyphs = 11,
+
+    /// <summary>
+    /// Working memory of the image decoders, given back when the decoding ends.
+    /// </summary>
+    ImageDecoding = 12
 }

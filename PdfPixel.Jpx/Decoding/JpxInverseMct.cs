@@ -55,9 +55,9 @@ internal sealed class JpxInverseMct
             return;
         }
 
-        int[] comp0 = tile.ComponentData[0];
-        int[] comp1 = tile.ComponentData[1];
-        int[] comp2 = tile.ComponentData[2];
+        Span<int> comp0 = tile.GetComponentData(0);
+        Span<int> comp1 = tile.GetComponentData(1);
+        Span<int> comp2 = tile.GetComponentData(2);
         int pixelCount = tile.SampleCount;
 
         if (_isReversible)
@@ -79,7 +79,7 @@ internal sealed class JpxInverseMct
 #else
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
 #endif
-    private static void ApplyInverseRct(int[] comp0, int[] comp1, int[] comp2, int pixelCount)
+    private static void ApplyInverseRct(in Span<int> comp0, in Span<int> comp1, in Span<int> comp2, int pixelCount)
     {
         for (int i = 0; i < pixelCount; i++)
         {
@@ -102,7 +102,7 @@ internal sealed class JpxInverseMct
 #else
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
 #endif
-    private static void ApplyInverseIct(int[] comp0, int[] comp1, int[] comp2, int pixelCount)
+    private static void ApplyInverseIct(in Span<int> comp0, in Span<int> comp1, in Span<int> comp2, int pixelCount)
     {
         // 13-bit fixed-point coefficients
         const int FracBits = 13;

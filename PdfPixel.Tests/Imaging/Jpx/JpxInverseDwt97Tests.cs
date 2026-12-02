@@ -58,7 +58,9 @@ public class JpxInverseDwt97Tests
     public void Transform_StoppingEarly_ProducesCoarserResolution()
     {
         JpxSubbandData subbands = new(3);
-        subbands.Reset(new JpxRectangle(0, 0, 64, 48), new int[64 * 48], 1);
+        using JpxScratchBuffer samples = new(JpxArrayAllocator.Instance);
+        using JpxScratchBuffer scratch = new(JpxArrayAllocator.Instance);
+        subbands.Reset(new JpxRectangle(0, 0, 64, 48), samples, 1);
 
         uint state = 12345;
         Fill(subbands, 0, subbands.LLWidth, subbands.LLHeight, ref state);
@@ -71,7 +73,7 @@ public class JpxInverseDwt97Tests
         }
 
         JpxInverseDwt97 transform = new(CreateQuantization(), BitDepth);
-        transform.Transform(subbands, new JpxDwtScratch(), 1);
+        transform.Transform(subbands, scratch, 1);
 
         Assert.Equal(32, subbands.GetResolutionWidth(1));
         Assert.Equal(24, subbands.GetResolutionHeight(1));
@@ -82,7 +84,9 @@ public class JpxInverseDwt97Tests
     private static int[] Reconstruct(int levels, int originX, int originY, int width, int height)
     {
         JpxSubbandData subbands = new(levels);
-        subbands.Reset(new JpxRectangle(originX, originY, width, height), new int[width * height]);
+        using JpxScratchBuffer samples = new(JpxArrayAllocator.Instance);
+        using JpxScratchBuffer scratch = new(JpxArrayAllocator.Instance);
+        subbands.Reset(new JpxRectangle(originX, originY, width, height), samples);
 
         // Deterministic pseudo-random sign-magnitude coefficients, as the Tier-1 decoder emits.
         uint state = (uint)((levels * PrimeLevels) + (originX * PrimeOriginX) + (originY * PrimeOriginY) + (width * PrimeWidth) + height);
@@ -96,7 +100,7 @@ public class JpxInverseDwt97Tests
         }
 
         JpxInverseDwt97 transform = new(CreateQuantization(), BitDepth);
-        transform.Transform(subbands, new JpxDwtScratch());
+        transform.Transform(subbands, scratch);
 
         return subbands.Samples.ToArray();
     }

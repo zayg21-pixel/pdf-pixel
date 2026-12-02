@@ -18,19 +18,23 @@ public readonly struct JpxTileProvider
     private readonly JpxTileDecoder _tileDecoder;
     private readonly JpxHeader _header;
     private readonly JpxDecodingParameters _decodingParameters;
+    private readonly IJpxMemoryAllocator _allocator;
 
     /// <summary>
     /// Initializes a new <see cref="JpxTileProvider"/> by extracting tile contents from the codestream.
     /// </summary>
     /// <param name="header">Parsed JPX header containing image and tile grid metadata.</param>
     /// <param name="codestream">Raw codestream data starting from the first SOT marker.</param>
+    /// <param name="allocator">Allocator of the working memory of each tile decoding and of the tiles' samples.</param>
     /// <param name="decodingParameters">Parameters controlling decoding resolution.</param>
     public JpxTileProvider(
         JpxHeader header,
         in ReadOnlyMemory<byte> codestream,
+        IJpxMemoryAllocator allocator,
         in JpxDecodingParameters decodingParameters = default)
     {
         _header = header ?? throw new ArgumentNullException(nameof(header));
+        _allocator = allocator ?? throw new ArgumentNullException(nameof(allocator));
         _decodingParameters = (decodingParameters.DescaleFactor >= 1) ? decodingParameters : JpxDecodingParameters.Default;
         JpxTilePartExtractor tileContentExtractor = new();
 
@@ -42,7 +46,7 @@ public readonly struct JpxTileProvider
         var progressionOrder = (JpxProgressionOrder)header.CodingStyle.ProgressionOrder;
         IJpxPacketParser packetParser = JpxPacketParserFactory.CreateParser(progressionOrder, header);
         ComponentSelection = ResolveComponentSelection(header, _decodingParameters);
-        _tileDecoder = new JpxTileDecoder(header, packetParser, ComponentSelection);
+        _tileDecoder = new JpxTileDecoder(header, packetParser, ComponentSelection, allocator);
 
         TilesHorizontal = (int)Math.Ceiling((double)header.Width / header.TileWidth);
         TilesVertical = (int)Math.Ceiling((double)header.Height / header.TileHeight);
@@ -122,10 +126,10 @@ public readonly struct JpxTileProvider
     }
 
     /// <summary>
-    /// Creates tile storage sized for this image's selected components, suitable for passing to
-    /// <see cref="DecodeTile"/> and reusing across tiles.
+    /// Creates tile storage for this image's selected components, its samples rented from the provider's allocator
+    /// and given back when disposed, suitable for passing to <see cref="DecodeTile"/> and reusing across tiles.
     /// </summary>
-    public JpxTile CreateTile() => new(_header, ComponentSelection);
+    public JpxTile CreateTile() => new(_header, ComponentSelection, _allocator);
 
     /// <summary>
     /// Resolves which components are reconstructed: the parameters' selection, or every component with the cdef

@@ -13,10 +13,10 @@ internal interface IJpxInverseDwt
     /// at a coarser resolution level for reduced-resolution decoding.
     /// </summary>
     /// <param name="subbands">Subband coefficients of a single component, replaced by its reconstructed samples.</param>
-    /// <param name="scratch">Working buffers, shared with every other component of the image.</param>
+    /// <param name="scratch">Working buffer, shared with every other component of the image.</param>
     /// <param name="stopAtLevel">
     /// The finest decomposition level to skip. 0 means full reconstruction;
     /// higher values produce smaller output (each increment halves both dimensions).
     /// </param>
-    void Transform(JpxSubbandData subbands, JpxDwtScratch scratch, int stopAtLevel = 0);
+    void Transform(JpxSubbandData subbands, JpxScratchBuffer scratch, int stopAtLevel = 0);
 }

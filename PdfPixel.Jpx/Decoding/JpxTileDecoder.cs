@@ -23,19 +23,20 @@ internal sealed class JpxTileDecoder
     private readonly IJpxPacketParser _packetParser;
     private readonly JpxInverseMct _inverseMct;
     private readonly IReadOnlyList<int> _componentSelection;
-
-    // Scratch shared by every tile and component of the image.
+    private readonly IJpxMemoryAllocator _allocator;
     private readonly JpxSubbandData _subbands;
-    private readonly JpxDwtScratch _dwtScratch = new();
     private readonly IJpxInverseDwt[] _inverseDwtByComponent;
-    private int[] _codeBlockCoefficients = [];
-    private uint[] _codeBlockState = [];
 
-    public JpxTileDecoder(JpxHeader header, IJpxPacketParser packetParser, IReadOnlyList<int> componentSelection)
+    /// <summary>
+    /// Initializes a decoder of the tiles of <paramref name="header"/>'s codestream, reconstructing the components of
+    /// <paramref name="componentSelection"/>, the working memory of each tile rented from <paramref name="allocator"/>.
+    /// </summary>
+    public JpxTileDecoder(JpxHeader header, IJpxPacketParser packetParser, IReadOnlyList<int> componentSelection, IJpxMemoryAllocator allocator)
     {
         _header = header ?? throw new ArgumentNullException(nameof(header));
         _packetParser = packetParser ?? throw new ArgumentNullException(nameof(packetParser));
         _componentSelection = componentSelection ?? throw new ArgumentNullException(nameof(componentSelection));
+        _allocator = allocator ?? throw new ArgumentNullException(nameof(allocator));
 
         if (_header.CodingStyle == null)
         {
@@ -56,7 +57,8 @@ internal sealed class JpxTileDecoder
     /// <summary>
     /// Decodes a tile-part's codestream into <paramref name="destination"/>, which is
     /// re-targeted at the tile and fully overwritten. <paramref name="observer"/> is notified
-    /// as each stage progresses so a long decode can be cancelled promptly.
+    /// as each stage progresses so a long decode can be cancelled promptly. The working memory
+    /// is given back when the tile is decoded.
     /// </summary>
     public void DecodeTile(
         JpxTileHeader tileHeader,
@@ -94,21 +96,23 @@ internal sealed class JpxTileDecoder
         IReadOnlyList<JpxCodeBlock> codeBlocks = _packetParser.ParseCodeBlocks(JpxTilePartExtractor.SkipToTileData(tileData), tileHeader);
         observer?.Notify();
 
-        int sampleCount = destination.SampleCount;
-
         // Reconstructing only down to levelsToSkip leaves the finest resolutions unused, so
         // their code-blocks are never entropy decoded. Resolution r lands on DWT level
         // (levels - r), and the transform reads levels down to levelsToSkip.
         int highestNeededResolution = decompositionLevels - levelsToSkip;
 
+        using JpxScratchBuffer transformScratch = new(_allocator);
+        using JpxScratchBuffer codeBlockCoefficients = new(_allocator);
+        using JpxScratchBuffer codeBlockState = new(_allocator);
+
         for (int index = 0; index < _componentSelection.Count; index++)
         {
             int component = _componentSelection[index];
-            _subbands.Reset(tileBounds, destination.ComponentData[component], levelsToSkip);
+            _subbands.Reset(tileBounds, destination.GetComponentBuffer(component), levelsToSkip);
 
             // Stages 2-3: Entropy decode each of this component's code-blocks and place
             // its coefficients into the subband it belongs to.
-            bool hasCoefficients = TryDecodeComponentCoefficients(codeBlocks, component, highestNeededResolution, observer);
+            bool hasCoefficients = TryDecodeComponentCoefficients(codeBlocks, component, highestNeededResolution, codeBlockCoefficients, codeBlockState, observer);
 
             // Stages 4-5: Inverse Quantization + Inverse DWT
             // Dequantization is integrated into both the 5-3 (reversible) and
@@ -117,7 +121,7 @@ internal sealed class JpxTileDecoder
             // holds, so a component no code-block contributed to is left as it is.
             if (hasCoefficients)
             {
-                _inverseDwtByComponent[component].Transform(_subbands, _dwtScratch, levelsToSkip);
+                _inverseDwtByComponent[component].Transform(_subbands, transformScratch, levelsToSkip);
             }
 
             observer?.Notify();
@@ -131,7 +135,7 @@ internal sealed class JpxTileDecoder
         for (int index = 0; index < _componentSelection.Count; index++)
         {
             int component = _componentSelection[index];
-            ApplyDcLevelShift(destination.ComponentData[component].AsSpan(0, sampleCount), _header.Components[component]);
+            ApplyDcLevelShift(destination.GetComponentData(component), _header.Components[component]);
             observer?.Notify();
         }
     }
@@ -147,12 +151,16 @@ internal sealed class JpxTileDecoder
     /// <param name="highestNeededResolution">
     /// Resolutions above this are not reconstructed, so decoding them would be wasted work.
     /// </param>
+    /// <param name="codeBlockCoefficients">Scratch each code-block's coefficients are decoded into.</param>
+    /// <param name="codeBlockState">Scratch holding each code-block's coding state.</param>
     /// <param name="observer">Observer notified after each code-block is decoded.</param>
     /// <returns>Whether any code-block contributed coefficients to the component.</returns>
     private bool TryDecodeComponentCoefficients(
         IReadOnlyList<JpxCodeBlock> codeBlocks,
         int component,
         int highestNeededResolution,
+        JpxScratchBuffer codeBlockCoefficients,
+        JpxScratchBuffer codeBlockState,
         IJpxExecutionObserver? observer)
     {
         var placedAnyCoefficients = false;
@@ -178,19 +186,8 @@ internal sealed class JpxTileDecoder
             }
 
             int stateLength = JpxTier1Decoder.GetRequiredStateLength(codeBlock.Width, codeBlock.Height);
-
-            if (_codeBlockCoefficients.Length < sampleCount)
-            {
-                _codeBlockCoefficients = new int[sampleCount];
-            }
-
-            if (_codeBlockState.Length < stateLength)
-            {
-                _codeBlockState = new uint[stateLength];
-            }
-
-            Span<int> coefficients = _codeBlockCoefficients.AsSpan(0, sampleCount);
-            Span<uint> state = _codeBlockState.AsSpan(0, stateLength);
+            Span<int> coefficients = codeBlockCoefficients.Get<int>(sampleCount);
+            Span<uint> state = codeBlockState.Get<uint>(stateLength);
             coefficients.Clear();
             state.Clear();
 

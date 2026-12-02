@@ -23,6 +23,11 @@ internal sealed class JpxInverseDwt97 : IJpxInverseDwt
     private const float K = 10078f / 8192f;
     private const float InvK = 6659f / 8192f;
 
+    /// <summary>
+    /// Number of columns the transform reconstructs together in one strip.
+    /// </summary>
+    private const int ColumnStripWidth = 32;
+
     private readonly JpxQuantization _quantization;
     private readonly int _bitDepth;
 
@@ -42,7 +47,7 @@ internal sealed class JpxInverseDwt97 : IJpxInverseDwt
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public void Transform(JpxSubbandData subbands, JpxDwtScratch scratch, int stopAtLevel = 0)
+    public void Transform(JpxSubbandData subbands, JpxScratchBuffer scratch, int stopAtLevel = 0)
     {
         if (subbands == null)
         {
@@ -66,7 +71,7 @@ internal sealed class JpxInverseDwt97 : IJpxInverseDwt
         DequantizeSubband(samples, coefficients, 0, stride, subbands.LLWidth, subbands.LLHeight, llScale);
 
         // One buffer serves both passes: a strip of columns vertically, a row at a time horizontally.
-        float[] lineBuffer = scratch.GetInterleavedSamples(Math.Max(stride, JpxDwtScratch.ColumnStripWidth * outputHeight));
+        Span<float> lineBuffer = scratch.Get<float>(Math.Max(stride, ColumnStripWidth * outputHeight));
 
         // Reconstruct level by level from coarsest to finest
         for (int level = levels - 1; level >= stopAtLevel; level--)
@@ -121,10 +126,10 @@ internal sealed class JpxInverseDwt97 : IJpxInverseDwt
 
             // Apply the 1D inverse 9-7 filter on columns, a strip at a time, returning each row
             // class to its interleaved position.
-            for (int x = 0; x < nextWidth; x += JpxDwtScratch.ColumnStripWidth)
+            for (int x = 0; x < nextWidth; x += ColumnStripWidth)
             {
-                int stripWidth = Math.Min(JpxDwtScratch.ColumnStripWidth, nextWidth - x);
-                Span<float> strip = lineBuffer.AsSpan(0, stripWidth * nextHeight);
+                int stripWidth = Math.Min(ColumnStripWidth, nextWidth - x);
+                Span<float> strip = lineBuffer.Slice(0, stripWidth * nextHeight);
 
                 GatherStrip(samples, stride, x, strip, stripWidth, nextHeight, lowRows, parityY);
                 InverseLiftColumns(strip, stripWidth, nextHeight, parityY);
@@ -137,7 +142,7 @@ internal sealed class JpxInverseDwt97 : IJpxInverseDwt
             for (int y = 0; y < nextHeight && nextWidth > 0; y++)
             {
                 Span<float> row = samples.Slice(y * stride, nextWidth);
-                Span<float> line = lineBuffer.AsSpan(0, nextWidth);
+                Span<float> line = lineBuffer.Slice(0, nextWidth);
 
                 InverseLiftRow(row, lowLength, parityX);
                 row.CopyTo(line);

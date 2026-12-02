@@ -1,3 +1,4 @@
+using PdfPixel.Jpx.Decoding;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -7,24 +8,25 @@ namespace PdfPixel.Jpx;
 
 /// <summary>
 /// Reads the tiles of a JPEG 2000 codestream into buffers, the selected components of a sample packed together at
-/// <see cref="JpxTileLayout.BitsPerComponent"/>, in the order of the component selection.
+/// <see cref="JpxTileLayout.BitsPerComponent"/>, in the order of the component selection. The working memory of a tile
+/// is rented when it is read and given back when it is written.
 /// </summary>
 public sealed class JpxTileReader
 {
     private readonly JpxTileProvider _tileProvider;
-    private readonly JpxTile _tile;
+    private readonly IJpxMemoryAllocator _allocator;
     private readonly int[] _components;
     private readonly int[] _sampleBias;
     private readonly int[] _sampleShift;
-    private readonly int[][] _componentPlanes;
 
     /// <summary>
     /// Initializes a reader of the codestream that follows <paramref name="header"/>.
     /// </summary>
     /// <param name="header">The parsed JPX header.</param>
     /// <param name="codestream">The codestream data, from the first SOT marker.</param>
+    /// <param name="allocator">Allocator of the working memory.</param>
     /// <param name="decodingParameters">The resolution and the components to reconstruct.</param>
-    public JpxTileReader(JpxHeader header, in ReadOnlyMemory<byte> codestream, in JpxDecodingParameters decodingParameters = default)
+    public JpxTileReader(JpxHeader header, in ReadOnlyMemory<byte> codestream, IJpxMemoryAllocator allocator, in JpxDecodingParameters decodingParameters = default)
     {
         if (header == null)
         {
@@ -33,8 +35,8 @@ public sealed class JpxTileReader
 
         JpxDecodingParameters parameters = (decodingParameters.DescaleFactor >= 1) ? decodingParameters : JpxDecodingParameters.Default;
 
-        _tileProvider = new JpxTileProvider(header, codestream, parameters);
-        _tile = _tileProvider.CreateTile();
+        _tileProvider = new JpxTileProvider(header, codestream, allocator, parameters);
+        _allocator = allocator;
         Layout = new JpxTileLayout(header, parameters);
 
         IReadOnlyList<int> componentSelection = _tileProvider.ComponentSelection;
@@ -49,7 +51,6 @@ public sealed class JpxTileReader
 
         _sampleBias = new int[componentCount];
         _sampleShift = new int[componentCount];
-        _componentPlanes = new int[componentCount][];
 
         for (int index = 0; index < componentCount; index++)
         {
@@ -109,43 +110,41 @@ public sealed class JpxTileReader
     {
         JpxRectangle bounds = GetTileBounds(tileIndex);
 
-        _tileProvider.DecodeTile(tileIndex, _tile, observer);
+        using JpxTile tile = _tileProvider.CreateTile();
+        using JpxScratchBuffer packedRowSamples = new(_allocator);
 
-        int width = Math.Min(bounds.Width, _tile.Width);
-        int height = Math.Min(bounds.Height, _tile.Height);
+        _tileProvider.DecodeTile(tileIndex, tile, observer);
+
+        int width = Math.Min(bounds.Width, tile.Width);
+        int height = Math.Min(bounds.Height, tile.Height);
 
         if (width <= 0)
         {
             return;
         }
 
-        for (int index = 0; index < _components.Length; index++)
-        {
-            _componentPlanes[index] = _tile.ComponentData[_components[index]];
-        }
-
-        AdjustSamples(_tile.Width * height);
+        AdjustSamples(tile, tile.Width * height);
 
         for (int row = 0; row < height; row++)
         {
             Span<byte> rowBytes = destination.Slice(row * rowStride, rowStride);
-            int sampleRowOffset = row * _tile.Width;
+            int sampleRowOffset = row * tile.Width;
 
             switch (Layout.BitsPerComponent)
             {
                 case 8:
                 {
-                    WriteByteRow(rowBytes, sampleRowOffset, sampleOffset, width);
+                    WriteByteRow(tile, rowBytes, sampleRowOffset, sampleOffset, width);
                     break;
                 }
                 case 16:
                 {
-                    WriteWordRow(rowBytes, sampleRowOffset, sampleOffset, width);
+                    WriteWordRow(tile, rowBytes, sampleRowOffset, sampleOffset, width);
                     break;
                 }
                 default:
                 {
-                    WritePackedRow(rowBytes, sampleRowOffset, sampleOffset, width);
+                    WritePackedRow(tile, packedRowSamples, rowBytes, sampleRowOffset, sampleOffset, width);
                     break;
                 }
             }
@@ -155,11 +154,11 @@ public sealed class JpxTileReader
     }
 
     /// <summary>
-    /// Brings the first <paramref name="sampleCount"/> samples of every selected component to unsigned codes at
+    /// Brings the first <paramref name="sampleCount"/> samples of every selected component of <paramref name="tile"/> to unsigned codes at
     /// <see cref="JpxTileLayout.BitsPerComponent"/>, in place: a signed component is biased by half its range, and a component
     /// whose precision differs is shifted by the difference. A component selected twice is adjusted once.
     /// </summary>
-    private void AdjustSamples(int sampleCount)
+    private void AdjustSamples(JpxTile tile, int sampleCount)
     {
         for (int index = 0; index < _components.Length; index++)
         {
@@ -171,7 +170,7 @@ public sealed class JpxTileReader
                 continue;
             }
 
-            Span<int> plane = _componentPlanes[index].AsSpan(0, sampleCount);
+            Span<int> plane = tile.GetComponentData(_components[index]).Slice(0, sampleCount);
 
             if (shift >= 0)
             {
@@ -212,7 +211,7 @@ public sealed class JpxTileReader
     /// Writes <paramref name="width"/> samples of a tile row at 8 bits per component, from sample column
     /// <paramref name="sampleOffset"/> of <paramref name="row"/>.
     /// </summary>
-    private void WriteByteRow(in Span<byte> row, int sampleRowOffset, int sampleOffset, int width)
+    private void WriteByteRow(JpxTile tile, in Span<byte> row, int sampleRowOffset, int sampleOffset, int width)
     {
         int componentCount = _components.Length;
         Span<byte> samples = row.Slice(sampleOffset * componentCount, width * componentCount);
@@ -220,7 +219,7 @@ public sealed class JpxTileReader
 
         for (int index = 0; index < componentCount; index++)
         {
-            ReadOnlySpan<int> plane = _componentPlanes[index].AsSpan(sampleRowOffset, width);
+            ReadOnlySpan<int> plane = tile.GetComponentData(_components[index]).Slice(sampleRowOffset, width);
             ref int firstValue = ref MemoryMarshal.GetReference(plane);
 
             for (int column = 0; column < width; column++)
@@ -234,7 +233,7 @@ public sealed class JpxTileReader
     /// Writes <paramref name="width"/> samples of a tile row at 16 bits per component, most significant byte first,
     /// from sample column <paramref name="sampleOffset"/> of <paramref name="row"/>.
     /// </summary>
-    private void WriteWordRow(in Span<byte> row, int sampleRowOffset, int sampleOffset, int width)
+    private void WriteWordRow(JpxTile tile, in Span<byte> row, int sampleRowOffset, int sampleOffset, int width)
     {
         int componentCount = _components.Length;
         Span<byte> samples = row.Slice(sampleOffset * componentCount * 2, width * componentCount * 2);
@@ -242,7 +241,7 @@ public sealed class JpxTileReader
 
         for (int index = 0; index < componentCount; index++)
         {
-            ReadOnlySpan<int> plane = _componentPlanes[index].AsSpan(sampleRowOffset, width);
+            ReadOnlySpan<int> plane = tile.GetComponentData(_components[index]).Slice(sampleRowOffset, width);
             ref int firstValue = ref MemoryMarshal.GetReference(plane);
 
             for (int column = 0; column < width; column++)
@@ -261,9 +260,21 @@ public sealed class JpxTileReader
     /// bit first, from sample column <paramref name="sampleOffset"/> of <paramref name="row"/>. The bits of the first
     /// and last bytes outside the samples are kept.
     /// </summary>
-    private void WritePackedRow(in Span<byte> row, int sampleRowOffset, int sampleOffset, int width)
+    private void WritePackedRow(JpxTile tile, JpxScratchBuffer interleavedSamples, in Span<byte> row, int sampleRowOffset, int sampleOffset, int width)
     {
         int componentCount = _components.Length;
+        Span<int> interleaved = interleavedSamples.Get<int>(width * componentCount);
+
+        for (int index = 0; index < componentCount; index++)
+        {
+            ReadOnlySpan<int> plane = tile.GetComponentData(_components[index]).Slice(sampleRowOffset, width);
+
+            for (int column = 0; column < width; column++)
+            {
+                interleaved[(column * componentCount) + index] = plane[column];
+            }
+        }
+
         int bitsPerComponent = Layout.BitsPerComponent;
         uint codeMask = (1u << bitsPerComponent) - 1u;
         int bitPosition = sampleOffset * componentCount * bitsPerComponent;
@@ -271,21 +282,16 @@ public sealed class JpxTileReader
         int pendingBits = bitPosition & 7;
         uint pending = (uint)row[byteIndex] >> (8 - pendingBits);
 
-        for (int column = 0; column < width; column++)
+        for (int sample = 0; sample < interleaved.Length; sample++)
         {
-            int sampleIndex = sampleRowOffset + column;
+            pending = (pending << bitsPerComponent) | ((uint)interleaved[sample] & codeMask);
+            pendingBits += bitsPerComponent;
 
-            for (int index = 0; index < componentCount; index++)
+            while (pendingBits >= 8)
             {
-                pending = (pending << bitsPerComponent) | ((uint)_componentPlanes[index][sampleIndex] & codeMask);
-                pendingBits += bitsPerComponent;
-
-                while (pendingBits >= 8)
-                {
-                    pendingBits -= 8;
-                    row[byteIndex] = (byte)(pending >> pendingBits);
-                    byteIndex++;
-                }
+                pendingBits -= 8;
+                row[byteIndex] = (byte)(pending >> pendingBits);
+                byteIndex++;
             }
         }
 

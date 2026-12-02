@@ -231,7 +231,7 @@ internal sealed class TiffChunkDecoder
     private static void DecodeJpeg2000(in ReadOnlyMemory<byte> encoded, int chunkWidth, int chunkRows, int[] sampleBits, int rowBytes, byte[] destination)
     {
         var header = JpxHeader.Parse(encoded.Span);
-        JpxTileReader tileReader = new(header, encoded.Slice(header.CodestreamOffset));
+        JpxTileReader tileReader = new(header, encoded.Slice(header.CodestreamOffset), JpxArrayAllocator.Instance);
         JpxTileToRowConverter rowConverter = new(header, tileReader);
 
         if (rowConverter.Width != chunkWidth

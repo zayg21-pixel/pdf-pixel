@@ -18,7 +18,7 @@ internal sealed class JpxSubbandData
     private readonly int[] _widths;
     private readonly int[] _heights;
 
-    private int[] _samples = [];
+    private JpxScratchBuffer? _samples;
     private int _usedLength;
     private JpxRectangle _tileBounds;
 
@@ -99,7 +99,18 @@ internal sealed class JpxSubbandData
     /// <summary>
     /// Component samples holding the subband coefficients, row-major with <see cref="Stride"/>.
     /// </summary>
-    public Span<int> Samples => _samples.AsSpan(0, _usedLength);
+    public Span<int> Samples
+    {
+        get
+        {
+            if (_samples == null)
+            {
+                return Span<int>.Empty;
+            }
+
+            return _samples.Get<int>(_usedLength);
+        }
+    }
 
     /// <summary>
     /// Lays the subbands out in <paramref name="samples"/> for a component of the given size.
@@ -111,7 +122,7 @@ internal sealed class JpxSubbandData
     /// bulk of the coefficients, and neither the entropy decoder nor the transform touches them,
     /// so they are laid out empty rather than reserved.
     /// </param>
-    public void Reset(in JpxRectangle tileBounds, int[] samples, int levelsToSkip = 0)
+    public void Reset(in JpxRectangle tileBounds, JpxScratchBuffer samples, int levelsToSkip = 0)
     {
         _tileBounds = tileBounds;
         _samples = samples ?? throw new ArgumentNullException(nameof(samples));

@@ -3,6 +3,7 @@ using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
 using PdfPixel.Jpx;
+using PdfPixel.Memory;
 using System;
 using System.Collections.Generic;
 
@@ -210,17 +211,23 @@ internal class JpxImageDecoder : PdfImageDecoder
 
     /// <summary>
     /// The tiles one tile reader decodes into the image cache, the selection dropping those outside the selected region;
-    /// the reader is created on the first tile the cache does not hold and dropped with the selection.
+    /// the reader is created on the first tile the cache does not hold and dropped with the selection, the working
+    /// memory of each tile rented from the document's memory pool.
     /// </summary>
     private sealed class JpxTileSource
     {
         private readonly PdfImageTileSelection _tiles;
+        private readonly JpxAllocator _allocator;
         private JpxHeader? _header;
         private JpxDecodingParameters _parameters;
         private JpxTileReader? _reader;
         private PdfIntegerRectangle? _regionTiles;
 
-        public JpxTileSource(int plane, PdfImage image, PdfDecodedImageCache cache) => _tiles = new PdfImageTileSelection(image, cache, plane);
+        public JpxTileSource(int plane, PdfImage image, PdfDecodedImageCache cache)
+        {
+            _tiles = new PdfImageTileSelection(image, cache, plane);
+            _allocator = new JpxAllocator(image.Document.MemoryPool, (int)PdfMemoryCategory.ImageDecoding);
+        }
 
         public PdfImageSampleInfo? SampleInfo { get; private set; }
 
@@ -274,7 +281,7 @@ internal class JpxImageDecoder : PdfImageDecoder
 
             if (_reader == null)
             {
-                _reader = new JpxTileReader(_header, codestream, _parameters);
+                _reader = new JpxTileReader(_header, codestream, _allocator, _parameters);
             }
 
             PdfIntegerRectangle bounds = SampleInfo.Grid.GetTilePosition(tileIndex);
@@ -308,5 +315,30 @@ internal class JpxImageDecoder : PdfImageDecoder
         public JpxObserver(IPdfExecutionObserver? pdfObserver) => _pdfObserver = pdfObserver;
 
         public void Notify() => _pdfObserver?.Notify();
+    }
+
+    private sealed class JpxAllocator : IJpxMemoryAllocator
+    {
+        private readonly PdfMemoryPool _pool;
+        private readonly int _category;
+
+        public JpxAllocator(PdfMemoryPool pool, int category)
+        {
+            _pool = pool;
+            _category = category;
+        }
+
+        public IJpxMemory Rent(int length) => new JpxMemory(_pool.Rent(length, _category));
+    }
+
+    private sealed class JpxMemory : IJpxMemory
+    {
+        private readonly PdfMemoryBlock _block;
+
+        public JpxMemory(in PdfMemoryBlock block) => _block = block;
+
+        public Memory<byte> Memory => _block.Memory;
+
+        public void Dispose() => _block.Dispose();
     }
 }

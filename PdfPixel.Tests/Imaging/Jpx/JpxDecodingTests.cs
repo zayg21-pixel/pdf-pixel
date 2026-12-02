@@ -404,7 +404,7 @@ public class JpxDecodingTests
 
         byte[] data = File.ReadAllBytes(filePath);
         JpxHeader header = JpxHeader.Parse(data);
-        JpxTileReader tileReader = new(header, data.AsMemory(header.CodestreamOffset));
+        JpxTileReader tileReader = new(header, data.AsMemory(header.CodestreamOffset), JpxArrayAllocator.Instance);
         JpxTileToRowConverter converter = new(header, tileReader);
 
         // TODO: [MEDIUM] Accept grayscale, four-component and non-8-bit images so the corpus can

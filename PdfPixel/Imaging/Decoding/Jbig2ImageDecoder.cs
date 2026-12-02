@@ -88,7 +88,7 @@ internal sealed class Jbig2ImageDecoder : PdfImageDecoder
         try
         {
             Jbig2Bitmap target = new(page.Width, page.Height, samples.Memory);
-            Jbig2Allocator allocator = new(Image.Document.MemoryPool, (int)PdfMemoryCategory.WholeImages);
+            Jbig2Allocator allocator = new(Image.Document.MemoryPool, (int)PdfMemoryCategory.ImageDecoding);
             pageDecoder.Decode(page, imageData.Span, target, allocator, globalCache, new Jbig2Observer(observer));
         }
         catch

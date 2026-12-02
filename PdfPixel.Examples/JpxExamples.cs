@@ -57,7 +57,7 @@ internal static class JpxExamples
         JpxDecodingParameters decodingParameters = new(descaleFactor);
 
         // The tile reader decodes tiles on demand from the codestream that follows the header.
-        JpxTileReader tileReader = new(header, fileBytes.AsMemory(header.CodestreamOffset), decodingParameters);
+        JpxTileReader tileReader = new(header, fileBytes.AsMemory(header.CodestreamOffset), JpxArrayAllocator.Instance, decodingParameters);
 
         // The converter assembles the tile grid into image rows, decoding each tile row as it is reached.
         JpxTileToRowConverter converter = new(header, tileReader);
@@ -99,7 +99,7 @@ internal static class JpxExamples
         JpxHeader header = JpxHeader.Parse(fileBytes);
 
         // The tile reader decodes only the tiles it is asked for.
-        JpxTileReader tileReader = new(header, fileBytes.AsMemory(header.CodestreamOffset));
+        JpxTileReader tileReader = new(header, fileBytes.AsMemory(header.CodestreamOffset), JpxArrayAllocator.Instance);
 
         // The samples the tile covers, at the decoded resolution.
         JpxRectangle bounds = tileReader.GetTileBounds(tileIndex);
