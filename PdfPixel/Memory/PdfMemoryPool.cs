@@ -1,12 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Threading;
 
 namespace PdfPixel.Memory;
 
 /// <summary>
 /// Memory kept for reuse across every category it is rented for, with the bytes each category holds counted. Safe to use
-/// from several threads. The pool trims itself while it is not in use.
+/// from several threads. The pool trims itself after pauses in its use.
 /// </summary>
 public sealed partial class PdfMemoryPool : IDisposable
 {
@@ -54,7 +53,7 @@ public sealed partial class PdfMemoryPool : IDisposable
     /// <param name="trimStepRatio">
     /// The share of the last trim step's capacity the next step keeps at least, greater than 0 and less than 1.
     /// </param>
-    /// <param name="trimDelay">The time between trim steps.</param>
+    /// <param name="trimDelay">The time without a return after which the pool takes a trim step.</param>
     public PdfMemoryPool(int categoryCount, int segmentLength, int smallestBlockLength, long minimumTrimCapacity, float trimStepRatio, ref readonly TimeSpan trimDelay)
     {
         if (categoryCount <= 0)
@@ -95,8 +94,9 @@ public sealed partial class PdfMemoryPool : IDisposable
         _emptyArray = new PdfMemoryArray(this, segmentCount: 0);
         _minimumTrimCapacity = minimumTrimCapacity;
         _trimStepRatio = trimStepRatio;
-        _trimDelay = trimDelay;
-        _trimTimer = new Timer(OnTrimDue, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _trimDelayMilliseconds = (int)Math.Min(Math.Ceiling(trimDelay.TotalMilliseconds), int.MaxValue);
+        _lastReturnTicks = Environment.TickCount;
+        PdfMemoryPoolCollectionCallback.Register(this);
     }
 
     /// <summary>
@@ -170,6 +170,9 @@ public sealed partial class PdfMemoryPool : IDisposable
                 return;
             }
 
+            _categorySizes[category] -= size;
+            _rentedBytes -= size;
+
             if (!_isDisposed)
             {
                 if (size > SegmentLength)
@@ -180,10 +183,9 @@ public sealed partial class PdfMemoryPool : IDisposable
                 {
                     FreePiece(array.Segments[offset / SegmentLength], offset, GetPowerOfTwoOrder(size));
                 }
-            }
 
-            _categorySizes[category] -= size;
-            _rentedBytes -= size;
+                RecordReturn();
+            }
         }
     }
 
@@ -329,7 +331,7 @@ public sealed partial class PdfMemoryPool : IDisposable
     {
         _categorySizes[category] += size;
         _rentedBytes += size;
-        RecordRent();
+        _peakRentedBytes = Math.Max(_peakRentedBytes, _rentedBytes);
 
         return new PdfMemoryBlock(array, offset, length, size, category, array.GetGeneration(offset));
     }
@@ -385,7 +387,6 @@ public sealed partial class PdfMemoryPool : IDisposable
         lock (_locker)
         {
             _isDisposed = true;
-            _trimTimer.Dispose();
 
             foreach (PdfMemoryArray array in _arrays)
             {

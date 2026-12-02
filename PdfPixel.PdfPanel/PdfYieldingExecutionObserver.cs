@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Threading.Tasks;
 
 namespace PdfPixel.PdfPanel;
@@ -10,20 +9,20 @@ namespace PdfPixel.PdfPanel;
 /// </summary>
 public sealed class PdfYieldingExecutionObserver : PdfCancellationSourceExecutionObserver
 {
-    private readonly TimeSpan _yieldInterval;
-    private readonly Stopwatch _stopwatch = new();
+    private readonly int _yieldIntervalMilliseconds;
+    private int? _lastYieldTicks;
 
     /// <summary>
     /// Initializes the observer with the minimum time between two yields.
     /// </summary>
 #pragma warning disable RCS1231 // Make parameter ref read-only
-    public PdfYieldingExecutionObserver(TimeSpan yieldInterval) => _yieldInterval = yieldInterval;
+    public PdfYieldingExecutionObserver(TimeSpan yieldInterval) => _yieldIntervalMilliseconds = (int)Math.Min(Math.Ceiling(yieldInterval.TotalMilliseconds), int.MaxValue);
 #pragma warning restore RCS1231 // Make parameter ref read-only
 
     /// <inheritdoc/>
     public override ValueTask YieldAsync()
     {
-        if (_stopwatch.IsRunning && _stopwatch.Elapsed < _yieldInterval)
+        if (_lastYieldTicks != null && Environment.TickCount - _lastYieldTicks.Value < _yieldIntervalMilliseconds)
         {
             return default;
         }
@@ -34,6 +33,6 @@ public sealed class PdfYieldingExecutionObserver : PdfCancellationSourceExecutio
     private async ValueTask YieldThreadAsync()
     {
         await Task.Yield();
-        _stopwatch.Restart();
+        _lastYieldTicks = Environment.TickCount;
     }
 }

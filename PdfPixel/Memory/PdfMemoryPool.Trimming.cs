@@ -1,14 +1,12 @@
 using System;
 using System.Collections.Generic;
-using System.Threading;
 
 namespace PdfPixel.Memory;
 
 /// <summary>
-/// Trimming of the pool: from a rent on, a step every trim delay. A step taken when no block was rented since the last
-/// one drops arrays no block is rented from, the largest first, down to the most bytes rented at once since the last
-/// step, the trim step ratio of the last step's capacity or the minimum trim capacity, whichever is largest. Steps stop
-/// once the pool holds no more than its rented bytes or the minimum trim capacity, or every array left is in use.
+/// Trimming of the pool: a trim step drops arrays no block is rented from, the largest first, down to the most bytes
+/// rented at once since the last step, the trim step ratio of the last step's capacity or the minimum trim capacity,
+/// whichever is largest.
 /// </summary>
 public sealed partial class PdfMemoryPool
 {
@@ -23,17 +21,15 @@ public sealed partial class PdfMemoryPool
     public const float DefaultTrimStepRatio = 0.5f;
 
     /// <summary>
-    /// Default of the time between trim steps, 200 milliseconds.
+    /// Default of the time without a return after which the pool takes a trim step, 200 milliseconds.
     /// </summary>
     public static readonly TimeSpan DefaultTrimDelay = TimeSpan.FromMilliseconds(200);
 
     private readonly long _minimumTrimCapacity;
     private readonly float _trimStepRatio;
-    private readonly TimeSpan _trimDelay;
-    private readonly Timer _trimTimer;
+    private readonly int _trimDelayMilliseconds;
+    private int _lastReturnTicks;
     private long _peakRentedBytes;
-    private bool _rentedSinceTrimStep;
-    private bool _isTrimScheduled;
     private long? _lastTrimCapacity;
 
     /// <summary>
@@ -57,61 +53,54 @@ public sealed partial class PdfMemoryPool
     }
 
     /// <summary>
-    /// Records a rent for the next trim step and schedules one when none is.
+    /// Takes a trim step when no block was returned for the trim delay; returns <see langword="false"/> once disposed.
     /// </summary>
-    private void RecordRent()
-    {
-        _peakRentedBytes = Math.Max(_peakRentedBytes, _rentedBytes);
-        _rentedSinceTrimStep = true;
-
-        if (!_isTrimScheduled)
-        {
-            _isTrimScheduled = true;
-            _trimTimer.Change(_trimDelay, Timeout.InfiniteTimeSpan);
-        }
-    }
-
-    /// <summary>
-    /// Takes a trim step, unless a block was rented since the last one, and schedules the next while one may drop more.
-    /// </summary>
-    private void OnTrimDue(object? state)
+    internal bool TrimAfterFullCollection()
     {
         lock (_locker)
         {
             if (_isDisposed)
             {
-                return;
+                return false;
             }
 
-            if (_rentedSinceTrimStep)
+            if (Environment.TickCount - _lastReturnTicks > _trimDelayMilliseconds)
             {
-                _rentedSinceTrimStep = false;
-                _trimTimer.Change(_trimDelay, Timeout.InfiniteTimeSpan);
-
-                return;
+                TakeTrimStep();
             }
 
-            long lastCapacity = _heldBytes;
-
-            if (_lastTrimCapacity != null)
-            {
-                lastCapacity = _lastTrimCapacity.Value;
-            }
-
-            long capacity = Math.Max(_peakRentedBytes, Math.Max((long)(lastCapacity * _trimStepRatio), _minimumTrimCapacity));
-            DropUnusedArrays(capacity);
-            _lastTrimCapacity = capacity;
-            _peakRentedBytes = _rentedBytes;
-
-            if (HasUnusedArray() && _heldBytes > Math.Max(_rentedBytes, _minimumTrimCapacity))
-            {
-                _trimTimer.Change(_trimDelay, Timeout.InfiniteTimeSpan);
-            }
-            else
-            {
-                _isTrimScheduled = false;
-            }
+            return true;
         }
+    }
+
+    /// <summary>
+    /// Takes a trim step when the previous return is more than the trim delay ago.
+    /// </summary>
+    private void RecordReturn()
+    {
+        int now = Environment.TickCount;
+
+        if (now - _lastReturnTicks > _trimDelayMilliseconds)
+        {
+            TakeTrimStep();
+        }
+
+        _lastReturnTicks = now;
+    }
+
+    private void TakeTrimStep()
+    {
+        long lastCapacity = _heldBytes;
+
+        if (_lastTrimCapacity != null)
+        {
+            lastCapacity = _lastTrimCapacity.Value;
+        }
+
+        long capacity = Math.Max(_peakRentedBytes, Math.Max((long)(lastCapacity * _trimStepRatio), _minimumTrimCapacity));
+        DropUnusedArrays(capacity);
+        _lastTrimCapacity = capacity;
+        _peakRentedBytes = _rentedBytes;
     }
 
     /// <summary>
@@ -148,19 +137,6 @@ public sealed partial class PdfMemoryPool
             _arrays.Remove(array);
             _heldBytes -= array.Bytes.Length;
         }
-    }
-
-    private bool HasUnusedArray()
-    {
-        foreach (PdfMemoryArray array in _arrays)
-        {
-            if (array.IsUnused)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private static int CompareByLengthDescending(PdfMemoryArray first, PdfMemoryArray second) => second.Bytes.Length.CompareTo(first.Bytes.Length);
