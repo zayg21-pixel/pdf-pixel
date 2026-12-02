@@ -180,7 +180,7 @@ public sealed class DocumentActionHandler
                 {
                     if (targetDocument == null)
                     {
-                        targetDocument = _tab.ReadDocumentWithPasswordPrompt(target.Data);
+                        targetDocument = _tab.ReadDocumentWithPasswordPrompt(target);
                         if (targetDocument == null)
                         {
                             return;

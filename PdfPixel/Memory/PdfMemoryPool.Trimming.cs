@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace PdfPixel.Memory;
 
@@ -21,14 +22,15 @@ public sealed partial class PdfMemoryPool
     public const float DefaultTrimStepRatio = 0.5f;
 
     /// <summary>
-    /// Default of the time without a rent or return after which the pool takes a trim step, 500 milliseconds.
+    /// Default of the period of the trim checks, 500 milliseconds: a check takes a trim step when no block was rented or
+    /// returned since the previous check.
     /// </summary>
     public static readonly TimeSpan DefaultTrimDelay = TimeSpan.FromMilliseconds(500);
 
     private readonly long _minimumTrimCapacity;
     private readonly float _trimStepRatio;
-    private readonly int _trimDelayMilliseconds;
-    private int _lastUseTicks;
+    private readonly Timer _trimTimer;
+    private int _usedSinceCheck;
     private long _peakRentedBytes;
     private long? _lastTrimCapacity;
     private long _droppedBytes;
@@ -55,39 +57,22 @@ public sealed partial class PdfMemoryPool
     }
 
     /// <summary>
-    /// Takes a trim step when no block was rented or returned for the trim delay; returns <see langword="false"/> once disposed.
+    /// Clears the used flag; takes a trim step when no block was rented or returned since the previous check.
     /// </summary>
-    internal bool TrimAfterFullCollection()
+    private void CheckTrim(object? state)
     {
+        if (Interlocked.Exchange(ref _usedSinceCheck, 0) != 0)
+        {
+            return;
+        }
+
         lock (_locker)
         {
-            if (_isDisposed)
-            {
-                return false;
-            }
-
-            if (Environment.TickCount - _lastUseTicks > _trimDelayMilliseconds)
+            if (!_isDisposed)
             {
                 TakeTrimStep();
             }
-
-            return true;
         }
-    }
-
-    /// <summary>
-    /// Takes a trim step when the previous rent or return is more than the trim delay ago.
-    /// </summary>
-    private void RecordReturn()
-    {
-        int now = Environment.TickCount;
-
-        if (now - _lastUseTicks > _trimDelayMilliseconds)
-        {
-            TakeTrimStep();
-        }
-
-        _lastUseTicks = now;
     }
 
     private void TakeTrimStep()

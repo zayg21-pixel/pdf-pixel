@@ -1,31 +1,22 @@
 # Memory
 
-PdfPanel retained and peak memory while scrolling graphics-heavy documents.
+One `PdfMemoryPool` per document for every large buffer, counted per category: 0–31 PdfPixel (`PdfMemoryCategory`), 32–63 Snap (`PdfSnapMemoryCategory`), 64–127 other uses.
 
-Scenario: `3i_2021.pdf` in PanelDiagnostics, script `size 960 1000`, `zoom 1.4`, `sleep 2`, then 450 × (`scroll_relative 0 400`, `sleep 0.016`), `sleep 5` (~154 pages). Run `PdfPixel.PanelDiagnostics <pdf> <script> --profile memory`; `PDFPIXEL_TILE_SIZE` sets the tile size. The report gives peak private memory, live memory after full collections, what is retained at the end, and large object heap allocations by type and caller.
-
-Now (2026-11-15): tile 1024 peaks at 450–515 MB private, ~210 MB retained, 0.9–1.1 GB on the large object heap; tile 256 peaks at 310–343 MB, ~190 MB retained. Live memory grows from ~90 MB to 190–250 MB over the scroll. Identical runs differ by up to 200 MB of peak and 300 MB on the large object heap: compare two runs each.
-
-End-and-back (2026-11-16, tile 512, tile pool capped by the request's tile capacity, words sliced): peaks at ~450 MB with ~300 MB alive at the end, 658 MB on the large object heap. Before (2026-11-15): tile 1024 peaked at ~600 MB with ~430 MB alive. Alive at the end (dump, tile 1024): Snap pools 180 MB, ICC copies 80 MB, extracted text ~72 MB, surface roots 32 MB, PDF bytes 19 MB, tile slots 12 MB, decoded image tiles 8 MB, ~47 MB untraced.
+Measure with `PdfPixel.PanelDiagnostics <pdf> <script> --profile memory`: peak private memory, live memory after full collections, what is retained at the end, pool statistics, and large object heap allocations by type and caller. Compare two runs each.
 
 ## Open
 
-00. Measure the image cache (`PdfSnapImageCache`, scheduler 32 MB put / 32 MB rent): issue10717 and end-and-back.
-
-24. `issue10717` uses over 2 GB of memory: one 2556 × 2406 image and its soft mask drawn 73 times, each `DrawImageCommand` with its own decoder holding a full decoded copy (3 GB alive). The decoder is now one per `PdfImage`; measure again.
-1. Find what keeps live memory growing page after page during the scroll.
-2. `SnapColorConverterCache`: one entry per page (`PdfDeviceProfiles.FromPage` builds a new instance, the cache key compares by reference), never evicted (156 caches, 242 converters after the scroll).
-17. `PdfSnapMemoryPool` keeps 180 MB of blocks after the end-and-back scroll (8 per size): scheduler 148 MB in 38 blocks up to 32 MB, renderer 32 MB.
-20. End-and-back scroll (`endback` script: 620 × 400 down, 620 up, hold): 582 MB of heap objects, 395 MB live, 187 MB dead; measure with a full dump walked from its roots.
-21. 214 dead blocks of 262,144 bytes after the end-and-back scroll, source not identified.
-23. End-and-back scroll allocations on the large object heap (723 MB): decoded image tiles 228 MB, `PdfImageSamples` 89 MB, `PdfSnapMemoryPool` misses 100 MB, ICC parsing ~68 MB.
-18. Large-object-heap gaps make up ~200 MB of the peak (322 MB live + 205 MB fragmentation at 16 s); `DOTNET_GCConserveMemory=5` peaks at 491 MB instead of 591.
-19. Two byte arrays over 10 MB alive besides the PDF file, holder not identified (full-page roots?).
-3. `SnapGlyphStencilCache`: one per typeface in the document's `CommandCache`, never evicted, no size limit.
-5. Content items (holding `PdfImage`) and words kept for every visited page; content items to be cleared with the page content.
-8. `PdfImageSamples` allocations not attributed to a caller (~70 MB at tile 1024).
-9. `PdfSnapSurface.DrawGroup` allocating on the large object heap through an inlined frame (50–260 MB at tile 1024), not attributed.
-12. ICC profiles parsed again while scrolling (`IccProfile.ParseLut8` 31 MB, `ClutTransform` 19 MB).
-13. Full-page float roots of the tiler, thumbnails and frame (SNAP-TODO 4).
-14. Gold short `analyze` at 33.8 s against 29.4 s recorded in SNAP-TODO: check whether the layer and pipeline changes slowed Snap.
-15. The release of a knockout text object's group on a cancelled replay is not yet exercised by a run.
+| # | Item |
+|---|---|
+| 1 | Glyph stencils: `SnapGlyphStencilCache` is one per typeface in `CommandCache`, never evicted, unbounded; move to the pool with a byte capacity and a largest cached glyph size |
+| 2 | Color converters: `PdfDeviceProfiles.FromPage` builds a new instance per page and `SnapColorConverterCache` compares by reference, so every page adds a cache; key by value |
+| 3 | `PdfSnapCache` in `PdfSnapSurfaceParameters` replaces `CommandCache` (with `ICommandCacheKey`, `ICommandCacheItem`, `PdfCommandExecutionContext.Cache`), holding 1, 2 and the `SnapScratchBuffer` |
+| 4 | Text cache, kept for every visited page: rework to about half its size. 3i end-and-back: ~50 MB alive at the end (`PdfCharacter[]` 28.9 MB in 22,921 arrays beside 22,725 `PdfContentCommand<PdfCharacter[]>`, `PdfWord` 8.5 MB, `PdfWordPart` 8.5 MB) |
+| 5 | Content items kept for every visited page; clear them with the page content. KLM 2019 after deep zoom and scroll: ~100 MB alive (`PdfPanelContentItem` 15.5 MB, `PdfContentCommand<PdfPath>` 10.7 MB, `PdfContentItem` 9.9 MB, `PdfPath` 9.5 MB and its data 52.7 MB in 142,749 plain `byte[]`); 3i end-and-back: ~4.5 MB |
+| 6 | Decoded shadings kept in the document cache, unbounded. BAM 2019 page 37: 190 MB alive at the end with 36 MB in the pool; patch mesh vertices 82 MB and colors 48 MB on the large object heap (`MeshEvaluator.CreateVerticesForPatches`, `CreateColors`) |
+| 7 | issue10717 (peak now 187 MB): 89 MB stays rented from the pool while idle after zoom, holder not identified |
+| 8 | KLM 2019: ~1 GB peak private in the WPF demo on rapid scrolls and zooms. PanelDiagnostics (`size 1600 1000`, zoom 1.25× and 0.8×, fast scrolls, `--placeholders`) peaks at 304 MB, 222 MB alive at the end: pool 72 MB, content items ~100 MB (item 5); the rest of the WPF peak is not reproduced |
+| 9 | `PdfPath` data is plain `byte[]`, not on the pool (KLM 2019: 52.7 MB alive in content items) |
+| 10 | One locking model for `PdfDocumentObjectCache` and the pool (the pool locks internally, the object cache relies on `DocumentLocker`) |
+| 11 | Web on raster targets: canvas targets kept for reuse, `Write` marks dirty and `scheduleFrame` flushes, placeholder requests per visible page (does not build now) |
+| 12 | MAUI on raster targets (does not build now) |

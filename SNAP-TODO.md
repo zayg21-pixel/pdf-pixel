@@ -51,7 +51,4 @@
 
 
 - Fucks up:
-- cancellation likely fucked up on JBIG2
-- cache is 100 % fucked up, size moved without me knowing, gotta check latest state, but both 0_z_539_2671
-and Wheeling.VA.Daily.Intelligencer.1880.12.11889 are not cached.
-Can we make "static" cache eviction with "command" dispose?
+- cancellation likely fucked up on JBIG2 or JPX

@@ -296,7 +296,7 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
         CloseDocument();
         _memoryPool.Trim(MemoryPoolCapacity);
 
-        IPdfDocument document = ReadDocumentWithPasswordPrompt(request.Data);
+        IPdfDocument document = ReadDocumentWithPasswordPrompt(request);
         if (document == null)
         {
             Title = EmptyTabTitle;
@@ -464,11 +464,11 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Reads a document from <paramref name="data"/>, prompting for its password; null when no password is accepted.
+    /// Reads the document of <paramref name="request"/>, prompting for its password; null when no password is accepted.
     /// </summary>
-    internal IPdfDocument ReadDocumentWithPasswordPrompt(byte[] data)
+    internal IPdfDocument ReadDocumentWithPasswordPrompt(DocumentTabRequest request)
     {
-        MemoryStream stream = new(data);
+        Stream stream = request.OpenStream();
 
         try
         {
