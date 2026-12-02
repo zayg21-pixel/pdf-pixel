@@ -219,6 +219,11 @@ internal sealed class Program
                     viewport,
                     recordMilliseconds,
                     renderMilliseconds);
+
+                if (profile == ProfileMode.Memory)
+                {
+                    Profiler.PrintPoolStatistics(iteration, memoryPool.GetStatistics());
+                }
             }
 
             for (int pageNumber = firstPage; pageNumber <= lastPage; pageNumber++)
@@ -248,7 +253,7 @@ internal sealed class Program
             return;
         }
 
-        Profiler.Collect(profile, outputDirectory, ProcessPages);
+        Profiler.Collect(profile, outputDirectory, memoryPool, ProcessPages);
     }
 
     private static int GetPageCount(PdfDocumentReader reader, string pdfPath, string? password)
@@ -414,7 +419,7 @@ internal sealed class Program
                 replayStopwatch.Start();
 
                 PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, document.MemoryPool);
-                PdfSnapSurface surface = new(bounds.Width, bounds.Height, surfaceParameters, executionContext, loggerFactory.CreateLogger<PdfSnapSurface>());
+                using PdfSnapSurface surface = new(bounds.Width, bounds.Height, surfaceParameters, executionContext, loggerFactory.CreateLogger<PdfSnapSurface>());
                 surface.Process(new ConcatMatrixCommand(PdfMatrix.CreateTranslation(-bounds.Left, -bounds.Top)));
 
                 // The page content and the annotations over it are composited together as the page group.

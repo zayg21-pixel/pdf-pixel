@@ -141,7 +141,7 @@ internal static class ReplayCommand
         }
         else
         {
-            Profiler.Collect(profile, outputDirectory, Replay);
+            Profiler.Collect(profile, outputDirectory, memoryPool, Replay);
         }
 
         if (profile == ProfileMode.Heap)

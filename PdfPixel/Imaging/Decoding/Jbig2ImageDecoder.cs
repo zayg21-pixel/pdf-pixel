@@ -68,25 +68,9 @@ internal sealed class Jbig2ImageDecoder : PdfImageDecoder
     }
 
     /// <summary>
-    /// Decodes the page and puts its rows, every bit inverted, into the cache.
+    /// Decodes the page into a block and puts its rows, every bit inverted, into the cache.
     /// </summary>
     private ReadOnlyMemory<byte> DecodeSamples(IPdfExecutionObserver? observer)
-    {
-        Jbig2Bitmap bitmap = DecodeBitmap(observer);
-        PdfMemoryBlock samples = Image.Document.MemoryPool.Rent(bitmap.ReadOnlyData.Length, (int)PdfMemoryCategory.WholeImages);
-        Span<byte> data = samples.Memory.Span;
-
-        // TODO: Decode the page straight into the block once JBIG2 takes an allocator (POOLING-TODO step 1, item 9).
-        bitmap.ReadOnlyData.CopyTo(data);
-        Invert(data);
-
-        _rowStride = bitmap.Stride;
-        DecodedCache.PutDecoded(Image, PdfImageCacheKey.WholeImage, samples);
-
-        return samples.Memory;
-    }
-
-    private Jbig2Bitmap DecodeBitmap(IPdfExecutionObserver? observer)
     {
         using PdfMemoryBlock imageBlock = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.ImageStreams, observer);
         ReadOnlyMemory<byte> imageData = imageBlock.Memory;
@@ -98,15 +82,27 @@ internal sealed class Jbig2ImageDecoder : PdfImageDecoder
 
         Jbig2SegmentCache? globalCache = ResolveGlobalsCache();
         Jbig2PageDecoder pageDecoder = new();
-        Jbig2Observer jbig2Observer = new(observer);
-        Jbig2Bitmap? bitmap = pageDecoder.Decode(imageData.Span, Image.Width, Image.Height, globalCache, jbig2Observer);
+        Jbig2Page page = pageDecoder.ReadPage(imageData.Span, Image.Width, Image.Height);
+        PdfMemoryBlock samples = Image.Document.MemoryPool.Rent(page.Stride * page.Height, (int)PdfMemoryCategory.WholeImages);
 
-        if (bitmap == null)
+        try
         {
-            throw new InvalidOperationException($"JBIG2 page decoding failed (Reference={Image.Reference}).");
+            Jbig2Bitmap target = new(page.Width, page.Height, samples.Memory);
+            Jbig2Allocator allocator = new(Image.Document.MemoryPool, (int)PdfMemoryCategory.WholeImages);
+            pageDecoder.Decode(page, imageData.Span, target, allocator, globalCache, new Jbig2Observer(observer));
+        }
+        catch
+        {
+            samples.Dispose();
+            throw;
         }
 
-        return bitmap;
+        Invert(samples.Memory.Span);
+
+        _rowStride = page.Stride;
+        DecodedCache.PutDecoded(Image, PdfImageCacheKey.WholeImage, samples);
+
+        return samples.Memory;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -150,5 +146,30 @@ internal sealed class Jbig2ImageDecoder : PdfImageDecoder
         public Jbig2Observer(IPdfExecutionObserver? pdfObserver) => _pdfObserver = pdfObserver;
 
         public void Notify() => _pdfObserver?.Notify();
+    }
+
+    private sealed class Jbig2Allocator : IJbig2MemoryAllocator
+    {
+        private readonly PdfMemoryPool _pool;
+        private readonly int _category;
+
+        public Jbig2Allocator(PdfMemoryPool pool, int category)
+        {
+            _pool = pool;
+            _category = category;
+        }
+
+        public IJbig2Memory Rent(int length) => new Jbig2Memory(_pool.Rent(length, _category));
+    }
+
+    private sealed class Jbig2Memory : IJbig2Memory
+    {
+        private readonly PdfMemoryBlock _block;
+
+        public Jbig2Memory(in PdfMemoryBlock block) => _block = block;
+
+        public Memory<byte> Memory => _block.Memory;
+
+        public void Dispose() => _block.Dispose();
     }
 }

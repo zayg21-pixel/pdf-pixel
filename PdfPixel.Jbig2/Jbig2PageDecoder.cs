@@ -23,7 +23,8 @@ public sealed class Jbig2PageDecoder
 
     /// <summary>
     /// Decodes a JBIG2 globals stream into a reusable <see cref="Jbig2SegmentCache"/>
-    /// and passed to <see cref="Decode"/> so globals are processed only once per document.
+    /// and passed to <see cref="Decode(Jbig2Page, in ReadOnlySpan{byte}, Jbig2Bitmap, IJbig2MemoryAllocator, Jbig2SegmentCache?, IJbig2ExecutionObserver?)"/>
+    /// so globals are processed only once per document.
     /// </summary>
     /// <param name="globalsData">Raw globals stream data.</param>
     /// <returns>A populated cache containing all decoded globals segments.</returns>
@@ -31,7 +32,7 @@ public sealed class Jbig2PageDecoder
     {
         Jbig2SegmentCache globalsCache = new();
         List<Jbig2SegmentHeader> globalSegments = _segmentParser.ParseSegments(globalsData);
-        ProcessSegments(globalSegments, globalsData, pageBitmap: null, globalsCache);
+        ProcessSegments(globalSegments, globalsData, pageBitmap: null, globalsCache, observer: null, Jbig2ArrayAllocator.Instance);
         return globalsCache;
     }
 
@@ -81,13 +82,70 @@ public sealed class Jbig2PageDecoder
         IJbig2ExecutionObserver? observer = default,
         int? pageNumber = null)
     {
-        Jbig2SegmentCache cache = new();
+        Jbig2Page page = ReadPage(pageData, expectedWidth, expectedHeight, pageNumber);
+        Jbig2Bitmap target = new(page.Width, page.Height);
+        Decode(page, pageData, target, Jbig2ArrayAllocator.Instance, globalCache, observer);
 
-        if (globalCache != null)
+        return target;
+    }
+
+    /// <summary>
+    /// Decodes <paramref name="page"/> into <paramref name="target"/>, a bitmap of the page's size.
+    /// </summary>
+    /// <param name="page">The page, read by <see cref="ReadPage"/> from <paramref name="pageData"/>.</param>
+    /// <param name="pageData">The data the page was read from.</param>
+    /// <param name="target">The bitmap the page is drawn on, filled with the page's default pixel first.</param>
+    /// <param name="allocator">Allocator of the region bitmaps' memory.</param>
+    /// <param name="globalCache">
+    /// Optional pre-decoded globals cache, merged into the page cache before decoding. Obtain via
+    /// <see cref="DecodeGlobalCache"/>.
+    /// </param>
+    /// <param name="observer">Observer to notify on long-running decode operations.</param>
+    public void Decode(
+        Jbig2Page page,
+        in ReadOnlySpan<byte> pageData,
+        Jbig2Bitmap target,
+        IJbig2MemoryAllocator allocator,
+        Jbig2SegmentCache? globalCache = null,
+        IJbig2ExecutionObserver? observer = default)
+    {
+        if (page == null)
         {
-            cache.MergeFrom(globalCache);
+            throw new ArgumentNullException(nameof(page));
         }
 
+        if (target == null)
+        {
+            throw new ArgumentNullException(nameof(target));
+        }
+
+        if (allocator == null)
+        {
+            throw new ArgumentNullException(nameof(allocator));
+        }
+
+        if (target.Width != page.Width || target.Height != page.Height)
+        {
+            throw new ArgumentException("The target bitmap is not the size of the page.", nameof(target));
+        }
+
+        using Jbig2SegmentCache cache = new();
+        cache.MergeFrom(globalCache);
+        target.Fill(page.DefaultPixel);
+
+        ProcessSegments(page.Segments, pageData, target, cache, observer, allocator);
+    }
+
+    /// <summary>
+    /// Reads the segments and the size of a page, to be decoded by
+    /// <see cref="Decode(Jbig2Page, in ReadOnlySpan{byte}, Jbig2Bitmap, IJbig2MemoryAllocator, Jbig2SegmentCache?, IJbig2ExecutionObserver?)"/>.
+    /// </summary>
+    /// <param name="pageData">Page-specific encoded data.</param>
+    /// <param name="expectedWidth">Expected page width, used when the page information segment declares none.</param>
+    /// <param name="expectedHeight">Expected page height, used when the page information segment declares none.</param>
+    /// <param name="pageNumber">Page to read, or null for the first page the data declares.</param>
+    public Jbig2Page ReadPage(in ReadOnlySpan<byte> pageData, int expectedWidth, int expectedHeight, int? pageNumber = null)
+    {
         // Parse page segments
         List<Jbig2SegmentHeader> allSegments = _segmentParser.ParseSegments(pageData);
 
@@ -149,12 +207,8 @@ public sealed class Jbig2PageDecoder
         }
 
         byte defaultPixel = pageInfo?.DefaultPixelValue ?? 0;
-        Jbig2Bitmap pageBitmap = new(width, height, defaultPixel);
 
-        // Process all page segments
-        ProcessSegments(pageSegments, pageData, pageBitmap, cache, observer);
-
-        return pageBitmap;
+        return new Jbig2Page(pageSegments, width, height, defaultPixel);
     }
 
     /// <summary>
@@ -194,7 +248,13 @@ public sealed class Jbig2PageDecoder
         return maxHeight;
     }
 
-    private void ProcessSegments(List<Jbig2SegmentHeader> segments, in ReadOnlySpan<byte> data, Jbig2Bitmap? pageBitmap, Jbig2SegmentCache cache, IJbig2ExecutionObserver? observer = default)
+    private void ProcessSegments(
+        List<Jbig2SegmentHeader> segments,
+        in ReadOnlySpan<byte> data,
+        Jbig2Bitmap? pageBitmap,
+        Jbig2SegmentCache cache,
+        IJbig2ExecutionObserver? observer,
+        IJbig2MemoryAllocator allocator)
     {
         foreach (Jbig2SegmentHeader segment in segments)
         {
@@ -220,34 +280,34 @@ public sealed class Jbig2PageDecoder
                 case Jbig2SegmentType.ImmediateGenericRegion:
                 case Jbig2SegmentType.ImmediateLosslessGenericRegion:
                     {
-                        ProcessGenericRegion(segment, segmentData, pageBitmap, cache, observer);
+                        ProcessGenericRegion(segment, segmentData, pageBitmap, cache, observer, allocator);
                         break;
                     }
                 case Jbig2SegmentType.IntermediateGenericRegion:
                     {
-                        ProcessGenericRegion(segment, segmentData, pageBitmap: null, cache, observer);
+                        ProcessGenericRegion(segment, segmentData, pageBitmap: null, cache, observer, allocator);
                         break;
                     }
                 case Jbig2SegmentType.ImmediateTextRegion:
                 case Jbig2SegmentType.ImmediateLosslessTextRegion:
                     {
-                        ProcessTextRegion(segment, segmentData, pageBitmap, cache);
+                        ProcessTextRegion(segment, segmentData, pageBitmap, cache, allocator);
                         break;
                     }
                 case Jbig2SegmentType.IntermediateTextRegion:
                     {
-                        ProcessTextRegion(segment, segmentData, pageBitmap: null, cache);
+                        ProcessTextRegion(segment, segmentData, pageBitmap: null, cache, allocator);
                         break;
                     }
                 case Jbig2SegmentType.ImmediateHalftoneRegion:
                 case Jbig2SegmentType.ImmediateLosslessHalftoneRegion:
                     {
-                        ProcessHalftoneRegion(segment, segmentData, pageBitmap, cache);
+                        ProcessHalftoneRegion(segment, segmentData, pageBitmap, cache, allocator);
                         break;
                     }
                 case Jbig2SegmentType.IntermediateHalftoneRegion:
                     {
-                        ProcessHalftoneRegion(segment, segmentData, pageBitmap: null, cache);
+                        ProcessHalftoneRegion(segment, segmentData, pageBitmap: null, cache, allocator);
                         break;
                     }
                 case Jbig2SegmentType.PatternDictionary:
@@ -258,12 +318,12 @@ public sealed class Jbig2PageDecoder
                 case Jbig2SegmentType.ImmediateGenericRefinementRegion:
                 case Jbig2SegmentType.ImmediateLosslessGenericRefinementRegion:
                     {
-                        ProcessRefinementRegion(segment, segmentData, pageBitmap, cache);
+                        ProcessRefinementRegion(segment, segmentData, pageBitmap, cache, allocator);
                         break;
                     }
                 case Jbig2SegmentType.IntermediateGenericRefinementRegion:
                     {
-                        ProcessRefinementRegion(segment, segmentData, pageBitmap: null, cache);
+                        ProcessRefinementRegion(segment, segmentData, pageBitmap: null, cache, allocator);
                         break;
                     }
                 case Jbig2SegmentType.Tables:
@@ -289,7 +349,7 @@ public sealed class Jbig2PageDecoder
         cache.AddSymbolDictionary(segment.SegmentNumber, decoded);
     }
 
-    private void ProcessTextRegion(Jbig2SegmentHeader segment, in ReadOnlySpan<byte> segmentData, Jbig2Bitmap? pageBitmap, Jbig2SegmentCache cache)
+    private void ProcessTextRegion(Jbig2SegmentHeader segment, in ReadOnlySpan<byte> segmentData, Jbig2Bitmap? pageBitmap, Jbig2SegmentCache cache, IJbig2MemoryAllocator allocator)
     {
         Jbig2RegionHeader regionHeader = Jbig2SegmentParser.ParseRegionHeader(segment, segmentData);
         List<Jbig2Bitmap> symbols = cache.CollectReferredSymbols(segment);
@@ -300,55 +360,53 @@ public sealed class Jbig2PageDecoder
 
         if (pageBitmap == null)
         {
-            // Intermediate region: materialise the region bitmap (default-pixel fill + SBCOMBOP)
-            // by composing onto a fresh target with REPLACE; later segments may reference it.
-            Jbig2Bitmap regionBitmap = new(regionHeader.Width, regionHeader.Height);
-            placements.Compose(regionBitmap, 0, 0, Jbig2CombinationOperator.Replace);
-            cache.AddIntermediateRegion(segment.SegmentNumber, regionBitmap);
+            // Intermediate region: later segments may reference it.
+            cache.AddIntermediateRegion(segment.SegmentNumber, placements.CreateRegion(allocator));
         }
         else
         {
-            placements.Compose(pageBitmap, regionHeader.X, regionHeader.Y, regionHeader.CombinationOperator);
+            using Jbig2RegionBand band = new(
+                pageBitmap,
+                regionHeader.X,
+                regionHeader.Y,
+                regionHeader.CombinationOperator,
+                regionHeader.Width,
+                regionHeader.Height,
+                placements.DefaultPixel,
+                contextRows: 0,
+                flushLag: 0,
+                allocator);
+
+            placements.Compose(band);
+            band.Finish();
         }
     }
 
-    private void ProcessRefinementRegion(Jbig2SegmentHeader segment, in ReadOnlySpan<byte> segmentData, Jbig2Bitmap? pageBitmap, Jbig2SegmentCache cache)
+    private void ProcessRefinementRegion(Jbig2SegmentHeader segment, in ReadOnlySpan<byte> segmentData, Jbig2Bitmap? pageBitmap, Jbig2SegmentCache cache, IJbig2MemoryAllocator allocator)
     {
         Jbig2RegionHeader regionHeader = Jbig2SegmentParser.ParseRegionHeader(segment, segmentData);
-        Jbig2Bitmap regionBitmap = DecodeRefinementRegion(segment, segmentData, regionHeader, pageBitmap, cache);
-
-        if (regionBitmap == null)
-        {
-            return;
-        }
-
-        cache.AddIntermediateRegion(segment.SegmentNumber, regionBitmap);
-
-        pageBitmap?.Composite(regionBitmap, regionHeader.X, regionHeader.Y, regionHeader.CombinationOperator);
-    }
-
-    private Jbig2Bitmap DecodeRefinementRegion(Jbig2SegmentHeader segment, in ReadOnlySpan<byte> segmentData, Jbig2RegionHeader regionInfo, Jbig2Bitmap? pageBitmap, Jbig2SegmentCache cache)
-    {
         Jbig2Bitmap? reference = cache.ResolveReferenceBitmap(segment);
 
-        bool usePageAsReference = reference == null && pageBitmap != null;
-        if (usePageAsReference)
-        {
-            reference = pageBitmap;
-        }
-
-        // When the page bitmap is used as reference, output pixel (x,y) maps to page pixel
-        // (x + regionX, y + regionY), so refDx = -regionX, refDy = -regionY.
-        int refOffsetX = usePageAsReference ? -regionInfo.X : 0;
-        int refOffsetY = usePageAsReference ? -regionInfo.Y : 0;
-
         // Flags byte and AT pixels follow the 17-byte region header; Jbig2RefinementRegionDecoder reads them internally.
-        return Jbig2RefinementRegionDecoder.Decode(
-            segmentData.Slice(Jbig2RegionHeader.Jbig2RegionHeaderLength),
-            regionInfo,
-            reference,
-            refOffsetX,
-            refOffsetY);
+        ReadOnlySpan<byte> refinementData = segmentData.Slice(Jbig2RegionHeader.Jbig2RegionHeaderLength);
+
+        if (pageBitmap == null)
+        {
+            // Intermediate region: later segments may reference it.
+            cache.AddIntermediateRegion(
+                segment.SegmentNumber,
+                Jbig2RefinementRegionDecoder.Decode(refinementData, regionHeader, reference, referenceOffsetX: 0, referenceOffsetY: 0, allocator));
+        }
+        else if (reference == null)
+        {
+            // Without a referred region the page is the reference: output pixel (x,y) maps to page pixel
+            // (x + regionX, y + regionY), so refDx = -regionX, refDy = -regionY.
+            Jbig2RefinementRegionDecoder.Decode(refinementData, regionHeader, pageBitmap, pageBitmap, -regionHeader.X, -regionHeader.Y, allocator);
+        }
+        else
+        {
+            Jbig2RefinementRegionDecoder.Decode(refinementData, regionHeader, pageBitmap, reference, referenceOffsetX: 0, referenceOffsetY: 0, allocator);
+        }
     }
 
     private void ProcessPatternDictionary(Jbig2SegmentHeader segment, in ReadOnlySpan<byte> segmentData, Jbig2SegmentCache cache)
@@ -368,7 +426,7 @@ public sealed class Jbig2PageDecoder
         }
     }
 
-    private void ProcessHalftoneRegion(Jbig2SegmentHeader segment, in ReadOnlySpan<byte> segmentData, Jbig2Bitmap? pageBitmap, Jbig2SegmentCache cache)
+    private void ProcessHalftoneRegion(Jbig2SegmentHeader segment, in ReadOnlySpan<byte> segmentData, Jbig2Bitmap? pageBitmap, Jbig2SegmentCache cache, IJbig2MemoryAllocator allocator)
     {
         Jbig2RegionHeader regionHeader = Jbig2SegmentParser.ParseRegionHeader(segment, segmentData);
 
@@ -382,40 +440,53 @@ public sealed class Jbig2PageDecoder
         // Halftone region data starts after region info
         ReadOnlySpan<byte> halftoneData = segmentData.Slice(Jbig2RegionHeader.Jbig2RegionHeaderLength);
 
-        Jbig2Bitmap regionBitmap = Jbig2HalftoneRegionDecoder.Decode(halftoneData, regionHeader, patterns);
-
-        if (regionBitmap == null)
-        {
-            return;
-        }
+        Jbig2HalftoneRegion region = Jbig2HalftoneRegionDecoder.Decode(halftoneData, regionHeader, patterns);
 
         if (pageBitmap == null)
         {
-            cache.AddIntermediateRegion(segment.SegmentNumber, regionBitmap);
+            cache.AddIntermediateRegion(segment.SegmentNumber, region.CreateRegion(allocator));
         }
         else
         {
-            pageBitmap.Composite(regionBitmap, regionHeader.X, regionHeader.Y, regionHeader.CombinationOperator);
+            using Jbig2RegionBand band = new(
+                pageBitmap,
+                regionHeader.X,
+                regionHeader.Y,
+                regionHeader.CombinationOperator,
+                regionHeader.Width,
+                regionHeader.Height,
+                region.DefaultPixel,
+                contextRows: 0,
+                flushLag: 0,
+                allocator);
+
+            region.Compose(band);
+            band.Finish();
         }
     }
 
-    private void ProcessGenericRegion(Jbig2SegmentHeader segment, in ReadOnlySpan<byte> segmentData, Jbig2Bitmap? pageBitmap, Jbig2SegmentCache cache, IJbig2ExecutionObserver? observer = null)
+    private void ProcessGenericRegion(
+        Jbig2SegmentHeader segment,
+        in ReadOnlySpan<byte> segmentData,
+        Jbig2Bitmap? pageBitmap,
+        Jbig2SegmentCache cache,
+        IJbig2ExecutionObserver? observer,
+        IJbig2MemoryAllocator allocator)
     {
         Jbig2RegionHeader regionHeader = Jbig2SegmentParser.ParseRegionHeader(segment, segmentData);
 
         // Flags byte and coded data follow the region header; Jbig2GenericRegionDecoder reads flags internally.
         ReadOnlySpan<byte> codedData = segmentData.Slice(Jbig2RegionHeader.Jbig2RegionHeaderLength);
 
-        Jbig2Bitmap regionBitmap = Jbig2GenericRegionDecoder.Decode(codedData, regionHeader, observer);
-
         // Composite onto page, or store for potential reference by later segments (e.g. refinement regions)
         if (pageBitmap == null)
         {
+            Jbig2Bitmap regionBitmap = Jbig2GenericRegionDecoder.Decode(codedData, regionHeader, observer, allocator);
             cache.AddIntermediateRegion(segment.SegmentNumber, regionBitmap);
         }
         else
         {
-            pageBitmap.Composite(regionBitmap, regionHeader.X, regionHeader.Y, regionHeader.CombinationOperator);
+            Jbig2GenericRegionDecoder.Decode(codedData, regionHeader, pageBitmap, observer, allocator);
         }
     }
 

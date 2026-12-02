@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using PdfPixel.Color;
 using PdfPixel.Tiff;
 using SkiaSharp;
 using Xunit;
@@ -273,13 +272,9 @@ public class TiffDecodingTests
         byte[] data = File.ReadAllBytes(Path.Combine(TiffFolder, "cmyk-icc.tif"));
         IReadOnlyList<TiffDirectory> directories = TiffDirectory.ParseAll(data);
 
-        using Stream? profileStream = typeof(ProfileResources).Assembly.GetManifestResourceStream("PdfPixel.Color.EmbeddedData.CompactCmyk.icc");
-        Assert.NotNull(profileStream);
+        byte[] expectedProfile = File.ReadAllBytes(Path.Combine(TiffFolder, "cmyk-icc.icc"));
 
-        using MemoryStream expectedProfile = new();
-        profileStream.CopyTo(expectedProfile);
-
-        Assert.Equal(expectedProfile.ToArray(), directories[0].IccProfile);
+        Assert.Equal(expectedProfile, directories[0].IccProfile);
     }
 
     /// <summary>

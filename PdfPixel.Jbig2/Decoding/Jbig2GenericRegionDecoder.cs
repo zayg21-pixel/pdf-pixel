@@ -17,8 +17,9 @@ internal static class Jbig2GenericRegionDecoder
     /// <param name="data">Flags byte followed by encoded data.</param>
     /// <param name="regionHeader">Region header carrying dimensions and placement metadata.</param>
     /// <param name="observer">Execution observer for long-running operations.</param>
+    /// <param name="allocator">Allocator of the bitmap's memory.</param>
     /// <returns>Decoded bitmap.</returns>
-    internal static Jbig2Bitmap Decode(in ReadOnlySpan<byte> data, Jbig2RegionHeader regionHeader, IJbig2ExecutionObserver? observer = null)
+    internal static Jbig2Bitmap Decode(in ReadOnlySpan<byte> data, Jbig2RegionHeader regionHeader, IJbig2ExecutionObserver? observer, IJbig2MemoryAllocator allocator)
     {
         if (data.IsEmpty)
         {
@@ -26,7 +27,66 @@ internal static class Jbig2GenericRegionDecoder
         }
 
         Jbig2GenericRegionFlags flags = new(data[0]);
-        return Decode(flags, data.Slice(1), regionHeader.Width, regionHeader.Height, observer);
+        return Decode(flags, data.Slice(1), regionHeader.Width, regionHeader.Height, observer, allocator);
+    }
+
+    /// <summary>
+    /// Decodes an immediate generic region onto <paramref name="target"/> at the region's position with its combination
+    /// operator, a band of rows at a time.
+    /// </summary>
+    /// <param name="data">Region segment data after the region header (flags byte + coded data).</param>
+    /// <param name="regionHeader">Parsed region segment header.</param>
+    /// <param name="target">The page the region is composited onto.</param>
+    /// <param name="observer">Execution observer for long-running operations.</param>
+    /// <param name="allocator">Allocator of the band's memory.</param>
+    internal static void Decode(
+        in ReadOnlySpan<byte> data,
+        Jbig2RegionHeader regionHeader,
+        Jbig2Bitmap target,
+        IJbig2ExecutionObserver? observer,
+        IJbig2MemoryAllocator allocator)
+    {
+        if (data.IsEmpty)
+        {
+            throw new InvalidOperationException("JBIG2 generic region data too short: missing flags byte.");
+        }
+
+        Jbig2GenericRegionFlags flags = new(data[0]);
+        ReadOnlySpan<byte> codedData = data.Slice(1);
+
+        int atCount = 0;
+        Jbig2AtPixels atPixels = default;
+        int contextRows = 0;
+
+        if (!flags.UseMmr)
+        {
+            atCount = Jbig2Templates.AtPixelCount(flags.TemplateId);
+            atPixels = Jbig2SegmentParser.ReadAtPixelPairs(codedData, atCount);
+            contextRows = GetContextRows(atPixels);
+        }
+
+        using Jbig2RegionBand band = new(
+            target,
+            regionHeader.X,
+            regionHeader.Y,
+            regionHeader.CombinationOperator,
+            regionHeader.Width,
+            regionHeader.Height,
+            defaultPixel: 0,
+            contextRows,
+            flushLag: 0,
+            allocator);
+
+        if (flags.UseMmr)
+        {
+            Jbig2MmrDecoder.Decode(codedData, band, regionHeader.Height, observer);
+        }
+        else
+        {
+            DecodeArithmeticRows(flags.TemplateId, flags.TypicalPrediction, codedData.Slice(atCount * 2), band, regionHeader.Height, atPixels, observer);
+        }
+
+        band.Finish();
     }
 
     /// <summary>
@@ -39,19 +99,20 @@ internal static class Jbig2GenericRegionDecoder
     /// <param name="width">Region width in pixels.</param>
     /// <param name="height">Region height in pixels.</param>
     /// <param name="observer">Execution observer for long-running operations.</param>
+    /// <param name="allocator">Allocator of the bitmap's memory.</param>
     /// <returns>Decoded bitmap.</returns>
-    internal static Jbig2Bitmap Decode(in Jbig2GenericRegionFlags flags, in ReadOnlySpan<byte> codedData, int width, int height, IJbig2ExecutionObserver? observer = null)
+    internal static Jbig2Bitmap Decode(in Jbig2GenericRegionFlags flags, in ReadOnlySpan<byte> codedData, int width, int height, IJbig2ExecutionObserver? observer, IJbig2MemoryAllocator allocator)
     {
         if (flags.UseMmr)
         {
-            return Jbig2MmrDecoder.Decode(codedData, width, height, out _, observer);
+            return Jbig2MmrDecoder.Decode(codedData, width, height, out _, allocator, observer);
         }
 
         int atCount = Jbig2Templates.AtPixelCount(flags.TemplateId);
         Jbig2AtPixels atPixels = Jbig2SegmentParser.ReadAtPixelPairs(codedData, atCount);
         int offset = atCount * 2;
 
-        return DecodeArithmeticWithAt(flags.TemplateId, flags.TypicalPrediction, codedData.Slice(offset), width, height, atPixels, observer);
+        return DecodeArithmeticWithAt(flags.TemplateId, flags.TypicalPrediction, codedData.Slice(offset), width, height, atPixels, observer, allocator);
     }
 
     /// <summary>
@@ -75,10 +136,10 @@ internal static class Jbig2GenericRegionDecoder
     {
         if (flags.UseMmr)
         {
-            return Jbig2MmrDecoder.Decode(codedData, width, height, out _);
+            return Jbig2MmrDecoder.Decode(codedData, width, height, out _, Jbig2ArrayAllocator.Instance);
         }
 
-        return DecodeArithmeticWithAt(flags.TemplateId, flags.TypicalPrediction, codedData, width, height, atPixels);
+        return DecodeArithmeticWithAt(flags.TemplateId, flags.TypicalPrediction, codedData, width, height, atPixels, observer: null, Jbig2ArrayAllocator.Instance);
     }
 
     /// <summary>
@@ -94,9 +155,38 @@ internal static class Jbig2GenericRegionDecoder
         int width,
         int height,
         in Jbig2AtPixels atPixels,
-        IJbig2ExecutionObserver? observer = null)
+        IJbig2ExecutionObserver? observer,
+        IJbig2MemoryAllocator allocator)
     {
-        Jbig2Bitmap bitmap = new(width, height);
+        Jbig2Bitmap bitmap = new(width, height, allocator);
+
+        try
+        {
+            DecodeArithmeticRows(templateId, typicalPrediction, codedData, new Jbig2RegionBand(bitmap), height, atPixels, observer);
+        }
+        catch
+        {
+            bitmap.Dispose();
+            throw;
+        }
+
+        return bitmap;
+    }
+
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+    private static void DecodeArithmeticRows(
+        int templateId,
+        bool typicalPrediction,
+        in ReadOnlySpan<byte> codedData,
+        Jbig2RegionBand band,
+        int height,
+        in Jbig2AtPixels atPixels,
+        IJbig2ExecutionObserver? observer)
+    {
+        Jbig2BitmapSpan bitmap = band.GetSpan();
+        int width = bitmap.Width;
         scoped var decoder = new Jbig2ArithmeticReader(codedData);
 
         int contextSize = Jbig2Templates.GetContextSize(templateId);
@@ -115,9 +205,10 @@ internal static class Jbig2GenericRegionDecoder
             _ => 0x9b25
         };
 
-        for (int y = 0; y < height; y++)
+        for (int row = 0; row < height; row++)
         {
             observer?.Notify();
+            int y = band.NextRows(1);
 
             if (typicalPrediction)
             {
@@ -137,7 +228,20 @@ internal static class Jbig2GenericRegionDecoder
 
             Jbig2RowDecoder.DecodeRow(ref decoder, bitmap, contexts, y, width, fastTemplate);
         }
+    }
 
-        return bitmap;
+    /// <summary>
+    /// Returns the rows above a row the templates read: two, or more when an AT pixel reaches further up.
+    /// </summary>
+    private static int GetContextRows(in Jbig2AtPixels atPixels)
+    {
+        int contextRows = 2;
+
+        foreach (sbyte atY in atPixels.AtY)
+        {
+            contextRows = Math.Max(contextRows, -atY);
+        }
+
+        return contextRows;
     }
 }

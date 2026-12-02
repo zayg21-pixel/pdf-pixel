@@ -25,7 +25,7 @@ internal static class Jbig2RowDecoder
 #endif
     public static void DecodeRow(
         ref Jbig2ArithmeticReader decoder,
-        Jbig2Bitmap bitmap,
+        in Jbig2BitmapSpan bitmap,
         in Span<byte> contexts,
         int y,
         int width,
@@ -47,7 +47,7 @@ internal static class Jbig2RowDecoder
 #endif
     public static void DecodeValue(
         ref Jbig2ArithmeticReader decoder,
-        Jbig2Bitmap bitmap,
+        in Jbig2BitmapSpan bitmap,
         in Span<byte> contexts,
         int x,
         int y,
@@ -76,7 +76,7 @@ internal static class Jbig2RowDecoder
 #endif
     public static void DecodeRowSlow(
         ref Jbig2ArithmeticReader decoder,
-        Jbig2Bitmap bitmap,
+        in Jbig2BitmapSpan bitmap,
         in Span<byte> contexts,
         int y,
         int width,
@@ -188,7 +188,7 @@ internal static class Jbig2RowDecoder
 #endif
     public static void DecodeRow(
         ref Jbig2ArithmeticReader decoder,
-        Jbig2Bitmap bitmap,
+        in Jbig2BitmapSpan bitmap,
         in Span<byte> contexts,
         int y,
         int width,
@@ -221,7 +221,7 @@ internal static class Jbig2RowDecoder
 #endif
     private static void DecodeDefaultTemplate0Row(
         ref Jbig2ArithmeticReader decoder,
-        Jbig2Bitmap bitmap,
+        in Jbig2BitmapSpan bitmap,
         in Span<byte> contexts,
         int y,
         int width)
@@ -318,7 +318,7 @@ internal static class Jbig2RowDecoder
 #endif
     private static void DecodeRowFast(
         ref Jbig2ArithmeticReader decoder,
-        Jbig2Bitmap bitmap,
+        in Jbig2BitmapSpan bitmap,
         in Span<byte> contexts,
         int y,
         int width,
@@ -620,12 +620,12 @@ internal static class Jbig2RowDecoder
 #endif
     public static void DecodeRefinementRow(
         ref Jbig2ArithmeticReader decoder,
-        Jbig2Bitmap bitmap,
+        in Jbig2BitmapSpan bitmap,
         in Span<byte> contexts,
         int y,
         int width,
         Jbig2RowTemplate tmpl,
-        Jbig2Bitmap reference,
+        in Jbig2BitmapSpan reference,
         int refDx,
         int refDy,
         bool usePrediction)
@@ -814,11 +814,11 @@ internal static class Jbig2RowDecoder
 #endif
     private static void DecodeDefaultRefinementTemplate0Row(
         ref Jbig2ArithmeticReader decoder,
-        Jbig2Bitmap bitmap,
+        in Jbig2BitmapSpan bitmap,
         in Span<byte> contexts,
         int y,
         int width,
-        Jbig2Bitmap reference,
+        in Jbig2BitmapSpan reference,
         int refDx,
         int refDy,
         bool usePrediction)
@@ -902,7 +902,7 @@ internal static class Jbig2RowDecoder
     /// is required.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static int GetImplicitValue(Jbig2Bitmap reference, int rx, int ry)
+    public static int GetImplicitValue(in Jbig2BitmapSpan reference, int rx, int ry)
     {
         int center = reference.GetPixel(rx, ry);
 
@@ -954,7 +954,7 @@ internal static class Jbig2RowDecoder
     /// Pixels outside the bitmap are 0.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static uint LoadRowWindow(Jbig2Bitmap bitmap, int row, int column)
+    private static uint LoadRowWindow(in Jbig2BitmapSpan bitmap, int row, int column)
     {
         if ((uint)row >= (uint)bitmap.Height || column >= bitmap.Width || column <= -32)
         {

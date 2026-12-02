@@ -1,3 +1,4 @@
+using PdfPixel.Memory;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime;
@@ -6,9 +7,9 @@ using System.Text;
 namespace PdfPixel.Diagnostics;
 
 /// <summary>
-/// Records the memory of this process while a workload runs: the private memory and the managed heap, garbage
-/// included, at a fixed interval, and what is alive after every full collection, the only collection that looks at
-/// every generation and the large object heap.
+/// Records the memory of this process while a workload runs: the private memory, the managed heap, garbage included,
+/// and the memory pool's statistics at a fixed interval, and what is alive after every full collection, the only
+/// collection that looks at every generation and the large object heap.
 /// </summary>
 public sealed class MemorySampler
 {
@@ -22,21 +23,23 @@ public sealed class MemorySampler
     private readonly List<FullCollection> _fullCollections = [];
     private readonly CancellationTokenSource _cancellation = new();
     private readonly Stopwatch _stopwatch = Stopwatch.StartNew();
+    private readonly PdfMemoryPool _memoryPool;
     private readonly Task _samplingTask;
     private long _lastBlockingIndex;
     private long _lastBackgroundIndex;
 
-    private MemorySampler()
+    private MemorySampler(PdfMemoryPool memoryPool)
     {
+        _memoryPool = memoryPool;
         _lastBlockingIndex = GC.GetGCMemoryInfo(GCKind.FullBlocking).Index;
         _lastBackgroundIndex = GC.GetGCMemoryInfo(GCKind.Background).Index;
         _samplingTask = Task.Run(Sample);
     }
 
     /// <summary>
-    /// Starts recording.
+    /// Starts recording, <paramref name="memoryPool"/>'s statistics included.
     /// </summary>
-    public static MemorySampler Start() => new();
+    public static MemorySampler Start(PdfMemoryPool memoryPool) => new(memoryPool);
 
     /// <summary>
     /// Stops recording, collects the whole heap compacted, records what is alive after it as what the run retained,
@@ -67,7 +70,11 @@ public sealed class MemorySampler
         while (!_cancellation.IsCancellationRequested)
         {
             process.Refresh();
-            _samples.Add(new MemorySample(_stopwatch.Elapsed.TotalMilliseconds, process.PrivateMemorySize64, GC.GetTotalMemory(forceFullCollection: false)));
+            _samples.Add(new MemorySample(
+                _stopwatch.Elapsed.TotalMilliseconds,
+                process.PrivateMemorySize64,
+                GC.GetTotalMemory(forceFullCollection: false),
+                _memoryPool.GetStatistics()));
 
             _lastBlockingIndex = RecordFullCollection(GCKind.FullBlocking, _lastBlockingIndex, "blocking");
             _lastBackgroundIndex = RecordFullCollection(GCKind.Background, _lastBackgroundIndex, "background");
@@ -108,11 +115,15 @@ public sealed class MemorySampler
     private void WriteSamples(string path)
     {
         StringBuilder builder = new();
-        builder.AppendLine("milliseconds,private_mb,managed_with_garbage_mb");
+        builder.AppendLine("milliseconds,private_mb,managed_with_garbage_mb,pool_held_mb,pool_arrays,pool_rented_mb,pool_peak_since_trim_mb,pool_allocated_mb,pool_dropped_mb,pool_trim_steps");
 
         foreach (MemorySample sample in _samples)
         {
-            builder.AppendLine(string.Create(CultureInfo.InvariantCulture, $"{sample.Milliseconds:F0},{ToMegabytes(sample.PrivateBytes):F1},{ToMegabytes(sample.ManagedBytes):F1}"));
+            PdfMemoryPoolStatistics pool = sample.Pool;
+
+            builder.AppendLine(string.Create(
+                CultureInfo.InvariantCulture,
+                $"{sample.Milliseconds:F0},{ToMegabytes(sample.PrivateBytes):F1},{ToMegabytes(sample.ManagedBytes):F1},{ToMegabytes(pool.HeldBytes):F1},{pool.ArrayCount},{ToMegabytes(pool.RentedBytes):F1},{ToMegabytes(pool.PeakRentedBytes):F1},{ToMegabytes(pool.AllocatedBytes):F1},{ToMegabytes(pool.DroppedBytes):F1},{pool.TrimSteps}"));
         }
 
         File.WriteAllText(path, builder.ToString());
@@ -148,7 +159,7 @@ public sealed class MemorySampler
 
     private static double ToMegabytes(long bytes) => bytes / BytesPerMegabyte;
 
-    private readonly record struct MemorySample(double Milliseconds, long PrivateBytes, long ManagedBytes);
+    private readonly record struct MemorySample(double Milliseconds, long PrivateBytes, long ManagedBytes, PdfMemoryPoolStatistics Pool);
 
     private readonly record struct FullCollection(
         double Milliseconds,

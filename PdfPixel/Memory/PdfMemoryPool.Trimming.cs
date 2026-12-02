@@ -21,16 +21,18 @@ public sealed partial class PdfMemoryPool
     public const float DefaultTrimStepRatio = 0.5f;
 
     /// <summary>
-    /// Default of the time without a return after which the pool takes a trim step, 200 milliseconds.
+    /// Default of the time without a rent or return after which the pool takes a trim step, 500 milliseconds.
     /// </summary>
-    public static readonly TimeSpan DefaultTrimDelay = TimeSpan.FromMilliseconds(200);
+    public static readonly TimeSpan DefaultTrimDelay = TimeSpan.FromMilliseconds(500);
 
     private readonly long _minimumTrimCapacity;
     private readonly float _trimStepRatio;
     private readonly int _trimDelayMilliseconds;
-    private int _lastReturnTicks;
+    private int _lastUseTicks;
     private long _peakRentedBytes;
     private long? _lastTrimCapacity;
+    private long _droppedBytes;
+    private int _trimSteps;
 
     /// <summary>
     /// Drops arrays no block is rented from, the largest first, until the pool holds at most
@@ -53,7 +55,7 @@ public sealed partial class PdfMemoryPool
     }
 
     /// <summary>
-    /// Takes a trim step when no block was returned for the trim delay; returns <see langword="false"/> once disposed.
+    /// Takes a trim step when no block was rented or returned for the trim delay; returns <see langword="false"/> once disposed.
     /// </summary>
     internal bool TrimAfterFullCollection()
     {
@@ -64,7 +66,7 @@ public sealed partial class PdfMemoryPool
                 return false;
             }
 
-            if (Environment.TickCount - _lastReturnTicks > _trimDelayMilliseconds)
+            if (Environment.TickCount - _lastUseTicks > _trimDelayMilliseconds)
             {
                 TakeTrimStep();
             }
@@ -74,18 +76,18 @@ public sealed partial class PdfMemoryPool
     }
 
     /// <summary>
-    /// Takes a trim step when the previous return is more than the trim delay ago.
+    /// Takes a trim step when the previous rent or return is more than the trim delay ago.
     /// </summary>
     private void RecordReturn()
     {
         int now = Environment.TickCount;
 
-        if (now - _lastReturnTicks > _trimDelayMilliseconds)
+        if (now - _lastUseTicks > _trimDelayMilliseconds)
         {
             TakeTrimStep();
         }
 
-        _lastReturnTicks = now;
+        _lastUseTicks = now;
     }
 
     private void TakeTrimStep()
@@ -101,6 +103,7 @@ public sealed partial class PdfMemoryPool
         DropUnusedArrays(capacity);
         _lastTrimCapacity = capacity;
         _peakRentedBytes = _rentedBytes;
+        _trimSteps++;
     }
 
     /// <summary>
@@ -136,6 +139,7 @@ public sealed partial class PdfMemoryPool
             ForgetFreeSegments(array);
             _arrays.Remove(array);
             _heldBytes -= array.Bytes.Length;
+            _droppedBytes += array.Bytes.Length;
         }
     }
 

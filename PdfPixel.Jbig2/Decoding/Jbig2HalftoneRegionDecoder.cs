@@ -18,18 +18,18 @@ internal static class Jbig2HalftoneRegionDecoder
     /// <param name="segmentData">Encoded halftone region data (after the region info).</param>
     /// <param name="regionInfo">Region dimensions and position.</param>
     /// <param name="patterns">Available pattern bitmaps from the referred pattern dictionary.</param>
-    /// <returns>Decoded region bitmap.</returns>
+    /// <returns>Decoded region.</returns>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public static Jbig2Bitmap Decode(
+    public static Jbig2HalftoneRegion Decode(
         in ReadOnlySpan<byte> segmentData,
         Jbig2RegionHeader regionInfo,
         Jbig2Bitmap[] patterns)
     {
         if (segmentData.Length < 21 || patterns == null || patterns.Length == 0)
         {
-            return new Jbig2Bitmap(regionInfo.Width, regionInfo.Height);
+            return new Jbig2HalftoneRegion(regionInfo.Width, regionInfo.Height);
         }
 
         // Parse halftone region flags (ITU-T T.88 Section 7.4.5.1.1)
@@ -57,14 +57,14 @@ internal static class Jbig2HalftoneRegionDecoder
 
         if (gridWidth <= 0 || gridHeight <= 0)
         {
-            return new Jbig2Bitmap(regionInfo.Width, regionInfo.Height);
+            return new Jbig2HalftoneRegion(regionInfo.Width, regionInfo.Height);
         }
 
         // Sanity check to prevent OOM on corrupt data
         long gridCells = (long)gridWidth * gridHeight;
         if (gridCells > 100_000_000)
         {
-            return new Jbig2Bitmap(regionInfo.Width, regionInfo.Height);
+            return new Jbig2HalftoneRegion(regionInfo.Width, regionInfo.Height);
         }
 
         // Determine number of gray-scale bit planes
@@ -88,12 +88,13 @@ internal static class Jbig2HalftoneRegionDecoder
         if (enableSkip)
         {
             skipBitmap = new Jbig2Bitmap(gridWidth, gridHeight);
+            Jbig2BitmapSpan skipPixels = skipBitmap.GetSpan();
             int hpw = patterns[0].Width;
             int hph = patterns[0].Height;
 
             for (int mg = 0; mg < gridHeight; mg++)
             {
-                Span<byte> skipRow = skipBitmap.GetRow(mg);
+                Span<byte> skipRow = skipPixels.GetRow(mg);
                 for (int ng = 0; ng < gridWidth; ng++)
                 {
                     long x = (gridOffsetX + ((long)mg * gridVectorY) + ((long)ng * gridVectorX)) >> 8;
@@ -126,39 +127,19 @@ internal static class Jbig2HalftoneRegionDecoder
             DecodeArithmeticPlanes(codedData, gridWidth, gridHeight, bitsPerValue, templateId, skipBitmap, grayScaleBitPlanes);
         }
 
-        // Build pattern indices using Gray-code decoding (ITU-T T.88 Section 6.6.5.2)
-
-        Jbig2Bitmap regionBitmap = new(regionInfo.Width, regionInfo.Height, defaultPixel);
-
-        for (int mg = 0; mg < gridHeight; mg++)
-        {
-            for (int ng = 0; ng < gridWidth; ng++)
-            {
-                // Gray-code to binary conversion (progressive XOR)
-                int bit = 0;
-                int patternIndex = 0;
-                for (int j = bitsPerValue - 1; j >= 0; j--)
-                {
-                    bit ^= grayScaleBitPlanes[j].GetPixel(ng, mg);
-                    patternIndex |= bit << j;
-                }
-
-                if (patternIndex < 0 || patternIndex >= numberOfPatterns)
-                {
-                    continue;
-                }
-
-                Jbig2Bitmap pattern = patterns[patternIndex];
-
-                // Compute pattern position using grid vectors (1/256 pixel units)
-                int x = (gridOffsetX + (mg * gridVectorY) + (ng * gridVectorX)) >> 8;
-                int y = (gridOffsetY + (mg * gridVectorX) - (ng * gridVectorY)) >> 8;
-
-                regionBitmap.Composite(pattern, x, y, combinationOp);
-            }
-        }
-
-        return regionBitmap;
+        return new Jbig2HalftoneRegion(
+            regionInfo.Width,
+            regionInfo.Height,
+            defaultPixel,
+            combinationOp,
+            patterns,
+            grayScaleBitPlanes,
+            gridWidth,
+            gridHeight,
+            gridOffsetX,
+            gridOffsetY,
+            gridVectorX,
+            gridVectorY);
     }
 
     /// <summary>
@@ -181,7 +162,7 @@ internal static class Jbig2HalftoneRegionDecoder
                 continue;
             }
 
-            planes[plane] = Jbig2MmrDecoder.Decode(data.Slice(offset), gridWidth, gridHeight, out int bytesConsumed);
+            planes[plane] = Jbig2MmrDecoder.Decode(data.Slice(offset), gridWidth, gridHeight, out int bytesConsumed, Jbig2ArrayAllocator.Instance);
             offset += bytesConsumed;
         }
     }
@@ -213,16 +194,17 @@ internal static class Jbig2HalftoneRegionDecoder
         for (int plane = bitsPerValue - 1; plane >= 0; plane--)
         {
             Jbig2Bitmap bitmap = new(gridWidth, gridHeight);
+            Jbig2BitmapSpan pixels = bitmap.GetSpan();
 
             for (int y = 0; y < gridHeight; y++)
             {
                 if (skipBitmap != null)
                 {
-                    DecodeRowWithSkip(ref decoder, bitmap, contexts, y, gridWidth, template, skipBitmap);
+                    DecodeRowWithSkip(ref decoder, pixels, contexts, y, gridWidth, template, skipBitmap.GetRowReadOnly(y));
                 }
                 else
                 {
-                    Jbig2RowDecoder.DecodeRow(ref decoder, bitmap, contexts, y, gridWidth, template);
+                    Jbig2RowDecoder.DecodeRow(ref decoder, pixels, contexts, y, gridWidth, template);
                 }
             }
 
@@ -241,15 +223,13 @@ internal static class Jbig2HalftoneRegionDecoder
 #endif
     private static void DecodeRowWithSkip(
         ref Jbig2ArithmeticReader decoder,
-        Jbig2Bitmap bitmap,
+        in Jbig2BitmapSpan bitmap,
         in Span<byte> contexts,
         int y,
         int width,
         in ReadOnlySpan<Jbig2ContextPixel> templatePixels,
-        Jbig2Bitmap skipBitmap)
+        in ReadOnlySpan<byte> skipRow)
     {
-        ReadOnlySpan<byte> skipRow = skipBitmap.GetRowReadOnly(y);
-
         for (int x = 0; x < width; x++)
         {
             if ((skipRow[x >> 3] & (0x80 >> (x & 7))) != 0)

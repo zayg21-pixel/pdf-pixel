@@ -190,7 +190,8 @@ internal static class Jbig2SymbolDictionaryDecoder
                     codedData.Slice(startBytePos, bitmapSize),
                     totalWidth,
                     currentHeight,
-                    out _);
+                    out _,
+                    Jbig2ArrayAllocator.Instance);
 
                 huffDecoder.SetBytePosition(bitmapEnd);
             }
@@ -213,13 +214,7 @@ internal static class Jbig2SymbolDictionaryDecoder
                     }
 
                     Jbig2Bitmap symbol = new(w, currentHeight);
-                    for (int y = 0; y < currentHeight; y++)
-                    {
-                        for (int x = 0; x < w && (xOffset + x) < collectiveBitmap.Width; x++)
-                        {
-                            symbol.SetPixel(x, y, collectiveBitmap.GetPixel(xOffset + x, y));
-                        }
-                    }
+                    symbol.GetSpan().Composite(collectiveBitmap.GetSpan(), -xOffset, 0, Jbig2CombinationOperator.Replace);
 
                     newSymbols.Add(symbol);
                     xOffset += w;
@@ -246,11 +241,13 @@ internal static class Jbig2SymbolDictionaryDecoder
     private static Jbig2Bitmap ReadUncompressedBitmap(Jbig2HuffmanDecoder reader, int width, int height)
     {
         Jbig2Bitmap bitmap = new(width, height);
+        Jbig2BitmapSpan pixels = bitmap.GetSpan();
+
         for (int y = 0; y < height; y++)
         {
             for (int x = 0; x < width; x++)
             {
-                bitmap.SetPixel(x, y, reader.ReadBit());
+                pixels.SetPixel(x, y, reader.ReadBit());
             }
 
             reader.ByteAlign();

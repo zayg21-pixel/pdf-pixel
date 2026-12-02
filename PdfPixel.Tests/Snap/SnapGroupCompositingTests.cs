@@ -1,6 +1,15 @@
+using PdfPixel.Color;
+using PdfPixel.Color.Paint;
+using PdfPixel.Commands.Cache;
 using PdfPixel.Geometry;
+using PdfPixel.Memory;
+using PdfPixel.Snap;
+using PdfPixel.Snap.Color;
+using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Transparency;
 using PdfPixel.Transparency;
+using System;
+using System.Collections.Generic;
 using Xunit;
 
 namespace PdfPixel.Tests.Snap;
@@ -17,7 +26,8 @@ public class SnapGroupCompositingTests
     [Fact]
     public void Element_Normal_IsSourceOver()
     {
-        SnapLayer page = CreatePage([0.2f, 0.4f, 0.6f]);
+        using LayerFactory layers = new();
+        SnapLayer page = layers.CreatePage([0.2f, 0.4f, 0.6f]);
 
         Composite(page, [1, 0, 0], 1, 0.5f, PdfBlendMode.Normal);
 
@@ -27,7 +37,8 @@ public class SnapGroupCompositingTests
     [Fact]
     public void Element_PartialShape_WeighsLikeOpacity()
     {
-        SnapLayer page = CreatePage([0, 0, 1]);
+        using LayerFactory layers = new();
+        SnapLayer page = layers.CreatePage([0, 0, 1]);
 
         Composite(page, [1, 0, 0], 0.25f, 0.25f, PdfBlendMode.Normal);
 
@@ -37,7 +48,8 @@ public class SnapGroupCompositingTests
     [Fact]
     public void Element_Multiply_MultipliesOpaqueBackdrop()
     {
-        SnapLayer page = CreatePage([0.5f, 1, 0.2f]);
+        using LayerFactory layers = new();
+        SnapLayer page = layers.CreatePage([0.5f, 1, 0.2f]);
 
         Composite(page, [0.5f, 0.5f, 1], 1, 1, PdfBlendMode.Multiply);
 
@@ -47,8 +59,9 @@ public class SnapGroupCompositingTests
     [Fact]
     public void NonIsolatedGroup_BlendsWithItsBackdrop()
     {
-        SnapLayer page = CreatePage([0.5f, 1, 0.2f]);
-        SnapLayer group = new(Pixel, SnapBlendingSpace.Rgb, isolated: false, knockout: false, page);
+        using LayerFactory layers = new();
+        SnapLayer page = layers.CreatePage([0.5f, 1, 0.2f]);
+        SnapLayer group = layers.Open(isolated: false, knockout: false, page);
 
         Composite(group, [0.5f, 0.5f, 1], 1, 1, PdfBlendMode.Multiply);
         CompositeInto(page, group, 1);
@@ -59,8 +72,9 @@ public class SnapGroupCompositingTests
     [Fact]
     public void IsolatedGroup_DoesNotBlendWithItsBackdrop()
     {
-        SnapLayer page = CreatePage([0.5f, 1, 0.2f]);
-        SnapLayer group = new(Pixel, SnapBlendingSpace.Rgb, isolated: true, knockout: false, page);
+        using LayerFactory layers = new();
+        SnapLayer page = layers.CreatePage([0.5f, 1, 0.2f]);
+        SnapLayer group = layers.Open(isolated: true, knockout: false, page);
 
         Composite(group, [0.5f, 0.5f, 1], 1, 1, PdfBlendMode.Multiply);
         CompositeInto(page, group, 1);
@@ -71,8 +85,9 @@ public class SnapGroupCompositingTests
     [Fact]
     public void NonIsolatedGroup_FactorsItsBackdropOut()
     {
-        SnapLayer page = CreatePage([0, 0, 1]);
-        SnapLayer group = new(Pixel, SnapBlendingSpace.Rgb, isolated: false, knockout: false, page);
+        using LayerFactory layers = new();
+        SnapLayer page = layers.CreatePage([0, 0, 1]);
+        SnapLayer group = layers.Open(isolated: false, knockout: false, page);
 
         Composite(group, [1, 0, 0], 1, 0.4f, PdfBlendMode.Normal);
 
@@ -92,9 +107,10 @@ public class SnapGroupCompositingTests
     [Fact]
     public void KnockoutGroup_LaterElementReplacesEarlierOne()
     {
-        SnapLayer page = CreatePage([1, 1, 1]);
-        SnapLayer knockout = new(Pixel, SnapBlendingSpace.Rgb, isolated: true, knockout: true, page);
-        SnapLayer ordinary = new(Pixel, SnapBlendingSpace.Rgb, isolated: true, knockout: false, page);
+        using LayerFactory layers = new();
+        SnapLayer page = layers.CreatePage([1, 1, 1]);
+        SnapLayer knockout = layers.Open(isolated: true, knockout: true, page);
+        SnapLayer ordinary = layers.Open(isolated: true, knockout: false, page);
 
         foreach (SnapLayer group in new[] { knockout, ordinary })
         {
@@ -114,8 +130,9 @@ public class SnapGroupCompositingTests
     [Fact]
     public void KnockoutGroup_PartialShape_KnocksOutInProportion()
     {
-        SnapLayer page = CreatePage([1, 1, 1]);
-        SnapLayer group = new(Pixel, SnapBlendingSpace.Rgb, isolated: true, knockout: true, page);
+        using LayerFactory layers = new();
+        SnapLayer page = layers.CreatePage([1, 1, 1]);
+        SnapLayer group = layers.Open(isolated: true, knockout: true, page);
 
         Composite(group, [1, 0, 0], 1, 1, PdfBlendMode.Normal);
         Composite(group, [0, 0, 1], 0.5f, 0.5f, PdfBlendMode.Normal);
@@ -128,40 +145,52 @@ public class SnapGroupCompositingTests
     }
 
     [Fact]
-    public void SoftMask_ScalesTheGroupOpacityOnly()
+    public void SoftMask_ScalesTheGroupOpacity()
     {
-        SnapLayer page = CreatePage([0, 0, 0]);
-        SnapLayer group = new(Pixel, SnapBlendingSpace.Rgb, isolated: true, knockout: false, page);
+        using LayerFactory layers = new();
+        SnapLayer page = layers.CreatePage([0, 0, 0]);
+        SnapLayer group = layers.Open(isolated: true, knockout: false, page);
 
         Composite(group, [1, 1, 1], 1, 1, PdfBlendMode.Normal);
-        group.ApplyMaskRow(0, 0, [0.25f]);
 
-        var color = new float[3];
-        (float alpha, float shape) = GetResult(group, color);
+        PdfPaint paint = new(PdfPaintStyle.Fill);
+        SnapRowValues mask = new([0.25f], false);
+        page.ComposeGroupRow(0, 0, 1, group, page.GetGroupConverter(group, paint), SnapRowValues.One, mask, paint);
 
-        Assert.Equal(0.25f, alpha, Tolerance);
-        Assert.Equal(1f, shape, Tolerance);
-        Assert.Equal(1f, color[0], Tolerance);
-    }
-
-    private static SnapLayer CreatePage(float[] opaqueColor)
-    {
-        SnapLayer page = new(Pixel, SnapBlendingSpace.Rgb, isolated: true, knockout: false, parent: null);
-        Composite(page, opaqueColor, 1, 1, PdfBlendMode.Normal);
-
-        return page;
+        AssertResult(page, [0.25f, 0.25f, 0.25f], 1, 1);
     }
 
     private static void Composite(SnapLayer layer, float[] color, float shape, float alpha, PdfBlendMode blendMode)
-        => layer.CompositeRow(0, 0, color, 3, [shape], [alpha], blendMode);
+    {
+        SnapRowValues colors = new(color, false);
+        SnapRowValues shapes = new([shape], false);
+        SnapRowValues alphas = new([alpha], false);
+        SnapSourceRow row = new(0, 0, 1, colors, SnapRowValues.One, shapes, alphas, SnapRowValues.One, 1, alphaIsShape: false);
 
+        layer.Compose(row, blendMode);
+    }
+
+    /// <summary>
+    /// Reads the layer's pixel, its color divided by its alpha into <paramref name="color"/>.
+    /// </summary>
     private static (float Alpha, float Shape) GetResult(SnapLayer layer, float[] color)
     {
-        var alphas = new float[1];
-        var shapes = new float[1];
-        layer.GetResultRow(0, 0, color, alphas, shapes);
+        ReadOnlySpan<float> values = layer.ReadRow(0, 0, 1);
+        float alpha = values[color.Length];
 
-        return (alphas[0], shapes[0]);
+        for (int component = 0; component < color.Length; component++)
+        {
+            if (alpha > 0)
+            {
+                color[component] = values[component] / alpha;
+            }
+            else
+            {
+                color[component] = 0;
+            }
+        }
+
+        return (alpha, layer.ReadShapeRow(0, 0, 1)[0]);
     }
 
     private static void CompositeInto(SnapLayer parent, SnapLayer group, float constantAlpha)
@@ -182,6 +211,65 @@ public class SnapGroupCompositingTests
         for (int component = 0; component < 3; component++)
         {
             Assert.Equal(expectedColor[component], color[component], Tolerance);
+        }
+    }
+
+    /// <summary>
+    /// Opens one-pixel RGB layers that keep their shape, over memory returned when disposed.
+    /// </summary>
+    private sealed class LayerFactory : IDisposable
+    {
+        private readonly PdfMemoryPool _memoryPool = new();
+        private readonly CommandCache _commandCache = new();
+        private readonly SnapScratchBuffer _scratch;
+        private readonly SnapColorConverterCache _converters;
+        private readonly List<PdfMemoryBlock> _blocks = [];
+        private readonly List<SnapLayer> _layers = [];
+
+        public LayerFactory()
+        {
+            _scratch = new SnapScratchBuffer(_memoryPool);
+            _converters = SnapColorConverterCache.Get(_commandCache, PdfDeviceProfiles.Default);
+        }
+
+        /// <summary>
+        /// Opens an isolated layer filled with <paramref name="opaqueColor"/>.
+        /// </summary>
+        public SnapLayer CreatePage(float[] opaqueColor)
+        {
+            SnapLayer page = Open(isolated: true, knockout: false, parent: null);
+            Composite(page, opaqueColor, 1, 1, PdfBlendMode.Normal);
+
+            return page;
+        }
+
+        public SnapLayer Open(bool isolated, bool knockout, SnapLayer? parent)
+        {
+            PdfTransparencyGroupContext context = new(null, isolated, knockout);
+            SnapLayerGroup group = SnapLayerGroup.Resolve(context, parent);
+            PdfMemoryBlock block = _memoryPool.Rent(SnapLayer.GetResultLength(Pixel, group));
+            _blocks.Add(block);
+
+            SnapLayer layer = new(SnapLayer.CreateResult(Pixel, group, block.Memory), Pixel, group, parent, _scratch, _converters, keepsShape: true);
+            _layers.Add(layer);
+
+            return layer;
+        }
+
+        public void Dispose()
+        {
+            foreach (SnapLayer layer in _layers)
+            {
+                layer.Dispose();
+            }
+
+            foreach (PdfMemoryBlock block in _blocks)
+            {
+                block.Dispose();
+            }
+
+            _commandCache.Dispose();
+            _memoryPool.Dispose();
         }
     }
 }

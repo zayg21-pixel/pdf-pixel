@@ -22,13 +22,15 @@ internal static class Jbig2RefinementRegionDecoder
     /// <param name="reference">Reference bitmap to refine.</param>
     /// <param name="referenceOffsetX">X offset of reference bitmap relative to output.</param>
     /// <param name="referenceOffsetY">Y offset of reference bitmap relative to output.</param>
+    /// <param name="allocator">Allocator of the bitmap's memory.</param>
     /// <returns>Refined bitmap.</returns>
     public static Jbig2Bitmap Decode(
         in ReadOnlySpan<byte> data,
         Jbig2RegionHeader regionHeader,
         Jbig2Bitmap? reference,
-        int referenceOffsetX = 0,
-        int referenceOffsetY = 0)
+        int referenceOffsetX,
+        int referenceOffsetY,
+        IJbig2MemoryAllocator allocator)
     {
         if (data.IsEmpty)
         {
@@ -36,35 +38,87 @@ internal static class Jbig2RefinementRegionDecoder
         }
 
         Jbig2RefinementRegionFlags flags = new(data[0]);
-        int atCount = flags.AtPixelCount;
-        Jbig2AtPixels atPixels = Jbig2SegmentParser.ReadAtPixelPairs(data.Slice(1), atCount);
-        int offset = 1 + (atCount * 2);
+        Jbig2AtPixels atPixels = Jbig2SegmentParser.ReadAtPixelPairs(data.Slice(1), flags.AtPixelCount);
+        Jbig2Bitmap bitmap = new(regionHeader.Width, regionHeader.Height, allocator);
 
         if (reference == null)
         {
-            return new Jbig2Bitmap(regionHeader.Width, regionHeader.Height);
+            return bitmap;
         }
 
-        Jbig2Bitmap bitmap = new(regionHeader.Width, regionHeader.Height);
-        Jbig2ArithmeticReader decoder = new(data.Slice(offset));
-
-        int contextSize = (flags.TemplateId == 0) ? 1 << 13 : 1 << 10;
-        Span<byte> contexts = new byte[contextSize];
-
-        DecodeRegion(
-            ref decoder,
-            bitmap,
-            contexts,
-            regionHeader.Width,
-            regionHeader.Height,
-            flags.TemplateId,
-            reference,
-            referenceOffsetX,
-            referenceOffsetY,
-            Jbig2Templates.BuildRefinementTemplate(flags.TemplateId, atPixels.AtX, atPixels.AtY),
-            flags.TypicalPrediction);
+        try
+        {
+            DecodeSegmentRegion(data, flags, atPixels, new Jbig2RegionBand(bitmap), regionHeader.Height, reference, referenceOffsetX, referenceOffsetY);
+        }
+        catch
+        {
+            bitmap.Dispose();
+            throw;
+        }
 
         return bitmap;
+    }
+
+    /// <summary>
+    /// Decodes an immediate refinement region onto <paramref name="target"/> at the region's position with its
+    /// combination operator, a band of rows at a time; <paramref name="reference"/> may be the target itself.
+    /// </summary>
+    /// <param name="data">Flags byte, optional AT pixels, then encoded refinement data.</param>
+    /// <param name="regionHeader">Region header carrying dimensions and placement metadata.</param>
+    /// <param name="target">The page the region is composited onto.</param>
+    /// <param name="reference">Reference bitmap to refine.</param>
+    /// <param name="referenceOffsetX">X offset of reference bitmap relative to output.</param>
+    /// <param name="referenceOffsetY">Y offset of reference bitmap relative to output.</param>
+    /// <param name="allocator">Allocator of the band's memory.</param>
+    public static void Decode(
+        in ReadOnlySpan<byte> data,
+        Jbig2RegionHeader regionHeader,
+        Jbig2Bitmap target,
+        Jbig2Bitmap reference,
+        int referenceOffsetX,
+        int referenceOffsetY,
+        IJbig2MemoryAllocator allocator)
+    {
+        if (data.IsEmpty)
+        {
+            throw new InvalidOperationException("JBIG2 refinement region data too short: missing flags byte.");
+        }
+
+        Jbig2RefinementRegionFlags flags = new(data[0]);
+        Jbig2AtPixels atPixels = Jbig2SegmentParser.ReadAtPixelPairs(data.Slice(1), flags.AtPixelCount);
+
+        // The template reads the region row above and, when the reference is the target, the reference rows above the
+        // reference pixel, which must not be composited yet.
+        int contextRows = 1;
+        int referenceRowsAbove = 1;
+
+        if (flags.TemplateId == 0)
+        {
+            contextRows = Math.Max(1, -atPixels.AtY[0]);
+            referenceRowsAbove = Math.Max(1, -atPixels.AtY[1]);
+        }
+
+        int flushLag = 0;
+
+        if (reference == target)
+        {
+            flushLag = referenceRowsAbove;
+        }
+
+        using Jbig2RegionBand band = new(
+            target,
+            regionHeader.X,
+            regionHeader.Y,
+            regionHeader.CombinationOperator,
+            regionHeader.Width,
+            regionHeader.Height,
+            defaultPixel: 0,
+            contextRows,
+            flushLag,
+            allocator);
+
+        DecodeSegmentRegion(data, flags, atPixels, band, regionHeader.Height, reference, referenceOffsetX, referenceOffsetY);
+        band.Finish();
     }
 
     /// <summary>
@@ -92,18 +146,49 @@ internal static class Jbig2RefinementRegionDecoder
 
         DecodeRegion(
             ref decoder,
-            bitmap,
+            new Jbig2RegionBand(bitmap),
             contexts,
-            width,
             height,
             context.RefinementTemplate,
-            reference,
+            reference.GetSpan(),
             referenceOffsetX,
             referenceOffsetY,
             context.RefinementRowTemplate,
             prediction: false);
 
         return bitmap;
+    }
+
+    /// <summary>
+    /// Decodes the coded data of a refinement region segment, after its flags byte and AT pixels, into
+    /// <paramref name="band"/>.
+    /// </summary>
+    private static void DecodeSegmentRegion(
+        in ReadOnlySpan<byte> data,
+        in Jbig2RefinementRegionFlags flags,
+        in Jbig2AtPixels atPixels,
+        Jbig2RegionBand band,
+        int height,
+        Jbig2Bitmap reference,
+        int referenceOffsetX,
+        int referenceOffsetY)
+    {
+        Jbig2ArithmeticReader decoder = new(data.Slice(1 + (flags.AtPixelCount * 2)));
+
+        int contextSize = (flags.TemplateId == 0) ? 1 << 13 : 1 << 10;
+        Span<byte> contexts = new byte[contextSize];
+
+        DecodeRegion(
+            ref decoder,
+            band,
+            contexts,
+            height,
+            flags.TemplateId,
+            reference.GetSpan(),
+            referenceOffsetX,
+            referenceOffsetY,
+            Jbig2Templates.BuildRefinementTemplate(flags.TemplateId, atPixels.AtX, atPixels.AtY),
+            flags.TypicalPrediction);
     }
 
     /// <summary>
@@ -115,17 +200,18 @@ internal static class Jbig2RefinementRegionDecoder
 #endif
     private static void DecodeRegion(
         ref Jbig2ArithmeticReader decoder,
-        Jbig2Bitmap bitmap,
+        Jbig2RegionBand band,
         in Span<byte> contexts,
-        int width,
         int height,
         int templateId,
-        Jbig2Bitmap reference,
+        in Jbig2BitmapSpan reference,
         int refDx,
         int refDy,
         Jbig2RowTemplate rowTemplate,
         bool prediction)
     {
+        Jbig2BitmapSpan bitmap = band.GetSpan();
+
         // TPGRON start context (ITU-T T.88 Table 13):
         // Context with only the reference center pixel (rx, ry) bit set:
         // template 0 → bit 8 = 0x0100, template 1 → bit 7 = 0x0080
@@ -140,16 +226,19 @@ internal static class Jbig2RefinementRegionDecoder
                 ltp ^= sltp;
             }
 
+            int row = band.NextRows(1);
+
+            // The band's row holds region row y: the reference row stays y - refDy.
             Jbig2RowDecoder.DecodeRefinementRow(
                 ref decoder,
                 bitmap,
                 contexts,
-                y,
-                width,
+                row,
+                bitmap.Width,
                 rowTemplate,
                 reference,
                 refDx,
-                refDy,
+                refDy + row - y,
                 usePrediction: ltp != 0);
         }
     }

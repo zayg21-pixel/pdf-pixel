@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using PdfPixel.Color;
 using PdfPixel.Png;
 using SkiaSharp;
 using Xunit;
@@ -167,14 +166,10 @@ public class PngDecodingTests
         byte[] data = File.ReadAllBytes(Path.Combine(PngFolder, "rgb8-metadata.png"));
         PngImageInfo info = PngImageInfo.Parse(data);
 
-        using Stream? profileStream = typeof(ProfileResources).Assembly.GetManifestResourceStream("PdfPixel.Color.EmbeddedData.CompactCmyk.icc");
-        Assert.NotNull(profileStream);
-
-        using MemoryStream expectedProfile = new();
-        profileStream.CopyTo(expectedProfile);
+        byte[] expectedProfile = File.ReadAllBytes(Path.Combine(PngFolder, "rgb8-metadata.icc"));
 
         Assert.Equal("Test profile", info.IccProfileName);
-        Assert.Equal(expectedProfile.ToArray(), info.IccProfile);
+        Assert.Equal(expectedProfile, info.IccProfile);
         Assert.Equal(new byte[] { 8, 7, 6 }, info.SignificantBits);
 
         Assert.NotNull(info.BackgroundColor);

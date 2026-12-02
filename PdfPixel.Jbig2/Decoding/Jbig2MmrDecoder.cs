@@ -20,14 +20,37 @@ internal static class Jbig2MmrDecoder
     /// <param name="width">Region width in pixels.</param>
     /// <param name="height">Region height in pixels.</param>
     /// <param name="bytesConsumed">Number of bytes consumed from <paramref name="data"/>.</param>
+    /// <param name="allocator">Allocator of the bitmap's memory.</param>
     /// <param name="observer">Observer to notify on each decoded row.</param>
     /// <returns>Decoded bitmap.</returns>
+    internal static Jbig2Bitmap Decode(in ReadOnlySpan<byte> data, int width, int height, out int bytesConsumed, IJbig2MemoryAllocator allocator, IJbig2ExecutionObserver? observer = null)
+    {
+        Jbig2Bitmap bitmap = new(width, height, allocator);
+
+        try
+        {
+            bytesConsumed = Decode(data, new Jbig2RegionBand(bitmap), height, observer);
+        }
+        catch
+        {
+            bitmap.Dispose();
+            throw;
+        }
+
+        return bitmap;
+    }
+
+    /// <summary>
+    /// Decodes <paramref name="height"/> MMR-coded rows into <paramref name="band"/> and returns the number of bytes
+    /// consumed from <paramref name="data"/>.
+    /// </summary>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    internal static Jbig2Bitmap Decode(in ReadOnlySpan<byte> data, int width, int height, out int bytesConsumed, IJbig2ExecutionObserver? observer = null)
+    internal static int Decode(in ReadOnlySpan<byte> data, Jbig2RegionBand band, int height, IJbig2ExecutionObserver? observer)
     {
-        Jbig2Bitmap bitmap = new(width, height);
+        Jbig2BitmapSpan bitmap = band.GetSpan();
+        int width = bitmap.Width;
         CcittBitReader reader = new(in data, 0, 0, 0);
 
         var referenceChanges = new int[width + 2];
@@ -37,17 +60,17 @@ internal static class Jbig2MmrDecoder
         var runs = new int[width + 1];
         int runsCount = 0;
 
-        for (int y = 0; y < height; y++)
+        for (int row = 0; row < height; row++)
         {
             observer?.Notify();
+            int y = band.NextRows(1);
 
             runsCount = 0;
             ReadOnlySpan<int> refChanges = new(referenceChanges, 0, changesCount);
             CcittG4TwoDDecoder.DecodeTwoDLine(ref reader, width, refChanges, runs, ref runsCount);
 
             ReadOnlySpan<int> decodedRuns = new(runs, 0, runsCount);
-            Span<byte> row = bitmap.GetRow(y);
-            CcittRaster.RasterizeRuns(row, decodedRuns, 0, width, blackIs1: true);
+            CcittRaster.RasterizeRuns(bitmap.GetRow(y), decodedRuns, 0, width, blackIs1: true);
 
             changesCount = CcittRaster.BuildReferenceChangeList(decodedRuns, width, referenceChanges);
         }
@@ -57,7 +80,6 @@ internal static class Jbig2MmrDecoder
         reader.TryConsumeEol();
         reader.TryConsumeEol();
 
-        bytesConsumed = reader.ConsumedByteIndex;
-        return bitmap;
+        return reader.ConsumedByteIndex;
     }
 }

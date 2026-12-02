@@ -8,8 +8,9 @@ namespace PdfPixel.Jbig2;
 /// <summary>
 /// Holds all decoded JBIG2 segment artifacts accumulated during stream processing.
 /// Provides typed accessors and helpers for cross-segment reference resolution.
+/// Disposing it disposes the intermediate region bitmaps it holds.
 /// </summary>
-public sealed class Jbig2SegmentCache
+public sealed class Jbig2SegmentCache : IDisposable
 {
     private readonly Dictionary<uint, Jbig2SegmentHeader> _segmentMap = [];
     private readonly Dictionary<uint, Jbig2Bitmap[]> _symbolDictionaries = [];
@@ -117,9 +118,17 @@ public sealed class Jbig2SegmentCache
     }
 
     /// <summary>
-    /// Stores an intermediate region bitmap for later reference by other segments.
+    /// Stores an intermediate region bitmap for later reference by other segments, disposing the one it replaces.
     /// </summary>
-    internal void AddIntermediateRegion(uint segmentNumber, Jbig2Bitmap bitmap) => _intermediateRegions[segmentNumber] = bitmap;
+    internal void AddIntermediateRegion(uint segmentNumber, Jbig2Bitmap bitmap)
+    {
+        if (_intermediateRegions.TryGetValue(segmentNumber, out Jbig2Bitmap? replaced))
+        {
+            replaced.Dispose();
+        }
+
+        _intermediateRegions[segmentNumber] = bitmap;
+    }
 
     /// <summary>
     /// Resolves the primary reference bitmap for a refinement region from the segment's
@@ -190,5 +199,16 @@ public sealed class Jbig2SegmentCache
         {
             _intermediateRegions[pair.Key] = pair.Value;
         }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        foreach (Jbig2Bitmap bitmap in _intermediateRegions.Values)
+        {
+            bitmap.Dispose();
+        }
+
+        _intermediateRegions.Clear();
     }
 }

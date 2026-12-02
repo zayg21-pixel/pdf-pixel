@@ -147,8 +147,7 @@ internal static class Jbig2SymbolDictionaryArithmeticDecoder
                 combinedSymbols,
                 context.AggregateContext);
 
-            result = new Jbig2Bitmap(symbolWidth, symbolHeight);
-            placements.Compose(result, 0, 0, Jbig2CombinationOperator.Replace);
+            result = placements.CreateRegion(Jbig2ArrayAllocator.Instance);
         }
         else
         {
@@ -198,10 +197,11 @@ internal static class Jbig2SymbolDictionaryArithmeticDecoder
         Jbig2RowTemplate fastTemplate)
     {
         Jbig2Bitmap bitmap = new(width, height);
+        Jbig2BitmapSpan pixels = bitmap.GetSpan();
 
         for (int y = 0; y < height; y++)
         {
-            Jbig2RowDecoder.DecodeRow(ref decoder, bitmap, contexts, y, width, fastTemplate);
+            Jbig2RowDecoder.DecodeRow(ref decoder, pixels, contexts, y, width, fastTemplate);
         }
 
         return bitmap;

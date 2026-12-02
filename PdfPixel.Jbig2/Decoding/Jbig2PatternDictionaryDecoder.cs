@@ -56,7 +56,7 @@ internal static class Jbig2PatternDictionaryDecoder
 
         if (genericFlags.UseMmr)
         {
-            collectiveBitmap = Jbig2MmrDecoder.Decode(codedData, collectiveWidth, patternHeight, out _);
+            collectiveBitmap = Jbig2MmrDecoder.Decode(codedData, collectiveWidth, patternHeight, out _, Jbig2ArrayAllocator.Instance);
         }
         else
         {
@@ -71,18 +71,11 @@ internal static class Jbig2PatternDictionaryDecoder
 
         // Split collective bitmap into individual patterns
         var patterns = new Jbig2Bitmap[patternCount];
+
         for (int i = 0; i < patternCount; i++)
         {
             Jbig2Bitmap pattern = new(patternWidth, patternHeight);
-            int offsetX = i * patternWidth;
-
-            for (int y = 0; y < patternHeight; y++)
-            {
-                for (int x = 0; x < patternWidth; x++)
-                {
-                    pattern.SetPixel(x, y, collectiveBitmap.GetPixel(offsetX + x, y));
-                }
-            }
+            pattern.GetSpan().Composite(collectiveBitmap.GetSpan(), -(i * patternWidth), 0, Jbig2CombinationOperator.Replace);
 
             patterns[i] = pattern;
         }

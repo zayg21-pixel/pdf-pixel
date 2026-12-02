@@ -4,9 +4,12 @@ using Microsoft.Diagnostics.Tracing.Etlx;
 using Microsoft.Diagnostics.Tracing.EventPipe;
 using Microsoft.Diagnostics.Tracing.Parsers;
 using Microsoft.Diagnostics.Tracing.Parsers.Clr;
+using PdfPixel.Memory;
+using PdfPixel.Snap;
 using System.Diagnostics;
 using System.Diagnostics.Tracing;
 using System.Reflection;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace PdfPixel.Diagnostics;
@@ -19,7 +22,7 @@ public static class Profiler
 {
     private const int TopCount = 25;
 
-    private const int LargeObjectCallerDepth = 4;
+    private const int LargeObjectCallerDepth = 9;
 
     private const int CircularBufferMegabytes = 256;
 
@@ -37,9 +40,10 @@ public static class Profiler
 
     /// <summary>
     /// Runs <paramref name="workload"/> with a trace session open, writes the trace next to the
-    /// run's other output, and prints the report the mode asks for.
+    /// run's other output, and prints the report the mode asks for; the memory report samples
+    /// <paramref name="memoryPool"/> too.
     /// </summary>
-    public static void Collect(ProfileMode mode, string outputDirectory, Action workload)
+    public static void Collect(ProfileMode mode, string outputDirectory, PdfMemoryPool memoryPool, Action workload)
     {
         string tracePath = Path.Combine(outputDirectory, mode == ProfileMode.Cpu ? "cpu.nettrace" : "memory.nettrace");
 
@@ -88,7 +92,7 @@ public static class Profiler
 
         if (mode == ProfileMode.Memory)
         {
-            memorySampler = MemorySampler.Start();
+            memorySampler = MemorySampler.Start(memoryPool);
         }
 
         Stopwatch stopwatch = Stopwatch.StartNew();
@@ -120,6 +124,27 @@ public static class Profiler
         memorySampler?.Finish(outputDirectory);
 
         PrintMemoryReport(tracePath, allocatedBytes);
+    }
+
+    /// <summary>
+    /// Prints what the pool holds and has rented after <paramref name="iteration"/>, what it allocated and trimmed so far,
+    /// and the categories with bytes still rented; once an iteration has disposed what it rented, none are left.
+    /// </summary>
+    public static void PrintPoolStatistics(int iteration, PdfMemoryPoolStatistics statistics)
+    {
+        StringBuilder categories = new();
+        ReadOnlySpan<long> categorySizes = statistics.CategorySizes;
+
+        for (int category = 0; category < categorySizes.Length; category++)
+        {
+            if (categorySizes[category] != 0)
+            {
+                categories.Append($"  {GetCategoryName(category)} {categorySizes[category] / BytesPerMegabyte:F1} MB");
+            }
+        }
+
+        Console.WriteLine(
+            $"Iteration {iteration,-3} pool: held {statistics.HeldBytes / BytesPerMegabyte:F1} MB in {statistics.ArrayCount} array(s), rented {statistics.RentedBytes / BytesPerMegabyte:F1} MB, peak since trim {statistics.PeakRentedBytes / BytesPerMegabyte:F1} MB, allocated {statistics.AllocatedBytes / BytesPerMegabyte:F1} MB, dropped {statistics.DroppedBytes / BytesPerMegabyte:F1} MB in {statistics.TrimSteps} trim step(s){categories}");
     }
 
     /// <summary>
@@ -428,8 +453,8 @@ public static class Profiler
         }
     }
 
-    // The first two frames of the stack in the libraries under test, the allocating one first, so an allocation made
-    // through a runtime helper is billed to the library method that called it.
+    // The first frames of the stack in the libraries under test, the allocating one first, so an allocation made through a
+    // runtime helper or the memory pool is billed to the library methods that called it.
     private static string DescribeLibraryCallers(TraceCallStack? stack)
     {
         List<string> callers = [];
@@ -443,6 +468,27 @@ public static class Profiler
         }
 
         return (callers.Count == 0) ? "outside the libraries" : string.Join("  <-  ", callers);
+    }
+
+    // A category is named after its PdfPixel or Snap enum value, Snap's prefixed since both have an ImageRows; one
+    // neither defines keeps its number.
+    private static string GetCategoryName(int category)
+    {
+        string? name = Enum.GetName(typeof(PdfMemoryCategory), category);
+
+        if (name != null)
+        {
+            return name;
+        }
+
+        name = Enum.GetName(typeof(PdfSnapMemoryCategory), category);
+
+        if (name != null)
+        {
+            return $"Snap{name}";
+        }
+
+        return $"Category{category}";
     }
 
     private static void Add<TValue>(Dictionary<string, TValue> totals, string key, TValue value)
