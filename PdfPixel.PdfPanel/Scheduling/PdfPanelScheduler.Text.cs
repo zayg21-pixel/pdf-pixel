@@ -83,7 +83,7 @@ internal sealed partial class PdfPanelScheduler
             return;
         }
 
-        if (_panelDocument.Pages[complete.PageNumber - 1].CacheEntry.Content.Words.HasContent)
+        if (_panelDocument.Pages[complete.PageNumber - 1].CacheEntry.Content.Text.HasContent)
         {
             _panelDocument.NotifyPageTextExtracted(complete.PageNumber);
         }
@@ -109,7 +109,7 @@ internal sealed partial class PdfPanelScheduler
         {
             PdfPanelPage page = pages[(startIndex + offset) % pages.Count];
 
-            if (!page.CacheEntry.Content.Words.HasContent)
+            if (!page.CacheEntry.Content.Text.HasContent)
             {
                 return page;
             }

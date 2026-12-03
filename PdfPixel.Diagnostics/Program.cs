@@ -320,8 +320,8 @@ internal sealed class Program
         double iterationRenderMilliseconds = 0;
         long iterationCharacterCount = 0;
 
-        // Every page's extracted words stay alive until the whole range is read, the way a search keeps them.
-        List<PdfWord[]> pageWords = [];
+        // Every page's extracted text stays alive until the whole range is read, the way a search keeps it.
+        List<PdfPageText> pageTexts = [];
         PdfTextExtractor textExtractor = new();
         PdfTextExtractionProperties textExtractionProperties = new();
 
@@ -374,7 +374,7 @@ internal sealed class Program
 
             recordStopwatch.Stop();
 
-            PdfWord[] words = [];
+            PdfPageText? text = null;
 
             // Pass 2: replay the recorded commands with Snap. Images are decoded and the page is
             // rasterized during this replay; resolving the surface into RGBA is timed apart from it.
@@ -430,8 +430,8 @@ internal sealed class Program
 
                 replayStopwatch.Stop();
 
-                // Replay built the page's content tree; extract its words in reading order.
-                words = textExtractor.ExtractWords(executionContext.ContentTree.Root, PdfMatrix.Identity, textExtractionProperties);
+                // Replay built the page's content tree; extract its text in reading order.
+                text = textExtractor.ExtractText(executionContext.ContentTree.Root, PdfMatrix.Identity, textExtractionProperties);
 
                 if (!textOnly)
                 {
@@ -449,7 +449,14 @@ internal sealed class Program
                 }
             }
 
-            int characterCount = CountCharacters(words);
+            int characterCount = 0;
+
+            if (text != null)
+            {
+                characterCount = text.CharacterCount;
+                pageTexts.Add(text);
+            }
+
             double renderElapsedMilliseconds = replayStopwatch.Elapsed.TotalMilliseconds + resolveStopwatch.Elapsed.TotalMilliseconds;
 
             recordMilliseconds[pageNumber - firstPage][iteration] = recordStopwatch.Elapsed.TotalMilliseconds;
@@ -457,7 +464,6 @@ internal sealed class Program
             iterationRecordMilliseconds += recordStopwatch.Elapsed.TotalMilliseconds;
             iterationRenderMilliseconds += renderElapsedMilliseconds;
             iterationCharacterCount += characterCount;
-            pageWords.Add(words);
 
             Console.WriteLine(
                 $"Iteration {iteration,-3} page {pageNumber,-5}"
@@ -490,7 +496,7 @@ internal sealed class Program
                 + $" private {currentProcess.PrivateMemorySize64 / 1048576.0,8:F1} MB"
                 + $" peak private {currentProcess.PeakPagedMemorySize64 / 1048576.0,8:F1} MB");
 
-        GC.KeepAlive(pageWords);
+        GC.KeepAlive(pageTexts);
     }
 
     private static void SavePageSnapshot(ILogger logger, PdfImageSamples samples, string outputDirectory, int pageNumber)
@@ -530,21 +536,6 @@ internal sealed class Program
     {
         recorder.Process(SaveStateCommand.Instance);
         recorder.ApplyPageTransformations(page.CropBox, scale: scale, clipToBounds: false);
-    }
-
-    private static int CountCharacters(PdfWord[] words)
-    {
-        int count = 0;
-
-        foreach (PdfWord word in words)
-        {
-            foreach (PdfWordPart part in word.Parts)
-            {
-                count += part.Characters.Length;
-            }
-        }
-
-        return count;
     }
 
     // Prints every command in order; when a command is a DrawRecordingCommand, its nested

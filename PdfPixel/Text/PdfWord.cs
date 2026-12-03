@@ -1,46 +1,29 @@
-using PdfPixel.Geometry;
 using System;
 
 namespace PdfPixel.Text;
 
 /// <summary>
-/// Represents a word extracted from a PDF page, with its bounding box, type, and parts.
+/// Represents a word extracted from a PDF page on one text line: its type and the range of its characters among the
+/// characters of the <see cref="PdfPageText"/> it belongs to.
 /// </summary>
-public class PdfWord
+public readonly struct PdfWord
 {
-    private readonly ReadOnlyMemory<PdfWordPart> _parts;
-
     /// <summary>
-    /// Initializes a new <see cref="PdfWord"/> of the given type from its parts in reading order.
+    /// Initializes a new <see cref="PdfWord"/> of the given type over <paramref name="characterCount"/> characters of the page
+    /// from <paramref name="startIndex"/>, on one text line.
     /// </summary>
-    public PdfWord(PdfWordType type, in ReadOnlyMemory<PdfWordPart> parts)
+    public PdfWord(PdfWordType type, int lineIndex, int startIndex, int characterCount, int partIndex)
     {
-        if (parts.IsEmpty)
+        if (characterCount < 1)
         {
-            throw new ArgumentException("A word has at least one part.", nameof(parts));
+            throw new ArgumentOutOfRangeException(nameof(characterCount), "A word has at least one character.");
         }
 
         Type = type;
-        _parts = parts;
-    }
-
-    /// <summary>
-    /// Bounding box of the word in page coordinates: the union of its parts' bounding boxes.
-    /// </summary>
-    public PdfRectangle BoundingBox
-    {
-        get
-        {
-            ReadOnlySpan<PdfWordPart> parts = _parts.Span;
-            PdfRectangle boundingBox = parts[0].BoundingBox;
-
-            for (int index = 1; index < parts.Length; index++)
-            {
-                boundingBox = PdfRectangle.Union(boundingBox, parts[index].BoundingBox);
-            }
-
-            return boundingBox;
-        }
+        LineIndex = lineIndex;
+        StartIndex = startIndex;
+        CharacterCount = characterCount;
+        PartIndex = partIndex;
     }
 
     /// <summary>
@@ -49,8 +32,23 @@ public class PdfWord
     public PdfWordType Type { get; }
 
     /// <summary>
-    /// Parts of the word in reading order, one per text line. A word hyphenated across lines has more than one part;
-    /// every part but the last ends with the hyphen and a generated line break.
+    /// Zero-based index of the text line this word is on.
     /// </summary>
-    public ReadOnlySpan<PdfWordPart> Parts => _parts.Span;
+    public int LineIndex { get; }
+
+    /// <summary>
+    /// Index of the first character of this word among the characters of the page.
+    /// </summary>
+    public int StartIndex { get; }
+
+    /// <summary>
+    /// Number of characters of this word.
+    /// </summary>
+    public int CharacterCount { get; }
+
+    /// <summary>
+    /// Zero-based index of this word among the parts of a word hyphenated across lines, zero for a word on one line.
+    /// A word continued by the next word ends with the hyphen and a generated line break.
+    /// </summary>
+    public int PartIndex { get; }
 }

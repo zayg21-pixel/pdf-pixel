@@ -292,9 +292,9 @@ public sealed class PdfPanelSearch
             return strips;
         }
 
-        PdfWord[]? words = _text.GetWords(pageNumber);
+        PdfPageText? text = _text.GetPageText(pageNumber);
 
-        if (words == null)
+        if (text == null)
         {
             return strips;
         }
@@ -303,7 +303,7 @@ public sealed class PdfPanelSearch
         {
             if ((match.Range == _drawnCurrentMatch?.Range) == current)
             {
-                strips.AddRange(PdfPanelHighlightBuilder.GetStrips(words, match.Range, _drawnLineMergeThreshold));
+                strips.AddRange(PdfPanelHighlightBuilder.GetStrips(PdfPanelText.GetBoundingBoxes(text, match.Range), _drawnLineMergeThreshold));
             }
         }
 
@@ -319,14 +319,14 @@ public sealed class PdfPanelSearch
             return false;
         }
 
-        PdfWord[]? words = _panelDocument.GetWords(pageNumber);
+        PdfPageText? text = _panelDocument.GetPageText(pageNumber);
 
-        if (words == null)
+        if (text == null)
         {
             return false;
         }
 
-        if (words.Length == 0)
+        if (text.Words.Length == 0)
         {
             return false;
         }
@@ -334,11 +334,11 @@ public sealed class PdfPanelSearch
         List<PdfPanelSearchMatch> pageMatches = [];
         _matchedRanges.Clear();
 
-        FindMatches(pageNumber, GetNormalizedPageText(words, keepBoundaryHyphens: false), query, pageMatches);
+        FindMatches(pageNumber, GetNormalizedPageText(text, keepBoundaryHyphens: false), query, pageMatches);
 
-        if (HasHyphenatedWord(words))
+        if (HasHyphenatedWord(text))
         {
-            FindMatches(pageNumber, GetNormalizedPageText(words, keepBoundaryHyphens: true), query, pageMatches);
+            FindMatches(pageNumber, GetNormalizedPageText(text, keepBoundaryHyphens: true), query, pageMatches);
             pageMatches.Sort(CompareMatches);
         }
 
@@ -382,38 +382,30 @@ public sealed class PdfPanelSearch
     }
 
     /// <summary>
-    /// Returns the normalized text of every character of <paramref name="words"/>, with the parts of a hyphenated word joined
+    /// Returns the normalized text of every character of <paramref name="text"/>, with the parts of a hyphenated word joined
     /// without their line break, and without their hyphen unless <paramref name="keepBoundaryHyphens"/> is set.
     /// <see cref="_characterIndexes"/> is filled with the index of the character each text position belongs to.
     /// </summary>
-    private string GetNormalizedPageText(PdfWord[] words, bool keepBoundaryHyphens)
+    private string GetNormalizedPageText(PdfPageText text, bool keepBoundaryHyphens)
     {
         _textBuilder.Clear();
         _characterIndexes.Clear();
 
-        foreach (PdfWord word in words)
+        ReadOnlySpan<PdfWord> words = text.Words;
+
+        for (int wordIndex = 0; wordIndex < words.Length; wordIndex++)
         {
-            for (int partIndex = 0; partIndex < word.Parts.Length; partIndex++)
+            PdfWord word = words[wordIndex];
+            int characterCount = word.CharacterCount;
+
+            if (wordIndex + 1 < words.Length && words[wordIndex + 1].PartIndex > 0)
             {
-                PdfWordPart part = word.Parts[partIndex];
-                int characterCount = part.Characters.Length;
+                characterCount -= keepBoundaryHyphens ? 1 : 2;
+            }
 
-                if (partIndex < word.Parts.Length - 1)
-                {
-                    characterCount -= keepBoundaryHyphens ? 1 : 2;
-                }
-
-                for (int characterIndex = 0; characterIndex < characterCount; characterIndex++)
-                {
-                    string? characterText = part.Characters[characterIndex].Text;
-
-                    if (characterText == null)
-                    {
-                        continue;
-                    }
-
-                    AppendSearchText(characterText, part.StartIndex + characterIndex);
-                }
+            for (int characterIndex = word.StartIndex; characterIndex < word.StartIndex + characterCount; characterIndex++)
+            {
+                AppendSearchText(text.GetCharacterText(characterIndex, 1), characterIndex);
             }
         }
 
@@ -428,7 +420,7 @@ public sealed class PdfPanelSearch
         _textBuilder.Clear();
         _characterIndexes.Clear();
 
-        AppendSearchText(query, 0);
+        AppendSearchText(query.AsSpan(), 0);
 
         return _textBuilder.ToString();
     }
@@ -437,39 +429,51 @@ public sealed class PdfPanelSearch
     /// Appends the normalized <paramref name="text"/> to <see cref="_textBuilder"/>, with every whitespace run as a single space,
     /// and maps each appended position to <paramref name="characterIndex"/>.
     /// </summary>
-    private void AppendSearchText(string text, int characterIndex)
+    private void AppendSearchText(in ReadOnlySpan<char> text, int characterIndex)
     {
-        foreach (char character in NormalizeText(text))
+        if (IsAscii(text))
         {
-            if (char.IsWhiteSpace(character))
+            foreach (char character in text)
             {
-                if (_textBuilder.Length > 0 && _textBuilder[_textBuilder.Length - 1] == ' ')
-                {
-                    continue;
-                }
+                AppendSearchCharacter(character, characterIndex);
+            }
+        }
+        else
+        {
+            foreach (char character in NormalizeText(text.ToString()))
+            {
+                AppendSearchCharacter(character, characterIndex);
+            }
+        }
+    }
 
+    /// <summary>
+    /// Appends <paramref name="character"/> to <see cref="_textBuilder"/>, a whitespace as a single space unless the
+    /// text already ends in one, and maps the appended position to <paramref name="characterIndex"/>.
+    /// </summary>
+    private void AppendSearchCharacter(char character, int characterIndex)
+    {
+        if (char.IsWhiteSpace(character))
+        {
+            if (_textBuilder.Length == 0 || _textBuilder[_textBuilder.Length - 1] != ' ')
+            {
                 _textBuilder.Append(' ');
+                _characterIndexes.Add(characterIndex);
             }
-            else
-            {
-                _textBuilder.Append(character);
-            }
-
+        }
+        else
+        {
+            _textBuilder.Append(character);
             _characterIndexes.Add(characterIndex);
         }
     }
 
     /// <summary>
-    /// Returns <paramref name="text"/> in compatibility decomposition (FormKD), without nonspacing marks
+    /// Returns non-ASCII <paramref name="text"/> in compatibility decomposition (FormKD), without nonspacing marks
     /// unless <see cref="MatchDiacritics"/> is set.
     /// </summary>
     private string NormalizeText(string text)
     {
-        if (IsAscii(text))
-        {
-            return text;
-        }
-
         string decomposedText = text.Normalize(NormalizationForm.FormKD);
 
         if (_matchDiacritics)
@@ -508,11 +512,11 @@ public sealed class PdfPanelSearch
             && (end == text.Length || !char.IsLetterOrDigit(text[end]));
     }
 
-    private static bool HasHyphenatedWord(PdfWord[] words)
+    private static bool HasHyphenatedWord(PdfPageText text)
     {
-        foreach (PdfWord word in words)
+        foreach (PdfWord word in text.Words)
         {
-            if (word.Parts.Length > 1)
+            if (word.PartIndex > 0)
             {
                 return true;
             }
@@ -523,7 +527,7 @@ public sealed class PdfPanelSearch
 
     private static int CompareMatches(PdfPanelSearchMatch left, PdfPanelSearchMatch right) => left.Range.CompareTo(right.Range);
 
-    private static bool IsAscii(string text)
+    private static bool IsAscii(in ReadOnlySpan<char> text)
     {
         foreach (char character in text)
         {

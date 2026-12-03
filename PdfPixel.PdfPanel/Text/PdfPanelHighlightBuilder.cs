@@ -1,5 +1,4 @@
 using PdfPixel.Geometry;
-using PdfPixel.Text;
 using System;
 using System.Collections.Generic;
 
@@ -11,18 +10,16 @@ namespace PdfPixel.PdfPanel.Text;
 internal static class PdfPanelHighlightBuilder
 {
     /// <summary>
-    /// Returns the characters of <paramref name="range"/> as one strip per line, merging characters whose top differs
-    /// by less than <paramref name="lineMergeThreshold"/> of the strip height.
+    /// Returns the character bounding boxes <paramref name="boundingBoxes"/> as one strip per line, merging boxes whose
+    /// top differs by less than <paramref name="lineMergeThreshold"/> of the strip height.
     /// </summary>
-    public static List<PdfRectangle> GetStrips(PdfWord[] words, in PdfPanelTextRange range, float lineMergeThreshold)
+    public static List<PdfRectangle> GetStrips(in ReadOnlySpan<PdfRectangle> boundingBoxes, float lineMergeThreshold)
     {
         List<PdfRectangle> strips = [];
         PdfRectangle? currentStrip = null;
 
-        foreach (PdfCharacter character in PdfPanelText.EnumerateCharacters(words, range))
+        foreach (PdfRectangle box in boundingBoxes)
         {
-            PdfRectangle box = character.BoundingBox;
-
             if (currentStrip == null)
             {
                 currentStrip = box;

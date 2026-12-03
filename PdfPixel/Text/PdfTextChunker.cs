@@ -1,4 +1,5 @@
 using PdfPixel.Geometry;
+using PdfPixel.Objects;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -14,31 +15,28 @@ public sealed class PdfTextChunker
     private const string LineBreak = "\n";
     private const char SoftHyphen = '­';
 
-    private readonly List<PdfCharacter> _characters = [];
-    private readonly List<PartRange> _parts = [];
-    private readonly List<WordRange> _words = [];
+    private readonly PdfValueList<char> _text = new();
+    private readonly PdfValueList<int> _textOffsets = new();
+    private readonly PdfValueList<PdfRectangle> _boundingBoxes = new();
+    private readonly List<PdfWord> _words = [];
+    private bool _hasMultiUnitCharacter;
     private PdfWordType _wordType;
     private int _lineIndex;
     private int _partStart;
-    private int _wordFirstPart;
+    private int _partIndex;
     private float _wordGapRatio;
     private float _lineOffsetRatio;
 
     /// <summary>
-    /// Chunks a sequence of characters into words in reading order.
+    /// Chunks a sequence of characters into the text of a page, its words in reading order.
     /// Quote and other punctuation is a separate word. Whitespace is a <see cref="PdfWordType.Space"/> word, generated as a space
     /// between two words separated by a gap and as a line break at the end of a line when the characters have none.
-    /// A word hyphenated at the end of a line continues in a new part on the next line.
+    /// A word hyphenated at the end of a line continues on the next line in a word with the next <see cref="PdfWord.PartIndex"/>.
     /// </summary>
     /// <param name="characters">Characters in reading order.</param>
     /// <param name="properties">Properties providing the word gap and line offset ratios.</param>
-    public PdfWord[] ChunkCharacters(PdfCharacter[] characters, PdfTextExtractionProperties properties)
+    public PdfPageText ChunkCharacters(in ReadOnlySpan<PdfCharacter> characters, PdfTextExtractionProperties properties)
     {
-        if (characters == null)
-        {
-            throw new ArgumentNullException(nameof(characters));
-        }
-
         if (properties == null)
         {
             throw new ArgumentNullException(nameof(properties));
@@ -46,12 +44,14 @@ public sealed class PdfTextChunker
 
         _wordGapRatio = properties.WordGapRatio;
         _lineOffsetRatio = properties.LineOffsetRatio;
-        _characters.Clear();
-        _parts.Clear();
+        _text.Clear();
+        _textOffsets.Clear();
+        _boundingBoxes.Clear();
         _words.Clear();
+        _hasMultiUnitCharacter = false;
         _lineIndex = 0;
         _partStart = 0;
-        _wordFirstPart = 0;
+        _partIndex = 0;
 
         PdfRectangle? previousContentBox = null;
         var previousIsSpace = false;
@@ -67,18 +67,18 @@ public sealed class PdfTextChunker
                 if (previousContentBox != null && IsNewLine(previousContentBox.Value, box))
                 {
                     PdfRectangle previousBox = previousContentBox.Value;
-                    PdfCharacter lineBreak = new(LineBreak, new PdfRectangle(previousBox.Right, previousBox.Top, previousBox.Right, previousBox.Bottom));
+                    PdfRectangle lineBreakBox = new(previousBox.Right, previousBox.Top, previousBox.Right, previousBox.Bottom);
 
-                    if (!previousIsSpace && IsHyphenation(character))
+                    if (!previousIsSpace && IsHyphenation(character.Text))
                     {
-                        _characters.Add(lineBreak);
+                        AddCharacter(LineBreak, lineBreakBox);
                         FlushPart();
                     }
                     else
                     {
                         if (!previousIsSpace)
                         {
-                            AddSeparator(lineBreak);
+                            AddSeparator(LineBreak, lineBreakBox);
                         }
 
                         FlushWord();
@@ -88,24 +88,32 @@ public sealed class PdfTextChunker
                 }
                 else if (previousContentBox != null && !previousIsSpace && IsWordGap(previousContentBox.Value, box))
                 {
-                    AddSeparator(new PdfCharacter(Space, GetGapBox(previousContentBox.Value, box)));
+                    AddSeparator(Space, GetGapBox(previousContentBox.Value, box));
                 }
 
                 previousContentBox = box;
             }
 
-            AppendCharacter(character, type);
+            AppendCharacter(character.Text, character.BoundingBox, type);
             previousIsSpace = type == PdfWordType.Space;
         }
 
         FlushWord();
 
-        return CreateWords();
+        int[]? textOffsets = null;
+
+        if (_hasMultiUnitCharacter)
+        {
+            _textOffsets.Add(_text.Count);
+            textOffsets = _textOffsets.Items.ToArray();
+        }
+
+        return new PdfPageText(_text.Items.ToString(), _boundingBoxes.Items.ToArray(), textOffsets, _words.ToArray());
     }
 
-    private void AppendCharacter(in PdfCharacter character, PdfWordType type)
+    private void AppendCharacter(string? text, in PdfRectangle boundingBox, PdfWordType type)
     {
-        bool hasWord = _characters.Count > _partStart || _parts.Count > _wordFirstPart;
+        bool hasWord = _boundingBoxes.Count > _partStart || _partIndex > 0;
 
         if (hasWord && (type != _wordType || type == PdfWordType.Punctuation))
         {
@@ -113,90 +121,88 @@ public sealed class PdfTextChunker
         }
 
         _wordType = type;
-        _characters.Add(character);
+        AddCharacter(text, boundingBox);
     }
 
-    private void AddSeparator(in PdfCharacter separator)
+    private void AddSeparator(string text, in PdfRectangle boundingBox)
     {
         FlushWord();
         _wordType = PdfWordType.Space;
-        _characters.Add(separator);
+        AddCharacter(text, boundingBox);
         FlushWord();
     }
 
+    private void AddCharacter(string? text, in PdfRectangle boundingBox)
+    {
+        int textStart = _text.Count;
+
+        _textOffsets.Add(textStart);
+        _boundingBoxes.Add(boundingBox);
+
+        if (text != null)
+        {
+            foreach (char character in text)
+            {
+                _text.Add(character);
+            }
+        }
+
+        if (_text.Count - textStart != 1)
+        {
+            _hasMultiUnitCharacter = true;
+        }
+    }
+
+    private ReadOnlySpan<char> GetCharacterText(int characterIndex)
+    {
+        ReadOnlySpan<int> textOffsets = _textOffsets.Items;
+        int textStart = textOffsets[characterIndex];
+        int textEnd = _text.Count;
+
+        if (characterIndex + 1 < textOffsets.Length)
+        {
+            textEnd = textOffsets[characterIndex + 1];
+        }
+
+        return _text.Items.Slice(textStart, textEnd - textStart);
+    }
+
     /// <summary>
-    /// Whether <paramref name="current"/>, the first character of a new line, continues a word that ends
+    /// Whether <paramref name="currentText"/>, the text of the first character of a new line, continues a word that ends
     /// in a letter and a hyphen on the previous line.
     /// </summary>
-    private bool IsHyphenation(in PdfCharacter current)
+    private bool IsHyphenation(string? currentText)
     {
-        int count = _characters.Count;
+        int count = _boundingBoxes.Count;
 
-        if (_wordType != PdfWordType.Normal || count - _partStart < 2)
+        if (_wordType != PdfWordType.Normal || count - _partStart < 2 || currentText == null)
         {
             return false;
         }
 
-        string? hyphenText = _characters[count - 1].Text;
-        string? letterText = _characters[count - 2].Text;
-
-        return IsHyphen(hyphenText)
-            && IsLetter(letterText)
-            && IsLetter(current.Text);
+        return IsHyphen(GetCharacterText(count - 1))
+            && IsLetter(GetCharacterText(count - 2))
+            && IsLetter(currentText.AsSpan());
     }
 
     private void FlushPart()
     {
-        int count = _characters.Count - _partStart;
+        int count = _boundingBoxes.Count - _partStart;
 
         if (count == 0)
         {
             return;
         }
 
-        _parts.Add(new PartRange(_lineIndex, _partStart, count));
-        _partStart = _characters.Count;
+        _words.Add(new PdfWord(_wordType, _lineIndex, _partStart, count, _partIndex));
+        _partStart = _boundingBoxes.Count;
+        _partIndex++;
     }
 
     private void FlushWord()
     {
         FlushPart();
-
-        int partCount = _parts.Count - _wordFirstPart;
-
-        if (partCount == 0)
-        {
-            return;
-        }
-
-        _words.Add(new WordRange(_wordType, _wordFirstPart, partCount));
-        _wordFirstPart = _parts.Count;
-    }
-
-    /// <summary>
-    /// Creates the page's words over one array of its characters and one array of its parts, each part a slice of the
-    /// characters and each word a slice of the parts.
-    /// </summary>
-    private PdfWord[] CreateWords()
-    {
-        PdfCharacter[] characters = _characters.ToArray();
-        var parts = new PdfWordPart[_parts.Count];
-
-        for (int index = 0; index < parts.Length; index++)
-        {
-            PartRange part = _parts[index];
-            parts[index] = new PdfWordPart(part.LineIndex, part.Start, characters.AsMemory(part.Start, part.Count));
-        }
-
-        var words = new PdfWord[_words.Count];
-
-        for (int index = 0; index < words.Length; index++)
-        {
-            WordRange word = _words[index];
-            words[index] = new PdfWord(word.Type, parts.AsMemory(word.FirstPart, word.PartCount));
-        }
-
-        return words;
+        _partIndex = 0;
     }
 
     private static PdfWordType GetWordType(string? text)
@@ -248,9 +254,9 @@ public sealed class PdfTextChunker
             || category == UnicodeCategory.OtherPunctuation;
     }
 
-    private static bool IsHyphen(string? text)
+    private static bool IsHyphen(in ReadOnlySpan<char> text)
     {
-        if (text == null || text.Length != 1)
+        if (text.Length != 1)
         {
             return false;
         }
@@ -259,8 +265,7 @@ public sealed class PdfTextChunker
             || char.GetUnicodeCategory(text[0]) == UnicodeCategory.DashPunctuation;
     }
 
-    private static bool IsLetter(string? text)
-        => text != null && text.Length > 0 && char.IsLetter(text[0]);
+    private static bool IsLetter(in ReadOnlySpan<char> text) => text.Length > 0 && char.IsLetter(text[0]);
 
     private static bool IsWhiteSpace(string text)
     {
@@ -273,45 +278,5 @@ public sealed class PdfTextChunker
         }
 
         return true;
-    }
-
-    /// <summary>
-    /// A word part found while chunking: its characters are the <see cref="Count"/> from <see cref="Start"/> among the
-    /// page's characters.
-    /// </summary>
-    private readonly struct PartRange
-    {
-        public PartRange(int lineIndex, int start, int count)
-        {
-            LineIndex = lineIndex;
-            Start = start;
-            Count = count;
-        }
-
-        public int LineIndex { get; }
-
-        public int Start { get; }
-
-        public int Count { get; }
-    }
-
-    /// <summary>
-    /// A word found while chunking: its parts are the <see cref="PartCount"/> from <see cref="FirstPart"/> among the
-    /// page's parts.
-    /// </summary>
-    private readonly struct WordRange
-    {
-        public WordRange(PdfWordType type, int firstPart, int partCount)
-        {
-            Type = type;
-            FirstPart = firstPart;
-            PartCount = partCount;
-        }
-
-        public PdfWordType Type { get; }
-
-        public int FirstPart { get; }
-
-        public int PartCount { get; }
     }
 }

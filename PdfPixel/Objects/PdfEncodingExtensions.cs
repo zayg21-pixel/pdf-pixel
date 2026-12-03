@@ -65,6 +65,7 @@ public static class PdfEncodingExtensions
             if (span.Length >= 2 && span[0] == 0xFE && span[1] == 0xFF)
             {
                 encoding = Encoding.BigEndianUnicode; // UTF-16BE
+                span = span.Slice(2);
                 if ((span.Length % 2) == 1)
                 {
                     span = span.Slice(0, span.Length - 1);
@@ -73,6 +74,7 @@ public static class PdfEncodingExtensions
             else if (span.Length >= 2 && span[0] == 0xFF && span[1] == 0xFE)
             {
                 encoding = Encoding.Unicode; // UTF-16LE
+                span = span.Slice(2);
                 if ((span.Length % 2) == 1)
                 {
                     span = span.Slice(0, span.Length - 1);
@@ -81,6 +83,7 @@ public static class PdfEncodingExtensions
             else if (span.Length >= 3 && span[0] == 0xEF && span[1] == 0xBB && span[2] == 0xBF)
             {
                 encoding = Encoding.UTF8;
+                span = span.Slice(3);
             }
 
             if (encoding != null)

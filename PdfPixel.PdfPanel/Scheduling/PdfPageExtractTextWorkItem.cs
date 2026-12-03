@@ -68,9 +68,9 @@ internal sealed class PdfPageExtractTextWorkItem : IWorkItem
         {
             await _observer.YieldAsync().ConfigureAwait(false);
 
-            if (!_page.CacheEntry.Content.Words.HasContent)
+            if (!_page.CacheEntry.Content.Text.HasContent)
             {
-                ExtractWords();
+                ExtractText();
             }
 
             result = BackgroundWorkItemResult.Success;
@@ -87,7 +87,7 @@ internal sealed class PdfPageExtractTextWorkItem : IWorkItem
         }
     }
 
-    private void ExtractWords()
+    private void ExtractText()
     {
         PdfCommandExecutionContext executionContext = _page.CreateContentExecutionContext(_optionalContentStates, _observer);
         IPdfPage page = _page.PdfPage;
@@ -99,7 +99,7 @@ internal sealed class PdfPageExtractTextWorkItem : IWorkItem
             page.Render(surface, TextExtractionParameters, _observer);
         }
 
-        PdfWord[] words = _textExtractor.ExtractWords(executionContext.ContentTree.Root, PdfMatrix.Identity, _textExtractionProperties);
-        _page.CacheEntry.Content.Words.SetContent(words);
+        PdfPageText text = _textExtractor.ExtractText(executionContext.ContentTree.Root, PdfMatrix.Identity, _textExtractionProperties);
+        _page.CacheEntry.Content.Text.SetContent(text);
     }
 }

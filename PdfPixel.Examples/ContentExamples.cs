@@ -106,26 +106,20 @@ internal static class ContentExamples
         PdfTextExtractionProperties textExtractionProperties = new();
 
         // The identity matrix keeps word bounds in the units of the content tree.
-        PdfWord[] words = textExtractor.ExtractWords(contentRoot, PdfMatrix.Identity, textExtractionProperties);
+        PdfPageText pageText = textExtractor.ExtractText(contentRoot, PdfMatrix.Identity, textExtractionProperties);
 
-        // Each word holds its characters, spaces and line breaks included as words of their own.
+        // Each word is a range of the page's characters, spaces and line breaks included as words of their own.
         StringBuilder text = new();
 
-        foreach (PdfWord word in words)
+        foreach (PdfWord word in pageText.Words)
         {
-            foreach (PdfWordPart part in word.Parts)
-            {
-                foreach (PdfCharacter character in part.Characters)
-                {
-                    text.Append(character.Text);
-                }
-            }
+            text.Append(pageText.GetWordText(word));
         }
 
         string outputPath = ExamplePaths.Output(Format, "page-text.txt");
         File.WriteAllText(outputPath, text.ToString());
 
-        Console.WriteLine($"[Content]   {words.Length} word(s) -> {ExamplePaths.Relative(outputPath)}");
+        Console.WriteLine($"[Content]   {pageText.Words.Length} word(s) -> {ExamplePaths.Relative(outputPath)}");
     }
 
     /// <summary>

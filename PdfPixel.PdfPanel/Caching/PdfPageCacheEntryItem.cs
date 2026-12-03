@@ -28,10 +28,10 @@ internal sealed class PdfPageCacheEntryItem : IDisposable
     public ContentLocker<PdfCommandRecorder> ContentCommandRecording { get; } = new();
 
     /// <summary>
-    /// Words of the page in reading order.
+    /// Text of the page in reading order.
     /// Kept when the content is cleared.
     /// </summary>
-    public ContentLocker<PdfWord[]> Words { get; } = new();
+    public ContentLocker<PdfPageText> Text { get; } = new();
 
     /// <summary>
     /// Content items of the page in drawing order.
@@ -50,7 +50,7 @@ internal sealed class PdfPageCacheEntryItem : IDisposable
     }
 
     /// <summary>
-    /// Clears the command recording and the content items. Words are kept.
+    /// Clears the command recording and the content items. Text is kept.
     /// </summary>
     public void ClearContent()
     {

@@ -132,7 +132,7 @@ internal sealed class PdfPageCacheEntry : IDisposable
 
         if ((contentTypes & CachedContentType.Words) != 0)
         {
-            Content.Words.SetContent(null);
+            Content.Text.SetContent(null);
         }
     }
 

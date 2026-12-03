@@ -111,7 +111,7 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
             await _tiler.UpdateTilesAsync(_requestPage, _request, contentObserver, _onTilesRasterized).ConfigureAwait(false);
         }
 
-        bool needsWords = !_requestPage.Page.CacheEntry.Content.Words.HasContent;
+        bool needsWords = !_requestPage.Page.CacheEntry.Content.Text.HasContent;
         bool needsContentItems = !_requestPage.Page.CacheEntry.Content.ContentItems.HasContent;
 
         if (needsWords || needsContentItems)
@@ -147,8 +147,8 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
 
         if (extractsWords)
         {
-            PdfWord[] words = _textExtractor.ExtractWords(executionContext.ContentTree.Root, PdfMatrix.Identity, _textExtractionProperties);
-            _requestPage.Page.CacheEntry.Content.Words.SetContent(words);
+            PdfPageText text = _textExtractor.ExtractText(executionContext.ContentTree.Root, PdfMatrix.Identity, _textExtractionProperties);
+            _requestPage.Page.CacheEntry.Content.Text.SetContent(text);
             _onPageTextExtracted(_requestPage.Page.PageNumber);
         }
 

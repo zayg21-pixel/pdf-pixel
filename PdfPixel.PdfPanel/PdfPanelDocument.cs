@@ -136,14 +136,14 @@ public sealed class PdfPanelDocument : IDisposable
     }
 
     /// <summary>
-    /// Returns the extracted words of the specified 1-based page number in reading order,
-    /// or <see langword="null"/> if they have not been extracted yet.
+    /// Returns the extracted text of the specified 1-based page number,
+    /// or <see langword="null"/> if it has not been extracted yet.
     /// </summary>
-    internal PdfWord[]? GetWords(int pageNumber)
+    internal PdfPageText? GetPageText(int pageNumber)
     {
-        using LockedContent<PdfWord[]> lockedWords = _pages[pageNumber - 1].CacheEntry.Content.Words.GetContent();
+        using LockedContent<PdfPageText> lockedText = _pages[pageNumber - 1].CacheEntry.Content.Text.GetContent();
 
-        return lockedWords.Content;
+        return lockedText.Content;
     }
 
     /// <summary>

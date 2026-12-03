@@ -4,27 +4,26 @@ using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.Tagging;
 using System;
-using System.Collections.Generic;
 
 namespace PdfPixel.Text;
 
 /// <summary>
-/// Extracts the words of a content tree in reading order, excluding artifacts and substituting /ActualText replacements.
+/// Extracts the text of a content tree in reading order, excluding artifacts and substituting /ActualText replacements.
 /// </summary>
 public sealed class PdfTextExtractor
 {
     private static readonly PdfContentExtractionParameters ContentParameters = new();
 
-    private readonly List<PdfCharacter> _characters = [];
+    private readonly PdfValueList<PdfCharacter> _characters = new();
     private readonly PdfTextChunker _chunker = new();
 
     /// <summary>
-    /// Extracts the words of the content tree under <paramref name="root"/>, with bounding boxes mapped through <paramref name="matrix"/>.
+    /// Extracts the text of the content tree under <paramref name="root"/>, with bounding boxes mapped through <paramref name="matrix"/>.
     /// </summary>
     /// <param name="root">Root of the content tree to extract.</param>
     /// <param name="matrix">Matrix mapping the space of the content tree into page coordinates.</param>
     /// <param name="properties">Properties controlling the extraction.</param>
-    public PdfWord[] ExtractWords(PdfContentNode root, in PdfMatrix matrix, PdfTextExtractionProperties properties)
+    public PdfPageText ExtractText(PdfContentNode root, in PdfMatrix matrix, PdfTextExtractionProperties properties)
     {
         if (root == null)
         {
@@ -39,7 +38,7 @@ public sealed class PdfTextExtractor
         _characters.Clear();
         CollectCharacters(root, matrix, properties);
 
-        return _chunker.ChunkCharacters(_characters.ToArray(), properties);
+        return _chunker.ChunkCharacters(_characters.Items, properties);
     }
 
     private void CollectCharacters(PdfContentNode node, in PdfMatrix matrix, PdfTextExtractionProperties properties)

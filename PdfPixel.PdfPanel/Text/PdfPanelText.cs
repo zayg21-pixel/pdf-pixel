@@ -4,7 +4,6 @@ using PdfPixel.PdfPanel.Input;
 using PdfPixel.Text;
 using System;
 using System.Collections.Generic;
-using System.Text;
 
 namespace PdfPixel.PdfPanel.Text;
 
@@ -22,7 +21,6 @@ public sealed class PdfPanelText
 
     private readonly PdfPanelDocument _panelDocument;
     private readonly PdfPanelInput _input;
-    private readonly StringBuilder _textBuilder = new();
     private readonly bool[] _extractedPages;
     private int _extractedPageCount;
     private int? _anchorPageNumber;
@@ -140,39 +138,31 @@ public sealed class PdfPanelText
     /// </summary>
     public string GetText(in PdfPanelTextRange range)
     {
-        PdfWord[]? words = GetWords(range.PageNumber);
+        PdfPageText? text = GetPageText(range.PageNumber);
 
-        if (words == null)
+        if (text == null)
         {
             return string.Empty;
         }
 
-        _textBuilder.Clear();
+        PdfPanelTextRange clampedRange = ClampRange(text, range);
 
-        foreach (PdfCharacter character in EnumerateCharacters(words, range))
-        {
-            if (character.Text != null)
-            {
-                _textBuilder.Append(character.Text);
-            }
-        }
-
-        return _textBuilder.ToString();
+        return text.GetCharacterText(clampedRange.StartIndex, clampedRange.Length).ToString();
     }
 
     /// <summary>
-    /// Returns the words of the given page in reading order, or <see langword="null"/> if they have not been extracted yet.
+    /// Returns the text of the given page, or <see langword="null"/> if it has not been extracted yet or has no words.
     /// </summary>
-    public PdfWord[]? GetWords(int pageNumber)
+    public PdfPageText? GetPageText(int pageNumber)
     {
-        PdfWord[]? words = _panelDocument.GetWords(pageNumber);
+        PdfPageText? text = _panelDocument.GetPageText(pageNumber);
 
-        if (words == null || words.Length == 0)
+        if (text == null || text.Words.Length == 0)
         {
             return null;
         }
 
-        return words;
+        return text;
     }
 
     /// <summary>
@@ -188,14 +178,14 @@ public sealed class PdfPanelText
             return Array.Empty<PdfRectangle>();
         }
 
-        PdfWord[]? words = GetWords(pageNumber);
+        PdfPageText? text = GetPageText(pageNumber);
 
-        if (words == null)
+        if (text == null)
         {
             return Array.Empty<PdfRectangle>();
         }
 
-        return PdfPanelHighlightBuilder.GetStrips(words, selection.Value, LineMergeThreshold);
+        return PdfPanelHighlightBuilder.GetStrips(GetBoundingBoxes(text, selection.Value), LineMergeThreshold);
     }
 
     /// <summary>
@@ -204,20 +194,20 @@ public sealed class PdfPanelText
     /// </summary>
     internal PdfRectangle? GetBounds(in PdfPanelTextRange range)
     {
-        PdfWord[]? words = GetWords(range.PageNumber);
+        PdfPageText? text = GetPageText(range.PageNumber);
 
-        if (words == null)
+        if (text == null)
         {
             return null;
         }
 
         PdfRectangle? bounds = null;
 
-        foreach (PdfCharacter character in EnumerateCharacters(words, range))
+        foreach (PdfRectangle boundingBox in GetBoundingBoxes(text, range))
         {
             bounds = (bounds == null)
-                ? character.BoundingBox
-                : PdfRectangle.Union(bounds.Value, character.BoundingBox);
+                ? boundingBox
+                : PdfRectangle.Union(bounds.Value, boundingBox);
         }
 
         return bounds;
@@ -292,7 +282,7 @@ public sealed class PdfPanelText
 
     private void MarkExtracted(int pageNumber)
     {
-        if (_extractedPages[pageNumber - 1] || _panelDocument.GetWords(pageNumber) == null)
+        if (_extractedPages[pageNumber - 1] || _panelDocument.GetPageText(pageNumber) == null)
         {
             return;
         }
@@ -318,16 +308,14 @@ public sealed class PdfPanelText
             return;
         }
 
-        PdfWord[]? words = GetWords(SelectionPageNumber.Value);
+        PdfPageText? text = GetPageText(SelectionPageNumber.Value);
 
-        if (words == null)
+        if (text == null)
         {
             return;
         }
 
-        ReadOnlySpan<PdfWordPart> lastParts = words[words.Length - 1].Parts;
-        PdfWordPart lastPart = lastParts[lastParts.Length - 1];
-        int characterCount = lastPart.StartIndex + lastPart.Characters.Length;
+        int characterCount = text.CharacterCount;
 
         SelectionStart = Math.Max(Math.Min(SelectionStart, characterCount), 0);
         SelectionLength = Math.Max(Math.Min(SelectionLength, characterCount - SelectionStart), 0);
@@ -438,14 +426,14 @@ public sealed class PdfPanelText
             return;
         }
 
-        PdfWord[]? words = GetWords(pagePoint.Value.PageNumber);
+        PdfPageText? text = GetPageText(pagePoint.Value.PageNumber);
 
-        if (words == null)
+        if (text == null)
         {
             return;
         }
 
-        int? charIndex = HitTestCharacterNearest(words, pagePoint.Value.Position);
+        int? charIndex = HitTestCharacterNearest(text.BoundingBoxes, pagePoint.Value.Position);
 
         if (charIndex == null || charIndex == _currentCharIndex)
         {
@@ -454,10 +442,8 @@ public sealed class PdfPanelText
 
         _currentCharIndex = charIndex;
 
-        ReadOnlySpan<PdfWordPart> lastParts = words[words.Length - 1].Parts;
-        PdfWordPart lastPart = lastParts[lastParts.Length - 1];
         int start =Math.Max(Math.Min(_anchorCharIndex.Value, charIndex.Value), 0);
-        int end = Math.Min(Math.Max(_anchorCharIndex.Value, charIndex.Value), lastPart.StartIndex + lastPart.Characters.Length - 1);
+        int end = Math.Min(Math.Max(_anchorCharIndex.Value, charIndex.Value), text.CharacterCount - 1);
 
         SelectionPageNumber = _anchorPageNumber.Value;
         SelectionStart = start;
@@ -484,43 +470,35 @@ public sealed class PdfPanelText
             return null;
         }
 
-        PdfWord[]? words = GetWords(pagePoint.Value.PageNumber);
+        PdfPageText? text = GetPageText(pagePoint.Value.PageNumber);
 
-        if (words == null)
+        if (text == null)
         {
             return null;
         }
 
-        return HitTestCharacterNearest(words, pagePoint.Value.Position, maxDistance);
+        return HitTestCharacterNearest(text.BoundingBoxes, pagePoint.Value.Position, maxDistance);
     }
 
     /// <summary>
-    /// Returns the characters of <paramref name="words"/> in <paramref name="range"/>.
+    /// Returns the bounding boxes of the characters of <paramref name="text"/> in <paramref name="range"/>.
     /// </summary>
-    internal static IEnumerable<PdfCharacter> EnumerateCharacters(PdfWord[] words, PdfPanelTextRange range)
+    internal static ReadOnlySpan<PdfRectangle> GetBoundingBoxes(PdfPageText text, in PdfPanelTextRange range)
     {
-        int end = range.StartIndex + range.Length;
+        PdfPanelTextRange clampedRange = ClampRange(text, range);
 
-        foreach (PdfWord word in words)
-        {
-            for (int partIndex = 0; partIndex < word.Parts.Length; partIndex++)
-            {
-                PdfWordPart part = word.Parts[partIndex];
+        return text.BoundingBoxes.Slice(clampedRange.StartIndex, clampedRange.Length);
+    }
 
-                if (part.StartIndex >= end)
-                {
-                    yield break;
-                }
+    /// <summary>
+    /// Returns <paramref name="range"/> clamped to the characters of <paramref name="text"/>.
+    /// </summary>
+    private static PdfPanelTextRange ClampRange(PdfPageText text, in PdfPanelTextRange range)
+    {
+        int start = Math.Min(Math.Max(range.StartIndex, 0), text.CharacterCount);
+        int end = Math.Min(Math.Max(range.StartIndex + range.Length, start), text.CharacterCount);
 
-                int first = Math.Max(range.StartIndex - part.StartIndex, 0);
-                int last = Math.Min(end - part.StartIndex, part.Characters.Length);
-
-                for (int characterIndex = first; characterIndex < last; characterIndex++)
-                {
-                    yield return part.Characters[characterIndex];
-                }
-            }
-        }
+        return new PdfPanelTextRange(range.PageNumber, start, end - start);
     }
 
     /// <summary>
@@ -528,30 +506,24 @@ public sealed class PdfPanelText
     /// nearest among boxes at the same distance (such as boxes the point is inside), or <see langword="null"/> when the
     /// nearest box is farther than <paramref name="maxDistance"/>.
     /// </summary>
-    private static int? HitTestCharacterNearest(PdfWord[] words, in PdfPoint point, float? maxDistance = null)
+    private static int? HitTestCharacterNearest(in ReadOnlySpan<PdfRectangle> boundingBoxes, in PdfPoint point, float? maxDistance = null)
     {
         int closestIndex = 0;
         float closestDistance = float.MaxValue;
         float closestCenterDistance = float.MaxValue;
 
-        foreach (PdfWord word in words)
+        for (int characterIndex = 0; characterIndex < boundingBoxes.Length; characterIndex++)
         {
-            foreach (PdfWordPart part in word.Parts)
-            {
-                for (int characterIndex = 0; characterIndex < part.Characters.Length; characterIndex++)
-                {
-                    PdfRectangle characterBox = part.Characters[characterIndex].BoundingBox;
-                    float distance = GetSquaredDistance(point, characterBox);
-                    float centerDistance = GetSquaredDistance(point, characterBox.MidX, characterBox.MidY);
+            PdfRectangle characterBox = boundingBoxes[characterIndex];
+            float distance = GetSquaredDistance(point, characterBox);
+            float centerDistance = GetSquaredDistance(point, characterBox.MidX, characterBox.MidY);
 
-                    if (distance < closestDistance
-                        || (distance == closestDistance && centerDistance < closestCenterDistance))
-                    {
-                        closestDistance = distance;
-                        closestCenterDistance = centerDistance;
-                        closestIndex = part.StartIndex + characterIndex;
-                    }
-                }
+            if (distance < closestDistance
+                || (distance == closestDistance && centerDistance < closestCenterDistance))
+            {
+                closestDistance = distance;
+                closestCenterDistance = centerDistance;
+                closestIndex = characterIndex;
             }
         }
 
