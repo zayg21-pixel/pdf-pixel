@@ -75,7 +75,7 @@ internal sealed class ContentUpdateRequest
     public PdfAnnotationStates AnnotationStates { get; }
 
     /// <summary>
-    /// Pages of the request in the order they are produced: the visible pages, then the pages ahead of them.
+    /// Visible pages of the request in the order they are produced.
     /// </summary>
     public ContentUpdatePage[] Pages { get; }
 }

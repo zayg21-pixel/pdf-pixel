@@ -67,31 +67,30 @@ internal sealed class MeshColorResolver
     public int ComponentCount { get; }
 
     /// <summary>
-    /// Builds the values of a vertex from the components decoded for it.
+    /// Gets the number of values of every decoded vertex: one parametric value when the shading carries a function,
+    /// otherwise <see cref="ComponentCount"/> color components.
+    /// </summary>
+    public int ValueCount => IsParametric ? 1 : ComponentCount;
+
+    /// <summary>
+    /// Writes the <see cref="ValueCount"/> values of a vertex to <paramref name="destination"/> from the components
+    /// decoded for it.
     /// </summary>
     /// <param name="components">Decoded components: the parametric value alone when the shading
     /// carries a function, otherwise color components in the shading's color space.</param>
-    public PdfColor CreateVertexColor(float[] components)
+    /// <param name="destination">Receives the vertex values.</param>
+    public void ResolveVertexValues(in ReadOnlySpan<float> components, in Span<float> destination)
     {
+        destination.Clear();
+
         if (IsParametric)
         {
-            return new PdfColor(components);
+            CopyComponents(components, destination);
         }
-
-        if (_palette != null)
+        else
         {
-            return _palette.GetColor((components.Length > 0) ? components[0] : 0f);
+            ResolveComponents(components, destination);
         }
-
-        if (components.Length == ComponentCount)
-        {
-            return new PdfColor(components);
-        }
-
-        var vertexComponents = new float[ComponentCount];
-        CopyComponents(components, vertexComponents);
-
-        return new PdfColor(vertexComponents);
     }
 
     /// <summary>

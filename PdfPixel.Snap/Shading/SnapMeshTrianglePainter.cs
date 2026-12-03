@@ -1,4 +1,3 @@
-using PdfPixel.Color;
 using PdfPixel.Geometry;
 using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Painting;
@@ -18,9 +17,9 @@ internal readonly struct SnapMeshTrianglePainter : ISnapRowPainter
     private readonly PdfPoint _point0;
     private readonly PdfPoint _point1;
     private readonly PdfPoint _point2;
-    private readonly PdfColor _color0;
-    private readonly PdfColor _color1;
-    private readonly PdfColor _color2;
+    private readonly ReadOnlyMemory<float> _color0;
+    private readonly ReadOnlyMemory<float> _color1;
+    private readonly ReadOnlyMemory<float> _color2;
     private readonly float _inverseArea;
     private readonly Memory<byte> _components;
     private readonly PdfIntegerRectangle _meshBounds;
@@ -39,9 +38,9 @@ internal readonly struct SnapMeshTrianglePainter : ISnapRowPainter
         in PdfPoint point0,
         in PdfPoint point1,
         in PdfPoint point2,
-        in PdfColor color0,
-        in PdfColor color1,
-        in PdfColor color2,
+        in ReadOnlyMemory<float> color0,
+        in ReadOnlyMemory<float> color1,
+        in ReadOnlyMemory<float> color2,
         float doubleArea,
         in Memory<byte> components,
         in PdfIntegerRectangle meshBounds,
@@ -70,9 +69,9 @@ internal readonly struct SnapMeshTrianglePainter : ISnapRowPainter
 #endif
     public void PaintRow(int y, int left, Span<float> shapes)
     {
-        ref float color0 = ref MemoryMarshal.GetReference(_color0.Components.Span);
-        ref float color1 = ref MemoryMarshal.GetReference(_color1.Components.Span);
-        ref float color2 = ref MemoryMarshal.GetReference(_color2.Components.Span);
+        ref float color0 = ref MemoryMarshal.GetReference(_color0.Span);
+        ref float color1 = ref MemoryMarshal.GetReference(_color1.Span);
+        ref float color2 = ref MemoryMarshal.GetReference(_color2.Span);
         Span<float> componentValues = MemoryMarshal.Cast<byte, float>(_components.Span);
         ref float components = ref MemoryMarshal.GetReference(componentValues);
         int componentCount = componentValues.Length;

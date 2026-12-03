@@ -13,7 +13,6 @@ public sealed class PdfPanelRenderer
     internal const float DefaultPageCornerRadius = 0f;
     internal const bool DefaultAntialias = true;
     internal const int DefaultTileSize = 512;
-    internal const int DefaultLookAheadPageCount = 1;
     internal const PdfPanelTileChannelOrder DefaultTileChannelOrder = PdfPanelTileChannelOrder.Rgba;
     internal const long DefaultImageTileCacheCapacity = 32 * 1024 * 1024;
     internal const long DefaultWholeImageCacheCapacity = 32 * 1024 * 1024;
@@ -59,11 +58,6 @@ public sealed class PdfPanelRenderer
     /// A page that comes into view is decoded at once.
     /// </summary>
     public TimeSpan ZoomContentUpdateDelay { get; set; } = DefaultZoomContentUpdateDelay;
-
-    /// <summary>
-    /// Number of pages ahead of the visible pages in the scroll direction whose content is decoded after them.
-    /// </summary>
-    public int LookAheadPageCount { get; set; } = DefaultLookAheadPageCount;
 
     /// <summary>
     /// Bytes of decoded image tiles the document keeps after a page's tiles or a thumbnail are rasterized.

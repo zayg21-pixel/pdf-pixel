@@ -33,15 +33,12 @@ public sealed class PdfPanelContext : IDisposable
     internal const float DefaultMaxScale = 10f;
     internal const float DefaultZoomStep = 0.1f;
     private const float ScaleTolerance = 0.001f;
-    private const float MaximumLookAheadPageToPanelRatio = 1.5f;
 
     private readonly PdfPanelScheduler _scheduler;
     private readonly Timer _contentUpdateTimer;
     private IPdfPanelLayout _layout = new PdfPanelVerticalLayout();
     private ContentUpdateRequest? _sentContentRequest;
     private ContentUpdateRequest? _pendingContentRequest;
-    private float? _lastVerticalOffset;
-    private bool _isScrollingUp;
 
     /// <summary>
     /// Initializes the context with the given document and the factory of the host's targets content tiles are drawn
@@ -202,7 +199,7 @@ public sealed class PdfPanelContext : IDisposable
     public PdfPanelRenderer Renderer { get; }
 
     /// <summary>
-    /// Content tiles of the visible pages and of the pages ahead of them, which the host shows.
+    /// Content tiles of the visible pages, which the host shows.
     /// </summary>
     public PdfPanelTiles Tiles { get; }
 
@@ -248,17 +245,13 @@ public sealed class PdfPanelContext : IDisposable
     }
 
     /// <summary>
-    /// Updates <see cref="VisiblePages"/> and the tiles of the visible pages and of the pages ahead of them, and starts
-    /// producing the tiles they still need.
+    /// Updates <see cref="VisiblePages"/> and the tiles of the visible pages, and starts producing the tiles they still
+    /// need.
     /// </summary>
     public void Render()
     {
-        UpdateScrollDirection();
-
         RequestPageInfo[] visiblePages = GetVisiblePages().ToArray();
-        RequestPageInfo[] lookAheadPages = GetLookAheadPages(visiblePages).ToArray();
-        RequestPageInfo[] contentPages = visiblePages.Concat(lookAheadPages).ToArray();
-        PdfAnnotationStates annotationStates = Annotations.CreateStates(contentPages, Scale, ReferenceScale);
+        PdfAnnotationStates annotationStates = Annotations.CreateStates(visiblePages, Scale, ReferenceScale);
 
         PdfOptionalContentStates? optionalContentStates = Layers.Configuration?.ToStates();
 
@@ -270,7 +263,7 @@ public sealed class PdfPanelContext : IDisposable
         }
 
         VisiblePages = CreateFramePages(visiblePages);
-        UpdateContent(visiblePages.Length, contentPages, annotationStates);
+        UpdateContent(visiblePages, annotationStates);
     }
 
     /// <summary>
@@ -385,12 +378,11 @@ public sealed class PdfPanelContext : IDisposable
     }
 
     /// <summary>
-    /// Brings the tiles of <paramref name="pages"/>, the first <paramref name="visiblePageCount"/> of them visible, to
-    /// the current view and sends a content update request for the tiles they still need when it asks for more than
-    /// the last request built: at once when it is the first, a visible page appeared or the annotation states changed,
-    /// otherwise after the zoom or the scroll delay.
+    /// Brings the tiles of the visible <paramref name="pages"/> to the current view and sends a content update request
+    /// for the tiles they still need when it asks for more than the last request built: at once when it is the first,
+    /// a page appeared or the annotation states changed, otherwise after the zoom or the scroll delay.
     /// </summary>
-    private void UpdateContent(int visiblePageCount, RequestPageInfo[] pages, PdfAnnotationStates annotationStates)
+    private void UpdateContent(RequestPageInfo[] pages, PdfAnnotationStates annotationStates)
     {
         ContentUpdateRequest? latestRequest = _sentContentRequest;
 
@@ -402,7 +394,6 @@ public sealed class PdfPanelContext : IDisposable
         PdfOptionalContentStates optionalContentStates = GetOptionalContentStates();
         ContentUpdatePage[] requestPages = Tiles.Update(
             pages,
-            visiblePageCount,
             Scale,
             Renderer.TileSize,
             Renderer.Antialias,
@@ -411,7 +402,7 @@ public sealed class PdfPanelContext : IDisposable
         bool settingsChanged = latestRequest == null || !HasSettings(latestRequest, optionalContentStates);
         bool annotationsChanged = latestRequest == null || !latestRequest.AnnotationStates.Equals(annotationStates);
         bool pagesChanged = latestRequest == null || latestRequest.Pages.Length != requestPages.Length;
-        var visiblePageAppeared = false;
+        var pageAppeared = false;
 
         foreach (ContentUpdatePage requestPage in requestPages)
         {
@@ -420,9 +411,9 @@ public sealed class PdfPanelContext : IDisposable
             if (previousPage == null)
             {
                 pagesChanged = true;
-                visiblePageAppeared = visiblePageAppeared || requestPage.IsVisible;
+                pageAppeared = true;
             }
-            else if (previousPage.IsVisible != requestPage.IsVisible || !requestPage.GridPoints.All(previousPage.GridPoints.Contains))
+            else if (!requestPage.GridPoints.All(previousPage.GridPoints.Contains))
             {
                 pagesChanged = true;
             }
@@ -454,7 +445,7 @@ public sealed class PdfPanelContext : IDisposable
             contentUpdateDelay = Renderer.ScrollContentUpdateDelay;
         }
 
-        if (_sentContentRequest == null || visiblePageAppeared || annotationsChanged || contentUpdateDelay <= TimeSpan.Zero)
+        if (_sentContentRequest == null || pageAppeared || annotationsChanged || contentUpdateDelay <= TimeSpan.Zero)
         {
             SendContentRequest(request);
         }
@@ -539,50 +530,6 @@ public sealed class PdfPanelContext : IDisposable
                 yield return CreateRequestPage(i);
             }
         }
-    }
-
-    /// <summary>
-    /// Returns up to <see cref="PdfPanelRenderer.LookAheadPageCount"/> pages following <paramref name="visiblePages"/> in the last scroll direction,
-    /// leaving out the pages whose larger side is more than <see cref="MaximumLookAheadPageToPanelRatio"/> times the panel's larger side.
-    /// </summary>
-    private IEnumerable<RequestPageInfo> GetLookAheadPages(RequestPageInfo[] visiblePages)
-    {
-        if (visiblePages.Length == 0)
-        {
-            yield break;
-        }
-
-        int step = _isScrollingUp ? -1 : 1;
-        int edgeIndex = _isScrollingUp ? visiblePages[0].PageNumber - 1 : visiblePages[visiblePages.Length - 1].PageNumber - 1;
-
-        for (int offset = 1; offset <= Renderer.LookAheadPageCount; offset++)
-        {
-            int index = edgeIndex + (step * offset);
-
-            if (index < 0 || index >= Document.Pages.Count)
-            {
-                yield break;
-            }
-
-            RequestPageInfo page = CreateRequestPage(index);
-            float pageSize = Math.Max(page.Page.Size.Width, page.Page.Size.Height) * Scale;
-            float panelSize = Math.Max(PanelWidth, PanelHeight);
-
-            if (pageSize <= panelSize * MaximumLookAheadPageToPanelRatio)
-            {
-                yield return page;
-            }
-        }
-    }
-
-    private void UpdateScrollDirection()
-    {
-        if (_lastVerticalOffset != null && VerticalOffset != _lastVerticalOffset.Value)
-        {
-            _isScrollingUp = VerticalOffset < _lastVerticalOffset.Value;
-        }
-
-        _lastVerticalOffset = VerticalOffset;
     }
 
     private RequestPageInfo CreateRequestPage(int index)

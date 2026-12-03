@@ -10,11 +10,16 @@ public sealed class PdfPalette
 {
     private const float MaximumLookupValue = byte.MaxValue;
 
+    private readonly float[] _colors;
+    private readonly int _componentCount;
+
     internal PdfPalette(PdfColorSpaceConverter baseColorSpace, int highestIndex, byte[] lookup)
     {
         BaseColorSpace = baseColorSpace ?? throw new ArgumentNullException(nameof(baseColorSpace));
         HighestIndex = Math.Max(0, highestIndex);
         Lookup = lookup ?? Array.Empty<byte>();
+        _componentCount = BaseColorSpace.Components;
+        _colors = CreateColors();
     }
 
     /// <summary>
@@ -39,27 +44,8 @@ public sealed class PdfPalette
     public PdfColor GetColor(int index)
     {
         int clampedIndex = Math.Max(0, Math.Min(HighestIndex, index));
-        PdfRange[]? componentRanges = BaseColorSpace.ComponentRanges;
-        var components = new float[BaseColorSpace.Components];
-        int offset = clampedIndex * components.Length;
 
-        for (int componentIndex = 0; componentIndex < components.Length; componentIndex++)
-        {
-            int lookupIndex = offset + componentIndex;
-            byte lookupValue = (lookupIndex < Lookup.Length) ? Lookup[lookupIndex] : (byte)0;
-            float normalizedValue = lookupValue / MaximumLookupValue;
-
-            if (componentRanges != null)
-            {
-                components[componentIndex] = componentRanges[componentIndex].Denormalize(normalizedValue);
-            }
-            else
-            {
-                components[componentIndex] = normalizedValue;
-            }
-        }
-
-        return new PdfColor(components);
+        return new PdfColor(_colors.AsMemory(clampedIndex * _componentCount, _componentCount));
     }
 
     /// <summary>
@@ -67,4 +53,27 @@ public sealed class PdfPalette
     /// integer with 0.5 rounded up. An index outside 0 to <see cref="HighestIndex"/> selects the nearest valid color.
     /// </summary>
     public PdfColor GetColor(float index) => GetColor((int)Math.Floor(index + 0.5f));
+
+    private float[] CreateColors()
+    {
+        PdfRange[]? componentRanges = BaseColorSpace.ComponentRanges;
+        var colors = new float[(HighestIndex + 1) * _componentCount];
+
+        for (int colorIndex = 0; colorIndex < colors.Length; colorIndex++)
+        {
+            byte lookupValue = (colorIndex < Lookup.Length) ? Lookup[colorIndex] : (byte)0;
+            float normalizedValue = lookupValue / MaximumLookupValue;
+
+            if (componentRanges != null)
+            {
+                colors[colorIndex] = componentRanges[colorIndex % _componentCount].Denormalize(normalizedValue);
+            }
+            else
+            {
+                colors[colorIndex] = normalizedValue;
+            }
+        }
+
+        return colors;
+    }
 }

@@ -76,7 +76,7 @@ internal static class MeshEvaluator
 
         if (!colorResolver.IsParametric)
         {
-            return CreateFlatVerticesForTriangles(triangles);
+            return CreateFlatVerticesForTriangles(triangles, colorResolver.ComponentCount);
         }
 
         int subdivisions = LimitSubdivisions(tessellation, triangles.Count);
@@ -94,7 +94,6 @@ internal static class MeshEvaluator
         {
             MeshData triangle = triangles[triangleIndex];
             PdfPoint[] corners = triangle.Points;
-            PdfColor[] cornerColors = triangle.CornerColors;
 
             int vertexIndex = 0;
             for (int rowIndex = 0; rowIndex <= subdivisions; rowIndex++)
@@ -110,7 +109,7 @@ internal static class MeshEvaluator
                         (corners[0].Y * weightA) + (corners[1].Y * weightB) + (corners[2].Y * weightC));
                     InterpolateVertexColors(
                         new Vector4(weightA, weightB, weightC, 0f),
-                        cornerColors,
+                        triangle.CornerValues,
                         colorResolver,
                         allComponents.AsSpan((vertexOffset + vertexIndex) * componentCount, componentCount));
                     vertexIndex++;
@@ -144,7 +143,7 @@ internal static class MeshEvaluator
             indexOffset += indicesPerTriangle;
         }
 
-        return new PdfVertices(allVertices, CreateColors(allComponents, componentCount), allIndices);
+        return new PdfVertices(allVertices, allComponents, componentCount, allIndices);
     }
 
     /// <summary>
@@ -220,7 +219,7 @@ internal static class MeshEvaluator
                     InterpolateCornerColors(
                         u,
                         v,
-                        patch.CornerColors,
+                        patch.CornerValues,
                         colorResolver,
                         allComponents.AsSpan((vertexOffset + vertexIndex) * componentCount, componentCount));
                     vertexIndex++;
@@ -252,7 +251,7 @@ internal static class MeshEvaluator
             indexOffset += indicesPerPatch;
         }
 
-        return new PdfVertices(allVertices, CreateColors(allComponents, componentCount), allIndices);
+        return new PdfVertices(allVertices, allComponents, componentCount, allIndices);
     }
 
     /// <summary>
@@ -400,10 +399,10 @@ internal static class MeshEvaluator
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private static PdfVertices CreateFlatVerticesForTriangles(List<MeshData> triangles)
+    private static PdfVertices CreateFlatVerticesForTriangles(List<MeshData> triangles, int componentCount)
     {
         var allPoints = new PdfPoint[triangles.Count * 3];
-        var allColors = new PdfColor[allPoints.Length];
+        var allComponents = new float[allPoints.Length * componentCount];
 
         for (int triangleIndex = 0; triangleIndex < triangles.Count; triangleIndex++)
         {
@@ -411,27 +410,10 @@ internal static class MeshEvaluator
             int offset = triangleIndex * 3;
 
             Array.Copy(triangle.Points, 0, allPoints, offset, 3);
-            Array.Copy(triangle.CornerColors, 0, allColors, offset, 3);
+            Array.Copy(triangle.CornerValues, 0, allComponents, offset * componentCount, 3 * componentCount);
         }
 
-        return new PdfVertices(allPoints, allColors, null);
-    }
-
-    /// <summary>
-    /// Creates one color per vertex over <paramref name="allComponents"/>, each a slice of
-    /// <paramref name="componentCount"/> components.
-    /// </summary>
-    private static PdfColor[] CreateColors(float[] allComponents, int componentCount)
-    {
-        int vertexCount = (componentCount > 0) ? allComponents.Length / componentCount : 0;
-        var colors = new PdfColor[vertexCount];
-
-        for (int vertexIndex = 0; vertexIndex < vertexCount; vertexIndex++)
-        {
-            colors[vertexIndex] = new PdfColor(allComponents.AsMemory(vertexIndex * componentCount, componentCount));
-        }
-
-        return colors;
+        return new PdfVertices(allPoints, allComponents, componentCount, null);
     }
 
     /// <summary>
@@ -450,17 +432,17 @@ internal static class MeshEvaluator
     /// </summary>
     /// <param name="u">Normalized horizontal coordinate (0..1).</param>
     /// <param name="v">Normalized vertical coordinate (0..1).</param>
-    /// <param name="cornerColors">Array of 4 corner values (order: bottom-left, top-left, top-right, bottom-right).</param>
+    /// <param name="cornerValues">Values of the 4 corners, one after another (order: bottom-left, top-left, top-right, bottom-right).</param>
     /// <param name="colorResolver">Resolver for the color of an interpolated parametric value.</param>
     /// <param name="destination">Receives the interpolated color components.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void InterpolateCornerColors(float u, float v, PdfColor[] cornerColors, MeshColorResolver colorResolver, in Span<float> destination)
+    private static void InterpolateCornerColors(float u, float v, float[] cornerValues, MeshColorResolver colorResolver, in Span<float> destination)
     {
         float oneMinusU = 1.0f - u;
         float oneMinusV = 1.0f - v;
         Vector4 weights = new(oneMinusU * oneMinusV, oneMinusU * v, u * v, u * oneMinusV);
 
-        InterpolateVertexColors(weights, cornerColors, colorResolver, destination);
+        InterpolateVertexColors(weights, cornerValues, colorResolver, destination);
     }
 
     /// <summary>
@@ -469,42 +451,45 @@ internal static class MeshEvaluator
     /// vertex keep a zero weight.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void InterpolateVertexColors(Vector4 weights, PdfColor[] vertexColors, MeshColorResolver colorResolver, in Span<float> destination)
+    private static void InterpolateVertexColors(Vector4 weights, float[] vertexValues, MeshColorResolver colorResolver, in Span<float> destination)
     {
-        if (vertexColors.Length > MaxInterpolatedVertices)
+        int valueCount = colorResolver.ValueCount;
+        int vertexCount = vertexValues.Length / valueCount;
+
+        if (vertexCount > MaxInterpolatedVertices)
         {
             throw new ArgumentException($"At most {MaxInterpolatedVertices} vertices can be interpolated at once.");
         }
 
         if (colorResolver.IsParametric)
         {
-            colorResolver.ResolveParameter(InterpolateValue(weights, vertexColors, 0), destination);
+            colorResolver.ResolveParameter(InterpolateValue(weights, vertexValues, vertexCount, valueCount, 0), destination);
         }
         else
         {
             for (int componentIndex = 0; componentIndex < destination.Length; componentIndex++)
             {
-                destination[componentIndex] = InterpolateValue(weights, vertexColors, componentIndex);
+                destination[componentIndex] = InterpolateValue(weights, vertexValues, vertexCount, valueCount, componentIndex);
             }
         }
     }
 
     /// <summary>
     /// Interpolates value <paramref name="valueIndex"/> of up to <see cref="MaxInterpolatedVertices"/> vertices, one
-    /// weight per vertex.
+    /// weight per vertex, each vertex holding <paramref name="valueCount"/> values.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static float InterpolateValue(Vector4 weights, PdfColor[] vertexColors, int valueIndex)
+    private static float InterpolateValue(Vector4 weights, float[] vertexValues, int vertexCount, int valueCount, int valueIndex)
     {
-        Vector4 vertexValues = default;
-        ref float vertexValuesRef = ref Unsafe.As<Vector4, float>(ref vertexValues);
+        Vector4 values = default;
+        ref float valuesRef = ref Unsafe.As<Vector4, float>(ref values);
 
-        for (int vertexIndex = 0; vertexIndex < vertexColors.Length; vertexIndex++)
+        for (int vertexIndex = 0; vertexIndex < vertexCount; vertexIndex++)
         {
-            Unsafe.Add(ref vertexValuesRef, vertexIndex) = vertexColors[vertexIndex].Components.Span[valueIndex];
+            Unsafe.Add(ref valuesRef, vertexIndex) = vertexValues[(vertexIndex * valueCount) + valueIndex];
         }
 
-        return ColorVectorUtilities.CustomDot(vertexValues, weights);
+        return ColorVectorUtilities.CustomDot(values, weights);
     }
 
     /// <summary>

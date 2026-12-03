@@ -68,8 +68,6 @@ export interface PdfPixelConfiguration {
     scrollContentUpdateDelay?: number;
     /** Time in milliseconds a zoomed view waits before the content of the pages that stayed visible is decoded again; a page that comes into view is decoded at once. */
     zoomContentUpdateDelay?: number;
-    /** Number of pages ahead of the visible pages in the scroll direction whose content is decoded after them; 0 decodes no pages ahead. */
-    lookAheadPageCount?: number;
     /** Distance from a character within which the pointer counts as being over it, in unscaled page space. */
     textCharacterHitRadius?: number;
     /** Vertical distance between two characters, as a fraction of character height, within which they highlight as one strip. */

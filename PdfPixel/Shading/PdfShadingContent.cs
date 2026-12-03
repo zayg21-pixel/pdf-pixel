@@ -110,7 +110,7 @@ public sealed class PdfShadingContent
             }
             case PdfShadingType.Axial:
             {
-                PdfShadingColorStops? axialColorStops = builder.BuildShadingColorsAndStops(shading, palette, functionSamples);
+                PdfShadingColorStops? axialColorStops = builder.BuildShadingColorsAndStops(shading, palette, componentCount, functionSamples);
                 if (axialColorStops != null)
                 {
                     content.Axial = builder.BuildAxialGradient(shading, axialColorStops);
@@ -120,7 +120,7 @@ public sealed class PdfShadingContent
             }
             case PdfShadingType.Radial:
             {
-                PdfShadingColorStops? radialColorStops = builder.BuildShadingColorsAndStops(shading, palette, functionSamples);
+                PdfShadingColorStops? radialColorStops = builder.BuildShadingColorsAndStops(shading, palette, componentCount, functionSamples);
                 if (radialColorStops != null)
                 {
                     content.Radial = builder.BuildRadialGradient(shading, radialColorStops);

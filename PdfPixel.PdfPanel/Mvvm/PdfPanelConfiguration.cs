@@ -45,7 +45,6 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
     private int _tileSize = PdfPanelRenderer.DefaultTileSize;
     private TimeSpan _scrollContentUpdateDelay = PdfPanelRenderer.DefaultScrollContentUpdateDelay;
     private TimeSpan _zoomContentUpdateDelay = PdfPanelRenderer.DefaultZoomContentUpdateDelay;
-    private int _lookAheadPageCount = PdfPanelRenderer.DefaultLookAheadPageCount;
     private long _imageTileCacheCapacity = PdfPanelRenderer.DefaultImageTileCacheCapacity;
     private long _wholeImageCacheCapacity = PdfPanelRenderer.DefaultWholeImageCacheCapacity;
     private float _textCharacterHitRadius = PdfPanelText.DefaultCharacterHitRadius;
@@ -306,15 +305,6 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Number of pages ahead of the visible pages in the scroll direction whose content is decoded after them.
-    /// </summary>
-    public int LookAheadPageCount
-    {
-        get => _lookAheadPageCount;
-        set => SetProperty(ref _lookAheadPageCount, value, nameof(LookAheadPageCount));
-    }
-
-    /// <summary>
     /// Bytes of decoded image tiles the document keeps after a page's tiles or a thumbnail are rasterized.
     /// </summary>
     public long ImageTileCacheCapacity
@@ -387,7 +377,6 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
         context.Renderer.TileSize = TileSize;
         context.Renderer.ScrollContentUpdateDelay = ScrollContentUpdateDelay;
         context.Renderer.ZoomContentUpdateDelay = ZoomContentUpdateDelay;
-        context.Renderer.LookAheadPageCount = LookAheadPageCount;
         context.Renderer.ImageTileCacheCapacity = ImageTileCacheCapacity;
         context.Renderer.WholeImageCacheCapacity = WholeImageCacheCapacity;
         context.Text.CharacterHitRadius = TextCharacterHitRadius;

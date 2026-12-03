@@ -29,6 +29,8 @@ internal class GouraudMeshDecoder
     private readonly float _xScale;
     private readonly float _yScale;
     private readonly ColorMinAndScale[] _colorComponentMinAndScale;
+    private readonly float[] _decodedComponents;
+    private readonly int _valueCount;
     private readonly int _verticesPerRow;
 
     public GouraudMeshDecoder(PdfShading shading, MeshColorResolver colorResolver)
@@ -79,6 +81,9 @@ internal class GouraudMeshDecoder
             float scalePremultiplied = componentDenominator * componentRange.Range;
             _colorComponentMinAndScale[componentIndex] = new ColorMinAndScale(componentRange.Min, scalePremultiplied);
         }
+
+        _decodedComponents = new float[_numColorComponents];
+        _valueCount = colorResolver.ValueCount;
     }
 
     /// <summary>
@@ -123,14 +128,12 @@ internal class GouraudMeshDecoder
 
         while (!bitReader.EndOfData)
         {
-            PdfPoint[]? previousVertices = previous?.Points;
-            PdfColor[]? previousColors = previous?.CornerColors;
-
             var vertices = new PdfPoint[3];
-            var colors = new PdfColor[3];
-            uint flag = bitReader.ReadBits(_bitsPerFlag);
+            var values = new float[3 * _valueCount];
+            MeshData meshData = new(vertices, values, bitReader.ReadBits(_bitsPerFlag));
+            uint flag = meshData.Flag;
 
-            if (flag == 0 || previousVertices == null)
+            if (flag == 0 || previous == null)
             {
                 // Flag 0: read all three vertices/colors, ignore flags for vb and vc
                 for (int i = 0; i < 3; i++)
@@ -141,32 +144,32 @@ internal class GouraudMeshDecoder
                     }
 
                     vertices[i] = MeshReader.ReadPoint(ref bitReader, _bitsPerCoordinate, _xmin, _ymin, _xScale, _yScale);
-                    colors[i] = MeshReader.ReadColorComponents(ref bitReader, _bitsPerComponent, _colorComponentMinAndScale, _numColorComponents, _colorResolver);
+                    ReadVertexValues(ref bitReader, meshData.GetCorner(i, _valueCount));
                     // Skip padding bits for each vertex
                     bitReader.AlignToNextByte();
                 }
             }
-            else if (flag == 1 && previousColors != null)
+            else if (flag == 1)
             {
                 // Flag 1: va and vb take the previous triangle's vb and vc, vc is read
-                vertices[0] = previousVertices[1];
-                vertices[1] = previousVertices[2];
-                colors[0] = previousColors[1];
-                colors[1] = previousColors[2];
+                vertices[0] = previous.Points[1];
+                vertices[1] = previous.Points[2];
+                previous.GetCorner(1, _valueCount).CopyTo(meshData.GetCorner(0, _valueCount));
+                previous.GetCorner(2, _valueCount).CopyTo(meshData.GetCorner(1, _valueCount));
                 vertices[2] = MeshReader.ReadPoint(ref bitReader, _bitsPerCoordinate, _xmin, _ymin, _xScale, _yScale);
-                colors[2] = MeshReader.ReadColorComponents(ref bitReader, _bitsPerComponent, _colorComponentMinAndScale, _numColorComponents, _colorResolver);
+                ReadVertexValues(ref bitReader, meshData.GetCorner(2, _valueCount));
                 // Skip padding bits for the new vertex
                 bitReader.AlignToNextByte();
             }
-            else if (flag == 2 && previousColors != null)
+            else if (flag == 2)
             {
                 // Flag 2: va takes the previous triangle's va and vb takes its vc, vc is read
-                vertices[0] = previousVertices[0];
-                vertices[1] = previousVertices[2];
-                colors[0] = previousColors[0];
-                colors[1] = previousColors[2];
+                vertices[0] = previous.Points[0];
+                vertices[1] = previous.Points[2];
+                previous.GetCorner(0, _valueCount).CopyTo(meshData.GetCorner(0, _valueCount));
+                previous.GetCorner(2, _valueCount).CopyTo(meshData.GetCorner(1, _valueCount));
                 vertices[2] = MeshReader.ReadPoint(ref bitReader, _bitsPerCoordinate, _xmin, _ymin, _xScale, _yScale);
-                colors[2] = MeshReader.ReadColorComponents(ref bitReader, _bitsPerComponent, _colorComponentMinAndScale, _numColorComponents, _colorResolver);
+                ReadVertexValues(ref bitReader, meshData.GetCorner(2, _valueCount));
                 // Skip padding bits for the new vertex
                 bitReader.AlignToNextByte();
             }
@@ -176,7 +179,6 @@ internal class GouraudMeshDecoder
                 throw new InvalidOperationException($"Invalid Gouraud mesh triangle flag: {flag}");
             }
 
-            MeshData meshData = new(vertices, colors, flag);
             patches.Add(meshData);
             previous = meshData;
         }
@@ -191,19 +193,25 @@ internal class GouraudMeshDecoder
 #endif
     private List<MeshData> ReadType5(ref UintBitReader bitReader)
     {
-        List<(PdfPoint point, PdfColor color)> vertexList = [];
+        List<PdfPoint> points = [];
+        PdfValueList<float> values = new();
+        var vertexValues = new float[_valueCount];
+
         while (!bitReader.EndOfData)
         {
-            PdfPoint point = MeshReader.ReadPoint(ref bitReader, _bitsPerCoordinate, _xmin, _ymin, _xScale, _yScale);
-            PdfColor color = MeshReader.ReadColorComponents(ref bitReader, _bitsPerComponent, _colorComponentMinAndScale, _numColorComponents, _colorResolver);
+            points.Add(MeshReader.ReadPoint(ref bitReader, _bitsPerCoordinate, _xmin, _ymin, _xScale, _yScale));
+            ReadVertexValues(ref bitReader, vertexValues);
 
             bitReader.AlignToNextByte();
 
-            vertexList.Add((point, color));
+            foreach (float value in vertexValues)
+            {
+                values.Add(value);
+            }
         }
 
         List<MeshData> patches = [];
-        int rowCount = vertexList.Count / _verticesPerRow;
+        int rowCount = points.Count / _verticesPerRow;
         for (int rowIndex = 0; rowIndex < rowCount - 1; rowIndex++)
         {
             for (int columnIndex = 0; columnIndex < _verticesPerRow - 1; columnIndex++)
@@ -213,22 +221,24 @@ internal class GouraudMeshDecoder
                 int idx2 = idx0 + _verticesPerRow;
                 int idx3 = idx2 + 1;
 
-                // Triangle 1
-                MeshData triangle1 = new(
-                    [vertexList[idx0].point, vertexList[idx1].point, vertexList[idx2].point],
-                    [vertexList[idx0].color, vertexList[idx1].color, vertexList[idx2].color],
-                    0);
-                patches.Add(triangle1);
-
-                // Triangle 2
-                MeshData triangle2 = new(
-                    [vertexList[idx1].point, vertexList[idx3].point, vertexList[idx2].point],
-                    [vertexList[idx1].color, vertexList[idx3].color, vertexList[idx2].color],
-                    0);
-                patches.Add(triangle2);
+                patches.Add(CreateTriangle(points, values.Items, idx0, idx1, idx2));
+                patches.Add(CreateTriangle(points, values.Items, idx1, idx3, idx2));
             }
         }
 
         return patches;
     }
+
+    private MeshData CreateTriangle(List<PdfPoint> points, in ReadOnlySpan<float> values, int first, int second, int third)
+    {
+        MeshData triangle = new([points[first], points[second], points[third]], new float[3 * _valueCount], 0);
+        values.Slice(first * _valueCount, _valueCount).CopyTo(triangle.GetCorner(0, _valueCount));
+        values.Slice(second * _valueCount, _valueCount).CopyTo(triangle.GetCorner(1, _valueCount));
+        values.Slice(third * _valueCount, _valueCount).CopyTo(triangle.GetCorner(2, _valueCount));
+
+        return triangle;
+    }
+
+    private void ReadVertexValues(ref UintBitReader bitReader, in Span<float> destination)
+        => MeshReader.ReadVertexValues(ref bitReader, _bitsPerComponent, _colorComponentMinAndScale, _decodedComponents, _colorResolver, destination);
 }

@@ -1,5 +1,5 @@
-using PdfPixel.Color;
 using PdfPixel.Geometry;
+using System;
 
 namespace PdfPixel.Shading.Decoding;
 
@@ -15,9 +15,9 @@ namespace PdfPixel.Shading.Decoding;
 /// The PDF decode array has already been applied; these points are not normalized.
 /// </para>
 /// <para>
-/// The <see cref="CornerColors"/> property contains the color data for the patch corners.
-/// For Gouraud triangle meshes, this will contain three entries (one per vertex).
-/// For Coons and Tensor-Product meshes, this will contain four entries (one per corner).
+/// The <see cref="CornerValues"/> property contains the color values of the patch corners, one after another.
+/// For Gouraud triangle meshes, this will contain three corners (one per vertex).
+/// For Coons and Tensor-Product meshes, this will contain four corners.
 /// </para>
 /// <para>
 /// The <see cref="Flag"/> property contains the edge flag for the patch, as decoded from the shading stream.
@@ -31,12 +31,12 @@ internal class MeshData
     /// Initializes a new instance of the <see cref="MeshData"/> class.
     /// </summary>
     /// <param name="points">Vertices or control points in user-space coordinates (decode applied).</param>
-    /// <param name="cornerInputs">Color data for the patch corners or triangle vertices.</param>
+    /// <param name="cornerValues">Color values of the patch corners or triangle vertices, one corner after another.</param>
     /// <param name="flag">Edge flag for the patch, as decoded from the shading stream.</param>
-    internal MeshData(PdfPoint[] points, PdfColor[] cornerInputs, uint flag)
+    internal MeshData(PdfPoint[] points, float[] cornerValues, uint flag)
     {
         Points = points;
-        CornerColors = cornerInputs;
+        CornerValues = cornerValues;
         Flag = flag;
     }
 
@@ -47,12 +47,17 @@ internal class MeshData
     public PdfPoint[] Points { get; }
 
     /// <summary>
-    /// Gets the color data for the patch corners or triangle vertices.
+    /// Gets the color values of the patch corners or triangle vertices, one corner after another.
     /// </summary>
-    public PdfColor[] CornerColors { get; }
+    public float[] CornerValues { get; }
 
     /// <summary>
     /// Gets the edge flag for the patch, as decoded from the shading stream.
     /// </summary>
     public uint Flag { get; }
+
+    /// <summary>
+    /// Returns the <paramref name="valueCount"/> values of corner <paramref name="corner"/>.
+    /// </summary>
+    public Span<float> GetCorner(int corner, int valueCount) => CornerValues.AsSpan(corner * valueCount, valueCount);
 }

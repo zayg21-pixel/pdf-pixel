@@ -37,7 +37,6 @@ internal sealed partial class PdfPanelScheduler
         }
 
         HashSet<int> requestedPageNumbers = new(request.Pages.Select(page => page.Page.PageNumber));
-        int[] visiblePageNumbers = request.Pages.Where(page => page.IsVisible).Select(page => page.Page.PageNumber).ToArray();
 
         CancelThumbnails();
         CancelTextExtraction();
@@ -46,11 +45,11 @@ internal sealed partial class PdfPanelScheduler
         _requestedPageNumbers.Clear();
         _requestedPageNumbers.UnionWith(requestedPageNumbers);
 
-        if (visiblePageNumbers.Length > 0)
+        if (request.Pages.Length > 0)
         {
             lock (_textExtractionLocker)
             {
-                _textExtractionStartPageNumber = visiblePageNumbers[0];
+                _textExtractionStartPageNumber = request.Pages[0].Page.PageNumber;
             }
         }
 

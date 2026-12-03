@@ -32,6 +32,8 @@ internal class MeshDecoder
     private readonly float _xScale;
     private readonly float _yScale;
     private readonly ColorMinAndScale[] _colorComponentMinAndScale;
+    private readonly float[] _decodedComponents;
+    private readonly int _valueCount;
 
     public MeshDecoder(PdfShading shading, MeshColorResolver colorResolver)
     {
@@ -71,6 +73,9 @@ internal class MeshDecoder
             float scalePremultiplied = _componentDenominator * componentRange.Range;
             _colorComponentMinAndScale[componentIndex] = new ColorMinAndScale(componentRange.Min, scalePremultiplied);
         }
+
+        _decodedComponents = new float[_numColorComponents];
+        _valueCount = colorResolver.ValueCount;
     }
 
     /// <summary>
@@ -120,7 +125,7 @@ internal class MeshDecoder
     private MeshData DecodeMesh(ref UintBitReader bitReader, byte flag, MeshData? previousPatch)
     {
         var controlPoints = new PdfPoint[_controlPointCount];
-        var cornerColors = new PdfColor[4];
+        MeshData patch = new(controlPoints, new float[4 * _valueCount], flag);
 
         if (flag == 0)
         {
@@ -131,7 +136,7 @@ internal class MeshDecoder
 
             for (int c = 0; c < 4; c++)
             {
-                cornerColors[c] = MeshReader.ReadColorComponents(ref bitReader, _bitsPerComponent, _colorComponentMinAndScale, _numColorComponents, _colorResolver);
+                ReadVertexValues(ref bitReader, patch.GetCorner(c, _valueCount));
             }
         }
         else
@@ -146,8 +151,8 @@ internal class MeshDecoder
                 controlPoints[i] = MeshReader.ReadPoint(ref bitReader, _bitsPerCoordinate, _xmin, _ymin, _xScale, _yScale);
             }
 
-            cornerColors[2] = MeshReader.ReadColorComponents(ref bitReader, _bitsPerComponent, _colorComponentMinAndScale, _numColorComponents, _colorResolver);
-            cornerColors[3] = MeshReader.ReadColorComponents(ref bitReader, _bitsPerComponent, _colorComponentMinAndScale, _numColorComponents, _colorResolver);
+            ReadVertexValues(ref bitReader, patch.GetCorner(2, _valueCount));
+            ReadVertexValues(ref bitReader, patch.GetCorner(3, _valueCount));
             switch (flag)
             {
                 case 1:
@@ -156,8 +161,8 @@ internal class MeshDecoder
                         controlPoints[1] = previousPatch.Points[4];
                         controlPoints[2] = previousPatch.Points[5];
                         controlPoints[3] = previousPatch.Points[6];
-                        cornerColors[0] = previousPatch.CornerColors[1];
-                        cornerColors[1] = previousPatch.CornerColors[2];
+                        previousPatch.GetCorner(1, _valueCount).CopyTo(patch.GetCorner(0, _valueCount));
+                        previousPatch.GetCorner(2, _valueCount).CopyTo(patch.GetCorner(1, _valueCount));
                         break;
                     }
                 case 2:
@@ -166,8 +171,8 @@ internal class MeshDecoder
                         controlPoints[1] = previousPatch.Points[7];
                         controlPoints[2] = previousPatch.Points[8];
                         controlPoints[3] = previousPatch.Points[9];
-                        cornerColors[0] = previousPatch.CornerColors[2];
-                        cornerColors[1] = previousPatch.CornerColors[3];
+                        previousPatch.GetCorner(2, _valueCount).CopyTo(patch.GetCorner(0, _valueCount));
+                        previousPatch.GetCorner(3, _valueCount).CopyTo(patch.GetCorner(1, _valueCount));
                         break;
                     }
                 case 3:
@@ -176,8 +181,8 @@ internal class MeshDecoder
                         controlPoints[1] = previousPatch.Points[10];
                         controlPoints[2] = previousPatch.Points[11];
                         controlPoints[3] = previousPatch.Points[0];
-                        cornerColors[0] = previousPatch.CornerColors[3];
-                        cornerColors[1] = previousPatch.CornerColors[0];
+                        previousPatch.GetCorner(3, _valueCount).CopyTo(patch.GetCorner(0, _valueCount));
+                        previousPatch.GetCorner(0, _valueCount).CopyTo(patch.GetCorner(1, _valueCount));
                         break;
                     }
             }
@@ -187,6 +192,9 @@ internal class MeshDecoder
         // If not byte-aligned, skip the remaining bits in the current byte.
         bitReader.AlignToNextByte();
 
-        return new MeshData(controlPoints, cornerColors, flag);
+        return patch;
     }
+
+    private void ReadVertexValues(ref UintBitReader bitReader, in Span<float> destination)
+        => MeshReader.ReadVertexValues(ref bitReader, _bitsPerComponent, _colorComponentMinAndScale, _decodedComponents, _colorResolver, destination);
 }

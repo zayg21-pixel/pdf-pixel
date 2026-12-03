@@ -1,6 +1,6 @@
-using PdfPixel.Color;
 using PdfPixel.Geometry;
 using PdfPixel.Parsing;
+using System;
 using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Shading.Decoding;
@@ -27,25 +27,25 @@ internal static class MeshReader
     }
 
     /// <summary>
-    /// Reads one vertex's color data and resolves it through <paramref name="colorResolver"/>.
+    /// Reads one vertex's color data into <paramref name="components"/>, one per decoded component, and writes the
+    /// values <paramref name="colorResolver"/> resolves from them to <paramref name="destination"/>.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static PdfColor ReadColorComponents(
+    public static void ReadVertexValues(
         ref UintBitReader bitReader,
         int bitsPerComponent,
         ColorMinAndScale[] colorComponentMinAndScale,
-        int numColorComponents,
-        MeshColorResolver colorResolver)
+        in Span<float> components,
+        MeshColorResolver colorResolver,
+        in Span<float> destination)
     {
-        var components = new float[numColorComponents];
-        for (int componentIndex = 0; componentIndex < numColorComponents; componentIndex++)
+        for (int componentIndex = 0; componentIndex < components.Length; componentIndex++)
         {
             uint rawValue = bitReader.ReadBits(bitsPerComponent);
             ColorMinAndScale minAndScale = colorComponentMinAndScale[componentIndex];
-            float decoded = minAndScale.Min + (rawValue * minAndScale.Scale);
-            components[componentIndex] = decoded;
+            components[componentIndex] = minAndScale.Min + (rawValue * minAndScale.Scale);
         }
 
-        return colorResolver.CreateVertexColor(components);
+        colorResolver.ResolveVertexValues(components, destination);
     }
 }

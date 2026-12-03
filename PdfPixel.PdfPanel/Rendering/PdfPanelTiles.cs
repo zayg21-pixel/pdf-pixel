@@ -52,14 +52,13 @@ public sealed class PdfPanelTiles : IDisposable
     }
 
     /// <summary>
-    /// Brings the tile sets of <paramref name="pages"/>, the first <paramref name="visiblePageCount"/> of them visible,
-    /// to the tile grid of <paramref name="scale"/> and <paramref name="tileSize"/>, releases the tiles of the pages no
-    /// longer among them and returns the request pages with the tiles each page still needs: the empty ones and the
-    /// ones rasterized with other settings or annotation states.
+    /// Brings the tile sets of the visible regions of <paramref name="pages"/> to the tile grid of
+    /// <paramref name="scale"/> and <paramref name="tileSize"/>, releases the tiles of the pages no longer among them
+    /// and returns the request pages with the tiles each page still needs: the empty ones and the ones rasterized with
+    /// other settings or annotation states.
     /// </summary>
     internal ContentUpdatePage[] Update(
         RequestPageInfo[] pages,
-        int visiblePageCount,
         float scale,
         int tileSize,
         bool antialias,
@@ -72,22 +71,10 @@ public sealed class PdfPanelTiles : IDisposable
         for (int pageIndex = 0; pageIndex < pages.Length; pageIndex++)
         {
             RequestPageInfo page = pages[pageIndex];
-            bool isVisible = pageIndex < visiblePageCount;
-            PdfRectangle region;
-
-            if (isVisible)
-            {
-                region = page.VisibleRegion;
-            }
-            else
-            {
-                region = PdfRectangle.FromLocationAndSize(0, 0, page.Page.Size.Width, page.Page.Size.Height);
-            }
-
             pageNumbers.Add(page.PageNumber);
 
             PdfPageTiles target = GetTargetSet(page.PageNumber, scale, tileSize);
-            ReleaseTiles(page.PageNumber, target.Initialize(PdfPageContentTiler.GetTileGrid(page.Page, region, scale, tileSize)));
+            ReleaseTiles(page.PageNumber, target.Initialize(PdfPageContentTiler.GetTileGrid(page.Page, page.VisibleRegion, scale, tileSize)));
             PromoteCompleteSet(page.PageNumber);
 
             List<PdfIntegerPoint> gridPoints = [];
@@ -100,7 +87,7 @@ public sealed class PdfPanelTiles : IDisposable
                 }
             }
 
-            requestPages[pageIndex] = new ContentUpdatePage(page.Page, isVisible, gridPoints);
+            requestPages[pageIndex] = new ContentUpdatePage(page.Page, gridPoints);
         }
 
         List<int> removedPageNumbers = [];

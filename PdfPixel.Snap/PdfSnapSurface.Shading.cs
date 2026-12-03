@@ -119,7 +119,7 @@ public sealed partial class PdfSnapSurface
     private void PaintAxialGradient(PdfAxialGradient axial, PdfPaint paint, PdfRectangle? bounds)
     {
         float deviceLength = SnapShadingGeometry.GetAxialDeviceLength(axial, _state.DeviceMatrix);
-        using SnapGradientRamp ramp = new(axial.Colors, axial.Positions, deviceLength, _state.Target.GetConverter(paint), ComponentCount, Scratch.MemoryPool);
+        using SnapGradientRamp ramp = new(axial.Colors, axial.ComponentCount, axial.Positions, deviceLength, _state.Target.GetConverter(paint), ComponentCount, Scratch.MemoryPool);
 
         PaintParametricShading(ramp, paint, bounds, (in PdfPoint point) => SnapShadingGeometry.GetAxialParameter(axial, point));
     }
@@ -130,7 +130,7 @@ public sealed partial class PdfSnapSurface
     private void PaintRadialGradient(PdfRadialGradient radial, PdfPaint paint, PdfRectangle? bounds)
     {
         float deviceLength = SnapShadingGeometry.GetRadialDeviceLength(radial, _state.DeviceMatrix);
-        using SnapGradientRamp ramp = new(radial.Colors, radial.Positions, deviceLength, _state.Target.GetConverter(paint), ComponentCount, Scratch.MemoryPool);
+        using SnapGradientRamp ramp = new(radial.Colors, radial.ComponentCount, radial.Positions, deviceLength, _state.Target.GetConverter(paint), ComponentCount, Scratch.MemoryPool);
 
         PaintParametricShading(ramp, paint, bounds, (in PdfPoint point) => SnapShadingGeometry.GetRadialParameter(radial, point));
     }
@@ -198,7 +198,7 @@ public sealed partial class PdfSnapSurface
         int pixelCount = meshBounds.Width * meshBounds.Height;
         using PdfMemoryBlock colorsBlock = Scratch.MemoryPool.Rent(pixelCount * ComponentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
         using PdfMemoryBlock hasColorBlock = Scratch.MemoryPool.Rent(pixelCount * sizeof(bool), (int)PdfSnapMemoryCategory.Shadings);
-        using PdfMemoryBlock componentsBlock = Scratch.MemoryPool.Rent(mesh.Colors[0].Components.Length * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
+        using PdfMemoryBlock componentsBlock = Scratch.MemoryPool.Rent(mesh.ComponentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
         using PdfMemoryBlock workingBlock = Scratch.MemoryPool.Rent(SnapRasterizer.GetWorkingLength(TriangleEdgeCount, meshBounds, areaCoverage: false), (int)PdfSnapMemoryCategory.Rasterization);
         using SnapEdgeList edges = new(Scratch.MemoryPool);
         colorsBlock.Memory.Span.Clear();
@@ -207,7 +207,7 @@ public sealed partial class PdfSnapSurface
         for (int triangle = 0; triangle < triangleCount; triangle++)
         {
             GetTriangle(mesh, triangle, out int first, out int second, out int third);
-            ShadeTriangle(edges, workingBlock.Memory, devicePositions, mesh.Colors, first, second, third, meshBounds, converter, componentsBlock.Memory, colorsBlock.Memory, hasColorBlock.Memory);
+            ShadeTriangle(edges, workingBlock.Memory, devicePositions, mesh, first, second, third, meshBounds, converter, componentsBlock.Memory, colorsBlock.Memory, hasColorBlock.Memory);
         }
 
         SnapMeshPainter painter = new(this, colorsBlock.Memory, hasColorBlock.Memory, meshBounds, paint);
@@ -236,7 +236,7 @@ public sealed partial class PdfSnapSurface
         SnapEdgeList edges,
         in Memory<byte> working,
         in ReadOnlySpan<PdfPoint> positions,
-        PdfColor[] vertexColors,
+        PdfVertices mesh,
         int first,
         int second,
         int third,
@@ -266,9 +266,9 @@ public sealed partial class PdfSnapSurface
             point0,
             point1,
             point2,
-            vertexColors[first],
-            vertexColors[second],
-            vertexColors[third],
+            mesh.Colors.AsMemory(first * mesh.ComponentCount, mesh.ComponentCount),
+            mesh.Colors.AsMemory(second * mesh.ComponentCount, mesh.ComponentCount),
+            mesh.Colors.AsMemory(third * mesh.ComponentCount, mesh.ComponentCount),
             doubleArea,
             components,
             meshBounds,

@@ -1,4 +1,3 @@
-using PdfPixel.Color;
 using PdfPixel.Memory;
 using PdfPixel.Snap.Color;
 using System;
@@ -27,13 +26,13 @@ internal sealed class SnapGradientRamp : IDisposable
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public SnapGradientRamp(PdfColor[] stopColors, float[] stopPositions, float deviceLength, SnapColorConverter converter, int componentCount, PdfMemoryPool memoryPool)
+    public SnapGradientRamp(float[] stopColors, int stopComponentCount, float[] stopPositions, float deviceLength, SnapColorConverter converter, int componentCount, PdfMemoryPool memoryPool)
     {
         _componentCount = componentCount;
         _entryCount = (int)Math.Max(MinimumEntryCount, Math.Min(MaximumEntryCount, Math.Ceiling(deviceLength) + 1));
         _colors = memoryPool.Rent(_entryCount * componentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
 
-        using PdfMemoryBlock componentsBlock = memoryPool.Rent(stopColors[0].Components.Length * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
+        using PdfMemoryBlock componentsBlock = memoryPool.Rent(stopComponentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
         Span<float> components = MemoryMarshal.Cast<byte, float>(componentsBlock.Memory.Span);
         Span<float> colors = Colors;
         int stopIndex = 0;
@@ -50,8 +49,8 @@ internal sealed class SnapGradientRamp : IDisposable
             int nextIndex = Math.Min(stopIndex + 1, stopPositions.Length - 1);
             float span = stopPositions[nextIndex] - stopPositions[stopIndex];
             float weight = (span > 0) ? Math.Max(0, Math.Min(1, (t - stopPositions[stopIndex]) / span)) : 0;
-            ReadOnlySpan<float> start = stopColors[stopIndex].Components.Span;
-            ReadOnlySpan<float> end = stopColors[nextIndex].Components.Span;
+            ReadOnlySpan<float> start = stopColors.AsSpan(stopIndex * stopComponentCount, stopComponentCount);
+            ReadOnlySpan<float> end = stopColors.AsSpan(nextIndex * stopComponentCount, stopComponentCount);
 
             for (int component = 0; component < components.Length; component++)
             {
