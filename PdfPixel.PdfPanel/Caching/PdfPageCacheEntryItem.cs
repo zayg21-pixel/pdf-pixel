@@ -35,7 +35,7 @@ internal sealed class PdfPageCacheEntryItem : IDisposable
 
     /// <summary>
     /// Content items of the page in drawing order.
-    /// Kept when the content is cleared.
+    /// Cleared with the content.
     /// </summary>
     public ContentLocker<PdfPanelContentItem[]> ContentItems { get; } = new();
 
@@ -50,13 +50,14 @@ internal sealed class PdfPageCacheEntryItem : IDisposable
     }
 
     /// <summary>
-    /// Clears the command recording. Extracted characters are kept.
+    /// Clears the command recording and the content items. Words are kept.
     /// </summary>
     public void ClearContent()
     {
         ThrowIfDisposed();
 
         ContentCommandRecording.SetContent(default);
+        ContentItems.SetContent(default);
     }
 
     private void ThrowIfDisposed()

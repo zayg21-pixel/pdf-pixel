@@ -9,7 +9,7 @@ namespace PdfPixel.PdfPanel.Caching;
 internal enum CachedContentType
 {
     /// <summary>
-    /// Command recordings of the page content and annotations.
+    /// Command recordings of the page content and annotations, and the content items.
     /// </summary>
     Content = 1 << 0,
 
