@@ -240,6 +240,10 @@ internal static class ReplayCommand
             case "page":
                 context.ScrollToPage((int)arguments[0]);
                 break;
+            case "search":
+                context.Text.ExtractText = true;
+                context.Search.Query = line.Query;
+                break;
         }
     }
 }

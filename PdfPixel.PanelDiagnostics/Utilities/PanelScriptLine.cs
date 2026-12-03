@@ -3,11 +3,13 @@ using System.Globalization;
 namespace PdfPixel.PanelDiagnostics.Utilities;
 
 /// <summary>
-/// One command of a panel script: its name and numeric arguments, or the file path of an <c>open</c> command.
+/// One command of a panel script: its name and numeric arguments, the file path of an <c>open</c> command or the query of
+/// a <c>search</c> command.
 /// </summary>
 internal sealed class PanelScriptLine
 {
     private const string OpenCommand = "open";
+    private const string SearchCommand = "search";
 
     private static readonly Dictionary<string, int> ArgumentCounts = new()
     {
@@ -20,12 +22,13 @@ internal sealed class PanelScriptLine
         ["close"] = 0,
     };
 
-    private PanelScriptLine(string text, string name, float[] arguments, string? path)
+    private PanelScriptLine(string text, string name, float[] arguments, string? path, string? query)
     {
         Text = text;
         Name = name;
         Arguments = arguments;
         Path = path;
+        Query = query;
     }
 
     /// <summary>
@@ -48,6 +51,11 @@ internal sealed class PanelScriptLine
     /// for every other command.
     /// </summary>
     public string? Path { get; }
+
+    /// <summary>
+    /// The text a <c>search</c> command searches for; <see langword="null"/> for every other command.
+    /// </summary>
+    public string? Query { get; }
 
     /// <summary>
     /// Reads every non-empty line of the script at <paramref name="path"/>.
@@ -79,7 +87,20 @@ internal sealed class PanelScriptLine
                     throw new FormatException($"Line {lineIndex + 1}: '{name}' takes a file path.");
                 }
 
-                lines.Add(new PanelScriptLine(text, name, [], System.IO.Path.GetFullPath(filePath, scriptDirectory)));
+                lines.Add(new PanelScriptLine(text, name, [], System.IO.Path.GetFullPath(filePath, scriptDirectory), query: null));
+                continue;
+            }
+
+            if (name == SearchCommand)
+            {
+                string query = text[SearchCommand.Length..].Trim();
+
+                if (query.Length == 0)
+                {
+                    throw new FormatException($"Line {lineIndex + 1}: '{name}' takes a query.");
+                }
+
+                lines.Add(new PanelScriptLine(text, name, [], path: null, query));
                 continue;
             }
 
@@ -100,7 +121,7 @@ internal sealed class PanelScriptLine
                 arguments[argumentIndex] = float.Parse(tokens[argumentIndex + 1], CultureInfo.InvariantCulture);
             }
 
-            lines.Add(new PanelScriptLine(text, name, arguments, path: null));
+            lines.Add(new PanelScriptLine(text, name, arguments, path: null, query: null));
         }
 
         return lines;

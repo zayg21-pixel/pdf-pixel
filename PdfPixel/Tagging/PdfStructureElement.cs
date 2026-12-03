@@ -281,37 +281,42 @@ public sealed class PdfStructureElement : IPdfStructureNode, IPdfAssociatedFiles
     }
 
     /// <summary>
-    /// Returns the structure element held by <paramref name="key"/> of <paramref name="owner"/>, using the document's cache if available.
+    /// Returns the structure element held by <paramref name="key"/> of <paramref name="owner"/>, read on every call.
     /// </summary>
     /// <param name="owner">Dictionary holding the structure element entry.</param>
     /// <param name="key">Key of the structure element entry.</param>
     /// <param name="tree">Structure tree the element belongs to.</param>
     /// <returns>The structure element, or <see langword="null"/> when absent, not a dictionary or the structure tree root.</returns>
     internal static PdfStructureElement? GetStructureElement(PdfDictionary owner, in PdfString key, PdfStructureTree tree)
-        => owner.Document.ObjectCache.GetOrCreate(owner, key, elementObject => FromObject(elementObject, tree));
+        => FromObject(owner.GetObject(key), tree);
 
     /// <summary>
-    /// Returns the structure element at <paramref name="index"/> of <paramref name="array"/>, using the document's cache if available.
+    /// Returns the structure element at <paramref name="index"/> of <paramref name="array"/>, read on every call.
     /// </summary>
     /// <param name="array">Array holding the structure element entry.</param>
     /// <param name="index">Index of the structure element entry.</param>
     /// <param name="tree">Structure tree the element belongs to.</param>
     /// <returns>The structure element, or <see langword="null"/> when absent, not a dictionary or the structure tree root.</returns>
     internal static PdfStructureElement? GetStructureElement(PdfArray array, int index, PdfStructureTree tree)
-        => array.Document.ObjectCache.GetOrCreate(array, index, elementObject => FromObject(elementObject, tree));
+        => FromObject(array.GetObject(index), tree);
 
     /// <summary>
-    /// Returns the structure element <paramref name="reference"/> refers to, using the document's cache if available.
+    /// Returns the structure element <paramref name="reference"/> refers to, read on every call.
     /// </summary>
     /// <param name="document">Document holding the structure element.</param>
     /// <param name="reference">Reference of the structure element.</param>
     /// <param name="tree">Structure tree the element belongs to.</param>
     /// <returns>The structure element, or <see langword="null"/> when absent, not a dictionary or the structure tree root.</returns>
     internal static PdfStructureElement? GetStructureElement(IPdfDocumentInternal document, PdfReference? reference, PdfStructureTree tree)
-        => document.ObjectCache.GetOrCreate(reference, elementObject => FromObject(elementObject, tree));
+        => FromObject(document.ObjectCache.GetObject(reference), tree);
 
-    private static PdfStructureElement? FromObject(PdfObject elementObject, PdfStructureTree tree)
+    private static PdfStructureElement? FromObject(PdfObject? elementObject, PdfStructureTree tree)
     {
+        if (elementObject == null)
+        {
+            return null;
+        }
+
         PdfDictionary? dictionary = elementObject.Value.AsDictionary();
         if (dictionary == null || dictionary.GetName(PdfTokens.TypeKey) == PdfTokens.StructTreeRootKey)
         {
