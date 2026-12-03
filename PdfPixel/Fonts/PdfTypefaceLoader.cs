@@ -81,7 +81,7 @@ public sealed class PdfTypefaceLoader
     /// </summary>
     private IPdfTypeface LoadTypeface()
     {
-        Stream decodedStream = _fontFile.Stream.DecodeAsStream((int)PdfMemoryCategory.Fonts);
+        Stream decodedStream = _fontFile.Stream.DecodeAsStream((int)PdfMemoryCategory.Fonts, GetDeclaredLength(_fontFile));
         ReadOnlyFontStream fontStream = ReadOnlyFontStream.Create(decodedStream, leaveOpen: false);
 
         PdfFontProgramLayout detectedLayout = DetectLayout(fontStream);
@@ -210,6 +210,25 @@ public sealed class PdfTypefaceLoader
     }
 
     private CffPdfTypeface LoadCff(Stream fontStream) => new(fontStream, _loggerFactory);
+
+    /// <summary>
+    /// Returns the decoded length <paramref name="fontFile"/> declares: /Length1 of a TrueType program, /Length1,
+    /// /Length2 and /Length3 of a Type 1 program, or <see langword="null"/> for other formats.
+    /// </summary>
+    private static int? GetDeclaredLength(PdfFontFile fontFile)
+    {
+        switch (fontFile.Format)
+        {
+            case PdfFontFileFormat.TrueType:
+                return fontFile.ClearTextLength;
+
+            case PdfFontFileFormat.Type1:
+                return fontFile.ClearTextLength + fontFile.EncryptedLength + fontFile.FixedContentLength;
+
+            default:
+                return null;
+        }
+    }
 
     private static bool HasSfntTables(SfntContainer container)
     {

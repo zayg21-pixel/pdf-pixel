@@ -134,7 +134,9 @@ public sealed class SampledPdfFunction : PdfFunction
             totalSamples = (int)nextTotal;
         }
 
-        using PdfMemoryBlock rawBlock = functionObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
+        long sampleBits = (long)totalSamples * componentCount * bitsPerSample;
+        var sampleLength = (int)Math.Min((sampleBits + 7) / 8, int.MaxValue);
+        using PdfMemoryBlock rawBlock = functionObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.Resources, sampleLength);
         ReadOnlyMemory<byte> raw = rawBlock.Memory;
         if (raw.Length == 0)
         {

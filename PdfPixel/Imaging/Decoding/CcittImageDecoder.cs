@@ -75,7 +75,7 @@ internal sealed class CcittImageDecoder : PdfImageDecoder
 
     private PdfMemoryBlock DecodeBitmap(in PdfIntegerSize size, int rowStride, IPdfExecutionObserver? observer)
     {
-        using PdfMemoryBlock encodedBlock = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.ImageStreams, observer);
+        using PdfMemoryBlock encodedBlock = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.ImageStreams, expectedLength: null, observer);
         ReadOnlyMemory<byte> encodedData = encodedBlock.Memory;
 
         if (encodedData.IsEmpty)

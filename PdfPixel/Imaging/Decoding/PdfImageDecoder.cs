@@ -147,7 +147,7 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     {
         if (_decodedStream == null)
         {
-            _decodedStream = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.ImageStreams, observer);
+            _decodedStream = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.ImageStreams, expectedLength: null, observer);
         }
 
         return _decodedStream.Value.Memory;

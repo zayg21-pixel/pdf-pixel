@@ -538,10 +538,10 @@ public class PdfImage : PdfXObject
     }
 
     /// <summary>
-    /// Returns the length of unfiltered inline image data of the given size and sample layout,
+    /// Returns the length of unfiltered image data of the given size and sample layout,
     /// or null when the size or layout is not known.
     /// </summary>
-    private static int? ComputeRawDataLength(int width, int height, int bitsPerComponent, int? components)
+    internal static int? ComputeRawDataLength(int width, int height, int bitsPerComponent, int? components)
     {
         if (width <= 0 || height <= 0 || bitsPerComponent <= 0 || components == null || components.Value <= 0)
         {

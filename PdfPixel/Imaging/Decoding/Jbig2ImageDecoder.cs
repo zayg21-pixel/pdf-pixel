@@ -72,7 +72,7 @@ internal sealed class Jbig2ImageDecoder : PdfImageDecoder
     /// </summary>
     private ReadOnlyMemory<byte> DecodeSamples(IPdfExecutionObserver? observer)
     {
-        using PdfMemoryBlock imageBlock = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.ImageStreams, observer);
+        using PdfMemoryBlock imageBlock = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.ImageStreams, expectedLength: null, observer);
         ReadOnlyMemory<byte> imageData = imageBlock.Memory;
 
         if (imageData.IsEmpty)

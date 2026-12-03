@@ -36,16 +36,16 @@ public sealed class PdfStreamDecoder
 
     /// <summary>
     /// Decode the full stream (filters + predictor) into a block rented for <paramref name="category"/>, as long as
-    /// the resulting bytes.
+    /// the resulting bytes, first allocated at <paramref name="initialLength"/> bytes.
     /// </summary>
     public PdfMemoryBlock DecodeContentStream(
         Stream rawStream,
-        int rawLength,
+        int initialLength,
         IReadOnlyList<PdfStreamFilter> filters,
         int category,
         IPdfExecutionObserver? observer)
     {
-        using PdfMemoryBlockWriter writer = new(MemoryPool, rawLength, category);
+        using PdfMemoryBlockWriter writer = new(MemoryPool, initialLength, category);
 
         DecodeContentStream(rawStream, filters, writer, observer);
 

@@ -2,6 +2,7 @@ using PdfPixel.Encryption;
 using PdfPixel.Encryption.Decryption;
 using PdfPixel.Memory;
 using PdfPixel.Objects;
+using PdfPixel.Parsing;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -20,15 +21,18 @@ public sealed class PdfObjectStream
     private readonly PdfDecryptor? _decryptor;
     private readonly PdfCryptFilter _cryptFilter = PdfCryptFilter.Identity;
     private readonly PdfReference _objectReference;
+    private readonly int? _decodedLength;
 
     private PdfObjectStream(
         PdfStreamDecoder streamDecoder,
         List<PdfStreamFilter> filters,
-        byte[]? inlineData)
+        byte[]? inlineData,
+        int? decodedLength)
     {
         _streamDecoder = streamDecoder;
         Filters = filters;
         _inlineData = inlineData;
+        _decodedLength = decodedLength;
     }
 
     private PdfObjectStream(
@@ -38,10 +42,12 @@ public sealed class PdfObjectStream
         BufferedStream documentStream,
         PdfDecryptor? decryptor,
         PdfCryptFilter cryptFilter,
-        in PdfReference objectReference)
+        in PdfReference objectReference,
+        int? decodedLength)
     {
         _streamDecoder = streamDecoder;
         Filters = filters;
+        _decodedLength = decodedLength;
         _streamReference = streamReference;
         _documentStream = documentStream;
         _decryptor = decryptor;
@@ -58,7 +64,7 @@ public sealed class PdfObjectStream
     /// Creates a <see cref="PdfObjectStream"/> over the data of an inline image, encoded with <paramref name="filters"/>.
     /// </summary>
     internal static PdfObjectStream FromInlineData(IPdfDocumentInternal document, List<PdfStreamFilter> filters, byte[] inlineData)
-        => new(document.StreamDecoder, filters, inlineData);
+        => new(document.StreamDecoder, filters, inlineData, decodedLength: null);
 
     /// <summary>
     /// Creates a <see cref="PdfObjectStream"/> from a <see cref="PdfObject"/>.
@@ -67,6 +73,7 @@ public sealed class PdfObjectStream
     {
         IPdfDocumentInternal document = pdfObject.Document;
         List<PdfStreamFilter> filters = PdfStreamDecoder.GetStreamFilters(pdfObject.Dictionary);
+        int? decodedLength = pdfObject.Dictionary.GetInteger(PdfTokens.DLKey);
 
         PdfCryptFilter cryptFilter = PdfCryptFilter.Identity;
         if (document.Decryptor != null)
@@ -83,13 +90,15 @@ public sealed class PdfObjectStream
                 document.Stream,
                 document.Decryptor,
                 cryptFilter,
-                pdfObject.Reference.Value);
+                pdfObject.Reference.Value,
+                decodedLength);
         }
 
         return new PdfObjectStream(
             document.StreamDecoder,
             filters,
-            inlineData: null);
+            inlineData: null,
+            decodedLength);
     }
 
     /// <summary>
@@ -133,21 +142,24 @@ public sealed class PdfObjectStream
     /// <summary>
     /// Decodes the stream and returns a readable, seekable <see cref="Stream"/> over the decoded bytes, held in the
     /// document's memory pool for <paramref name="category"/> until the stream is disposed (caller disposes).
+    /// <paramref name="expectedLength"/> is the decoded length the caller expects, a hint for the first allocation.
     /// </summary>
-    public Stream DecodeAsStream(int category) => new PdfMemoryBlockStream(DecodeAsMemory(category));
+    public Stream DecodeAsStream(int category, int? expectedLength = default)
+        => new PdfMemoryBlockStream(DecodeAsMemory(category, expectedLength));
 
     /// <summary>
     /// Decodes the stream into a block of the document's memory pool rented for <paramref name="category"/>, as long
-    /// as the decoded bytes (caller disposes).
+    /// as the decoded bytes (caller disposes). <paramref name="expectedLength"/> is the decoded length the caller
+    /// expects, a hint for the first allocation; without it the stream's /DL is used.
     /// </summary>
-    public PdfMemoryBlock DecodeAsMemory(int category, IPdfExecutionObserver? observer = default)
+    public PdfMemoryBlock DecodeAsMemory(int category, int? expectedLength = default, IPdfExecutionObserver? observer = default)
     {
         if (!HasContent)
         {
             return _streamDecoder.MemoryPool.Rent(0, category);
         }
 
-        return _streamDecoder.DecodeContentStream(GetRawStream(), GetRawLength(), Filters, category, observer);
+        return _streamDecoder.DecodeContentStream(GetRawStream(), GetInitialLength(expectedLength), Filters, category, observer);
     }
 
     /// <summary>
@@ -162,4 +174,23 @@ public sealed class PdfObjectStream
     }
 
     private int GetRawLength() => (_inlineData != null) ? _inlineData.Length : _streamReference.GetValueOrDefault().Length;
+
+    /// <summary>
+    /// Returns the length the decoded bytes are first allocated at: <paramref name="expectedLength"/>, else the stream's
+    /// /DL, else the raw length.
+    /// </summary>
+    private int GetInitialLength(int? expectedLength)
+    {
+        if (expectedLength != null && expectedLength.Value > 0)
+        {
+            return expectedLength.Value;
+        }
+
+        if (_decodedLength != null && _decodedLength.Value > 0)
+        {
+            return _decodedLength.Value;
+        }
+
+        return GetRawLength();
+    }
 }

@@ -36,8 +36,8 @@ internal class RawImageDecoder : PdfImageDecoder
 
         if (_data == null)
         {
-            int rowStride = PdfImageTileSelection.GetRowStride(sampleInfo, Image.Width);
-            PdfMemoryBlock data = ReadData(rowStride * Image.Height, observer);
+            int? dataLength = PdfImage.ComputeRawDataLength(Image.Width, Image.Height, sampleInfo.BitsPerComponent, sampleInfo.ComponentCount);
+            PdfMemoryBlock data = ReadData(dataLength, observer);
 
             _data = data.Memory;
             DecodedCache.PutDecoded(Image, PdfImageCacheKey.WholeImage, data);
@@ -74,11 +74,11 @@ internal class RawImageDecoder : PdfImageDecoder
         return _sampleInfo;
     }
 
-    private PdfMemoryBlock ReadData(int length, IPdfExecutionObserver? observer)
+    private PdfMemoryBlock ReadData(int? length, IPdfExecutionObserver? observer)
     {
-        PdfMemoryBlock data = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.WholeImages, observer);
+        PdfMemoryBlock data = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.WholeImages, length, observer);
 
-        if (data.Memory.Length < length)
+        if (length != null && data.Memory.Length < length.Value)
         {
             data.Dispose();
             throw new EndOfStreamException("Premature end of raw stream at image row");

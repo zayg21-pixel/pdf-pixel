@@ -27,6 +27,7 @@ internal static class PdfTokens
     public static readonly PdfString ArtBoxKey = (PdfString)"ArtBox"u8;
     public static readonly PdfString ParentKey = (PdfString)"Parent"u8;
     public static readonly PdfString LengthKey = (PdfString)"Length"u8; // also used in encryption dictionary
+    public static readonly PdfString DLKey = (PdfString)"DL"u8;           // decoded stream length
     public static readonly PdfString VKey = (PdfString)"V"u8;             // encryption version
     public static readonly PdfString RKey = (PdfString)"R"u8;             // encryption revision
     public static readonly PdfString PKey = (PdfString)"P"u8;             // permissions
