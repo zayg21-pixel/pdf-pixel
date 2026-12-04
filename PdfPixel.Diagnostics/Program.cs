@@ -8,7 +8,6 @@ using PdfPixel.Geometry;
 using System.CommandLine;
 using System.Diagnostics;
 using System.Linq;
-using PdfPixel.Commands.Cache;
 using PdfPixel.Commands.Execution;
 using PdfPixel.OptionalContent;
 using PdfPixel.Text;
@@ -296,8 +295,9 @@ internal sealed class Program
         // object per concurrent render of the same page.
         object contentLocker = new();
 
-        // Holds the values command execution reuses across every replay of the document.
-        using CommandCache commandCache = new();
+        // Snap surfaces drawing RGB into the document's memory pool, reusing glyph stencils and color converters across
+        // every replay of the document.
+        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, document.MemoryPool);
 
         // Optional content groups are the PDF's layers; the default states render every layer in its default visibility state.
         PdfOptionalContentStates optionalContentStates = document.OptionalContentProperties.GetDefaultStates();
@@ -408,7 +408,6 @@ internal sealed class Program
                 // Bundles the rendering options and the objects above into the state every drawing
                 // command reads from while the recordings are replayed.
                 PdfCommandExecutionContext executionContext = new(
-                    commandCache,
                     new PdfCommandExecutionParameters { DeviceProfiles = PdfDeviceProfiles.FromPage(page) },
                     contentLocker,
                     optionalContentStates,
@@ -418,7 +417,6 @@ internal sealed class Program
 
                 replayStopwatch.Start();
 
-                PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, document.MemoryPool);
                 using PdfSnapSurface surface = new(bounds.Width, bounds.Height, surfaceParameters, executionContext, loggerFactory.CreateLogger<PdfSnapSurface>());
                 surface.Process(new ConcatMatrixCommand(PdfMatrix.CreateTranslation(-bounds.Left, -bounds.Top)));
 

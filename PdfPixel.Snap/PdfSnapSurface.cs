@@ -40,6 +40,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     private static readonly PdfTransparencyGroupContext TextObjectGroup = new(null, isolated: false, knockout: true);
 
     private readonly ILogger<PdfSnapSurface> _logger;
+    private readonly SnapCache _cache;
     private readonly Stack<SnapGraphicsState> _savedStates = [];
     private readonly HashSet<PdfCommandKind> _reportedUnsupportedKinds = []; // TODO: remove
     private readonly SnapLayer _root;
@@ -96,6 +97,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         Height = rootSamples.Height;
         Scratch = new SnapScratchBuffer(parameters.MemoryPool);
         Rasterizer = new SnapRasterizer(parameters.MemoryPool);
+        _cache = parameters.Cache;
         _executionContext = executionContext ?? throw new ArgumentNullException(nameof(executionContext));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         PdfIntegerRectangle rootBounds = new(0, 0, Width, Height);
@@ -126,7 +128,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
 
     internal SnapRasterizer Rasterizer { get; }
 
-    private SnapColorConverterCache GetConverters() => SnapColorConverterCache.Get(_executionContext.Cache, _executionContext.Parameters.DeviceProfiles);
+    private SnapColorConverterCache GetConverters() => _cache.GetColorConverters(_executionContext.Parameters.DeviceProfiles);
 
     /// <summary>
     /// Returns whether the content being drawn belongs to the description of a Type 3 glyph: some open scope is the

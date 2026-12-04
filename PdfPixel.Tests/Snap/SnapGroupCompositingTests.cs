@@ -1,6 +1,5 @@
 using PdfPixel.Color;
 using PdfPixel.Color.Paint;
-using PdfPixel.Commands.Cache;
 using PdfPixel.Geometry;
 using PdfPixel.Memory;
 using PdfPixel.Snap;
@@ -220,7 +219,6 @@ public class SnapGroupCompositingTests
     private sealed class LayerFactory : IDisposable
     {
         private readonly PdfMemoryPool _memoryPool = new();
-        private readonly CommandCache _commandCache = new();
         private readonly SnapScratchBuffer _scratch;
         private readonly SnapColorConverterCache _converters;
         private readonly List<PdfMemoryBlock> _blocks = [];
@@ -229,7 +227,7 @@ public class SnapGroupCompositingTests
         public LayerFactory()
         {
             _scratch = new SnapScratchBuffer(_memoryPool);
-            _converters = SnapColorConverterCache.Get(_commandCache, PdfDeviceProfiles.Default);
+            _converters = new SnapColorConverterCache(PdfDeviceProfiles.Default);
         }
 
         /// <summary>
@@ -268,7 +266,6 @@ public class SnapGroupCompositingTests
                 block.Dispose();
             }
 
-            _commandCache.Dispose();
             _memoryPool.Dispose();
         }
     }

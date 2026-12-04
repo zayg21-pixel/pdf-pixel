@@ -101,7 +101,6 @@ internal static class PdfDocumentContentExtensions
         }
 
         return new PdfCommandExecutionContext(
-            page.PanelDocument.CommandCache,
             new PdfCommandExecutionParameters(),
             page.PanelDocument.DocumentLocker,
             statesToFollow,

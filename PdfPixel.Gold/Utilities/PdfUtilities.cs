@@ -3,7 +3,6 @@ using PdfPixel.Annotations;
 using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Commands;
-using PdfPixel.Commands.Cache;
 using PdfPixel.Commands.Execution;
 using PdfPixel.Encryption;
 using PdfPixel.Fonts.Substitution;
@@ -76,8 +75,9 @@ internal static class PdfUtilities
             }
         }
 
-        // Holds the values command execution reuses across every page of the document.
-        using CommandCache commandCache = new();
+        // Snap surfaces drawing RGB into the document's memory pool, reusing glyph stencils and color converters across
+        // every page of the document.
+        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, document.MemoryPool);
 
         foreach (IPdfPage page in document.Pages)
         {
@@ -88,11 +88,11 @@ internal static class PdfUtilities
 
             // Optional content groups are the PDF's layers; the default states render every layer in its
             // default visibility state.
-            yield return (page.PageNumber, RenderPage(commandCache, page, document.OptionalContentProperties.GetDefaultStates(), document.MemoryPool));
+            yield return (page.PageNumber, RenderPage(surfaceParameters, page, document.OptionalContentProperties.GetDefaultStates()));
         }
     }
 
-    private static PdfImageSamples RenderPage(CommandCache commandCache, IPdfPage page, PdfOptionalContentStates optionalContentStates, PdfMemoryPool memoryPool)
+    private static PdfImageSamples RenderPage(PdfSnapSurfaceParameters surfaceParameters, IPdfPage page, PdfOptionalContentStates optionalContentStates)
     {
         // CropBox is the visible page area in PDF units; scale it to get the output image size.
         int width = (int)(page.CropBox.Width * Scale);
@@ -115,19 +115,17 @@ internal static class PdfUtilities
         // Bundles the rendering options and the objects above into the state every drawing command
         // reads from while the page is replayed.
         PdfCommandExecutionContext executionContext = new(
-            commandCache,
             executionParameters,
             contentLocker,
             optionalContentStates,
             PdfAnnotationStates.Empty,
             executionObserver);
 
-        return RenderWithSnap(page, width, height, executionContext, executionObserver, memoryPool);
+        return RenderWithSnap(page, width, height, executionContext, executionObserver, surfaceParameters);
     }
 
-    private static PdfImageSamples RenderWithSnap(IPdfPage page, int width, int height, PdfCommandExecutionContext executionContext, IPdfExecutionObserver executionObserver, PdfMemoryPool memoryPool)
+    private static PdfImageSamples RenderWithSnap(IPdfPage page, int width, int height, PdfCommandExecutionContext executionContext, IPdfExecutionObserver executionObserver, PdfSnapSurfaceParameters surfaceParameters)
     {
-        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, memoryPool);
         // The surface draws premultiplied RGBA over nothing straight onto the samples; the page is shown over white paper.
         PdfImageChannel[] channels = [PdfImageChannel.Component(0), PdfImageChannel.Component(1), PdfImageChannel.Component(2), PdfImageChannel.Alpha];
         PdfImageSamples samples = new(width, height, PdfImageSampleFormat.Integer, OutputBitsPerComponent, channels, isPremultiplied: true);

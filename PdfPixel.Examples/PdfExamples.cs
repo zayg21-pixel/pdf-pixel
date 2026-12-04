@@ -9,7 +9,6 @@ using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
-using PdfPixel.Commands.Cache;
 using PdfPixel.Commands.Execution;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Encoding;
@@ -106,21 +105,18 @@ internal static class PdfExamples
         // states render every layer in its default visibility state.
         PdfOptionalContentStates optionalContentStates = document.OptionalContentProperties.GetDefaultStates();
 
-        // Holds the values drawing commands reuse; share one per document across its renders.
-        using CommandCache commandCache = new();
-
         // Bundles the rendering options and the objects above into the state every drawing command
         // reads from while the page is replayed.
         PdfCommandExecutionParameters executionParameters = new();
         PdfCommandExecutionContext executionContext = new(
-            commandCache,
             executionParameters,
             contentLocker,
             optionalContentStates,
             PdfAnnotationStates.Empty,
             executionObserver);
 
-        // Snap blends in DeviceRGB and draws its layers in the same memory pool.
+        // Snap blends in DeviceRGB and draws its layers in the same memory pool; share one per document across its
+        // renders, as surfaces created with it reuse glyph stencils and color converters.
         PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, memoryPool);
 
         // Executes each drawing command immediately onto the pixels.

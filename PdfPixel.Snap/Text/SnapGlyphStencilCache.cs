@@ -1,11 +1,9 @@
-using PdfPixel.Commands.Cache;
 using PdfPixel.Fonts;
 using PdfPixel.Geometry;
 using PdfPixel.Memory;
 using PdfPixel.Snap.Rasterization;
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Snap.Text;
 
@@ -13,7 +11,7 @@ namespace PdfPixel.Snap.Text;
 /// The glyph stencils of one typeface, one per glyph and subpixel position, re-rasterized when the glyph is drawn at
 /// another size.
 /// </summary>
-internal sealed class SnapGlyphStencilCache : ICommandCacheItem
+internal sealed class SnapGlyphStencilCache
 {
     /// <summary>
     /// The subpixel positions per axis a glyph's origin is placed at.
@@ -22,27 +20,9 @@ internal sealed class SnapGlyphStencilCache : ICommandCacheItem
 
     private readonly Dictionary<(ushort GlyphId, int SubpixelX, int SubpixelY), Slot> _slots = [];
 
-    private SnapGlyphStencilCache(IPdfTypeface typeface) => Typeface = typeface;
+    public SnapGlyphStencilCache(IPdfTypeface typeface) => Typeface = typeface;
 
     public IPdfTypeface Typeface { get; }
-
-    /// <summary>
-    /// Returns the stencil cache of <paramref name="typeface"/> in <paramref name="cache"/>, creating it on first use.
-    /// </summary>
-    public static SnapGlyphStencilCache Get(CommandCache cache, IPdfTypeface typeface)
-    {
-        CacheKey key = new(typeface);
-
-        if (cache.GetEntry(key) is SnapGlyphStencilCache existing)
-        {
-            return existing;
-        }
-
-        SnapGlyphStencilCache created = new(typeface);
-        cache.StoreEntry(key, created);
-
-        return created;
-    }
 
     /// <summary>
     /// Returns the stencil of <paramref name="glyphId"/> at a subpixel position in 1/<see cref="SubpixelSteps"/> steps,
@@ -62,9 +42,6 @@ internal sealed class SnapGlyphStencilCache : ICommandCacheItem
 
         return stencil;
     }
-
-    /// <inheritdoc />
-    public void Dispose() => _slots.Clear();
 
     private SnapStencil? Rasterize(ushort glyphId, in PdfMatrix glyphToDevice, int subpixelX, int subpixelY, bool areaCoverage, SnapRasterizer rasterizer, PdfMemoryPool memoryPool)
     {
@@ -133,18 +110,5 @@ internal sealed class SnapGlyphStencilCache : ICommandCacheItem
                 && _scaleY == glyphToDevice.ScaleY
                 && _areaCoverage == areaCoverage;
         }
-    }
-
-    private sealed class CacheKey : ICommandCacheKey
-    {
-        private readonly IPdfTypeface _typeface;
-
-        public CacheKey(IPdfTypeface typeface) => _typeface = typeface;
-
-        public bool Equals(ICommandCacheKey? other) => other is CacheKey key && ReferenceEquals(_typeface, key._typeface);
-
-        public override bool Equals(object? obj) => obj is CacheKey key && ReferenceEquals(_typeface, key._typeface);
-
-        public override int GetHashCode() => RuntimeHelpers.GetHashCode(_typeface);
     }
 }

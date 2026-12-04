@@ -52,7 +52,6 @@ internal sealed class PdfPageContentTiler : IDisposable
         _memoryPool = panelDocument.Document.MemoryPool;
 
         PdfCommandExecutionContext initialContext = new(
-            panelDocument.CommandCache,
             new PdfCommandExecutionParameters(),
             panelDocument.DocumentLocker,
             panelDocument.Document.OptionalContentProperties.GetDefaultStates(),
@@ -339,7 +338,6 @@ internal sealed class PdfPageContentTiler : IDisposable
         };
 
         return new PdfCommandExecutionContext(
-            page.PanelDocument.CommandCache,
             executionParameters,
             page.PanelDocument.DocumentLocker,
             request.OptionalContentStates,

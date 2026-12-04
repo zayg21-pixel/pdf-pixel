@@ -30,4 +30,9 @@ public sealed class PdfSnapSurfaceParameters
     /// Gets the memory layers are drawn in.
     /// </summary>
     public PdfMemoryPool MemoryPool { get; }
+
+    /// <summary>
+    /// Gets what the surfaces created with these parameters reuse across draws.
+    /// </summary>
+    internal SnapCache Cache { get; } = new();
 }

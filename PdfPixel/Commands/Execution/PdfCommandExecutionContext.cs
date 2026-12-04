@@ -1,6 +1,5 @@
 using PdfPixel.Annotations;
 using PdfPixel.Color;
-using PdfPixel.Commands.Cache;
 using PdfPixel.Content;
 using PdfPixel.Geometry;
 using PdfPixel.OptionalContent;
@@ -16,11 +15,10 @@ namespace PdfPixel.Commands.Execution;
 public sealed class PdfCommandExecutionContext
 {
     /// <summary>
-    /// Initializes a new execution context with the cache commands reuse values from, execution parameters,
-    /// a content locker, the optional content states, the annotation states and an observer.
+    /// Initializes a new execution context with execution parameters, a content locker, the optional content states,
+    /// the annotation states and an observer.
     /// </summary>
     public PdfCommandExecutionContext(
-        CommandCache cache,
         PdfCommandExecutionParameters parameters,
         object contentLocker,
         PdfOptionalContentStates optionalContentStates,
@@ -28,7 +26,6 @@ public sealed class PdfCommandExecutionContext
         IPdfExecutionObserver executionObserver,
         PdfRectangle? visibleRegion = null)
     {
-        Cache = cache ?? throw new ArgumentNullException(nameof(cache));
         Parameters = parameters ?? throw new ArgumentNullException(nameof(parameters));
         ContentLocker = contentLocker ?? throw new ArgumentNullException(nameof(contentLocker));
         OptionalContentStates = optionalContentStates ?? throw new ArgumentNullException(nameof(optionalContentStates));
@@ -38,11 +35,6 @@ public sealed class PdfCommandExecutionContext
         ExecutionObserver = executionObserver;
         VisibleRegion = visibleRegion;
     }
-
-    /// <summary>
-    /// General-purpose cache for values commands want to reuse, owned by the caller.
-    /// </summary>
-    public CommandCache Cache { get; }
 
     /// <summary>
     /// Execution parameters that may vary between replays (e.g. scale factor, antialias).

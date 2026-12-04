@@ -6,7 +6,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PdfPixel.Annotations;
 using PdfPixel.Commands;
-using PdfPixel.Commands.Cache;
 using PdfPixel.Commands.Execution;
 using PdfPixel.Content;
 using PdfPixel.Geometry;
@@ -60,10 +59,8 @@ internal static class ContentExamples
 
         // Replaying a page builds its content tree: every piece of text, path, image and shading with the
         // marked content around it. The default optional content states keep every layer in its default state.
-        using CommandCache commandCache = new();
         PdfCommandExecutionParameters executionParameters = new();
         PdfCommandExecutionContext executionContext = new(
-            commandCache,
             executionParameters,
             contentLocker,
             document.OptionalContentProperties.GetDefaultStates(),

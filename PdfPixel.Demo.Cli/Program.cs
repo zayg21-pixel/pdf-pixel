@@ -11,7 +11,6 @@ using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
 using PdfPixel.Snap;
 using System.Diagnostics;
-using PdfPixel.Commands.Cache;
 using PdfPixel.Commands.Execution;
 using PdfPixel.OptionalContent;
 
@@ -56,10 +55,8 @@ internal sealed class Program
         // states render every layer in its default visibility state.
         PdfOptionalContentStates optionalContentStates = document.OptionalContentProperties.GetDefaultStates();
 
-        // Holds the values command execution reuses across every page of the document.
-        using CommandCache commandCache = new();
-
-        // Snap blends in DeviceRGB and draws its layers in the same memory pool, across every page.
+        // Snap blends in DeviceRGB and draws its layers in the same memory pool, across every page; surfaces created with
+        // the same parameters reuse glyph stencils and color converters.
         PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, memoryPool);
 
         // The pixels of each page: 8-bit red, green, blue and alpha, premultiplied.
@@ -96,7 +93,6 @@ internal sealed class Program
             // Bundles the rendering options and the objects above into the state every drawing command
             // reads from while the page is replayed.
             PdfCommandExecutionContext executionContext = new(
-                commandCache,
                 new PdfCommandExecutionParameters(),
                 contentLocker,
                 optionalContentStates,

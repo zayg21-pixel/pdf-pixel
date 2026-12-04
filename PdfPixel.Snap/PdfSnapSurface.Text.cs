@@ -146,7 +146,7 @@ public sealed partial class PdfSnapSurface
 
             if (cache == null || !ReferenceEquals(cache.Typeface, typeface))
             {
-                cache = SnapGlyphStencilCache.Get(_executionContext.Cache, typeface);
+                cache = _cache.GetGlyphStencils(typeface);
             }
 
             PdfMatrix glyphToDevice = textToDevice.PreConcat(PdfMatrix.CreateScale(glyph.Scale, -1f));

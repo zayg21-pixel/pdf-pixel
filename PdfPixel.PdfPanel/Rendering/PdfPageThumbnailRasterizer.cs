@@ -52,7 +52,6 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
         ChannelOrder = channelOrder;
 
         PdfCommandExecutionContext initialContext = new(
-            panelDocument.CommandCache,
             new PdfCommandExecutionParameters(),
             panelDocument.DocumentLocker,
             panelDocument.Document.OptionalContentProperties.GetDefaultStates(),
@@ -193,7 +192,6 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
         }
 
         PdfCommandExecutionContext executionContext = new(
-            page.PanelDocument.CommandCache,
             executionParameters,
             page.PanelDocument.DocumentLocker,
             statesToRender,

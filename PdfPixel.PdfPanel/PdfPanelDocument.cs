@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging;
-using PdfPixel.Commands.Cache;
 using PdfPixel.Geometry;
 using PdfPixel.OptionalContent;
 using PdfPixel.PdfPanel.Annotations;
@@ -88,11 +87,6 @@ public sealed class PdfPanelDocument : IDisposable
     /// Scheduler that produces the content of the pages.
     /// </summary>
     internal PdfPanelScheduler Scheduler { get; }
-
-    /// <summary>
-    /// Cache of the values command execution reuses across every replay of the pages.
-    /// </summary>
-    internal CommandCache CommandCache { get; } = new();
 
     /// <summary>
     /// Optional content states the words and thumbnails are produced with.
@@ -258,8 +252,6 @@ public sealed class PdfPanelDocument : IDisposable
             {
                 page.CacheEntry.Dispose();
             }
-
-            CommandCache.Dispose();
         }
     }
 }
