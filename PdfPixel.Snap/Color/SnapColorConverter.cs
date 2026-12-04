@@ -23,7 +23,7 @@ internal sealed class SnapColorConverter
     private readonly uint _targetByteCount;
     private readonly PdfColorSampler _sampler;
 
-    public SnapColorConverter(in SnapColorConverterKey key, PdfDeviceProfiles deviceProfiles)
+    public SnapColorConverter(in SnapColorConverterKey key)
     {
         int targetComponentCount = key.TargetColorSpace.Components;
         IsIdentity = key.TransferFunction == null
@@ -35,7 +35,7 @@ internal sealed class SnapColorConverter
             key.TargetColorSpace,
             key.RenderingIntent,
             key.UseBlackPointCompensation,
-            deviceProfiles);
+            key.DeviceProfiles);
 
         if (key.TransferFunction == null)
         {

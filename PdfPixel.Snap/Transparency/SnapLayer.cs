@@ -1,3 +1,4 @@
+using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
@@ -30,7 +31,8 @@ internal sealed class SnapLayer : IDisposable
     private readonly PdfMemoryBlock? _backdrop;
     private readonly PdfIntegerRectangle _backdropBounds;
     private readonly SnapScratchBuffer _scratch;
-    private SnapColorConverterCache _converters;
+    private readonly PdfSnapCache _cache;
+    private PdfDeviceProfiles _deviceProfiles;
     private PdfIntegerRectangle _paintedBounds;
     private PdfIntegerRectangle _elementBounds;
 
@@ -45,7 +47,8 @@ internal sealed class SnapLayer : IDisposable
         SnapLayerGroup group,
         SnapLayer? parent,
         SnapScratchBuffer scratch,
-        SnapColorConverterCache converters,
+        PdfSnapCache cache,
+        PdfDeviceProfiles deviceProfiles,
         bool keepsShape)
     {
         if (group == null)
@@ -55,7 +58,8 @@ internal sealed class SnapLayer : IDisposable
 
         Bounds = GetLayerBounds(bounds);
         _scratch = scratch ?? throw new ArgumentNullException(nameof(scratch));
-        _converters = converters ?? throw new ArgumentNullException(nameof(converters));
+        _cache = cache ?? throw new ArgumentNullException(nameof(cache));
+        _deviceProfiles = deviceProfiles ?? throw new ArgumentNullException(nameof(deviceProfiles));
 
         Parent = parent;
         Knockout = group.Knockout;
@@ -176,12 +180,12 @@ internal sealed class SnapLayer : IDisposable
     /// </summary>
     public bool KeepsShape => _groupShape != null;
 
-    public SnapColorConverter GetConverter(PdfPaint paint) => _converters.GetConverter(paint, ColorSpace);
+    public SnapColorConverter GetConverter(PdfPaint paint) => _cache.GetColorConverter(paint, ColorSpace, _deviceProfiles);
 
     /// <summary>
-    /// Converts colors with <paramref name="converters"/> from now on.
+    /// Converts device colors through <paramref name="deviceProfiles"/> from now on.
     /// </summary>
-    public void UpdateConverters(SnapColorConverterCache converters) => _converters = converters ?? throw new ArgumentNullException(nameof(converters));
+    public void UpdateDeviceProfiles(PdfDeviceProfiles deviceProfiles) => _deviceProfiles = deviceProfiles ?? throw new ArgumentNullException(nameof(deviceProfiles));
 
     /// <summary>
     /// Takes what the result already holds as painted by the layer's own elements, over all of <see cref="Bounds"/>.

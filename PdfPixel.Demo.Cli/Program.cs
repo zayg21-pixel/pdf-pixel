@@ -55,9 +55,11 @@ internal sealed class Program
         // states render every layer in its default visibility state.
         PdfOptionalContentStates optionalContentStates = document.OptionalContentProperties.GetDefaultStates();
 
-        // Snap blends in DeviceRGB and draws its layers in the same memory pool, across every page; surfaces created with
-        // the same parameters reuse glyph stencils and color converters.
-        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, memoryPool);
+        // Glyph stencils and color converters reused across every page of this document.
+        PdfSnapCache snapCache = new();
+
+        // Snap blends in DeviceRGB and draws its layers in the same memory pool, across every page.
+        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, memoryPool, snapCache);
 
         // The pixels of each page: 8-bit red, green, blue and alpha, premultiplied.
         PdfImageChannel[] rgbaChannels = [PdfImageChannel.Component(0), PdfImageChannel.Component(1), PdfImageChannel.Component(2), PdfImageChannel.Alpha];

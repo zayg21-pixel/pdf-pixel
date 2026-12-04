@@ -115,9 +115,12 @@ internal static class PdfExamples
             PdfAnnotationStates.Empty,
             executionObserver);
 
-        // Snap blends in DeviceRGB and draws its layers in the same memory pool; share one per document across its
-        // renders, as surfaces created with it reuse glyph stencils and color converters.
-        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, memoryPool);
+        // Glyph stencils and color converters reused across draws; share one across the renders of a document's pages and
+        // trim it, or let it go, when that document is done.
+        PdfSnapCache snapCache = new();
+
+        // Snap blends in DeviceRGB and draws its layers in the same memory pool.
+        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, memoryPool, snapCache);
 
         // Executes each drawing command immediately onto the pixels.
         using PdfSnapSurface surface = new(pixels, surfaceParameters, executionContext, NullLogger<PdfSnapSurface>.Instance);

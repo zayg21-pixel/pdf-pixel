@@ -127,7 +127,15 @@ public sealed partial class PdfSnapSurface
         PdfIntegerRectangle windowBounds = new(0, 0, width, height);
         SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(windowGroup, parent: null);
         using PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(windowBounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
-        using SnapLayer layer = new(SnapLayer.CreateResult(windowBounds, resolvedGroup, block.Memory), windowBounds, resolvedGroup, parent: null, Scratch, GetConverters(), keepsShape: true);
+        using SnapLayer layer = new(
+            SnapLayer.CreateResult(windowBounds, resolvedGroup, block.Memory),
+            windowBounds,
+            resolvedGroup,
+            parent: null,
+            Scratch,
+            _cache,
+            _executionContext.Parameters.DeviceProfiles,
+            keepsShape: true);
         BeginLocalDrawing(layer, windowMatrix, visibleRegion: null);
 
         try

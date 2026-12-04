@@ -7,7 +7,8 @@ using System.Runtime.CompilerServices;
 namespace PdfPixel.Snap.Color;
 
 /// <summary>
-/// Identifies a <see cref="SnapColorConverter"/>, comparing color spaces and transfer function by reference.
+/// Identifies a <see cref="SnapColorConverter"/>, comparing color spaces, transfer function and device profiles by
+/// reference.
 /// </summary>
 internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKey>
 {
@@ -17,7 +18,8 @@ internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKe
         PdfRenderingIntent renderingIntent,
         bool useBlackPointCompensation,
         PdfTransferFunction? transferFunction,
-        PdfColorSpaceConverter targetColorSpace)
+        PdfColorSpaceConverter targetColorSpace,
+        PdfDeviceProfiles deviceProfiles)
     {
         SourceColorSpace = sourceColorSpace;
         DeviceColorMapping = deviceColorMapping;
@@ -25,6 +27,7 @@ internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKe
         UseBlackPointCompensation = useBlackPointCompensation;
         TransferFunction = transferFunction;
         TargetColorSpace = targetColorSpace;
+        DeviceProfiles = deviceProfiles;
     }
 
     public PdfColorSpaceConverter SourceColorSpace { get; }
@@ -42,6 +45,11 @@ internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKe
 
     public PdfColorSpaceConverter TargetColorSpace { get; }
 
+    /// <summary>
+    /// Gets the color spaces device colors mean when they are converted.
+    /// </summary>
+    public PdfDeviceProfiles DeviceProfiles { get; }
+
     /// <inheritdoc />
     public bool Equals(SnapColorConverterKey other)
     {
@@ -50,7 +58,8 @@ internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKe
             && RenderingIntent == other.RenderingIntent
             && UseBlackPointCompensation == other.UseBlackPointCompensation
             && ReferenceEquals(TransferFunction, other.TransferFunction)
-            && ReferenceEquals(TargetColorSpace, other.TargetColorSpace);
+            && ReferenceEquals(TargetColorSpace, other.TargetColorSpace)
+            && ReferenceEquals(DeviceProfiles, other.DeviceProfiles);
     }
 
     /// <inheritdoc />
@@ -65,6 +74,7 @@ internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKe
             RenderingIntent,
             UseBlackPointCompensation,
             RuntimeHelpers.GetHashCode(TransferFunction),
-            RuntimeHelpers.GetHashCode(TargetColorSpace));
+            RuntimeHelpers.GetHashCode(TargetColorSpace),
+            RuntimeHelpers.GetHashCode(DeviceProfiles));
     }
 }

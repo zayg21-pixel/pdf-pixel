@@ -29,7 +29,7 @@ internal sealed partial class PdfPanelScheduler : IDisposable
         _panelDocument = panelDocument ?? throw new ArgumentNullException(nameof(panelDocument));
         _observerFactory = observerFactory ?? throw new ArgumentNullException(nameof(observerFactory));
         _processingQueue = processingQueue;
-        _surfaceParameters = new PdfSnapSurfaceParameters(PdfDeviceRgbColorSpaceConverter.Instance, panelDocument.Document.MemoryPool);
+        _surfaceParameters = new PdfSnapSurfaceParameters(PdfDeviceRgbColorSpaceConverter.Instance, panelDocument.Document.MemoryPool, panelDocument.SnapCache);
     }
 
     /// <summary>

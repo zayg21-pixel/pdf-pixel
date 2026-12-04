@@ -68,7 +68,8 @@ internal static class ContentExamples
             executionObserver);
 
         // Extraction needs no pixels: a Snap surface of zero size draws nothing and only builds the content tree.
-        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, memoryPool);
+        PdfSnapCache snapCache = new();
+        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, memoryPool, snapCache);
         using PdfSnapSurface surface = new(0, 0, surfaceParameters, executionContext, NullLogger<PdfSnapSurface>.Instance);
 
         // Content is collected into the tree, and nothing is rendered.

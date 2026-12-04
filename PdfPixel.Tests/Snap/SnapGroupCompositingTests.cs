@@ -220,15 +220,11 @@ public class SnapGroupCompositingTests
     {
         private readonly PdfMemoryPool _memoryPool = new();
         private readonly SnapScratchBuffer _scratch;
-        private readonly SnapColorConverterCache _converters;
+        private readonly PdfSnapCache _cache = new();
         private readonly List<PdfMemoryBlock> _blocks = [];
         private readonly List<SnapLayer> _layers = [];
 
-        public LayerFactory()
-        {
-            _scratch = new SnapScratchBuffer(_memoryPool);
-            _converters = new SnapColorConverterCache(PdfDeviceProfiles.Default);
-        }
+        public LayerFactory() => _scratch = new SnapScratchBuffer(_memoryPool);
 
         /// <summary>
         /// Opens an isolated layer filled with <paramref name="opaqueColor"/>.
@@ -248,7 +244,7 @@ public class SnapGroupCompositingTests
             PdfMemoryBlock block = _memoryPool.Rent(SnapLayer.GetResultLength(Pixel, group));
             _blocks.Add(block);
 
-            SnapLayer layer = new(SnapLayer.CreateResult(Pixel, group, block.Memory), Pixel, group, parent, _scratch, _converters, keepsShape: true);
+            SnapLayer layer = new(SnapLayer.CreateResult(Pixel, group, block.Memory), Pixel, group, parent, _scratch, _cache, PdfDeviceProfiles.Default, keepsShape: true);
             _layers.Add(layer);
 
             return layer;

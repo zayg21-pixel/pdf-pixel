@@ -295,9 +295,11 @@ internal sealed class Program
         // object per concurrent render of the same page.
         object contentLocker = new();
 
-        // Snap surfaces drawing RGB into the document's memory pool, reusing glyph stencils and color converters across
-        // every replay of the document.
-        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, document.MemoryPool);
+        // Glyph stencils and color converters reused across every replay of this document, dropped with it.
+        PdfSnapCache snapCache = new();
+
+        // Snap surfaces drawing RGB into the document's memory pool.
+        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, document.MemoryPool, snapCache);
 
         // Optional content groups are the PDF's layers; the default states render every layer in its default visibility state.
         PdfOptionalContentStates optionalContentStates = document.OptionalContentProperties.GetDefaultStates();

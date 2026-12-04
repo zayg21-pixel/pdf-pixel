@@ -7,6 +7,7 @@ using PdfPixel.PdfPanel.Content;
 using PdfPixel.PdfPanel.Rendering;
 using PdfPixel.PdfPanel.Scheduling;
 using PdfPixel.PdfPanel.Text;
+using PdfPixel.Snap;
 using PdfPixel.Text;
 using System;
 using System.Collections.Generic;
@@ -87,6 +88,11 @@ public sealed class PdfPanelDocument : IDisposable
     /// Scheduler that produces the content of the pages.
     /// </summary>
     internal PdfPanelScheduler Scheduler { get; }
+
+    /// <summary>
+    /// What the rasterizers reuse across every draw of the pages.
+    /// </summary>
+    internal PdfSnapCache SnapCache { get; } = new();
 
     /// <summary>
     /// Optional content states the words and thumbnails are produced with.
@@ -252,6 +258,8 @@ public sealed class PdfPanelDocument : IDisposable
             {
                 page.CacheEntry.Dispose();
             }
+
+            SnapCache.Trim();
         }
     }
 }

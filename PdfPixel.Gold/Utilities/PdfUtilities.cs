@@ -75,9 +75,11 @@ internal static class PdfUtilities
             }
         }
 
-        // Snap surfaces drawing RGB into the document's memory pool, reusing glyph stencils and color converters across
-        // every page of the document.
-        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, document.MemoryPool);
+        // Glyph stencils and color converters reused across every page of this document, dropped with it.
+        PdfSnapCache snapCache = new();
+
+        // Snap surfaces drawing RGB into the document's memory pool.
+        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, document.MemoryPool, snapCache);
 
         foreach (IPdfPage page in document.Pages)
         {

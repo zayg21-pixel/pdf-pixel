@@ -40,7 +40,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     private static readonly PdfTransparencyGroupContext TextObjectGroup = new(null, isolated: false, knockout: true);
 
     private readonly ILogger<PdfSnapSurface> _logger;
-    private readonly SnapCache _cache;
+    private readonly PdfSnapCache _cache;
     private readonly Stack<SnapGraphicsState> _savedStates = [];
     private readonly HashSet<PdfCommandKind> _reportedUnsupportedKinds = []; // TODO: remove
     private readonly SnapLayer _root;
@@ -103,7 +103,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         PdfIntegerRectangle rootBounds = new(0, 0, Width, Height);
         SnapLayerGroup resolvedRootGroup = SnapLayerGroup.Resolve(CreateRootGroup(parameters.RootColorSpace), parent: null);
         _rootBlock = rootBlock;
-        _root = new SnapLayer(rootSamples, rootBounds, resolvedRootGroup, parent: null, Scratch, GetConverters(), keepsShape: false);
+        _root = new SnapLayer(rootSamples, rootBounds, resolvedRootGroup, parent: null, Scratch, _cache, executionContext.Parameters.DeviceProfiles, keepsShape: false);
         _state = new SnapGraphicsState(_root, executionContext.VisibleRegion);
         _sourceColor = new float[MaximumComponentCount];
         _groupColor = new float[MaximumComponentCount];
@@ -127,8 +127,6 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     internal SnapScratchBuffer Scratch { get; }
 
     internal SnapRasterizer Rasterizer { get; }
-
-    private SnapColorConverterCache GetConverters() => _cache.GetColorConverters(_executionContext.Parameters.DeviceProfiles);
 
     /// <summary>
     /// Returns whether the content being drawn belongs to the description of a Type 3 glyph: some open scope is the
@@ -165,7 +163,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
 
         _executionContext = executionContext;
         _state.VisibleRegion = executionContext.VisibleRegion;
-        _root.UpdateConverters(GetConverters());
+        _root.UpdateDeviceProfiles(executionContext.Parameters.DeviceProfiles);
     }
 
     /// <summary>

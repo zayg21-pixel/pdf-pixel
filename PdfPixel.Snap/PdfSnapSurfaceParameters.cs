@@ -11,14 +11,16 @@ public sealed class PdfSnapSurfaceParameters
 {
     /// <summary>
     /// Initializes parameters for surfaces whose root composites in <paramref name="rootColorSpace"/>, drawing their
-    /// layers in <paramref name="memoryPool"/>.
+    /// layers in <paramref name="memoryPool"/> and reusing what <paramref name="cache"/> holds.
     /// </summary>
     /// <param name="rootColorSpace">The color space the root layer composites in.</param>
     /// <param name="memoryPool">The memory layers are drawn in.</param>
-    public PdfSnapSurfaceParameters(PdfColorSpaceConverter rootColorSpace, PdfMemoryPool memoryPool)
+    /// <param name="cache">What the surfaces reuse across draws.</param>
+    public PdfSnapSurfaceParameters(PdfColorSpaceConverter rootColorSpace, PdfMemoryPool memoryPool, PdfSnapCache cache)
     {
         RootColorSpace = rootColorSpace ?? throw new ArgumentNullException(nameof(rootColorSpace));
         MemoryPool = memoryPool ?? throw new ArgumentNullException(nameof(memoryPool));
+        Cache = cache ?? throw new ArgumentNullException(nameof(cache));
     }
 
     /// <summary>
@@ -32,7 +34,7 @@ public sealed class PdfSnapSurfaceParameters
     public PdfMemoryPool MemoryPool { get; }
 
     /// <summary>
-    /// Gets what the surfaces created with these parameters reuse across draws.
+    /// Gets what the surfaces reuse across draws.
     /// </summary>
-    internal SnapCache Cache { get; } = new();
+    public PdfSnapCache Cache { get; }
 }
