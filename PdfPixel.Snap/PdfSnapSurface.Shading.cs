@@ -17,8 +17,6 @@ namespace PdfPixel.Snap;
 
 public sealed partial class PdfSnapSurface
 {
-    private const int TriangleEdgeCount = 3;
-
     /// <summary>
     /// Paints <paramref name="gradient"/> wherever the current clip allows.
     /// </summary>
@@ -198,16 +196,13 @@ public sealed partial class PdfSnapSurface
         int pixelCount = meshBounds.Width * meshBounds.Height;
         using PdfMemoryBlock colorsBlock = Scratch.MemoryPool.Rent(pixelCount * ComponentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
         using PdfMemoryBlock hasColorBlock = Scratch.MemoryPool.Rent(pixelCount * sizeof(bool), (int)PdfSnapMemoryCategory.Shadings);
-        using PdfMemoryBlock componentsBlock = Scratch.MemoryPool.Rent(mesh.ComponentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
-        using PdfMemoryBlock workingBlock = Scratch.MemoryPool.Rent(SnapRasterizer.GetWorkingLength(TriangleEdgeCount, meshBounds, areaCoverage: false), (int)PdfSnapMemoryCategory.Rasterization);
-        using SnapEdgeList edges = new(Scratch.MemoryPool);
         colorsBlock.Memory.Span.Clear();
         hasColorBlock.Memory.Span.Clear();
 
         for (int triangle = 0; triangle < triangleCount; triangle++)
         {
             GetTriangle(mesh, triangle, out int first, out int second, out int third);
-            ShadeTriangle(edges, workingBlock.Memory, devicePositions, mesh, first, second, third, meshBounds, converter, componentsBlock.Memory, colorsBlock.Memory, hasColorBlock.Memory);
+            ShadeTriangle(devicePositions, mesh, first, second, third, meshBounds, converter, colorsBlock.Memory, hasColorBlock.Memory);
         }
 
         SnapMeshPainter painter = new(this, colorsBlock.Memory, hasColorBlock.Memory, meshBounds, paint);
@@ -233,8 +228,6 @@ public sealed partial class PdfSnapSurface
     }
 
     private void ShadeTriangle(
-        SnapEdgeList edges,
-        in Memory<byte> working,
         in ReadOnlySpan<PdfPoint> positions,
         PdfVertices mesh,
         int first,
@@ -242,7 +235,6 @@ public sealed partial class PdfSnapSurface
         int third,
         in PdfIntegerRectangle meshBounds,
         SnapColorConverter converter,
-        in Memory<byte> components,
         in Memory<byte> colors,
         in Memory<byte> hasColor)
     {
@@ -256,28 +248,23 @@ public sealed partial class PdfSnapSurface
             return;
         }
 
-        edges.Clear();
-        edges.AddLine(point0, point1);
-        edges.AddLine(point1, point2);
-        edges.AddLine(point2, point0);
-
-        SnapMeshTrianglePainter painter = new(
+        SnapMeshTriangleSink sink = new(
             converter,
             point0,
             point1,
             point2,
-            mesh.Colors.AsMemory(first * mesh.ComponentCount, mesh.ComponentCount),
-            mesh.Colors.AsMemory(second * mesh.ComponentCount, mesh.ComponentCount),
-            mesh.Colors.AsMemory(third * mesh.ComponentCount, mesh.ComponentCount),
+            mesh.Colors,
+            first * mesh.ComponentCount,
+            second * mesh.ComponentCount,
+            third * mesh.ComponentCount,
+            mesh.ComponentCount,
             doubleArea,
-            components,
             meshBounds,
             ComponentCount,
             colors,
             hasColor);
-        SnapShapeRowSink<SnapMeshTrianglePainter> sink = new(painter, Scratch);
 
-        Rasterizer.Rasterize(edges, PdfPathFillType.Winding, areaCoverage: false, meshBounds, working, ref sink);
+        SnapRasterizer.FillTriangle(point0, point1, point2, meshBounds, ref sink);
     }
 
 #if !NETSTANDARD2_0

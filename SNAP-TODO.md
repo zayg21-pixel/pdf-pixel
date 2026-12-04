@@ -16,8 +16,6 @@
 
 Fixed one at a time, each checked by its average across several `analyze` runs. Shares are of the page's samples.
 
-28. Non-isolated layer setup writes twice: `CreateResult` clears the result and `RentPlane` clears the backdrop plane, then `CopyInitialBackdrop` overwrites both over the backdrop bounds.
-29. Mesh shading per-triangle setup: `ShadeTriangle` builds a ~150-byte `SnapMeshTrianglePainter` with three `AsMemory` vertex colors per triangle (1ede69db), and `PaintRow` resolves five `Memory.Span` per row; 8.8% in `ShadeTriangle` itself.
 30. Two pool rents per path: a new `SnapEdgeList` per path rents on its first `Grow`, and the rasterizer rents its working memory; `PdfMemoryPool.Rent` 3.6%, `Grow` 2.2%, about 27,800 paths.
 31. Mesh colors converted per covered pixel through `PdfColorSampler` (5.8%); required by the spec, the only saving is reusing the result for equal consecutive colors as `ConvertGroupColors` does.
 

@@ -18,6 +18,7 @@ internal sealed class SnapRasterizer
     // that, so that the inside of an outline is a full run despite rounding in the accumulated area.
     private const float EmptyCoverage = 0.5f / 255;
     private const float FullCoverage = 1 - (0.5f / 255);
+    private const int TriangleEdgeCount = 3;
 
     private readonly PdfMemoryPool _memoryPool;
     private Memory<byte> _edges;
@@ -583,18 +584,7 @@ internal sealed class SnapRasterizer
                     continue;
                 }
 
-                float crossing = edge.GetX(centerY);
-                int position = keptCount;
-
-                while (position > 0 && Unsafe.Add(ref crossingPositions, position - 1) > crossing)
-                {
-                    Unsafe.Add(ref activeEdges, position) = Unsafe.Add(ref activeEdges, position - 1);
-                    Unsafe.Add(ref crossingPositions, position) = Unsafe.Add(ref crossingPositions, position - 1);
-                    position--;
-                }
-
-                Unsafe.Add(ref activeEdges, position) = edgeIndex;
-                Unsafe.Add(ref crossingPositions, position) = crossing;
+                InsertCrossing(ref activeEdges, ref crossingPositions, keptCount, edgeIndex, edge.GetX(centerY));
                 keptCount++;
             }
 
@@ -602,23 +592,162 @@ internal sealed class SnapRasterizer
 
             if (keptCount > 1)
             {
-                EmitPointRow(y, bounds.Left, bounds.Width, keptCount, fillType, ref sink);
+                EmitPointRow(
+                    y,
+                    bounds.Left,
+                    bounds.Width,
+                    MemoryMarshal.Cast<byte, PreparedEdge>(_edges.Span),
+                    MemoryMarshal.Cast<byte, int>(_activeEdges.Span),
+                    MemoryMarshal.Cast<byte, float>(_crossingPositions.Span),
+                    keptCount,
+                    fillType,
+                    MemoryMarshal.Cast<byte, SnapCoverageRun>(_runs.Span),
+                    ref sink);
             }
         }
+    }
+
+    /// <summary>
+    /// Writes the pixels whose centers the triangle through <paramref name="point0"/>, <paramref name="point1"/> and
+    /// <paramref name="point2"/> contains, within <paramref name="limits"/>, as one full run per row, by the same rule as
+    /// point sampling an outline of its three edges.
+    /// </summary>
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+    public static void FillTriangle<TSink>(in PdfPoint point0, in PdfPoint point1, in PdfPoint point2, in PdfIntegerRectangle limits, ref TSink sink)
+        where TSink : ISnapCoverageSink
+    {
+        if (!IsFinite(point0) || !IsFinite(point1) || !IsFinite(point2))
+        {
+            return;
+        }
+
+        float minX = Math.Min(point0.X, Math.Min(point1.X, point2.X));
+        float minY = Math.Min(point0.Y, Math.Min(point1.Y, point2.Y));
+        float maxX = Math.Max(point0.X, Math.Max(point1.X, point2.X));
+        float maxY = Math.Max(point0.Y, Math.Max(point1.Y, point2.Y));
+        PdfIntegerRectangle bounds = PdfIntegerRectangle.Intersect(PdfSnapGrid.RoundOut(new PdfRectangle(minX, minY, maxX, maxY)), limits);
+
+        if (bounds.Width <= 0 || bounds.Height <= 0)
+        {
+            return;
+        }
+
+        Span<PreparedEdge> edges = stackalloc PreparedEdge[TriangleEdgeCount];
+        Span<int> firstRows = stackalloc int[TriangleEdgeCount];
+        int edgeCount = 0;
+
+        AddTriangleEdge(point0, point1, bounds, edges, firstRows, ref edgeCount);
+        AddTriangleEdge(point1, point2, bounds, edges, firstRows, ref edgeCount);
+        AddTriangleEdge(point2, point0, bounds, edges, firstRows, ref edgeCount);
+
+        Span<int> activeEdges = stackalloc int[TriangleEdgeCount];
+        Span<float> crossingPositions = stackalloc float[TriangleEdgeCount];
+        Span<SnapCoverageRun> runs = stackalloc SnapCoverageRun[TriangleEdgeCount];
+        ref PreparedEdge firstEdge = ref MemoryMarshal.GetReference(edges);
+        ref int firstRow = ref MemoryMarshal.GetReference(firstRows);
+        ref int activeEdge = ref MemoryMarshal.GetReference(activeEdges);
+        ref float crossingPosition = ref MemoryMarshal.GetReference(crossingPositions);
+
+        for (int y = bounds.Top; y < bounds.Bottom; y++)
+        {
+            float centerY = y + 0.5f;
+            int crossingCount = 0;
+            ref PreparedEdge edge = ref firstEdge;
+            ref int edgeFirstRow = ref firstRow;
+
+            for (int edgeIndex = 0; edgeIndex < edgeCount; edgeIndex++)
+            {
+                if (y >= edgeFirstRow && centerY < edge.Bottom)
+                {
+                    InsertCrossing(ref activeEdge, ref crossingPosition, crossingCount, edgeIndex, edge.GetX(centerY));
+                    crossingCount++;
+                }
+
+                edge = ref Unsafe.Add(ref edge, 1);
+                edgeFirstRow = ref Unsafe.Add(ref edgeFirstRow, 1);
+            }
+
+            if (crossingCount > 1)
+            {
+                EmitPointRow(y, bounds.Left, bounds.Width, edges, activeEdges, crossingPositions, crossingCount, PdfPathFillType.Winding, runs, ref sink);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Adds the edge from <paramref name="start"/> to <paramref name="end"/> of a triangle within <paramref name="bounds"/>
+    /// with the first row it takes part in, unless it is horizontal or takes part in none.
+    /// </summary>
+    private static void AddTriangleEdge(in PdfPoint start, in PdfPoint end, in PdfIntegerRectangle bounds, in Span<PreparedEdge> edges, in Span<int> firstRows, ref int edgeCount)
+    {
+        if (start.Y == end.Y)
+        {
+            return;
+        }
+
+        PreparedEdge edge = new(new SnapEdge(start.X, start.Y, end.X, end.Y), bounds.Left);
+        int? firstRow = GetFirstRow(edge.Top, bounds, areaCoverage: false);
+
+        if (firstRow != null)
+        {
+            edges[edgeCount] = edge;
+            firstRows[edgeCount] = firstRow.Value;
+            edgeCount++;
+        }
+    }
+
+    private static bool IsFinite(in PdfPoint point)
+        => !float.IsNaN(point.X) && !float.IsInfinity(point.X) && !float.IsNaN(point.Y) && !float.IsInfinity(point.Y);
+
+    /// <summary>
+    /// Inserts the crossing of an active edge among the <paramref name="count"/> already sorted by position, keeping the
+    /// active edges in the same order.
+    /// </summary>
+#if NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#else
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+#endif
+    private static void InsertCrossing(ref int activeEdges, ref float crossingPositions, int count, int edgeIndex, float crossing)
+    {
+        int position = count;
+
+        while (position > 0 && Unsafe.Add(ref crossingPositions, position - 1) > crossing)
+        {
+            Unsafe.Add(ref activeEdges, position) = Unsafe.Add(ref activeEdges, position - 1);
+            Unsafe.Add(ref crossingPositions, position) = Unsafe.Add(ref crossingPositions, position - 1);
+            position--;
+        }
+
+        Unsafe.Add(ref activeEdges, position) = edgeIndex;
+        Unsafe.Add(ref crossingPositions, position) = crossing;
     }
 
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void EmitPointRow<TSink>(int y, int left, int width, int crossingCount, PdfPathFillType fillType, ref TSink sink)
+    private static void EmitPointRow<TSink>(
+        int y,
+        int left,
+        int width,
+        in ReadOnlySpan<PreparedEdge> edges,
+        in ReadOnlySpan<int> activeEdgeIndices,
+        in ReadOnlySpan<float> crossings,
+        int crossingCount,
+        PdfPathFillType fillType,
+        in Span<SnapCoverageRun> runs,
+        ref TSink sink)
         where TSink : ISnapCoverageSink
     {
-        Span<SnapCoverageRun> runs = MemoryMarshal.Cast<byte, SnapCoverageRun>(_runs.Span);
         int runCount = 0;
         int winding = 0;
-        ref PreparedEdge preparedEdges = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, PreparedEdge>(_edges.Span));
-        ref int activeEdges = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(_activeEdges.Span));
-        ref float crossingPositions = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(_crossingPositions.Span));
+        ref PreparedEdge preparedEdges = ref MemoryMarshal.GetReference(edges);
+        ref int activeEdges = ref MemoryMarshal.GetReference(activeEdgeIndices);
+        ref float crossingPositions = ref MemoryMarshal.GetReference(crossings);
+        ref SnapCoverageRun firstRun = ref MemoryMarshal.GetReference(runs);
+        ref SnapCoverageRun previousRun = ref firstRun;
 
         for (int index = 0; index < crossingCount - 1; index++)
         {
@@ -642,14 +771,14 @@ internal sealed class SnapRasterizer
                 continue;
             }
 
-            if (runCount > 0 && runs[runCount - 1].Left + runs[runCount - 1].Count == left + firstColumn)
+            if (runCount > 0 && previousRun.Left + previousRun.Count == left + firstColumn)
             {
-                SnapCoverageRun previous = runs[runCount - 1];
-                runs[runCount - 1] = new SnapCoverageRun(previous.Left, previous.Count + endColumn - firstColumn, isFull: true);
+                previousRun = new SnapCoverageRun(previousRun.Left, previousRun.Count + endColumn - firstColumn, isFull: true);
             }
             else
             {
-                runs[runCount] = new SnapCoverageRun(left + firstColumn, endColumn - firstColumn, isFull: true);
+                previousRun = ref Unsafe.Add(ref firstRun, runCount);
+                previousRun = new SnapCoverageRun(left + firstColumn, endColumn - firstColumn, isFull: true);
                 runCount++;
             }
         }
