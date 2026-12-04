@@ -78,7 +78,7 @@ public sealed partial class PdfSnapSurface
             PdfImageSourceSteps stencilSteps = PdfImageSourceSteps.ForStencil(samples);
             SnapImagePlacement coverage = CreatePlacement(decoder, readsAlpha: false, invertsSamples: paintsOnZero, samples, stencilSteps, area);
 
-            return new SnapPlacedStencil(coverage, area.Footprint, GetDrawLimits(), Rasterizer, Scratch.MemoryPool);
+            return new SnapPlacedStencil(coverage, area.Footprint, GetDrawLimits(), Rasterizer);
         }
     }
 
@@ -104,8 +104,7 @@ public sealed partial class PdfSnapSurface
             area.UnitToDevice,
             _executionContext.Parameters.Antialias,
             GetDrawLimits(),
-            Rasterizer,
-            Scratch.MemoryPool);
+            Rasterizer);
     }
 
 #if !NETSTANDARD2_0

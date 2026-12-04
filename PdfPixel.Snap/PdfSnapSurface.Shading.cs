@@ -313,7 +313,7 @@ public sealed partial class PdfSnapSurface
         }
         else
         {
-            using SnapEdgeList edges = new(Scratch.MemoryPool);
+            SnapEdgeList edges = Rasterizer.StartOutline();
             PdfSnapGrid.AddImageFootprint(edges, gridFootprint, placement);
             Draw(edges, PdfPathFillType.Winding, areaCoverage: false, painter);
         }

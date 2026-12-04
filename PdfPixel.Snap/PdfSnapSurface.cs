@@ -290,5 +290,6 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         _textObject?.Dispose();
         _root.Dispose();
         _rootBlock?.Dispose();
+        Rasterizer.Dispose();
     }
 }

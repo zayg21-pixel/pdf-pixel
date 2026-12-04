@@ -1,6 +1,5 @@
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
-using PdfPixel.Memory;
 using PdfPixel.Snap.Rasterization;
 using System;
 using System.Runtime.CompilerServices;
@@ -24,7 +23,6 @@ internal sealed class SnapAreaStencil : SnapImageStencil
     private readonly bool _areaCoverage;
     private readonly PdfIntegerRectangle _limits;
     private readonly SnapRasterizer _rasterizer;
-    private readonly PdfMemoryPool _memoryPool;
 
     public SnapAreaStencil(
         PdfImageTileRowReader reader,
@@ -34,8 +32,7 @@ internal sealed class SnapAreaStencil : SnapImageStencil
         in PdfMatrix unitToDevice,
         bool areaCoverage,
         in PdfIntegerRectangle limits,
-        SnapRasterizer rasterizer,
-        PdfMemoryPool memoryPool)
+        SnapRasterizer rasterizer)
     {
         _reader = reader;
         _width = width;
@@ -45,7 +42,6 @@ internal sealed class SnapAreaStencil : SnapImageStencil
         _areaCoverage = areaCoverage;
         _limits = limits;
         _rasterizer = rasterizer;
-        _memoryPool = memoryPool;
     }
 
     /// <inheritdoc />
@@ -56,7 +52,7 @@ internal sealed class SnapAreaStencil : SnapImageStencil
     {
         // TODO: [MEDIUM] Rasterized at every draw; once Type 3 glyph recordings are cached, rasterize it once into a
         // SnapStencil per quarter-pixel position, as glyph outlines are.
-        using SnapEdgeList edges = new(_memoryPool);
+        SnapEdgeList edges = _rasterizer.StartOutline();
 
         for (int row = 0; row < _height; row++)
         {

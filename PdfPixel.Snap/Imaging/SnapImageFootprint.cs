@@ -1,5 +1,4 @@
 using PdfPixel.Geometry;
-using PdfPixel.Memory;
 using PdfPixel.Snap.Rasterization;
 
 namespace PdfPixel.Snap.Imaging;
@@ -33,7 +32,7 @@ internal readonly struct SnapImageFootprint
     /// <summary>
     /// Passes the footprint's coverage rows within <paramref name="limits"/> to <paramref name="sink"/>.
     /// </summary>
-    public void Rasterize<TSink>(SnapRasterizer rasterizer, PdfMemoryPool memoryPool, in PdfIntegerRectangle limits, ref TSink sink)
+    public void Rasterize<TSink>(SnapRasterizer rasterizer, in PdfIntegerRectangle limits, ref TSink sink)
         where TSink : ISnapCoverageSink
     {
         if (Pixels != null)
@@ -42,7 +41,7 @@ internal readonly struct SnapImageFootprint
         }
         else
         {
-            using SnapEdgeList edges = new(memoryPool);
+            SnapEdgeList edges = rasterizer.StartOutline();
             AddOutline(edges);
             rasterizer.Rasterize(edges, PdfPathFillType.Winding, areaCoverage: false, limits, ref sink);
         }

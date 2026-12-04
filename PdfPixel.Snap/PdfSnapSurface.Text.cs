@@ -158,7 +158,7 @@ public sealed partial class PdfSnapSurface
             int subpixelX = stepX - (originX * SnapGlyphStencilCache.SubpixelSteps);
             int subpixelY = stepY - (originY * SnapGlyphStencilCache.SubpixelSteps);
 
-            SnapStencil? stencil = cache.GetStencil(glyphId.Value, glyphToDevice, subpixelX, subpixelY, areaCoverage, Rasterizer, Scratch.MemoryPool);
+            SnapStencil? stencil = cache.GetStencil(glyphId.Value, glyphToDevice, subpixelX, subpixelY, areaCoverage, Rasterizer);
 
             if (stencil != null)
             {

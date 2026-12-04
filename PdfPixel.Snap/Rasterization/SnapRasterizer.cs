@@ -9,10 +9,10 @@ namespace PdfPixel.Snap.Rasterization;
 /// <summary>
 /// Scan converts outlines into coverage rows, top to bottom, holding only the current row. Area coverage accumulates
 /// the signed area each edge sweeps across the row (as FreeType's smooth rasterizer); point sampling covers the pixels
-/// whose centers are inside, so abutting shapes share an edge with neither gap nor overlap. Its working memory is rented
-/// from a memory pool for each outline and returned when the outline is done.
+/// whose centers are inside, so abutting shapes share an edge with neither gap nor overlap. Its edge list and working
+/// memory are rented from a memory pool, kept for the next outline and returned when the rasterizer is disposed.
 /// </summary>
-internal sealed class SnapRasterizer
+internal sealed class SnapRasterizer : IDisposable
 {
     // Coverage within half an 8-bit output level of 0 or 1 is indistinguishable from it in the output, and counts as
     // that, so that the inside of an outline is a full run despite rounding in the accumulated area.
@@ -21,6 +21,8 @@ internal sealed class SnapRasterizer
     private const int TriangleEdgeCount = 3;
 
     private readonly PdfMemoryPool _memoryPool;
+    private readonly SnapEdgeList _outline;
+    private PdfMemoryBlock? _working;
     private Memory<byte> _edges;
     private Memory<byte> _rowEnds;
     private Memory<byte> _activeEdges;
@@ -32,15 +34,29 @@ internal sealed class SnapRasterizer
     private int _touchedRight;
 
     /// <summary>
-    /// Initializes a rasterizer renting its working memory from <paramref name="memoryPool"/>.
+    /// Initializes a rasterizer renting its edge list and working memory from <paramref name="memoryPool"/>.
     /// </summary>
-    public SnapRasterizer(PdfMemoryPool memoryPool) => _memoryPool = memoryPool;
+    public SnapRasterizer(PdfMemoryPool memoryPool)
+    {
+        _memoryPool = memoryPool;
+        _outline = new SnapEdgeList(memoryPool);
+    }
+
+    /// <summary>
+    /// Returns the rasterizer's edge list, emptied, for the next outline; it holds the edges until the next call.
+    /// </summary>
+    public SnapEdgeList StartOutline()
+    {
+        _outline.Clear();
+
+        return _outline;
+    }
 
     /// <summary>
     /// Returns the bytes of working memory rasterizing up to <paramref name="edgeCount"/> edges within
     /// <paramref name="bounds"/> takes.
     /// </summary>
-    public static int GetWorkingLength(int edgeCount, in PdfIntegerRectangle bounds, bool areaCoverage)
+    private static int GetWorkingLength(int edgeCount, in PdfIntegerRectangle bounds, bool areaCoverage)
     {
         int width = bounds.Width;
         int rowLength;
@@ -61,8 +77,7 @@ internal sealed class SnapRasterizer
     }
 
     /// <summary>
-    /// Writes the coverage of <paramref name="edges"/> within <paramref name="limits"/> to <paramref name="sink"/>, in
-    /// working memory rented for it.
+    /// Writes the coverage of <paramref name="edges"/> within <paramref name="limits"/> to <paramref name="sink"/>.
     /// </summary>
     public void Rasterize<TSink>(SnapEdgeList edges, PdfPathFillType fillType, bool areaCoverage, in PdfIntegerRectangle limits, ref TSink sink)
         where TSink : ISnapCoverageSink
@@ -74,25 +89,30 @@ internal sealed class SnapRasterizer
             return;
         }
 
-        using PdfMemoryBlock block = _memoryPool.Rent(GetWorkingLength(edges.Edges.Length, bounds.Value, areaCoverage), (int)PdfSnapMemoryCategory.Rasterization);
-        RasterizeWithin(edges.Edges, fillType, areaCoverage, bounds.Value, block.Memory, ref sink);
+        Memory<byte> working = GetWorkingMemory(GetWorkingLength(edges.Edges.Length, bounds.Value, areaCoverage));
+        RasterizeWithin(edges.Edges, fillType, areaCoverage, bounds.Value, working, ref sink);
     }
 
     /// <summary>
-    /// Writes the coverage of <paramref name="edges"/> within <paramref name="limits"/> to <paramref name="sink"/>, in
-    /// <paramref name="working"/>, at least <see cref="GetWorkingLength"/> bytes for the edges and the limits.
+    /// Returns <paramref name="length"/> bytes of the kept working memory, renting a block at least twice as large when
+    /// the kept one is too small.
     /// </summary>
-    public void Rasterize<TSink>(SnapEdgeList edges, PdfPathFillType fillType, bool areaCoverage, in PdfIntegerRectangle limits, in Memory<byte> working, ref TSink sink)
-        where TSink : ISnapCoverageSink
+    private Memory<byte> GetWorkingMemory(int length)
     {
-        PdfIntegerRectangle? bounds = GetBounds(edges, limits);
-
-        if (bounds == null)
+        if (_working == null || _working.Value.Memory.Length < length)
         {
-            return;
+            int capacity = length;
+
+            if (_working != null)
+            {
+                capacity = Math.Max(length, _working.Value.Memory.Length * 2);
+                _working.Value.Dispose();
+            }
+
+            _working = _memoryPool.Rent(capacity, (int)PdfSnapMemoryCategory.Rasterization);
         }
 
-        RasterizeWithin(edges.Edges, fillType, areaCoverage, bounds.Value, working, ref sink);
+        return _working.Value.Memory.Slice(0, length);
     }
 
     /// <summary>
@@ -788,6 +808,16 @@ internal sealed class SnapRasterizer
             SnapCoverageRow row = new(y, left, runs.Slice(0, runCount), ReadOnlySpan<float>.Empty);
             sink.AddRow(row);
         }
+    }
+
+    /// <summary>
+    /// Returns the edge list and the working memory to the pool.
+    /// </summary>
+    public void Dispose()
+    {
+        _outline.Dispose();
+        _working?.Dispose();
+        _working = null;
     }
 
     /// <summary>

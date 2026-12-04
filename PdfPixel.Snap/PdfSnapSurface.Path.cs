@@ -94,7 +94,7 @@ public sealed partial class PdfSnapSurface
         }
         else
         {
-            using SnapEdgeList edges = new(Scratch.MemoryPool);
+            SnapEdgeList edges = Rasterizer.StartOutline();
             edges.AddPath(outline, deviceMatrix);
 
             _state.Clip = SnapClip.Intersect(_state.Clip, Rasterizer, edges, outline.FillType, _executionContext.Parameters.Antialias, targetBounds, Scratch.MemoryPool);

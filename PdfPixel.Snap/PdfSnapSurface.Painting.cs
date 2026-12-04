@@ -123,7 +123,7 @@ public sealed partial class PdfSnapSurface
         }
         else
         {
-            using SnapEdgeList edges = new(Scratch.MemoryPool);
+            SnapEdgeList edges = Rasterizer.StartOutline();
             edges.AddPath(outline, deviceMatrix);
             Draw(edges, outline.FillType, _executionContext.Parameters.Antialias, painter);
         }

@@ -1,6 +1,5 @@
 using PdfPixel.Fonts;
 using PdfPixel.Geometry;
-using PdfPixel.Memory;
 using PdfPixel.Snap.Rasterization;
 using System;
 using System.Collections.Generic;
@@ -28,7 +27,7 @@ internal sealed class SnapGlyphStencilCache
     /// Returns the stencil of <paramref name="glyphId"/> at a subpixel position in 1/<see cref="SubpixelSteps"/> steps,
     /// ignoring the translation of <paramref name="glyphToDevice"/>, or <see langword="null"/> when it has no outline.
     /// </summary>
-    public SnapStencil? GetStencil(ushort glyphId, in PdfMatrix glyphToDevice, int subpixelX, int subpixelY, bool areaCoverage, SnapRasterizer rasterizer, PdfMemoryPool memoryPool)
+    public SnapStencil? GetStencil(ushort glyphId, in PdfMatrix glyphToDevice, int subpixelX, int subpixelY, bool areaCoverage, SnapRasterizer rasterizer)
     {
         (ushort GlyphId, int SubpixelX, int SubpixelY) slotKey = (glyphId, subpixelX, subpixelY);
 
@@ -37,13 +36,13 @@ internal sealed class SnapGlyphStencilCache
             return slot.Stencil;
         }
 
-        SnapStencil? stencil = Rasterize(glyphId, glyphToDevice, subpixelX, subpixelY, areaCoverage, rasterizer, memoryPool);
+        SnapStencil? stencil = Rasterize(glyphId, glyphToDevice, subpixelX, subpixelY, areaCoverage, rasterizer);
         _slots[slotKey] = new Slot(glyphToDevice, areaCoverage, stencil);
 
         return stencil;
     }
 
-    private SnapStencil? Rasterize(ushort glyphId, in PdfMatrix glyphToDevice, int subpixelX, int subpixelY, bool areaCoverage, SnapRasterizer rasterizer, PdfMemoryPool memoryPool)
+    private SnapStencil? Rasterize(ushort glyphId, in PdfMatrix glyphToDevice, int subpixelX, int subpixelY, bool areaCoverage, SnapRasterizer rasterizer)
     {
         ReadOnlyMemory<byte> pathData = Typeface.GetPath(glyphId);
 
@@ -61,7 +60,7 @@ internal sealed class SnapGlyphStencilCache
             glyphToDevice.ScaleY,
             subpixelY / (float)SubpixelSteps);
 
-        using SnapEdgeList edges = new(memoryPool);
+        SnapEdgeList edges = rasterizer.StartOutline();
         edges.AddPath(outline, placement);
 
         if (edges.Edges.Length == 0)
