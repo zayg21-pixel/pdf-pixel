@@ -78,7 +78,6 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     public PdfSnapSurface(PdfImageSamples samples, PdfSnapSurfaceParameters parameters, PdfCommandExecutionContext executionContext, ILogger<PdfSnapSurface> logger)
         : this(samples ?? throw new ArgumentNullException(nameof(samples)), rootBlock: null, parameters, executionContext, logger)
     {
-        _root.MarkAllPainted();
     }
 
     private PdfSnapSurface(int width, int height, in PdfMemoryBlock rootBlock, PdfSnapSurfaceParameters parameters, PdfCommandExecutionContext executionContext, ILogger<PdfSnapSurface> logger)
@@ -103,7 +102,14 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         PdfIntegerRectangle rootBounds = new(0, 0, Width, Height);
         SnapLayerGroup resolvedRootGroup = SnapLayerGroup.Resolve(CreateRootGroup(parameters.RootColorSpace), parent: null);
         _rootBlock = rootBlock;
-        _root = new SnapLayer(rootSamples, rootBounds, resolvedRootGroup, parent: null, Scratch, _cache, executionContext.Parameters.DeviceProfiles, keepsShape: false);
+        PdfIntegerRectangle painted = PdfIntegerRectangle.Empty;
+
+        if (rootBlock == null)
+        {
+            painted = rootBounds;
+        }
+
+        _root = SnapLayer.OpenCanvas(rootSamples, rootBounds, resolvedRootGroup, painted, Scratch, _cache, executionContext.Parameters.DeviceProfiles);
         _state = new SnapGraphicsState(_root, executionContext.VisibleRegion);
         _sourceColor = new float[MaximumComponentCount];
         _groupColor = new float[MaximumComponentCount];
@@ -259,6 +265,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     private static PdfImageSamples CreateRootResult(int width, int height, in PdfMemoryBlock rootBlock, PdfSnapSurfaceParameters parameters)
     {
         SnapLayerGroup resolvedRootGroup = SnapLayerGroup.Resolve(CreateRootGroup(parameters.RootColorSpace), parent: null);
+        rootBlock.Memory.Span.Clear();
 
         return SnapLayer.CreateResult(new PdfIntegerRectangle(0, 0, width, height), resolvedRootGroup, rootBlock.Memory);
     }

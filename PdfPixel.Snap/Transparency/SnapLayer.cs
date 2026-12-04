@@ -36,12 +36,7 @@ internal sealed class SnapLayer : IDisposable
     private PdfIntegerRectangle _paintedBounds;
     private PdfIntegerRectangle _elementBounds;
 
-    /// <summary>
-    /// Opens <paramref name="group"/> over <paramref name="bounds"/>, compositing into <paramref name="result"/>, the
-    /// caller's, as it holds it; a non-isolated group takes its initial backdrop from
-    /// <paramref name="parent"/>; the group shape is stored only when <paramref name="keepsShape"/>.
-    /// </summary>
-    public SnapLayer(
+    private SnapLayer(
         PdfImageSamples result,
         in PdfIntegerRectangle bounds,
         SnapLayerGroup group,
@@ -49,7 +44,8 @@ internal sealed class SnapLayer : IDisposable
         SnapScratchBuffer scratch,
         PdfSnapCache cache,
         PdfDeviceProfiles deviceProfiles,
-        bool keepsShape)
+        bool keepsShape,
+        in PdfIntegerRectangle painted)
     {
         if (group == null)
         {
@@ -87,21 +83,66 @@ internal sealed class SnapLayer : IDisposable
 
         if (!Isolated && parent != null)
         {
-            PdfMemoryBlock backdrop = RentPlane(pixelCount * _pixelStride);
+            PdfMemoryBlock backdrop = _scratch.MemoryPool.Rent(pixelCount * _pixelStride * sizeof(float), (int)PdfSnapMemoryCategory.Layers);
 
             _groupAlpha = RentPlane(pixelCount);
             _backdrop = backdrop;
             CopyInitialBackdrop(parent, backdrop);
+            _paintedBounds = _backdropBounds;
+            _elementBounds = PdfIntegerRectangle.Empty;
         }
-
-        _paintedBounds = _backdropBounds;
-        _elementBounds = PdfIntegerRectangle.Empty;
+        else
+        {
+            _paintedBounds = painted;
+            _elementBounds = painted;
+        }
     }
 
     /// <summary>
-    /// Creates the transparent result of a layer of <paramref name="group"/> over <paramref name="bounds"/> in
+    /// Opens <paramref name="group"/> over <paramref name="bounds"/> as an element composited later, keeping its group
+    /// shape, in <paramref name="result"/>, the caller's, which it sets to the initial backdrop: taken from
+    /// <paramref name="parent"/> for a non-isolated group, transparent otherwise.
+    /// </summary>
+    public static SnapLayer OpenElement(
+        PdfImageSamples result,
+        in PdfIntegerRectangle bounds,
+        SnapLayerGroup group,
+        SnapLayer? parent,
+        SnapScratchBuffer scratch,
+        PdfSnapCache cache,
+        PdfDeviceProfiles deviceProfiles)
+    {
+        SnapLayer layer = new(result, bounds, group, parent, scratch, cache, deviceProfiles, keepsShape: true, PdfIntegerRectangle.Empty);
+
+        if (layer.Isolated)
+        {
+            ClearRows(result);
+        }
+
+        return layer;
+    }
+
+    /// <summary>
+    /// Opens <paramref name="group"/> over <paramref name="bounds"/> as a canvas read as it is, without a parent, on
+    /// <paramref name="result"/>, the caller's, as it holds it: painted over <paramref name="painted"/> by the layer's own
+    /// elements, transparent elsewhere.
+    /// </summary>
+    public static SnapLayer OpenCanvas(
+        PdfImageSamples result,
+        in PdfIntegerRectangle bounds,
+        SnapLayerGroup group,
+        in PdfIntegerRectangle painted,
+        SnapScratchBuffer scratch,
+        PdfSnapCache cache,
+        PdfDeviceProfiles deviceProfiles)
+    {
+        return new(result, bounds, group, parent: null, scratch, cache, deviceProfiles, keepsShape: false, painted);
+    }
+
+    /// <summary>
+    /// Creates the result of a layer of <paramref name="group"/> over <paramref name="bounds"/> in
     /// <paramref name="block"/>, at least <see cref="GetResultLength"/> bytes long: premultiplied float samples of the
-    /// group's components and alpha.
+    /// group's components and alpha, holding what the block holds.
     /// </summary>
     public static PdfImageSamples CreateResult(in PdfIntegerRectangle bounds, SnapLayerGroup group, in Memory<byte> block)
     {
@@ -112,10 +153,8 @@ internal sealed class SnapLayer : IDisposable
 
         PdfIntegerRectangle layerBounds = GetLayerBounds(bounds);
         PdfImageChannel[] channels = SnapLayerPixels.CreateLayerChannels(group.ColorSpace.Components);
-        PdfImageSamples result = new(block, layerBounds.Width, layerBounds.Height, PdfImageSampleFormat.Float, ResultBitsPerComponent, channels, isPremultiplied: true);
-        ClearRows(result);
 
-        return result;
+        return new PdfImageSamples(block, layerBounds.Width, layerBounds.Height, PdfImageSampleFormat.Float, ResultBitsPerComponent, channels, isPremultiplied: true);
     }
 
     /// <summary>
@@ -186,15 +225,6 @@ internal sealed class SnapLayer : IDisposable
     /// Converts device colors through <paramref name="deviceProfiles"/> from now on.
     /// </summary>
     public void UpdateDeviceProfiles(PdfDeviceProfiles deviceProfiles) => _deviceProfiles = deviceProfiles ?? throw new ArgumentNullException(nameof(deviceProfiles));
-
-    /// <summary>
-    /// Takes what the result already holds as painted by the layer's own elements, over all of <see cref="Bounds"/>.
-    /// </summary>
-    public void MarkAllPainted()
-    {
-        _paintedBounds = Bounds;
-        _elementBounds = Bounds;
-    }
 
     /// <summary>
     /// Composites one element over a run of pixels inside <see cref="Bounds"/>.
@@ -549,16 +579,27 @@ internal sealed class SnapLayer : IDisposable
 #endif
     private void CopyInitialBackdrop(SnapLayer parent, in PdfMemoryBlock backdrop)
     {
-        int rowLength = _backdropBounds.Width * _pixelStride;
+        int rowLength = Bounds.Width * _pixelStride;
+        int backdropStart = (_backdropBounds.Left - Bounds.Left) * _pixelStride;
+        int backdropLength = _backdropBounds.Width * _pixelStride;
 
-        for (int y = _backdropBounds.Top; y < _backdropBounds.Bottom; y++)
+        for (int y = Bounds.Top; y < Bounds.Bottom; y++)
         {
-            int rowStart = GetPixelIndex(_backdropBounds.Left, y) * _pixelStride;
-            Span<float> backdrops = AsFloats(backdrop, rowStart, rowLength);
+            using SnapLayerRun run = _pixels.Overwrite(y, Bounds.Left, Bounds.Width);
+            Span<float> results = run.Values;
 
-            parent.ReadBackdropRow(y, _backdropBounds.Left, backdrops);
-            using SnapLayerRun run = _pixels.Open(y, _backdropBounds.Left, _backdropBounds.Width);
-            backdrops.CopyTo(run.Values);
+            if (y < _backdropBounds.Top || y >= _backdropBounds.Bottom)
+            {
+                results.Clear();
+            }
+            else
+            {
+                results.Slice(0, backdropStart).Clear();
+                parent.ReadBackdropRow(y, _backdropBounds.Left, results.Slice(backdropStart, backdropLength));
+                results.Slice(backdropStart + backdropLength).Clear();
+            }
+
+            results.CopyTo(AsFloats(backdrop, GetPixelIndex(Bounds.Left, y) * _pixelStride, rowLength));
         }
     }
 

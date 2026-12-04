@@ -91,15 +91,15 @@ public sealed partial class PdfSnapSurface
         PdfTransparencyGroupContext maskGroup = new(source.Group.Group.ColorSpace, isolated: true, knockout: false);
         SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(maskGroup, parent: null);
         using PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(bounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
-        using SnapLayer layer = new(
+        block.Memory.Span.Clear();
+        using SnapLayer layer = SnapLayer.OpenCanvas(
             SnapLayer.CreateResult(bounds, resolvedGroup, block.Memory),
             bounds,
             resolvedGroup,
-            parent: null,
+            PdfIntegerRectangle.Empty,
             Scratch,
             _cache,
-            _executionContext.Parameters.DeviceProfiles,
-            keepsShape: false);
+            _executionContext.Parameters.DeviceProfiles);
         BeginLocalDrawing(layer, _state.DeviceMatrix, _state.VisibleRegion);
 
         try
