@@ -98,6 +98,10 @@ public sealed partial class PdfSnapSurface
             float alpha = ResolveColor(paint, _sourceColor);
             geometry.Draw(new SnapSolidRowPainter(this, _sourceColor, alpha, paint));
         }
+        else if (ComposesAsElements(geometry, source, paint))
+        {
+            ExecuteDrawRecording(source.Recording);
+        }
         else if (source.Tiling != null && CanTileByRepeating(source, source.Tiling))
         {
             DrawTilingPeriods(geometry, source, source.Tiling, GetSourceBounds(source, geometryBounds), paint);
@@ -120,6 +124,33 @@ public sealed partial class PdfSnapSurface
             DrawGroupContent(source, group);
             geometry.Draw(new SnapGroupRowPainter(this, group, paint));
         }
+    }
+
+    /// <summary>
+    /// Returns whether compositing <paramref name="source"/> as a group equals compositing its elements straight into
+    /// the target (ISO 32000-2 11.4.8 NOTE 5): a non-isolated group with the knockout attribute of the target, composited
+    /// with Normal and shape and opacity 1, its content wholly inside the geometry.
+    /// </summary>
+    private bool ComposesAsElements<TGeometry>(TGeometry geometry, PdfGroupSource source, PdfPaint paint)
+        where TGeometry : ISnapGeometry
+    {
+        if (source.Tiling != null
+            || source.Group.Isolated
+            || source.Group.Knockout
+            || _state.Target.Knockout
+            || !SnapBlendFunctions.IsNormal(paint.BlendMode)
+            || paint.Alpha != 1
+            || _state.SoftMask != null
+            || (_state.Clip != null && !_state.Clip.IsRectangle)
+            || geometry.WholePixels == null
+            || source.Bounds == null)
+        {
+            return false;
+        }
+
+        PdfIntegerRectangle contentBounds = GetContentDeviceBounds(source.Bounds.Value);
+
+        return PdfIntegerRectangle.Intersect(contentBounds, geometry.WholePixels.Value) == contentBounds;
     }
 
     private PdfIntegerRectangle GetDeviceBounds(in PdfRectangle userBounds)
@@ -335,6 +366,9 @@ public sealed partial class PdfSnapSurface
             _surface = surface;
             _pixels = pixels;
         }
+
+        /// <inheritdoc />
+        public PdfIntegerRectangle? WholePixels => _pixels;
 
         /// <inheritdoc />
         public void Draw<TPainter>(TPainter painter)

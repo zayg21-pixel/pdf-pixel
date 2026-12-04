@@ -1,3 +1,5 @@
+using PdfPixel.Geometry;
+
 namespace PdfPixel.Snap.Painting;
 
 /// <summary>
@@ -6,6 +8,11 @@ namespace PdfPixel.Snap.Painting;
 /// </summary>
 internal interface ISnapGeometry
 {
+    /// <summary>
+    /// Gets the pixels the shape covers wholly, or <see langword="null"/> when its coverage can be partial.
+    /// </summary>
+    PdfIntegerRectangle? WholePixels { get; }
+
     /// <summary>
     /// Draws the shape, handing each row to <paramref name="painter"/>.
     /// </summary>

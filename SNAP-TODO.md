@@ -12,6 +12,15 @@
 8. issue19624: Type 3 glyph bounds still computed wrong; an earlier "fix" removed the TODO without verifying.
 26. Split the mega classes: `SnapLayer` (740 lines; result creation, rectangle math, row slicing and group color conversion are not layer work), `PdfSnapSurface.Image` (799), `SnapBlendFunctions` (558), `SnapRasterizer` (531), `SnapSourceOver` (466).
 
+## bug1791583 page 1 (0.92–1.46 s in the short `analyze`, 0.7–0.9 s in Diagnostics)
+
+Fixed one at a time, each checked by its average across several `analyze` runs. Shares are of the page's samples.
+
+28. Non-isolated layer setup writes twice: `CreateResult` clears the result and `RentPlane` clears the backdrop plane, then `CopyInitialBackdrop` overwrites both over the backdrop bounds.
+29. Mesh shading per-triangle setup: `ShadeTriangle` builds a ~150-byte `SnapMeshTrianglePainter` with three `AsMemory` vertex colors per triangle (1ede69db), and `PaintRow` resolves five `Memory.Span` per row; 8.8% in `ShadeTriangle` itself.
+30. Two pool rents per path: a new `SnapEdgeList` per path rents on its first `Grow`, and the rasterizer rents its working memory; `PdfMemoryPool.Rent` 3.6%, `Grow` 2.2%, about 27,800 paths.
+31. Mesh colors converted per covered pixel through `PdfColorSampler` (5.8%); required by the spec, the only saving is reusing the result for equal consecutive colors as `ConvertGroupColors` does.
+
 ## Can wait
 
 9. Device colors of objects (not groups) inside an ICC group: DeviceGray/RGB/CMYK values read as the nearest ICC ancestor space with as many components, not converted through the device profile (`SnapLayer.GetConverter`).

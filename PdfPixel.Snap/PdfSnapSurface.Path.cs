@@ -170,20 +170,33 @@ public sealed partial class PdfSnapSurface
     {
         private readonly PdfSnapSurface _surface;
         private readonly PdfPath _outline;
-        private readonly bool _snapsRectangle;
 
         public SnapOutlineGeometry(PdfSnapSurface surface, PdfPath outline, bool snapsRectangle)
         {
             _surface = surface;
             _outline = outline;
-            _snapsRectangle = snapsRectangle;
+
+            if (snapsRectangle)
+            {
+                WholePixels = PdfSnapGrid.GetShapePixels(outline, surface._state.DeviceMatrix);
+            }
         }
+
+        /// <inheritdoc />
+        public PdfIntegerRectangle? WholePixels { get; }
 
         /// <inheritdoc />
         public void Draw<TPainter>(TPainter painter)
             where TPainter : ISnapRowPainter
         {
-            _surface.DrawShape(_outline, _snapsRectangle, painter);
+            if (WholePixels != null)
+            {
+                _surface.Draw(WholePixels.Value, painter);
+            }
+            else
+            {
+                _surface.DrawShape(_outline, snapsRectangle: false, painter);
+            }
         }
     }
 }

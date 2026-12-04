@@ -451,6 +451,9 @@ public sealed partial class PdfSnapSurface
         }
 
         /// <inheritdoc />
+        public PdfIntegerRectangle? WholePixels => _footprint.Pixels;
+
+        /// <inheritdoc />
         public void Draw<TPainter>(TPainter painter)
             where TPainter : ISnapRowPainter
         {
