@@ -1,0 +1,280 @@
+using PdfPixel.Diagnostics;
+using PdfPixel.Memory;
+using PdfPixel.PdfPanel;
+using System.Diagnostics;
+
+namespace PdfPixel.PanelDiagnostics.Scripting;
+
+/// <summary>
+/// Replays a panel script against a host: opens the PDF, applies every command through the host's overrides on the
+/// host's thread, waits until the host rendered it, and logs to the console the time it took, what the panel shows and
+/// the memory of the process after every command, profiled as asked. Hosts override what each command does.
+/// </summary>
+public abstract class PanelScriptExecutor : IDisposable
+{
+    private const int GrowthCount = 6;
+
+    private ProcessMemory? _lastMemory;
+
+    /// <summary>
+    /// Initializes an executor and starts its clock.
+    /// </summary>
+    protected PanelScriptExecutor() => Clock = Stopwatch.StartNew();
+
+    /// <summary>
+    /// Gets the clock every log line is timed with, started when the executor was created.
+    /// </summary>
+    protected Stopwatch Clock { get; }
+
+    /// <summary>
+    /// Gets the memory pool the host reads its documents with; read on the host's thread.
+    /// </summary>
+    protected abstract PdfMemoryPool MemoryPool { get; }
+
+    /// <summary>
+    /// Gets the panel context of the open document, or <see langword="null"/> when none is open; read on the host's
+    /// thread.
+    /// </summary>
+    protected abstract PdfPanelContext? Context { get; }
+
+    /// <summary>
+    /// Opens <paramref name="pdfPath"/> and replays the script at <paramref name="scriptPath"/> against it, profiled as
+    /// <paramref name="profile"/> asks, the trace written next to the script.
+    /// </summary>
+    public void Run(string pdfPath, string scriptPath, ProfileMode profile)
+    {
+        string fullScriptPath = Path.GetFullPath(scriptPath);
+        List<PanelScriptLine> script = PanelScriptLine.ParseFile(fullScriptPath);
+        string outputDirectory = Path.GetDirectoryName(fullScriptPath) ?? Environment.CurrentDirectory;
+        PdfMemoryPool? memoryPool = null;
+        InvokeOnHostThread(() => memoryPool = MemoryPool);
+
+        if (memoryPool == null)
+        {
+            throw new InvalidOperationException("The host has no memory pool.");
+        }
+
+        using MemorySampler memorySampler = MemorySampler.Start(memoryPool);
+
+        if (profile == ProfileMode.None || profile == ProfileMode.Heap)
+        {
+            Replay(Path.GetFullPath(pdfPath), script, memoryPool, memorySampler);
+        }
+        else
+        {
+            Profiler.Collect(profile, outputDirectory, memoryPool, () => Replay(Path.GetFullPath(pdfPath), script, memoryPool, memorySampler));
+        }
+
+        if (profile == ProfileMode.Heap)
+        {
+            Profiler.CollectHeapDump(outputDirectory);
+        }
+    }
+
+    /// <summary>
+    /// Runs <paramref name="action"/> on the host's thread; the default runs it on the calling thread.
+    /// </summary>
+    protected virtual void InvokeOnHostThread(Action action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        action();
+    }
+
+    /// <summary>
+    /// Waits until the host has rendered what the last command changed; called off the host's thread.
+    /// </summary>
+    protected abstract void WaitUntilRendered();
+
+    /// <summary>
+    /// Lets the host run for <paramref name="duration"/>; called off the host's thread. The default blocks the calling
+    /// thread.
+    /// </summary>
+    protected virtual void Sleep(TimeSpan duration) => Thread.Sleep(duration);
+
+    /// <summary>
+    /// Opens the PDF at <paramref name="path"/> in place of the open document.
+    /// </summary>
+    protected abstract void Open(string path);
+
+    /// <summary>
+    /// Closes the open document.
+    /// </summary>
+    protected abstract void Close();
+
+    /// <summary>
+    /// Sizes the panel to <paramref name="width"/> by <paramref name="height"/> device pixels.
+    /// </summary>
+    protected abstract void Resize(float width, float height);
+
+    /// <summary>
+    /// Zooms the panel about its center to <paramref name="scale"/>, the scale of the panel context.
+    /// </summary>
+    protected abstract void Zoom(float scale);
+
+    /// <summary>
+    /// Fits the pages to the panel's width, or its height when <paramref name="width"/> is <see langword="false"/>.
+    /// </summary>
+    protected abstract void Fit(bool width);
+
+    /// <summary>
+    /// Scrolls the panel to the offsets <paramref name="horizontalOffset"/> and <paramref name="verticalOffset"/>.
+    /// </summary>
+    protected abstract void Scroll(float horizontalOffset, float verticalOffset);
+
+    /// <summary>
+    /// Scrolls the panel by <paramref name="horizontalDistance"/> and <paramref name="verticalDistance"/>.
+    /// </summary>
+    protected abstract void ScrollBy(float horizontalDistance, float verticalDistance);
+
+    /// <summary>
+    /// Scrolls the panel to the page of <paramref name="pageNumber"/>.
+    /// </summary>
+    protected abstract void ScrollToPage(int pageNumber);
+
+    /// <summary>
+    /// Searches the document for <paramref name="query"/>.
+    /// </summary>
+    protected abstract void Search(string query);
+
+    private void Replay(string pdfPath, List<PanelScriptLine> script, PdfMemoryPool memoryPool, MemorySampler memorySampler)
+    {
+        WaitUntilRendered();
+        Log("start");
+        LogState(memorySampler);
+        Step($"open {Path.GetFileName(pdfPath)}", () => ApplyOnHost(() => Open(pdfPath)), memorySampler);
+
+        foreach (PanelScriptLine line in script)
+        {
+            if (line.Name == "sleep")
+            {
+                Step(line.Text, () => Sleep(TimeSpan.FromSeconds(line.Arguments[0])), memorySampler);
+            }
+            else
+            {
+                Step(line.Text, () => ApplyOnHost(() => Apply(line)), memorySampler);
+            }
+
+            if (line.Name == "close")
+            {
+                Profiler.PrintPoolStatistics("after close", memoryPool.GetStatistics());
+            }
+        }
+
+        Log($"whole run: {memorySampler.DescribeRunPeak()}");
+    }
+
+    private void Apply(PanelScriptLine line)
+    {
+        float[] arguments = line.Arguments;
+
+        switch (line.Name)
+        {
+            case "size":
+                Resize(arguments[0], arguments[1]);
+                break;
+            case "zoom":
+                Zoom(arguments[0]);
+                break;
+            case "fit":
+                Fit(width: line.FitsWidth == true);
+                break;
+            case "scroll":
+                Scroll(arguments[0], arguments[1]);
+                break;
+            case "scroll_relative":
+                ScrollBy(arguments[0], arguments[1]);
+                break;
+            case "page":
+                ScrollToPage((int)arguments[0]);
+                break;
+            case "search":
+                if (line.Query != null)
+                {
+                    Search(line.Query);
+                }
+
+                break;
+            case "open":
+                if (line.Path != null)
+                {
+                    Open(line.Path);
+                }
+
+                break;
+            case "close":
+                Close();
+                break;
+        }
+    }
+
+    private void ApplyOnHost(Action action)
+    {
+        InvokeOnHostThread(action);
+        WaitUntilRendered();
+    }
+
+    /// <summary>
+    /// Runs <paramref name="action"/> and logs <paramref name="text"/> before it, the time it took and the state after
+    /// it.
+    /// </summary>
+    private void Step(string text, Action action, MemorySampler memorySampler)
+    {
+        TimeSpan start = Clock.Elapsed;
+        Log($"> {text}");
+        action();
+        Log($"< {text} took {(Clock.Elapsed - start).TotalMilliseconds:F1} ms");
+        LogState(memorySampler);
+    }
+
+    /// <summary>
+    /// Logs what the panel shows, the process memory with what changed since the last state, and the memory peaks since
+    /// the last state.
+    /// </summary>
+    private void LogState(MemorySampler memorySampler)
+    {
+        string? panelState = null;
+
+        InvokeOnHostThread(() =>
+        {
+            PdfPanelContext? context = Context;
+
+            if (context != null)
+            {
+                panelState = PanelStateLog.Describe(context);
+            }
+        });
+
+        if (panelState != null)
+        {
+            Log($"state {panelState}");
+        }
+
+        ProcessMemory memory = ProcessMemory.Read();
+        string growth = string.Empty;
+
+        if (_lastMemory != null)
+        {
+            growth = $", {memory.DescribeGrowth(_lastMemory, GrowthCount)}";
+        }
+
+        _lastMemory = memory;
+        Log($"memory {memory}{growth}");
+        Log($"since the last line: {memorySampler.TakeIntervalPeak()}");
+    }
+
+    private void Log(string text) => Console.WriteLine($"{Clock.Elapsed.TotalMilliseconds,10:F1} ms  {text}");
+
+    /// <summary>
+    /// Releases what the host's executor holds; the base holds nothing.
+    /// </summary>
+    protected virtual void Dispose(bool disposing)
+    {
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        Dispose(disposing: true);
+        GC.SuppressFinalize(this);
+    }
+}

@@ -4,85 +4,42 @@ using System.Collections.Generic;
 namespace PdfPixel.PdfPanel.Rendering;
 
 /// <summary>
-/// The tiles of a page on the tile grid of one scale and tile size.
+/// The tiles of one page: a tile for every grid point of the current tile grid, and the rasterized tiles of earlier
+/// grids, each kept while it is in view and the tiles of the current grid over it are not all rasterized.
 /// </summary>
 internal sealed class PdfPageTiles
 {
-    private readonly Dictionary<PdfIntegerPoint, PdfPageTile> _tiles = [];
+    private readonly List<PdfPageTile> _tiles = [];
+    private float _scale;
+    private int _tileSize;
+    private PdfIntegerRectangle _grid = PdfIntegerRectangle.Empty;
+    private PdfRectangle _visibleRegion = PdfRectangle.Empty;
 
     /// <summary>
-    /// Initializes an empty set on the tile grid of <paramref name="scale"/> and <paramref name="tileSize"/>.
+    /// Makes <paramref name="grid"/> of the tile grid of <paramref name="scale"/> and <paramref name="tileSize"/> the
+    /// current one, with an empty tile for each of its grid points the page holds no tile for, and
+    /// <paramref name="visibleRegion"/>, in content coordinates, the part of the page in view. Removes the tiles of the
+    /// current grid outside it, the empty tiles of earlier grids and the tiles of earlier grids replaced.
     /// </summary>
-    public PdfPageTiles(float scale, int tileSize)
+    /// <returns>The rasterized tiles removed.</returns>
+    public List<PdfPageTile> Update(float scale, int tileSize, in PdfIntegerRectangle grid, in PdfRectangle visibleRegion)
     {
-        Scale = scale;
-        TileSize = tileSize;
-    }
+        _scale = scale;
+        _tileSize = tileSize;
+        _grid = grid;
+        _visibleRegion = visibleRegion;
 
-    /// <summary>
-    /// Gets the scale the tiles are rasterized at.
-    /// </summary>
-    public float Scale { get; }
-
-    /// <summary>
-    /// Gets the edge length of a tile in device pixels.
-    /// </summary>
-    public int TileSize { get; }
-
-    /// <summary>
-    /// Gets the columns and rows of the tile grid the set holds a tile for.
-    /// </summary>
-    public PdfIntegerRectangle Grid { get; private set; } = PdfIntegerRectangle.Empty;
-
-    /// <summary>
-    /// Gets whether every tile of the set is rasterized.
-    /// </summary>
-    public bool IsComplete
-    {
-        get
-        {
-            foreach (PdfPageTile tile in _tiles.Values)
-            {
-                if (!tile.IsRasterized)
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-    }
-
-    /// <summary>
-    /// Returns whether the tiles lie on the tile grid of <paramref name="scale"/> and <paramref name="tileSize"/>.
-    /// </summary>
-    public bool IsOnGrid(float scale, int tileSize) => Scale == scale && TileSize == tileSize;
-
-    /// <summary>
-    /// Makes the set hold a tile for every grid point of <paramref name="grid"/> and no other, the missing ones empty.
-    /// </summary>
-    /// <returns>The rasterized tiles the set no longer holds.</returns>
-    public List<PdfPageTile> Initialize(in PdfIntegerRectangle grid)
-    {
-        List<PdfIntegerPoint> evictedPoints = [];
         List<PdfPageTile> removedTiles = [];
 
-        foreach (KeyValuePair<PdfIntegerPoint, PdfPageTile> tile in _tiles)
+        for (int index = _tiles.Count - 1; index >= 0; index--)
         {
-            if (!Contains(grid, tile.Key))
-            {
-                evictedPoints.Add(tile.Key);
-            }
-        }
+            PdfPageTile tile = _tiles[index];
+            bool isOnGrid = tile.IsOnGrid(scale, tileSize);
 
-        foreach (PdfIntegerPoint gridPoint in evictedPoints)
-        {
-            if (_tiles[gridPoint].IsRasterized)
+            if ((isOnGrid && !Contains(grid, tile.GridPoint)) || (!isOnGrid && !tile.IsRasterized))
             {
-                removedTiles.Add(_tiles[gridPoint]);
+                Remove(index, removedTiles);
             }
-
-            _tiles.Remove(gridPoint);
         }
 
         for (int row = grid.Top; row < grid.Bottom; row++)
@@ -91,40 +48,114 @@ internal sealed class PdfPageTiles
             {
                 PdfIntegerPoint gridPoint = new(column, row);
 
-                if (!_tiles.ContainsKey(gridPoint))
+                if (FindTile(scale, tileSize, gridPoint) == null)
                 {
-                    _tiles.Add(gridPoint, new PdfPageTile(GetDestination(gridPoint)));
+                    _tiles.Add(new PdfPageTile(scale, tileSize, gridPoint));
                 }
             }
         }
 
-        Grid = grid;
+        removedTiles.AddRange(RemoveReplacedTiles());
 
         return removedTiles;
     }
 
-    private PdfRectangle GetDestination(in PdfIntegerPoint gridPoint)
+    /// <summary>
+    /// Removes the tiles of earlier grids whose part in view is empty or covered by rasterized tiles of the current
+    /// grid.
+    /// </summary>
+    /// <returns>The tiles removed, all rasterized.</returns>
+    public List<PdfPageTile> RemoveReplacedTiles()
     {
-        float tileContentSize = TileSize / Scale;
+        List<PdfPageTile> removedTiles = [];
 
-        return PdfRectangle.FromLocationAndSize(gridPoint.X * tileContentSize, gridPoint.Y * tileContentSize, tileContentSize, tileContentSize);
+        for (int index = _tiles.Count - 1; index >= 0; index--)
+        {
+            PdfPageTile tile = _tiles[index];
+
+            if (!tile.IsOnGrid(_scale, _tileSize) && IsReplaced(tile))
+            {
+                Remove(index, removedTiles);
+            }
+        }
+
+        return removedTiles;
     }
 
     /// <summary>
-    /// Returns the tile at <paramref name="gridPoint"/>, or <see langword="null"/> when it is not in <see cref="Grid"/>.
+    /// Removes every tile.
     /// </summary>
-    public PdfPageTile? FindTile(in PdfIntegerPoint gridPoint) => (_tiles.TryGetValue(gridPoint, out PdfPageTile? tile)) ? tile : null;
+    /// <returns>The rasterized tiles removed.</returns>
+    public List<PdfPageTile> RemoveAll()
+    {
+        List<PdfPageTile> removedTiles = [];
+
+        for (int index = _tiles.Count - 1; index >= 0; index--)
+        {
+            Remove(index, removedTiles);
+        }
+
+        return removedTiles;
+    }
 
     /// <summary>
-    /// Returns the rasterized tiles of the set.
+    /// Returns the tile at <paramref name="gridPoint"/> of the tile grid of <paramref name="scale"/> and
+    /// <paramref name="tileSize"/>, or <see langword="null"/> when the page holds none there.
+    /// </summary>
+    public PdfPageTile? FindTile(float scale, int tileSize, in PdfIntegerPoint gridPoint)
+    {
+        foreach (PdfPageTile tile in _tiles)
+        {
+            if (tile.IsOnGrid(scale, tileSize) && tile.GridPoint == gridPoint)
+            {
+                return tile;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Returns the tiles of the current grid row by row.
+    /// </summary>
+    public List<PdfPageTile> GetGridTiles()
+    {
+        List<PdfPageTile> tiles = [];
+
+        for (int row = _grid.Top; row < _grid.Bottom; row++)
+        {
+            for (int column = _grid.Left; column < _grid.Right; column++)
+            {
+                PdfPageTile? tile = FindTile(_scale, _tileSize, new PdfIntegerPoint(column, row));
+
+                if (tile != null)
+                {
+                    tiles.Add(tile);
+                }
+            }
+        }
+
+        return tiles;
+    }
+
+    /// <summary>
+    /// Returns the rasterized tiles in drawing order: the tiles of earlier grids, then the tiles of the current one.
     /// </summary>
     public List<PdfPageTile> GetRasterizedTiles()
     {
         List<PdfPageTile> tiles = [];
 
-        foreach (PdfPageTile tile in _tiles.Values)
+        foreach (PdfPageTile tile in _tiles)
         {
-            if (tile.IsRasterized)
+            if (tile.IsRasterized && !tile.IsOnGrid(_scale, _tileSize))
+            {
+                tiles.Add(tile);
+            }
+        }
+
+        foreach (PdfPageTile tile in _tiles)
+        {
+            if (tile.IsRasterized && tile.IsOnGrid(_scale, _tileSize))
             {
                 tiles.Add(tile);
             }
@@ -133,27 +164,48 @@ internal sealed class PdfPageTiles
         return tiles;
     }
 
-    /// <summary>
-    /// Returns the tiles of <see cref="Grid"/> row by row.
-    /// </summary>
-    public IEnumerable<KeyValuePair<PdfIntegerPoint, PdfPageTile>> GetTiles()
-    {
-        for (int row = Grid.Top; row < Grid.Bottom; row++)
-        {
-            for (int column = Grid.Left; column < Grid.Right; column++)
-            {
-                PdfIntegerPoint gridPoint = new(column, row);
-
-                yield return new KeyValuePair<PdfIntegerPoint, PdfPageTile>(gridPoint, _tiles[gridPoint]);
-            }
-        }
-    }
-
     private static bool Contains(in PdfIntegerRectangle grid, in PdfIntegerPoint gridPoint)
     {
         return gridPoint.X >= grid.Left
             && gridPoint.X < grid.Right
             && gridPoint.Y >= grid.Top
             && gridPoint.Y < grid.Bottom;
+    }
+
+    private static bool HasArea(in PdfRectangle rectangle) => rectangle.Width > 0 && rectangle.Height > 0;
+
+    private bool IsReplaced(PdfPageTile tile)
+    {
+        PdfRectangle needed = PdfRectangle.Intersect(tile.Destination, _visibleRegion);
+
+        return !HasArea(needed) || IsRasterizedOver(needed);
+    }
+
+    /// <summary>
+    /// Returns whether every tile of the current grid that overlaps <paramref name="region"/> is rasterized.
+    /// </summary>
+    private bool IsRasterizedOver(in PdfRectangle region)
+    {
+        foreach (PdfPageTile tile in _tiles)
+        {
+            if (!tile.IsRasterized
+                && tile.IsOnGrid(_scale, _tileSize)
+                && HasArea(PdfRectangle.Intersect(tile.Destination, region)))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private void Remove(int index, List<PdfPageTile> removedTiles)
+    {
+        if (_tiles[index].IsRasterized)
+        {
+            removedTiles.Add(_tiles[index]);
+        }
+
+        _tiles.RemoveAt(index);
     }
 }

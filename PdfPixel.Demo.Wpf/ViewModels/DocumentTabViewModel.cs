@@ -131,6 +131,11 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
     public bool HasFiles => PdfFiles.Count > 0;
 
     /// <summary>
+    /// Memory pool the tab's documents are read with.
+    /// </summary>
+    public PdfMemoryPool MemoryPool => _memoryPool;
+
+    /// <summary>
     /// Document title, the file name when the document has none, or "New tab" when no document is open.
     /// </summary>
     public string Title
@@ -498,7 +503,10 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
         return new PdfPasswordCredential(password);
     }
 
-    private void CloseDocument()
+    /// <summary>
+    /// Closes the open document, leaving the tab empty.
+    /// </summary>
+    public void CloseDocument()
     {
         var currentDocument = Document;
         Document = null;

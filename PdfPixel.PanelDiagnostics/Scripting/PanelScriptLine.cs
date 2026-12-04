@@ -1,15 +1,18 @@
 using System.Globalization;
 
-namespace PdfPixel.PanelDiagnostics.Utilities;
+namespace PdfPixel.PanelDiagnostics.Scripting;
 
 /// <summary>
-/// One command of a panel script: its name and numeric arguments, the file path of an <c>open</c> command or the query of
-/// a <c>search</c> command.
+/// One command of a panel script: its name and numeric arguments, the file path of an <c>open</c> command, the query of
+/// a <c>search</c> command or the side of a <c>fit</c> command.
 /// </summary>
-internal sealed class PanelScriptLine
+public sealed class PanelScriptLine
 {
     private const string OpenCommand = "open";
     private const string SearchCommand = "search";
+    private const string FitCommand = "fit";
+    private const string FitWidth = "width";
+    private const string FitHeight = "height";
 
     private static readonly Dictionary<string, int> ArgumentCounts = new()
     {
@@ -22,13 +25,14 @@ internal sealed class PanelScriptLine
         ["close"] = 0,
     };
 
-    private PanelScriptLine(string text, string name, float[] arguments, string? path, string? query)
+    private PanelScriptLine(string text, string name, float[] arguments, string? path, string? query, bool? fitsWidth)
     {
         Text = text;
         Name = name;
         Arguments = arguments;
         Path = path;
         Query = query;
+        FitsWidth = fitsWidth;
     }
 
     /// <summary>
@@ -56,6 +60,12 @@ internal sealed class PanelScriptLine
     /// The text a <c>search</c> command searches for; <see langword="null"/> for every other command.
     /// </summary>
     public string? Query { get; }
+
+    /// <summary>
+    /// Whether a <c>fit</c> command fits the pages to the panel's width rather than its height; <see langword="null"/>
+    /// for every other command.
+    /// </summary>
+    public bool? FitsWidth { get; }
 
     /// <summary>
     /// Reads every non-empty line of the script at <paramref name="path"/>.
@@ -87,7 +97,18 @@ internal sealed class PanelScriptLine
                     throw new FormatException($"Line {lineIndex + 1}: '{name}' takes a file path.");
                 }
 
-                lines.Add(new PanelScriptLine(text, name, [], System.IO.Path.GetFullPath(filePath, scriptDirectory), query: null));
+                lines.Add(new PanelScriptLine(text, name, [], System.IO.Path.GetFullPath(filePath, scriptDirectory), query: null, fitsWidth: null));
+                continue;
+            }
+
+            if (name == FitCommand)
+            {
+                if (tokens.Length != 2 || (tokens[1] != FitWidth && tokens[1] != FitHeight))
+                {
+                    throw new FormatException($"Line {lineIndex + 1}: '{name}' takes '{FitWidth}' or '{FitHeight}'.");
+                }
+
+                lines.Add(new PanelScriptLine(text, name, [], path: null, query: null, fitsWidth: tokens[1] == FitWidth));
                 continue;
             }
 
@@ -100,7 +121,7 @@ internal sealed class PanelScriptLine
                     throw new FormatException($"Line {lineIndex + 1}: '{name}' takes a query.");
                 }
 
-                lines.Add(new PanelScriptLine(text, name, [], path: null, query));
+                lines.Add(new PanelScriptLine(text, name, [], path: null, query, fitsWidth: null));
                 continue;
             }
 
@@ -121,7 +142,7 @@ internal sealed class PanelScriptLine
                 arguments[argumentIndex] = float.Parse(tokens[argumentIndex + 1], CultureInfo.InvariantCulture);
             }
 
-            lines.Add(new PanelScriptLine(text, name, arguments, path: null, query: null));
+            lines.Add(new PanelScriptLine(text, name, arguments, path: null, query: null, fitsWidth: null));
         }
 
         return lines;

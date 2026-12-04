@@ -11,6 +11,7 @@ using PdfPixel.PdfPanel.Annotations;
 using PdfPixel.PdfPanel.Caching;
 using PdfPixel.PdfPanel.Scheduling;
 using PdfPixel.Snap;
+using PdfPixel.Snap.Rasterization;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -204,7 +205,7 @@ internal sealed class PdfPageContentTiler : IDisposable
             throw new ArgumentNullException(nameof(page));
         }
 
-        PdfIntegerRectangle pagePixels = ToPixels(PdfRectangle.FromLocationAndSize(0, 0, page.Size.Width, page.Size.Height), scale);
+        PdfIntegerRectangle pagePixels = GetPagePixels(page, scale);
         PdfIntegerRectangle regionPixels = PdfIntegerRectangle.Intersect(ToPixels(region, scale), pagePixels);
 
         if (regionPixels.Width <= 0 || regionPixels.Height <= 0)
@@ -252,7 +253,7 @@ internal sealed class PdfPageContentTiler : IDisposable
         IPdfCancellableExecutionObserver observer,
         List<PdfPageRasterizedTile> rasterizedTiles)
     {
-        PdfIntegerRectangle pagePixels = ToPixels(PdfRectangle.FromLocationAndSize(0, 0, page.Page.Size.Width, page.Page.Size.Height), request.Scale);
+        PdfIntegerRectangle pagePixels = GetPagePixels(page.Page, request.Scale);
         PdfIntegerRectangle passPixels = PdfIntegerRectangle.Intersect(GetPassPixels(page.GridPoints), pagePixels);
 
         foreach (PdfIntegerPoint gridPoint in page.GridPoints)
@@ -381,6 +382,19 @@ internal sealed class PdfPageContentTiler : IDisposable
             gridPoint.Y * TileSize,
             (gridPoint.X + 1) * TileSize,
             (gridPoint.Y + 1) * TileSize);
+    }
+
+    /// <summary>
+    /// Returns the pixels of <paramref name="page"/> at <paramref name="scale"/> that the panel draws: its origin lies on
+    /// a whole panel pixel, and its far edges are snapped to the nearest whole pixel, at least one pixel from it.
+    /// </summary>
+    private static PdfIntegerRectangle GetPagePixels(PdfPanelPage page, float scale)
+    {
+        return new(
+            0,
+            0,
+            (int)Math.Max(1f, PdfSnapGrid.SnapToWholePixel(page.Size.Width * scale)),
+            (int)Math.Max(1f, PdfSnapGrid.SnapToWholePixel(page.Size.Height * scale)));
     }
 
     private static PdfIntegerRectangle ToPixels(in PdfRectangle rectangle, float scale)

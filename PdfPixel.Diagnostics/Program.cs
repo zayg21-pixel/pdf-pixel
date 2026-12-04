@@ -222,7 +222,7 @@ internal sealed class Program
 
                 if (profile == ProfileMode.Memory)
                 {
-                    Profiler.PrintPoolStatistics(iteration, memoryPool.GetStatistics());
+                    Profiler.PrintPoolStatistics($"Iteration {iteration,-3}", memoryPool.GetStatistics());
                 }
             }
 

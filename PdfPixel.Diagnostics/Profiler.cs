@@ -28,8 +28,12 @@ public static class Profiler
 
     private const double BytesPerMegabyte = 1024.0 * 1024.0;
 
-    // A heap report row: bytes per instance, how many are alive, then the type and the module it is in.
+    // A heap report row: the bytes of one instance, how many are alive, then the type and the module it is in. Arrays
+    // of one type but different lengths share a row, which gives the bytes of only one of them.
     private static readonly Regex HeapReportRow = new(@"^\s*([\d,]+)\s+([\d,]+)\s+(.+?)\s*(\[[^\]]+\])?\s*$", RegexOptions.Compiled);
+
+    // The report's first line: the bytes of every live object on the managed heap.
+    private static readonly Regex HeapReportTotal = new(@"^\s*([\d,]+)\s+GC Heap bytes\s*$", RegexOptions.Compiled);
 
     // The report splits one array type across rows by instance size; the suffix saying which is dropped.
     private static readonly Regex SizeBucketSuffix = new(@"\s*\(Bytes > \S+\)\s*$", RegexOptions.Compiled);
@@ -127,10 +131,10 @@ public static class Profiler
     }
 
     /// <summary>
-    /// Prints what the pool holds and has rented after <paramref name="iteration"/>, what it allocated and trimmed so far,
-    /// and the categories with bytes still rented; once an iteration has disposed what it rented, none are left.
+    /// Prints, after <paramref name="label"/>, what the pool holds and has rented, what it allocated and trimmed so far,
+    /// and the categories with bytes still rented; once the work has disposed what it rented, none are left.
     /// </summary>
-    public static void PrintPoolStatistics(int iteration, PdfMemoryPoolStatistics statistics)
+    public static void PrintPoolStatistics(string label, PdfMemoryPoolStatistics statistics)
     {
         StringBuilder categories = new();
         ReadOnlySpan<long> categorySizes = statistics.CategorySizes;
@@ -144,7 +148,7 @@ public static class Profiler
         }
 
         Console.WriteLine(
-            $"Iteration {iteration,-3} pool: held {statistics.HeldBytes / BytesPerMegabyte:F1} MB in {statistics.ArrayCount} array(s), rented {statistics.RentedBytes / BytesPerMegabyte:F1} MB, peak since trim {statistics.PeakRentedBytes / BytesPerMegabyte:F1} MB, allocated {statistics.AllocatedBytes / BytesPerMegabyte:F1} MB, dropped {statistics.DroppedBytes / BytesPerMegabyte:F1} MB in {statistics.TrimSteps} trim step(s){categories}");
+            $"{label} pool: held {statistics.HeldBytes / BytesPerMegabyte:F1} MB in {statistics.ArrayCount} array(s), rented {statistics.RentedBytes / BytesPerMegabyte:F1} MB, peak since trim {statistics.PeakRentedBytes / BytesPerMegabyte:F1} MB, allocated {statistics.AllocatedBytes / BytesPerMegabyte:F1} MB, dropped {statistics.DroppedBytes / BytesPerMegabyte:F1} MB in {statistics.TrimSteps} trim step(s){categories}");
     }
 
     /// <summary>
@@ -197,9 +201,10 @@ public static class Profiler
     }
 
     /// <summary>
-    /// Runs the dump through 'dotnet gcdump report' and totals it by type. The report gives the size of
-    /// a single instance and how many of them are alive, so the two are multiplied to get what a type
-    /// holds, and the size buckets it splits array types into are folded back together.
+    /// Runs the dump through 'dotnet gcdump report' and prints the live heap, then what each type holds. The report
+    /// gives the size of one instance of a type and how many are alive: multiplied, they are what a type of fixed size
+    /// holds. Arrays of different lengths share a row, so an array type's bytes are unknown: they are printed together,
+    /// as the live heap minus every other type, and each array type with its count and the largest instance seen.
     /// </summary>
     private static void PrintHeapReport(string dumpPath)
     {
@@ -222,10 +227,21 @@ public static class Profiler
 
         Dictionary<string, long> bytesByType = new();
         Dictionary<string, long> countByType = new();
-        long totalBytes = 0;
+        Dictionary<string, long> arrayCountByType = new();
+        Dictionary<string, long> largestArrayByType = new();
+        long? heapBytes = null;
+        long typedBytes = 0;
 
         while (reporter.StandardOutput.ReadLine() is string line)
         {
+            Match totalMatch = HeapReportTotal.Match(line);
+
+            if (totalMatch.Success)
+            {
+                heapBytes = ParseReportNumber(totalMatch.Groups[1].Value);
+                continue;
+            }
+
             Match match = HeapReportRow.Match(line);
 
             if (!match.Success)
@@ -233,34 +249,55 @@ public static class Profiler
                 continue;
             }
 
-            long instanceBytes = long.Parse(match.Groups[1].Value.Replace(",", string.Empty));
-            long instanceCount = long.Parse(match.Groups[2].Value.Replace(",", string.Empty));
+            long instanceBytes = ParseReportNumber(match.Groups[1].Value);
+            long instanceCount = ParseReportNumber(match.Groups[2].Value);
             string typeName = SizeBucketSuffix.Replace(match.Groups[3].Value, string.Empty).Trim();
 
-            Add(bytesByType, typeName, instanceBytes * instanceCount);
-            Add(countByType, typeName, instanceCount);
-            totalBytes += instanceBytes * instanceCount;
+            if (typeName.EndsWith("[]", StringComparison.Ordinal))
+            {
+                Add(arrayCountByType, typeName, instanceCount);
+                largestArrayByType.TryGetValue(typeName, out long largest);
+                largestArrayByType[typeName] = Math.Max(largest, instanceBytes);
+            }
+            else
+            {
+                Add(bytesByType, typeName, instanceBytes * instanceCount);
+                Add(countByType, typeName, instanceCount);
+                typedBytes += instanceBytes * instanceCount;
+            }
         }
 
         reporter.WaitForExit();
 
-        if (totalBytes == 0)
+        if (heapBytes == null)
         {
-            Console.WriteLine("The heap report named no types.");
+            Console.WriteLine("The heap report gave no heap total.");
 
             return;
         }
 
+        long arrayBytes = heapBytes.Value - typedBytes;
+
         Console.WriteLine();
-        Console.WriteLine($"Live heap holds {totalBytes / BytesPerMegabyte:F1} MB; dump written to {dumpPath}");
+        Console.WriteLine($"Live heap holds {heapBytes.Value / BytesPerMegabyte:F1} MB; dump written to {dumpPath}");
         Console.WriteLine();
-        Console.WriteLine("Retained by type");
+        Console.WriteLine($"Arrays, all types together: {arrayBytes / BytesPerMegabyte:F1} MB ({arrayBytes * 100.0 / heapBytes.Value:F1}%); per type, the count and the largest instance seen");
+
+        foreach (KeyValuePair<string, long> entry in largestArrayByType.OrderByDescending(static entry => entry.Value).Take(TopCount))
+        {
+            Console.WriteLine($"{arrayCountByType[entry.Key],12:N0} x up to {entry.Value / BytesPerMegabyte,8:F3} MB  {entry.Key}");
+        }
+
+        Console.WriteLine();
+        Console.WriteLine("Other types, retained by type");
 
         foreach (KeyValuePair<string, long> entry in bytesByType.OrderByDescending(static entry => entry.Value).Take(TopCount))
         {
-            Console.WriteLine($"{entry.Value / BytesPerMegabyte,10:F1} MB {entry.Value * 100.0 / totalBytes,6:F1}% {countByType[entry.Key],12:N0}  {entry.Key}");
+            Console.WriteLine($"{entry.Value / BytesPerMegabyte,10:F1} MB {entry.Value * 100.0 / heapBytes.Value,6:F1}% {countByType[entry.Key],12:N0}  {entry.Key}");
         }
     }
+
+    private static long ParseReportNumber(string text) => long.Parse(text.Replace(",", string.Empty));
 
     /// <summary>
     /// Prints the methods the sampled stacks were caught in: first the ones running themselves,

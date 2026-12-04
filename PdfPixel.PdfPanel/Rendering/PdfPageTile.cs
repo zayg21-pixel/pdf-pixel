@@ -7,15 +7,39 @@ using System;
 namespace PdfPixel.PdfPanel.Rendering;
 
 /// <summary>
-/// One square tile of a page on the tile grid of a <see cref="PdfPageTiles"/>: the host's target it was drawn on and the
+/// One square tile of a page on the tile grid of a scale and tile size: the host's target it was drawn on and the
 /// settings it was rasterized with, empty until it is rasterized.
 /// </summary>
 internal sealed class PdfPageTile
 {
     /// <summary>
-    /// Initializes an empty tile that covers <paramref name="destination"/>.
+    /// Initializes an empty tile at <paramref name="gridPoint"/> of the tile grid of <paramref name="scale"/> and
+    /// <paramref name="tileSize"/>.
     /// </summary>
-    public PdfPageTile(in PdfRectangle destination) => Destination = destination;
+    public PdfPageTile(float scale, int tileSize, in PdfIntegerPoint gridPoint)
+    {
+        Scale = scale;
+        TileSize = tileSize;
+        GridPoint = gridPoint;
+
+        float tileContentSize = tileSize / scale;
+        Destination = PdfRectangle.FromLocationAndSize(gridPoint.X * tileContentSize, gridPoint.Y * tileContentSize, tileContentSize, tileContentSize);
+    }
+
+    /// <summary>
+    /// Gets the scale the tile is rasterized at.
+    /// </summary>
+    public float Scale { get; }
+
+    /// <summary>
+    /// Gets the edge length of the tile in device pixels.
+    /// </summary>
+    public int TileSize { get; }
+
+    /// <summary>
+    /// Gets the column and row of the tile on its grid.
+    /// </summary>
+    public PdfIntegerPoint GridPoint { get; }
 
     /// <summary>
     /// Gets the part of the page the whole tile covers, in content coordinates; it reaches past the page at its edges.
@@ -46,6 +70,11 @@ internal sealed class PdfPageTile
     /// Gets the states the annotations of the tile were rasterized in, or <see langword="null"/> while it is empty.
     /// </summary>
     public PdfAnnotationStates? AnnotationStates { get; private set; }
+
+    /// <summary>
+    /// Returns whether the tile lies on the tile grid of <paramref name="scale"/> and <paramref name="tileSize"/>.
+    /// </summary>
+    public bool IsOnGrid(float scale, int tileSize) => Scale == scale && TileSize == tileSize;
 
     /// <summary>
     /// Returns whether the tile must be rasterized for <paramref name="antialias"/>,

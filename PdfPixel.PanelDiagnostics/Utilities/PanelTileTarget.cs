@@ -4,15 +4,17 @@ using PdfPixel.PdfPanel.Rendering;
 namespace PdfPixel.PanelDiagnostics.Utilities;
 
 /// <summary>
-/// A tile target of a <see cref="PanelTileLog"/> that keeps no pixels and reports its writes to the log.
+/// A tile target of a <see cref="PanelTileLog"/> that keeps its pixels and reports its writes to the log.
 /// </summary>
 internal sealed class PanelTileTarget : IPdfPanelRasterTarget
 {
     private readonly PanelTileLog _log;
+    private readonly PanelRasterPixels _pixels;
 
     public PanelTileTarget(PanelTileLog log, int width, int height)
     {
         _log = log;
+        _pixels = new PanelRasterPixels(width, height);
         Width = width;
         Height = height;
     }
@@ -24,5 +26,9 @@ internal sealed class PanelTileTarget : IPdfPanelRasterTarget
     public int Height { get; }
 
     /// <inheritdoc />
-    public void Write(PdfImageSamples samples) => _log.OnTileWritten();
+    public void Write(PdfImageSamples samples)
+    {
+        _pixels.Write(samples);
+        _log.OnTileWritten();
+    }
 }

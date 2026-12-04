@@ -9,11 +9,13 @@ namespace PdfPixel.Diagnostics;
 /// <summary>
 /// Records the memory of this process while a workload runs: the private memory, the managed heap, garbage included,
 /// and the memory pool's statistics at a fixed interval, and what is alive after every full collection, the only
-/// collection that looks at every generation and the large object heap.
+/// collection that looks at every generation and the large object heap. It keeps the peaks since the last interval was
+/// taken and since it started too: memory that rises between two log lines and falls again is churn the lines
+/// themselves never show.
 /// </summary>
-public sealed class MemorySampler
+public sealed class MemorySampler : IDisposable
 {
-    private const int SampleMilliseconds = 50;
+    private const int SampleMilliseconds = 10;
 
     private const double BytesPerMegabyte = 1024.0 * 1024.0;
 
@@ -25,6 +27,12 @@ public sealed class MemorySampler
     private readonly Stopwatch _stopwatch = Stopwatch.StartNew();
     private readonly PdfMemoryPool _memoryPool;
     private readonly Task _samplingTask;
+    private readonly object _locker = new();
+    private long _intervalPrivatePeak;
+    private long _intervalManagedPeak;
+    private long _runPrivatePeak;
+    private long _runManagedPeak;
+    private long _lastPrivate;
     private long _lastBlockingIndex;
     private long _lastBackgroundIndex;
 
@@ -47,8 +55,7 @@ public sealed class MemorySampler
     /// </summary>
     public void Finish(string outputDirectory)
     {
-        _cancellation.Cancel();
-        _samplingTask.Wait();
+        Stop();
 
         GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
@@ -63,6 +70,49 @@ public sealed class MemorySampler
         PrintSummary(retained, samplesPath, collectionsPath);
     }
 
+    /// <summary>
+    /// Returns the private memory now and the peaks since the last call, or since the start, and starts a new interval.
+    /// </summary>
+    public string TakeIntervalPeak()
+    {
+        RecordPeaks(ReadPrivateBytes(), GC.GetTotalMemory(forceFullCollection: false));
+
+        lock (_locker)
+        {
+            string description = DescribePeaks(_intervalPrivatePeak, _intervalManagedPeak);
+            _intervalPrivatePeak = 0;
+            _intervalManagedPeak = 0;
+
+            return description;
+        }
+    }
+
+    /// <summary>
+    /// Returns the private memory now and the peaks since the start.
+    /// </summary>
+    public string DescribeRunPeak()
+    {
+        RecordPeaks(ReadPrivateBytes(), GC.GetTotalMemory(forceFullCollection: false));
+
+        lock (_locker)
+        {
+            return DescribePeaks(_runPrivatePeak, _runManagedPeak);
+        }
+    }
+
+    private static long ReadPrivateBytes()
+    {
+        using Process process = Process.GetCurrentProcess();
+
+        return process.PrivateMemorySize64;
+    }
+
+    private void Stop()
+    {
+        _cancellation.Cancel();
+        _samplingTask.Wait();
+    }
+
     private void Sample()
     {
         using Process process = Process.GetCurrentProcess();
@@ -70,11 +120,10 @@ public sealed class MemorySampler
         while (!_cancellation.IsCancellationRequested)
         {
             process.Refresh();
-            _samples.Add(new MemorySample(
-                _stopwatch.Elapsed.TotalMilliseconds,
-                process.PrivateMemorySize64,
-                GC.GetTotalMemory(forceFullCollection: false),
-                _memoryPool.GetStatistics()));
+            long privateBytes = process.PrivateMemorySize64;
+            long managedBytes = GC.GetTotalMemory(forceFullCollection: false);
+            _samples.Add(new MemorySample(_stopwatch.Elapsed.TotalMilliseconds, privateBytes, managedBytes, _memoryPool.GetStatistics()));
+            RecordPeaks(privateBytes, managedBytes);
 
             _lastBlockingIndex = RecordFullCollection(GCKind.FullBlocking, _lastBlockingIndex, "blocking");
             _lastBackgroundIndex = RecordFullCollection(GCKind.Background, _lastBackgroundIndex, "background");
@@ -157,6 +206,24 @@ public sealed class MemorySampler
         Console.WriteLine($"Records written to {samplesPath} and {collectionsPath}");
     }
 
+    private void RecordPeaks(long privateBytes, long managedBytes)
+    {
+        lock (_locker)
+        {
+            _intervalPrivatePeak = Math.Max(_intervalPrivatePeak, privateBytes);
+            _intervalManagedPeak = Math.Max(_intervalManagedPeak, managedBytes);
+            _runPrivatePeak = Math.Max(_runPrivatePeak, privateBytes);
+            _runManagedPeak = Math.Max(_runManagedPeak, managedBytes);
+            _lastPrivate = privateBytes;
+        }
+    }
+
+    private string DescribePeaks(long privatePeak, long managedPeak)
+    {
+        return $"private now {ToMegabytes(_lastPrivate):F1} MB, peak private {ToMegabytes(privatePeak):F1} MB, "
+            + $"managed with garbage {ToMegabytes(managedPeak):F1} MB";
+    }
+
     private static double ToMegabytes(long bytes) => bytes / BytesPerMegabyte;
 
     private readonly record struct MemorySample(double Milliseconds, long PrivateBytes, long ManagedBytes, PdfMemoryPoolStatistics Pool);
@@ -169,4 +236,11 @@ public sealed class MemorySampler
         long FragmentedBytes,
         long LargeObjectHeapLiveBytes,
         long LargeObjectHeapFragmentedBytes);
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        Stop();
+        _cancellation.Dispose();
+    }
 }

@@ -714,28 +714,23 @@ internal sealed class WpfPanelPages
 
     /// <summary>
     /// Returns the drawing of the thumbnail of <paramref name="thumbnailSize"/> at the top-left corner of
-    /// <paramref name="thumbnail"/> stretched over <paramref name="pageRect"/>, scaled linearly, the rest of the target
-    /// cut off.
+    /// <paramref name="thumbnail"/> stretched over <paramref name="pageRect"/>, scaled linearly.
     /// </summary>
     private static DrawingGroup CreatePlaceholderDrawing(WpfPdfPanelRasterTarget thumbnail, in PdfIntegerSize thumbnailSize, Rect pageRect)
     {
-        RectangleGeometry clip = new(pageRect);
-        clip.Freeze();
-
-        Rect targetRect = new(
-            pageRect.X,
-            pageRect.Y,
-            pageRect.Width * thumbnail.Width / thumbnailSize.Width,
-            pageRect.Height * thumbnail.Height / thumbnailSize.Height);
+        ImageBrush brush = new(thumbnail.Bitmap)
+        {
+            Viewbox = new Rect(0, 0, thumbnailSize.Width, thumbnailSize.Height),
+            ViewboxUnits = BrushMappingMode.Absolute,
+            Stretch = Stretch.Fill
+        };
 
         DrawingGroup drawing = new();
         RenderOptions.SetBitmapScalingMode(drawing, BitmapScalingMode.Linear);
 
         using (DrawingContext drawingContext = drawing.Open())
         {
-            drawingContext.PushClip(clip);
-            drawingContext.DrawImage(thumbnail.Bitmap, targetRect);
-            drawingContext.Pop();
+            drawingContext.DrawRectangle(brush, null, pageRect);
         }
 
         return drawing;

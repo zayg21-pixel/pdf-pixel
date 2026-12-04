@@ -1,14 +1,17 @@
+using PdfPixel.Geometry;
+using PdfPixel.PdfPanel.Caching;
 using PdfPixel.PdfPanel.Rendering;
 
 namespace PdfPixel.PanelDiagnostics.Utilities;
 
 /// <summary>
-/// Hands out thumbnail targets that keep no pixels, saving each thumbnail written as a PNG file when given a
-/// directory.
+/// Hands out thumbnail targets that keep their pixels, keeping the returned ones for reuse by size as a host does,
+/// saving each thumbnail written as a PNG file when given a directory.
 /// </summary>
 internal sealed class PanelThumbnailTargetFactory : IPdfPanelRasterTargetFactory
 {
     private readonly string? _outputDirectory;
+    private readonly PdfPanelResourcePool<PdfIntegerSize, PanelThumbnailTarget> _pool = new();
     private int _writtenCount;
 
     /// <summary>
@@ -17,11 +20,27 @@ internal sealed class PanelThumbnailTargetFactory : IPdfPanelRasterTargetFactory
     public PanelThumbnailTargetFactory(string? outputDirectory) => _outputDirectory = outputDirectory;
 
     /// <inheritdoc />
-    public IPdfPanelRasterTarget Rent(int width, int height) => new PanelThumbnailTarget(this, width, height);
+    public IPdfPanelRasterTarget Rent(int width, int height)
+    {
+        PanelThumbnailTarget? target = _pool.Rent(new PdfIntegerSize(width, height));
+
+        if (target == null)
+        {
+            target = new PanelThumbnailTarget(this, width, height);
+        }
+
+        return target;
+    }
 
     /// <inheritdoc />
     public void Release(IPdfPanelRasterTarget target)
     {
+        if (target is not PanelThumbnailTarget thumbnailTarget)
+        {
+            throw new ArgumentException("The target was not rented from this factory.", nameof(target));
+        }
+
+        _pool.Release(new PdfIntegerSize(thumbnailTarget.Width, thumbnailTarget.Height), thumbnailTarget);
     }
 
     /// <summary>
