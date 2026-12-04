@@ -244,6 +244,7 @@ internal sealed class SnapRasterizer : IDisposable
     /// <see langword="null"/> when it takes part in none: with area coverage the row its top lies in, with point sampling
     /// the row of the first pixel center at or below its top.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int? GetFirstRow(float top, in PdfIntegerRectangle bounds, bool areaCoverage)
     {
         if (areaCoverage)
@@ -700,6 +701,7 @@ internal sealed class SnapRasterizer : IDisposable
     /// Adds the edge from <paramref name="start"/> to <paramref name="end"/> of a triangle within <paramref name="bounds"/>
     /// with the first row it takes part in, unless it is horizontal or takes part in none.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void AddTriangleEdge(in PdfPoint start, in PdfPoint end, in PdfIntegerRectangle bounds, in Span<PreparedEdge> edges, in Span<int> firstRows, ref int edgeCount)
     {
         if (start.Y == end.Y)
@@ -718,6 +720,7 @@ internal sealed class SnapRasterizer : IDisposable
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IsFinite(in PdfPoint point)
         => !float.IsNaN(point.X) && !float.IsInfinity(point.X) && !float.IsNaN(point.Y) && !float.IsInfinity(point.Y);
 
@@ -830,6 +833,7 @@ internal sealed class SnapRasterizer : IDisposable
         private readonly float _minimumX;
         private readonly float _maximumX;
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public PreparedEdge(in SnapEdge edge, int left)
         {
             bool isDownward = edge.EndY > edge.StartY;
@@ -857,6 +861,7 @@ internal sealed class SnapRasterizer : IDisposable
         /// <summary>
         /// Returns where the edge crosses height <paramref name="y"/>, clamped between its ends.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float GetX(float y) => Math.Max(_minimumX, Math.Min(_maximumX, _topX + ((y - Top) * _slope)));
     }
 }

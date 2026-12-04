@@ -1,6 +1,7 @@
 using PdfPixel.Color.Transform;
 using System;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Color.Icc;
 
@@ -158,7 +159,11 @@ public static class IccBlackPoint
             offset = -black * scale;
         }
 
-        return new FunctionColorTransform(x => (x * scale) + offset);
+        return new FunctionColorTransform(
+#if !NETSTANDARD2_0
+            [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+            (x) => (x * scale) + offset);
     }
 
     /// <summary>

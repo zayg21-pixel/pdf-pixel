@@ -2,6 +2,7 @@ using PdfPixel.Objects;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace PdfPixel.Geometry;
@@ -94,12 +95,14 @@ public readonly struct PdfRectangle : IEquatable<PdfRectangle>
     /// Creates a rectangle with its top-left corner at <paramref name="left"/>, <paramref name="top"/>
     /// and the given <paramref name="width"/> and <paramref name="height"/>.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static PdfRectangle FromLocationAndSize(float left, float top, float width, float height)
         => new(left, top, left + width, top + height);
 
     /// <summary>
     /// Creates a rectangle with its top-left corner at <paramref name="location"/> and the given <paramref name="size"/>.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static PdfRectangle FromLocationAndSize(in PdfPoint location, in PdfSize size)
         => new(location.X, location.Y, location.X + size.Width, location.Y + size.Height);
 
@@ -168,6 +171,7 @@ public readonly struct PdfRectangle : IEquatable<PdfRectangle>
     /// <summary>
     /// Returns the overlapping region of <paramref name="a"/> and <paramref name="b"/>, or <see cref="Empty"/> when they do not overlap.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static PdfRectangle Intersect(in PdfRectangle a, in PdfRectangle b)
     {
         if (!IntersectsWith(a, b))
@@ -186,6 +190,7 @@ public readonly struct PdfRectangle : IEquatable<PdfRectangle>
     /// Whether <paramref name="a"/> and <paramref name="b"/> overlap, counting rectangles that only
     /// share an edge as overlapping.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool IntersectsWith(in PdfRectangle a, in PdfRectangle b)
         => a.Left <= b.Right && a.Right >= b.Left && a.Top <= b.Bottom && a.Bottom >= b.Top;
 
@@ -193,23 +198,27 @@ public readonly struct PdfRectangle : IEquatable<PdfRectangle>
     /// Whether <paramref name="point"/> lies within this rectangle, counting the left and top edges
     /// but not the right and bottom ones.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Contains(in PdfPoint point)
         => point.X >= Left && point.X < Right && point.Y >= Top && point.Y < Bottom;
 
     /// <summary>
     /// Whether <paramref name="rect"/> lies entirely within this rectangle, edges included.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Contains(in PdfRectangle rect)
         => Left <= rect.Left && Top <= rect.Top && Right >= rect.Right && Bottom >= rect.Bottom;
 
     /// <summary>
     /// Returns this rectangle grown by <paramref name="amount"/> on every edge.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public PdfRectangle Inflate(float amount) => new(Left - amount, Top - amount, Right + amount, Bottom + amount);
 
     /// <summary>
     /// Returns the smallest rectangle that contains both <paramref name="a"/> and <paramref name="b"/>.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static PdfRectangle Union(in PdfRectangle a, in PdfRectangle b)
     {
         return new(

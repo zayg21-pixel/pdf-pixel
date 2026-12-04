@@ -14,6 +14,9 @@ internal partial struct PdfParser
     /// </summary>
     /// <param name="value">The token read.</param>
     /// <returns>False at the end of the content stream.</returns>
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
     public bool TryReadContentStreamValue(out PdfContentStreamValue value)
     {
         PdfContentStreamCursor? cursor = _parseContext.Cursor;

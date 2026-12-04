@@ -2,6 +2,7 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 
 namespace PdfPixel.Commands;
@@ -34,6 +35,9 @@ public sealed class PdfCommandRecorder : IPdfCommandProcessor
     /// paint command and nested recording, each mapped through the matrix in effect where it is recorded.
     /// <see cref="PdfRectangle.Empty"/> when nothing is painted, <see langword="null"/> when a command is not bounded.
     /// </summary>
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
     public PdfRectangle? GetBounds()
     {
         Stack<PdfMatrix> savedMatrices = [];

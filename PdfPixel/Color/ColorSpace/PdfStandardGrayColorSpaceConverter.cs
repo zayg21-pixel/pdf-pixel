@@ -1,6 +1,7 @@
 using PdfPixel.Color.Icc;
 using PdfPixel.Color.Transform;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Color.ColorSpace;
 
@@ -11,7 +12,13 @@ internal sealed class PdfStandardGrayColorSpaceConverter : PdfColorSpaceConverte
 {
     public static readonly PdfStandardGrayColorSpaceConverter Instance = new();
 
-    private readonly ChainedColorTransform _toXyzTransform = new(new FunctionColorTransform(x => new Vector4(x.X, x.X, x.X, 1f)), IccTransforms.SrgbToXyzD50Transform);
+    private readonly ChainedColorTransform _toXyzTransform = new(
+        new FunctionColorTransform(
+#if !NETSTANDARD2_0
+            [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+            (x) => new Vector4(x.X, x.X, x.X, 1f)),
+        IccTransforms.SrgbToXyzD50Transform);
 
     private PdfStandardGrayColorSpaceConverter()
     {

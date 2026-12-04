@@ -139,22 +139,26 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
     /// <summary>
     /// Creates a matrix that translates points by <paramref name="translateX"/> and <paramref name="translateY"/>.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static PdfMatrix CreateTranslation(float translateX, float translateY) => new(1, 0, translateX, 0, 1, translateY);
 
     /// <summary>
     /// Creates a matrix that scales points by <paramref name="scaleX"/> and <paramref name="scaleY"/> about the origin.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static PdfMatrix CreateScale(float scaleX, float scaleY) => new(scaleX, 0, 0, 0, scaleY, 0);
 
     /// <summary>
     /// Creates a matrix that scales points by <paramref name="scaleX"/>/<paramref name="scaleY"/> and then
     /// translates them by <paramref name="translateX"/>/<paramref name="translateY"/>.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static PdfMatrix CreateScaleTranslation(float scaleX, float scaleY, float translateX, float translateY) => new(scaleX, 0, translateX, 0, scaleY, translateY);
 
     /// <summary>
     /// Creates a matrix that rotates points about the origin by <paramref name="degrees"/>.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static PdfMatrix CreateRotationDegrees(float degrees)
     {
         float radians = degrees * MathF.PI / 180.0f;
@@ -167,6 +171,7 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
     /// <summary>
     /// Combines two matrices, equivalent to applying <paramref name="second"/> first and then <paramref name="first"/>.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static PdfMatrix Concat(in PdfMatrix first, in PdfMatrix second)
     {
         if (first.IsIdentity)
@@ -185,11 +190,13 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
     /// <summary>
     /// Returns the matrix equivalent to applying <paramref name="matrix"/> first, then this matrix.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public PdfMatrix PreConcat(in PdfMatrix matrix) => Concat(this, matrix);
 
     /// <summary>
     /// Returns the matrix equivalent to applying this matrix first, then <paramref name="matrix"/>.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public PdfMatrix PostConcat(in PdfMatrix matrix) => Concat(matrix, this);
 
     /// <summary>

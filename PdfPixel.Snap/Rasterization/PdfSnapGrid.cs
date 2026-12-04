@@ -2,6 +2,7 @@ using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Snap.Imaging;
 using System;
+using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Snap.Rasterization;
 
@@ -243,6 +244,7 @@ public static class PdfSnapGrid
     /// <summary>
     /// Returns the smallest whole-pixel rectangle holding <paramref name="rectangle"/>.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static PdfIntegerRectangle RoundOut(in PdfRectangle rectangle)
     {
         return new(
@@ -325,5 +327,6 @@ public static class PdfSnapGrid
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int ToIndex(double value) => (int)Math.Max(-CoordinateLimit, Math.Min(CoordinateLimit, value));
 }

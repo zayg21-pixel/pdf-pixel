@@ -229,6 +229,7 @@ internal class GouraudMeshDecoder
         return patches;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private MeshData CreateTriangle(List<PdfPoint> points, in ReadOnlySpan<float> values, int first, int second, int third)
     {
         MeshData triangle = new([points[first], points[second], points[third]], new float[3 * _valueCount], 0);
@@ -239,6 +240,7 @@ internal class GouraudMeshDecoder
         return triangle;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void ReadVertexValues(ref UintBitReader bitReader, in Span<float> destination)
         => MeshReader.ReadVertexValues(ref bitReader, _bitsPerComponent, _colorComponentMinAndScale, _decodedComponents, _colorResolver, destination);
 }

@@ -420,6 +420,7 @@ internal static class MeshEvaluator
     /// Reduces the requested subdivision count until the barycentric grids of all triangles fit
     /// into the 16-bit index space.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int LimitSubdivisions(int tessellation, int triangleCount)
     {
         int vertexBudget = (ushort.MaxValue + 1) / triangleCount;

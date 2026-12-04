@@ -195,6 +195,7 @@ internal class MeshDecoder
         return patch;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void ReadVertexValues(ref UintBitReader bitReader, in Span<float> destination)
         => MeshReader.ReadVertexValues(ref bitReader, _bitsPerComponent, _colorComponentMinAndScale, _decodedComponents, _colorResolver, destination);
 }

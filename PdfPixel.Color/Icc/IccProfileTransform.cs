@@ -45,8 +45,16 @@ public sealed class IccProfileTransform
         }
         else
         {
-            _lutPcsToXyzTransform = new FunctionColorTransform(x => x * 2.0f);
-            _lutXyzToPcsTransform = new FunctionColorTransform(x => x * 0.5f);
+            _lutPcsToXyzTransform = new FunctionColorTransform(
+#if !NETSTANDARD2_0
+                [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+                (x) => x * 2.0f);
+            _lutXyzToPcsTransform = new FunctionColorTransform(
+#if !NETSTANDARD2_0
+                [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+                (x) => x * 0.5f);
         }
 
         if (profile.GrayTrc != null)
@@ -56,16 +64,28 @@ public sealed class IccProfileTransform
                 // Neutral a*/b* in the ICC 8-bit Lab encoding: 0.5 == 0.
                 _modelTransform = new ChainedColorTransform(
                     new PerChannelTrcTransform([profile.GrayTrc]),
-                    new FunctionColorTransform(x => new Vector4(x.X, 0.5f, 0.5f, 1f)));
+                    new FunctionColorTransform(
+#if !NETSTANDARD2_0
+                        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+                        (x) => new Vector4(x.X, 0.5f, 0.5f, 1f)));
                 _modelInverseTransform = new PerChannelTrcTransform([profile.GrayTrc], inverse: true);
             }
             else
             {
                 _modelTransform = new ChainedColorTransform(
                     new PerChannelTrcTransform([profile.GrayTrc]),
-                    new FunctionColorTransform(x => new Vector4(x.X, x.X, x.X, 1)));
+                    new FunctionColorTransform(
+#if !NETSTANDARD2_0
+                        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+                        (x) => new Vector4(x.X, x.X, x.X, 1)));
                 _modelInverseTransform = new ChainedColorTransform(
-                    new FunctionColorTransform(x => new Vector4(x.Y, x.Y, x.Y, 1)),
+                    new FunctionColorTransform(
+#if !NETSTANDARD2_0
+                        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+                        (x) => new Vector4(x.Y, x.Y, x.Y, 1)),
                     new PerChannelTrcTransform([profile.GrayTrc], inverse: true));
             }
 

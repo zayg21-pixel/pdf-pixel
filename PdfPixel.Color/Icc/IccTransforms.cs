@@ -180,7 +180,11 @@ public static class IccTransforms
     /// <returns>A <see cref="ChainedColorTransform"/> that converts XYZ D50 to sRGB gray.</returns>
     public static ChainedColorTransform BuildXyzD50ToSrgbGrayTransform()
     {
-        FunctionColorTransform luminanceTransform = new(color => new Vector4(color.Y, color.Y, color.Y, color.W));
+        FunctionColorTransform luminanceTransform = new(
+#if !NETSTANDARD2_0
+            [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+            (color) => new Vector4(color.Y, color.Y, color.Y, color.W));
 
         return new ChainedColorTransform(luminanceTransform, SrgbLinearToSrgbTransform);
     }
@@ -270,7 +274,11 @@ public static class IccTransforms
         // Both at once: g(f) = max(f, 6/29)^3 + min(f, 6/29) * 108/841 - (4/29 * 108/841 + (6/29)^3)
         Vector4 breakpoint = new(LabBreakpoint);
         Vector4 linearOffset = new(LabLinearOffset);
-        FunctionColorTransform cubeWhitePointTransform = new(x =>
+        FunctionColorTransform cubeWhitePointTransform = new(
+#if !NETSTANDARD2_0
+            [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+            (x) =>
         {
             Vector4 cubed = Vector4.Max(x, breakpoint);
             Vector4 linear = Vector4.Min(x, breakpoint);
@@ -288,7 +296,11 @@ public static class IccTransforms
     /// <returns>A <see cref="ChainedColorTransform"/> that converts XYZ to Lab.</returns>
     public static ChainedColorTransform BuildXyzToLabTransform(Vector4 whitePoint)
     {
-        FunctionColorTransform labTransform = new(x =>
+        FunctionColorTransform labTransform = new(
+#if !NETSTANDARD2_0
+            [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+            (x) =>
         {
             Vector4 relative = x / whitePoint;
             float fx = GetLabFunction(relative.X);
@@ -309,6 +321,7 @@ public static class IccTransforms
     /// Returns f(t) of the CIE Lab definition: the cube root of <paramref name="value"/> above (6/29)³, its linear
     /// continuation below.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static float GetLabFunction(float value)
     {
         if (value > LabBreakpoint * LabBreakpoint * LabBreakpoint)

@@ -43,6 +43,9 @@ public sealed class PdfChainedColorTransform : IPdfColorTransform
     public int OutputComponentCount { get; }
 
     /// <inheritdoc />
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
     public void Transform(ref float input, ref float output)
     {
         Vector4 color = _colorTransform.Transform(LoadWithOnePadding(ref input, InputComponentCount));

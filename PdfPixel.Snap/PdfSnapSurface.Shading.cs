@@ -209,6 +209,7 @@ public sealed partial class PdfSnapSurface
         Draw(meshBounds, painter);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void GetTriangle(PdfVertices mesh, int triangle, out int first, out int second, out int third)
     {
         int start = triangle * 3;
@@ -227,6 +228,9 @@ public sealed partial class PdfSnapSurface
         }
     }
 
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
     private void ShadeTriangle(
         in ReadOnlySpan<PdfPoint> positions,
         PdfVertices mesh,

@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Geometry.PathOperations;
 
@@ -52,6 +53,7 @@ internal readonly struct PdfCubicContourSegment : IPdfContourSegment
     }
 
     /// <inheritdoc />
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Vector2 Evaluate(float t)
     {
         float u = 1f - t;

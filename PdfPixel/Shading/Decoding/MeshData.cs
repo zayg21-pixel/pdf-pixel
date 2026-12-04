@@ -1,5 +1,6 @@
 using PdfPixel.Geometry;
 using System;
+using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Shading.Decoding;
 
@@ -59,5 +60,6 @@ internal class MeshData
     /// <summary>
     /// Returns the <paramref name="valueCount"/> values of corner <paramref name="corner"/>.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Span<float> GetCorner(int corner, int valueCount) => CornerValues.AsSpan(corner * valueCount, valueCount);
 }

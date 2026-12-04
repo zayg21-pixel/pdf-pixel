@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace PdfPixel.Geometry;
@@ -33,6 +34,7 @@ public ref struct PdfPathSegmentEnumerator
     /// <summary>
     /// Advances to the next segment. Returns false when the buffer is exhausted.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool MoveNext()
     {
         if (_offset >= _buffer.Length)

@@ -5,6 +5,7 @@ using PdfPixel.Shading.Builder;
 using PdfPixel.Shading.Decoding;
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Shading.Builder;
 
@@ -22,6 +23,9 @@ internal partial class PdfShadingBuilder
     /// <param name="maxTessellationVertices">Maximum subdivisions per triangle edge or patch axis.</param>
     /// <param name="observer">Execution observer for long-running operations.</param>
     /// <returns>Batched vertices, or null when the shading's stream decodes to nothing.</returns>
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
     public PdfVertices? BuildMeshVertices(
         PdfShading shading,
         MeshColorResolver colorResolver,
@@ -51,6 +55,9 @@ internal partial class PdfShadingBuilder
     /// Builds Gouraud-shaded triangle mesh vertices (Type 4 and Type 5).
     /// Returns null if no triangles are decoded.
     /// </summary>
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
     private PdfVertices? BuildGouraudVertices(
         PdfShading shading,
         MeshColorResolver colorResolver,
@@ -72,6 +79,9 @@ internal partial class PdfShadingBuilder
     /// Builds patch mesh vertices for type 6 (Coons) and type 7 (Tensor-product) shadings.
     /// Returns null if no patches are decoded.
     /// </summary>
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
     private PdfVertices? BuildPatchMeshVertices(
         PdfShading shading,
         MeshColorResolver colorResolver,

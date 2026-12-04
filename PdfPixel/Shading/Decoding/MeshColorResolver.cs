@@ -79,6 +79,11 @@ internal sealed class MeshColorResolver
     /// <param name="components">Decoded components: the parametric value alone when the shading
     /// carries a function, otherwise color components in the shading's color space.</param>
     /// <param name="destination">Receives the vertex values.</param>
+#if NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#else
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+#endif
     public void ResolveVertexValues(in ReadOnlySpan<float> components, in Span<float> destination)
     {
         destination.Clear();
@@ -97,6 +102,11 @@ internal sealed class MeshColorResolver
     /// Writes the color components the shading's function(s) produce for <paramref name="parameter"/> to
     /// <paramref name="destination"/>.
     /// </summary>
+#if NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#else
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+#endif
     public void ResolveParameter(float parameter, in Span<float> destination)
     {
         int lastIndex = _parametricSampleCount - 1;
@@ -124,9 +134,11 @@ internal sealed class MeshColorResolver
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private ReadOnlySpan<float> GetParametricSample(int sampleIndex)
         => _parametricComponents.AsSpan(sampleIndex * ComponentCount, ComponentCount);
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void ResolveComponents(in ReadOnlySpan<float> source, in Span<float> destination)
     {
         if (_palette != null)
@@ -140,6 +152,7 @@ internal sealed class MeshColorResolver
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void CopyComponents(in ReadOnlySpan<float> source, in Span<float> destination)
     {
         int count = Math.Min(source.Length, destination.Length);

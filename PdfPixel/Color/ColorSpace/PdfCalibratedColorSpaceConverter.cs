@@ -2,6 +2,7 @@ using PdfPixel.Color.Icc;
 using PdfPixel.Color.Transform;
 using System;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Color.ColorSpace;
 
@@ -84,8 +85,16 @@ public abstract class PdfCalibratedColorSpaceConverter : PdfColorSpaceConverter
 
             Vector4 adaptedBlackPoint = Vector4.Transform(blackPointVector, Matrix4x4.Transpose(chadMatrix));
             Vector4 neutralBlackPoint = IccBlackPoint.GetNeutralBlackPoint(adaptedBlackPoint);
-            blackPointOffsetTransform = new FunctionColorTransform(x => x + adaptedBlackPoint);
-            inverseBlackPointOffsetTransform = new FunctionColorTransform(x => x - adaptedBlackPoint);
+            blackPointOffsetTransform = new FunctionColorTransform(
+#if !NETSTANDARD2_0
+                [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+                (x) => x + adaptedBlackPoint);
+            inverseBlackPointOffsetTransform = new FunctionColorTransform(
+#if !NETSTANDARD2_0
+                [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+                (x) => x - adaptedBlackPoint);
             blackPointCompensationTransform = IccBlackPoint.BuildBlackPointCompensationTransform(neutralBlackPoint, inverse: false);
             inverseBlackPointCompensationTransform = IccBlackPoint.BuildBlackPointCompensationTransform(neutralBlackPoint, inverse: true);
         }

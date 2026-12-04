@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Geometry.PathOperations;
 
@@ -19,6 +20,9 @@ public static class PdfPathFlattener
     /// <param name="matrix">Maps the space of <paramref name="path"/> into the space of the lines.</param>
     /// <param name="tolerance">The largest distance, in the space of the lines, a line may stray from the curve it replaces.</param>
     /// <param name="sink">Receives the lines.</param>
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
     public static void Flatten<TSink>(PdfPath path, in PdfMatrix matrix, float tolerance, ref TSink sink)
         where TSink : IPdfLineSink
     {
@@ -72,6 +76,7 @@ public static class PdfPathFlattener
         CloseContour(current, subpathStart, isContourOpen, ref sink);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void CloseContour<TSink>(in PdfPoint current, in PdfPoint subpathStart, bool isContourOpen, ref TSink sink)
         where TSink : IPdfLineSink
     {
@@ -81,6 +86,7 @@ public static class PdfPathFlattener
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void AddLine<TSink>(in PdfPoint start, in PdfPoint end, ref TSink sink)
         where TSink : IPdfLineSink
     {
@@ -94,6 +100,11 @@ public static class PdfPathFlattener
     /// Writes the cubic Bézier as straight lines, as many as Wang's formula needs to stay within
     /// <paramref name="tolerance"/> of the curve.
     /// </summary>
+#if NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#else
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+#endif
     private static void FlattenCubic<TSink>(in PdfPoint start, in PdfPoint firstControl, in PdfPoint secondControl, in PdfPoint end, float tolerance, ref TSink sink)
         where TSink : IPdfLineSink
     {
@@ -115,6 +126,7 @@ public static class PdfPathFlattener
         AddLine(previous, end, ref sink);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int GetCurveSteps(in PdfCubicContourSegment curve, float tolerance)
     {
         Vector2 firstDelta = curve.Start - (2 * curve.Control1) + curve.Control2;

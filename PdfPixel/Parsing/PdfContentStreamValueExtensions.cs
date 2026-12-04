@@ -52,6 +52,11 @@ internal static class PdfContentStreamValueExtensions
     /// <summary>
     /// Returns the token as a float if it is a number; otherwise returns null.
     /// </summary>
+#if NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#else
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+#endif
     public static float? AsFloat(this in PdfContentStreamValue value)
     {
         switch (value.Kind)
@@ -74,6 +79,11 @@ internal static class PdfContentStreamValueExtensions
     /// <summary>
     /// Returns the token as an integer if it is a number, truncating a real number; otherwise returns null.
     /// </summary>
+#if NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#else
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+#endif
     public static int? AsInteger(this in PdfContentStreamValue value)
     {
         switch (value.Kind)
@@ -98,6 +108,7 @@ internal static class PdfContentStreamValueExtensions
     /// </summary>
     public static PdfOperator GetOperator(this in PdfContentStreamValue value) => (PdfOperator)value.Value;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static float GetReal(in PdfContentStreamValue value)
     {
         int bits = value.Value;

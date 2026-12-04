@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Geometry;
 
@@ -57,6 +58,7 @@ public sealed class PdfPath
     /// since the path never changes, so that a path drawn many times, such as one recorded in a Type3
     /// glyph, is walked once; a path never asked about carries nothing.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public PdfPathInfo GetPathInfo()
     {
         if (_pathInfo == null)
@@ -67,6 +69,9 @@ public sealed class PdfPath
         return _pathInfo.Value;
     }
 
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
     private PdfPathInfo ComputePathInfo()
     {
         var hasPoint = false;
@@ -193,12 +198,15 @@ public sealed class PdfPath
 
     // Exact rather than tolerant: a path is classified in its own space, where a tolerance carries no
     // fixed device meaning, and a segment that misses by float noise is better drawn smooth than snapped.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool SegmentIsAxisAligned(in PdfPoint start, in PdfPoint end)
         => start.X == end.X || start.Y == end.Y;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool SegmentIsDegenerate(in PdfPoint start, in PdfPoint end)
         => start.X == end.X && start.Y == end.Y;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static int GetPointCount(PdfPathSegmentType type)
     {
         return type switch

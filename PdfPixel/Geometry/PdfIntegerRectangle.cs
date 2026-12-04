@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace PdfPixel.Geometry;
@@ -64,6 +65,7 @@ public readonly struct PdfIntegerRectangle : IEquatable<PdfIntegerRectangle>
     /// <summary>
     /// Returns the overlapping region of <paramref name="a"/> and <paramref name="b"/>, or <see cref="Empty"/> when they do not overlap.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static PdfIntegerRectangle Intersect(in PdfIntegerRectangle a, in PdfIntegerRectangle b)
     {
         if (!IntersectsWithInclusive(a, b))
@@ -78,6 +80,7 @@ public readonly struct PdfIntegerRectangle : IEquatable<PdfIntegerRectangle>
             Math.Min(a.Bottom, b.Bottom));
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IntersectsWithInclusive(in PdfIntegerRectangle a, in PdfIntegerRectangle b)
         => a.Left <= b.Right && a.Right >= b.Left && a.Top <= b.Bottom && a.Bottom >= b.Top;
 

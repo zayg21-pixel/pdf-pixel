@@ -2,6 +2,7 @@ using PdfPixel.Geometry;
 using PdfPixel.Shading;
 using System;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Snap.Shading;
 
@@ -15,6 +16,11 @@ internal static class SnapShadingGeometry
     /// <summary>
     /// Returns t at <paramref name="point"/>: its projection onto the axis, clamped where the shading extends.
     /// </summary>
+#if NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#else
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+#endif
     public static float? GetAxialParameter(PdfAxialGradient gradient, in PdfPoint point)
     {
         Vector2 axis = new(gradient.End.X - gradient.Start.X, gradient.End.Y - gradient.Start.Y);
@@ -64,6 +70,11 @@ internal static class SnapShadingGeometry
     /// Returns t at <paramref name="point"/>: the largest s whose circle c(s) = c0 + s·(c1 − c0),
     /// r(s) = r0 + s·(r1 − r0) ≥ 0 passes through it, leaving 0 to 1 only where the shading extends.
     /// </summary>
+#if NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#else
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+#endif
     public static float? GetRadialParameter(PdfRadialGradient gradient, in PdfPoint point)
     {
         Vector2 centerDelta = new(gradient.Center1.X - gradient.Center0.X, gradient.Center1.Y - gradient.Center0.Y);
@@ -100,6 +111,7 @@ internal static class SnapShadingGeometry
         return Accept(Math.Max(first, second), gradient) ?? Accept(Math.Min(first, second), gradient);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static float? Accept(double s, PdfRadialGradient gradient)
     {
         if (double.IsNaN(s) || gradient.Radius0 + (s * (gradient.Radius1 - gradient.Radius0)) < 0)
@@ -110,6 +122,7 @@ internal static class SnapShadingGeometry
         return Restrict((float)s, gradient.ExtendStart, gradient.ExtendEnd);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static float? Restrict(float s, bool extendStart, bool extendEnd)
     {
         if (s < 0)
