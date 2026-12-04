@@ -109,7 +109,18 @@ internal class PdfPage : IPdfPageInternal
         Id = pageDictionary.GetString(PdfTokens.WebCaptureIdKey);
         PreferredZoom = pageDictionary.GetFloat(PdfTokens.PZKey);
         AdditionalActions = PdfPageAdditionalActions.FromPage(pageDictionary);
-        OutputIntents = PdfOutputIntent.FromArray(pageDictionary.GetArray(PdfTokens.OutputIntentsKey)) ?? document.OutputIntents;
+        List<PdfOutputIntent>? pageOutputIntents = PdfOutputIntent.FromArray(pageDictionary.GetArray(PdfTokens.OutputIntentsKey));
+
+        if (pageOutputIntents == null)
+        {
+            OutputIntents = document.OutputIntents;
+            DeviceProfiles = document.DeviceProfiles;
+        }
+        else
+        {
+            OutputIntents = pageOutputIntents;
+            DeviceProfiles = PdfDeviceProfiles.FromOutputIntents(pageOutputIntents);
+        }
     }
 
     /// <inheritdoc/>
@@ -180,6 +191,9 @@ internal class PdfPage : IPdfPageInternal
 
     /// <inheritdoc/>
     public IReadOnlyList<PdfOutputIntent>? OutputIntents { get; }
+
+    /// <inheritdoc/>
+    public PdfDeviceProfiles DeviceProfiles { get; }
 
     PdfResourceNode IPdfContentHost.Resources => _resources;
 

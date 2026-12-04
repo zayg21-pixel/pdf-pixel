@@ -333,7 +333,7 @@ internal sealed class PdfPageContentTiler : IDisposable
         PdfCommandExecutionParameters executionParameters = new()
         {
             Antialias = request.Antialias,
-            DeviceProfiles = page.DeviceProfiles,
+            DeviceProfiles = page.PdfPage.DeviceProfiles,
             ImageCacheParameters = imageCacheParameters
         };
 

@@ -89,6 +89,11 @@ public interface IPdfDocument : IPdfAssociatedFilesHost, IDisposable
     IReadOnlyList<PdfOutputIntent>? OutputIntents { get; }
 
     /// <summary>
+    /// Gets the device profiles of the document's output intents.
+    /// </summary>
+    PdfDeviceProfiles DeviceProfiles { get; }
+
+    /// <summary>
     /// Gets the optional content (layers) properties (/OCProperties).
     /// </summary>
     PdfOptionalContentProperties OptionalContentProperties { get; }

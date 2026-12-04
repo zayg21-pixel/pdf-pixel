@@ -110,7 +110,7 @@ internal static class PdfUtilities
         // Lets a long-running render be cancelled cooperatively; CancellationToken.None never cancels.
         IPdfExecutionObserver executionObserver = new PdfCancellationExecutionObserver(CancellationToken.None);
 
-        PdfCommandExecutionParameters executionParameters = new() { DeviceProfiles = PdfDeviceProfiles.FromPage(page) };
+        PdfCommandExecutionParameters executionParameters = new() { DeviceProfiles = page.DeviceProfiles };
 
         // Bundles the rendering options and the objects above into the state every drawing command
         // reads from while the page is replayed.

@@ -408,7 +408,7 @@ internal sealed class Program
                 // Bundles the rendering options and the objects above into the state every drawing
                 // command reads from while the recordings are replayed.
                 PdfCommandExecutionContext executionContext = new(
-                    new PdfCommandExecutionParameters { DeviceProfiles = PdfDeviceProfiles.FromPage(page) },
+                    new PdfCommandExecutionParameters { DeviceProfiles = page.DeviceProfiles },
                     contentLocker,
                     optionalContentStates,
                     PdfAnnotationStates.Empty,

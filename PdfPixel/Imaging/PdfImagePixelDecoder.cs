@@ -311,7 +311,7 @@ internal static class PdfImagePixelDecoder
             deviceRgb,
             parameters.RenderingIntent,
             parameters.UseBlackPointCompensation,
-            PdfDeviceProfiles.FromDocument(image.Document));
+            image.Document.DeviceProfiles);
 
         return new PdfColorSampler([transform]);
     }

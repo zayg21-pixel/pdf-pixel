@@ -132,6 +132,12 @@ public interface IPdfPage : IPdfAssociatedFilesHost
     IReadOnlyList<PdfOutputIntent>? OutputIntents { get; }
 
     /// <summary>
+    /// Gets the device profiles of the output intents in effect for the page, the document's when the page has no
+    /// output intents of its own.
+    /// </summary>
+    PdfDeviceProfiles DeviceProfiles { get; }
+
+    /// <summary>
     /// Returns the annotations of the page (/Annots) in array order, each bound to the page.
     /// </summary>
     IReadOnlyList<PdfPageAnnotation> GetAnnotations();

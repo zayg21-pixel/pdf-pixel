@@ -177,7 +177,7 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
         PdfIntegerRectangle renderPixels = new(0, 0, Math.Min(renderSize.Width, _surface.Width), Math.Min(renderSize.Height, _surface.Height));
         PdfCommandExecutionParameters executionParameters = new()
         {
-            DeviceProfiles = page.DeviceProfiles,
+            DeviceProfiles = page.PdfPage.DeviceProfiles,
             ImageCacheParameters = imageCacheParameters
         };
         PdfOptionalContentStates statesToRender;

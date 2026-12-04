@@ -53,31 +53,16 @@ public sealed class PdfDeviceProfiles
     public PdfColorSpaceConverter Cmyk { get; }
 
     /// <summary>
-    /// Returns the device profiles of the output intents in effect for <paramref name="page"/>: the first intent of
-    /// each component count with a profile, the built-in profile for counts no intent covers.
+    /// Gets whether every profile is the built-in one: sRGB gray, sRGB and the bundled CMYK profile.
     /// </summary>
-    public static PdfDeviceProfiles FromPage(IPdfPage page)
+    public bool IsDefault
     {
-        if (page == null)
+        get
         {
-            throw new ArgumentNullException(nameof(page));
+            return ReferenceEquals(Gray, PdfStandardGrayColorSpaceConverter.Instance)
+                && ReferenceEquals(Rgb, PdfStandardRgbColorSpaceConverter.Instance)
+                && ReferenceEquals(Cmyk, BuiltInCmyk);
         }
-
-        return FromOutputIntents(page.OutputIntents);
-    }
-
-    /// <summary>
-    /// Returns the device profiles of the document's output intents, as <see cref="FromPage"/> does, ignoring the
-    /// output intents of its pages.
-    /// </summary>
-    public static PdfDeviceProfiles FromDocument(IPdfDocument document)
-    {
-        if (document == null)
-        {
-            throw new ArgumentNullException(nameof(document));
-        }
-
-        return FromOutputIntents(document.OutputIntents);
     }
 
     /// <summary>
@@ -102,7 +87,11 @@ public sealed class PdfDeviceProfiles
             ?? throw new InvalidOperationException($"The built-in device profile of {componentCount} components has no conversion from the profile connection space.");
     }
 
-    private static PdfDeviceProfiles FromOutputIntents(IReadOnlyList<PdfOutputIntent>? outputIntents)
+    /// <summary>
+    /// Returns the device profiles of <paramref name="outputIntents"/>: the first intent of each component count with a
+    /// profile, the built-in profile for counts no intent covers; <see cref="Default"/> when no intent has a profile.
+    /// </summary>
+    internal static PdfDeviceProfiles FromOutputIntents(IReadOnlyList<PdfOutputIntent>? outputIntents)
     {
         PdfColorSpaceConverter? gray = null;
         PdfColorSpaceConverter? rgb = null;
@@ -134,7 +123,18 @@ public sealed class PdfDeviceProfiles
             }
         }
 
-        return new PdfDeviceProfiles(gray, rgb, cmyk);
+        PdfDeviceProfiles deviceProfiles;
+
+        if (gray == null && rgb == null && cmyk == null)
+        {
+            deviceProfiles = Default;
+        }
+        else
+        {
+            deviceProfiles = new PdfDeviceProfiles(gray, rgb, cmyk);
+        }
+
+        return deviceProfiles;
     }
 
     private static PdfColorSpaceConverter GetProfile(PdfDeviceProfiles profiles, int componentCount)
