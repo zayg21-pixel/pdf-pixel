@@ -24,6 +24,18 @@ internal sealed class SnapGlyphStencilCache
     public IPdfTypeface Typeface { get; }
 
     /// <summary>
+    /// Whether the glyph's baseline runs along device x through <paramref name="glyphToDevice"/>, so it is placed on a
+    /// whole pixel row.
+    /// </summary>
+    public static bool SnapsToRows(in PdfMatrix glyphToDevice) => glyphToDevice.SkewY == 0 && glyphToDevice.ScaleX != 0;
+
+    /// <summary>
+    /// Whether the glyph's baseline runs along device y through <paramref name="glyphToDevice"/>, so it is placed on a
+    /// whole pixel column.
+    /// </summary>
+    public static bool SnapsToColumns(in PdfMatrix glyphToDevice) => glyphToDevice.ScaleX == 0 && glyphToDevice.SkewY != 0;
+
+    /// <summary>
     /// Returns the stencil of <paramref name="glyphId"/> at a subpixel position in 1/<see cref="SubpixelSteps"/> steps,
     /// ignoring the translation of <paramref name="glyphToDevice"/>, or <see langword="null"/> when it has no outline.
     /// </summary>
@@ -52,15 +64,6 @@ internal sealed class SnapGlyphStencilCache
         }
 
         PdfPath outline = new(pathData, PdfPathFillType.Winding);
-
-        if (areaCoverage)
-        {
-            outline = SnapStemDarkening.Darken(
-                outline,
-                glyphToDevice,
-                Typeface.GetStandardVerticalStemWidth(glyphId),
-                Typeface.GetStandardHorizontalStemWidth(glyphId));
-        }
 
         PdfMatrix placement = new(
             glyphToDevice.ScaleX,

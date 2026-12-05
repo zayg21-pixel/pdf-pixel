@@ -73,5 +73,7 @@ Item numbers are stable: removing an item never renumbers the others.
 - bug888437 - matte issue, I believe, edge artifacts
 - bug1123803, bug1199237, bug1753075 - AA effect gives difference on left top corner, text not readiable on black
 - bug1755507 - wrong background color
+- issue6931_reduced - incorrect color
+- issue17215- wrong color of caret
 
 Stopped at 2129

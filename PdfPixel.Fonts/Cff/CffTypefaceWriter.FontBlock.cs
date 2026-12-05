@@ -152,18 +152,6 @@ public partial class CffTypefaceWriter
     {
         CffBinaryWriter writer = new();
 
-        if (privateDict.StdHW.HasValue)
-        {
-            writer.WriteDictNumber(privateDict.StdHW.Value);
-            writer.WriteDictOperator(CffConstants.PrivateDictOperatorStdHW);
-        }
-
-        if (privateDict.StdVW.HasValue)
-        {
-            writer.WriteDictNumber(privateDict.StdVW.Value);
-            writer.WriteDictOperator(CffConstants.PrivateDictOperatorStdVW);
-        }
-
         if (privateDict.DefaultWidthX.HasValue)
         {
             writer.WriteDictNumber(privateDict.DefaultWidthX.Value);

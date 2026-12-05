@@ -56,25 +56,10 @@ internal static class Type1DictionaryToCffConverter
             FontBBox = fontBBox
         };
 
-        float? stdHW = Type1FontDictionaryUtilities.GetStdHW(fontDictionary);
-        float? stdVW = Type1FontDictionaryUtilities.GetStdVW(fontDictionary);
-        CffFontDict fontDict = new() { TopDict = topDict };
-
-        if (stdHW != null || stdVW != null)
-        {
-            CffPrivateDict privateDict = new()
-            {
-                StdHW = stdHW,
-                StdVW = stdVW
-            };
-
-            fontDict.PrivateDict = privateDict;
-        }
-
         CffFont font = new()
         {
             Name = (PdfFontString)fontName,
-            Dict = fontDict,
+            Dict = new CffFontDict { TopDict = topDict },
             Charset = new CffCharset { Format = 0, SidsByGid = glyphCollections.Sids },
             Encoding = BuildEncoding(encodingVector, glyphCollections.NameToGid, characters.Length),
             CodeToName = BuildCodeToName(encodingVector),

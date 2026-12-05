@@ -52,8 +52,6 @@ internal static class CffConstants
     public const byte TopDictEscapedOperatorFdSelect = 37;
 
     // CFF Private DICT operator codes (non-escaped)
-    public const byte PrivateDictOperatorStdHW = 10;
-    public const byte PrivateDictOperatorStdVW = 11;
     public const byte PrivateDictOperatorSubrs = 19;
     public const byte PrivateDictOperatorDefaultWidthX = 20;
     public const byte PrivateDictOperatorNominalWidthX = 21;

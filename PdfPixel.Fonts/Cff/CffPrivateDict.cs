@@ -19,14 +19,4 @@ public class CffPrivateDict
     /// Gets or sets the value a charstring's width operand (when present) is added to.
     /// </summary>
     public float? NominalWidthX { get; set; }
-
-    /// <summary>
-    /// Gets or sets the dominant width of horizontal stems, in font units.
-    /// </summary>
-    public float? StdHW { get; set; }
-
-    /// <summary>
-    /// Gets or sets the dominant width of vertical stems, in font units.
-    /// </summary>
-    public float? StdVW { get; set; }
 }

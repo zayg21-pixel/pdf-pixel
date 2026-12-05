@@ -40,8 +40,7 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Draws text antialiased, never snapped to whole pixels: filled text from glyph stencils, stroked text from its
-    /// stroke outline.
+    /// Draws text antialiased: filled text from glyph stencils, stroked text from its stroke outline.
     /// </summary>
     private void DrawText(in ReadOnlyMemory<ShapedGlyph> glyphs, in PdfMatrix matrix, PdfPaint paint, PdfRectangle? textBounds, PdfGroupSource? source)
     {
@@ -123,7 +122,7 @@ public sealed partial class PdfSnapSurface
 
     /// <summary>
     /// Places each glyph's stencil at its origin rounded to the nearest 1/<see cref="SnapGlyphStencilCache.SubpixelSteps"/>
-    /// pixel.
+    /// pixel, or to the nearest whole pixel across a device axis the glyph's baseline runs along.
     /// </summary>
     private void DrawGlyphStencils<TSink>(in ReadOnlyMemory<ShapedGlyph> glyphs, in PdfMatrix matrix, ref TSink sink)
         where TSink : ISnapCoverageSink
@@ -151,8 +150,8 @@ public sealed partial class PdfSnapSurface
 
             PdfMatrix glyphToDevice = textToDevice.PreConcat(PdfMatrix.CreateScale(glyph.Scale, -1f));
             PdfPoint origin = textToDevice.MapPoint(new PdfPoint(glyph.X, glyph.Y));
-            var stepX = (int)Math.Floor((origin.X * SnapGlyphStencilCache.SubpixelSteps) + 0.5f);
-            var stepY = (int)Math.Floor((origin.Y * SnapGlyphStencilCache.SubpixelSteps) + 0.5f);
+            int stepX = GetSubpixelStep(origin.X, wholePixel: SnapGlyphStencilCache.SnapsToColumns(glyphToDevice));
+            int stepY = GetSubpixelStep(origin.Y, wholePixel: SnapGlyphStencilCache.SnapsToRows(glyphToDevice));
             int originX = FloorDivide(stepX, SnapGlyphStencilCache.SubpixelSteps);
             int originY = FloorDivide(stepY, SnapGlyphStencilCache.SubpixelSteps);
             int subpixelX = stepX - (originX * SnapGlyphStencilCache.SubpixelSteps);
@@ -164,6 +163,22 @@ public sealed partial class PdfSnapSurface
             {
                 PlaceStencil(stencil, originX + stencil.Left, originY + stencil.Top, limits, ref sink);
             }
+        }
+    }
+
+    /// <summary>
+    /// Returns <paramref name="coordinate"/> rounded to the nearest 1/<see cref="SnapGlyphStencilCache.SubpixelSteps"/>
+    /// pixel, or to the nearest whole pixel when <paramref name="wholePixel"/> is set, in subpixel steps.
+    /// </summary>
+    private static int GetSubpixelStep(float coordinate, bool wholePixel)
+    {
+        if (wholePixel)
+        {
+            return (int)Math.Floor(coordinate + 0.5f) * SnapGlyphStencilCache.SubpixelSteps;
+        }
+        else
+        {
+            return (int)Math.Floor((coordinate * SnapGlyphStencilCache.SubpixelSteps) + 0.5f);
         }
     }
 
