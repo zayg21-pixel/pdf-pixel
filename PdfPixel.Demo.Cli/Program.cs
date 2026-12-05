@@ -84,6 +84,7 @@ internal sealed class Program
             int width = (int)outputSize.Width;
             int height = (int)outputSize.Height;
             PdfImageSamples pixels = new(width, height, PdfImageSampleFormat.Integer, 8, rgbaChannels, isPremultiplied: true);
+            pixels.Clear();
 
             // Guards the page's lazily-parsed content stream against concurrent access; use a private
             // object per concurrent render of the same page.

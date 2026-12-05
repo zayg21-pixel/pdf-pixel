@@ -139,6 +139,11 @@ public sealed class PdfImageSamples : IPdfImageRowTarget
     public Span<byte> GetRow(int rowIndex) => _buffer.Span.Slice(rowIndex * RowBytes, RowBytes);
 
     /// <summary>
+    /// Sets every sample of all rows to zero.
+    /// </summary>
+    public void Clear() => _buffer.Span.Slice(0, _length).Clear();
+
+    /// <summary>
     /// Pins the rows and returns them at the address of the first row, pinned until the caller disposes them.
     /// </summary>
     public PdfPinnedMemory PinPixels()

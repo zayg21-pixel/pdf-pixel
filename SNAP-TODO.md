@@ -6,6 +6,7 @@ Item numbers are stable: removing an item never renumbers the others.
 
 1. Glyph stencils: `SnapGlyphStencilCache` is one per typeface in `PdfSnapCache`, unbounded until `Trim`; move to the pool with a byte capacity and a largest cached glyph size, `PdfSnapSurfaceParameters` disposing them. Glyph stencil cost on text-heavy pages (083014_hanrei).
 2. One locking model for `PdfDocumentObjectCache` and the pool (the pool locks internally, the object cache relies on `DocumentLocker`).
+49. Thumbnails are never let go: scrolling the thumbnails of an 800+ page document drains all memory. A thumbnail's cache is dropped when it becomes invisible. `PdfThumbnailViewModel.IsVisible = false` disposes its request; the WPF demo sets it only from the item's `Unloaded` (`DocumentTabView.xaml.cs`), which fires only when the ListBox virtualizes its items and never when the side panel is collapsed. Report invisibility from the viewport instead.
 
 ## Color
 

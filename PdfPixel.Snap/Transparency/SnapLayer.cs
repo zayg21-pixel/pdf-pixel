@@ -116,7 +116,7 @@ internal sealed class SnapLayer : IDisposable
 
         if (layer.Isolated)
         {
-            ClearRows(result);
+            result.Clear();
         }
 
         return layer;
@@ -674,15 +674,6 @@ internal sealed class SnapLayer : IDisposable
 
     private static Span<float> AsFloats(scoped in PdfMemoryBlock block, int firstValue, int valueCount)
         => MemoryMarshal.Cast<byte, float>(block.Memory.Span).Slice(firstValue, valueCount);
-
-
-    private static void ClearRows(PdfImageSamples samples)
-    {
-        for (int row = 0; row < samples.Height; row++)
-        {
-            samples.GetRow(row).Clear();
-        }
-    }
 
     /// <summary>
     /// Returns the bounds a layer opened over <paramref name="bounds"/> covers: empty when they hold no pixel.

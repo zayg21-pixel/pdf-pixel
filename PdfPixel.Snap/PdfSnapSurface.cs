@@ -265,9 +265,10 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     private static PdfImageSamples CreateRootResult(int width, int height, in PdfMemoryBlock rootBlock, PdfSnapSurfaceParameters parameters)
     {
         SnapLayerGroup resolvedRootGroup = SnapLayerGroup.Resolve(CreateRootGroup(parameters.RootColorSpace), parent: null);
-        rootBlock.Memory.Span.Clear();
+        PdfImageSamples result = SnapLayer.CreateResult(new PdfIntegerRectangle(0, 0, width, height), resolvedRootGroup, rootBlock.Memory);
+        result.Clear();
 
-        return SnapLayer.CreateResult(new PdfIntegerRectangle(0, 0, width, height), resolvedRootGroup, rootBlock.Memory);
+        return result;
     }
 
     /// <summary>

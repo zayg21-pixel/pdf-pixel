@@ -90,9 +90,10 @@ internal static class PdfExamples
         int width = (int)outputSize.Width;
         int height = (int)outputSize.Height;
 
-        // The pixels the page is drawn onto: 8-bit red, green, blue and alpha, premultiplied.
+        // The pixels the page is drawn onto: 8-bit red, green, blue and alpha, premultiplied, cleared to transparent.
         PdfImageChannel[] rgbaChannels = [PdfImageChannel.Component(0), PdfImageChannel.Component(1), PdfImageChannel.Component(2), PdfImageChannel.Alpha];
         PdfImageSamples pixels = new(width, height, PdfImageSampleFormat.Integer, 8, rgbaChannels, isPremultiplied: true);
+        pixels.Clear();
 
         // Held while each drawing command executes; share one object per document with any other
         // code that reads the same document from another thread.

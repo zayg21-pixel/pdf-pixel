@@ -361,7 +361,7 @@ internal sealed class PdfPageContentTiler : IDisposable
 
         executionContext.ContentScopes.Reset();
         executionContext.ContentTree.Reset();
-        _tileBlock.Memory.Span.Clear();
+        _tileSamples.Clear();
         _surface.Reset();
         _surface.UpdateContext(executionContext);
 

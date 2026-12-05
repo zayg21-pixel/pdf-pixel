@@ -131,6 +131,7 @@ internal static class PdfUtilities
         // The surface draws premultiplied RGBA over nothing straight onto the samples; the page is shown over white paper.
         PdfImageChannel[] channels = [PdfImageChannel.Component(0), PdfImageChannel.Component(1), PdfImageChannel.Component(2), PdfImageChannel.Alpha];
         PdfImageSamples samples = new(width, height, PdfImageSampleFormat.Integer, OutputBitsPerComponent, channels, isPremultiplied: true);
+        samples.Clear();
         PdfSnapSurface surface = new(samples, surfaceParameters, executionContext, NullLogger<PdfSnapSurface>.Instance);
         DrawPage(surface, page, executionObserver);
         ComposeOverWhite(samples);

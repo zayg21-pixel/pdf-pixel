@@ -202,7 +202,7 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
         renderAreaBuilder.AddRect(new PdfRectangle(renderPixels.Left, renderPixels.Top, renderPixels.Right, renderPixels.Bottom));
         PdfPath renderArea = renderAreaBuilder.ToPath();
 
-        _surfaceBlock.Memory.Span.Clear();
+        _surfaceSamples.Clear();
         DrawGroupCommand pageGroup;
 
         lock (page.PanelDocument.DocumentLocker)
