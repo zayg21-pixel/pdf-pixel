@@ -244,7 +244,7 @@ public class SnapGroupCompositingTests
             PdfMemoryBlock block = _memoryPool.Rent(SnapLayer.GetResultLength(Pixel, group));
             _blocks.Add(block);
 
-            SnapLayer layer = new(SnapLayer.CreateResult(Pixel, group, block.Memory), Pixel, group, parent, _scratch, _cache, PdfDeviceProfiles.Default, keepsShape: true);
+            SnapLayer layer = SnapLayer.OpenElement(SnapLayer.CreateResult(Pixel, group, block.Memory), Pixel, group, parent, _scratch, _cache, PdfDeviceProfiles.Default);
             _layers.Add(layer);
 
             return layer;
