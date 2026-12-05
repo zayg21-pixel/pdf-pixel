@@ -42,7 +42,7 @@ public sealed class PdfPathMeasure
                         result.Add(current);
                     }
 
-                    subPathStart = PdfVectorMath.ToVector2(segment.Points[0]);
+                    subPathStart = PdfPoint.AsVector2(segment.Points[0]);
                     currentPoint = subPathStart;
                     current = new PdfContourMeasure();
                     break;
@@ -50,7 +50,7 @@ public sealed class PdfPathMeasure
                 case PdfPathSegmentType.LineTo:
                 {
                     current ??= new PdfContourMeasure();
-                    Vector2 end = PdfVectorMath.ToVector2(segment.Points[0]);
+                    Vector2 end = PdfPoint.AsVector2(segment.Points[0]);
                     current.Segments.Add(new PdfLineContourSegment(currentPoint, end));
                     currentPoint = end;
                     break;
@@ -58,9 +58,9 @@ public sealed class PdfPathMeasure
                 case PdfPathSegmentType.CubicTo:
                 {
                     current ??= new PdfContourMeasure();
-                    Vector2 control1 = PdfVectorMath.ToVector2(segment.Points[0]);
-                    Vector2 control2 = PdfVectorMath.ToVector2(segment.Points[1]);
-                    Vector2 end = PdfVectorMath.ToVector2(segment.Points[2]);
+                    Vector2 control1 = PdfPoint.AsVector2(segment.Points[0]);
+                    Vector2 control2 = PdfPoint.AsVector2(segment.Points[1]);
+                    Vector2 end = PdfPoint.AsVector2(segment.Points[2]);
                     current.Segments.Add(new PdfCubicContourSegment(currentPoint, control1, control2, end));
                     currentPoint = end;
                     break;

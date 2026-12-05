@@ -109,16 +109,16 @@ public static class PdfPathFlattener
         where TSink : IPdfLineSink
     {
         PdfCubicContourSegment curve = new(
-            PdfVectorMath.ToVector2(start),
-            PdfVectorMath.ToVector2(firstControl),
-            PdfVectorMath.ToVector2(secondControl),
-            PdfVectorMath.ToVector2(end));
+            PdfPoint.AsVector2(start),
+            PdfPoint.AsVector2(firstControl),
+            PdfPoint.AsVector2(secondControl),
+            PdfPoint.AsVector2(end));
         int steps = GetCurveSteps(curve, tolerance);
         PdfPoint previous = start;
 
         for (int step = 1; step < steps; step++)
         {
-            PdfPoint point = PdfVectorMath.ToPdfPoint(curve.Evaluate(step / (float)steps));
+            PdfPoint point = PdfPoint.AsPdfPoint(curve.Evaluate(step / (float)steps));
             AddLine(previous, point, ref sink);
             previous = point;
         }

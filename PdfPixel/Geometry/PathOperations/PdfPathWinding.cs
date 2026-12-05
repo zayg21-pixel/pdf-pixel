@@ -53,6 +53,6 @@ internal static class PdfPathWinding
         public int Winding { get; private set; }
 
         public void AddLine(in PdfPoint lineStart, in PdfPoint lineEnd)
-            => Winding += GetEdgeWinding(PdfVectorMath.ToVector2(lineStart), PdfVectorMath.ToVector2(lineEnd), _point);
+            => Winding += GetEdgeWinding(PdfPoint.AsVector2(lineStart), PdfPoint.AsVector2(lineEnd), _point);
     }
 }

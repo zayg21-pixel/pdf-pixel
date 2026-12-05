@@ -45,7 +45,7 @@ internal static class SnapShadingGeometry
         PdfPoint start = deviceMatrix.MapPoint(gradient.Start);
         PdfPoint end = deviceMatrix.MapPoint(gradient.End);
 
-        return new Vector2(end.X - start.X, end.Y - start.Y).Length();
+        return PdfPoint.Distance(start, end);
     }
 
     /// <summary>
@@ -54,7 +54,7 @@ internal static class SnapShadingGeometry
     /// </summary>
     public static float GetRadialDeviceLength(PdfRadialGradient gradient, in PdfMatrix deviceMatrix)
     {
-        float centerDistance = new Vector2(gradient.Center1.X - gradient.Center0.X, gradient.Center1.Y - gradient.Center0.Y).Length();
+        float centerDistance = PdfPoint.Distance(gradient.Center0, gradient.Center1);
         float radiusChange = Math.Abs(gradient.Radius1 - gradient.Radius0);
 
         // The Frobenius norm of the linear part is never less than the longest a unit vector can become.

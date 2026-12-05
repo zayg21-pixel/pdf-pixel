@@ -60,7 +60,7 @@ internal struct PdfStrokeRailBuilder
                 if (!continueFromCurrentPoint)
                 {
                     Vector2 offsetStart = PdfVectorMath.Offset(startVertex, startTangent, _halfWidth);
-                    _result.MoveTo(PdfVectorMath.ToPdfPoint(offsetStart));
+                    _result.MoveTo(PdfPoint.AsPdfPoint(offsetStart));
                 }
 
                 _firstVertex = startVertex;

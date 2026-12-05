@@ -61,4 +61,56 @@ public class CffCharacter
 
         return CffTopDict.CombineFontMatrix(font.Dict.TopDict, Dict?.TopDict);
     }
+
+    /// <summary>
+    /// Gets the StdVW of the Private DICT that applies to this character, in em-relative units (1.0 = one em), or
+    /// <see langword="null"/> when that Private DICT has none.
+    /// </summary>
+    public float? GetStandardVerticalStemWidth(CffFont font)
+    {
+        if (font == null)
+        {
+            throw new ArgumentNullException(nameof(font));
+        }
+
+        CffPrivateDict? privateDict = GetPrivateDict(font);
+
+        if (privateDict?.StdVW == null)
+        {
+            return null;
+        }
+
+        return privateDict.StdVW.Value * GetEffectiveMatrix(font).ScaleX;
+    }
+
+    /// <summary>
+    /// Gets the StdHW of the Private DICT that applies to this character, in em-relative units (1.0 = one em), or
+    /// <see langword="null"/> when that Private DICT has none.
+    /// </summary>
+    public float? GetStandardHorizontalStemWidth(CffFont font)
+    {
+        if (font == null)
+        {
+            throw new ArgumentNullException(nameof(font));
+        }
+
+        CffPrivateDict? privateDict = GetPrivateDict(font);
+
+        if (privateDict?.StdHW == null)
+        {
+            return null;
+        }
+
+        return privateDict.StdHW.Value * GetEffectiveMatrix(font).ScaleY;
+    }
+
+    private CffPrivateDict? GetPrivateDict(CffFont font)
+    {
+        if (Dict == null)
+        {
+            return font.Dict.PrivateDict;
+        }
+
+        return Dict.PrivateDict;
+    }
 }

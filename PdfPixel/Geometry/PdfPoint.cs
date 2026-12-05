@@ -1,6 +1,8 @@
 using PdfPixel.Objects;
 using System;
 using System.Globalization;
+using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace PdfPixel.Geometry;
@@ -76,6 +78,18 @@ public readonly struct PdfPoint : IEquatable<PdfPoint>
 
         return points;
     }
+
+    /// <summary>
+    /// Returns the distance between <paramref name="first"/> and <paramref name="second"/>.
+    /// </summary>
+    public static float Distance(in PdfPoint first, in PdfPoint second)
+        => Vector2.Distance(AsVector2(first), AsVector2(second));
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Vector2 AsVector2(in PdfPoint point) => Unsafe.As<PdfPoint, Vector2>(ref Unsafe.AsRef(in point));
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static PdfPoint AsPdfPoint(Vector2 vector) => Unsafe.As<Vector2, PdfPoint>(ref vector);
 
     /// <inheritdoc/>
     public bool Equals(PdfPoint other) => X == other.X && Y == other.Y;

@@ -162,6 +162,28 @@ public sealed class SfntPdfTypeface : IPdfTypeface
         return _processor.ResolvePath(_font, gid, _fontStream, matrix);
     }
 
+    /// <inheritdoc/>
+    public float? GetStandardVerticalStemWidth(ushort gid)
+    {
+        if (_cffFont == null || gid >= _cffFont.Characters.Length)
+        {
+            return null;
+        }
+
+        return _cffFont.Characters[gid].GetStandardVerticalStemWidth(_cffFont);
+    }
+
+    /// <inheritdoc/>
+    public float? GetStandardHorizontalStemWidth(ushort gid)
+    {
+        if (_cffFont == null || gid >= _cffFont.Characters.Length)
+        {
+            return null;
+        }
+
+        return _cffFont.Characters[gid].GetStandardHorizontalStemWidth(_cffFont);
+    }
+
     /// <summary>
     /// Gets the mapping from glyph name to glyph ID the "post" table states, read on first use, or
     /// <see langword="null"/> when the font carries no glyph names.

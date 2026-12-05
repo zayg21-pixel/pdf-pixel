@@ -63,7 +63,7 @@ internal readonly struct PdfCubicContourSegment : IPdfContourSegment
 
     /// <inheritdoc />
     public void AppendTo(PdfPathBuilder builder)
-        => builder.CubicTo(PdfVectorMath.ToPdfPoint(Control1), PdfVectorMath.ToPdfPoint(Control2), PdfVectorMath.ToPdfPoint(End));
+        => builder.CubicTo(PdfPoint.AsPdfPoint(Control1), PdfPoint.AsPdfPoint(Control2), PdfPoint.AsPdfPoint(End));
 
     public PdfLengthLookup CreateLengthLookup(PdfCurveLengthBuffer buffer)
     {
@@ -148,7 +148,7 @@ internal readonly struct PdfCubicContourSegment : IPdfContourSegment
         Vector2 control2 = PdfVectorMath.Offset(current.Control2, endTangent, halfWidth);
         Vector2 end = PdfVectorMath.Offset(current.End, endTangent, halfWidth);
 
-        result.CubicTo(PdfVectorMath.ToPdfPoint(control1), PdfVectorMath.ToPdfPoint(control2), PdfVectorMath.ToPdfPoint(end));
+        result.CubicTo(PdfPoint.AsPdfPoint(control1), PdfPoint.AsPdfPoint(control2), PdfPoint.AsPdfPoint(end));
     }
 
     /// <summary>

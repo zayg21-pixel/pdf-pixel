@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
@@ -59,11 +60,30 @@ internal static class PdfVectorMath
         return MathF.Atan2(cross, dot) * 180f / MathF.PI;
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static Vector2 ToVector2(in PdfPoint point) => new(point.X, point.Y);
+    /// <summary>
+    /// Twice the signed area of the polygon through the segment ends and the cubic control points: positive for a
+    /// counterclockwise contour.
+    /// </summary>
+    public static float GetSignedArea(List<IPdfContourSegment> segments)
+    {
+        float area = 0f;
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static PdfPoint ToPdfPoint(Vector2 vector) => new(vector.X, vector.Y);
+        foreach (IPdfContourSegment segment in segments)
+        {
+            if (segment is PdfCubicContourSegment cubic)
+            {
+                area += Cross(cubic.Start, cubic.Control1)
+                    + Cross(cubic.Control1, cubic.Control2)
+                    + Cross(cubic.Control2, cubic.End);
+            }
+            else
+            {
+                area += Cross(segment.Start, segment.End);
+            }
+        }
+
+        return area;
+    }
 
     /// <summary>
     /// Unit tangent at the midpoint (<c>t = 0.5</c>) of the cubic Bézier defined by these control points, taken

@@ -89,34 +89,9 @@ public static partial class PdfStrokeOutlineBuilder
         }
 
         PdfStrokeRailBuilder rail = new(result, halfWidth, DeviceOffsetTolerance, PdfStrokeJoin.Round, InflateStyle.MiterLimit);
-        rail.EmitChain(segments, reversed: GetSignedArea(segments) > 0);
+        rail.EmitChain(segments, reversed: PdfVectorMath.GetSignedArea(segments) > 0);
         rail.CloseJoinToStart();
         result.Close();
-    }
-
-    /// <summary>
-    /// Twice the signed area of the polygon through the segment ends and the cubic control points: positive for a
-    /// counterclockwise contour.
-    /// </summary>
-    private static float GetSignedArea(List<IPdfContourSegment> segments)
-    {
-        float area = 0f;
-
-        foreach (IPdfContourSegment segment in segments)
-        {
-            if (segment is PdfCubicContourSegment cubic)
-            {
-                area += PdfVectorMath.Cross(cubic.Start, cubic.Control1)
-                    + PdfVectorMath.Cross(cubic.Control1, cubic.Control2)
-                    + PdfVectorMath.Cross(cubic.Control2, cubic.End);
-            }
-            else
-            {
-                area += PdfVectorMath.Cross(segment.Start, segment.End);
-            }
-        }
-
-        return area;
     }
 
     /// <summary>

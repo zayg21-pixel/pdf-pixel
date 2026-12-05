@@ -22,6 +22,7 @@ Item numbers are stable: removing an item never renumbers the others.
 12. One model for the transfer function on `PdfPaint`.
 13. Transfer function through a lookup; 16-bit precision of the ICC TRC lookup.
 14. Images: clamp Matte-recovered colors.
+50. Overprint simulation (8.6.7): `OP`, `op` and `OPM` are parsed onto `PdfPaint.Overprint` and `PdfGraphicsState.OverprintMode` but never read; on an additive output a page using overprint renders in DeviceCMYK (or the output intent) and converts at the end, as `mutool draw` does.
 
 ## Performance
 
@@ -67,3 +68,10 @@ Item numbers are stable: removing an item never renumbers the others.
 46. MAUI on raster targets (does not build now).
 47. `WpfPdfPanel` does not expose its `PdfPanelContext`; `WpfPanelScriptExecutor` reads `_context` by reflection for the state log.
 48. Tiling windows are always isolated; cells with a non-Normal blend mode must be drawn in place (11.6.7 NOTE 1).
+
+## Buggy PDFs
+- bug888437 - matte issue, I believe, edge artifacts
+- bug1123803, bug1199237, bug1753075 - AA effect gives difference on left top corner, text not readiable on black
+- bug1755507 - wrong background color
+
+Stopped at 2129

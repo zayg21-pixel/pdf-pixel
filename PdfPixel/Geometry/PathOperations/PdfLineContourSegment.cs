@@ -27,7 +27,7 @@ internal readonly struct PdfLineContourSegment : IPdfContourSegment
     public Vector2 Evaluate(float t) => Vector2.Lerp(Start, End, t);
 
     /// <inheritdoc />
-    public void AppendTo(PdfPathBuilder builder) => builder.LineTo(PdfVectorMath.ToPdfPoint(End));
+    public void AppendTo(PdfPathBuilder builder) => builder.LineTo(PdfPoint.AsPdfPoint(End));
 
     public PdfLengthLookup CreateLengthLookup(PdfCurveLengthBuffer buffer) => new(Vector2.Distance(Start, End));
 
@@ -40,6 +40,6 @@ internal readonly struct PdfLineContourSegment : IPdfContourSegment
     public void EmitOffset(PdfPathBuilder result, float halfWidth, float offsetTolerance, Vector2 startTangent, Vector2 endTangent, bool reversed)
     {
         Vector2 walkEnd = reversed ? Start : End;
-        result.LineTo(PdfVectorMath.ToPdfPoint(PdfVectorMath.Offset(walkEnd, endTangent, halfWidth)));
+        result.LineTo(PdfPoint.AsPdfPoint(PdfVectorMath.Offset(walkEnd, endTangent, halfWidth)));
     }
 }

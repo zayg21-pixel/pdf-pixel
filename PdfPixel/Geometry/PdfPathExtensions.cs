@@ -83,6 +83,21 @@ public static class PdfPathExtensions
     }
 
     /// <summary>
+    /// Returns <paramref name="path"/>, as filled, thickened by moving every point outward by
+    /// <paramref name="strengthX"/> horizontally and <paramref name="strengthY"/> vertically on each side. Unlike
+    /// <see cref="Inflate"/>, corners stay sharp and the path keeps its segments.
+    /// </summary>
+    public static PdfPath Embolden(this PdfPath path, float strengthX, float strengthY)
+    {
+        if (path == null)
+        {
+            throw new ArgumentNullException(nameof(path));
+        }
+
+        return PdfPathEmbolden.Build(path, strengthX, strengthY);
+    }
+
+    /// <summary>
     /// Whether <paramref name="point"/> lies inside <paramref name="path"/> filled with its <see cref="PdfPath.FillType"/>,
     /// an open subpath closed for filling as usual.
     /// </summary>
@@ -97,7 +112,7 @@ public static class PdfPathExtensions
 
         if (path.GetBounds().Contains(point))
         {
-            winding = PdfPathWinding.GetWinding(path, PdfVectorMath.ToVector2(point));
+            winding = PdfPathWinding.GetWinding(path, PdfPoint.AsVector2(point));
         }
 
         if (path.FillType == PdfPathFillType.EvenOdd)
@@ -241,7 +256,7 @@ public static class PdfPathExtensions
         Vector2 radius = new(oval.Width / 2f, oval.Height / 2f);
         float startRadians = startAngleDegrees * MathF.PI / 180f;
 
-        path.MoveTo(PdfVectorMath.ToPdfPoint(center + (radius * new Vector2(MathF.Cos(startRadians), MathF.Sin(startRadians)))));
+        path.MoveTo(PdfPoint.AsPdfPoint(center + (radius * new Vector2(MathF.Cos(startRadians), MathF.Sin(startRadians)))));
         path.ArcTo(center, radius.X, radius.Y, startAngleDegrees, sweepAngleDegrees);
     }
 
@@ -277,6 +292,6 @@ public static class PdfPathExtensions
         Vector2 control2 = center + (radius * (endDirection - PdfVectorMath.LeftNormal(endDirection, alpha)));
         Vector2 end = center + (radius * endDirection);
 
-        path.CubicTo(PdfVectorMath.ToPdfPoint(control1), PdfVectorMath.ToPdfPoint(control2), PdfVectorMath.ToPdfPoint(end));
+        path.CubicTo(PdfPoint.AsPdfPoint(control1), PdfPoint.AsPdfPoint(control2), PdfPoint.AsPdfPoint(end));
     }
 }

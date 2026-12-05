@@ -52,6 +52,16 @@ internal sealed class SnapGlyphStencilCache
         }
 
         PdfPath outline = new(pathData, PdfPathFillType.Winding);
+
+        if (areaCoverage)
+        {
+            outline = SnapStemDarkening.Darken(
+                outline,
+                glyphToDevice,
+                Typeface.GetStandardVerticalStemWidth(glyphId),
+                Typeface.GetStandardHorizontalStemWidth(glyphId));
+        }
+
         PdfMatrix placement = new(
             glyphToDevice.ScaleX,
             glyphToDevice.SkewX,

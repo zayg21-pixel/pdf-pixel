@@ -106,6 +106,12 @@ public sealed class CffPdfTypeface : IPdfTypeface
     /// <inheritdoc/>
     public ReadOnlyMemory<byte> GetPath(ushort gid) => (IsGidExists(gid)) ? PathEvaluator.ResolvePath(_font, _font.Characters[gid]) : ReadOnlyMemory<byte>.Empty;
 
+    /// <inheritdoc/>
+    public float? GetStandardVerticalStemWidth(ushort gid) => (IsGidExists(gid)) ? _font.Characters[gid].GetStandardVerticalStemWidth(_font) : null;
+
+    /// <inheritdoc/>
+    public float? GetStandardHorizontalStemWidth(ushort gid) => (IsGidExists(gid)) ? _font.Characters[gid].GetStandardHorizontalStemWidth(_font) : null;
+
     /// <summary>
     /// Always returns null.
     /// </summary>

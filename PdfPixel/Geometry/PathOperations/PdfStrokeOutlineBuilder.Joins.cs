@@ -26,9 +26,9 @@ public static partial class PdfStrokeOutlineBuilder
             // Concave side: route the inner contour back through the vertex before stepping out to the
             // outgoing offset. Anchoring the overlap at the centerline keeps the winding number consistent
             // when a leg is shorter than the stroke radius (the short-leg problem).
-            result.LineTo(PdfVectorMath.ToPdfPoint(vertex));
+            result.LineTo(PdfPoint.AsPdfPoint(vertex));
             Vector2 concaveEnd = PdfVectorMath.Offset(vertex, outgoingTangent, halfWidth);
-            result.LineTo(PdfVectorMath.ToPdfPoint(concaveEnd));
+            result.LineTo(PdfPoint.AsPdfPoint(concaveEnd));
             return;
         }
 
@@ -42,7 +42,7 @@ public static partial class PdfStrokeOutlineBuilder
             case PdfStrokeJoin.Bevel:
             {
                 Vector2 end = PdfVectorMath.Offset(vertex, outgoingTangent, halfWidth);
-                result.LineTo(PdfVectorMath.ToPdfPoint(end));
+                result.LineTo(PdfPoint.AsPdfPoint(end));
                 break;
             }
             default:
@@ -69,13 +69,13 @@ public static partial class PdfStrokeOutlineBuilder
             float miterLength = Vector2.Distance(miterPoint, vertex);
             if (miterLength / halfWidth <= MathF.Max(miterLimit, 1f))
             {
-                result.LineTo(PdfVectorMath.ToPdfPoint(miterPoint));
-                result.LineTo(PdfVectorMath.ToPdfPoint(end));
+                result.LineTo(PdfPoint.AsPdfPoint(miterPoint));
+                result.LineTo(PdfPoint.AsPdfPoint(end));
                 return;
             }
         }
 
-        result.LineTo(PdfVectorMath.ToPdfPoint(end));
+        result.LineTo(PdfPoint.AsPdfPoint(end));
     }
 
     private static void AddCap(PdfPathBuilder result, Vector2 pivot, Vector2 outwardTangent, float halfWidth, PdfStrokeCap cap)
@@ -94,15 +94,15 @@ public static partial class PdfStrokeOutlineBuilder
                 Vector2 end = PdfVectorMath.Offset(pivot, -outwardTangent, halfWidth);
                 Vector2 startExtended = start + (outwardTangent * halfWidth);
                 Vector2 endExtended = end + (outwardTangent * halfWidth);
-                result.LineTo(PdfVectorMath.ToPdfPoint(startExtended));
-                result.LineTo(PdfVectorMath.ToPdfPoint(endExtended));
-                result.LineTo(PdfVectorMath.ToPdfPoint(end));
+                result.LineTo(PdfPoint.AsPdfPoint(startExtended));
+                result.LineTo(PdfPoint.AsPdfPoint(endExtended));
+                result.LineTo(PdfPoint.AsPdfPoint(end));
                 break;
             }
             default:
             {
                 Vector2 end = PdfVectorMath.Offset(pivot, -outwardTangent, halfWidth);
-                result.LineTo(PdfVectorMath.ToPdfPoint(end));
+                result.LineTo(PdfPoint.AsPdfPoint(end));
                 break;
             }
         }

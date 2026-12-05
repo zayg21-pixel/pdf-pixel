@@ -80,10 +80,20 @@ public class CffPrivateDictReader
                     result.NominalWidthX = operands.LastAsFloat();
                     break;
                 }
+            case CffConstants.PrivateDictOperatorStdHW:
+                {
+                    result.StdHW = operands.LastAsFloat();
+                    break;
+                }
+            case CffConstants.PrivateDictOperatorStdVW:
+                {
+                    result.StdVW = operands.LastAsFloat();
+                    break;
+                }
             default:
                 {
-                    // BlueValues, OtherBlues, FamilyBlues, FamilyOtherBlues, StdHW, StdVW -- all hint
-                    // data, discarded for the same reason as the escaped operators above.
+                    // BlueValues, OtherBlues, FamilyBlues, FamilyOtherBlues -- all hint data, discarded for
+                    // the same reason as the escaped operators above.
                     break;
                 }
         }

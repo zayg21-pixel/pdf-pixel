@@ -210,9 +210,7 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
             return point;
         }
 
-        Vector2 mapped = Vector2.Transform(new Vector2(point.X, point.Y), AsMatrix3x2(this));
-
-        return new PdfPoint(mapped.X, mapped.Y);
+        return PdfPoint.AsPdfPoint(Vector2.Transform(PdfPoint.AsVector2(point), AsMatrix3x2(this)));
     }
 
     /// <summary>
@@ -303,8 +301,8 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
         => $"[{ScaleX.ToString(CultureInfo.InvariantCulture)} {SkewY.ToString(CultureInfo.InvariantCulture)} {SkewX.ToString(CultureInfo.InvariantCulture)} {ScaleY.ToString(CultureInfo.InvariantCulture)} {TranslateX.ToString(CultureInfo.InvariantCulture)} {TranslateY.ToString(CultureInfo.InvariantCulture)}]";
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Matrix3x2 AsMatrix3x2(in PdfMatrix matrix) => Unsafe.As<PdfMatrix, Matrix3x2>(ref Unsafe.AsRef(in matrix));
+    internal static Matrix3x2 AsMatrix3x2(in PdfMatrix matrix) => Unsafe.As<PdfMatrix, Matrix3x2>(ref Unsafe.AsRef(in matrix));
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static PdfMatrix AsPdfMatrix(Matrix3x2 matrix) => Unsafe.As<Matrix3x2, PdfMatrix>(ref matrix);
+    internal static PdfMatrix AsPdfMatrix(Matrix3x2 matrix) => Unsafe.As<Matrix3x2, PdfMatrix>(ref matrix);
 }

@@ -42,6 +42,22 @@ public interface IPdfTypeface : IDisposable
     ReadOnlyMemory<byte> GetPath(ushort gid);
 
     /// <summary>
+    /// Gets the dominant width of vertical stems the font program declares for the given glyph id, in em-relative
+    /// units (1.0 = one em).
+    /// </summary>
+    /// <returns>The width, or <see langword="null"/> if the font program declares none or <paramref name="gid"/> does
+    /// not exist in this typeface.</returns>
+    float? GetStandardVerticalStemWidth(ushort gid);
+
+    /// <summary>
+    /// Gets the dominant width of horizontal stems the font program declares for the given glyph id, in em-relative
+    /// units (1.0 = one em).
+    /// </summary>
+    /// <returns>The width, or <see langword="null"/> if the font program declares none or <paramref name="gid"/> does
+    /// not exist in this typeface.</returns>
+    float? GetStandardHorizontalStemWidth(ushort gid);
+
+    /// <summary>
     /// Gets the glyph id this typeface's own cmap maps the given Unicode string to, or null if none
     /// is known. Meaningful only for a fallback/substitution typeface (always TrueType in practice,
     /// so the only kind with a cmap available for this) used to find a glyph for a character an

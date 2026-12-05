@@ -100,7 +100,7 @@ internal static class PdfAnnotationTextRenderer
         float ascent = typeface.Metrics.Ascent * LineCaptionFontSize;
         float descent = typeface.Metrics.Descent * LineCaptionFontSize;
         bool isInline = position == PdfLineCaptionPosition.Inline
-            && width + LineCaptionFontSize <= PdfAnnotationGeometry.GetDistance(lineStart, lineEnd);
+            && width + LineCaptionFontSize <= PdfPoint.Distance(lineStart, lineEnd);
         bool isTopBelowLine = leaderLength < 0f;
         float topClearance = (lineWidth / 2f) + leaderExtension;
 

@@ -248,11 +248,5 @@ public sealed class PdfPanelInput
     }
 
     private bool HasTravelledDragDistance(in PdfPanelPointerPosition pressPosition, in PdfPanelPointerPosition position)
-    {
-        float deltaX = position.PanelPosition.X - pressPosition.PanelPosition.X;
-        float deltaY = position.PanelPosition.Y - pressPosition.PanelPosition.Y;
-
-        return (deltaX * deltaX) + (deltaY * deltaY)
-            >= MinimumDragDistance * MinimumDragDistance;
-    }
+        => PdfPoint.Distance(pressPosition.PanelPosition, position.PanelPosition) >= MinimumDragDistance;
 }

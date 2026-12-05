@@ -88,7 +88,7 @@ public abstract class PdfTextMarkupAnnotation : PdfMarkupAnnotation
     private protected static (PdfMatrix Matrix, float HalfLength, float Height) GetBaselineFrame(PdfPoint[] quad)
     {
         PdfMatrix lineMatrix = PdfAnnotationGeometry.CreateLineMatrix(quad[1], quad[0]);
-        float halfLength = PdfAnnotationGeometry.GetDistance(quad[1], quad[0]) / 2f;
+        float halfLength = PdfPoint.Distance(quad[1], quad[0]) / 2f;
         float height = lineMatrix.Invert().MapPoint(quad[2]).Y;
 
         return (lineMatrix, halfLength, height);

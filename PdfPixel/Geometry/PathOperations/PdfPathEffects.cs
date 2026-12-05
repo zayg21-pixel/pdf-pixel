@@ -10,7 +10,6 @@ namespace PdfPixel.Geometry.PathOperations;
 public static class PdfPathEffects
 {
     private const float CornerTurnDegrees = 30f;
-    private const int AreaSamplesPerSegment = 4;
 
     /// <summary>
     /// Returns a copy of <paramref name="path"/> whose closed subpaths are replaced by the outer boundary of circles of
@@ -80,7 +79,7 @@ public static class PdfPathEffects
             return false;
         }
 
-        float signedArea = GetSignedArea(segments);
+        float signedArea = PdfVectorMath.GetSignedArea(segments);
 
         if (signedArea == 0f)
         {
@@ -124,7 +123,7 @@ public static class PdfPathEffects
             intersections[index] = PdfVectorMath.GetCircleIntersection(centers[index], centers[(index + 1) % centers.Count], radius, leftSide: !isCounterClockwise);
         }
 
-        result.MoveTo(PdfVectorMath.ToPdfPoint(intersections[intersections.Length - 1]));
+        result.MoveTo(PdfPoint.AsPdfPoint(intersections[intersections.Length - 1]));
 
         for (int index = 0; index < centers.Count; index++)
         {
@@ -150,29 +149,6 @@ public static class PdfPathEffects
         }
 
         return drawnSegments;
-    }
-
-    /// <summary>
-    /// Signed area enclosed by <paramref name="segments"/>, from <see cref="AreaSamplesPerSegment"/> points on each.
-    /// </summary>
-    private static float GetSignedArea(List<IPdfContourSegment> segments)
-    {
-        float doubledArea = 0f;
-        Vector2 previous = segments[segments.Count - 1].End;
-
-        for (int index = 0; index < segments.Count; index++)
-        {
-            IPdfContourSegment segment = segments[index];
-
-            for (int sample = 0; sample < AreaSamplesPerSegment; sample++)
-            {
-                Vector2 point = segment.Evaluate(sample / (float)AreaSamplesPerSegment);
-                doubledArea += (previous.X * point.Y) - (point.X * previous.Y);
-                previous = point;
-            }
-        }
-
-        return doubledArea / 2f;
     }
 
     /// <summary>

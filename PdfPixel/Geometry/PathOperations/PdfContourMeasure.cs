@@ -25,7 +25,7 @@ public sealed class PdfContourMeasure
     {
         if (Segments.Count > 0)
         {
-            builder.MoveTo(PdfVectorMath.ToPdfPoint(Segments[0].Start));
+            builder.MoveTo(PdfPoint.AsPdfPoint(Segments[0].Start));
 
             for (int index = 0; index < Segments.Count; index++)
             {

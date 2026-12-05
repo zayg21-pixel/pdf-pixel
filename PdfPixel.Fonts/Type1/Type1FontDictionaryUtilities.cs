@@ -26,6 +26,8 @@ internal static class Type1FontDictionaryUtilities
     private const string EncodingKey = "Encoding";
     private const string SubrsKey = "Subrs";
     private const string FontBboxKey = "FontBBox";
+    private const string StdHWKey = "StdHW";
+    private const string StdVWKey = "StdVW";
 
     /// <summary>
     /// Extract the LenIV value from a font dictionary's /Private sub-dictionary if present.
@@ -181,6 +183,18 @@ internal static class Type1FontDictionaryUtilities
     }
 
     /// <summary>
+    /// Extracts the dominant horizontal stem width (/StdHW in /Private), in font units, or <see langword="null"/>
+    /// when absent or malformed.
+    /// </summary>
+    public static float? GetStdHW(PostScriptDictionary fontDict) => GetPrivateArrayNumber(fontDict, StdHWKey);
+
+    /// <summary>
+    /// Extracts the dominant vertical stem width (/StdVW in /Private), in font units, or <see langword="null"/>
+    /// when absent or malformed.
+    /// </summary>
+    public static float? GetStdVW(PostScriptDictionary fontDict) => GetPrivateArrayNumber(fontDict, StdVWKey);
+
+    /// <summary>
     /// Extract FontMatrix (array of 6 numbers) if present. Returns null when absent or malformed.
     /// </summary>
     /// <param name="fontDict">Top-level font dictionary.</param>
@@ -261,6 +275,26 @@ internal static class Type1FontDictionaryUtilities
             }
 
             return vector;
+        }
+
+        return null;
+    }
+
+    private static float? GetPrivateArrayNumber(PostScriptDictionary fontDict, string key)
+    {
+        if (fontDict == null)
+        {
+            return null;
+        }
+
+        if (fontDict.Entries.TryGetValue(PrivateKey, out PostScriptToken? privateToken)
+            && privateToken is PostScriptDictionary privateDict
+            && privateDict.Entries.TryGetValue(key, out PostScriptToken? arrayToken)
+            && arrayToken is IPostScriptCollection array
+            && array.Items.Count > 0
+            && array.Items[0] is PostScriptNumber number)
+        {
+            return number.Number;
         }
 
         return null;

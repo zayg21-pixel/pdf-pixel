@@ -122,8 +122,8 @@ internal static class PdfAnnotationGeometry
     public static PdfPoint[] MoveLine(in PdfPoint start, in PdfPoint end, float leaderLength, float leaderOffset)
     {
         PdfMatrix lineMatrix = CreateLineMatrix(start, end);
-        float halfLength = GetDistance(start, end) / 2f;
-        float distance = GetLeaderLineStart(leaderLength, leaderOffset) + leaderLength;
+        float halfLength = PdfPoint.Distance(start, end) / 2f;
+        float distance =GetLeaderLineStart(leaderLength, leaderOffset) + leaderLength;
 
         return new PdfPoint[] { lineMatrix.MapPoint(new PdfPoint(-halfLength, distance)), lineMatrix.MapPoint(new PdfPoint(halfLength, distance)) };
     }
@@ -147,7 +147,7 @@ internal static class PdfAnnotationGeometry
         }
 
         PdfMatrix lineMatrix = CreateLineMatrix(start, end);
-        float halfLength = GetDistance(start, end) / 2f;
+        float halfLength = PdfPoint.Distance(start, end) / 2f;
         float leaderStart = GetLeaderLineStart(leaderLength, leaderOffset);
         float leaderEnd = leaderStart + leaderLength + (MathF.Sign(leaderLength) * leaderExtension);
 
@@ -176,7 +176,7 @@ internal static class PdfAnnotationGeometry
         if (clearArea != null && clearArea.Value.Top <= 0f && clearArea.Value.Bottom >= 0f)
         {
             PdfMatrix lineMatrix = CreateLineMatrix(start, end);
-            float halfLength = GetDistance(start, end) / 2f;
+            float halfLength = PdfPoint.Distance(start, end) / 2f;
 
             AddLineSegment(builder, lineMatrix, -halfLength, Math.Min(clearArea.Value.Left, halfLength));
             AddLineSegment(builder, lineMatrix, Math.Max(clearArea.Value.Right, -halfLength), halfLength);
@@ -188,17 +188,6 @@ internal static class PdfAnnotationGeometry
         }
 
         return builder.ToPath();
-    }
-
-    /// <summary>
-    /// Returns the distance between <paramref name="start"/> and <paramref name="end"/>.
-    /// </summary>
-    public static float GetDistance(in PdfPoint start, in PdfPoint end)
-    {
-        float deltaX = end.X - start.X;
-        float deltaY = end.Y - start.Y;
-
-        return MathF.Sqrt((deltaX * deltaX) + (deltaY * deltaY));
     }
 
     /// <summary>
@@ -286,10 +275,10 @@ internal static class PdfAnnotationGeometry
     /// </summary>
     public static void AddInsetLeftTopEdges(PdfPathBuilder builder, PdfPoint[] quadrilateral, float edgeInset, float endInset)
     {
-        Vector2 cornerSum = PdfVectorMath.ToVector2(quadrilateral[0])
-            + PdfVectorMath.ToVector2(quadrilateral[1])
-            + PdfVectorMath.ToVector2(quadrilateral[2])
-            + PdfVectorMath.ToVector2(quadrilateral[3]);
+        Vector2 cornerSum = PdfPoint.AsVector2(quadrilateral[0])
+            + PdfPoint.AsVector2(quadrilateral[1])
+            + PdfPoint.AsVector2(quadrilateral[2])
+            + PdfPoint.AsVector2(quadrilateral[3]);
         Vector2 center = cornerSum / 4f;
 
         (Vector2 Point, Vector2 Direction) bottom = InsetEdge(quadrilateral[0], quadrilateral[1], center, endInset);
@@ -297,9 +286,9 @@ internal static class PdfAnnotationGeometry
         (Vector2 Point, Vector2 Direction) top = InsetEdge(quadrilateral[2], quadrilateral[3], center, edgeInset);
         (Vector2 Point, Vector2 Direction) right = InsetEdge(quadrilateral[3], quadrilateral[0], center, endInset);
 
-        builder.MoveTo(PdfVectorMath.ToPdfPoint(PdfVectorMath.IntersectLines(left.Point, left.Direction, bottom.Point, bottom.Direction)));
-        builder.LineTo(PdfVectorMath.ToPdfPoint(PdfVectorMath.IntersectLines(left.Point, left.Direction, top.Point, top.Direction)));
-        builder.LineTo(PdfVectorMath.ToPdfPoint(PdfVectorMath.IntersectLines(top.Point, top.Direction, right.Point, right.Direction)));
+        builder.MoveTo(PdfPoint.AsPdfPoint(PdfVectorMath.IntersectLines(left.Point, left.Direction, bottom.Point, bottom.Direction)));
+        builder.LineTo(PdfPoint.AsPdfPoint(PdfVectorMath.IntersectLines(left.Point, left.Direction, top.Point, top.Direction)));
+        builder.LineTo(PdfPoint.AsPdfPoint(PdfVectorMath.IntersectLines(top.Point, top.Direction, right.Point, right.Direction)));
     }
 
     /// <summary>
@@ -308,8 +297,8 @@ internal static class PdfAnnotationGeometry
     /// </summary>
     private static (Vector2 Point, Vector2 Direction) InsetEdge(in PdfPoint start, in PdfPoint end, Vector2 center, float distance)
     {
-        Vector2 from = PdfVectorMath.ToVector2(start);
-        Vector2 direction = PdfVectorMath.Direction(from, PdfVectorMath.ToVector2(end));
+        Vector2 from = PdfPoint.AsVector2(start);
+        Vector2 direction = PdfVectorMath.Direction(from, PdfPoint.AsVector2(end));
         Vector2 normal = PdfVectorMath.LeftNormal(direction, distance);
 
         if (Vector2.Dot(normal, center - from) < 0)
