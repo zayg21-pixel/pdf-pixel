@@ -70,9 +70,6 @@ Item numbers are stable: removing an item never renumbers the others.
 48. Tiling windows are always isolated; cells with a non-Normal blend mode must be drawn in place (11.6.7 NOTE 1).
 
 ## Buggy PDFs
-- bug888437 - matte issue, I believe, edge artifacts
-- bug1123803, bug1199237, bug1753075 - AA effect gives difference on left top corner, text not readiable on black
-- bug1755507 - wrong background color
 - issue6931_reduced - incorrect color
 - issue17215- wrong color of caret
 

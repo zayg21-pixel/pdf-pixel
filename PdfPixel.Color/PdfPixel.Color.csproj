@@ -12,8 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="EmbeddedData\CompactCmyk.icc" />
-    <None Include="NOTICE.txt" Pack="true" PackagePath="notices\PdfPixel.Color.txt" />
+    <EmbeddedResource Include="EmbeddedData\Tr001Cmyk.icc" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">

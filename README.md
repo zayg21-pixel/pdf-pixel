@@ -191,6 +191,5 @@ PDF Pixel is licensed under the [MIT License](LICENSE). Bundled third-party reso
 
 - [PdfPixel/NOTICE.txt](PdfPixel/NOTICE.txt)
 - [PdfPixel.Fonts/NOTICE.txt](PdfPixel.Fonts/NOTICE.txt)
-- [PdfPixel.Color/NOTICE.txt](PdfPixel.Color/NOTICE.txt)
 
 Every package carries the notices for the assemblies it ships, under `notices/`.
