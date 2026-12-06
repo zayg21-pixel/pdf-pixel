@@ -23,9 +23,10 @@ namespace PdfPixel.Gold.Utilities;
 /// </summary>
 internal static class PdfUtilities
 {
-    // Snapshots are only comparable when every run renders at the same size, so the page size is
-    // used as-is.
-    private const float Scale = 1f;
+    // Snapshots are only comparable when every run renders at the same size, so a page is rendered at
+    // its own size unless it has more pixels than this, 8 megabytes of RGBA output, when it is scaled
+    // down to fit.
+    private const int MaximumPixelCount = 1 << 21;
 
     // Each output sample is one byte, as the PNG snapshots store them.
     private const int OutputBitsPerComponent = 8;
@@ -90,8 +91,9 @@ internal static class PdfUtilities
     private static PdfImageSamples RenderPage(PdfSnapSurfaceParameters surfaceParameters, IPdfPage page, PdfOptionalContentStates optionalContentStates)
     {
         // CropBox is the visible page area in PDF units; scale it to get the output image size.
-        int width = (int)(page.CropBox.Width * Scale);
-        int height = (int)(page.CropBox.Height * Scale);
+        float scale = GetScale(page.CropBox);
+        int width = (int)(page.CropBox.Width * scale);
+        int height = (int)(page.CropBox.Height * scale);
 
         if (width < 1 || height < 1)
         {
@@ -116,17 +118,33 @@ internal static class PdfUtilities
             PdfAnnotationStates.Empty,
             executionObserver);
 
-        return RenderWithSnap(page, width, height, executionContext, executionObserver, surfaceParameters);
+        return RenderWithSnap(page, scale, width, height, executionContext, executionObserver, surfaceParameters);
     }
 
-    private static PdfImageSamples RenderWithSnap(IPdfPage page, int width, int height, PdfCommandExecutionContext executionContext, IPdfExecutionObserver executionObserver, PdfSnapSurfaceParameters surfaceParameters)
+    /// <summary>
+    /// Returns the scale a page with <paramref name="cropBox"/> is rendered at: 1, or less when the page would have more
+    /// than <see cref="MaximumPixelCount"/> pixels.
+    /// </summary>
+    private static float GetScale(PdfRectangle cropBox)
+    {
+        double pixelCount = (double)cropBox.Width * cropBox.Height;
+
+        if (pixelCount <= MaximumPixelCount)
+        {
+            return 1f;
+        }
+
+        return (float)Math.Sqrt(MaximumPixelCount / pixelCount);
+    }
+
+    private static PdfImageSamples RenderWithSnap(IPdfPage page, float scale, int width, int height, PdfCommandExecutionContext executionContext, IPdfExecutionObserver executionObserver, PdfSnapSurfaceParameters surfaceParameters)
     {
         // The surface draws premultiplied RGBA over nothing straight onto the samples; the page is shown over white paper.
         PdfImageChannel[] channels = [PdfImageChannel.Component(0), PdfImageChannel.Component(1), PdfImageChannel.Component(2), PdfImageChannel.Alpha];
         PdfImageSamples samples = new(width, height, PdfImageSampleFormat.Integer, OutputBitsPerComponent, channels, isPremultiplied: true);
         samples.Clear();
         PdfSnapSurface surface = new(samples, surfaceParameters, executionContext, NullLogger<PdfSnapSurface>.Instance);
-        DrawPage(surface, page, executionObserver);
+        DrawPage(surface, page, scale, executionObserver);
         ComposeOverWhite(samples);
 
         return samples;
@@ -166,7 +184,7 @@ internal static class PdfUtilities
         }
     }
 
-    private static void DrawPage(IPdfCommandProcessor processor, IPdfPage page, IPdfExecutionObserver executionObserver)
+    private static void DrawPage(IPdfCommandProcessor processor, IPdfPage page, float scale, IPdfExecutionObserver executionObserver)
     {
         // Save the execution context's state before applying the page transform, so it can be restored afterwards.
         processor.Process(SaveStateCommand.Instance);
@@ -174,7 +192,7 @@ internal static class PdfUtilities
         // PDF content is authored with the origin at the bottom-left and Y increasing upward, while
         // the canvas has the origin at the top-left and Y increasing downward, so the page must be
         // translated and flipped vertically to land right-side-up in the output image.
-        processor.ApplyPageTransformations(page.CropBox, scale: Scale, clipToBounds: false);
+        processor.ApplyPageTransformations(page.CropBox, scale: scale, clipToBounds: false);
 
         // Records everything the page group holds, so it can be composited as one group.
         PdfCommandRecorder pageContent = new();
