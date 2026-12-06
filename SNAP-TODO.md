@@ -8,6 +8,18 @@ Item numbers are stable: removing an item never renumbers the others.
 2. One locking model for `PdfDocumentObjectCache` and the pool (the pool locks internally, the object cache relies on `DocumentLocker`).
 49. Thumbnails are never let go: scrolling the thumbnails of an 800+ page document drains all memory. A thumbnail's cache is dropped when it becomes invisible. `PdfThumbnailViewModel.IsVisible = false` disposes its request; the WPF demo sets it only from the item's `Unloaded` (`DocumentTabView.xaml.cs`), which fires only when the ListBox virtualizes its items and never when the side panel is collapsed. Report invisibility from the viewport instead.
 
+File	Peak (MB)	Managed (MB)	Still held after the page (MB)
+issue8019.pdf	654.6	646.6	540.6
+issue9418.pdf	310.0	312.4	284.6
+bug1791583.pdf.pdf	288.0	285.3	251.6
+issue12810.pdf	192.7	191.6	159.0
+tiling-pattern-large-steps.pdf	128.7	134.1	127.9
+issue1905.pdf	125.2	131.0	105.1
+issue14982.pdf	67.1	66.3	47.8
+bug1077808.pdf.pdf	62.9	77.1	54.6
+bug1753983.pdf.pdf	61.8	66.0	30.1
+issue17981.pdf	59.2	54.7	13.9
+
 ## Color
 
 3. Separation `/None` paints nothing; Separation `/All` complements the tint on an additive output (gray `1 - tint`), both ignoring `alternateSpace` and `tintTransform`; a DeviceN whose names are all `/None` paints nothing, one mixing `/None` with other names stays as is (ISO 32000-2 8.6.6.4, 8.6.6.5). Test pages for all three.
@@ -70,7 +82,7 @@ Item numbers are stable: removing an item never renumbers the others.
 48. Tiling windows are always isolated; cells with a non-Normal blend mode must be drawn in place (11.6.7 NOTE 1).
 
 ## Buggy PDFs
-- issue6931_reduced - incorrect color
 - issue17215- wrong color of caret
 
 Stopped at 2129
+

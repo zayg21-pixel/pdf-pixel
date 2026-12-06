@@ -37,28 +37,21 @@ internal static class PdfUtilities
     private const uint ComponentSpread = 0x00010101u;
 
     /// <summary>
-    /// Creates the reader every command renders with, reading into <paramref name="memoryPool"/>.
-    /// </summary>
-    public static PdfDocumentReader CreateReader(PdfMemoryPool memoryPool)
-    {
-        // A font substitutor is used to substitute system fonts for fonts not embedded in the PDF, and
-        // PdfDocumentReader is the entry point for parsing PDF files.
-        PdfFontSubstitutor fontSubstitutor = PdfFontSubstitutorFactory.Create(NullLoggerFactory.Instance);
-
-        return new(NullLoggerFactory.Instance, fontSubstitutor, memoryPool);
-    }
-
-    /// <summary>
     /// Renders the requested pages of the document one at a time, or every page when no page number
     /// is given, with the Snap rasterizer, as opaque 8-bit RGBA samples. An encrypted document needs
-    /// its user password.
+    /// its user password. Fonts not embedded in the PDF are substituted from <paramref name="fontSubstitutor"/>.
     /// </summary>
-    public static IEnumerable<(int PageNumber, PdfImageSamples Samples)> RenderPages(PdfDocumentReader reader, string pdfPath, IReadOnlyList<int> pageNumbers, string? password)
+    public static IEnumerable<(int PageNumber, PdfImageSamples Samples)> RenderPages(PdfFontSubstitutor fontSubstitutor, string pdfPath, IReadOnlyList<int> pageNumbers, string? password)
     {
         if (!File.Exists(pdfPath))
         {
             throw new FileNotFoundException($"{pdfPath} is not downloaded; run setup first.", pdfPath);
         }
+
+        // Every document gets its own memory pool, so what one document rented is let go with it rather
+        // than kept for the documents after it. PdfDocumentReader is the entry point for parsing PDF files.
+        using PdfMemoryPool memoryPool = new();
+        PdfDocumentReader reader = new(NullLoggerFactory.Instance, fontSubstitutor, memoryPool);
 
         // The reader parses lazily from the stream it is given, so the whole document is read into
         // memory first and never touches the disk again while it renders.

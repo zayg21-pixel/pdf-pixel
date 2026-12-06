@@ -1,3 +1,4 @@
+using PdfPixel.Fonts.Substitution;
 using PdfPixel.Gold.Manifest;
 using PdfPixel.Gold.Utilities;
 using PdfPixel.Imaging.Processing.Pipeline;
@@ -18,7 +19,7 @@ internal static class AddCommand
     /// <summary>
     /// Registers the PDF described by the arguments and returns the process exit code: 0 on success.
     /// </summary>
-    public static async Task<int> RunAsync(GoldPaths paths, PdfDocumentReader reader, GoldManifest manifest, string[] arguments)
+    public static async Task<int> RunAsync(GoldPaths paths, PdfFontSubstitutor fontSubstitutor, GoldManifest manifest, string[] arguments)
     {
         string? password = null;
         string? origin = null;
@@ -114,7 +115,7 @@ internal static class AddCommand
         {
             stopwatch.Start();
 
-            foreach ((int PageNumber, PdfImageSamples Samples) renderedPage in PdfUtilities.RenderPages(reader, pdfPath, pages, password))
+            foreach ((int PageNumber, PdfImageSamples Samples) renderedPage in PdfUtilities.RenderPages(fontSubstitutor, pdfPath, pages, password))
             {
                 stopwatch.Stop();
 

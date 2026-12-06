@@ -1,7 +1,8 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using PdfPixel.Fonts.Substitution;
 using PdfPixel.Gold.Manifest;
 using PdfPixel.Gold.Commands;
 using PdfPixel.Gold.Utilities;
-using PdfPixel.Memory;
 
 namespace PdfPixel.Gold;
 
@@ -43,9 +44,7 @@ internal sealed class Program
 
         if (command == "add")
         {
-            using PdfMemoryPool addMemoryPool = new();
-
-            return await AddCommand.RunAsync(paths, PdfUtilities.CreateReader(addMemoryPool), manifest, commandArguments);
+            return await AddCommand.RunAsync(paths, PdfFontSubstitutorFactory.Create(NullLoggerFactory.Instance), manifest, commandArguments);
         }
 
         if (command == "remove")
@@ -66,20 +65,20 @@ internal sealed class Program
             return 1;
         }
 
-        using PdfMemoryPool memoryPool = new();
-        PdfDocumentReader reader = PdfUtilities.CreateReader(memoryPool);
+        // Substitutes system fonts for fonts not embedded in the PDF; the system fonts are loaded once for the whole run.
+        PdfFontSubstitutor fontSubstitutor = PdfFontSubstitutorFactory.Create(NullLoggerFactory.Instance);
 
         if (command == "generate")
         {
-            return GenerateCommand.Run(paths, reader, entries, options);
+            return GenerateCommand.Run(paths, fontSubstitutor, entries, options);
         }
 
         if (command == "analyze")
         {
-            return AnalyzeCommand.Run(paths, reader, entries, options);
+            return AnalyzeCommand.Run(paths, fontSubstitutor, entries, options);
         }
 
-        return CompareCommand.Run(paths, reader, entries, options);
+        return CompareCommand.Run(paths, fontSubstitutor, entries, options);
     }
 
     private static void PrintUsage()
