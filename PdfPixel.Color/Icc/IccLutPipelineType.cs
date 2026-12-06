@@ -6,9 +6,9 @@ namespace PdfPixel.Color.Icc;
 public enum IccLutPipelineType
 {
     /// <summary>
-    /// Legacy lut8 / lut16 (mft1 / mft2) pipeline.
+    /// Legacy lut8 (mft1) pipeline.
     /// </summary>
-    Lut = 0,
+    Lut8 = 0,
 
     /// <summary>
     /// Multi-process element A2B (mAB) pipeline.
@@ -18,5 +18,10 @@ public enum IccLutPipelineType
     /// <summary>
     /// Multi-process element B2A (mBA) pipeline.
     /// </summary>
-    Mba = 2
+    Mba = 2,
+
+    /// <summary>
+    /// Legacy lut16 (mft2) pipeline; a Lab side puts 100 at 0xFF00.
+    /// </summary>
+    Lut16 = 3
 }

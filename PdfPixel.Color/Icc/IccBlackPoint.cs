@@ -89,11 +89,11 @@ public static class IccBlackPoint
     /// Measures the black point by round-tripping the PCS black through the perceptual output table in CIE XYZ (D50).
     /// </summary>
     /// <param name="header">The ICC profile header.</param>
-    /// <param name="perceptualOutput">The perceptual PCS to device table.</param>
+    /// <param name="perceptualOutput">The perceptual profile connection space to device transform.</param>
     /// <param name="deviceToPcs">The device to profile connection space transform.</param>
     /// <param name="pcsToXyz">The profile connection space to CIE XYZ transform, or null when no conversion is needed.</param>
     /// <returns>The black point.</returns>
-    public static Vector4 GetPerceptualBlackPoint(IccProfileHeader header, IccLutPipeline perceptualOutput, IColorTransform deviceToPcs, IColorTransform? pcsToXyz)
+    public static Vector4 GetPerceptualBlackPoint(IccProfileHeader header, IColorTransform perceptualOutput, IColorTransform deviceToPcs, IColorTransform? pcsToXyz)
     {
         if (header == null)
         {
@@ -116,7 +116,7 @@ public static class IccBlackPoint
             pcsBlack = new Vector4(0f, NeutralLabEncoded, NeutralLabEncoded, 0f);
         }
 
-        Vector4 device = perceptualOutput.Transform.Transform(pcsBlack);
+        Vector4 device = perceptualOutput.Transform(pcsBlack);
         Vector3 lab = DeviceToLab(header, deviceToPcs, pcsToXyz, device);
 
         return ToNeutralBlackPoint(lab);

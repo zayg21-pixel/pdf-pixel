@@ -12,6 +12,12 @@ namespace PdfPixel.Color.Icc;
 public sealed class IccProfileTransform
 {
     private const int IntentCount = 4;
+    private const float Lut16LabMaximum = 65280f;
+    private const float LabMaximum = 65535f;
+
+    // lut16 tags put Lab 100 at 0xFF00; the PCS transforms take it at 0xFFFF.
+    private static readonly MatrixColorTransform Lut16LabToLabTransform = new(Matrix4x4.CreateScale(LabMaximum / Lut16LabMaximum));
+    private static readonly MatrixColorTransform LabToLut16LabTransform = new(Matrix4x4.CreateScale(Lut16LabMaximum / LabMaximum));
 
     private readonly IccLutPipeline?[] _intentLuts = new IccLutPipeline?[IntentCount];
     private readonly IColorTransform?[] _blackPointCompensationTransforms = new IColorTransform?[IntentCount];
@@ -202,7 +208,7 @@ public sealed class IccProfileTransform
 
         if (intentLut != null)
         {
-            return new ChainedColorTransform(blackPointCompensation, _lutXyzToPcsTransform, intentLut.Transform);
+            return new ChainedColorTransform(blackPointCompensation, _lutXyzToPcsTransform, GetPcsToLutTransform(intentLut));
         }
         else if (_modelInverseTransform != null)
         {
@@ -232,11 +238,37 @@ public sealed class IccProfileTransform
         IccLutPipeline? intentLut = _intentLuts[(int)intent];
         if (intentLut != null)
         {
-            return intentLut.Transform;
+            return GetLutToPcsTransform(intentLut);
         }
 
         return _modelTransform;
     }
+
+    private IColorTransform GetLutToPcsTransform(IccLutPipeline lut)
+    {
+        if (HasLut16LabPcs(lut))
+        {
+            return new ChainedColorTransform(lut.Transform, Lut16LabToLabTransform);
+        }
+        else
+        {
+            return lut.Transform;
+        }
+    }
+
+    private IColorTransform GetPcsToLutTransform(IccLutPipeline lut)
+    {
+        if (HasLut16LabPcs(lut))
+        {
+            return new ChainedColorTransform(LabToLut16LabTransform, lut.Transform);
+        }
+        else
+        {
+            return lut.Transform;
+        }
+    }
+
+    private bool HasLut16LabPcs(IccLutPipeline lut) => lut.Type == IccLutPipelineType.Lut16 && _iccProfile.Header.Pcs == IccColorSpace.Lab;
 
     private IColorTransform? GetPcsToXyzTransform(IccRenderingIntent intent)
     {
@@ -307,7 +339,7 @@ public sealed class IccProfileTransform
                     {
                         if (perceptualOutput != null && (hasTrcModel || _iccProfile.HasA2BLut(IccRenderingIntent.Perceptual)))
                         {
-                            blackPoint = IccBlackPoint.GetPerceptualBlackPoint(header, perceptualOutput, relativeDeviceToPcs, relativePcsToXyz);
+                            blackPoint = IccBlackPoint.GetPerceptualBlackPoint(header, GetPcsToLutTransform(perceptualOutput), relativeDeviceToPcs, relativePcsToXyz);
                         }
                     }
                     else if (hasTrcModel || _iccProfile.HasA2BLut(intent))

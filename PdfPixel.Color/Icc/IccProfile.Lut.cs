@@ -148,7 +148,7 @@ public sealed partial class IccProfile
             gridPerDim[i] = uniformGridPoints;
         }
 
-        return new IccLutPipeline(inputChannels, outputChannels, gridPerDim, inputTables, clut, outputTables, matrix);
+        return new IccLutPipeline(IccLutPipelineType.Lut8, inputChannels, outputChannels, gridPerDim, inputTables, clut, outputTables, matrix);
     }
 
     /// <summary>
@@ -226,7 +226,7 @@ public sealed partial class IccProfile
             gridPerDim[i] = uniformGridPoints;
         }
 
-        return new IccLutPipeline(inputChannels, outputChannels, gridPerDim, inputTables, clut, outputTables, matrix);
+        return new IccLutPipeline(IccLutPipelineType.Lut16, inputChannels, outputChannels, gridPerDim, inputTables, clut, outputTables, matrix);
     }
 
     /// <summary>

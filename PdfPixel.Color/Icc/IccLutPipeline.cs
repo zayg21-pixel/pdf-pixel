@@ -22,8 +22,9 @@ public sealed class IccLutPipeline
     /// Create a uniform-grid (lut8 / lut16) pipeline.
     /// Input and output tables are assumed to be already normalized (0..1).
     /// </summary>
-    public IccLutPipeline(int inCh, int outCh, int[] gridPointsPerDim, IccTrc[]? inTables, float[]? clut, IccTrc[]? outTables, float[,]? matrix3x3)
+    public IccLutPipeline(IccLutPipelineType type, int inCh, int outCh, int[] gridPointsPerDim, IccTrc[]? inTables, float[]? clut, IccTrc[]? outTables, float[,]? matrix3x3)
     {
+        Type = type;
         InChannels = inCh;
         OutChannels = outCh;
         GridPointsPerDim = gridPointsPerDim;
@@ -31,7 +32,6 @@ public sealed class IccLutPipeline
         Clut = clut;
         OutputTables = outTables;
         Matrix3x3 = matrix3x3;
-        Type = IccLutPipelineType.Lut;
         _lazyTransform = new Lazy<IColorTransform>(CreateTransform);
     }
 
@@ -70,7 +70,7 @@ public sealed class IccLutPipeline
     /// <summary>
     /// ICC tag type this pipeline was parsed from.
     /// </summary>
-    public IccLutPipelineType Type { get; private set; }
+    public IccLutPipelineType Type { get; }
 
     /// <summary>
     /// A curves (one per input channel) for mAB pipelines. Null for legacy pipelines.
@@ -107,14 +107,13 @@ public sealed class IccLutPipeline
     /// </summary>
     public static IccLutPipeline CreateMab(int inCh, int outCh, int[] gridPerDim, IccTrc[]? a, IccTrc[]? m, IccTrc[]? b, float[]? clut, float[,]? matrix, float[]? offset)
     {
-        IccLutPipeline pipeline = new(inCh, outCh, gridPerDim, null, clut, null, matrix)
+        IccLutPipeline pipeline = new(IccLutPipelineType.Mab, inCh, outCh, gridPerDim, null, clut, null, matrix)
         {
             CurvesA = a,
             CurvesM = m,
             CurvesB = b,
             Matrix3x3 = matrix,
-            MatrixOffset = offset,
-            Type = IccLutPipelineType.Mab
+            MatrixOffset = offset
         };
         return pipeline;
     }
@@ -124,14 +123,13 @@ public sealed class IccLutPipeline
     /// </summary>
     public static IccLutPipeline CreateMba(int inCh, int outCh, int[] gridPerDim, IccTrc[]? a, IccTrc[]? m, IccTrc[]? b, float[]? clut, float[,]? matrix, float[]? offset)
     {
-        IccLutPipeline pipeline = new(inCh, outCh, gridPerDim, null, clut, null, matrix)
+        IccLutPipeline pipeline = new(IccLutPipelineType.Mba, inCh, outCh, gridPerDim, null, clut, null, matrix)
         {
             CurvesA = a,
             CurvesM = m,
             CurvesB = b,
             Matrix3x3 = matrix,
-            MatrixOffset = offset,
-            Type = IccLutPipelineType.Mba
+            MatrixOffset = offset
         };
         return pipeline;
     }
