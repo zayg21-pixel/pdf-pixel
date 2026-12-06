@@ -7,14 +7,17 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Imaging.Processing.Pipeline;
 
 /// <summary>
-/// Converts packed single-component samples of 1, 2, 4 or 8 bits to float colors through a table holding
+/// Converts packed single-component samples of 1 to 16 bits to float colors through a table holding
 /// the <see cref="PdfColorSampler"/> result of every code. An alpha channel following the component, at the
 /// same bit depth, becomes a float in the range 0 to 1.
 /// </summary>
 public sealed class PdfImageRowLookupStep : IPdfImageRowProcessingStep
 {
+    private const int MaximumBitsPerComponent = 16;
+
     private readonly int _width;
     private readonly int _bitsPerComponent;
+    private readonly bool _isPowerOfTwoDepth;
     private readonly int _outputComponentCount;
     private readonly bool _hasAlpha;
     private readonly int _requiredInputBits;
@@ -27,7 +30,7 @@ public sealed class PdfImageRowLookupStep : IPdfImageRowProcessingStep
     /// </summary>
     /// <param name="sampler">Sampler each code's color is taken from, reading one component in the range 0 to 1.</param>
     /// <param name="width">Number of pixels in each row.</param>
-    /// <param name="bitsPerComponent">Bit depth of each sample: 1, 2, 4 or 8.</param>
+    /// <param name="bitsPerComponent">Bit depth of each sample, 1 to 16.</param>
     /// <param name="outputComponentCount">Number of color components the sampler produces.</param>
     /// <param name="hasAlpha">Whether an alpha channel follows the component of each pixel.</param>
     public PdfImageRowLookupStep(PdfColorSampler sampler, int width, int bitsPerComponent, int outputComponentCount, bool hasAlpha)
@@ -42,9 +45,9 @@ public sealed class PdfImageRowLookupStep : IPdfImageRowProcessingStep
             throw new ArgumentOutOfRangeException(nameof(width), "Width must be positive.");
         }
 
-        if (bitsPerComponent != 1 && bitsPerComponent != 2 && bitsPerComponent != 4 && bitsPerComponent != 8)
+        if (bitsPerComponent < 1 || bitsPerComponent > MaximumBitsPerComponent)
         {
-            throw new ArgumentOutOfRangeException(nameof(bitsPerComponent), "Bits per component must be 1, 2, 4 or 8.");
+            throw new ArgumentOutOfRangeException(nameof(bitsPerComponent), "Bits per component must be 1 to 16.");
         }
 
         if (outputComponentCount <= 0)
@@ -54,6 +57,7 @@ public sealed class PdfImageRowLookupStep : IPdfImageRowProcessingStep
 
         _width = width;
         _bitsPerComponent = bitsPerComponent;
+        _isPowerOfTwoDepth = (bitsPerComponent & (bitsPerComponent - 1)) == 0;
         _outputComponentCount = outputComponentCount;
         _hasAlpha = hasAlpha;
         _requiredInputBits = width * (hasAlpha ? 2 : 1) * bitsPerComponent;
@@ -100,7 +104,7 @@ public sealed class PdfImageRowLookupStep : IPdfImageRowProcessingStep
 
         Span<float> destination = MemoryMarshal.Cast<byte, float>(output);
 
-        if (Unsafe.AreSame(ref MemoryMarshal.GetReference(input), ref MemoryMarshal.GetReference(output)))
+        if (!_isPowerOfTwoDepth || Unsafe.AreSame(ref MemoryMarshal.GetReference(input), ref MemoryMarshal.GetReference(output)))
         {
             LookupFromEnd(input, destination);
         }
@@ -116,7 +120,8 @@ public sealed class PdfImageRowLookupStep : IPdfImageRowProcessingStep
 
     /// <summary>
     /// Looks the pixels up from the last to the first, each pixel's codes read before its floats are written, so that
-    /// the floats, wider than the codes, never reach a code still to be read in the row they share.
+    /// the floats, wider than the codes, never reach a code still to be read in the row they share; also reads the
+    /// depths the fixed-length reader does not.
     /// </summary>
 #if NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

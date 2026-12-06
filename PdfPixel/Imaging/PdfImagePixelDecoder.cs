@@ -97,10 +97,9 @@ internal static class PdfImagePixelDecoder
     }
 
     /// <summary>
-    /// Returns the pixels of a color image, or <see langword="null"/> when its palette indices have a bit depth the
-    /// lookup does not read.
+    /// Returns the pixels of a color image.
     /// </summary>
-    private static PdfImageSamples? DecodeColors(
+    private static PdfImageSamples DecodeColors(
         PdfImage image,
         IPdfImageDecoder decoder,
         IPdfImageDecoder? maskDecoder,
@@ -118,13 +117,6 @@ internal static class PdfImagePixelDecoder
 
         if (colorSpace is PdfIndexedColorSpaceConverter indexed)
         {
-            int bitsPerComponent = samples.BitsPerComponent;
-
-            if (bitsPerComponent != 1 && bitsPerComponent != 2 && bitsPerComponent != 4 && bitsPerComponent != 8)
-            {
-                return null;
-            }
-
             palette = indexed.Palette;
             componentColorSpace = indexed.BaseColorSpace;
         }
@@ -144,12 +136,18 @@ internal static class PdfImagePixelDecoder
 
         try
         {
+            PdfRange[]? componentRanges = null;
+
             if (mask == null || matte?.Length != colorSteps.ComponentCount)
             {
                 matte = null;
             }
+            else
+            {
+                componentRanges = PdfImageSourceSteps.GetComponentRanges(componentColorSpace, colorSteps.ComponentCount);
+            }
 
-            return ConvertPixels(colors, colorSteps, colorKey != null, mask, matte, sampler, outputSize);
+            return ConvertPixels(colors, colorSteps, colorKey != null, mask, matte, componentRanges, sampler, outputSize);
         }
         finally
         {
@@ -227,6 +225,7 @@ internal static class PdfImagePixelDecoder
         bool hasColorKey,
         PdfImageRowSource? mask,
         float[]? matte,
+        PdfRange[]? componentRanges,
         PdfColorSampler sampler,
         in PdfIntegerSize outputSize)
     {
@@ -266,9 +265,9 @@ internal static class PdfImagePixelDecoder
 
                 colorRow.Slice(offset, componentCount).CopyTo(components);
 
-                if (matte != null)
+                if (matte != null && componentRanges != null)
                 {
-                    Unblend(components, matte, maskAlpha);
+                    Unblend(components, matte, componentRanges, maskAlpha);
                 }
 
                 sampler.Sample(ref components[0], ref rgb[0]);
@@ -285,16 +284,18 @@ internal static class PdfImagePixelDecoder
     }
 
     /// <summary>
-    /// Recovers colors preblended with the matte (ISO 32000-2 11.6.5.2): c = m + (c' - m) / a.
+    /// Recovers colors preblended with the matte (ISO 32000-2 11.6.5.2): c = m + (c' - m) / a, within the range of each
+    /// component.
     /// </summary>
-    private static void Unblend(float[] components, float[] matte, float alpha)
+    private static void Unblend(float[] components, float[] matte, PdfRange[] componentRanges, float alpha)
     {
-        // TODO: [MEDIUM] Clamp the recovered components to the range of the image's color space (ISO 32000-2 11.6.5.2).
         float inverseAlpha = (alpha > 0) ? 1 / alpha : 0;
 
         for (int component = 0; component < components.Length; component++)
         {
-            components[component] = matte[component] + ((components[component] - matte[component]) * inverseAlpha);
+            float unblended = matte[component] + ((components[component] - matte[component]) * inverseAlpha);
+            PdfRange range = componentRanges[component];
+            components[component] = Math.Max(range.Min, Math.Min(range.Max, unblended));
         }
     }
 

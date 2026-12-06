@@ -144,12 +144,7 @@ public sealed partial class PdfSnapSurface
     /// </summary>
     private void DrawColorImage(IPdfImageDecoder decoder, IPdfImageDecoder? maskDecoder, PdfPaint paint, in SnapImageGeometry geometry, in SnapImageArea area)
     {
-        using SnapImagePainter? painter = CreateImagePainter(decoder, maskDecoder, paint, area);
-
-        if (painter == null)
-        {
-            return;
-        }
+        using SnapImagePainter painter = CreateImagePainter(decoder, maskDecoder, paint, area);
 
         if (decoder.MaskKind == PdfImageMaskKind.Mask && maskDecoder != null)
         {
@@ -178,9 +173,9 @@ public sealed partial class PdfSnapSurface
 
     /// <summary>
     /// Returns the painter of a color image, its soft mask or opacity channel as mask (ISO 32000-2 11.6.4.3) and color
-    /// key as shape (11.6.4.2), or <see langword="null"/> when it cannot be drawn.
+    /// key as shape (11.6.4.2).
     /// </summary>
-    private SnapImagePainter? CreateImagePainter(IPdfImageDecoder decoder, IPdfImageDecoder? maskDecoder, PdfPaint paint, in SnapImageArea area)
+    private SnapImagePainter CreateImagePainter(IPdfImageDecoder decoder, IPdfImageDecoder? maskDecoder, PdfPaint paint, in SnapImageArea area)
     {
         PdfImageMaskKind maskKind = decoder.MaskKind;
         PdfImageDecodeInfo decodeInfo = SelectImageTiles(decoder, area);
@@ -193,14 +188,6 @@ public sealed partial class PdfSnapSurface
 
         if (colorSpace is PdfIndexedColorSpaceConverter indexed)
         {
-            int bitsPerComponent = samples.BitsPerComponent;
-
-            if (bitsPerComponent != 1 && bitsPerComponent != 2 && bitsPerComponent != 4 && bitsPerComponent != 8)
-            {
-                ReportUnsupported(PdfCommandKind.DrawImage);
-                return null;
-            }
-
             palette = indexed.Palette;
             imagePaint = paint.WithColorSpace(indexed.BaseColorSpace, paint.DeviceColorMapping);
         }
@@ -280,9 +267,16 @@ public sealed partial class PdfSnapSurface
             }
         }
 
+        PdfRange[]? componentRanges = null;
+
         if (mask == null || matte?.Length != colorSteps.ComponentCount)
         {
             matte = null;
+        }
+        else
+        {
+            PdfColorSpaceConverter componentColorSpace = imagePaint.DeviceColorMapping.Map(imagePaint.ColorSpace);
+            componentRanges = PdfImageSourceSteps.GetComponentRanges(componentColorSpace, colorSteps.ComponentCount);
         }
 
         SnapColorConverter converter = _state.Target.GetConverter(imagePaint);
@@ -294,6 +288,7 @@ public sealed partial class PdfSnapSurface
             colorSteps.ComponentCount,
             mask,
             matte,
+            componentRanges,
             converter,
             paint,
             _groupColor,

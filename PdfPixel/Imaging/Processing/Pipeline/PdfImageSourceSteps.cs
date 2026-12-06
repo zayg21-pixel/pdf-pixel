@@ -139,29 +139,43 @@ public sealed class PdfImageSourceSteps
             return decode;
         }
 
-        var defaultDecode = new PdfRange[componentCount];
-
         if (colorSpace is PdfIndexedColorSpaceConverter)
         {
-            defaultDecode[0] = new PdfRange(0f, (1 << bitsPerComponent) - 1);
-            return defaultDecode;
+            var indexDecode = new PdfRange[componentCount];
+            indexDecode[0] = new PdfRange(0f, (1 << bitsPerComponent) - 1);
+            return indexDecode;
         }
 
+        return GetComponentRanges(colorSpace, componentCount);
+    }
+
+    /// <summary>
+    /// Returns the range of each component of <paramref name="colorSpace"/>: its component ranges when it has one per
+    /// component, otherwise 0 to 1.
+    /// </summary>
+    public static PdfRange[] GetComponentRanges(PdfColorSpaceConverter colorSpace, int componentCount)
+    {
+        if (colorSpace == null)
+        {
+            throw new ArgumentNullException(nameof(colorSpace));
+        }
+
+        var ranges = new PdfRange[componentCount];
         PdfRange[]? componentRanges = colorSpace.ComponentRanges;
 
         for (int componentIndex = 0; componentIndex < componentCount; componentIndex++)
         {
             if (componentRanges?.Length == componentCount)
             {
-                defaultDecode[componentIndex] = componentRanges[componentIndex];
+                ranges[componentIndex] = componentRanges[componentIndex];
             }
             else
             {
-                defaultDecode[componentIndex] = new PdfRange(0f, 1f);
+                ranges[componentIndex] = new PdfRange(0f, 1f);
             }
         }
 
-        return defaultDecode;
+        return ranges;
     }
 
     /// <summary>

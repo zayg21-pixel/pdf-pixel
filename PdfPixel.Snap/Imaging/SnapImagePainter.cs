@@ -1,4 +1,5 @@
 using PdfPixel.Color.Paint;
+using PdfPixel.Objects;
 using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Painting;
 using System;
@@ -19,6 +20,7 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
     private readonly bool _hasColorKey;
     private readonly SnapImagePlacement? _mask;
     private readonly float[]? _matte;
+    private readonly PdfRange[]? _componentRanges;
     private readonly SnapColorConverter _converter;
     private readonly PdfPaint _paint;
     private readonly float[] _paintColor;
@@ -30,7 +32,7 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
 
     /// <summary>
     /// Initializes a painter; <paramref name="colors"/> holds the image's components, followed by the color key's
-    /// shape when it has one.
+    /// shape when it has one; <paramref name="componentRanges"/> bound the colors recovered from the matte.
     /// </summary>
     public SnapImagePainter(
         PdfSnapSurface surface,
@@ -38,6 +40,7 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
         int imageComponentCount,
         SnapImagePlacement? mask,
         float[]? matte,
+        PdfRange[]? componentRanges,
         SnapColorConverter converter,
         PdfPaint paint,
         float[] paintColor,
@@ -51,6 +54,7 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
         _hasColorKey = colors.ChannelCount > imageComponentCount;
         _mask = mask;
         _matte = matte;
+        _componentRanges = componentRanges;
         _converter = converter;
         _paint = paint;
         _paintColor = paintColor;
@@ -148,7 +152,8 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
     }
 
     /// <summary>
-    /// Recovers colors preblended with the matte (ISO 32000-2 11.6.5.2): c = m + (c' - m) / a.
+    /// Recovers colors preblended with the matte (ISO 32000-2 11.6.5.2): c = m + (c' - m) / a, within the range of each
+    /// component.
     /// </summary>
 #if NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -157,18 +162,19 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
 #endif
     private void Unblend(ref float components, float alpha)
     {
-        if (_matte == null)
+        if (_matte == null || _componentRanges == null)
         {
             return;
         }
 
-        // TODO: [MEDIUM] Clamp the recovered components to the range of the image's color space (ISO 32000-2 11.6.5.2).
         float inverseAlpha = (alpha > 0) ? 1 / alpha : 0;
 
         for (int component = 0; component < _imageComponentCount; component++)
         {
             float matte = _matte[component];
-            _unblended[component] = matte + ((Unsafe.Add(ref components, component) - matte) * inverseAlpha);
+            float unblended = matte + ((Unsafe.Add(ref components, component) - matte) * inverseAlpha);
+            PdfRange range = _componentRanges[component];
+            _unblended[component] = Math.Max(range.Min, Math.Min(range.Max, unblended));
         }
     }
 

@@ -196,10 +196,6 @@ internal class JpxImageDecoder : PdfImageDecoder
         int colorComponents = GetColorComponentCount(header);
 
         PdfColorSpaceConverter? converter = Image.ColorSpace;
-        if (converter != null && (converter is PdfIndexedColorSpaceConverter || converter.Components == colorComponents))
-        {
-            return converter;
-        }
 
         if (converter != null)
         {
