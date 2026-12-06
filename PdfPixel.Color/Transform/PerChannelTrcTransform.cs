@@ -5,26 +5,28 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 #if !NETSTANDARD2_0
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 #endif
 
 namespace PdfPixel.Color.Transform;
 
 /// <summary>
 /// Implements <see cref="IColorTransform"/> using direct ICC TRC evaluation for per-channel color mapping.
-/// Uses sampled float arrays for efficient curve evaluation without intermediate LUT generation.
-/// Optimized for high-precision color transformations with minimal memory overhead.
+/// Each curve is sampled once and interpolated linearly between its samples.
 /// </summary>
 public sealed class PerChannelTrcTransform : IColorTransform
 {
-    private const int MinSamplesCount = 1024; // Optimal value for 8-bit transform pipeline to eliminate rounding errors.
+    private const int SampleCount = 4096;
+    private const float LastSamplePosition = SampleCount - 1;
     private const int InverseOversampling = 4;
+
+    private static readonly float[] OutOfRangeSamples = [1f, 1f];
 
     private readonly int _channelCount;
     private readonly float[] _samples0;
     private readonly float[] _samples1;
     private readonly float[] _samples2;
     private readonly float[] _samples3;
-    private readonly Vector4 _scale;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PerChannelTrcTransform"/> class from ICC transfer curves, or from
@@ -46,7 +48,6 @@ public sealed class PerChannelTrcTransform : IColorTransform
             _samples1 = Array.Empty<float>();
             _samples2 = Array.Empty<float>();
             _samples3 = Array.Empty<float>();
-            _scale = Vector4.One;
             return;
         }
 
@@ -59,11 +60,11 @@ public sealed class PerChannelTrcTransform : IColorTransform
             _samples1 = Array.Empty<float>();
             _samples2 = Array.Empty<float>();
             _samples3 = Array.Empty<float>();
-            _scale = Vector4.One;
             return;
         }
 
-        // Always use sampled version of all curves
+        // Always use sampled version of all curves; each array repeats its last sample once, so the last sample
+        // reads as a pair too.
         var samples = new float[_channelCount][];
         for (int i = 0; i < _channelCount; i++)
         {
@@ -75,14 +76,15 @@ public sealed class PerChannelTrcTransform : IColorTransform
             }
             else
             {
-                var channelSamples = new float[MinSamplesCount];
+                var channelSamples = new float[SampleCount + 1];
 
-                for (int j = 0; j < channelSamples.Length; j++)
+                for (int j = 0; j < SampleCount; j++)
                 {
-                    float t = j / (float)(channelSamples.Length - 1);
+                    float t = j / (float)(SampleCount - 1);
                     channelSamples[j] = evaluator.Evaluate(t);
                 }
 
+                channelSamples[SampleCount] = channelSamples[SampleCount - 1];
                 samples[i] = channelSamples;
             }
         }
@@ -91,14 +93,6 @@ public sealed class PerChannelTrcTransform : IColorTransform
         _samples1 = (_channelCount > 1) ? samples[1] : [];
         _samples2 = (_channelCount > 2) ? samples[2] : [];
         _samples3 = (_channelCount > 3) ? samples[3] : [];
-
-        _scale = _channelCount switch
-        {
-            1 => new Vector4(_samples0.Length - 1, 1f, 1f, 1f),
-            2 => new Vector4(_samples0.Length - 1, _samples1.Length - 1, 1f, 1f),
-            3 => new Vector4(_samples0.Length - 1, _samples1.Length - 1, _samples2.Length - 1, 1f),
-            _ => new Vector4(_samples0.Length - 1, _samples1.Length - 1, _samples2.Length - 1, _samples3.Length - 1)
-        };
     }
 
     /// <inheritdoc/>
@@ -121,70 +115,87 @@ public sealed class PerChannelTrcTransform : IColorTransform
             return color;
         }
 
-        Vector4 scaled = color * _scale;
-
         switch (_channelCount)
         {
             case 1:
             {
-                var idxX = (int)scaled.X;
-                float r = LookupSample(_samples0, idxX);
-                return new Vector4(r, 1f, 1f, 1f);
+                float position = Math.Max(color.X * LastSamplePosition, 0f);
+                var index = (int)position;
+                ref float red = ref GetSamplePair(_samples0, index);
+                float value = red + ((position - index) * (Unsafe.Add(ref red, 1) - red));
+                return new Vector4(value, 1f, 1f, 1f);
             }
             case 2:
             {
-                var idxX = (int)scaled.X;
-                var idxY = (int)scaled.Y;
-                float r = LookupSample(_samples0, idxX);
-                float g = LookupSample(_samples1, idxY);
-                return new Vector4(r, g, 1f, 1f);
+                Vector4 position = GetPosition(color);
+                Vector4 floor = Floor(position);
+                ref float red = ref GetSamplePair(_samples0, (int)floor.X);
+                ref float green = ref GetSamplePair(_samples1, (int)floor.Y);
+                Vector4 low = new(red, green, 1f, 1f);
+                Vector4 high = new(Unsafe.Add(ref red, 1), Unsafe.Add(ref green, 1), 1f, 1f);
+                return low + ((position - floor) * (high - low));
             }
             case 3:
             {
-                var idxX = (int)scaled.X;
-                var idxY = (int)scaled.Y;
-                var idxZ = (int)scaled.Z;
-                float r = LookupSample(_samples0, idxX);
-                float g = LookupSample(_samples1, idxY);
-                float b = LookupSample(_samples2, idxZ);
-                return new Vector4(r, g, b, 1f);
+                Vector4 position = GetPosition(color);
+                Vector4 floor = Floor(position);
+                ref float red = ref GetSamplePair(_samples0, (int)floor.X);
+                ref float green = ref GetSamplePair(_samples1, (int)floor.Y);
+                ref float blue = ref GetSamplePair(_samples2, (int)floor.Z);
+                Vector4 low = new(red, green, blue, 1f);
+                Vector4 high = new(Unsafe.Add(ref red, 1), Unsafe.Add(ref green, 1), Unsafe.Add(ref blue, 1), 1f);
+                return low + ((position - floor) * (high - low));
             }
             default:
             {
-                var idxX = (int)scaled.X;
-                var idxY = (int)scaled.Y;
-                var idxZ = (int)scaled.Z;
-                var idxW = (int)scaled.W;
-                float r = LookupSample(_samples0, idxX);
-                float g = LookupSample(_samples1, idxY);
-                float b = LookupSample(_samples2, idxZ);
-                float a = LookupSample(_samples3, idxW);
-                return new Vector4(r, g, b, a);
+                Vector4 position = GetPosition(color);
+                Vector4 floor = Floor(position);
+                ref float red = ref GetSamplePair(_samples0, (int)floor.X);
+                ref float green = ref GetSamplePair(_samples1, (int)floor.Y);
+                ref float blue = ref GetSamplePair(_samples2, (int)floor.Z);
+                ref float alpha = ref GetSamplePair(_samples3, (int)floor.W);
+                Vector4 low = new(red, green, blue, alpha);
+                Vector4 high = new(Unsafe.Add(ref red, 1), Unsafe.Add(ref green, 1), Unsafe.Add(ref blue, 1), Unsafe.Add(ref alpha, 1));
+                return low + ((position - floor) * (high - low));
             }
         }
     }
 
-    /// <summary>
-    /// Performs a bounds-checked sample lookup with minimal branching.
-    /// Uses (uint) cast trick to combine negative and overflow checks into a single comparison,
-    /// and Unsafe.Add to bypass redundant JIT-emitted bounds checks after manual validation.
-    /// </summary>
-    /// <param name="samples">The sample array to look up.</param>
-    /// <param name="index">The index to look up.</param>
-    /// <returns>The sample value, clamped to 0 for negative indices and 1 for overflow.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static float LookupSample(float[] samples, int index)
+    private static Vector4 GetPosition(Vector4 color) => Vector4.Max(color * LastSamplePosition, Vector4.Zero);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector4 Floor(Vector4 position)
     {
-        if ((uint)index < (uint)samples.Length)
-        {
 #if NETSTANDARD2_0
-            return Unsafe.Add(ref samples[0], index);
+        return new((int)position.X, (int)position.Y, (int)position.Z, (int)position.W);
 #else
-            return Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(samples), index);
+        return Vector128.Floor(position.AsVector128()).AsVector4();
 #endif
+    }
+
+    /// <summary>
+    /// Returns the sample at <paramref name="index"/>, which the next sample follows.
+    /// </summary>
+    /// <param name="samples">The samples, the last one repeated once.</param>
+    /// <param name="index">The index of the first sample.</param>
+    /// <returns>The first sample of the pair, or of a pair of ones past the last sample.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static ref float GetSamplePair(float[] samples, int index)
+    {
+        float[] source = samples;
+
+        if ((uint)index >= (uint)(samples.Length - 1))
+        {
+            source = OutOfRangeSamples;
+            index = 0;
         }
 
-        return (index < 0) ? 0f : 1f;
+#if NETSTANDARD2_0
+        return ref Unsafe.Add(ref source[0], index);
+#else
+        return ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(source), index);
+#endif
     }
 
     /// <summary>
@@ -195,7 +206,7 @@ public sealed class PerChannelTrcTransform : IColorTransform
     /// </summary>
     private static float[] SampleInverse(IIccTrcEvaluator evaluator)
     {
-        int curveCount = MinSamplesCount * InverseOversampling;
+        int curveCount = SampleCount * InverseOversampling;
         var curve = new float[curveCount];
         float highest = float.MinValue;
 
@@ -205,12 +216,12 @@ public sealed class PerChannelTrcTransform : IColorTransform
             curve[index] = highest;
         }
 
-        var inverse = new float[MinSamplesCount];
+        var inverse = new float[SampleCount + 1];
         int curveIndex = 0;
 
-        for (int index = 0; index < inverse.Length; index++)
+        for (int index = 0; index < SampleCount; index++)
         {
-            float value = index / (float)(inverse.Length - 1);
+            float value = index / (float)(SampleCount - 1);
 
             if (value <= curve[0])
             {
@@ -232,6 +243,8 @@ public sealed class PerChannelTrcTransform : IColorTransform
                 inverse[index] = (curveIndex + fraction) / (curveCount - 1);
             }
         }
+
+        inverse[SampleCount] = inverse[SampleCount - 1];
 
         return inverse;
     }
