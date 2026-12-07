@@ -215,11 +215,6 @@ internal sealed class SnapLayer : IDisposable
     public bool Knockout { get; }
 
     /// <summary>
-    /// Gets or sets the paint every pixel holds, or <see langword="null"/>; anything composited into the layer resets it.
-    /// </summary>
-    public PdfPaint? ClearPaint { get; set; }
-
-    /// <summary>
     /// Gets whether the layer stores its group shape; a layer that does not is composited with shape 1, as an image.
     /// </summary>
     public bool KeepsShape => _groupShape != null;
@@ -232,56 +227,27 @@ internal sealed class SnapLayer : IDisposable
     public void UpdateDeviceProfiles(PdfDeviceProfiles deviceProfiles) => _deviceProfiles = deviceProfiles ?? throw new ArgumentNullException(nameof(deviceProfiles));
 
     /// <summary>
-    /// Makes the pixels of <paramref name="region"/>, inside <see cref="Bounds"/>, transparent.
+    /// Replaces the pixels of <paramref name="region"/>, inside <see cref="Bounds"/>, with <paramref name="pixel"/>:
+    /// premultiplied components followed by alpha.
     /// </summary>
-    public void Clear(in PdfIntegerRectangle region)
+    public void Fill(in PdfIntegerRectangle region, in ReadOnlySpan<float> pixel)
     {
-        Span<float> transparent = stackalloc float[_pixelStride];
-
         for (int y = region.Top; y < region.Bottom; y++)
         {
-            _pixels.Fill(y, region.Left, region.Width, transparent);
+            _pixels.Fill(y, region.Left, region.Width, pixel);
         }
 
-        ClearPaint = null;
-
-        if (region == Bounds)
+        if (pixel[_componentCount] != 0)
+        {
+            for (int y = region.Top; y < region.Bottom; y++)
+            {
+                MarkPainted(y, region.Left, region.Width);
+            }
+        }
+        else if (PdfIntegerRectangle.Intersect(_paintedBounds, region) == _paintedBounds)
         {
             _paintedBounds = PdfIntegerRectangle.Empty;
             _elementBounds = PdfIntegerRectangle.Empty;
-        }
-    }
-
-    /// <summary>
-    /// Composites the pixels of <paramref name="region"/>, inside <see cref="Bounds"/>, over <paramref name="color"/>
-    /// in <see cref="ColorSpace"/> with <paramref name="alpha"/>, with Normal (ISO 32000-2 11.4.7).
-    /// </summary>
-#if !NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-    public void ComposeUnder(in PdfIntegerRectangle region, in ReadOnlySpan<float> color, float alpha)
-    {
-        int pixelStride = _pixelStride;
-        int componentCount = _componentCount;
-
-        for (int y = region.Top; y < region.Bottom; y++)
-        {
-            using SnapLayerRun run = _pixels.Open(y, region.Left, region.Width);
-            Span<float> values = run.Values;
-
-            for (int offset = 0; offset < values.Length; offset += pixelStride)
-            {
-                float backdropShare = alpha * (1 - values[offset + componentCount]);
-
-                for (int component = 0; component < componentCount; component++)
-                {
-                    values[offset + component] += color[component] * backdropShare;
-                }
-
-                values[offset + componentCount] += backdropShare;
-            }
-
-            MarkPainted(y, region.Left, region.Width);
         }
     }
 
@@ -704,7 +670,6 @@ internal sealed class SnapLayer : IDisposable
 
     private void MarkPainted(int y, int left, int count)
     {
-        ClearPaint = null;
         _paintedBounds = Widen(_paintedBounds, y, left, left + count);
         _elementBounds = Widen(_elementBounds, y, left, left + count);
     }

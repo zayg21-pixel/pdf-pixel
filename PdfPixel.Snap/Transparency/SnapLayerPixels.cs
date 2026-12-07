@@ -112,20 +112,19 @@ internal sealed class SnapLayerPixels
     /// </summary>
     public void Fill(int y, int left, int count, in ReadOnlySpan<float> pixel)
     {
-        int rowIndex = y - _top;
-        int firstPixel = left - _left;
+        Span<byte> run = GetSampleRun(y - _top, left - _left, count);
 
-        if (_writeConverter == null)
+        if (IsZero(pixel))
         {
-            Span<float> run = MemoryMarshal.Cast<byte, float>(_samples.GetRow(rowIndex)).Slice(firstPixel * _pixelStride, count * _pixelStride);
-
-            pixel.CopyTo(run);
-            Replicate(run, _pixelStride);
+            run.Clear();
+        }
+        else if (_writeConverter == null)
+        {
+            MemoryMarshal.AsBytes(pixel).CopyTo(run);
+            Replicate(run, _samplePixelBytes);
         }
         else
         {
-            Span<byte> run = GetSampleRun(rowIndex, firstPixel, count);
-
             _writeConverter.Convert(MemoryMarshal.AsBytes(pixel), run.Slice(0, _samplePixelBytes));
             Replicate(run, _samplePixelBytes);
         }
@@ -177,7 +176,7 @@ internal sealed class SnapLayerPixels
     /// Copies the first <paramref name="patternLength"/> values of <paramref name="run"/> over the rest of it, doubling
     /// the copied part each step.
     /// </summary>
-    private static void Replicate<T>(in Span<T> run, int patternLength)
+    private static void Replicate(in Span<byte> run, int patternLength)
     {
         int filled = patternLength;
 
@@ -187,6 +186,19 @@ internal sealed class SnapLayerPixels
             run.Slice(0, length).CopyTo(run.Slice(filled));
             filled += length;
         }
+    }
+
+    private static bool IsZero(in ReadOnlySpan<float> pixel)
+    {
+        foreach (float value in pixel)
+        {
+            if (value != 0)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static Span<float> GetValues(ref float[] values, int length)

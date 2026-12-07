@@ -196,16 +196,15 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         }
 
         PdfIntegerRectangle bounds = _root.Bounds;
+        Span<float> transparent = stackalloc float[ComponentCount + 1];
 
         Save();
         _state.Clip = null;
         _state.TintPaint = null;
         _state.SetSoftMask(null);
-        _root.Clear(bounds);
+        _root.Fill(bounds, transparent);
         DrawWithPaint(new SnapRectangleGeometry(this, bounds), bounds, paint, null);
         Restore();
-
-        _root.ClearPaint = paint;
     }
 
     /// <summary>

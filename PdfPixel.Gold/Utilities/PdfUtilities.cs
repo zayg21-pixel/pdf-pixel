@@ -21,7 +21,7 @@ namespace PdfPixel.Gold.Utilities;
 internal static class PdfUtilities
 {
     // Snapshots are only comparable when every run renders at the same size, so a page is rendered at
-    // its own size unless it has more pixels than this, 6 megabytes of RGB output, when it is scaled
+    // its own size unless it has more pixels than this, 8 megabytes of RGBA output, when it is scaled
     // down to fit.
     private const int MaximumPixelCount = 1 << 21;
 
@@ -30,7 +30,7 @@ internal static class PdfUtilities
 
     /// <summary>
     /// Renders the requested pages of the document one at a time, or every page when no page number
-    /// is given, with the Snap rasterizer, as 8-bit RGB samples. An encrypted document needs
+    /// is given, with the Snap rasterizer, as opaque 8-bit RGBA samples. An encrypted document needs
     /// its user password. Fonts not embedded in the PDF are substituted from <paramref name="fontSubstitutor"/>.
     /// </summary>
     public static IEnumerable<(int PageNumber, PdfImageSamples Samples)> RenderPages(PdfFontSubstitutor fontSubstitutor, string pdfPath, IReadOnlyList<int> pageNumbers, string? password)
@@ -130,9 +130,9 @@ internal static class PdfUtilities
 
     private static PdfImageSamples RenderWithSnap(IPdfPage page, float scale, int width, int height, PdfCommandExecutionContext executionContext, IPdfExecutionObserver executionObserver, PdfSnapSurfaceParameters surfaceParameters)
     {
-        // The surface draws RGB straight onto the samples, starting from white paper.
-        PdfImageChannel[] channels = [PdfImageChannel.Component(0), PdfImageChannel.Component(1), PdfImageChannel.Component(2)];
-        PdfImageSamples samples = new(width, height, PdfImageSampleFormat.Integer, OutputBitsPerComponent, channels, isPremultiplied: false);
+        // The surface draws premultiplied RGBA straight onto the samples, starting from white paper.
+        PdfImageChannel[] channels = [PdfImageChannel.Component(0), PdfImageChannel.Component(1), PdfImageChannel.Component(2), PdfImageChannel.Alpha];
+        PdfImageSamples samples = new(width, height, PdfImageSampleFormat.Integer, OutputBitsPerComponent, channels, isPremultiplied: true);
         PdfSnapSurface surface = new(samples, surfaceParameters, executionContext, NullLogger<PdfSnapSurface>.Instance);
         PdfPaint paper = new(PdfPaintStyle.Fill, new PdfRgbaColor(1, 1, 1));
         surface.Clear(paper);
