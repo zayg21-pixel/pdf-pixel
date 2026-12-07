@@ -45,9 +45,9 @@ public static class Profiler
     /// <summary>
     /// Runs <paramref name="workload"/> with a trace session open, writes the trace next to the
     /// run's other output, and prints the report the mode asks for; the memory report samples
-    /// <paramref name="memoryPool"/> too.
+    /// <paramref name="memoryPool"/> too, when one is given.
     /// </summary>
-    public static void Collect(ProfileMode mode, string outputDirectory, PdfMemoryPool memoryPool, Action workload)
+    public static void Collect(ProfileMode mode, string outputDirectory, PdfMemoryPool? memoryPool, Action workload)
     {
         string tracePath = Path.Combine(outputDirectory, mode == ProfileMode.Cpu ? "cpu.nettrace" : "memory.nettrace");
 
@@ -94,7 +94,7 @@ public static class Profiler
         int gen2Before = GC.CollectionCount(2);
         MemorySampler? memorySampler = null;
 
-        if (mode == ProfileMode.Memory)
+        if (mode == ProfileMode.Memory && memoryPool != null)
         {
             memorySampler = MemorySampler.Start(memoryPool);
         }
@@ -541,14 +541,15 @@ public static class Profiler
         }
     }
 
-    // The tool running the profiler drives the run and appears on every thread it starts, so a stack
-    // counts as rendering work only once it reaches one of the libraries under test.
+    // The tool running the profiler and the profiler itself drive the run and appear on every thread they
+    // start, so a stack counts as rendering work only once it reaches one of the libraries under test.
     private static bool IsRenderingFrame(TraceCallStack frame)
     {
         string moduleName = frame.CodeAddress.ModuleName;
 
         return moduleName.StartsWith("PdfPixel", StringComparison.Ordinal)
-            && !moduleName.Equals(Assembly.GetEntryAssembly()?.GetName().Name, StringComparison.Ordinal);
+            && !moduleName.Equals(Assembly.GetEntryAssembly()?.GetName().Name, StringComparison.Ordinal)
+            && !moduleName.Equals(typeof(Profiler).Assembly.GetName().Name, StringComparison.Ordinal);
     }
 
     // The runtime's GC poll and its bulk memory move are left out of every stack, so the sample counts for

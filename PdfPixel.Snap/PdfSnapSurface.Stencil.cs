@@ -23,12 +23,15 @@ public sealed partial class PdfSnapSurface
         int endRow = Math.Min(stencil.Height, limits.Bottom - top);
 
         Span<SnapCoverageRun> placedRuns = Scratch.GetStencilRuns(stencil.Width);
+        ReadOnlySpan<int> rowRunStarts = stencil.RowRunStarts;
+        ReadOnlySpan<SnapCoverageRun> runs = stencil.Runs;
+        ReadOnlySpan<float> values = stencil.Values;
 
         for (int row = firstRow; row < endRow; row++)
         {
             int runCount = 0;
 
-            foreach (SnapCoverageRun run in stencil.GetRowRuns(row))
+            foreach (SnapCoverageRun run in runs.Slice(rowRunStarts[row], rowRunStarts[row + 1] - rowRunStarts[row]))
             {
                 int runLeft = Math.Max(left + run.Left, limits.Left);
                 int runRight = Math.Min(left + run.Left + run.Count, limits.Right);
@@ -42,7 +45,7 @@ public sealed partial class PdfSnapSurface
 
             if (runCount > 0)
             {
-                SnapCoverageRow coverageRow = new(top + row, left, placedRuns.Slice(0, runCount), stencil.GetRowValues(row));
+                SnapCoverageRow coverageRow = new(top + row, left, placedRuns.Slice(0, runCount), values.Slice(row * stencil.Width, stencil.Width));
                 sink.AddRow(coverageRow);
             }
         }

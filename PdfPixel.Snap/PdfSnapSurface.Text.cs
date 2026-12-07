@@ -102,8 +102,8 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Places each glyph's stencil at its origin rounded to the nearest 1/<see cref="SnapGlyphStencilCache.SubpixelSteps"/>
-    /// pixel, or to the nearest whole pixel across a device axis the glyph's baseline runs along.
+    /// Places each glyph's stencil where <see cref="PdfSnapGrid.GetGlyphPlacement"/> puts it; a glyph too large for a
+    /// stencil is rasterized there.
     /// </summary>
     private void DrawGlyphStencils<TSink>(in ReadOnlyMemory<ShapedGlyph> glyphs, in PdfMatrix matrix, ref TSink sink)
         where TSink : ISnapCoverageSink
@@ -111,7 +111,7 @@ public sealed partial class PdfSnapSurface
         PdfMatrix textToDevice = _state.DeviceMatrix.PreConcat(matrix);
         PdfIntegerRectangle limits = GetDrawLimits();
         bool areaCoverage = _executionContext.Parameters.Antialias;
-        SnapGlyphStencilCache? cache = null;
+        SnapGlyphStencilCache glyphStencils = _cache.GlyphStencils;
 
         foreach (ShapedGlyph glyph in glyphs.Span)
         {
@@ -122,48 +122,35 @@ public sealed partial class PdfSnapSurface
                 continue;
             }
 
-            IPdfTypeface typeface = glyph.CharacterInfo.Typeface;
-
-            if (cache == null || !ReferenceEquals(cache.Typeface, typeface))
-            {
-                cache = _cache.GetGlyphStencils(typeface);
-            }
-
             PdfMatrix glyphToDevice = textToDevice.PreConcat(PdfMatrix.CreateScale(glyph.Scale, -1f));
             PdfPoint origin = textToDevice.MapPoint(new PdfPoint(glyph.X, glyph.Y));
-            int stepX = GetSubpixelStep(origin.X, wholePixel: SnapGlyphStencilCache.SnapsToColumns(glyphToDevice));
-            int stepY = GetSubpixelStep(origin.Y, wholePixel: SnapGlyphStencilCache.SnapsToRows(glyphToDevice));
-            int originX = FloorDivide(stepX, SnapGlyphStencilCache.SubpixelSteps);
-            int originY = FloorDivide(stepY, SnapGlyphStencilCache.SubpixelSteps);
-            int subpixelX = stepX - (originX * SnapGlyphStencilCache.SubpixelSteps);
-            int subpixelY = stepY - (originY * SnapGlyphStencilCache.SubpixelSteps);
+            SnapGlyphPlacement placement = PdfSnapGrid.GetGlyphPlacement(glyphToDevice, origin);
 
-            SnapStencil? stencil = cache.GetStencil(glyphId.Value, glyphToDevice, subpixelX, subpixelY, areaCoverage, Rasterizer);
+            SnapGlyphStencilKey key = new(glyph.CharacterInfo.Typeface, glyphId.Value, placement.SubpixelPlacement, areaCoverage);
+            SnapStencil? stencil = glyphStencils.GetStencil(key, Rasterizer, Scratch.MemoryPool);
 
             if (stencil != null)
             {
-                PlaceStencil(stencil, originX + stencil.Left, originY + stencil.Top, limits, ref sink);
+                PlaceStencil(stencil, placement.OriginX + stencil.Left, placement.OriginY + stencil.Top, limits, ref sink);
+            }
+            else
+            {
+                DrawGlyphOutline(key, placement.DevicePlacement, limits, ref sink);
             }
         }
     }
 
     /// <summary>
-    /// Returns <paramref name="coordinate"/> rounded to the nearest 1/<see cref="SnapGlyphStencilCache.SubpixelSteps"/>
-    /// pixel, or to the nearest whole pixel when <paramref name="wholePixel"/> is set, in subpixel steps.
+    /// Rasterizes the glyph of <paramref name="key"/> straight into <paramref name="sink"/> through
+    /// <paramref name="devicePlacement"/>.
     /// </summary>
-    private static int GetSubpixelStep(float coordinate, bool wholePixel)
+    private void DrawGlyphOutline<TSink>(in SnapGlyphStencilKey key, in PdfMatrix devicePlacement, in PdfIntegerRectangle limits, ref TSink sink)
+        where TSink : ISnapCoverageSink
     {
-        if (wholePixel)
-        {
-            return (int)Math.Floor(coordinate + 0.5f) * SnapGlyphStencilCache.SubpixelSteps;
-        }
-        else
-        {
-            return (int)Math.Floor((coordinate * SnapGlyphStencilCache.SubpixelSteps) + 0.5f);
-        }
+        SnapEdgeList edges = Rasterizer.StartOutline();
+        edges.AddPath(new PdfPath(key.Typeface.GetPath(key.GlyphId), PdfPathFillType.Winding), devicePlacement);
+        Rasterizer.Rasterize(edges, PdfPathFillType.Winding, key.AreaCoverage, limits, ref sink);
     }
-
-    private static int FloorDivide(int value, int divisor) => (int)Math.Floor(value / (double)divisor);
 
     private readonly struct SnapGlyphGeometry : ISnapGeometry, ISnapCoverageSource
     {

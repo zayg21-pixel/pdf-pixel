@@ -97,6 +97,7 @@ internal sealed class Program
         Console.WriteLine("  analyze --full          renders every registered PDF and prints its statistics");
         Console.WriteLine("  analyze a* b            renders the selected PDFs only and prints their statistics");
         Console.WriteLine("  analyze --memory        also measures the peak and the retained memory of every page");
+        Console.WriteLine("  analyze --profile       also profiles the CPU over the whole run and prints where the time went");
         Console.WriteLine("  add <pdf name> <url> [pages] [--password <user password>] [--origin <url>]");
         Console.WriteLine("                          downloads one PDF and registers it in gold.json");
         Console.WriteLine("  remove <pdf name>       unregisters one PDF and deletes its source and snapshots");
@@ -110,6 +111,8 @@ internal sealed class Program
         Console.WriteLine("the source PDF and its golden/result/diff PNGs, flat and named by PDF and page.");
         Console.WriteLine("Analyze renders to measure only: it compares no page and writes no file, and it closes");
         Console.WriteLine("with the slow pages, followed by the memory hungry ones when --memory is given.");
+        Console.WriteLine("With --profile, one CPU trace covers every analyzed PDF; it is written to the Inspect folder");
+        Console.WriteLine("as cpu.nettrace and its report is printed once the run ends.");
     }
 
     // Snapshots taken from a debug build are not comparable with the ones taken from a release build.

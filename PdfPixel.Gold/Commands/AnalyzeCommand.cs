@@ -1,3 +1,4 @@
+using PdfPixel.Diagnostics;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Gold.Manifest;
 using PdfPixel.Gold.Utilities;
@@ -34,17 +35,14 @@ internal static class AnalyzeCommand
         List<PageStatistics> timeOutliers = new();
         List<PageStatistics> memoryOutliers = new();
 
-        foreach (GoldEntry entry in entries)
+        if (options.Profile)
         {
-            try
-            {
-                renderSeconds += Analyze(paths, fontSubstitutor, entry, options.MeasureMemory, timeOutliers, memoryOutliers);
-            }
-            catch (Exception exception)
-            {
-                failedCount++;
-                ConsoleUtilities.Write(ConsoleColor.Magenta, $"{entry.Name,-60} FAILED {exception.Message}");
-            }
+            Directory.CreateDirectory(paths.InspectDirectory);
+            Profiler.Collect(ProfileMode.Cpu, paths.InspectDirectory, memoryPool: null, AnalyzeEntries);
+        }
+        else
+        {
+            AnalyzeEntries();
         }
 
         runStopwatch.Stop();
@@ -56,6 +54,22 @@ internal static class AnalyzeCommand
         PrintOutliers(timeOutliers, memoryOutliers, options.MeasureMemory);
 
         return failedCount == 0 ? 0 : 1;
+
+        void AnalyzeEntries()
+        {
+            foreach (GoldEntry entry in entries)
+            {
+                try
+                {
+                    renderSeconds += Analyze(paths, fontSubstitutor, entry, options.MeasureMemory, timeOutliers, memoryOutliers);
+                }
+                catch (Exception exception)
+                {
+                    failedCount++;
+                    ConsoleUtilities.Write(ConsoleColor.Magenta, $"{entry.Name,-60} FAILED {exception.Message}");
+                }
+            }
+        }
     }
 
     /// <summary>

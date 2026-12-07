@@ -33,7 +33,10 @@ internal sealed class Jbig2ImageDecoder : PdfImageDecoder
     {
         PdfImageSampleInfo sampleInfo = EnsureSampleInfo(tileSize);
 
-        _samples = DecodedCache.FindDecoded(Image, PdfImageCacheKey.WholeImage);
+        if (_samples == null)
+        {
+            _samples = DecodedCache.AcquireDecoded(Image, PdfImageCacheKey.WholeImage);
+        }
 
         if (_samples == null)
         {
@@ -53,7 +56,14 @@ internal sealed class Jbig2ImageDecoder : PdfImageDecoder
         return CreateBitmapTile(_sampleInfo, _samples.Value, _rowStride, tileIndex);
     }
 
-    protected override void DropTiles() => _samples = null;
+    protected override void DropTiles()
+    {
+        if (_samples != null)
+        {
+            DecodedCache.ReleaseDecoded(Image, PdfImageCacheKey.WholeImage);
+            _samples = null;
+        }
+    }
 
     protected override long GetCacheCapacity(PdfImageCacheParameters cacheParameters) => cacheParameters.WholeImageCacheCapacity;
 

@@ -1,5 +1,4 @@
-﻿using PdfPixel.Memory;
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace PdfPixel.Imaging;
@@ -13,10 +12,10 @@ public sealed class PdfImageCache
 {
     private readonly Dictionary<InlineImageKey, PdfImage> _inlineImages = [];
 
-    internal PdfImageCache(PdfMemoryPool memoryPool)
+    internal PdfImageCache()
     {
-        Tiles = new PdfDecodedImageCache(memoryPool, PdfMemoryCategory.ImageTiles);
-        WholeImages = new PdfDecodedImageCache(memoryPool, PdfMemoryCategory.WholeImages);
+        Tiles = new PdfDecodedImageCache();
+        WholeImages = new PdfDecodedImageCache();
     }
 
     /// <summary>

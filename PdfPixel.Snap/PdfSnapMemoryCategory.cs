@@ -43,5 +43,10 @@ public enum PdfSnapMemoryCategory
     /// <summary>
     /// Edge lists, rasterizer rows and clip rows, held while a shape is rasterized.
     /// </summary>
-    Rasterization = 38
+    Rasterization = 38,
+
+    /// <summary>
+    /// Glyph stencils kept by the <see cref="PdfSnapCache"/>.
+    /// </summary>
+    GlyphStencils = 39
 }

@@ -1,126 +1,105 @@
-using PdfPixel.Fonts;
 using PdfPixel.Geometry;
+using PdfPixel.Memory;
 using PdfPixel.Snap.Rasterization;
 using System;
-using System.Collections.Generic;
 
 namespace PdfPixel.Snap.Text;
 
 /// <summary>
-/// The glyph stencils of one typeface, one per glyph and subpixel position, re-rasterized when the glyph is drawn at
-/// another size.
+/// The glyph stencils of every typeface, one per glyph, size and subpixel position, in the
+/// <see cref="PdfSnapMemoryCategory.GlyphStencils"/> category of the memory pool. A stencil that does not fit drops the
+/// stencils used longest ago first.
 /// </summary>
 internal sealed class SnapGlyphStencilCache
 {
-    /// <summary>
-    /// The subpixel positions per axis a glyph's origin is placed at.
-    /// </summary>
-    public const int SubpixelSteps = 4;
-
-    private readonly Dictionary<(ushort GlyphId, int SubpixelX, int SubpixelY), Slot> _slots = [];
-
-    public SnapGlyphStencilCache(IPdfTypeface typeface) => Typeface = typeface;
-
-    public IPdfTypeface Typeface { get; }
+    private readonly PdfClockCache<SnapGlyphStencilKey, SnapStencil> _stencils = new();
+    private readonly long _capacity;
+    private readonly int _maximumArea;
 
     /// <summary>
-    /// Whether the glyph's baseline runs along device x through <paramref name="glyphToDevice"/>, so it is placed on a
-    /// whole pixel row.
+    /// Initializes a cache keeping <paramref name="capacity"/> bytes of stencils, of glyphs covering up to
+    /// <paramref name="maximumArea"/> pixels.
     /// </summary>
-    public static bool SnapsToRows(in PdfMatrix glyphToDevice) => glyphToDevice.SkewY == 0 && glyphToDevice.ScaleX != 0;
-
-    /// <summary>
-    /// Whether the glyph's baseline runs along device y through <paramref name="glyphToDevice"/>, so it is placed on a
-    /// whole pixel column.
-    /// </summary>
-    public static bool SnapsToColumns(in PdfMatrix glyphToDevice) => glyphToDevice.ScaleX == 0 && glyphToDevice.SkewY != 0;
-
-    /// <summary>
-    /// Returns the stencil of <paramref name="glyphId"/> at a subpixel position in 1/<see cref="SubpixelSteps"/> steps,
-    /// ignoring the translation of <paramref name="glyphToDevice"/>, or <see langword="null"/> when it has no outline.
-    /// </summary>
-    public SnapStencil? GetStencil(ushort glyphId, in PdfMatrix glyphToDevice, int subpixelX, int subpixelY, bool areaCoverage, SnapRasterizer rasterizer)
+    public SnapGlyphStencilCache(long capacity, int maximumArea)
     {
-        (ushort GlyphId, int SubpixelX, int SubpixelY) slotKey = (glyphId, subpixelX, subpixelY);
+        _capacity = capacity;
+        _maximumArea = maximumArea;
+    }
 
-        if (_slots.TryGetValue(slotKey, out Slot slot) && slot.IsFor(glyphToDevice, areaCoverage))
+    /// <summary>
+    /// Returns the stencil of the glyph of <paramref name="key"/>, rasterized and kept on first use, or
+    /// <see langword="null"/> when it covers more pixels than a stencil is kept for.
+    /// </summary>
+    /// <param name="key">The glyph and its placement.</param>
+    /// <param name="rasterizer">The rasterizer a missing stencil is rasterized with.</param>
+    /// <param name="memoryPool">The memory pool stencils are rented from.</param>
+    public SnapStencil? GetStencil(in SnapGlyphStencilKey key, SnapRasterizer rasterizer, PdfMemoryPool memoryPool)
+    {
+        if (_stencils.TryGetValue(key, out SnapStencil? stencil))
         {
-            return slot.Stencil;
+            return stencil;
         }
 
-        SnapStencil? stencil = Rasterize(glyphId, glyphToDevice, subpixelX, subpixelY, areaCoverage, rasterizer);
-        _slots[slotKey] = new Slot(glyphToDevice, areaCoverage, stencil);
+        stencil = Rasterize(key, rasterizer, memoryPool, _maximumArea);
+
+        if (stencil != null)
+        {
+            _stencils.Trim(_capacity - stencil.Size);
+            _stencils.Set(key, stencil, stencil.Size, acquire: false);
+        }
 
         return stencil;
     }
 
-    private SnapStencil? Rasterize(ushort glyphId, in PdfMatrix glyphToDevice, int subpixelX, int subpixelY, bool areaCoverage, SnapRasterizer rasterizer)
+    /// <summary>
+    /// Drops every stencil kept.
+    /// </summary>
+    public void Clear() => _stencils.Clear();
+
+    private static SnapStencil? Rasterize(in SnapGlyphStencilKey key, SnapRasterizer rasterizer, PdfMemoryPool memoryPool, int maximumArea)
     {
-        ReadOnlyMemory<byte> pathData = Typeface.GetPath(glyphId);
-
-        if (pathData.IsEmpty)
-        {
-            return null;
-        }
-
-        PdfPath outline = new(pathData, PdfPathFillType.Winding);
-
-        PdfMatrix placement = new(
-            glyphToDevice.ScaleX,
-            glyphToDevice.SkewX,
-            subpixelX / (float)SubpixelSteps,
-            glyphToDevice.SkewY,
-            glyphToDevice.ScaleY,
-            subpixelY / (float)SubpixelSteps);
-
+        ReadOnlyMemory<byte> pathData = key.Typeface.GetPath(key.GlyphId);
         SnapEdgeList edges = rasterizer.StartOutline();
-        edges.AddPath(outline, placement);
+
+        if (!pathData.IsEmpty)
+        {
+            edges.AddPath(new PdfPath(pathData, PdfPathFillType.Winding), key.Placement);
+        }
 
         if (edges.Edges.Length == 0)
         {
-            return null;
+            return CreateEmptyStencil(memoryPool);
         }
 
         PdfIntegerRectangle bounds = PdfSnapGrid.RoundOut(new PdfRectangle(edges.MinX, edges.MinY, edges.MaxX, edges.MaxY));
 
         if (bounds.Width <= 0 || bounds.Height <= 0)
         {
+            return CreateEmptyStencil(memoryPool);
+        }
+        else if ((long)bounds.Width * bounds.Height > maximumArea)
+        {
             return null;
         }
+        else
+        {
+            using PdfMemoryBlock working = memoryPool.Rent(SnapStencilSink.GetWorkingLength(bounds), (int)PdfSnapMemoryCategory.Rasterization);
 
-        SnapStencilSink sink = new(bounds);
-        rasterizer.Rasterize(edges, PdfPathFillType.Winding, areaCoverage, bounds, ref sink);
+            SnapStencilSink sink = new(bounds, working.Memory);
+            rasterizer.Rasterize(edges, PdfPathFillType.Winding, key.AreaCoverage, bounds, ref sink);
 
-        return sink.ToStencil();
+            return sink.ToStencil(memoryPool, (int)PdfSnapMemoryCategory.GlyphStencils);
+        }
     }
 
-    private readonly struct Slot
+    /// <summary>
+    /// Returns the stencil of a glyph that covers no pixel.
+    /// </summary>
+    private static SnapStencil CreateEmptyStencil(PdfMemoryPool memoryPool)
     {
-        private readonly float _scaleX;
-        private readonly float _skewX;
-        private readonly float _skewY;
-        private readonly float _scaleY;
-        private readonly bool _areaCoverage;
+        PdfMemoryBlock block = memoryPool.Rent(SnapStencil.GetLength(width: 0, height: 0, runCount: 0), (int)PdfSnapMemoryCategory.GlyphStencils);
+        block.Memory.Span.Clear();
 
-        public Slot(in PdfMatrix glyphToDevice, bool areaCoverage, SnapStencil? stencil)
-        {
-            _scaleX = glyphToDevice.ScaleX;
-            _skewX = glyphToDevice.SkewX;
-            _skewY = glyphToDevice.SkewY;
-            _scaleY = glyphToDevice.ScaleY;
-            _areaCoverage = areaCoverage;
-            Stencil = stencil;
-        }
-
-        public SnapStencil? Stencil { get; }
-
-        public bool IsFor(in PdfMatrix glyphToDevice, bool areaCoverage)
-        {
-            return _scaleX == glyphToDevice.ScaleX
-                && _skewX == glyphToDevice.SkewX
-                && _skewY == glyphToDevice.SkewY
-                && _scaleY == glyphToDevice.ScaleY
-                && _areaCoverage == areaCoverage;
-        }
+        return new SnapStencil(left: 0, top: 0, width: 0, height: 0, block);
     }
 }

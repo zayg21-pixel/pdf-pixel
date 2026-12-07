@@ -21,6 +21,11 @@ internal sealed class RunOptions
     public bool MeasureMemory { get; private set; }
 
     /// <summary>
+    /// True when an analysis runs under the CPU profiler and prints where the rendering time went.
+    /// </summary>
+    public bool Profile { get; private set; }
+
+    /// <summary>
     /// File name filters selecting the PDFs to process; empty when the run is not filtered.
     /// </summary>
     public List<string> Filters { get; } = new();
@@ -61,6 +66,10 @@ internal sealed class RunOptions
             else if (string.Equals(argument, "--memory", StringComparison.OrdinalIgnoreCase))
             {
                 options.MeasureMemory = true;
+            }
+            else if (string.Equals(argument, "--profile", StringComparison.OrdinalIgnoreCase))
+            {
+                options.Profile = true;
             }
             else
             {

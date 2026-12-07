@@ -1,7 +1,6 @@
 using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
-using PdfPixel.Fonts;
 using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Text;
 using System.Collections.Generic;
@@ -9,28 +8,53 @@ using System.Collections.Generic;
 namespace PdfPixel.Snap;
 
 /// <summary>
-/// What <see cref="PdfSnapSurface"/>s reuse across draws: the glyph stencils of every typeface and the color converters
-/// of every color space and set of device profiles the drawn commands use, built on first use and kept until
-/// <see cref="Trim"/>.
+/// What <see cref="PdfSnapSurface"/>s reuse across draws: the glyph stencils of every typeface, up to
+/// <see cref="GlyphStencilCapacity"/>, and the color converters of every color space and set of device profiles the
+/// drawn commands use, built on first use and kept until <see cref="Clear"/>.
 /// </summary>
 public sealed class PdfSnapCache
 {
-    private readonly Dictionary<IPdfTypeface, SnapGlyphStencilCache> _glyphStencils = [];
+    private const long DefaultGlyphStencilCapacity = 16 * 1024 * 1024;
+    private const int DefaultMaximumGlyphStencilArea = 65536;
+
     private readonly Dictionary<SnapColorConverterKey, SnapColorConverter> _colorConverters = [];
 
     /// <summary>
-    /// Returns the glyph stencils of <paramref name="typeface"/>, creating them on first use.
+    /// Initializes a cache keeping 16 MB of glyph stencils, of glyphs covering up to 65536 pixels.
     /// </summary>
-    internal SnapGlyphStencilCache GetGlyphStencils(IPdfTypeface typeface)
+    public PdfSnapCache()
+        : this(DefaultGlyphStencilCapacity, DefaultMaximumGlyphStencilArea)
     {
-        if (!_glyphStencils.TryGetValue(typeface, out SnapGlyphStencilCache? glyphStencils))
-        {
-            glyphStencils = new SnapGlyphStencilCache(typeface);
-            _glyphStencils.Add(typeface, glyphStencils);
-        }
-
-        return glyphStencils;
     }
+
+    /// <summary>
+    /// Initializes a cache keeping <paramref name="glyphStencilCapacity"/> bytes of glyph stencils, of glyphs covering up
+    /// to <paramref name="maximumGlyphStencilArea"/> pixels.
+    /// </summary>
+    /// <param name="glyphStencilCapacity">The bytes of glyph stencils kept at most.</param>
+    /// <param name="maximumGlyphStencilArea">The pixels a glyph covers at most to be kept as a stencil.</param>
+    public PdfSnapCache(long glyphStencilCapacity, int maximumGlyphStencilArea)
+    {
+        GlyphStencilCapacity = glyphStencilCapacity;
+        MaximumGlyphStencilArea = maximumGlyphStencilArea;
+        GlyphStencils = new SnapGlyphStencilCache(glyphStencilCapacity, maximumGlyphStencilArea);
+    }
+
+    /// <summary>
+    /// Gets the bytes of glyph stencils kept at most; the stencils used longest ago are dropped first.
+    /// </summary>
+    public long GlyphStencilCapacity { get; }
+
+    /// <summary>
+    /// Gets the pixels a glyph covers at most to be kept as a stencil; larger glyphs are rasterized each time they are
+    /// drawn.
+    /// </summary>
+    public int MaximumGlyphStencilArea { get; }
+
+    /// <summary>
+    /// Gets the glyph stencils of every typeface.
+    /// </summary>
+    internal SnapGlyphStencilCache GlyphStencils { get; }
 
     /// <summary>
     /// Returns the converter for the colors of <paramref name="paint"/> into <paramref name="targetColorSpace"/>, device
@@ -59,9 +83,9 @@ public sealed class PdfSnapCache
     /// <summary>
     /// Drops everything the cache holds.
     /// </summary>
-    public void Trim()
+    public void Clear()
     {
-        _glyphStencils.Clear();
+        GlyphStencils.Clear();
         _colorConverters.Clear();
     }
 }

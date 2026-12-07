@@ -39,6 +39,7 @@ internal sealed class PdfImageTileSelection
     {
         if (!ReferenceEquals(_samples, samples))
         {
+            ReleaseTiles();
             DisposeWrittenTiles();
             _samples = samples;
             _tiles = new ReadOnlyMemory<byte>?[samples.Grid.TotalTiles];
@@ -56,7 +57,7 @@ internal sealed class PdfImageTileSelection
             return true;
         }
 
-        ReadOnlyMemory<byte>? cached = _cache.FindDecoded(_image, GetKey(tileIndex));
+        ReadOnlyMemory<byte>? cached = _cache.AcquireDecoded(_image, GetKey(tileIndex));
 
         if (cached == null)
         {
@@ -157,8 +158,13 @@ internal sealed class PdfImageTileSelection
     /// </summary>
     public void Remove(int tileIndex)
     {
+        if (_tiles[tileIndex] != null)
+        {
+            _cache.ReleaseDecoded(_image, GetKey(tileIndex));
+            _tiles[tileIndex] = null;
+        }
+
         _writtenTiles[tileIndex]?.Dispose();
-        _tiles[tileIndex] = null;
         _writtenTiles[tileIndex] = null;
     }
 
@@ -167,8 +173,8 @@ internal sealed class PdfImageTileSelection
     /// </summary>
     public void Clear()
     {
+        ReleaseTiles();
         DisposeWrittenTiles();
-        Array.Clear(_tiles, 0, _tiles.Length);
     }
 
     /// <summary>
@@ -193,6 +199,21 @@ internal sealed class PdfImageTileSelection
         }
 
         return block.Value.Memory;
+    }
+
+    /// <summary>
+    /// Releases every decoded tile held in the cache.
+    /// </summary>
+    private void ReleaseTiles()
+    {
+        for (int tileIndex = 0; tileIndex < _tiles.Length; tileIndex++)
+        {
+            if (_tiles[tileIndex] != null)
+            {
+                _cache.ReleaseDecoded(_image, GetKey(tileIndex));
+                _tiles[tileIndex] = null;
+            }
+        }
     }
 
     private void DisposeWrittenTiles()

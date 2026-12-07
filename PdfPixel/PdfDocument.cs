@@ -57,7 +57,7 @@ internal class PdfDocument : IPdfDocumentInternal
     {
         LoggerFactory = loggerFactory;
         MemoryPool = memoryPool;
-        ImageCache = new PdfImageCache(memoryPool);
+        ImageCache = new PdfImageCache();
         _logger = loggerFactory.CreateLogger<PdfDocument>();
         _streamDecoder = new PdfStreamDecoder(loggerFactory, memoryPool);
         FontProvider = new FontProvider(fontSubstitutor, this);

@@ -29,7 +29,10 @@ internal sealed class CcittImageDecoder : PdfImageDecoder
     {
         PdfImageSampleInfo sampleInfo = EnsureSampleInfo(tileSize);
 
-        _data = DecodedCache.FindDecoded(Image, PdfImageCacheKey.WholeImage);
+        if (_data == null)
+        {
+            _data = DecodedCache.AcquireDecoded(Image, PdfImageCacheKey.WholeImage);
+        }
 
         if (_data == null)
         {
@@ -55,7 +58,14 @@ internal sealed class CcittImageDecoder : PdfImageDecoder
         return CreateBitmapTile(_sampleInfo, _data.Value, rowStride, tileIndex);
     }
 
-    protected override void DropTiles() => _data = null;
+    protected override void DropTiles()
+    {
+        if (_data != null)
+        {
+            DecodedCache.ReleaseDecoded(Image, PdfImageCacheKey.WholeImage);
+            _data = null;
+        }
+    }
 
     protected override long GetCacheCapacity(PdfImageCacheParameters cacheParameters) => cacheParameters.WholeImageCacheCapacity;
 

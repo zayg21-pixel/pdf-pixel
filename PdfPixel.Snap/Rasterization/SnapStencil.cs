@@ -1,29 +1,34 @@
+using PdfPixel.Memory;
 using System;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Snap.Rasterization;
 
 /// <summary>
 /// The coverage of a shape rasterized once at one size and subpixel position, placed wherever the shape is drawn again.
 /// </summary>
-internal sealed class SnapStencil
+internal sealed class SnapStencil : IDisposable
 {
-    private readonly float[] _values;
-    private readonly SnapCoverageRun[] _runs;
-    private readonly int[] _rowRunStarts;
+    private readonly PdfMemoryBlock _block;
+    private readonly Memory<byte> _memory;
+    private readonly int _valuesOffset;
+    private readonly int _runsOffset;
 
     /// <summary>
-    /// Initializes a stencil; <paramref name="rowRunStarts"/> holds each row's first run in <paramref name="runs"/>,
-    /// followed by the run count.
+    /// Initializes a stencil over <paramref name="block"/>, laid out as <see cref="GetLength"/> says; the stencil owns
+    /// the block from now on.
     /// </summary>
-    public SnapStencil(int left, int top, int width, int height, float[] values, SnapCoverageRun[] runs, int[] rowRunStarts)
+    public SnapStencil(int left, int top, int width, int height, in PdfMemoryBlock block)
     {
         Left = left;
         Top = top;
         Width = width;
         Height = height;
-        _values = values;
-        _runs = runs;
-        _rowRunStarts = rowRunStarts;
+        _block = block;
+        _memory = block.Memory;
+        _valuesOffset = (height + 1) * sizeof(int);
+        _runsOffset = _valuesOffset + (width * height * sizeof(float));
     }
 
     /// <summary>
@@ -41,12 +46,37 @@ internal sealed class SnapStencil
     public int Height { get; }
 
     /// <summary>
-    /// Returns the covered runs of <paramref name="row"/>, their columns counted from the stencil's first column.
+    /// Gets the bytes the stencil holds.
     /// </summary>
-    public ReadOnlySpan<SnapCoverageRun> GetRowRuns(int row) => _runs.AsSpan(_rowRunStarts[row], _rowRunStarts[row + 1] - _rowRunStarts[row]);
+    public int Size => _memory.Length;
 
     /// <summary>
-    /// Returns the coverage of every pixel of <paramref name="row"/>, read for partly covered runs only.
+    /// Returns the bytes a stencil of <paramref name="width"/> by <paramref name="height"/> pixels with
+    /// <paramref name="runCount"/> runs holds: each row's first run followed by the run count, the coverage of every
+    /// pixel, then the runs.
     /// </summary>
-    public ReadOnlySpan<float> GetRowValues(int row) => _values.AsSpan(row * Width, Width);
+    public static int GetLength(int width, int height, int runCount)
+    {
+        return ((height + 1) * sizeof(int))
+            + (width * height * sizeof(float))
+            + (runCount * Unsafe.SizeOf<SnapCoverageRun>());
+    }
+
+    /// <summary>
+    /// Gets each row's first run in <see cref="Runs"/>, followed by the run count.
+    /// </summary>
+    public ReadOnlySpan<int> RowRunStarts => MemoryMarshal.Cast<byte, int>(_memory.Span.Slice(0, _valuesOffset));
+
+    /// <summary>
+    /// Gets the covered runs of every row, their columns counted from the stencil's first column.
+    /// </summary>
+    public ReadOnlySpan<SnapCoverageRun> Runs => MemoryMarshal.Cast<byte, SnapCoverageRun>(_memory.Span.Slice(_runsOffset));
+
+    /// <summary>
+    /// Gets the coverage of every pixel, row after row, read for partly covered runs only.
+    /// </summary>
+    public ReadOnlySpan<float> Values => MemoryMarshal.Cast<byte, float>(_memory.Span.Slice(_valuesOffset, _runsOffset - _valuesOffset));
+
+    /// <inheritdoc />
+    public void Dispose() => _block.Dispose();
 }

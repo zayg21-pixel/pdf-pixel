@@ -259,7 +259,7 @@ public sealed class PdfPanelDocument : IDisposable
                 page.CacheEntry.Dispose();
             }
 
-            SnapCache.Trim();
+            SnapCache.Clear();
         }
     }
 }

@@ -118,7 +118,6 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
         DropTiles();
         _decodedStream?.Dispose();
         _decodedStream = null;
-        DecodedCache.ReleaseDecoded(Image);
 
         if (cacheParameters.Mode == PdfImageCacheMode.Automatic)
         {
@@ -127,7 +126,7 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     }
 
     /// <summary>
-    /// Drops the decoder's references to the selected tiles, which go back to the cache.
+    /// Drops the decoder's references to the selected tiles, releasing them in the cache.
     /// </summary>
     protected virtual void DropTiles()
     {
