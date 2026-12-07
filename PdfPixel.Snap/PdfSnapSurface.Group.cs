@@ -152,6 +152,7 @@ public sealed partial class PdfSnapSurface
 
         return source.Group.Isolated
             && target.ClearPaint != null
+            && target.Result.HasAlpha
             && ReferenceEquals(SnapLayerGroup.Resolve(source.Group, target).ColorSpace, target.ColorSpace)
             && DrawsInsideGeometry(geometry, source, paint);
     }

@@ -9,13 +9,13 @@ namespace PdfPixel.Gold.Utilities;
 /// </summary>
 internal static class ImageUtilities
 {
-    private const int BytesPerPixel = 4;
+    private const int BytesPerPixel = 3;
     private const int BitsPerComponent = 8;
     private const int ChannelTolerance = 3;
 
-    // Straight (unpremultiplied) RGBA is the layout a PNG stores, so a page written to disk and read
-    // back gives the exact same bytes, which is what a pixel-perfect comparison needs.
-    private static readonly PdfImageChannel[] RgbaChannels = [PdfImageChannel.Component(0), PdfImageChannel.Component(1), PdfImageChannel.Component(2), PdfImageChannel.Alpha];
+    // RGB is the layout a PNG stores, so a page written to disk and read back gives the exact same
+    // bytes, which is what a pixel-perfect comparison needs.
+    private static readonly PdfImageChannel[] RgbChannels = [PdfImageChannel.Component(0), PdfImageChannel.Component(1), PdfImageChannel.Component(2)];
 
     /// <summary>
     /// Writes a rendered page as a PNG, replacing any file already there.
@@ -23,7 +23,7 @@ internal static class ImageUtilities
     public static void SavePng(PdfImageSamples samples, string path) => File.WriteAllBytes(path, PdfImageSamplesPngEncoder.Encode(samples));
 
     /// <summary>
-    /// Reads an 8-bit RGBA PNG written by an earlier run.
+    /// Reads an 8-bit RGB PNG written by an earlier run.
     /// </summary>
     public static PdfImageSamples LoadPng(string path)
     {
@@ -31,12 +31,14 @@ internal static class ImageUtilities
         PngImageInfo info = PngImageInfo.Parse(png);
         PngRowDecoder rows = new(info, png);
 
-        if (rows.BitsPerComponent != BitsPerComponent || rows.ComponentCount != BytesPerPixel || rows.ColorType != PngColorType.TruecolorAlpha)
+        if (rows.ColorType != PngColorType.Truecolor
+            || rows.ComponentCount != BytesPerPixel
+            || rows.BitsPerComponent != BitsPerComponent)
         {
-            throw new InvalidDataException($"{path} is not an 8-bit RGBA PNG.");
+            throw new InvalidDataException($"{path} is not an 8-bit RGB PNG.");
         }
 
-        PdfImageSamples samples = new(rows.Width, rows.Height, PdfImageSampleFormat.Integer, BitsPerComponent, RgbaChannels, isPremultiplied: false);
+        PdfImageSamples samples = new(rows.Width, rows.Height, PdfImageSampleFormat.Integer, BitsPerComponent, RgbChannels, isPremultiplied: false);
 
         for (int row = 0; row < rows.Height; row++)
         {
@@ -83,7 +85,7 @@ internal static class ImageUtilities
     {
         ReadOnlySpan<byte> goldenPixels = golden.Pixels;
         ReadOnlySpan<byte> renderedPixels = rendered.Pixels;
-        PdfImageSamples diff = new(golden.Width, golden.Height, PdfImageSampleFormat.Integer, BitsPerComponent, RgbaChannels, isPremultiplied: false);
+        PdfImageSamples diff = new(golden.Width, golden.Height, PdfImageSampleFormat.Integer, BitsPerComponent, RgbChannels, isPremultiplied: false);
 
         for (int row = 0; row < diff.Height; row++)
         {
@@ -97,7 +99,6 @@ internal static class ImageUtilities
                 diffRow[offset] = 255;
                 diffRow[offset + 1] = matches ? (byte)255 : (byte)0;
                 diffRow[offset + 2] = 255;
-                diffRow[offset + 3] = 255;
             }
         }
 

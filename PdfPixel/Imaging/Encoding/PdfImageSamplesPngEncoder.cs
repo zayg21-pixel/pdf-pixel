@@ -12,12 +12,13 @@ namespace PdfPixel.Imaging.Encoding;
 /// </summary>
 public static class PdfImageSamplesPngEncoder
 {
+    private const int RgbChannelCount = 3;
     private const int RgbaChannelCount = 4;
     private const byte OpaqueAlpha = byte.MaxValue;
 
     /// <summary>
     /// Encodes <paramref name="samples"/> as a PNG file with unpremultiplied alpha. Alpha-only samples are stored as
-    /// grayscale with alpha, their gray samples 0; RGBA samples that are opaque everywhere are stored without alpha.
+    /// grayscale with alpha, their gray samples 0; RGB samples are stored as they are; RGBA samples that are opaque everywhere are stored without alpha.
     /// </summary>
     public static byte[] Encode(PdfImageSamples samples)
     {
@@ -46,6 +47,12 @@ public static class PdfImageSamplesPngEncoder
         else if (channels.Count == 1)
         {
             info.ColorType = PngColorType.Grayscale;
+            pixels = samples.Pixels;
+            rowBytes = samples.RowBytes;
+        }
+        else if (channels.Count == RgbChannelCount)
+        {
+            info.ColorType = PngColorType.Truecolor;
             pixels = samples.Pixels;
             rowBytes = samples.RowBytes;
         }

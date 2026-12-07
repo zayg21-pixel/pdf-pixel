@@ -70,7 +70,9 @@ public sealed class PdfImageSamples : IPdfImageRowTarget
             throw new ArgumentException("At least one channel is required.", nameof(channels));
         }
 
-        if (isPremultiplied && Array.IndexOf(channels, PdfImageChannel.Alpha) < 0)
+        bool hasAlpha = Array.IndexOf(channels, PdfImageChannel.Alpha) >= 0;
+
+        if (isPremultiplied && !hasAlpha)
         {
             throw new ArgumentException("Premultiplied samples require an alpha channel.", nameof(isPremultiplied));
         }
@@ -80,6 +82,7 @@ public sealed class PdfImageSamples : IPdfImageRowTarget
         Format = format;
         BitsPerComponent = bitsPerComponent;
         _channels = channels;
+        HasAlpha = hasAlpha;
         IsPremultiplied = isPremultiplied;
         RowBytes = GetRowBytes(width, channels.Length, bitsPerComponent);
         _length = RowBytes * height;
@@ -116,6 +119,11 @@ public sealed class PdfImageSamples : IPdfImageRowTarget
     /// Gets what each stored channel of a pixel holds, in storage order.
     /// </summary>
     public IReadOnlyList<PdfImageChannel> Channels => _channels;
+
+    /// <summary>
+    /// Gets whether one of the channels is alpha.
+    /// </summary>
+    public bool HasAlpha { get; }
 
     /// <summary>
     /// Gets whether the color channels are premultiplied by the alpha channel.

@@ -1,7 +1,6 @@
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing.Pipeline;
 using System;
-using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
 namespace PdfPixel.Snap.Transparency;
@@ -47,7 +46,7 @@ internal sealed class SnapLayerPixels
 
         if (!IsNative(samples, componentCount))
         {
-            if (HasAlpha(samples) && !samples.IsPremultiplied)
+            if (samples.HasAlpha && !samples.IsPremultiplied)
             {
                 throw new NotSupportedException("Samples with alpha are drawn on only when it is premultiplied.");
             }
@@ -177,21 +176,6 @@ internal sealed class SnapLayerPixels
         }
 
         return samples.Channels[componentCount].IsAlpha;
-    }
-
-    private static bool HasAlpha(PdfImageSamples samples)
-    {
-        IReadOnlyList<PdfImageChannel> channels = samples.Channels;
-
-        for (int index = 0; index < channels.Count; index++)
-        {
-            if (channels[index].IsAlpha)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /// <summary>
