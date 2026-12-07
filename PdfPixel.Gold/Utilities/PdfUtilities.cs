@@ -135,7 +135,7 @@ internal static class PdfUtilities
         PdfImageSamples samples = new(width, height, PdfImageSampleFormat.Integer, OutputBitsPerComponent, channels, isPremultiplied: true);
         PdfSnapSurface surface = new(samples, surfaceParameters, executionContext, NullLogger<PdfSnapSurface>.Instance);
         PdfPaint paper = new(PdfPaintStyle.Fill, new PdfRgbaColor(1, 1, 1));
-        surface.Clear(paper);
+        surface.DrawRectangle(new PdfRectangle(0, 0, width, height), paper);
         DrawPage(surface, page, scale, executionObserver);
 
         return samples;

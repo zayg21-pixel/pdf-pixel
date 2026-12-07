@@ -105,7 +105,7 @@ internal sealed class Program
             using PdfSnapSurface processor = new(pixels, surfaceParameters, executionContext, loggerFactory.CreateLogger<PdfSnapSurface>());
 
             // Fills the whole image with the paper.
-            processor.Clear(paperPaint);
+            processor.DrawRectangle(new PdfRectangle(0, 0, width, height), paperPaint);
 
             // Save the execution context's state before applying the page transform, so it can be restored afterwards.
             processor.Process(SaveStateCommand.Instance);

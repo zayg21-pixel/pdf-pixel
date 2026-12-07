@@ -114,11 +114,7 @@ internal sealed class SnapLayerPixels
     {
         Span<byte> run = GetSampleRun(y - _top, left - _left, count);
 
-        if (IsZero(pixel))
-        {
-            run.Clear();
-        }
-        else if (_writeConverter == null)
+        if (_writeConverter == null)
         {
             MemoryMarshal.AsBytes(pixel).CopyTo(run);
             Replicate(run, _samplePixelBytes);
@@ -186,19 +182,6 @@ internal sealed class SnapLayerPixels
             run.Slice(0, length).CopyTo(run.Slice(filled));
             filled += length;
         }
-    }
-
-    private static bool IsZero(in ReadOnlySpan<float> pixel)
-    {
-        foreach (float value in pixel)
-        {
-            if (value != 0)
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private static Span<float> GetValues(ref float[] values, int length)

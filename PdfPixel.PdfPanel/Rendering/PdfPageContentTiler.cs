@@ -356,7 +356,7 @@ internal sealed class PdfPageContentTiler : IDisposable
         executionContext.ContentTree.Reset();
         _surface.Reset();
         _surface.UpdateContext(executionContext);
-        _surface.Clear(PdfPageRasterExtensions.PaperPaint);
+        _surface.DrawRectangle(new PdfRectangle(0, 0, _surface.Width, _surface.Height), PdfPageRasterExtensions.PaperPaint);
 
         PdfPathBuilder coveredArea = new();
         coveredArea.AddRect(new PdfRectangle(coveredPixels.Left, coveredPixels.Top, coveredPixels.Right, coveredPixels.Bottom));

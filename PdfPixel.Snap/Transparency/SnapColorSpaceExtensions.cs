@@ -6,7 +6,7 @@ namespace PdfPixel.Snap.Transparency;
 /// <summary>
 /// Compositing properties of a color space used as a blending color space (ISO 32000-2 11.3.4).
 /// </summary>
-internal static class PdfColorSpaceExtensions
+internal static class SnapColorSpaceExtensions
 {
     /// <summary>
     /// Returns the process color model of <paramref name="colorSpace"/> by its component count: 1 gray, 4 CMYK, any

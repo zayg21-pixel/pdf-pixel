@@ -36,4 +36,20 @@ internal readonly ref struct SnapRowValues
     /// Gets how far a reference into <see cref="Values"/> moves per pixel: 0 for constant values, 1 otherwise.
     /// </summary>
     public int Step => IsConstant ? 0 : 1;
+
+    /// <summary>
+    /// Returns the values of the <paramref name="count"/> pixels from <paramref name="offset"/>: these values when
+    /// constant.
+    /// </summary>
+    public SnapRowValues Slice(int offset, int count)
+    {
+        if (IsConstant)
+        {
+            return this;
+        }
+        else
+        {
+            return new SnapRowValues(Values.Slice(offset, count), false);
+        }
+    }
 }

@@ -49,7 +49,7 @@ issue5567.pdf                                                page 1       0.581 
 
 ## Snap architecture
 
-26. Before main: split the mega classes: `SnapRasterizer` (867 lines), `SnapLayer` (709; result creation, rectangle math, row slicing and group color conversion are not layer work), `SnapBlendFunctions` (558), `PdfSnapSurface.Image` (472), `SnapSourceOver` (466).
+26. Before main: split the mega classes: `SnapRasterizer` (867 lines), `SnapLayer` (result creation and rectangle math are not layer work), `SnapBlendFunctions` (558), `PdfSnapSurface.Image` (472).
 27. Sources behind one interface; shading pattern as a shading source without a group layer.
 28. `ExecuteCommandAsync` steps into recordings but not groups: a page group replays without yielding (thumbnails).
 29. Page group as the surface's root.

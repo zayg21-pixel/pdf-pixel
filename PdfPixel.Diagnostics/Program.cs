@@ -424,7 +424,7 @@ internal sealed class Program
                 replayStopwatch.Start();
 
                 using PdfSnapSurface surface = new(bounds.Width, bounds.Height, surfaceParameters, executionContext, loggerFactory.CreateLogger<PdfSnapSurface>());
-                surface.Clear(PaperPaint);
+                surface.DrawRectangle(new PdfRectangle(0, 0, bounds.Width, bounds.Height), PaperPaint);
                 surface.Process(new ConcatMatrixCommand(PdfMatrix.CreateTranslation(-bounds.Left, -bounds.Top)));
 
                 // The page content is composited as the page group onto the paper, the annotations over it.

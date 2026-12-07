@@ -50,6 +50,20 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
+    /// Fills or strokes <paramref name="rectangle"/>, or intersects the clip with the area it fills, as the style of
+    /// <paramref name="paint"/> says.
+    /// </summary>
+    /// <param name="rectangle">The rectangle in current user space.</param>
+    /// <param name="paint">The paint the rectangle is drawn with.</param>
+    public void DrawRectangle(in PdfRectangle rectangle, PdfPaint paint)
+    {
+        PdfPathBuilder builder = new();
+        builder.AddRect(rectangle);
+
+        DrawPath(builder.ToPath(), paint);
+    }
+
+    /// <summary>
     /// Draws <paramref name="path"/>, or clips to it with a clip paint; a clip is never skipped for lying outside the
     /// draw limits, as it still clips everything away.
     /// </summary>

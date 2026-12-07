@@ -54,7 +54,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     /// <summary>
     /// Initializes a surface of <paramref name="width"/> by <paramref name="height"/> pixels created with
     /// <paramref name="parameters"/>, drawing with <paramref name="executionContext"/>; its pixels are undefined until
-    /// <see cref="Clear"/>.
+    /// an opaque paint covers them.
     /// </summary>
     /// <param name="width">Width in pixels; zero for a surface that draws nothing.</param>
     /// <param name="height">Height in pixels; zero for a surface that draws nothing.</param>
@@ -177,34 +177,6 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         _state = new SnapGraphicsState(_root, _executionContext.VisibleRegion);
         _textObject?.Dispose();
         _textObject = null;
-    }
-
-    /// <summary>
-    /// Replaces every pixel of the surface with the color and alpha of <paramref name="paint"/>.
-    /// </summary>
-    /// <param name="paint">The paint whose color and alpha the pixels take.</param>
-    public void Clear(PdfPaint paint)
-    {
-        if (paint == null)
-        {
-            throw new ArgumentNullException(nameof(paint));
-        }
-
-        if (!ReferenceEquals(_state.Target, _root))
-        {
-            throw new InvalidOperationException("The surface can only be cleared outside groups.");
-        }
-
-        PdfIntegerRectangle bounds = _root.Bounds;
-        Span<float> transparent = stackalloc float[ComponentCount + 1];
-
-        Save();
-        _state.Clip = null;
-        _state.TintPaint = null;
-        _state.SetSoftMask(null);
-        _root.Fill(bounds, transparent);
-        DrawWithPaint(new SnapRectangleGeometry(this, bounds), bounds, paint, null);
-        Restore();
     }
 
     /// <summary>
