@@ -295,10 +295,6 @@ internal sealed class Program
         Stopwatch iterationStopwatch = Stopwatch.StartNew();
         using IPdfDocument document = reader.Read(documentStream,request => (request.Reason == PdfCredentialRequestReason.CredentialRequired && password != null) ? new PdfPasswordCredential(password) : null);
 
-        // Guards the page's lazily-parsed content stream against concurrent access; use a private
-        // object per concurrent render of the same page.
-        object contentLocker = new();
-
         // Glyph stencils and color converters reused across every replay of this document, dropped with it.
         PdfSnapCache snapCache = new();
 
@@ -415,7 +411,6 @@ internal sealed class Program
                 // command reads from while the recordings are replayed.
                 PdfCommandExecutionContext executionContext = new(
                     new PdfCommandExecutionParameters { DeviceProfiles = page.DeviceProfiles },
-                    contentLocker,
                     optionalContentStates,
                     PdfAnnotationStates.Empty,
                     executionObserver,

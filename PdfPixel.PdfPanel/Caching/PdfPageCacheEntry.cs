@@ -1,6 +1,8 @@
+using PdfPixel.Annotations;
 using PdfPixel.Commands;
 using PdfPixel.PdfPanel.Annotations;
 using System;
+using System.Collections.Generic;
 
 namespace PdfPixel.PdfPanel.Caching;
 
@@ -10,7 +12,6 @@ namespace PdfPixel.PdfPanel.Caching;
 internal sealed class PdfPageCacheEntry : IDisposable
 {
     private readonly object _renderingLocker = new();
-    private PdfAnnotationPopup[]? _annotations;
     private bool _disposed;
 
     /// <summary>
@@ -38,26 +39,32 @@ internal sealed class PdfPageCacheEntry : IDisposable
     public PdfPageCacheEntryItem AnnotationContent { get; }
 
     /// <summary>
-    /// Returns the page's annotation popups, creating them on first call.
+    /// Gets the page's annotations, or <see langword="null"/> until a work item loads them.
     /// </summary>
-    public PdfAnnotationPopup[] GetAnnotations(PdfPanelPage page)
-    {
-        if (page == null)
-        {
-            throw new ArgumentNullException(nameof(page));
-        }
+    public IReadOnlyList<PdfPageAnnotation>? Annotations { get; private set; }
 
+    /// <summary>
+    /// Gets the page's annotation popups, or <see langword="null"/> until a work item loads them.
+    /// </summary>
+    public PdfAnnotationPopup[]? Popups { get; private set; }
+
+    /// <summary>
+    /// Loads the annotations of <paramref name="page"/> and their popups once; returns whether this call loaded them.
+    /// Called from a work item under the document locker.
+    /// </summary>
+    public bool LoadAnnotations(PdfPanelPage page)
+    {
         ThrowIfDisposed();
 
-        if (_annotations == null)
+        if (Popups != null)
         {
-            lock (page.PanelDocument.DocumentLocker)
-            {
-                _annotations = page.PanelDocument.CreateAnnotationPopups(page.PageNumber);
-            }
+            return false;
         }
 
-        return _annotations;
+        Annotations = page.PdfPage.GetAnnotations();
+        Popups = page.PanelDocument.CreateAnnotationPopups(page.PageNumber);
+
+        return true;
     }
 
     /// <summary>

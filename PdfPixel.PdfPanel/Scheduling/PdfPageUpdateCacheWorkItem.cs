@@ -31,6 +31,7 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
     private readonly ContentUpdatePage _requestPage;
     private readonly Action<IReadOnlyList<PdfPageRasterizedTile>> _onTilesRasterized;
     private readonly Action<int> _onPageTextExtracted;
+    private readonly Action<int> _onAnnotationsLoaded;
     private readonly IPdfCancellableExecutionObserver? _parseObserver;
     private readonly IPdfCancellableExecutionObserver? _contentObserver;
 
@@ -50,7 +51,8 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
         PdfSnapSurfaceParameters surfaceParameters,
         ContentUpdateRequest request,
         Action<IReadOnlyList<PdfPageRasterizedTile>> onTilesRasterized,
-        Action<int> onPageTextExtracted)
+        Action<int> onPageTextExtracted,
+        Action<int> onAnnotationsLoaded)
     {
         _requestPage = requestPage ?? throw new ArgumentNullException(nameof(requestPage));
         _tiler = tiler;
@@ -62,6 +64,7 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
         _request = request ?? throw new ArgumentNullException(nameof(request));
         _onTilesRasterized = onTilesRasterized ?? throw new ArgumentNullException(nameof(onTilesRasterized));
         _onPageTextExtracted = onPageTextExtracted ?? throw new ArgumentNullException(nameof(onPageTextExtracted));
+        _onAnnotationsLoaded = onAnnotationsLoaded ?? throw new ArgumentNullException(nameof(onAnnotationsLoaded));
         _parseObserver = _requestPage.Page.CacheEntry.ParseObserver;
         _contentObserver = _requestPage.Page.CacheEntry.ContentObserver;
     }
@@ -93,9 +96,13 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
 
         await parseObserver.YieldAsync().ConfigureAwait(false);
 
+        bool annotationsLoaded;
+
         lock (_requestPage.Page.PanelDocument.DocumentLocker)
         {
-            if (_requestPage.Page.CacheEntry.GetAnnotations(_requestPage.Page).Length > 0
+            annotationsLoaded = _requestPage.Page.CacheEntry.LoadAnnotations(_requestPage.Page);
+
+            if (_requestPage.Page.CacheEntry.Annotations?.Count > 0
                 && !_requestPage.Page.CacheEntry.AnnotationContent.ContentCommandRecording.HasContent)
             {
                 PdfCommandRecorder? annotationRecording = _requestPage.Page.PanelDocument.Document.GetAnnotationRecording(
@@ -111,20 +118,27 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
             await _tiler.UpdateTilesAsync(_requestPage, _request, contentObserver, _onTilesRasterized).ConfigureAwait(false);
         }
 
+        if (annotationsLoaded && _requestPage.Page.CacheEntry.Annotations?.Count > 0)
+        {
+            _onAnnotationsLoaded(_requestPage.Page.PageNumber);
+        }
+
         bool needsWords = !_requestPage.Page.CacheEntry.Content.Text.HasContent;
         bool needsContentItems = !_requestPage.Page.CacheEntry.Content.ContentItems.HasContent;
 
         if (needsWords || needsContentItems)
         {
-            await ExtractContentAsync(extractsWords: needsWords, extractsContentItems: needsContentItems, contentObserver).ConfigureAwait(false);
+            await contentObserver.YieldAsync().ConfigureAwait(false);
+
+            ExtractContent(extractsWords: needsWords, extractsContentItems: needsContentItems, contentObserver);
         }
     }
 
     /// <summary>
-    /// Follows the page's content recording on a surface without pixels and stores the words and content items its
-    /// content tree collected, each only when asked for.
+    /// Follows the page's content recording on a surface without pixels, under the document locker, and stores the words
+    /// and content items its content tree collected, each only when asked for.
     /// </summary>
-    private async ValueTask ExtractContentAsync(bool extractsWords, bool extractsContentItems, IPdfCancellableExecutionObserver contentObserver)
+    private void ExtractContent(bool extractsWords, bool extractsContentItems, IPdfCancellableExecutionObserver contentObserver)
     {
         PdfCommandRecorder? recording;
 
@@ -140,9 +154,10 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
 
         PdfCommandExecutionContext executionContext = _requestPage.Page.CreateContentExecutionContext(_request.OptionalContentStates, contentObserver);
 
-        using (PdfSnapSurface surface = new(0, 0, _surfaceParameters, executionContext, _requestPage.Page.PanelDocument.Document.LoggerFactory.CreateLogger<PdfSnapSurface>()))
+        lock (_requestPage.Page.PanelDocument.DocumentLocker)
         {
-            await recording.ReplayAsync(surface).ConfigureAwait(false);
+            using PdfSnapSurface surface = new(0, 0, _surfaceParameters, executionContext, _requestPage.Page.PanelDocument.Document.LoggerFactory.CreateLogger<PdfSnapSurface>());
+            recording.Replay(surface);
         }
 
         if (extractsWords)

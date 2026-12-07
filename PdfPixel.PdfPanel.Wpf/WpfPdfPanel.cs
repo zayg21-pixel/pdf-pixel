@@ -231,6 +231,7 @@ public partial class WpfPdfPanel : FrameworkElement
         _context.Actions.ActionRequested += OnActionRequested;
         _context.Search.MatchesChanged += OnSearchMatchesChanged;
         _context.Text.TextExtracted += OnTextExtracted;
+        _context.Annotations.AnnotationsLoaded += OnAnnotationsLoaded;
         SetValue(TextPropertyKey, _context.Text);
         SetValue(IsTextExtractedPropertyKey, _context.Text.IsTextExtracted);
         SetValue(ActionsPropertyKey, _context.Actions);
@@ -285,6 +286,7 @@ public partial class WpfPdfPanel : FrameworkElement
         _context.Actions.ActionRequested -= OnActionRequested;
         _context.Search.MatchesChanged -= OnSearchMatchesChanged;
         _context.Text.TextExtracted -= OnTextExtracted;
+        _context.Annotations.AnnotationsLoaded -= OnAnnotationsLoaded;
         _pages.Detach();
         _context.Dispose();
         _context = null;
@@ -293,6 +295,8 @@ public partial class WpfPdfPanel : FrameworkElement
     private void OnTextExtracted(object? sender, EventArgs e) => SetValue(IsTextExtractedPropertyKey, true);
 
     private void OnViewModelChanged(object? sender, EventArgs e) => InvalidateVisual();
+
+    private void OnAnnotationsLoaded(object? sender, PdfPanelAnnotationsLoadedEventArgs e) => InvalidateVisual();
 
     /// <summary>
     /// Scrolls to <paramref name="destination"/> through the context of the current pages, or once that context is created.

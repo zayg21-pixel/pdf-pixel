@@ -54,6 +54,11 @@ public sealed class PdfPanelDocument : IDisposable
     internal event EventHandler<PageTextExtractedEventArgs>? PageTextExtracted;
 
     /// <summary>
+    /// Raised when a page's annotations were loaded, after the first tiles drawn without them.
+    /// </summary>
+    internal event EventHandler<PdfPanelAnnotationsLoadedEventArgs>? AnnotationsLoaded;
+
+    /// <summary>
     /// Raised when a requested thumbnail was produced; the handler owns the thumbnail and disposes it.
     /// </summary>
     internal event Action<PdfPageRenderedThumbnail>? ThumbnailRendered;
@@ -70,7 +75,7 @@ public sealed class PdfPanelDocument : IDisposable
     public IPdfDocument Document { get; }
 
     /// <summary>
-    /// Lock object serializing method calls and stream access on <see cref="Document"/> and its pages.
+    /// Synchronizes access to <see cref="Document"/>.
     /// </summary>
     public object DocumentLocker { get; } = new();
 
@@ -184,6 +189,11 @@ public sealed class PdfPanelDocument : IDisposable
     /// Raises <see cref="PageTextExtracted"/> for the specified 1-based page number on the synchronization context.
     /// </summary>
     internal void NotifyPageTextExtracted(int pageNumber) => Post(() => PageTextExtracted?.Invoke(this, new PageTextExtractedEventArgs(pageNumber)));
+
+    /// <summary>
+    /// Raises <see cref="AnnotationsLoaded"/> for the specified 1-based page number on the synchronization context.
+    /// </summary>
+    internal void NotifyAnnotationsLoaded(int pageNumber) => Post(() => AnnotationsLoaded?.Invoke(this, new PdfPanelAnnotationsLoadedEventArgs(pageNumber)));
 
     /// <summary>
     /// Raises <see cref="ThumbnailRendered"/> for <paramref name="thumbnail"/> on the synchronization context.

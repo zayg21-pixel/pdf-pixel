@@ -12,7 +12,6 @@ using PdfPixel.PdfPanel.Caching;
 using PdfPixel.Snap;
 using System;
 using System.Threading;
-using System.Threading.Tasks;
 
 namespace PdfPixel.PdfPanel.Rendering;
 
@@ -53,7 +52,6 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
 
         PdfCommandExecutionContext initialContext = new(
             new PdfCommandExecutionParameters(),
-            panelDocument.DocumentLocker,
             panelDocument.Document.OptionalContentProperties.GetDefaultStates(),
             PdfAnnotationStates.Empty,
             new PdfCancellationExecutionObserver(CancellationToken.None));
@@ -96,7 +94,7 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
     /// </param>
     /// <param name="imageCacheParameters">When the decoded data of the images drawn is dropped.</param>
     /// <param name="observer">The observer that cancels the rendering.</param>
-    public async ValueTask<PdfPageRaster> RenderAsync(
+    public PdfPageRaster Render(
         PdfPanelPage page,
         PdfCommandRecorder recording,
         PdfOptionalContentStates? optionalContentStates,
@@ -135,7 +133,7 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
 
         try
         {
-            return await RenderPageAsync(page, recording, optionalContentStates, imageCacheParameters, observer).ConfigureAwait(false);
+            return RenderPage(page, recording, optionalContentStates, imageCacheParameters, observer);
         }
         finally
         {
@@ -164,7 +162,10 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
             Math.Max(1, (int)Math.Round(pageSize.Height * scale)));
     }
 
-    private async ValueTask<PdfPageRaster> RenderPageAsync(
+    /// <summary>
+    /// Renders <paramref name="recording"/> under the document locker, the page group and the replay together.
+    /// </summary>
+    private PdfPageRaster RenderPage(
         PdfPanelPage page,
         PdfCommandRecorder recording,
         PdfOptionalContentStates? optionalContentStates,
@@ -193,7 +194,6 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
 
         PdfCommandExecutionContext executionContext = new(
             executionParameters,
-            page.PanelDocument.DocumentLocker,
             statesToRender,
             PdfAnnotationStates.Empty,
             observer);
@@ -202,19 +202,17 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
         renderAreaBuilder.AddRect(new PdfRectangle(renderPixels.Left, renderPixels.Top, renderPixels.Right, renderPixels.Bottom));
         PdfPath renderArea = renderAreaBuilder.ToPath();
 
-        DrawGroupCommand pageGroup;
-
         lock (page.PanelDocument.DocumentLocker)
         {
-            pageGroup = page.PdfPage.CreatePageGroup(new DrawRecordingCommand(recording));
-        }
+            DrawGroupCommand pageGroup = page.PdfPage.CreatePageGroup(new DrawRecordingCommand(recording));
 
-        _surface.Reset();
-        _surface.UpdateContext(executionContext);
-        _surface.DrawRectangle(new PdfRectangle(0, 0, _surface.Width, _surface.Height), PdfPageRasterExtensions.PaperPaint);
-        await _surface.ProcessAsync(new DrawPathCommand(renderArea, new PdfPaint(PdfPaintStyle.Clip))).ConfigureAwait(false);
-        _surface.Concat(PdfMatrix.CreateScale(renderScale, renderScale));
-        await _surface.ProcessAsync(pageGroup).ConfigureAwait(false);
+            _surface.Reset();
+            _surface.UpdateContext(executionContext);
+            _surface.DrawRectangle(new PdfRectangle(0, 0, _surface.Width, _surface.Height), PdfPageRasterExtensions.PaperPaint);
+            _surface.Process(new DrawPathCommand(renderArea, new PdfPaint(PdfPaintStyle.Clip)));
+            _surface.Concat(PdfMatrix.CreateScale(renderScale, renderScale));
+            _surface.Process(pageGroup);
+        }
 
         PdfPageRaster raster = RentRaster(renderPixels.Width, renderPixels.Height);
         _surfaceSamples.CopyRegion(renderPixels, raster.Samples);

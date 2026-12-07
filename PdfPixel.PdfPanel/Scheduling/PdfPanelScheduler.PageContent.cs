@@ -81,7 +81,8 @@ internal sealed partial class PdfPanelScheduler
             _surfaceParameters,
             request,
             _panelDocument.NotifyTilesRasterized,
-            _panelDocument.NotifyPageTextExtracted));
+            _panelDocument.NotifyPageTextExtracted,
+            _panelDocument.NotifyAnnotationsLoaded));
     }
 
     private void CancelPages(IEnumerable<int> pageNumbers)

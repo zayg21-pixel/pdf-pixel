@@ -85,10 +85,6 @@ internal sealed class Program
             int height = (int)outputSize.Height;
             PdfImageSamples pixels = new(width, height, PdfImageSampleFormat.Integer, 8, rgbaChannels, isPremultiplied: true);
 
-            // Guards the page's lazily-parsed content stream against concurrent access; use a private
-            // object per concurrent render of the same page.
-            object contentLocker = new();
-
             // Lets a long-running render be cancelled cooperatively; CancellationToken.None never cancels.
             IPdfExecutionObserver executionObserver = new PdfCancellationExecutionObserver(CancellationToken.None);
 
@@ -96,7 +92,6 @@ internal sealed class Program
             // reads from while the page is replayed.
             PdfCommandExecutionContext executionContext = new(
                 new PdfCommandExecutionParameters(),
-                contentLocker,
                 optionalContentStates,
                 PdfAnnotationStates.Empty,
                 executionObserver);

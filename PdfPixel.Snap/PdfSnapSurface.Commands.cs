@@ -7,7 +7,6 @@ using PdfPixel.Snap.Transparency;
 using PdfPixel.Tagging;
 using PdfPixel.Transparency;
 using System;
-using System.Threading.Tasks;
 
 namespace PdfPixel.Snap;
 
@@ -24,62 +23,6 @@ public sealed partial class PdfSnapSurface
         _executionContext.ExecutionObserver.Notify();
 
         ExecuteCommand(command);
-    }
-
-    /// <inheritdoc />
-    public async ValueTask ProcessAsync(IPdfCommand command)
-    {
-        if (command == null)
-        {
-            throw new ArgumentNullException(nameof(command));
-        }
-
-        _executionContext.ExecutionObserver.Notify();
-
-        await _executionContext.ExecutionObserver.YieldAsync().ConfigureAwait(false);
-
-        await ExecuteCommandAsync(command).ConfigureAwait(false);
-    }
-
-    /// <summary>
-    /// Executes a command, replaying a recording command by command with a yield between them; the content lock is
-    /// never held across a yield.
-    /// </summary>
-    private async ValueTask ExecuteCommandAsync(IPdfCommand command)
-    {
-        if (command.Kind != PdfCommandKind.DrawRecording)
-        {
-            ExecuteCommand(command);
-
-            return;
-        }
-
-        if (!_executionContext.ContentScopes.ShouldExecute(command))
-        {
-            return;
-        }
-
-        var recordingCommand = (DrawRecordingCommand)command;
-        int savesAfterOwnSave = BeginDrawRecording(recordingCommand.TintPaint, recordingCommand.Matrix);
-
-        try
-        {
-            foreach (IPdfCommand recordedCommand in recordingCommand.Recorder.Commands)
-            {
-                await ExecuteCommandAsync(recordedCommand).ConfigureAwait(false);
-
-                _executionContext.ExecutionObserver.Notify();
-
-                await _executionContext.ExecutionObserver.YieldAsync().ConfigureAwait(false);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            DiscardTextObject(savesAfterOwnSave);
-            throw;
-        }
-
-        EndDrawRecording(savesAfterOwnSave);
     }
 
     private void ExecuteCommand(IPdfCommand command)
@@ -154,12 +97,7 @@ public sealed partial class PdfSnapSurface
             case PdfCommandKind.DrawImage:
             {
                 var imageCommand = (DrawImageCommand)command;
-
-                lock (_executionContext.ContentLocker)
-                {
-                    DrawImage(imageCommand.Image, ApplyGroupPaint(imageCommand.Paint), imageCommand.Source);
-                }
-
+                DrawImage(imageCommand.Image, ApplyGroupPaint(imageCommand.Paint), imageCommand.Source);
                 break;
             }
             case PdfCommandKind.DrawPath:

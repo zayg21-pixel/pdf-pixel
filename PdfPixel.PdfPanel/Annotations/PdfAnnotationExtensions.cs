@@ -95,18 +95,14 @@ internal static class PdfAnnotationExtensions
     /// </summary>
     public static PdfRectangle[] GetChangedAnnotationRegions(this PdfPanelPage page, PdfAnnotationStates previousStates, PdfAnnotationStates states)
     {
-        if (ReferenceEquals(previousStates, states))
+        IReadOnlyList<PdfPageAnnotation>? pageAnnotations = page.CacheEntry.Annotations;
+
+        if (ReferenceEquals(previousStates, states) || pageAnnotations == null)
         {
             return Array.Empty<PdfRectangle>();
         }
 
         List<PdfRectangle> regions = [];
-        IReadOnlyList<PdfPageAnnotation> pageAnnotations;
-
-        lock (page.PanelDocument.DocumentLocker)
-        {
-            pageAnnotations = page.PdfPage.GetAnnotations();
-        }
 
         foreach (PdfPageAnnotation pageAnnotation in pageAnnotations)
         {

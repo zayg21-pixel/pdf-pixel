@@ -245,25 +245,30 @@ internal sealed class WpfPanelPages
 
         using DrawingContext drawingContext = pageVisual.Overlay.RenderOpen();
 
-        foreach (PdfAnnotationPopup popup in _context.Document.Pages[pageVisual.FramePage.PageNumber - 1].Popups)
+        PdfAnnotationPopup[]? popups = _context.Document.Pages[pageVisual.FramePage.PageNumber - 1].Popups;
+
+        if (popups != null)
         {
-            PdfRectangle? rectangle = popup.GetBubbleRectangle(scale, _context.ReferenceScale);
-            DrawingGroup? bubbleDrawing = GetBubbleDrawing(popup == activeAnnotation, _context.Annotations.ActiveAnnotationState);
-
-            if (rectangle == null || bubbleDrawing == null)
+            foreach (PdfAnnotationPopup popup in popups)
             {
-                continue;
+                PdfRectangle? rectangle = popup.GetBubbleRectangle(scale, _context.ReferenceScale);
+                DrawingGroup? bubbleDrawing = GetBubbleDrawing(popup == activeAnnotation, _context.Annotations.ActiveAnnotationState);
+
+                if (rectangle == null || bubbleDrawing == null)
+                {
+                    continue;
+                }
+
+                Matrix bubbleMatrix = new(rectangle.Value.Width, 0, 0, rectangle.Value.Height, rectangle.Value.Left, rectangle.Value.Top);
+                bubbleMatrix.RotateAt(-rotation, rectangle.Value.MidX, rectangle.Value.MidY);
+
+                MatrixTransform bubbleTransform = new(bubbleMatrix);
+                bubbleTransform.Freeze();
+
+                drawingContext.PushTransform(bubbleTransform);
+                drawingContext.DrawDrawing(bubbleDrawing);
+                drawingContext.Pop();
             }
-
-            Matrix bubbleMatrix = new(rectangle.Value.Width, 0, 0, rectangle.Value.Height, rectangle.Value.Left, rectangle.Value.Top);
-            bubbleMatrix.RotateAt(-rotation, rectangle.Value.MidX, rectangle.Value.MidY);
-
-            MatrixTransform bubbleTransform = new(bubbleMatrix);
-            bubbleTransform.Freeze();
-
-            drawingContext.PushTransform(bubbleTransform);
-            drawingContext.DrawDrawing(bubbleDrawing);
-            drawingContext.Pop();
         }
 
         PdfPanelContent content = _context.Content;

@@ -32,7 +32,15 @@ public sealed class PdfPanelAnnotations
         _input.PointerClicked += OnPointerClicked;
         _input.PointerExited += OnPointerExited;
         _input.DragStarted += OnDragStarted;
+        _panelDocument.AnnotationsLoaded += OnAnnotationsLoaded;
     }
+
+    /// <summary>
+    /// Raised on the panel's synchronization context when a page's annotations were loaded: its first tiles show them in
+    /// their default state, and none of them responds to the pointer before <see cref="PdfPanelContext.Synchronize"/> and
+    /// <see cref="PdfPanelContext.Render"/> are called.
+    /// </summary>
+    public event EventHandler<PdfPanelAnnotationsLoadedEventArgs>? AnnotationsLoaded;
 
     /// <summary>
     /// Annotation under the pointer, or <see langword="null"/> if there is none.
@@ -64,11 +72,11 @@ public sealed class PdfPanelAnnotations
 
         foreach (RequestPageInfo page in pages)
         {
-            IReadOnlyList<PdfPageAnnotation> pageAnnotations;
+            IReadOnlyList<PdfPageAnnotation>? pageAnnotations = page.Page.CacheEntry.Annotations;
 
-            lock (page.Page.PanelDocument.DocumentLocker)
+            if (pageAnnotations == null)
             {
-                pageAnnotations = page.Page.PdfPage.GetAnnotations();
+                continue;
             }
 
             foreach (PdfPageAnnotation pageAnnotation in pageAnnotations)
@@ -113,6 +121,8 @@ public sealed class PdfPanelAnnotations
     private void OnDragStarted(object? sender, PdfPanelDragEventArgs args) => Clear();
 
     private void OnPointerExited(object? sender, EventArgs args) => Clear();
+
+    private void OnAnnotationsLoaded(object? sender, PdfPanelAnnotationsLoadedEventArgs args) => AnnotationsLoaded?.Invoke(this, args);
 
     private void UpdateActiveAnnotation(PdfPanelPointerEventArgs args)
     {
@@ -198,5 +208,6 @@ public sealed class PdfPanelAnnotations
         _input.PointerClicked -= OnPointerClicked;
         _input.PointerExited -= OnPointerExited;
         _input.DragStarted -= OnDragStarted;
+        _panelDocument.AnnotationsLoaded -= OnAnnotationsLoaded;
     }
 }

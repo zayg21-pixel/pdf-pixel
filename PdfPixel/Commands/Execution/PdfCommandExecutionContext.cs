@@ -15,19 +15,17 @@ namespace PdfPixel.Commands.Execution;
 public sealed class PdfCommandExecutionContext
 {
     /// <summary>
-    /// Initializes a new execution context with execution parameters, a content locker, the optional content states,
-    /// the annotation states and an observer.
+    /// Initializes a new execution context with execution parameters, the optional content states, the annotation
+    /// states and an observer.
     /// </summary>
     public PdfCommandExecutionContext(
         PdfCommandExecutionParameters parameters,
-        object contentLocker,
         PdfOptionalContentStates optionalContentStates,
         PdfAnnotationStates annotationStates,
         IPdfExecutionObserver executionObserver,
         PdfRectangle? visibleRegion = null)
     {
         Parameters = parameters ?? throw new ArgumentNullException(nameof(parameters));
-        ContentLocker = contentLocker ?? throw new ArgumentNullException(nameof(contentLocker));
         OptionalContentStates = optionalContentStates ?? throw new ArgumentNullException(nameof(optionalContentStates));
         AnnotationStates = annotationStates ?? throw new ArgumentNullException(nameof(annotationStates));
         ContentScopes = new PdfContentScopeState(optionalContentStates);
@@ -40,11 +38,6 @@ public sealed class PdfCommandExecutionContext
     /// Execution parameters that may vary between replays (e.g. scale factor, antialias).
     /// </summary>
     public PdfCommandExecutionParameters Parameters { get; }
-
-    /// <summary>
-    /// Locker to prevent multi-threaded access to PDF content streams.
-    /// </summary>
-    public object ContentLocker { get; }
 
     /// <summary>
     /// Cancellation token for cooperative cancellation of command execution.

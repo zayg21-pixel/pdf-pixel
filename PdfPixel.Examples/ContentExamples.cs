@@ -53,8 +53,7 @@ internal static class ContentExamples
         using IPdfDocument document = reader.Read(pdfStream);
         IPdfPage page = document.Pages[0];
 
-        // Held while each command executes, and lets a long replay be cancelled; see the PDF examples.
-        object contentLocker = new();
+        // Lets a long replay be cancelled; see the PDF examples.
         IPdfExecutionObserver executionObserver = new PdfCancellationExecutionObserver(CancellationToken.None);
 
         // Replaying a page builds its content tree: every piece of text, path, image and shading with the
@@ -62,7 +61,6 @@ internal static class ContentExamples
         PdfCommandExecutionParameters executionParameters = new();
         PdfCommandExecutionContext executionContext = new(
             executionParameters,
-            contentLocker,
             document.OptionalContentProperties.GetDefaultStates(),
             PdfAnnotationStates.Empty,
             executionObserver);

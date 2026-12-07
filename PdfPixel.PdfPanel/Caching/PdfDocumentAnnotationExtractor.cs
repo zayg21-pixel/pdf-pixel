@@ -12,14 +12,16 @@ internal static class PdfDocumentAnnotationExtractor
 {
     public static PdfAnnotationPopup? GetActiveAnnotation(PdfPanelPage page, in PdfPoint pagePosition, float scale, float referenceScale)
     {
-        if (page == null)
+        PdfAnnotationPopup[]? popups = page?.Popups;
+
+        if (page == null || popups == null)
         {
             return null;
         }
 
         PdfPoint pdfPosition = page.ToPdfPoint(pagePosition);
 
-        return page.Popups.FirstOrDefault(x =>
+        return popups.FirstOrDefault(x =>
             x.IsInteractive
                 && x.HitTest(pdfPosition, scale, referenceScale));
     }

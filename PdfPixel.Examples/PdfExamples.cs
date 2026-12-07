@@ -94,10 +94,6 @@ internal static class PdfExamples
         PdfImageChannel[] rgbaChannels = [PdfImageChannel.Component(0), PdfImageChannel.Component(1), PdfImageChannel.Component(2), PdfImageChannel.Alpha];
         PdfImageSamples pixels = new(width, height, PdfImageSampleFormat.Integer, 8, rgbaChannels, isPremultiplied: true);
 
-        // Held while each drawing command executes; share one object per document with any other
-        // code that reads the same document from another thread.
-        object contentLocker = new();
-
         // Lets a long-running render be cancelled cooperatively; CancellationToken.None never cancels.
         IPdfExecutionObserver executionObserver = new PdfCancellationExecutionObserver(CancellationToken.None);
 
@@ -110,7 +106,6 @@ internal static class PdfExamples
         PdfCommandExecutionParameters executionParameters = new();
         PdfCommandExecutionContext executionContext = new(
             executionParameters,
-            contentLocker,
             optionalContentStates,
             PdfAnnotationStates.Empty,
             executionObserver);

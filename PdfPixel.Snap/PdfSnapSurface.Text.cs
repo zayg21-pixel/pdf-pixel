@@ -47,28 +47,25 @@ public sealed partial class PdfSnapSurface
             return;
         }
 
-        lock (_executionContext.ContentLocker)
+        if (paint.Style == PdfPaintStyle.Clip)
         {
-            if (paint.Style == PdfPaintStyle.Clip)
+            AddTextClip(glyphs, matrix);
+        }
+        else if (textBounds == null || !IsOutsideDrawLimits(textBounds.Value))
+        {
+            PrepareTextObjectDraw(paint);
+
+            if (paint.Style == PdfPaintStyle.Stroke)
             {
-                AddTextClip(glyphs, matrix);
+                PdfPath textPath = PdfTextRenderUtilities.GetTextPath(glyphs.Span, matrix);
+
+                DrawOutline(BuildStrokeOutline(textPath, paint.RequireStrokeStyle()), snapsRectangle: false, paint, source);
             }
-            else if (textBounds == null || !IsOutsideDrawLimits(textBounds.Value))
+            else
             {
-                PrepareTextObjectDraw(paint);
+                PdfIntegerRectangle glyphBounds = (textBounds != null) ? GetDeviceBounds(textBounds.Value) : GetDrawLimits();
 
-                if (paint.Style == PdfPaintStyle.Stroke)
-                {
-                    PdfPath textPath = PdfTextRenderUtilities.GetTextPath(glyphs.Span, matrix);
-
-                    DrawOutline(BuildStrokeOutline(textPath, paint.RequireStrokeStyle()), snapsRectangle: false, paint, source);
-                }
-                else
-                {
-                    PdfIntegerRectangle glyphBounds = (textBounds != null) ? GetDeviceBounds(textBounds.Value) : GetDrawLimits();
-
-                    DrawWithPaint(new SnapGlyphGeometry(this, glyphs, matrix), glyphBounds, paint, source);
-                }
+                DrawWithPaint(new SnapGlyphGeometry(this, glyphs, matrix), glyphBounds, paint, source);
             }
         }
     }

@@ -53,7 +53,6 @@ internal sealed class PdfPageContentTiler : IDisposable
 
         PdfCommandExecutionContext initialContext = new(
             new PdfCommandExecutionParameters(),
-            panelDocument.DocumentLocker,
             panelDocument.Document.OptionalContentProperties.GetDefaultStates(),
             PdfAnnotationStates.Empty,
             new PdfCancellationExecutionObserver(CancellationToken.None));
@@ -264,7 +263,10 @@ internal sealed class PdfPageContentTiler : IDisposable
 
             try
             {
-                RasterizeTile(executionContext, pageGroup, annotations, request.Scale, tilePixels, pagePixels);
+                lock (page.Page.PanelDocument.DocumentLocker)
+                {
+                    RasterizeTile(executionContext, pageGroup, annotations, request.Scale, tilePixels, pagePixels);
+                }
 
                 if (!observer.IsCancelled)
                 {
@@ -331,7 +333,6 @@ internal sealed class PdfPageContentTiler : IDisposable
 
         return new PdfCommandExecutionContext(
             executionParameters,
-            page.PanelDocument.DocumentLocker,
             request.OptionalContentStates,
             request.AnnotationStates,
             observer,
@@ -340,7 +341,7 @@ internal sealed class PdfPageContentTiler : IDisposable
 
     /// <summary>
     /// Rasterizes the tile at <paramref name="tilePixels"/> on the tile surface cleared to paper: the page group and the
-    /// annotations over it, clipped to the part of the page the tile covers.
+    /// annotations over it, clipped to the part of the page the tile covers. Called under the document locker.
     /// </summary>
     private void RasterizeTile(
         PdfCommandExecutionContext executionContext,

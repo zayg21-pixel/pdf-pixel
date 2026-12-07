@@ -21,7 +21,8 @@ namespace PdfPixel.Snap;
 
 /// <summary>
 /// A CPU rasterizer drawing recorded PDF commands onto a surface of <see cref="Width"/> by
-/// <see cref="Height"/> pixels; other regions of a page are moved onto it with a matrix.
+/// <see cref="Height"/> pixels; other regions of a page are moved onto it with a matrix. A surface takes no lock: the
+/// surfaces drawing one document's content, or sharing one <see cref="PdfSnapCache"/>, draw on one thread at a time.
 /// </summary>
 public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
 {

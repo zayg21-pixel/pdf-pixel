@@ -91,10 +91,6 @@ internal static class PdfUtilities
             throw new InvalidOperationException($"page {page.PageNumber} has an empty crop box: {page.CropBox.Width} x {page.CropBox.Height}.");
         }
 
-        // Guards the document's content streams against concurrent access; use a private
-        // object per concurrent render of the same page.
-        object contentLocker = new();
-
         // Lets a long-running render be cancelled cooperatively; CancellationToken.None never cancels.
         IPdfExecutionObserver executionObserver = new PdfCancellationExecutionObserver(CancellationToken.None);
 
@@ -104,7 +100,6 @@ internal static class PdfUtilities
         // reads from while the page is replayed.
         PdfCommandExecutionContext executionContext = new(
             executionParameters,
-            contentLocker,
             optionalContentStates,
             PdfAnnotationStates.Empty,
             executionObserver);

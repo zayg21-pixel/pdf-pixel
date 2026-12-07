@@ -58,9 +58,10 @@ public class PdfPanelPage
     }
 
     /// <summary>
-    /// Collection of annotation popups for this page.
+    /// Collection of annotation popups for this page, or <see langword="null"/> until the page's content is first
+    /// produced.
     /// </summary>
-    public PdfAnnotationPopup[] Popups => CacheEntry.GetAnnotations(this);
+    public PdfAnnotationPopup[]? Popups => CacheEntry.Popups;
 
     /// <summary>
     /// Gets the offset of the page.
