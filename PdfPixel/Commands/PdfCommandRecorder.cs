@@ -2,6 +2,7 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 
@@ -127,6 +128,26 @@ public sealed class PdfCommandRecorder : IPdfCommandProcessor
     }
 
     /// <summary>
+    /// Returns the only elementary object the recorded commands paint (ISO 32000-2 11.4.4), nested recordings included,
+    /// or <see langword="null"/> when they paint none or several.
+    /// </summary>
+    public IPaintCommand? GetSingleElement()
+    {
+        List<IPdfCommand> paintingCommands = GetPaintingCommands().Take(2).ToList();
+
+        if (paintingCommands.Count == 1
+            && paintingCommands[0].Kind != PdfCommandKind.DrawShapedText
+            && paintingCommands[0] is IPaintCommand element)
+        {
+            return element;
+        }
+        else
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Replays all recorded commands by submitting each one to <paramref name="processor"/>.
     /// Marked-content visibility and error handling are the responsibility of <paramref name="processor"/>'s
     /// own <see cref="IPdfCommandProcessor.Process"/>.
@@ -161,6 +182,29 @@ public sealed class PdfCommandRecorder : IPdfCommandProcessor
         foreach (IPdfCommand command in _commands)
         {
             await processor.ProcessAsync(command).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Returns the recorded commands that paint, those of nested recordings in their place: paint commands other than
+    /// clips, and annotations.
+    /// </summary>
+    private IEnumerable<IPdfCommand> GetPaintingCommands()
+    {
+        foreach (IPdfCommand command in _commands)
+        {
+            if (command.Kind == PdfCommandKind.DrawRecording)
+            {
+                foreach (IPdfCommand nestedCommand in ((DrawRecordingCommand)command).Recorder.GetPaintingCommands())
+                {
+                    yield return nestedCommand;
+                }
+            }
+            else if (command.Kind == PdfCommandKind.DrawAnnotation
+                || (command is IPaintCommand paintCommand && paintCommand.Paint?.Style != PdfPaintStyle.Clip))
+            {
+                yield return command;
+            }
         }
     }
 }

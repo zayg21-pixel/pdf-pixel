@@ -43,6 +43,12 @@ internal sealed class SnapGraphicsState : IDisposable
     /// </summary>
     public PdfPaint? TintPaint { get; set; }
 
+    /// <summary>
+    /// Gets or sets the paint of the group whose elements are drawn in its place: its alpha multiplies each element's,
+    /// its blend mode replaces Normal.
+    /// </summary>
+    public PdfPaint? GroupPaint { get; set; }
+
     public SnapSoftMask? SoftMask { get; private set; }
 
     /// <summary>
@@ -109,6 +115,7 @@ internal sealed class SnapGraphicsState : IDisposable
             DeviceMatrix = DeviceMatrix,
             Clip = Clip,
             TintPaint = TintPaint,
+            GroupPaint = GroupPaint,
             SoftMask = SoftMask
         };
 

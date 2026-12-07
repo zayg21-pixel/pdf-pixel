@@ -100,7 +100,10 @@ public sealed partial class PdfSnapSurface
         }
         else if (ComposesAsElements(geometry, source, paint))
         {
+            Save();
+            _state.GroupPaint = paint;
             ExecuteDrawRecording(source.Recording);
+            Restore();
         }
         else if (source.Tiling != null && CanTileByRepeating(source, source.Tiling))
         {
@@ -128,20 +131,13 @@ public sealed partial class PdfSnapSurface
 
     /// <summary>
     /// Returns whether compositing <paramref name="source"/> as a group equals compositing its elements straight into
-    /// the target (ISO 32000-2 11.4.8 NOTE 5): a non-isolated group with the knockout attribute of the target, composited
-    /// with Normal and shape and opacity 1, its content wholly inside the geometry.
+    /// the target with the group's paint applied to each, under no soft mask, its content wholly inside the geometry.
     /// </summary>
     private bool ComposesAsElements<TGeometry>(TGeometry geometry, PdfGroupSource source, PdfPaint paint)
         where TGeometry : ISnapGeometry
     {
         if (source.Tiling != null
-            || source.Group.Isolated
-            || source.Group.Knockout
-            || _state.Target.Knockout
-            || !SnapBlendFunctions.IsNormal(paint.BlendMode)
-            || paint.Alpha != 1
             || _state.SoftMask != null
-            || (_state.Clip != null && !_state.Clip.IsRectangle)
             || geometry.WholePixels == null
             || source.Bounds == null)
         {
@@ -150,7 +146,37 @@ public sealed partial class PdfSnapSurface
 
         PdfIntegerRectangle contentBounds = GetContentDeviceBounds(source.Bounds.Value);
 
-        return PdfIntegerRectangle.Intersect(contentBounds, geometry.WholePixels.Value) == contentBounds;
+        return PdfIntegerRectangle.Intersect(contentBounds, geometry.WholePixels.Value) == contentBounds
+            && (ComposesAsSingleElement(source, paint) || ComposesAsGroupElements(source, paint));
+    }
+
+    /// <summary>
+    /// Returns whether <paramref name="source"/> is one element of Normal blend mode in the target's color space, its
+    /// alpha taken as shape as the group's is.
+    /// </summary>
+    private bool ComposesAsSingleElement(PdfGroupSource source, PdfPaint paint)
+    {
+        PdfPaint? elementPaint = source.SingleElement?.Paint;
+
+        return elementPaint != null
+            && SnapBlendFunctions.IsNormal(elementPaint.BlendMode)
+            && elementPaint.AlphaIsShape == paint.AlphaIsShape
+            && ReferenceEquals(SnapLayerGroup.Resolve(source.Group, _state.Target).ColorSpace, _state.Target.ColorSpace);
+    }
+
+    /// <summary>
+    /// Returns whether <paramref name="source"/> composites as its elements (ISO 32000-2 11.4.8 NOTE 5): a non-isolated
+    /// group with the knockout attribute of the target, composited with Normal and shape and opacity 1, within a
+    /// rectangle clip.
+    /// </summary>
+    private bool ComposesAsGroupElements(PdfGroupSource source, PdfPaint paint)
+    {
+        return !source.Group.Isolated
+            && !source.Group.Knockout
+            && !_state.Target.Knockout
+            && SnapBlendFunctions.IsNormal(paint.BlendMode)
+            && paint.Alpha == 1
+            && (_state.Clip == null || _state.Clip.IsRectangle);
     }
 
     private PdfIntegerRectangle GetDeviceBounds(in PdfRectangle userBounds)
@@ -188,6 +214,7 @@ public sealed partial class PdfSnapSurface
     {
         Save();
         _state.Target = layer;
+        _state.GroupPaint = null;
         _state.SetClip(null);
         _state.SetSoftMask(null);
 

@@ -3,7 +3,9 @@ using PdfPixel.Annotations;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
+using PdfPixel.Snap.Transparency;
 using PdfPixel.Tagging;
+using PdfPixel.Transparency;
 using System;
 using System.Threading.Tasks;
 
@@ -146,7 +148,7 @@ public sealed partial class PdfSnapSurface
             case PdfCommandKind.DrawGroup:
             {
                 var groupCommand = (DrawGroupCommand)command;
-                DrawGroup(groupCommand.Source, groupCommand.Paint);
+                DrawGroup(groupCommand.Source, ApplyGroupPaint(groupCommand.Paint));
                 break;
             }
             case PdfCommandKind.DrawImage:
@@ -155,7 +157,7 @@ public sealed partial class PdfSnapSurface
 
                 lock (_executionContext.ContentLocker)
                 {
-                    DrawImage(imageCommand.Image, imageCommand.Paint, imageCommand.Source);
+                    DrawImage(imageCommand.Image, ApplyGroupPaint(imageCommand.Paint), imageCommand.Source);
                 }
 
                 break;
@@ -163,13 +165,13 @@ public sealed partial class PdfSnapSurface
             case PdfCommandKind.DrawPath:
             {
                 var pathCommand = (DrawPathCommand)command;
-                DrawPath(pathCommand.Path, pathCommand.Paint, pathCommand.Bounds, pathCommand.Source);
+                DrawPath(pathCommand.Path, ApplyGroupPaint(pathCommand.Paint), pathCommand.Bounds, pathCommand.Source);
                 break;
             }
             case PdfCommandKind.DrawShading:
             {
                 var shadingCommand = (DrawShadingCommand)command;
-                DrawShading(shadingCommand.Content, shadingCommand.Paint);
+                DrawShading(shadingCommand.Content, ApplyGroupPaint(shadingCommand.Paint));
                 break;
             }
             case PdfCommandKind.DrawRecording:
@@ -185,7 +187,7 @@ public sealed partial class PdfSnapSurface
             case PdfCommandKind.DrawShapedText:
             {
                 var textCommand = (DrawShapedTextCommand)command;
-                DrawText(textCommand.ShapingResult, textCommand.Matrix, textCommand.Paint, textCommand.Bounds, textCommand.Source);
+                DrawText(textCommand.ShapingResult, textCommand.Matrix, ApplyGroupPaint(textCommand.Paint), textCommand.Bounds, textCommand.Source);
                 break;
             }
             case PdfCommandKind.EndScope:
@@ -224,6 +226,26 @@ public sealed partial class PdfSnapSurface
                 ReportUnsupported(command.Kind);
                 break;
             }
+        }
+    }
+
+    /// <summary>
+    /// Returns <paramref name="paint"/> with the group paint in effect applied: its alpha multiplied by the group's, its
+    /// blend mode the group's when Normal.
+    /// </summary>
+    private PdfPaint ApplyGroupPaint(PdfPaint paint)
+    {
+        PdfPaint? groupPaint = _state.GroupPaint;
+
+        if (groupPaint == null || (groupPaint.Alpha == 1 && SnapBlendFunctions.IsNormal(groupPaint.BlendMode)))
+        {
+            return paint;
+        }
+        else
+        {
+            PdfBlendMode blendMode = (SnapBlendFunctions.IsNormal(paint.BlendMode)) ? groupPaint.BlendMode : paint.BlendMode;
+
+            return paint.WithAlpha(paint.Alpha * groupPaint.Alpha).WithBlendMode(blendMode);
         }
     }
 

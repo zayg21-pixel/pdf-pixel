@@ -33,6 +33,8 @@ public sealed class PdfGroupSource
             {
                 Bounds = PaintBounds.Intersect(bounds, recording.Matrix.MapRect(contentBounds.Value));
             }
+
+            SingleElement = recording.Recorder.GetSingleElement();
         }
     }
 
@@ -51,6 +53,12 @@ public sealed class PdfGroupSource
     /// or <see langword="null"/> when it is not bounded.
     /// </summary>
     public PdfRectangle? Bounds { get; }
+
+    /// <summary>
+    /// Gets the only elementary object the group's content paints, or <see langword="null"/> when it paints none or
+    /// several, or repeats.
+    /// </summary>
+    public IPaintCommand? SingleElement { get; }
 
     /// <summary>
     /// Gets how the recording repeats, or <see langword="null"/> when it is drawn once.
