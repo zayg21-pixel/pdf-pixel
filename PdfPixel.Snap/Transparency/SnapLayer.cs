@@ -236,10 +236,11 @@ internal sealed class SnapLayer : IDisposable
     /// </summary>
     public void Clear(in PdfIntegerRectangle region)
     {
+        Span<float> transparent = stackalloc float[_pixelStride];
+
         for (int y = region.Top; y < region.Bottom; y++)
         {
-            using SnapLayerRun run = _pixels.Overwrite(y, region.Left, region.Width);
-            run.Values.Clear();
+            _pixels.Fill(y, region.Left, region.Width, transparent);
         }
 
         ClearPaint = null;
@@ -289,33 +290,21 @@ internal sealed class SnapLayer : IDisposable
     /// </summary>
     public void Compose(in SnapSourceRow row, PdfBlendMode blendMode)
     {
-        int count = row.Count;
         int firstPixel = GetPixelIndex(row.Left, row.Y);
-        using SnapLayerRun run = OpenComposedRun(row, blendMode);
-        Span<float> results = run.Values;
-        Span<float> groupShapes = GetGroupShapes(firstPixel, count);
+        Span<float> groupShapes = GetGroupShapes(firstPixel, row.Count);
 
-        MarkPainted(row.Y, row.Left, count);
+        MarkPainted(row.Y, row.Left, row.Count);
 
-        if (!Knockout && SnapBlendFunctions.IsNormal(blendMode))
+        if (IsOpaque(row, blendMode) && row.Color.IsConstant && row.Shape.IsOne)
         {
-            SnapSourceOver.ComposeElement(row, results, groupShapes, ColorSpace);
-
-            if (_groupAlpha != null)
-            {
-                SnapGroupCompositing.AccumulateGroupAlphas(row, AsFloats(_groupAlpha.Value, firstPixel, count));
-            }
+            FillOpaque(row, firstPixel, groupShapes);
         }
         else
         {
-            ComposeBlended(row, blendMode, firstPixel, results);
-
-            if (!groupShapes.IsEmpty)
-            {
-                SnapGroupCompositing.AccumulateShapes(row, groupShapes);
-            }
+            ComposeRun(row, blendMode, firstPixel, groupShapes);
         }
     }
+
 
     /// <summary>
     /// Returns the converter for a closed <paramref name="group"/>'s colors into <see cref="ColorSpace"/> (11.7.2), or
@@ -543,16 +532,68 @@ internal sealed class SnapLayer : IDisposable
         }
     }
 
-    private SnapLayerRun OpenComposedRun(in SnapSourceRow row, PdfBlendMode blendMode)
+    /// <summary>
+    /// Sets a run of an opaque element of one color and full shape to its color: the result of compositing it with
+    /// Normal whatever the backdrop, its group shape and group alpha 1.
+    /// </summary>
+    private void FillOpaque(in SnapSourceRow row, int firstPixel, in Span<float> groupShapes)
     {
-        bool isOpaque = !Knockout
+        Span<float> pixel = stackalloc float[_pixelStride];
+
+        row.Color.Values.Slice(0, _componentCount).CopyTo(pixel);
+        pixel[_componentCount] = 1f;
+        _pixels.Fill(row.Y, row.Left, row.Count, pixel);
+        groupShapes.Fill(1f);
+
+        if (_groupAlpha != null)
+        {
+            AsFloats(_groupAlpha.Value, firstPixel, row.Count).Fill(1f);
+        }
+    }
+
+    private void ComposeRun(in SnapSourceRow row, PdfBlendMode blendMode, int firstPixel, in Span<float> groupShapes)
+    {
+        int count = row.Count;
+        using SnapLayerRun run = OpenComposedRun(row, blendMode);
+        Span<float> results = run.Values;
+
+        if (!Knockout && SnapBlendFunctions.IsNormal(blendMode))
+        {
+            SnapSourceOver.ComposeElement(row, results, groupShapes, ColorSpace);
+
+            if (_groupAlpha != null)
+            {
+                SnapGroupCompositing.AccumulateGroupAlphas(row, AsFloats(_groupAlpha.Value, firstPixel, count));
+            }
+        }
+        else
+        {
+            ComposeBlended(row, blendMode, firstPixel, results);
+
+            if (!groupShapes.IsEmpty)
+            {
+                SnapGroupCompositing.AccumulateShapes(row, groupShapes);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Returns whether <paramref name="row"/> replaces the pixels it composites into: Normal into a non-knockout layer,
+    /// with coverage, alpha, mask and constant alpha 1.
+    /// </summary>
+    private bool IsOpaque(in SnapSourceRow row, PdfBlendMode blendMode)
+    {
+        return !Knockout
             && SnapBlendFunctions.IsNormal(blendMode)
             && row.ConstantAlpha == 1f
             && row.Coverage.IsOne
             && row.Alpha.IsOne
             && row.Mask.IsOne;
+    }
 
-        if (isOpaque)
+    private SnapLayerRun OpenComposedRun(in SnapSourceRow row, PdfBlendMode blendMode)
+    {
+        if (IsOpaque(row, blendMode))
         {
             return _pixels.Overwrite(row.Y, row.Left, row.Count);
         }

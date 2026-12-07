@@ -31,36 +31,44 @@ internal readonly struct SnapParametricShadingPainter : ISnapRowPainter
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public void PaintRow(int y, int left, Span<float> shapes)
+    public void PaintRow(int y, int left, int count, in SnapRowValues coverage)
     {
-        int count = shapes.Length;
         int componentCount = _surface.ComponentCount;
         Span<float> colors = _surface.GetRowColors(count);
         PdfPoint rowStart = _deviceToShading.MapPoint(new PdfPoint(left + 0.5f, y + 0.5f));
         ReadOnlySpan<float> rampColors = _ramp.Colors;
+        ref float pixelCoverage = ref MemoryMarshal.GetReference(coverage.Values);
+        int coverageStep = coverage.Step;
+        Span<float> shapes = _surface.GetRowObjectShapes(count);
         ref float shape = ref MemoryMarshal.GetReference(shapes);
         int colorOffset = 0;
 
         for (int index = 0; index < count; index++)
         {
-            if (shape > 0)
-            {
-                float? parameter = _getParameter(new PdfPoint(rowStart.X + (index * _deviceToShading.ScaleX), rowStart.Y + (index * _deviceToShading.SkewY)));
+            float? parameter = null;
 
-                if (parameter == null)
-                {
-                    shape = 0;
-                }
-                else
-                {
-                    rampColors.Slice(_ramp.GetColorOffset(parameter.Value), componentCount).CopyTo(colors.Slice(colorOffset, componentCount));
-                }
+            if (pixelCoverage > 0)
+            {
+                parameter = _getParameter(new PdfPoint(rowStart.X + (index * _deviceToShading.ScaleX), rowStart.Y + (index * _deviceToShading.SkewY)));
             }
 
+            if (parameter == null)
+            {
+                shape = 0;
+            }
+            else
+            {
+                shape = 1;
+                rampColors.Slice(_ramp.GetColorOffset(parameter.Value), componentCount).CopyTo(colors.Slice(colorOffset, componentCount));
+            }
+
+            pixelCoverage = ref Unsafe.Add(ref pixelCoverage, coverageStep);
             shape = ref Unsafe.Add(ref shape, 1);
             colorOffset += componentCount;
         }
 
-        _surface.PaintRow(y, left, shapes, new SnapRowValues(colors, false), SnapRowValues.One, _paint.Alpha, _paint);
+        SnapRowValues shapeValues = new(shapes, false);
+
+        _surface.PaintRow(y, left, count, coverage, new SnapRowValues(colors, false), shapeValues, shapeValues, _paint.Alpha, _paint);
     }
 }

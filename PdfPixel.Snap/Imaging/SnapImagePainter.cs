@@ -69,20 +69,22 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public void PaintRow(int y, int left, Span<float> shapes)
+    public void PaintRow(int y, int left, int count, in SnapRowValues coverage)
     {
-        int count = shapes.Length;
         int channelCount = _colors.ChannelCount;
         int componentCount = _surface.ComponentCount;
         Span<float> values = _colorValues.AsSpan(0, count * channelCount);
         Span<float> maskValues = _maskValues.AsSpan(0, count);
         Span<float> colors = _surface.GetRowColors(count);
+        Span<float> keyShapes = _surface.GetRowObjectShapes(count);
 
         _colors.ReadRow(y, left, values);
         _mask?.ReadRow(y, left, maskValues);
 
         var colorByteCount = (uint)(componentCount * sizeof(float));
-        ref float shape = ref MemoryMarshal.GetReference(shapes);
+        ref float pixelCoverage = ref MemoryMarshal.GetReference(coverage.Values);
+        int coverageStep = coverage.Step;
+        ref float keyShape = ref MemoryMarshal.GetReference(keyShapes);
         ref float value = ref MemoryMarshal.GetReference(values);
         ref float maskValue = ref MemoryMarshal.GetReference(maskValues);
         ref float color = ref MemoryMarshal.GetReference(colors);
@@ -92,39 +94,36 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
 
         for (int index = 0; index < count; index++)
         {
-            float pixelShape = shape;
+            float pixelShape = pixelCoverage;
 
-            if (pixelShape > 0)
+            if (_hasColorKey)
             {
-                if (_hasColorKey)
+                keyShape = Unsafe.Add(ref value, _imageComponentCount);
+                pixelShape *= keyShape;
+            }
+
+            if (pixelShape > 0 && !_takesPaintColor)
+            {
+                if (_matte != null)
                 {
-                    pixelShape *= Unsafe.Add(ref value, _imageComponentCount);
+                    Unblend(ref value, maskValue);
+                    _converter.Convert(ref _unblended[0], ref color);
                 }
-
-                shape = pixelShape;
-
-                if (pixelShape > 0 && !_takesPaintColor)
+                else if (hasConvertedColor && SnapComponents.AreEqual(ref value, ref convertedValue, _imageComponentCount))
                 {
-                    if (_matte != null)
-                    {
-                        Unblend(ref value, maskValue);
-                        _converter.Convert(ref _unblended[0], ref color);
-                    }
-                    else if (hasConvertedColor && SnapComponents.AreEqual(ref value, ref convertedValue, _imageComponentCount))
-                    {
-                        Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref color), ref Unsafe.As<float, byte>(ref convertedColor), colorByteCount);
-                    }
-                    else
-                    {
-                        _converter.Convert(ref value, ref color);
-                        convertedValue = ref value;
-                        convertedColor = ref color;
-                        hasConvertedColor = true;
-                    }
+                    Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref color), ref Unsafe.As<float, byte>(ref convertedColor), colorByteCount);
+                }
+                else
+                {
+                    _converter.Convert(ref value, ref color);
+                    convertedValue = ref value;
+                    convertedColor = ref color;
+                    hasConvertedColor = true;
                 }
             }
 
-            shape = ref Unsafe.Add(ref shape, 1);
+            pixelCoverage = ref Unsafe.Add(ref pixelCoverage, coverageStep);
+            keyShape = ref Unsafe.Add(ref keyShape, 1);
             value = ref Unsafe.Add(ref value, channelCount);
             maskValue = ref Unsafe.Add(ref maskValue, 1);
             color = ref Unsafe.Add(ref color, componentCount);
@@ -141,13 +140,20 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
             colorValues = new SnapRowValues(colors, false);
         }
 
+        SnapRowValues shapes = SnapRowValues.One;
+
+        if (_hasColorKey)
+        {
+            shapes = new SnapRowValues(keyShapes, false);
+        }
+
         if (_mask != null)
         {
-            _surface.PaintRow(y, left, shapes, colorValues, SnapRowValues.One, _paintAlpha, _paint, new SnapRowValues(maskValues, false));
+            _surface.PaintRow(y, left, count, coverage, colorValues, shapes, shapes, _paintAlpha, _paint, new SnapRowValues(maskValues, false));
         }
         else
         {
-            _surface.PaintRow(y, left, shapes, colorValues, SnapRowValues.One, _paintAlpha, _paint);
+            _surface.PaintRow(y, left, count, coverage, colorValues, shapes, shapes, _paintAlpha, _paint);
         }
     }
 

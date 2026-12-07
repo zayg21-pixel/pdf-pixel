@@ -106,7 +106,7 @@ public sealed partial class PdfSnapSurface
     private void DrawGlyphStencils<TPainter>(in ReadOnlyMemory<ShapedGlyph> glyphs, in PdfMatrix matrix, TPainter painter)
         where TPainter : ISnapRowPainter
     {
-        SnapShapeRowSink<TPainter> rowSink = new(painter, Scratch);
+        SnapRowPainterSink<TPainter> rowSink = new(painter);
 
         if (_state.Clip == null || _state.Clip.IsRectangle)
         {
@@ -115,7 +115,7 @@ public sealed partial class PdfSnapSurface
         else
         {
             using PdfMemoryBlock clipRow = Scratch.MemoryPool.Rent(SnapClipRuns.GetRowLength(_state.Clip.Bounds.Width), (int)PdfSnapMemoryCategory.Rasterization);
-            SnapClippedCoverageSink<SnapShapeRowSink<TPainter>> clippedSink = new(_state.Clip, clipRow.Memory, rowSink);
+            SnapClippedCoverageSink<SnapRowPainterSink<TPainter>> clippedSink = new(_state.Clip, clipRow.Memory, rowSink);
             DrawGlyphStencils(glyphs, matrix, ref clippedSink);
         }
     }

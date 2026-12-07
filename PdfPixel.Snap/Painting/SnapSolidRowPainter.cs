@@ -1,5 +1,4 @@
 using PdfPixel.Color.Paint;
-using System;
 
 namespace PdfPixel.Snap.Painting;
 
@@ -22,6 +21,6 @@ internal readonly struct SnapSolidRowPainter : ISnapRowPainter
     }
 
     /// <inheritdoc />
-    public void PaintRow(int y, int left, Span<float> shapes)
-        => _surface.PaintRow(y, left, shapes, new SnapRowValues(_color, true), SnapRowValues.One, _alpha, _paint);
+    public void PaintRow(int y, int left, int count, in SnapRowValues coverage)
+        => _surface.PaintRow(y, left, count, coverage, new SnapRowValues(_color, true), SnapRowValues.One, SnapRowValues.One, _alpha, _paint);
 }

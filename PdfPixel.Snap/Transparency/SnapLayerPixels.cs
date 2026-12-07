@@ -106,6 +106,32 @@ internal sealed class SnapLayerPixels
     }
 
     /// <summary>
+    /// Sets every pixel of the run of <paramref name="count"/> pixels from <paramref name="left"/> on row
+    /// <paramref name="y"/> to <paramref name="pixel"/>, premultiplied float components followed by alpha, converted
+    /// once into the samples' layout.
+    /// </summary>
+    public void Fill(int y, int left, int count, in ReadOnlySpan<float> pixel)
+    {
+        int rowIndex = y - _top;
+        int firstPixel = left - _left;
+
+        if (_writeConverter == null)
+        {
+            Span<float> run = MemoryMarshal.Cast<byte, float>(_samples.GetRow(rowIndex)).Slice(firstPixel * _pixelStride, count * _pixelStride);
+
+            pixel.CopyTo(run);
+            Replicate(run, _pixelStride);
+        }
+        else
+        {
+            Span<byte> run = GetSampleRun(rowIndex, firstPixel, count);
+
+            _writeConverter.Convert(MemoryMarshal.AsBytes(pixel), run.Slice(0, _samplePixelBytes));
+            Replicate(run, _samplePixelBytes);
+        }
+    }
+
+    /// <summary>
     /// Returns the run of <paramref name="count"/> pixels from <paramref name="left"/> on row <paramref name="y"/>,
     /// valid until the next read.
     /// </summary>
@@ -146,6 +172,22 @@ internal sealed class SnapLayerPixels
 
     private Span<byte> GetSampleRun(int rowIndex, int firstPixel, int count)
         => _samples.GetRow(rowIndex).Slice(firstPixel * _samplePixelBytes, count * _samplePixelBytes);
+
+    /// <summary>
+    /// Copies the first <paramref name="patternLength"/> values of <paramref name="run"/> over the rest of it, doubling
+    /// the copied part each step.
+    /// </summary>
+    private static void Replicate<T>(in Span<T> run, int patternLength)
+    {
+        int filled = patternLength;
+
+        while (filled < run.Length)
+        {
+            int length = Math.Min(filled, run.Length - filled);
+            run.Slice(0, length).CopyTo(run.Slice(filled));
+            filled += length;
+        }
+    }
 
     private static Span<float> GetValues(ref float[] values, int length)
     {

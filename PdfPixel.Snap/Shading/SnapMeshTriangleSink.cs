@@ -26,14 +26,14 @@ internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
     private readonly PdfIntegerRectangle _meshBounds;
     private readonly int _componentCount;
     private readonly Memory<byte> _colors;
-    private readonly Memory<byte> _hasColor;
+    private readonly Memory<byte> _shapes;
 
     /// <summary>
     /// Initializes a sink for a triangle in pixel coordinates whose doubled signed area is
     /// <paramref name="doubleArea"/>, its vertex colors at <paramref name="color0Offset"/>,
     /// <paramref name="color1Offset"/> and <paramref name="color2Offset"/> of <paramref name="vertexColors"/>, gathering
-    /// into the floats of <paramref name="colors"/> and the booleans of <paramref name="hasColor"/>, one per pixel of
-    /// <paramref name="meshBounds"/>.
+    /// into the floats of <paramref name="colors"/> and setting the float shapes of <paramref name="shapes"/> to 1, one per
+    /// pixel of <paramref name="meshBounds"/>.
     /// </summary>
     public SnapMeshTriangleSink(
         SnapColorConverter converter,
@@ -49,7 +49,7 @@ internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
         in PdfIntegerRectangle meshBounds,
         int componentCount,
         in Memory<byte> colors,
-        in Memory<byte> hasColor)
+        in Memory<byte> shapes)
     {
         _converter = converter;
         _point0 = point0;
@@ -64,7 +64,7 @@ internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
         _meshBounds = meshBounds;
         _componentCount = componentCount;
         _colors = colors;
-        _hasColor = hasColor;
+        _shapes = shapes;
     }
 
     /// <inheritdoc />
@@ -82,13 +82,13 @@ internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
         ref float components = ref MemoryMarshal.GetReference(componentValues);
         float centerY = y + 0.5f;
         int rowStart = (y - _meshBounds.Top) * _meshBounds.Width;
-        ref bool rowHasColor = ref Unsafe.Add(ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, bool>(_hasColor.Span)), rowStart);
+        ref float rowShape = ref Unsafe.Add(ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(_shapes.Span)), rowStart);
         ref float rowColor = ref Unsafe.Add(ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(_colors.Span)), rowStart * _componentCount);
 
         foreach (SnapCoverageRun run in row.Runs)
         {
             int column = run.Left - _meshBounds.Left;
-            ref bool hasColor = ref Unsafe.Add(ref rowHasColor, column);
+            ref float shape = ref Unsafe.Add(ref rowShape, column);
             ref float color = ref Unsafe.Add(ref rowColor, column * _componentCount);
 
             for (int index = 0; index < run.Count; index++)
@@ -110,8 +110,8 @@ internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
                 }
 
                 _converter.Convert(ref components, ref color);
-                hasColor = true;
-                hasColor = ref Unsafe.Add(ref hasColor, 1);
+                shape = 1f;
+                shape = ref Unsafe.Add(ref shape, 1);
                 color = ref Unsafe.Add(ref color, _componentCount);
             }
         }

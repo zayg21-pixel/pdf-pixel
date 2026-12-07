@@ -31,16 +31,16 @@ internal readonly struct SnapTilingPeriodPainter : ISnapRowPainter
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public void PaintRow(int y, int left, Span<float> shapes)
+    public void PaintRow(int y, int left, int count, in SnapRowValues coverage)
     {
-        int count = shapes.Length;
         int componentCount = _surface.ComponentCount;
         Span<float> colors = _surface.GetRowColors(count);
         Span<float> objectShapes = _surface.GetRowObjectShapes(count);
         Span<float> alphas = _surface.GetRowAlphas(count);
         PdfPoint rowStart = _deviceToPattern.MapPoint(new PdfPoint(left + 0.5f, y + 0.5f));
         var colorByteCount = (uint)(componentCount * sizeof(float));
-        ref float shape = ref MemoryMarshal.GetReference(shapes);
+        ref float shape = ref MemoryMarshal.GetReference(coverage.Values);
+        int shapeStep = coverage.Step;
         ref float color = ref MemoryMarshal.GetReference(colors);
         ref float objectShape = ref MemoryMarshal.GetReference(objectShapes);
         ref float alpha = ref MemoryMarshal.GetReference(alphas);
@@ -66,14 +66,13 @@ internal readonly struct SnapTilingPeriodPainter : ISnapRowPainter
                 alpha = 0;
             }
 
-            shape = ref Unsafe.Add(ref shape, 1);
+            shape = ref Unsafe.Add(ref shape, shapeStep);
             color = ref Unsafe.Add(ref color, componentCount);
             objectShape = ref Unsafe.Add(ref objectShape, 1);
             alpha = ref Unsafe.Add(ref alpha, 1);
         }
 
         SnapRowValues colorValues = new(colors, false);
-        SnapRowValues coverage = new(shapes, false);
         SnapRowValues objectShapeValues = new(objectShapes, false);
         SnapRowValues alphaValues = new(alphas, false);
         SnapRowValues mask = _surface.GetMaskRow(y, left, count);

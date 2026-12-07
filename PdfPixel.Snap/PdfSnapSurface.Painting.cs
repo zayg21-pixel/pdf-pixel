@@ -35,18 +35,27 @@ public sealed partial class PdfSnapSurface
     internal Span<float> GetRowAlphas(int count) => Scratch.GetRowAlphas(count);
 
     /// <summary>
-    /// Composites a row of an elementary object into the current group with the soft mask in effect.
+    /// Composites a run of an elementary object into the current group with the soft mask in effect.
     /// </summary>
-    internal void PaintRow(int y, int left, in ReadOnlySpan<float> coverage, in SnapRowValues colors, in SnapRowValues alphas, float constantAlpha, PdfPaint paint)
-        => PaintRow(y, left, coverage, colors, alphas, constantAlpha, paint, GetMaskRow(y, left, coverage.Length));
+    internal void PaintRow(int y, int left, int count, in SnapRowValues coverage, in SnapRowValues colors, in SnapRowValues shapes, in SnapRowValues alphas, float constantAlpha, PdfPaint paint)
+        => PaintRow(y, left, count, coverage, colors, shapes, alphas, constantAlpha, paint, GetMaskRow(y, left, count));
 
     /// <summary>
-    /// Composites a row of an elementary object with <paramref name="mask"/> in place of the soft mask in effect.
+    /// Composites a run of an elementary object with <paramref name="mask"/> in place of the soft mask in effect.
     /// </summary>
-    internal void PaintRow(int y, int left, in ReadOnlySpan<float> coverage, in SnapRowValues colors, in SnapRowValues alphas, float constantAlpha, PdfPaint paint, in SnapRowValues mask)
+    internal void PaintRow(
+        int y,
+        int left,
+        int count,
+        in SnapRowValues coverage,
+        in SnapRowValues colors,
+        in SnapRowValues shapes,
+        in SnapRowValues alphas,
+        float constantAlpha,
+        PdfPaint paint,
+        in SnapRowValues mask)
     {
-        SnapRowValues coverageValues = new(coverage, false);
-        SnapSourceRow row = new(y, left, coverage.Length, colors, coverageValues, SnapRowValues.One, alphas, mask, constantAlpha, paint.AlphaIsShape);
+        SnapSourceRow row = new(y, left, count, colors, coverage, shapes, alphas, mask, constantAlpha, paint.AlphaIsShape);
 
         _state.Target.Compose(row, paint.BlendMode);
     }
@@ -135,7 +144,7 @@ public sealed partial class PdfSnapSurface
     private void Draw<TPainter>(in PdfIntegerRectangle pixels, TPainter painter)
         where TPainter : ISnapRowPainter
     {
-        SnapShapeRowSink<TPainter> rowSink = new(painter, Scratch);
+        SnapRowPainterSink<TPainter> rowSink = new(painter);
         PdfIntegerRectangle limits = GetDrawLimits();
 
         if (_state.Clip == null || _state.Clip.IsRectangle)
@@ -145,7 +154,7 @@ public sealed partial class PdfSnapSurface
         else
         {
             using PdfMemoryBlock clipRow = Scratch.MemoryPool.Rent(SnapClipRuns.GetRowLength(_state.Clip.Bounds.Width), (int)PdfSnapMemoryCategory.Rasterization);
-            SnapClippedCoverageSink<SnapShapeRowSink<TPainter>> clippedSink = new(_state.Clip, clipRow.Memory, rowSink);
+            SnapClippedCoverageSink<SnapRowPainterSink<TPainter>> clippedSink = new(_state.Clip, clipRow.Memory, rowSink);
             Rasterizer.FillRectangle(pixels, limits, ref clippedSink);
         }
     }
@@ -156,7 +165,7 @@ public sealed partial class PdfSnapSurface
     private void Draw<TPainter>(SnapEdgeList edges, PdfPathFillType fillType, bool areaCoverage, TPainter painter)
         where TPainter : ISnapRowPainter
     {
-        SnapShapeRowSink<TPainter> rowSink = new(painter, Scratch);
+        SnapRowPainterSink<TPainter> rowSink = new(painter);
         PdfIntegerRectangle limits = GetDrawLimits();
 
         if (_state.Clip == null || _state.Clip.IsRectangle)
@@ -166,7 +175,7 @@ public sealed partial class PdfSnapSurface
         else
         {
             using PdfMemoryBlock clipRow = Scratch.MemoryPool.Rent(SnapClipRuns.GetRowLength(_state.Clip.Bounds.Width), (int)PdfSnapMemoryCategory.Rasterization);
-            SnapClippedCoverageSink<SnapShapeRowSink<TPainter>> clippedSink = new(_state.Clip, clipRow.Memory, rowSink);
+            SnapClippedCoverageSink<SnapRowPainterSink<TPainter>> clippedSink = new(_state.Clip, clipRow.Memory, rowSink);
             Rasterizer.Rasterize(edges, fillType, areaCoverage, limits, ref clippedSink);
         }
     }

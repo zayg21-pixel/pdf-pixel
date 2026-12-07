@@ -37,13 +37,13 @@ internal readonly struct SnapFunctionShadingPainter : ISnapRowPainter
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public void PaintRow(int y, int left, Span<float> shapes)
+    public void PaintRow(int y, int left, int count, in SnapRowValues coverage)
     {
-        int count = shapes.Length;
         int componentCount = _surface.ComponentCount;
         Span<float> colors = _surface.GetRowColors(count);
         PdfPoint rowStart = _deviceToGrid.MapPoint(new PdfPoint(left + 0.5f, y + 0.5f));
-        ref float shape = ref MemoryMarshal.GetReference(shapes);
+        ref float shape = ref MemoryMarshal.GetReference(coverage.Values);
+        int shapeStep = coverage.Step;
         ref float color = ref MemoryMarshal.GetReference(colors);
         ref float gridColors = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(_gridColors.Span));
 
@@ -55,11 +55,11 @@ internal readonly struct SnapFunctionShadingPainter : ISnapRowPainter
                 SampleBilinear(ref gridColors, gridPoint, componentCount, ref color);
             }
 
-            shape = ref Unsafe.Add(ref shape, 1);
+            shape = ref Unsafe.Add(ref shape, shapeStep);
             color = ref Unsafe.Add(ref color, componentCount);
         }
 
-        _surface.PaintRow(y, left, shapes, new SnapRowValues(colors, false), SnapRowValues.One, _paint.Alpha, _paint);
+        _surface.PaintRow(y, left, count, coverage, new SnapRowValues(colors, false), SnapRowValues.One, SnapRowValues.One, _paint.Alpha, _paint);
     }
 
 #if NETSTANDARD2_0

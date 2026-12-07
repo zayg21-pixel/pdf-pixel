@@ -21,7 +21,6 @@ internal sealed class SnapScratchBuffer
     private readonly ScratchRow<float> _groupColors = new();
     private readonly ScratchRow<float> _sourceAlphas = new();
     private readonly ScratchRow<float> _rowColors = new();
-    private readonly ScratchRow<float> _rowShapes = new();
     private readonly ScratchRow<float> _rowObjectShapes = new();
     private readonly ScratchRow<float> _rowAlphas = new();
     private readonly ScratchRow<float> _rowMask = new();
@@ -45,8 +44,6 @@ internal sealed class SnapScratchBuffer
     public Span<float> GetSourceAlphas(int length) => _sourceAlphas.Get(length);
 
     public Span<float> GetRowColors(int length) => _rowColors.Get(length);
-
-    public Span<float> GetRowShapes(int length) => _rowShapes.Get(length);
 
     /// <summary>
     /// Returns a row for an element's own shapes, coverage excluded.
