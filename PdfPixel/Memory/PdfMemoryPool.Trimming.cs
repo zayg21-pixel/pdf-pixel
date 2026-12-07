@@ -1,40 +1,29 @@
 using System;
 using System.Collections.Generic;
-using System.Threading;
 
 namespace PdfPixel.Memory;
 
 /// <summary>
-/// Trimming of the pool: a trim step drops arrays no block is rented from, the largest first, down to the most bytes
-/// rented at once since the last step, the trim step ratio of the last step's capacity or the minimum trim capacity,
-/// whichever is largest.
+/// Trimming of the pool: a trim drops arrays no block is rented from, the largest first, down to a capacity. The pool
+/// trims only when its owner calls <see cref="Trim()"/>.
 /// </summary>
 public sealed partial class PdfMemoryPool
 {
     /// <summary>
-    /// Default of the bytes a trim step keeps at least, 32 megabytes.
+    /// Default of the initial capacity, 32 megabytes.
     /// </summary>
-    public const long DefaultMinimumTrimCapacity = 32 * 1024 * 1024;
+    public const long DefaultInitialCapacity = 32 * 1024 * 1024;
 
-    /// <summary>
-    /// Default of the share of the last trim step's capacity the next step keeps at least, one half.
-    /// </summary>
-    public const float DefaultTrimStepRatio = 0.5f;
-
-    /// <summary>
-    /// Default of the period of the trim checks, 500 milliseconds: a check takes a trim step when no block was rented or
-    /// returned since the previous check.
-    /// </summary>
-    public static readonly TimeSpan DefaultTrimDelay = TimeSpan.FromMilliseconds(500);
-
-    private readonly long _minimumTrimCapacity;
-    private readonly float _trimStepRatio;
-    private readonly Timer _trimTimer;
-    private int _usedSinceCheck;
+    private readonly long _initialCapacity;
     private long _peakRentedBytes;
-    private long? _lastTrimCapacity;
     private long _droppedBytes;
-    private int _trimSteps;
+    private int _trimCount;
+
+    /// <summary>
+    /// Drops arrays no block is rented from, the largest first, until the pool holds at most its initial capacity or no
+    /// such array is left; rented blocks are kept.
+    /// </summary>
+    public void Trim() => Trim(_initialCapacity);
 
     /// <summary>
     /// Drops arrays no block is rented from, the largest first, until the pool holds at most
@@ -48,47 +37,9 @@ public sealed partial class PdfMemoryPool
             throw new ArgumentOutOfRangeException(nameof(capacity));
         }
 
-        lock (_locker)
-        {
-            DropUnusedArrays(capacity);
-            _lastTrimCapacity = null;
-            _peakRentedBytes = _rentedBytes;
-        }
-    }
-
-    /// <summary>
-    /// Clears the used flag; takes a trim step when no block was rented or returned since the previous check.
-    /// </summary>
-    private void CheckTrim(object? state)
-    {
-        if (Interlocked.Exchange(ref _usedSinceCheck, 0) != 0)
-        {
-            return;
-        }
-
-        lock (_locker)
-        {
-            if (!_isDisposed)
-            {
-                TakeTrimStep();
-            }
-        }
-    }
-
-    private void TakeTrimStep()
-    {
-        long lastCapacity = _heldBytes;
-
-        if (_lastTrimCapacity != null)
-        {
-            lastCapacity = _lastTrimCapacity.Value;
-        }
-
-        long capacity = Math.Max(_peakRentedBytes, Math.Max((long)(lastCapacity * _trimStepRatio), _minimumTrimCapacity));
         DropUnusedArrays(capacity);
-        _lastTrimCapacity = capacity;
         _peakRentedBytes = _rentedBytes;
-        _trimSteps++;
+        _trimCount++;
     }
 
     /// <summary>

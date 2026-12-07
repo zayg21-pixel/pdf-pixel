@@ -40,6 +40,8 @@ internal static partial class PdfPanelInterop
 
     private static readonly PdfMemoryPool MemoryPool = new();
 
+    private static readonly object DocumentLocker = new();
+
     // TODO: The browser has no system fonts, so the fallback family cannot load; fonts to substitute are still to be supplied.
     private static readonly PdfDocumentReader DocumentReader = new(LoggerFactory, new PdfFontSubstitutor([], "Helvetica", LoggerFactory), MemoryPool);
 
@@ -140,7 +142,12 @@ internal static partial class PdfPanelInterop
         if (selectedImage != null)
         {
             PdfCancellationExecutionObserver observer = new(CancellationToken.None);
-            byte[]? png = selectedImage.Image.DecodePng(PdfImageDecodingParameters.Default, observer);
+            byte[]? png;
+
+            lock (resources.Context.Document.DocumentLocker)
+            {
+                png = selectedImage.Image.DecodePng(PdfImageDecodingParameters.Default, observer);
+            }
 
             return (png == null) ? null : CreateSelectedImage(png);
         }
@@ -230,6 +237,7 @@ internal static partial class PdfPanelInterop
 
             resources.Document = PdfPanelDocument.FromDocument(
                 loadedDocument,
+                DocumentLocker,
                 new SequentialWorkQueue(LoggerFactory.CreateLogger<SequentialWorkQueue>()),
                 new PdfYieldingObserverFactory(resources.YieldInterval),
                 SynchronizationContext.Current);

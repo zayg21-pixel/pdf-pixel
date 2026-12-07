@@ -32,8 +32,11 @@ internal sealed partial class PdfPanelScheduler
             || _tiler.TileSize != request.TileSize
             || _tiler.ChannelOrder != request.TileChannelOrder)
         {
-            _tiler?.Dispose();
-            _tiler = new PdfPageContentTiler(_panelDocument, request.TileSize, request.TileChannelOrder, _surfaceParameters);
+            lock (_panelDocument.DocumentLocker)
+            {
+                _tiler?.Dispose();
+                _tiler = new PdfPageContentTiler(_panelDocument, request.TileSize, request.TileChannelOrder, _surfaceParameters);
+            }
         }
 
         HashSet<int> requestedPageNumbers = new(request.Pages.Select(page => page.Page.PageNumber));

@@ -65,6 +65,36 @@ internal static class PdfAnnotationExtensions
     }
 
     /// <summary>
+    /// Returns the states <paramref name="pageAnnotations"/>, the annotations of one page, are drawn in at the given
+    /// scale, the scale of a zoom of 100% and the page rotation in degrees, with <paramref name="activeAnnotation"/> in
+    /// <paramref name="activeState"/>.
+    /// </summary>
+    public static PdfAnnotationStates CreateStates(
+        this IReadOnlyList<PdfPageAnnotation> pageAnnotations,
+        PdfPageAnnotation? activeAnnotation,
+        bool isOverActiveContent,
+        PdfPanelPointerState activeState,
+        float scale,
+        float referenceScale,
+        int rotation)
+    {
+        Dictionary<PdfAnnotation, PdfAnnotationState> states = [];
+
+        foreach (PdfPageAnnotation pageAnnotation in pageAnnotations)
+        {
+            bool isActive = pageAnnotation == activeAnnotation;
+            PdfAnnotationState state = pageAnnotation.Content.GetState(isActive, isActive && isOverActiveContent, activeState, scale, referenceScale, rotation);
+
+            if (state != PdfAnnotationState.Default)
+            {
+                states[pageAnnotation.Content] = state;
+            }
+        }
+
+        return new PdfAnnotationStates(states);
+    }
+
+    /// <summary>
     /// Gets the state the panel draws the annotation in at the given scale, the scale of a zoom of 100% and the page
     /// rotation in degrees, given whether it is the active annotation, whether the pointer is over its content rather
     /// than its bubble, and the pointer state over it; an annotation drawn the same in every pointer state stays normal.

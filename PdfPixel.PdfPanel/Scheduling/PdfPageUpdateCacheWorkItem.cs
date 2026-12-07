@@ -1,9 +1,12 @@
 ﻿using Microsoft.Extensions.Logging;
+using PdfPixel.Annotations;
 using PdfPixel.Commands;
 using PdfPixel.Commands.Execution;
 using PdfPixel.Content;
 using PdfPixel.Geometry;
+using PdfPixel.PdfPanel.Annotations;
 using PdfPixel.PdfPanel.Caching;
+using PdfPixel.PdfPanel.Input;
 using PdfPixel.PdfPanel.Rendering;
 using PdfPixel.Snap;
 using PdfPixel.Text;
@@ -115,7 +118,21 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
 
         if (_tiler != null)
         {
-            await _tiler.UpdateTilesAsync(_requestPage, _request, contentObserver, _onTilesRasterized).ConfigureAwait(false);
+            PdfPageTileSettings settings = _requestPage.Settings;
+            IReadOnlyList<PdfPageAnnotation>? pageAnnotations = _requestPage.Page.CacheEntry.Annotations;
+
+            if (settings.AnnotationStates == null && pageAnnotations != null)
+            {
+                settings = settings.WithAnnotationStates(pageAnnotations.CreateStates(
+                    activeAnnotation: null,
+                    isOverActiveContent: false,
+                    PdfPanelPointerState.None,
+                    _request.Scale,
+                    _request.ReferenceScale,
+                    _requestPage.Rotation));
+            }
+
+            await _tiler.UpdateTilesAsync(_requestPage, _request, settings, contentObserver, _onTilesRasterized).ConfigureAwait(false);
         }
 
         if (annotationsLoaded && _requestPage.Page.CacheEntry.Annotations?.Count > 0)

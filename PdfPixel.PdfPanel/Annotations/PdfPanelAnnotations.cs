@@ -36,9 +36,9 @@ public sealed class PdfPanelAnnotations
     }
 
     /// <summary>
-    /// Raised on the panel's synchronization context when a page's annotations were loaded: its first tiles show them in
-    /// their default state, and none of them responds to the pointer before <see cref="PdfPanelContext.Synchronize"/> and
-    /// <see cref="PdfPanelContext.Render"/> are called.
+    /// Raised on the panel's synchronization context when a page's annotations were loaded: its first tiles show them
+    /// with none under the pointer, and none of them responds to the pointer before
+    /// <see cref="PdfPanelContext.Synchronize"/> and <see cref="PdfPanelContext.Render"/> are called.
     /// </summary>
     public event EventHandler<PdfPanelAnnotationsLoadedEventArgs>? AnnotationsLoaded;
 
@@ -63,35 +63,19 @@ public sealed class PdfPanelAnnotations
     internal void ClearClicked() => ClickedAnnotation = null;
 
     /// <summary>
-    /// Returns the states the annotations of <paramref name="pages"/> are drawn in at the given scale and the scale of a
-    /// zoom of 100%, with the active annotation in its pointer state.
+    /// Returns the states the annotations of <paramref name="page"/> are drawn in at the given scale and the scale of a
+    /// zoom of 100%, with the active annotation in its pointer state, or <see langword="null"/> while they are not loaded.
     /// </summary>
-    internal PdfAnnotationStates CreateStates(RequestPageInfo[] pages, float scale, float referenceScale)
+    internal PdfAnnotationStates? CreateStates(in RequestPageInfo page, float scale, float referenceScale)
     {
-        Dictionary<PdfAnnotation, PdfAnnotationState> states = [];
+        IReadOnlyList<PdfPageAnnotation>? pageAnnotations = page.Page.CacheEntry.Annotations;
 
-        foreach (RequestPageInfo page in pages)
+        if (pageAnnotations == null)
         {
-            IReadOnlyList<PdfPageAnnotation>? pageAnnotations = page.Page.CacheEntry.Annotations;
-
-            if (pageAnnotations == null)
-            {
-                continue;
-            }
-
-            foreach (PdfPageAnnotation pageAnnotation in pageAnnotations)
-            {
-                bool isActive = pageAnnotation == ActiveAnnotation?.PageAnnotation;
-                PdfAnnotationState state = pageAnnotation.Content.GetState(isActive, isActive && _isOverActiveContent, ActiveAnnotationState, scale, referenceScale, page.Rotation);
-
-                if (state != PdfAnnotationState.Default)
-                {
-                    states[pageAnnotation.Content] = state;
-                }
-            }
+            return null;
         }
 
-        return new PdfAnnotationStates(states);
+        return pageAnnotations.CreateStates(ActiveAnnotation?.PageAnnotation, _isOverActiveContent, ActiveAnnotationState, scale, referenceScale, page.Rotation);
     }
 
     private void OnPointerMoved(object? sender, PdfPanelPointerEventArgs args) => UpdateActiveAnnotation(args);

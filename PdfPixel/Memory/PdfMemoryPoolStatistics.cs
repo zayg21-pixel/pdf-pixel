@@ -17,7 +17,7 @@ public sealed class PdfMemoryPoolStatistics
         int arrayCount,
         long allocatedBytes,
         long droppedBytes,
-        int trimSteps,
+        int trimCount,
         long[] categorySizes)
     {
         HeldBytes = heldBytes;
@@ -26,7 +26,7 @@ public sealed class PdfMemoryPoolStatistics
         ArrayCount = arrayCount;
         AllocatedBytes = allocatedBytes;
         DroppedBytes = droppedBytes;
-        TrimSteps = trimSteps;
+        TrimCount = trimCount;
         _categorySizes = categorySizes;
     }
 
@@ -41,7 +41,7 @@ public sealed class PdfMemoryPoolStatistics
     public long RentedBytes { get; }
 
     /// <summary>
-    /// Gets the most bytes rented at once since the last trim step.
+    /// Gets the most bytes rented at once since the last trim.
     /// </summary>
     public long PeakRentedBytes { get; }
 
@@ -61,9 +61,9 @@ public sealed class PdfMemoryPoolStatistics
     public long DroppedBytes { get; }
 
     /// <summary>
-    /// Gets the number of trim steps the pool took since it was created.
+    /// Gets the number of times the pool was trimmed since it was created.
     /// </summary>
-    public int TrimSteps { get; }
+    public int TrimCount { get; }
 
     /// <summary>
     /// Gets the bytes rented by each category, indexed by category.

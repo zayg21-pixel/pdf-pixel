@@ -1,4 +1,3 @@
-using PdfPixel.Annotations;
 using PdfPixel.OptionalContent;
 using PdfPixel.PdfPanel.Rendering;
 
@@ -14,23 +13,23 @@ internal sealed class ContentUpdateRequest
     /// </summary>
     public ContentUpdateRequest(
         float scale,
+        float referenceScale,
         int tileSize,
         PdfPanelTileChannelOrder tileChannelOrder,
         bool antialias,
         long imageTileCacheCapacity,
         long wholeImageCacheCapacity,
         PdfOptionalContentStates optionalContentStates,
-        PdfAnnotationStates annotationStates,
         ContentUpdatePage[] pages)
     {
         Scale = scale;
+        ReferenceScale = referenceScale;
         TileSize = tileSize;
         TileChannelOrder = tileChannelOrder;
         Antialias = antialias;
         ImageTileCacheCapacity = imageTileCacheCapacity;
         WholeImageCacheCapacity = wholeImageCacheCapacity;
         OptionalContentStates = optionalContentStates;
-        AnnotationStates = annotationStates;
         Pages = pages;
     }
 
@@ -38,6 +37,11 @@ internal sealed class ContentUpdateRequest
     /// Scale the tiles are rasterized at.
     /// </summary>
     public float Scale { get; }
+
+    /// <summary>
+    /// Scale at which the pages are displayed at a zoom of 100%.
+    /// </summary>
+    public float ReferenceScale { get; }
 
     /// <summary>
     /// Edge length of a tile in device pixels.
@@ -68,11 +72,6 @@ internal sealed class ContentUpdateRequest
     /// ON/OFF state of the optional content groups the content is rendered with.
     /// </summary>
     public PdfOptionalContentStates OptionalContentStates { get; }
-
-    /// <summary>
-    /// States the annotations are rasterized in.
-    /// </summary>
-    public PdfAnnotationStates AnnotationStates { get; }
 
     /// <summary>
     /// Visible pages of the request in the order they are produced.

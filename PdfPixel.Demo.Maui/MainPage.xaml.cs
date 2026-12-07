@@ -16,6 +16,7 @@ public partial class MainPage : ContentPage
 
     private readonly ILoggerFactory _loggerFactory;
     private readonly PdfDocumentReader _reader;
+    private readonly object _documentLocker = new();
     private PdfPanelDocument? _document;
 
     public MainPage(ILoggerFactory loggerFactory)
@@ -61,11 +62,16 @@ public partial class MainPage : ContentPage
 
     private void Open(byte[] data)
     {
-        IPdfDocument document = _reader.Read(new MemoryStream(data));
+        IPdfDocument document;
+
+        lock (_documentLocker)
+        {
+            document = _reader.Read(new MemoryStream(data));
+        }
 
         CloseDocument();
 
-        _document = PdfPanelDocument.FromDocument(document, _loggerFactory, SynchronizationContext.Current);
+        _document = PdfPanelDocument.FromDocument(document, _documentLocker, _loggerFactory, SynchronizationContext.Current);
         PdfPanel.Document = _document;
         PdfPanel.AutoScaleMode = PdfPanelAutoScaleMode.ScaleToWidth;
         UpdateState();
@@ -76,8 +82,12 @@ public partial class MainPage : ContentPage
         PdfPanelDocument? currentDocument = _document;
         _document = null;
         PdfPanel.Document = null;
-        currentDocument?.Document.Dispose();
         currentDocument?.Dispose();
+
+        lock (_documentLocker)
+        {
+            currentDocument?.Document.Dispose();
+        }
     }
 
     private void OnPreviousPageClicked(object? sender, EventArgs e) => PdfPanel.CurrentPage--;

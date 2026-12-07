@@ -59,9 +59,9 @@ public partial class WpfPdfPanel
     {
         PdfPanelImageContentItem? selectedImage = _context?.Content.SelectedImage;
 
-        if (selectedImage != null)
+        if (_context != null && selectedImage != null)
         {
-            CopyImage(selectedImage.Image);
+            CopyImage(selectedImage.Image, _context.Document.DocumentLocker);
         }
         else
         {
@@ -77,12 +77,18 @@ public partial class WpfPdfPanel
     }
 
     /// <summary>
-    /// Puts <paramref name="image"/> on the clipboard as PNG data and as a bitmap.
+    /// Puts <paramref name="image"/> on the clipboard as PNG data and as a bitmap, decoding it under
+    /// <paramref name="documentLocker"/>.
     /// </summary>
-    private static void CopyImage(PdfImage image)
+    private static void CopyImage(PdfImage image, object documentLocker)
     {
         PdfCancellationExecutionObserver observer = new(CancellationToken.None);
-        byte[]? png = image.DecodePng(PdfImageDecodingParameters.Default, observer);
+        byte[]? png;
+
+        lock (documentLocker)
+        {
+            png = image.DecodePng(PdfImageDecodingParameters.Default, observer);
+        }
 
         if (png == null)
         {

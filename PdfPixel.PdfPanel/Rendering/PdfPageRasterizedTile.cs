@@ -1,20 +1,15 @@
-using PdfPixel.Annotations;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing.Pipeline;
-using PdfPixel.OptionalContent;
 using PdfPixel.PdfPanel.Caching;
-using System;
 
 namespace PdfPixel.PdfPanel.Rendering;
 
 /// <summary>
 /// A tile the tiler rasterized, on its way to the panel: where it lies, the settings it was rasterized with and its
-/// pixels, which return to their pool when it is disposed.
+/// pixels, which the worker returns to their pool once the panel has read them.
 /// </summary>
-internal sealed class PdfPageRasterizedTile : IDisposable
+internal sealed class PdfPageRasterizedTile
 {
-    private readonly PdfPageRaster _raster;
-
     /// <summary>
     /// Initializes the tile at <paramref name="gridPoint"/> of <paramref name="pageNumber"/>, its pixels
     /// <paramref name="raster"/>, a square of the tile size.
@@ -23,18 +18,14 @@ internal sealed class PdfPageRasterizedTile : IDisposable
         int pageNumber,
         float scale,
         in PdfIntegerPoint gridPoint,
-        bool antialias,
-        PdfOptionalContentStates optionalContentStates,
-        PdfAnnotationStates annotationStates,
+        PdfPageTileSettings settings,
         PdfPageRaster raster)
     {
         PageNumber = pageNumber;
         Scale = scale;
         GridPoint = gridPoint;
-        Antialias = antialias;
-        OptionalContentStates = optionalContentStates;
-        AnnotationStates = annotationStates;
-        _raster = raster;
+        Settings = settings;
+        Raster = raster;
     }
 
     /// <summary>
@@ -58,25 +49,17 @@ internal sealed class PdfPageRasterizedTile : IDisposable
     public PdfIntegerPoint GridPoint { get; }
 
     /// <summary>
-    /// Gets whether the tile was rasterized with antialiasing.
+    /// Gets the settings the tile was rasterized with.
     /// </summary>
-    public bool Antialias { get; }
+    public PdfPageTileSettings Settings { get; }
 
     /// <summary>
-    /// Gets the optional content states the tile was rasterized with.
+    /// Gets the raster holding the pixels of the tile.
     /// </summary>
-    public PdfOptionalContentStates OptionalContentStates { get; }
+    public PdfPageRaster Raster { get; }
 
     /// <summary>
-    /// Gets the states the annotations of the tile were rasterized in.
+    /// Gets the pixels of the tile, valid until its raster is released.
     /// </summary>
-    public PdfAnnotationStates AnnotationStates { get; }
-
-    /// <summary>
-    /// Gets the pixels of the tile, valid until it is disposed.
-    /// </summary>
-    public PdfImageSamples Samples => _raster.Samples;
-
-    /// <inheritdoc />
-    public void Dispose() => _raster.Dispose();
+    public PdfImageSamples Samples => Raster.Samples;
 }

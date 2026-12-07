@@ -1,8 +1,4 @@
-using PdfPixel.Annotations;
 using PdfPixel.Geometry;
-using PdfPixel.OptionalContent;
-using PdfPixel.PdfPanel.Annotations;
-using System;
 
 namespace PdfPixel.PdfPanel.Rendering;
 
@@ -57,19 +53,9 @@ internal sealed class PdfPageTile
     public IPdfPanelRasterTarget? Target { get; private set; }
 
     /// <summary>
-    /// Gets whether the tile was rasterized with antialiasing, or <see langword="null"/> while it is empty.
+    /// Gets the settings the tile was rasterized with, or <see langword="null"/> while it is empty.
     /// </summary>
-    public bool? Antialias { get; private set; }
-
-    /// <summary>
-    /// Gets the optional content states the tile was rasterized with, or <see langword="null"/> while it is empty.
-    /// </summary>
-    public PdfOptionalContentStates? OptionalContentStates { get; private set; }
-
-    /// <summary>
-    /// Gets the states the annotations of the tile were rasterized in, or <see langword="null"/> while it is empty.
-    /// </summary>
-    public PdfAnnotationStates? AnnotationStates { get; private set; }
+    public PdfPageTileSettings? Settings { get; private set; }
 
     /// <summary>
     /// Returns whether the tile lies on the tile grid of <paramref name="scale"/> and <paramref name="tileSize"/>.
@@ -77,40 +63,17 @@ internal sealed class PdfPageTile
     public bool IsOnGrid(float scale, int tileSize) => Scale == scale && TileSize == tileSize;
 
     /// <summary>
-    /// Returns whether the tile must be rasterized for <paramref name="antialias"/>,
-    /// <paramref name="optionalContentStates"/> and <paramref name="annotationStates"/>: it is empty, was rasterized
-    /// with another antialiasing or other optional content states, or covers an annotation of
-    /// <paramref name="page"/> whose state differs.
+    /// Returns whether the tile must be rasterized for <paramref name="settings"/>: it is empty, or its pixels differ
+    /// from those of <paramref name="settings"/>.
     /// </summary>
-    public bool IsOutOfDate(bool antialias, PdfOptionalContentStates optionalContentStates, PdfAnnotationStates annotationStates, PdfPanelPage page)
-    {
-        if (Antialias != antialias || OptionalContentStates != optionalContentStates || AnnotationStates == null)
-        {
-            return true;
-        }
-
-        foreach (PdfRectangle region in page.GetChangedAnnotationRegions(AnnotationStates, annotationStates))
-        {
-            PdfRectangle overlap = PdfRectangle.Intersect(Destination, region);
-
-            if (overlap.Width > 0 && overlap.Height > 0)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    public bool IsOutOfDate(PdfPageTileSettings settings, PdfPanelPage page) => Settings == null || Settings.IsOutOfDate(Destination, settings, page);
 
     /// <summary>
-    /// Records that the tile was drawn on <paramref name="target"/> with <paramref name="antialias"/>,
-    /// <paramref name="optionalContentStates"/> and <paramref name="annotationStates"/>.
+    /// Records that the tile was drawn on <paramref name="target"/> with <paramref name="settings"/>.
     /// </summary>
-    public void SetRasterized(IPdfPanelRasterTarget target, bool antialias, PdfOptionalContentStates optionalContentStates, PdfAnnotationStates annotationStates)
+    public void SetRasterized(IPdfPanelRasterTarget target, PdfPageTileSettings settings)
     {
-        Target = target ?? throw new ArgumentNullException(nameof(target));
-        Antialias = antialias;
-        OptionalContentStates = optionalContentStates ?? throw new ArgumentNullException(nameof(optionalContentStates));
-        AnnotationStates = annotationStates ?? throw new ArgumentNullException(nameof(annotationStates));
+        Target = target;
+        Settings = settings;
     }
 }

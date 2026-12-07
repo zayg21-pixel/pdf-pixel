@@ -1,12 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Threading;
 
 namespace PdfPixel.Memory;
 
 /// <summary>
-/// Memory kept for reuse across every category it is rented for, with the bytes each category holds counted. Safe to use
-/// from several threads. The pool trims itself after pauses in its use.
+/// Memory kept for reuse across every category it is rented for, with the bytes each category holds counted. The pool
+/// keeps what it allocates until it is trimmed.
 /// </summary>
 public sealed partial class PdfMemoryPool : IDisposable
 {
@@ -25,7 +24,6 @@ public sealed partial class PdfMemoryPool : IDisposable
     /// </summary>
     public const int DefaultSmallestBlockLength = 256;
 
-    private readonly object _locker = new();
     private readonly List<PdfMemoryArray> _arrays = [];
     private readonly long[] _categorySizes;
     private readonly PdfMemoryArray _emptyArray;
@@ -36,10 +34,10 @@ public sealed partial class PdfMemoryPool : IDisposable
     private bool _isDisposed;
 
     /// <summary>
-    /// Initializes an empty pool with the default categories, segments and trimming.
+    /// Initializes an empty pool with the default categories, segments and initial capacity.
     /// </summary>
     public PdfMemoryPool()
-        : this(DefaultCategoryCount, DefaultSegmentLength, DefaultSmallestBlockLength, DefaultMinimumTrimCapacity, DefaultTrimStepRatio, in DefaultTrimDelay)
+        : this(DefaultCategoryCount, DefaultSegmentLength, DefaultSmallestBlockLength, DefaultInitialCapacity)
     {
     }
 
@@ -51,15 +49,8 @@ public sealed partial class PdfMemoryPool : IDisposable
     /// The bytes of each segment the pool allocates, a power of two; a longer block takes whole consecutive segments.
     /// </param>
     /// <param name="smallestBlockLength">The fewest bytes a block holds, a power of two up to the segment length.</param>
-    /// <param name="minimumTrimCapacity">The bytes a trim step keeps at least.</param>
-    /// <param name="trimStepRatio">
-    /// The share of the last trim step's capacity the next step keeps at least, greater than 0 and less than 1.
-    /// </param>
-    /// <param name="trimDelay">
-    /// The period of the trim checks: a check takes a trim step when no block was rented or returned since the previous
-    /// check.
-    /// </param>
-    public PdfMemoryPool(int categoryCount, int segmentLength, int smallestBlockLength, long minimumTrimCapacity, float trimStepRatio, ref readonly TimeSpan trimDelay)
+    /// <param name="initialCapacity">The most bytes <see cref="Trim()"/> keeps.</param>
+    public PdfMemoryPool(int categoryCount, int segmentLength, int smallestBlockLength, long initialCapacity)
     {
         if (categoryCount <= 0)
         {
@@ -76,19 +67,9 @@ public sealed partial class PdfMemoryPool : IDisposable
             throw new ArgumentOutOfRangeException(nameof(smallestBlockLength));
         }
 
-        if (minimumTrimCapacity < 0)
+        if (initialCapacity < 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(minimumTrimCapacity));
-        }
-
-        if (!(trimStepRatio > 0 && trimStepRatio < 1))
-        {
-            throw new ArgumentOutOfRangeException(nameof(trimStepRatio));
-        }
-
-        if (trimDelay <= TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(trimDelay));
+            throw new ArgumentOutOfRangeException(nameof(initialCapacity));
         }
 
         _categorySizes = new long[categoryCount];
@@ -97,9 +78,7 @@ public sealed partial class PdfMemoryPool : IDisposable
         SmallestOrder = GetPowerOfTwoOrder(smallestBlockLength);
         _freeLists = new PdfMemoryFreeLists(SmallestOrder, SegmentOrder);
         _emptyArray = new PdfMemoryArray(this, segmentCount: 0);
-        _minimumTrimCapacity = minimumTrimCapacity;
-        _trimStepRatio = trimStepRatio;
-        _trimTimer = new Timer(CheckTrim, state: null, trimDelay, trimDelay);
+        _initialCapacity = initialCapacity;
     }
 
     /// <summary>
@@ -136,23 +115,20 @@ public sealed partial class PdfMemoryPool : IDisposable
             return new PdfMemoryBlock(_emptyArray, offset: 0, length: 0, size: 0, category, generation: 0);
         }
 
-        lock (_locker)
+        if (_isDisposed)
         {
-            if (_isDisposed)
-            {
-                throw new ObjectDisposedException(nameof(PdfMemoryPool));
-            }
+            throw new ObjectDisposedException(nameof(PdfMemoryPool));
+        }
 
-            if (length > SegmentLength)
-            {
-                var segmentCount = (int)(((long)length + SegmentLength - 1) / SegmentLength);
+        if (length > SegmentLength)
+        {
+            var segmentCount = (int)(((long)length + SegmentLength - 1) / SegmentLength);
 
-                return RentSegments(segmentCount, length, category);
-            }
-            else
-            {
-                return RentPiece(GetPieceOrder(length), length, category);
-            }
+            return RentSegments(segmentCount, length, category);
+        }
+        else
+        {
+            return RentPiece(GetPieceOrder(length), length, category);
         }
     }
 
@@ -161,18 +137,15 @@ public sealed partial class PdfMemoryPool : IDisposable
     /// </summary>
     public PdfMemoryPoolStatistics GetStatistics()
     {
-        lock (_locker)
-        {
-            return new PdfMemoryPoolStatistics(
-                _heldBytes,
-                _rentedBytes,
-                _peakRentedBytes,
-                _arrays.Count,
-                _allocatedBytes,
-                _droppedBytes,
-                _trimSteps,
-                (long[])_categorySizes.Clone());
-        }
+        return new(
+            _heldBytes,
+            _rentedBytes,
+            _peakRentedBytes,
+            _arrays.Count,
+            _allocatedBytes,
+            _droppedBytes,
+            _trimCount,
+            (long[])_categorySizes.Clone());
     }
 
     /// <summary>
@@ -185,28 +158,23 @@ public sealed partial class PdfMemoryPool : IDisposable
             return;
         }
 
-        lock (_locker)
+        if (!array.AdvanceGeneration(offset, generation))
         {
-            if (!array.AdvanceGeneration(offset, generation))
+            return;
+        }
+
+        _categorySizes[category] -= size;
+        _rentedBytes -= size;
+
+        if (!_isDisposed)
+        {
+            if (size > SegmentLength)
             {
-                return;
+                ReleaseSegments(array, offset / SegmentLength, size / SegmentLength);
             }
-
-            _categorySizes[category] -= size;
-            _rentedBytes -= size;
-
-            if (!_isDisposed)
+            else
             {
-                if (size > SegmentLength)
-                {
-                    ReleaseSegments(array, offset / SegmentLength, size / SegmentLength);
-                }
-                else
-                {
-                    FreePiece(array.Segments[offset / SegmentLength], offset, GetPowerOfTwoOrder(size));
-                }
-
-                _usedSinceCheck = 1;
+                FreePiece(array.Segments[offset / SegmentLength], offset, GetPowerOfTwoOrder(size));
             }
         }
     }
@@ -354,7 +322,6 @@ public sealed partial class PdfMemoryPool : IDisposable
         _categorySizes[category] += size;
         _rentedBytes += size;
         _peakRentedBytes = Math.Max(_peakRentedBytes, _rentedBytes);
-        _usedSinceCheck = 1;
 
         return new PdfMemoryBlock(array, offset, length, size, category, array.GetGeneration(offset));
     }
@@ -368,7 +335,6 @@ public sealed partial class PdfMemoryPool : IDisposable
         _arrays.Add(array);
         _heldBytes += array.Bytes.Length;
         _allocatedBytes += array.Bytes.Length;
-        _lastTrimCapacity = null;
 
         return array;
     }
@@ -403,24 +369,19 @@ public sealed partial class PdfMemoryPool : IDisposable
     }
 
     /// <summary>
-    /// Stops trimming and lets go of every array; blocks still rented stay valid until they are returned, but no block
-    /// can be rented anymore.
+    /// Lets go of every array; blocks still rented stay valid until they are returned, but no block can be rented
+    /// anymore.
     /// </summary>
     public void Dispose()
     {
-        _trimTimer.Dispose();
+        _isDisposed = true;
 
-        lock (_locker)
+        foreach (PdfMemoryArray array in _arrays)
         {
-            _isDisposed = true;
-
-            foreach (PdfMemoryArray array in _arrays)
-            {
-                ForgetFreeSegments(array);
-            }
-
-            _arrays.Clear();
-            _heldBytes = 0;
+            ForgetFreeSegments(array);
         }
+
+        _arrays.Clear();
+        _heldBytes = 0;
     }
 }

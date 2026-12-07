@@ -73,6 +73,11 @@ internal sealed class PdfPageThumbnailWorkItem : IWorkItem
             {
                 raster = RenderPage();
             }
+
+            lock (_page.PanelDocument.DocumentLocker)
+            {
+                _page.PanelDocument.Document.MemoryPool.Trim();
+            }
         }
         catch (OperationCanceledException)
         {
@@ -107,18 +112,20 @@ internal sealed class PdfPageThumbnailWorkItem : IWorkItem
             ImageCacheParameters = _imageCacheParameters
         };
         PdfImageSamples? decoded;
+        PdfPageRaster raster;
 
         lock (_page.PanelDocument.DocumentLocker)
         {
             decoded = _pageThumbnail.DecodePixels(decodingParameters, _observer);
+
+            if (decoded == null)
+            {
+                return null;
+            }
+
+            raster = _rasterizer.RentRaster(decoded.Width, decoded.Height);
         }
 
-        if (decoded == null)
-        {
-            return null;
-        }
-
-        PdfPageRaster raster = _rasterizer.RentRaster(decoded.Width, decoded.Height);
         PdfImageSamplesConverter converter = new(decoded, raster.Samples);
 
         for (int row = 0; row < decoded.Height; row++)

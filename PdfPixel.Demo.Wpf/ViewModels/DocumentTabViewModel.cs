@@ -36,10 +36,10 @@ namespace PdfPixel.Demo.Wpf.ViewModels;
 public class DocumentTabViewModel : ObservableObject, IDisposable
 {
     private const string EmptyTabTitle = "New tab";
-    private const long MemoryPoolCapacity = 32 * 1024 * 1024;
 
     private readonly PdfFontSubstitutor _fontSubstitutor;
     private readonly PdfMemoryPool _memoryPool = new();
+    private readonly object _documentLocker = new();
     private readonly PdfDocumentReader _reader;
     private readonly ObservableLoggerFactory _loggerFactory;
     private readonly DocumentActionHandler _actionHandler;
@@ -299,7 +299,6 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
         }
 
         CloseDocument();
-        _memoryPool.Trim(MemoryPoolCapacity);
 
         IPdfDocument document = ReadDocumentWithPasswordPrompt(request);
         if (document == null)
@@ -313,7 +312,7 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
         _pdfDocument = document;
         Title = GetTitle(document, request.FileName);
         SidePanel = DocumentSidePanel.None;
-        Document = PdfPanelDocument.FromDocument(document, _loggerFactory, SynchronizationContext.Current);
+        Document = PdfPanelDocument.FromDocument(document, _documentLocker, _loggerFactory, SynchronizationContext.Current);
         AutoScaleMode = PdfPanelAutoScaleMode.ScaleToHeight;
         OnPropertyChanged(nameof(HasDocument));
 
@@ -477,7 +476,10 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
 
         try
         {
-            return _reader.Read(stream, OnCredentialRequested);
+            lock (_documentLocker)
+            {
+                return _reader.Read(stream, OnCredentialRequested);
+            }
         }
         catch (PdfAuthenticationException)
         {
@@ -511,7 +513,13 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
         var currentDocument = Document;
         Document = null;
         currentDocument?.Dispose();
-        _pdfDocument?.Dispose();
+
+        lock (_documentLocker)
+        {
+            _pdfDocument?.Dispose();
+            _memoryPool.Trim();
+        }
+
         _pdfDocument = null;
     }
 

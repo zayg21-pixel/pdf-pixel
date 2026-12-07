@@ -17,10 +17,10 @@ internal sealed class PanelContextScriptExecutor : PanelScriptExecutor
 {
     private const int DefaultPanelWidth = 1280;
     private const int DefaultPanelHeight = 960;
-    private const long MemoryPoolCapacity = 32 * 1024 * 1024;
 
     private readonly ILoggerFactory _loggerFactory;
     private readonly PdfMemoryPool _memoryPool = new();
+    private readonly object _documentLocker = new();
     private readonly PdfDocumentReader _reader;
     private readonly PanelSynchronizationContext _synchronizationContext;
     private readonly bool _placeholders;
@@ -63,8 +63,7 @@ internal sealed class PanelContextScriptExecutor : PanelScriptExecutor
             Close();
         }
 
-        _memoryPool.Trim(MemoryPoolCapacity);
-        _openDocument = new PanelOpenDocument(path, _reader, _loggerFactory, Clock, _synchronizationContext, _placeholders, _thumbnailDirectory);
+        _openDocument = new PanelOpenDocument(path, _reader, _documentLocker, _loggerFactory, Clock, _synchronizationContext, _placeholders, _thumbnailDirectory);
         _openDocument.Context.PanelWidth = _panelWidth;
         _openDocument.Context.PanelHeight = _panelHeight;
     }
@@ -80,6 +79,11 @@ internal sealed class PanelContextScriptExecutor : PanelScriptExecutor
 
         _openDocument.Dispose();
         _openDocument = null;
+
+        lock (_documentLocker)
+        {
+            _memoryPool.Trim();
+        }
 
         // Notifications posted before the close are still delivered, as the host's thread would deliver them.
         _synchronizationContext.Run(TimeSpan.FromSeconds(1));

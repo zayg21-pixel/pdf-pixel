@@ -148,7 +148,7 @@ public static class Profiler
         }
 
         Console.WriteLine(
-            $"{label} pool: held {statistics.HeldBytes / BytesPerMegabyte:F1} MB in {statistics.ArrayCount} array(s), rented {statistics.RentedBytes / BytesPerMegabyte:F1} MB, peak since trim {statistics.PeakRentedBytes / BytesPerMegabyte:F1} MB, allocated {statistics.AllocatedBytes / BytesPerMegabyte:F1} MB, dropped {statistics.DroppedBytes / BytesPerMegabyte:F1} MB in {statistics.TrimSteps} trim step(s){categories}");
+            $"{label} pool: held {statistics.HeldBytes / BytesPerMegabyte:F1} MB in {statistics.ArrayCount} array(s), rented {statistics.RentedBytes / BytesPerMegabyte:F1} MB, peak since trim {statistics.PeakRentedBytes / BytesPerMegabyte:F1} MB, allocated {statistics.AllocatedBytes / BytesPerMegabyte:F1} MB, dropped {statistics.DroppedBytes / BytesPerMegabyte:F1} MB in {statistics.TrimCount} trim(s){categories}");
     }
 
     /// <summary>

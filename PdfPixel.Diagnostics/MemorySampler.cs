@@ -164,7 +164,7 @@ public sealed class MemorySampler : IDisposable
     private void WriteSamples(string path)
     {
         StringBuilder builder = new();
-        builder.AppendLine("milliseconds,private_mb,managed_with_garbage_mb,pool_held_mb,pool_arrays,pool_rented_mb,pool_peak_since_trim_mb,pool_allocated_mb,pool_dropped_mb,pool_trim_steps");
+        builder.AppendLine("milliseconds,private_mb,managed_with_garbage_mb,pool_held_mb,pool_arrays,pool_rented_mb,pool_peak_since_trim_mb,pool_allocated_mb,pool_dropped_mb,pool_trims");
 
         foreach (MemorySample sample in _samples)
         {
@@ -172,7 +172,7 @@ public sealed class MemorySampler : IDisposable
 
             builder.AppendLine(string.Create(
                 CultureInfo.InvariantCulture,
-                $"{sample.Milliseconds:F0},{ToMegabytes(sample.PrivateBytes):F1},{ToMegabytes(sample.ManagedBytes):F1},{ToMegabytes(pool.HeldBytes):F1},{pool.ArrayCount},{ToMegabytes(pool.RentedBytes):F1},{ToMegabytes(pool.PeakRentedBytes):F1},{ToMegabytes(pool.AllocatedBytes):F1},{ToMegabytes(pool.DroppedBytes):F1},{pool.TrimSteps}"));
+                $"{sample.Milliseconds:F0},{ToMegabytes(sample.PrivateBytes):F1},{ToMegabytes(sample.ManagedBytes):F1},{ToMegabytes(pool.HeldBytes):F1},{pool.ArrayCount},{ToMegabytes(pool.RentedBytes):F1},{ToMegabytes(pool.PeakRentedBytes):F1},{ToMegabytes(pool.AllocatedBytes):F1},{ToMegabytes(pool.DroppedBytes):F1},{pool.TrimCount}"));
         }
 
         File.WriteAllText(path, builder.ToString());

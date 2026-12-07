@@ -219,7 +219,7 @@ internal sealed class WpfPanelPages
     /// <summary>
     /// Draws again the overlay of the given page when it is visible.
     /// </summary>
-    private void DrawOverlay(int? pageNumber)
+    public void DrawOverlay(int? pageNumber)
     {
         if (pageNumber != null && _visuals.TryGetValue(pageNumber.Value, out WpfPageVisual? pageVisual))
         {

@@ -5,8 +5,7 @@ namespace PdfPixel.PdfPanel.Caching;
 
 /// <summary>
 /// Resources kept for reuse by a key, such as their size: of the resources returned, the pool keeps at most
-/// <see cref="SpareCount"/> free, and leaves the others to their owner's garbage collection. Safe to use from several
-/// threads.
+/// <see cref="SpareCount"/> free, and leaves the others to their owner's garbage collection.
 /// </summary>
 /// <typeparam name="TKey">What a resource can be reused for, such as its size.</typeparam>
 /// <typeparam name="TResource">The resources kept.</typeparam>
@@ -19,7 +18,6 @@ public sealed class PdfPanelResourcePool<TKey, TResource>
     /// </summary>
     public const int DefaultSpareCount = 5;
 
-    private readonly object _locker = new();
     private readonly Dictionary<TKey, Stack<TResource>> _freeResources = [];
     private int _freeCount;
 
@@ -48,17 +46,14 @@ public sealed class PdfPanelResourcePool<TKey, TResource>
     /// </summary>
     public TResource? Rent(TKey key)
     {
-        lock (_locker)
+        if (_freeResources.TryGetValue(key, out Stack<TResource>? free) && free.Count > 0)
         {
-            if (_freeResources.TryGetValue(key, out Stack<TResource>? free) && free.Count > 0)
-            {
-                _freeCount--;
+            _freeCount--;
 
-                return free.Pop();
-            }
-
-            return null;
+            return free.Pop();
         }
+
+        return null;
     }
 
     /// <summary>
@@ -72,19 +67,16 @@ public sealed class PdfPanelResourcePool<TKey, TResource>
             throw new ArgumentNullException(nameof(resource));
         }
 
-        lock (_locker)
+        if (_freeCount < SpareCount)
         {
-            if (_freeCount < SpareCount)
+            if (!_freeResources.TryGetValue(key, out Stack<TResource>? free))
             {
-                if (!_freeResources.TryGetValue(key, out Stack<TResource>? free))
-                {
-                    free = new Stack<TResource>();
-                    _freeResources.Add(key, free);
-                }
-
-                free.Push(resource);
-                _freeCount++;
+                free = new Stack<TResource>();
+                _freeResources.Add(key, free);
             }
+
+            free.Push(resource);
+            _freeCount++;
         }
     }
 }

@@ -80,11 +80,13 @@ internal sealed class PdfPageContentTiler : IDisposable
     /// </summary>
     /// <param name="page">The page of the request the tiles are rasterized for.</param>
     /// <param name="request">The request the tiles are rasterized for.</param>
+    /// <param name="settings">The settings the tiles are rasterized with.</param>
     /// <param name="observer">The observer that cancels the rasterization.</param>
     /// <param name="onTilesRasterized">Receives the tiles rasterized, when there are any.</param>
     public async ValueTask UpdateTilesAsync(
         ContentUpdatePage page,
         ContentUpdateRequest request,
+        PdfPageTileSettings settings,
         IPdfCancellableExecutionObserver observer,
         Action<IReadOnlyList<PdfPageRasterizedTile>> onTilesRasterized)
     {
@@ -96,6 +98,11 @@ internal sealed class PdfPageContentTiler : IDisposable
         if (request == null)
         {
             throw new ArgumentNullException(nameof(request));
+        }
+
+        if (settings == null)
+        {
+            throw new ArgumentNullException(nameof(settings));
         }
 
         if (observer == null)
@@ -148,13 +155,14 @@ internal sealed class PdfPageContentTiler : IDisposable
         {
             DrawGroupCommand pageGroup = CreatePageGroup(page.Page, content);
 
-            await RasterizeTilesAsync(pageGroup, annotations, page, request, observer, rasterizedTiles).ConfigureAwait(false);
+            await RasterizeTilesAsync(pageGroup, annotations, page, request, settings, observer, rasterizedTiles).ConfigureAwait(false);
         }
         finally
         {
             lock (page.Page.PanelDocument.DocumentLocker)
             {
                 page.Page.PanelDocument.Document.ImageCache.Tiles.Trim(request.ImageTileCacheCapacity);
+                _memoryPool.Trim();
             }
 
             if (rasterizedTiles.Count > 0)
@@ -162,14 +170,17 @@ internal sealed class PdfPageContentTiler : IDisposable
                 onTilesRasterized(rasterizedTiles);
             }
 
-            lock (_locker)
+            lock (page.Page.PanelDocument.DocumentLocker)
             {
-                _rasterizing = false;
-
-                if (_disposed)
+                lock (_locker)
                 {
-                    _surface.Dispose();
-                    _tileBlock.Dispose();
+                    _rasterizing = false;
+
+                    if (_disposed)
+                    {
+                        _surface.Dispose();
+                        _tileBlock.Dispose();
+                    }
                 }
             }
         }
@@ -240,6 +251,7 @@ internal sealed class PdfPageContentTiler : IDisposable
         PdfCommandRecorder? annotations,
         ContentUpdatePage page,
         ContentUpdateRequest request,
+        PdfPageTileSettings settings,
         IPdfCancellableExecutionObserver observer,
         List<PdfPageRasterizedTile> rasterizedTiles)
     {
@@ -259,7 +271,7 @@ internal sealed class PdfPageContentTiler : IDisposable
                 passPixels.Top - tilePixels.Top,
                 passPixels.Right - tilePixels.Left,
                 passPixels.Bottom - tilePixels.Top);
-            PdfCommandExecutionContext executionContext = CreateExecutionContext(page.Page, request, visibleRegion, observer);
+            PdfCommandExecutionContext executionContext = CreateExecutionContext(page.Page, settings, visibleRegion, observer);
 
             try
             {
@@ -270,15 +282,19 @@ internal sealed class PdfPageContentTiler : IDisposable
 
                 if (!observer.IsCancelled)
                 {
-                    PdfPageRaster raster = PdfPageRaster.Rent(_memoryPool, TileSize, TileSize, ChannelOrder, PdfPanelMemoryCategory.Tiles);
+                    PdfPageRaster raster;
+
+                    lock (page.Page.PanelDocument.DocumentLocker)
+                    {
+                        raster = PdfPageRaster.Rent(_memoryPool, TileSize, TileSize, ChannelOrder, PdfPanelMemoryCategory.Tiles);
+                    }
+
                     _tileSamples.CopyRegion(new PdfIntegerRectangle(0, 0, TileSize, TileSize), raster.Samples);
                     rasterizedTiles.Add(new PdfPageRasterizedTile(
                         page.Page.PageNumber,
                         request.Scale,
                         gridPoint,
-                        request.Antialias,
-                        request.OptionalContentStates,
-                        request.AnnotationStates,
+                        settings,
                         raster));
                 }
 
@@ -315,26 +331,33 @@ internal sealed class PdfPageContentTiler : IDisposable
 
     /// <summary>
     /// Creates the execution context a tile of a pass is replayed with, its visible region the pixels the pass covers
-    /// in the device space of the tile.
+    /// in the device space of the tile; annotations without states in <paramref name="settings"/> are drawn in their
+    /// default state.
     /// </summary>
     private static PdfCommandExecutionContext CreateExecutionContext(
         PdfPanelPage page,
-        ContentUpdateRequest request,
+        PdfPageTileSettings settings,
         in PdfRectangle visibleRegion,
         IPdfCancellableExecutionObserver observer)
     {
         PdfImageCacheParameters imageCacheParameters = new() { Mode = PdfImageCacheMode.Manual };
         PdfCommandExecutionParameters executionParameters = new()
         {
-            Antialias = request.Antialias,
+            Antialias = settings.Antialias,
             DeviceProfiles = page.PdfPage.DeviceProfiles,
             ImageCacheParameters = imageCacheParameters
         };
+        PdfAnnotationStates annotationStates = PdfAnnotationStates.Empty;
+
+        if (settings.AnnotationStates != null)
+        {
+            annotationStates = settings.AnnotationStates;
+        }
 
         return new PdfCommandExecutionContext(
             executionParameters,
-            request.OptionalContentStates,
-            request.AnnotationStates,
+            settings.OptionalContentStates,
+            annotationStates,
             observer,
             visibleRegion);
     }

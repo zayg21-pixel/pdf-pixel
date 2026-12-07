@@ -16,14 +16,21 @@ internal sealed class PdfPageTiles
     private PdfRectangle _visibleRegion = PdfRectangle.Empty;
 
     /// <summary>
+    /// Gets the settings the page's tiles are drawn with now, or <see langword="null"/> before the first update.
+    /// </summary>
+    public PdfPageTileSettings? Settings { get; private set; }
+
+    /// <summary>
     /// Makes <paramref name="grid"/> of the tile grid of <paramref name="scale"/> and <paramref name="tileSize"/> the
-    /// current one, with an empty tile for each of its grid points the page holds no tile for, and
-    /// <paramref name="visibleRegion"/>, in content coordinates, the part of the page in view. Removes the tiles of the
-    /// current grid outside it, the empty tiles of earlier grids and the tiles of earlier grids replaced.
+    /// current one, with an empty tile for each of its grid points the page holds no tile for,
+    /// <paramref name="visibleRegion"/>, in content coordinates, the part of the page in view, and
+    /// <paramref name="settings"/> the settings the tiles are drawn with. Removes the tiles of the current grid outside
+    /// it, the empty tiles of earlier grids and the tiles of earlier grids replaced.
     /// </summary>
     /// <returns>The rasterized tiles removed.</returns>
-    public List<PdfPageTile> Update(float scale, int tileSize, in PdfIntegerRectangle grid, in PdfRectangle visibleRegion)
+    public List<PdfPageTile> Update(float scale, int tileSize, in PdfIntegerRectangle grid, in PdfRectangle visibleRegion, PdfPageTileSettings settings)
     {
+        Settings = settings;
         _scale = scale;
         _tileSize = tileSize;
         _grid = grid;

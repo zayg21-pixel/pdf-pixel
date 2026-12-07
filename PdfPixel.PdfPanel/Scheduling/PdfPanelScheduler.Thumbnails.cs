@@ -108,8 +108,12 @@ internal sealed partial class PdfPanelScheduler
             || rasterizer.MaximumSize != _thumbnailSettings.RenderMaximumSize
             || rasterizer.ChannelOrder != _thumbnailSettings.ChannelOrder)
         {
-            rasterizer?.Dispose();
-            rasterizer = new PdfPageThumbnailRasterizer(_thumbnailSettings.RenderMaximumSize, _thumbnailSettings.ChannelOrder, _panelDocument, _surfaceParameters);
+            lock (_panelDocument.DocumentLocker)
+            {
+                rasterizer?.Dispose();
+                rasterizer = new PdfPageThumbnailRasterizer(_thumbnailSettings.RenderMaximumSize, _thumbnailSettings.ChannelOrder, _panelDocument, _surfaceParameters);
+            }
+
             _thumbnailRasterizer = rasterizer;
         }
 

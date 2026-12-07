@@ -251,7 +251,6 @@ public sealed class PdfPanelContext : IDisposable
     public void Render()
     {
         RequestPageInfo[] visiblePages = GetVisiblePages().ToArray();
-        PdfAnnotationStates annotationStates = Annotations.CreateStates(visiblePages, Scale, ReferenceScale);
 
         PdfOptionalContentStates? optionalContentStates = Layers.Configuration?.ToStates();
 
@@ -263,7 +262,7 @@ public sealed class PdfPanelContext : IDisposable
         }
 
         VisiblePages = CreateFramePages(visiblePages);
-        UpdateContent(visiblePages, annotationStates);
+        UpdateContent(visiblePages);
     }
 
     /// <summary>
@@ -380,9 +379,10 @@ public sealed class PdfPanelContext : IDisposable
     /// <summary>
     /// Brings the tiles of the visible <paramref name="pages"/> to the current view and sends a content update request
     /// for the tiles they still need when it asks for more than the last request built: at once when it is the first,
-    /// a page appeared or the annotation states changed, otherwise after the zoom or the scroll delay.
+    /// a page appeared or an annotation state changed over a tile still to rasterize, otherwise after the zoom or the
+    /// scroll delay.
     /// </summary>
-    private void UpdateContent(RequestPageInfo[] pages, PdfAnnotationStates annotationStates)
+    private void UpdateContent(RequestPageInfo[] pages)
     {
         ContentUpdateRequest? latestRequest = _sentContentRequest;
 
@@ -392,15 +392,17 @@ public sealed class PdfPanelContext : IDisposable
         }
 
         PdfOptionalContentStates optionalContentStates = GetOptionalContentStates();
-        ContentUpdatePage[] requestPages = Tiles.Update(
-            pages,
-            Scale,
-            Renderer.TileSize,
-            Renderer.Antialias,
-            optionalContentStates,
-            annotationStates);
+        var pageSettings = new PdfPageTileSettings[pages.Length];
+
+        for (int pageIndex = 0; pageIndex < pages.Length; pageIndex++)
+        {
+            PdfAnnotationStates? annotationStates = Annotations.CreateStates(pages[pageIndex], Scale, ReferenceScale);
+            pageSettings[pageIndex] = new PdfPageTileSettings(Renderer.Antialias, optionalContentStates, annotationStates);
+        }
+
+        ContentUpdatePage[] requestPages = Tiles.Update(pages, pageSettings, Scale, Renderer.TileSize);
         bool settingsChanged = latestRequest == null || !HasSettings(latestRequest, optionalContentStates);
-        bool annotationsChanged = latestRequest == null || !latestRequest.AnnotationStates.Equals(annotationStates);
+        bool annotationsChanged = latestRequest == null;
         bool pagesChanged = latestRequest == null || latestRequest.Pages.Length != requestPages.Length;
         var pageAppeared = false;
 
@@ -413,9 +415,17 @@ public sealed class PdfPanelContext : IDisposable
                 pagesChanged = true;
                 pageAppeared = true;
             }
-            else if (!requestPage.GridPoints.All(previousPage.GridPoints.Contains))
+            else
             {
-                pagesChanged = true;
+                if (!requestPage.GridPoints.All(previousPage.GridPoints.Contains))
+                {
+                    pagesChanged = true;
+                }
+
+                if (AreAnnotationsChangedOver(previousPage, requestPage))
+                {
+                    annotationsChanged = true;
+                }
             }
         }
 
@@ -426,13 +436,13 @@ public sealed class PdfPanelContext : IDisposable
 
         ContentUpdateRequest request = new(
             Scale,
+            ReferenceScale,
             Renderer.TileSize,
             Renderer.TileChannelOrder,
             Renderer.Antialias,
             Renderer.ImageTileCacheCapacity,
             Renderer.WholeImageCacheCapacity,
             optionalContentStates,
-            annotationStates,
             requestPages);
         TimeSpan contentUpdateDelay;
 
@@ -454,6 +464,43 @@ public sealed class PdfPanelContext : IDisposable
             _pendingContentRequest = request;
             _contentUpdateTimer.Change(contentUpdateDelay, Timeout.InfiniteTimeSpan);
         }
+    }
+
+    /// <summary>
+    /// Returns whether a tile of <paramref name="requestPage"/> still to rasterize shows its annotations differently with
+    /// its annotation states than with those of <paramref name="previousPage"/>, the same page in the last request built;
+    /// when that request had no annotation states for the page, the worker drew them with none under the pointer.
+    /// </summary>
+    private bool AreAnnotationsChangedOver(ContentUpdatePage previousPage, ContentUpdatePage requestPage)
+    {
+        PdfAnnotationStates? previousStates = previousPage.Settings.AnnotationStates;
+        IReadOnlyList<PdfPageAnnotation>? pageAnnotations = requestPage.Page.CacheEntry.Annotations;
+
+        if (previousStates == null && pageAnnotations != null)
+        {
+            previousStates = pageAnnotations.CreateStates(
+                activeAnnotation: null,
+                isOverActiveContent: false,
+                PdfPanelPointerState.None,
+                Scale,
+                ReferenceScale,
+                previousPage.Rotation);
+        }
+
+        PdfPageTileSettings previousSettings = new(requestPage.Settings.Antialias, requestPage.Settings.OptionalContentStates, previousStates);
+        float tileContentSize = Renderer.TileSize / Scale;
+
+        foreach (PdfIntegerPoint gridPoint in requestPage.GridPoints)
+        {
+            PdfRectangle tile = PdfRectangle.FromLocationAndSize(gridPoint.X * tileContentSize, gridPoint.Y * tileContentSize, tileContentSize, tileContentSize);
+
+            if (previousSettings.IsOutOfDate(tile, requestPage.Settings, requestPage.Page))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

@@ -208,37 +208,34 @@ public sealed class PdfPanelThumbnails : IDisposable
     /// </summary>
     private void OnThumbnailRendered(PdfPageRenderedThumbnail thumbnail)
     {
-        using (thumbnail)
+        PdfPanelThumbnailRequest request = thumbnail.Request;
+
+        if (!_scheduler.CompleteThumbnail(thumbnail) || !_requests.Contains(request))
         {
-            PdfPanelThumbnailRequest request = thumbnail.Request;
-
-            if (!_scheduler.CompleteThumbnail(thumbnail) || !_requests.Contains(request))
-            {
-                return;
-            }
-
-            if (thumbnail.Samples == null)
-            {
-                return;
-            }
-
-            IPdfPanelRasterTarget? target = request.Target;
-
-            if (target != null && (target.Width != _renderMaximumSize.Width || target.Height != _renderMaximumSize.Height))
-            {
-                request.TargetFactory.Release(target);
-                request.ClearTarget();
-                target = null;
-            }
-
-            if (target == null)
-            {
-                target = request.TargetFactory.Rent(_renderMaximumSize.Width, _renderMaximumSize.Height);
-            }
-
-            target.Write(thumbnail.Samples);
-            request.SetDrawn(target, new PdfIntegerSize(thumbnail.Samples.Width, thumbnail.Samples.Height));
+            return;
         }
+
+        if (thumbnail.Samples == null)
+        {
+            return;
+        }
+
+        IPdfPanelRasterTarget? target = request.Target;
+
+        if (target != null && (target.Width != _renderMaximumSize.Width || target.Height != _renderMaximumSize.Height))
+        {
+            request.TargetFactory.Release(target);
+            request.ClearTarget();
+            target = null;
+        }
+
+        if (target == null)
+        {
+            target = request.TargetFactory.Rent(_renderMaximumSize.Width, _renderMaximumSize.Height);
+        }
+
+        target.Write(thumbnail.Samples);
+        request.SetDrawn(target, new PdfIntegerSize(thumbnail.Samples.Width, thumbnail.Samples.Height));
     }
 
     private void UpdateSchedulingSettings()

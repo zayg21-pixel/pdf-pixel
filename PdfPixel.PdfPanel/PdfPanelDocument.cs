@@ -27,11 +27,13 @@ public sealed class PdfPanelDocument : IDisposable
 
     private PdfPanelDocument(
         IPdfDocument document,
+        object documentLocker,
         IWorkQueue processingQueue,
         IPdfExecutionObserverFactory observerFactory,
         SynchronizationContext? synchronizationContext)
     {
         Document = document ?? throw new ArgumentNullException(nameof(document));
+        DocumentLocker = documentLocker ?? throw new ArgumentNullException(nameof(documentLocker));
         SynchronizationContext = synchronizationContext;
         _pages = new PdfPanelPage[document.Pages.Count];
 
@@ -44,7 +46,7 @@ public sealed class PdfPanelDocument : IDisposable
     }
 
     /// <summary>
-    /// Raised when tiles of a page were rasterized together; the handler owns the tiles and disposes them.
+    /// Raised when tiles of a page were rasterized together; the handler reads the tiles during the call only.
     /// </summary>
     internal event Action<IReadOnlyList<PdfPageRasterizedTile>>? TilesRasterized;
 
@@ -59,7 +61,7 @@ public sealed class PdfPanelDocument : IDisposable
     internal event EventHandler<PdfPanelAnnotationsLoadedEventArgs>? AnnotationsLoaded;
 
     /// <summary>
-    /// Raised when a requested thumbnail was produced; the handler owns the thumbnail and disposes it.
+    /// Raised when a requested thumbnail was produced; the handler reads the thumbnail during the call only.
     /// </summary>
     internal event Action<PdfPageRenderedThumbnail>? ThumbnailRendered;
 
@@ -75,9 +77,10 @@ public sealed class PdfPanelDocument : IDisposable
     public IPdfDocument Document { get; }
 
     /// <summary>
-    /// Synchronizes access to <see cref="Document"/>.
+    /// Synchronizes access to <see cref="Document"/> and its memory pool; given by the owner of both, and shared by every
+    /// document sharing that pool.
     /// </summary>
-    public object DocumentLocker { get; } = new();
+    public object DocumentLocker { get; }
 
     /// <summary>
     /// Pages of the document, in page order.
@@ -163,25 +166,27 @@ public sealed class PdfPanelDocument : IDisposable
     }
 
     /// <summary>
-    /// Raises <see cref="TilesRasterized"/> for <paramref name="tiles"/> on the synchronization context, disposing the
-    /// tiles when nothing handles them.
+    /// Raises <see cref="TilesRasterized"/> for <paramref name="tiles"/> on the synchronization context, then releases
+    /// their rasters.
     /// </summary>
     internal void NotifyTilesRasterized(IReadOnlyList<PdfPageRasterizedTile> tiles) => Post(() => RaiseTilesRasterized(tiles));
 
     private void RaiseTilesRasterized(IReadOnlyList<PdfPageRasterizedTile> tiles)
     {
-        Action<IReadOnlyList<PdfPageRasterizedTile>>? tilesRasterized = TilesRasterized;
+        List<PdfPageRaster> rasters = [];
 
-        if (tilesRasterized != null)
+        try
         {
-            tilesRasterized(tiles);
+            TilesRasterized?.Invoke(tiles);
         }
-        else
+        finally
         {
             foreach (PdfPageRasterizedTile tile in tiles)
             {
-                tile.Dispose();
+                rasters.Add(tile.Raster);
             }
+
+            ReleaseRasters(rasters);
         }
     }
 
@@ -196,9 +201,49 @@ public sealed class PdfPanelDocument : IDisposable
     internal void NotifyAnnotationsLoaded(int pageNumber) => Post(() => AnnotationsLoaded?.Invoke(this, new PdfPanelAnnotationsLoadedEventArgs(pageNumber)));
 
     /// <summary>
-    /// Raises <see cref="ThumbnailRendered"/> for <paramref name="thumbnail"/> on the synchronization context.
+    /// Raises <see cref="ThumbnailRendered"/> for <paramref name="thumbnail"/> on the synchronization context, then
+    /// releases its raster.
     /// </summary>
-    internal void NotifyThumbnailRendered(PdfPageRenderedThumbnail thumbnail) => Post(() => ThumbnailRendered?.Invoke(thumbnail));
+    internal void NotifyThumbnailRendered(PdfPageRenderedThumbnail thumbnail) => Post(() => RaiseThumbnailRendered(thumbnail));
+
+    private void RaiseThumbnailRendered(PdfPageRenderedThumbnail thumbnail)
+    {
+        try
+        {
+            ThumbnailRendered?.Invoke(thumbnail);
+        }
+        finally
+        {
+            if (thumbnail.Raster != null)
+            {
+                ReleaseRasters([thumbnail.Raster]);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Hands <paramref name="rasters"/>, read by the panel, back to the worker, which returns them to the memory pool;
+    /// once the document is disposed, returns them at once under <see cref="DocumentLocker"/>.
+    /// </summary>
+    private void ReleaseRasters(List<PdfPageRaster> rasters)
+    {
+        lock (_disposeLocker)
+        {
+            if (!_disposed)
+            {
+                Scheduler.ReleaseRasters(rasters);
+                return;
+            }
+        }
+
+        lock (DocumentLocker)
+        {
+            foreach (PdfPageRaster raster in rasters)
+            {
+                raster.Dispose();
+            }
+        }
+    }
 
     /// <summary>
     /// Raises <see cref="ExtractedContentCleared"/> for <paramref name="contentTypes"/> on the synchronization context.
@@ -221,18 +266,20 @@ public sealed class PdfPanelDocument : IDisposable
     /// Generates <see cref="PdfPanelDocument"/> from PDF document.
     /// </summary>
     /// <param name="document">PDF document.</param>
+    /// <param name="documentLocker">Synchronizes access to <paramref name="document"/> and its memory pool.</param>
     /// <param name="loggerFactory">Logger factory instance.</param>
     /// <param name="synchronizationContext">
     /// Synchronization context page content notifications are posted to, or <see langword="null"/> to raise them on the decoding thread.
     /// </param>
     /// <returns><see cref="PdfPanelDocument"/>.</returns>
-    public static PdfPanelDocument FromDocument(IPdfDocument document, ILoggerFactory loggerFactory, SynchronizationContext? synchronizationContext)
-        => FromDocument(document, new SequentialWorkQueue(loggerFactory.CreateLogger<SequentialWorkQueue>()), new PdfNonYieldingObserverFactory(), synchronizationContext);
+    public static PdfPanelDocument FromDocument(IPdfDocument document, object documentLocker, ILoggerFactory loggerFactory, SynchronizationContext? synchronizationContext)
+        => FromDocument(document, documentLocker, new SequentialWorkQueue(loggerFactory.CreateLogger<SequentialWorkQueue>()), new PdfNonYieldingObserverFactory(), synchronizationContext);
 
     /// <summary>
     /// Generates <see cref="PdfPanelDocument"/> from PDF document.
     /// </summary>
     /// <param name="document">PDF document.</param>
+    /// <param name="documentLocker">Synchronizes access to <paramref name="document"/> and its memory pool.</param>
     /// <param name="processingQueue">Queue the page content is decoded on.</param>
     /// <param name="observerFactory">Factory of the execution observers the page content is decoded with.</param>
     /// <param name="synchronizationContext">
@@ -241,11 +288,12 @@ public sealed class PdfPanelDocument : IDisposable
     /// <returns><see cref="PdfPanelDocument"/>.</returns>
     public static PdfPanelDocument FromDocument(
         IPdfDocument document,
+        object documentLocker,
         IWorkQueue processingQueue,
         IPdfExecutionObserverFactory observerFactory,
         SynchronizationContext? synchronizationContext)
     {
-        return new(document, processingQueue, observerFactory, synchronizationContext);
+        return new(document, documentLocker, processingQueue, observerFactory, synchronizationContext);
     }
 
     /// <summary>

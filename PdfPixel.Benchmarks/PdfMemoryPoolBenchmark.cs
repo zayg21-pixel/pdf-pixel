@@ -24,14 +24,7 @@ namespace Benchmarks
         [GlobalSetup]
         public void Setup()
         {
-            TimeSpan trimDelay = TimeSpan.FromHours(1);
-            PdfMemoryPool pool = new(
-                PdfMemoryPool.DefaultCategoryCount,
-                PdfMemoryPool.DefaultSegmentLength,
-                PdfMemoryPool.DefaultSmallestBlockLength,
-                PdfMemoryPool.DefaultMinimumTrimCapacity,
-                PdfMemoryPool.DefaultTrimStepRatio,
-                in trimDelay);
+            PdfMemoryPool pool = new();
             PdfMemoryBlock[] halves = new PdfMemoryBlock[SegmentCount * 2];
 
             for (int index = 0; index < halves.Length; index++)
