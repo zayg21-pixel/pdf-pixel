@@ -14,7 +14,8 @@ public sealed class PdfPath
     internal const int PointSizeBytes = sizeof(float) * 2;
 
     private readonly ReadOnlyMemory<byte> _buffer;
-    private PdfPathInfo? _pathInfo;
+    private PdfRectangle? _bounds;
+    private bool? _isRectangle;
 
     /// <summary>
     /// Initializes a new <see cref="PdfPath"/> from an already-encoded segment buffer.
@@ -47,40 +48,46 @@ public sealed class PdfPath
     internal ReadOnlyMemory<byte> Buffer => _buffer;
 
     /// <summary>
-    /// Returns the smallest rectangle containing every point of every segment, including control points
-    /// of curve segments. <see cref="PdfRectangle.Empty"/> when the path has no segments. Taken from
-    /// <see cref="GetPathInfo"/>, so the segments are walked once for both.
+    /// Whether the path is one closed axis-aligned rectangle: a single subpath, running along the axes,
+    /// closing after four edges. This is what convexity comes to for a path that runs along the axes,
+    /// since any such closed shape with more corners than four has one that turns back on itself. A
+    /// rectangle covers everything inside its bounds, so rounding its edges to whole pixels can only move
+    /// them; a shape that is not one holds members thinner than its bounds, which rounding can swallow.
+    /// Computed on the first read and kept, since the path never changes.
     /// </summary>
-    public PdfRectangle GetBounds() => GetPathInfo().Bounds;
+    public bool IsRectangle
+    {
+        get
+        {
+            if (_isRectangle == null)
+            {
+                _isRectangle = ComputeIsRectangle();
+            }
+
+            return _isRectangle.Value;
+        }
+    }
 
     /// <summary>
-    /// Walks every segment once and reports what that walk found. Computed on the first call and kept,
-    /// since the path never changes, so that a path drawn many times, such as one recorded in a Type3
-    /// glyph, is walked once; a path never asked about carries nothing.
+    /// Returns the smallest rectangle containing every point of every segment, including control points
+    /// of curve segments. <see cref="PdfRectangle.Empty"/> when the path has no segments. Computed on the
+    /// first call and kept, since the path never changes.
     /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public PdfPathInfo GetPathInfo()
+    public PdfRectangle GetBounds()
     {
-        if (_pathInfo == null)
+        if (_bounds == null)
         {
-            _pathInfo = ComputePathInfo();
+            _bounds = ComputeBounds();
         }
 
-        return _pathInfo.Value;
+        return _bounds.Value;
     }
 
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private PdfPathInfo ComputePathInfo()
+    private bool ComputeIsRectangle()
     {
-        var hasPoint = false;
-        float minX = 0;
-        float minY = 0;
-        float maxX = 0;
-        float maxY = 0;
-
-        var isRectilinear = true;
         int subpathCount = 0;
         int edgeCount = 0;
         PdfPoint currentPoint = default;
@@ -93,34 +100,87 @@ public sealed class PdfPath
                 case PdfPathSegmentType.MoveTo:
                 {
                     subpathCount++;
+
+                    if (subpathCount > 1)
+                    {
+                        return false;
+                    }
+
                     currentPoint = segment.Points[0];
                     subpathStart = currentPoint;
                     break;
                 }
                 case PdfPathSegmentType.LineTo:
                 {
-                    isRectilinear = isRectilinear && SegmentIsAxisAligned(currentPoint, segment.Points[0]);
-                    edgeCount += (SegmentIsDegenerate(currentPoint, segment.Points[0])) ? 0 : 1;
-                    currentPoint = segment.Points[0];
+                    PdfPoint end = segment.Points[0];
+
+                    if (!SegmentIsAxisAligned(currentPoint, end))
+                    {
+                        return false;
+                    }
+
+                    if (!SegmentIsDegenerate(currentPoint, end))
+                    {
+                        edgeCount++;
+                    }
+
+                    if (edgeCount > 4)
+                    {
+                        return false;
+                    }
+
+                    currentPoint = end;
                     break;
                 }
                 case PdfPathSegmentType.CubicTo:
                 {
-                    isRectilinear = false;
-                    edgeCount++;
-                    currentPoint = segment.Points[2];
-                    break;
+                    return false;
                 }
                 case PdfPathSegmentType.Close:
                 {
-                    // forceClose: the implicit closing line back to the subpath start runs along an axis too.
-                    isRectilinear = isRectilinear && SegmentIsAxisAligned(currentPoint, subpathStart);
-                    edgeCount += (SegmentIsDegenerate(currentPoint, subpathStart)) ? 0 : 1;
+                    if (!SegmentIsAxisAligned(currentPoint, subpathStart))
+                    {
+                        return false;
+                    }
+
+                    if (!SegmentIsDegenerate(currentPoint, subpathStart))
+                    {
+                        edgeCount++;
+                    }
+
                     currentPoint = subpathStart;
                     break;
                 }
             }
+        }
 
+        // A subpath left open is closed for filling all the same, so its closing edge counts.
+        if (!SegmentIsDegenerate(currentPoint, subpathStart))
+        {
+            if (!SegmentIsAxisAligned(currentPoint, subpathStart))
+            {
+                return false;
+            }
+
+            edgeCount++;
+        }
+
+        return subpathCount == 1 && edgeCount == 4;
+    }
+
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+    private PdfRectangle ComputeBounds()
+    {
+        var hasPoint = false;
+        float minX = 0;
+        float minY = 0;
+        float maxX = 0;
+        float maxY = 0;
+
+        foreach (PdfPathSegment segment in Segments)
+        {
             foreach (PdfPoint point in segment.Points)
             {
                 if (!hasPoint)
@@ -140,16 +200,7 @@ public sealed class PdfPath
             }
         }
 
-        // A subpath left open is closed for filling all the same, so its closing edge counts.
-        if (!SegmentIsDegenerate(currentPoint, subpathStart))
-        {
-            edgeCount++;
-        }
-
-        PdfRectangle bounds = hasPoint ? new PdfRectangle(minX, minY, maxX, maxY) : PdfRectangle.Empty;
-        bool isRectangle = isRectilinear && subpathCount == 1 && edgeCount == 4;
-
-        return new PdfPathInfo(bounds, isRectilinear, isRectangle);
+        return hasPoint ? new PdfRectangle(minX, minY, maxX, maxY) : PdfRectangle.Empty;
     }
 
     /// <summary>

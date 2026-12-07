@@ -69,11 +69,9 @@ public static class PdfSnapGrid
     /// </summary>
     internal static PdfIntegerRectangle? GetShapePixels(PdfPath path, in PdfMatrix deviceMatrix)
     {
-        PdfPathInfo pathInfo = path.GetPathInfo();
-
-        if (pathInfo.IsRectangle)
+        if (path.IsRectangle)
         {
-            return GetRectanglePixels(pathInfo.Bounds, deviceMatrix);
+            return GetRectanglePixels(path.GetBounds(), deviceMatrix);
         }
         else
         {
