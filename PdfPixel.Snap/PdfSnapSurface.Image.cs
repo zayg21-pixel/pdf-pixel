@@ -454,13 +454,13 @@ public sealed partial class PdfSnapSurface
         {
             if (_footprint.Pixels != null)
             {
-                _surface.Draw(_footprint.Pixels.Value, painter);
+                _surface.Draw(new SnapRectangleSource(_surface.Rasterizer, _footprint.Pixels.Value, _surface.GetDrawLimits()), painter);
             }
             else
             {
                 SnapEdgeList edges = _surface.Rasterizer.StartOutline();
                 _footprint.AddOutline(edges);
-                _surface.Draw(edges, PdfPathFillType.Winding, areaCoverage: false, painter);
+                _surface.Draw(new SnapOutlineSource(_surface.Rasterizer, edges, PdfPathFillType.Winding, areaCoverage: false, _surface.GetDrawLimits()), painter);
             }
         }
     }

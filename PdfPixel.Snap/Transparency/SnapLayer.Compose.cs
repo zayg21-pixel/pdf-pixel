@@ -49,8 +49,8 @@ internal sealed partial class SnapLayer
     }
 
     /// <summary>
-    /// Composites a run of a closed group into this layer as one element (11.4.8), within the group's
-    /// <see cref="ElementBounds"/>.
+    /// Composites a run of a closed group into this layer as one element (11.4.8), within what the group's elements
+    /// painted on the row.
     /// </summary>
     public void ComposeGroupRow(
         int y,
@@ -62,11 +62,11 @@ internal sealed partial class SnapLayer
         in SnapRowValues mask,
         PdfPaint paint)
     {
-        PdfIntegerRectangle groupBounds = group.ElementBounds;
-        int start = Math.Max(left, groupBounds.Left);
-        int end = Math.Min(left + count, groupBounds.Right);
+        PdfIntegerRectangle groupRow = group._elementRows.GetRow(y);
+        int start = Math.Max(left, groupRow.Left);
+        int end = Math.Min(left + count, groupRow.Right);
 
-        if (y < groupBounds.Top || y >= groupBounds.Bottom || end <= start)
+        if (groupRow.IsEmpty || end <= start)
         {
             return;
         }

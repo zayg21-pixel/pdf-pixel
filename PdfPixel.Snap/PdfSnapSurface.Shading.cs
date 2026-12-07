@@ -146,7 +146,8 @@ public sealed partial class PdfSnapSurface
         }
         else
         {
-            Draw(GetDrawLimits(), painter);
+            PdfIntegerRectangle limits = GetDrawLimits();
+            Draw(new SnapRectangleSource(Rasterizer, limits, limits), painter);
         }
     }
 
@@ -206,7 +207,7 @@ public sealed partial class PdfSnapSurface
         }
 
         SnapMeshPainter painter = new(this, colorsBlock.Memory, shapesBlock.Memory, meshBounds, paint);
-        Draw(meshBounds, painter);
+        Draw(new SnapRectangleSource(Rasterizer, meshBounds, GetDrawLimits()), painter);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -313,13 +314,13 @@ public sealed partial class PdfSnapSurface
 
         if (pixels != null)
         {
-            Draw(pixels.Value, painter);
+            Draw(new SnapRectangleSource(Rasterizer, pixels.Value, GetDrawLimits()), painter);
         }
         else
         {
             SnapEdgeList edges = Rasterizer.StartOutline();
             PdfSnapGrid.AddImageFootprint(edges, gridFootprint, placement);
-            Draw(edges, PdfPathFillType.Winding, areaCoverage: false, painter);
+            Draw(new SnapOutlineSource(Rasterizer, edges, PdfPathFillType.Winding, areaCoverage: false, GetDrawLimits()), painter);
         }
     }
 }

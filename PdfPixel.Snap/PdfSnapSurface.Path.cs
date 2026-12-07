@@ -90,28 +90,39 @@ public sealed partial class PdfSnapSurface
 
     /// <summary>
     /// Intersects the clip with the area <paramref name="outline"/> fills under <paramref name="deviceMatrix"/>; an
-    /// axis-aligned rectangle clips to whole pixels without rasterizing, except in Type 3 glyph content.
+    /// axis-aligned rectangle clips to whole pixels, without rasterizing within a rectangle clip, except in Type 3 glyph
+    /// content.
     /// </summary>
     private void ApplyClip(PdfPath outline, in PdfMatrix deviceMatrix)
     {
-        PdfIntegerRectangle targetBounds = _state.Target.Bounds;
+        SnapClip? current = _state.Clip;
         PdfIntegerRectangle? pixels = null;
+
+        if (current == null)
+        {
+            current = SnapClip.CreateRectangle(_state.Target.Bounds);
+        }
 
         if (!IsType3GlyphContent())
         {
             pixels = PdfSnapGrid.GetShapePixels(outline, deviceMatrix);
         }
 
-        if (pixels != null)
+        if (pixels != null && current.IsRectangle)
         {
-            _state.Clip = SnapClip.IntersectRectangle(_state.Clip, pixels.Value, targetBounds);
+            _state.SetClip(SnapClip.IntersectRectangle(current, pixels.Value));
+        }
+        else if (pixels != null)
+        {
+            _state.SetClip(SnapClip.Intersect(current, new SnapRectangleSource(Rasterizer, pixels.Value, current.Bounds), Scratch.MemoryPool));
         }
         else
         {
             SnapEdgeList edges = Rasterizer.StartOutline();
             edges.AddPath(outline, deviceMatrix);
+            SnapOutlineSource source = new(Rasterizer, edges, outline.FillType, _executionContext.Parameters.Antialias, current.Bounds);
 
-            _state.Clip = SnapClip.Intersect(_state.Clip, Rasterizer, edges, outline.FillType, _executionContext.Parameters.Antialias, targetBounds, Scratch.MemoryPool);
+            _state.SetClip(SnapClip.Intersect(current, source, Scratch.MemoryPool));
         }
     }
 
@@ -205,7 +216,7 @@ public sealed partial class PdfSnapSurface
         {
             if (WholePixels != null)
             {
-                _surface.Draw(WholePixels.Value, painter);
+                _surface.Draw(new SnapRectangleSource(_surface.Rasterizer, WholePixels.Value, _surface.GetDrawLimits()), painter);
             }
             else
             {

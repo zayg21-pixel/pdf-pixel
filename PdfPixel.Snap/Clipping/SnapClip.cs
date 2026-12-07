@@ -2,26 +2,30 @@ using PdfPixel.Geometry;
 using PdfPixel.Memory;
 using PdfPixel.Snap.Rasterization;
 using System;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Snap.Clipping;
 
 /// <summary>
 /// An immutable clipping region (ISO 32000-2 10.7.4) stored as runs of pixels per row, each fully or partly inside.
 /// </summary>
-internal sealed class SnapClip
+internal sealed class SnapClip : IDisposable
 {
-    private readonly SnapClipRun[] _runs;
-    private readonly int[]? _rowStarts;
-    private readonly float[] _values;
-    private readonly int _top;
+    private static readonly SnapClipRun[] FullRow = [new SnapClipRun(int.MinValue / 2, int.MaxValue, isFull: true, valueIndex: 0)];
 
-    private SnapClip(in PdfIntegerRectangle bounds, SnapClipRun[] runs, int[]? rowStarts, float[] values, int top)
+    private readonly PdfMemoryBlock? _block;
+    private readonly int _top;
+    private readonly int _rowCount;
+    private readonly int _valuesOffset;
+
+    private SnapClip(in PdfIntegerRectangle bounds, PdfMemoryBlock? block, int top, int rowCount, int valuesOffset)
     {
         Bounds = bounds;
-        _runs = runs;
-        _rowStarts = rowStarts;
-        _values = values;
+        _block = block;
         _top = top;
+        _rowCount = rowCount;
+        _valuesOffset = valuesOffset;
     }
 
     /// <summary>
@@ -32,7 +36,7 @@ internal sealed class SnapClip
     /// <summary>
     /// Gets whether every pixel inside <see cref="Bounds"/> is fully inside the clip.
     /// </summary>
-    public bool IsRectangle => _rowStarts == null;
+    public bool IsRectangle => _block == null;
 
     /// <summary>
     /// Returns the runs of row <paramref name="y"/>, none for a row outside <see cref="Bounds"/>.
@@ -43,53 +47,42 @@ internal sealed class SnapClip
         {
             return new SnapClipRow(y, Bounds.Left, Bounds.Right, ReadOnlySpan<SnapClipRun>.Empty, ReadOnlySpan<float>.Empty);
         }
-        else if (_rowStarts == null)
+        else if (_block == null)
         {
-            return new SnapClipRow(y, Bounds.Left, Bounds.Right, _runs, _values);
+            return new SnapClipRow(y, Bounds.Left, Bounds.Right, FullRow, ReadOnlySpan<float>.Empty);
         }
         else
         {
-            int start = _rowStarts[y - _top];
-            int end = _rowStarts[y - _top + 1];
+            Span<byte> bytes = _block.Value.Memory.Span;
+            int runsOffset = GetRunsOffset(_rowCount);
+            ReadOnlySpan<int> rowStarts = MemoryMarshal.Cast<byte, int>(bytes.Slice(0, runsOffset));
+            int start = rowStarts[y - _top];
+            int end = rowStarts[y - _top + 1];
+            int runSize = Unsafe.SizeOf<SnapClipRun>();
+            ReadOnlySpan<SnapClipRun> runs = MemoryMarshal.Cast<byte, SnapClipRun>(bytes.Slice(runsOffset + (start * runSize), (end - start) * runSize));
 
-            return new SnapClipRow(y, Bounds.Left, Bounds.Right, _runs.AsSpan(start, end - start), _values);
+            return new SnapClipRow(y, Bounds.Left, Bounds.Right, runs, MemoryMarshal.Cast<byte, float>(bytes.Slice(_valuesOffset)));
         }
     }
 
     /// <summary>
-    /// Returns the region inside both <paramref name="current"/> and the whole-pixel <paramref name="rectangle"/>.
+    /// Returns the region inside both the rectangle clip <paramref name="current"/> and the whole-pixel
+    /// <paramref name="rectangle"/>.
     /// </summary>
-    public static SnapClip IntersectRectangle(SnapClip? current, in PdfIntegerRectangle rectangle, in PdfIntegerRectangle surfaceBounds)
-    {
-        PdfIntegerRectangle currentBounds = (current != null) ? current.Bounds : surfaceBounds;
-        PdfIntegerRectangle bounds = Normalize(PdfIntegerRectangle.Intersect(currentBounds, rectangle));
-
-        if (current == null || current.IsRectangle)
-        {
-            return CreateRectangle(bounds);
-        }
-        else
-        {
-            return new SnapClip(bounds, current._runs, current._rowStarts, current._values, current._top);
-        }
-    }
+    public static SnapClip IntersectRectangle(SnapClip current, in PdfIntegerRectangle rectangle)
+        => CreateRectangle(Normalize(PdfIntegerRectangle.Intersect(current.Bounds, rectangle)));
 
     /// <summary>
-    /// Returns the region inside both <paramref name="current"/> and the outline of <paramref name="edges"/>.
+    /// Returns the region inside both <paramref name="current"/> and the coverage of <paramref name="source"/>, which
+    /// produces no row outside the bounds of <paramref name="current"/>, stored in a block rented from
+    /// <paramref name="memoryPool"/>.
     /// </summary>
-    public static SnapClip Intersect(
-        SnapClip? current,
-        SnapRasterizer rasterizer,
-        SnapEdgeList edges,
-        PdfPathFillType fillType,
-        bool areaCoverage,
-        in PdfIntegerRectangle surfaceBounds,
-        PdfMemoryPool memoryPool)
+    public static SnapClip Intersect<TSource>(SnapClip current, TSource source, PdfMemoryPool memoryPool)
+        where TSource : ISnapCoverageSource
     {
-        SnapClip currentClip = current ?? CreateRectangle(surfaceBounds);
-        using PdfMemoryBlock row = memoryPool.Rent(SnapClipRuns.GetRowLength(currentClip.Bounds.Width), (int)PdfSnapMemoryCategory.Rasterization);
-        SnapClipBuilder builder = new(currentClip, row.Memory);
-        rasterizer.Rasterize(edges, fillType, areaCoverage, currentClip.Bounds, ref builder);
+        using PdfMemoryBlock row = memoryPool.Rent(SnapClipRuns.GetRowLength(current.Bounds.Width), (int)PdfSnapMemoryCategory.Rasterization);
+        SnapClipBuilder builder = new(current, row.Memory, memoryPool);
+        source.Rasterize(ref builder);
 
         return builder.ToClip();
     }
@@ -97,19 +90,21 @@ internal sealed class SnapClip
     /// <summary>
     /// Returns a clip that is fully inside over <paramref name="bounds"/>.
     /// </summary>
-    public static SnapClip CreateRectangle(in PdfIntegerRectangle bounds)
-    {
-        SnapClipRun[] runs = [new SnapClipRun(bounds.Left, bounds.Width, isFull: true, valueIndex: 0)];
-
-        return new SnapClip(bounds, runs, null, [], bounds.Top);
-    }
+    public static SnapClip CreateRectangle(in PdfIntegerRectangle bounds) => new(bounds, null, bounds.Top, 0, 0);
 
     /// <summary>
-    /// Returns a clip made of runs per row; <paramref name="rowStarts"/> holds where each row starts in
-    /// <paramref name="runs"/> from row <paramref name="top"/>, followed by the end of the last row.
+    /// Returns a clip made of runs per row, owning <paramref name="block"/>: it holds where each of the
+    /// <paramref name="rowCount"/> rows from row <paramref name="top"/> starts in the runs, followed by the end of the
+    /// last row, then the runs from <see cref="GetRunsOffset"/>, then from <paramref name="valuesOffset"/> the values
+    /// the partial runs index.
     /// </summary>
-    public static SnapClip FromRows(in PdfIntegerRectangle bounds, SnapClipRun[] runs, int[] rowStarts, float[] values, int top)
-        => new(bounds, runs, rowStarts, values, top);
+    public static SnapClip FromRows(in PdfIntegerRectangle bounds, in PdfMemoryBlock block, int top, int rowCount, int valuesOffset)
+        => new(bounds, block, top, rowCount, valuesOffset);
+
+    /// <summary>
+    /// Returns where the runs start in the block of a clip of <paramref name="rowCount"/> rows, past the row starts.
+    /// </summary>
+    public static int GetRunsOffset(int rowCount) => (rowCount + 1) * sizeof(int);
 
     private static PdfIntegerRectangle Normalize(in PdfIntegerRectangle bounds)
     {
@@ -122,4 +117,7 @@ internal sealed class SnapClip
             return PdfIntegerRectangle.Empty;
         }
     }
+
+    /// <inheritdoc />
+    public void Dispose() => _block?.Dispose();
 }

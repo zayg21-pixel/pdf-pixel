@@ -29,9 +29,9 @@ internal sealed partial class SnapLayer : IDisposable
     private readonly PdfIntegerRectangle _backdropBounds;
     private readonly SnapScratchBuffer _scratch;
     private readonly PdfSnapCache _cache;
+    private readonly SnapRowSpans _paintedRows;
+    private readonly SnapRowSpans _elementRows;
     private PdfDeviceProfiles _deviceProfiles;
-    private PdfIntegerRectangle _paintedBounds;
-    private PdfIntegerRectangle _elementBounds;
 
     private SnapLayer(
         PdfImageSamples result,
@@ -61,6 +61,8 @@ internal sealed partial class SnapLayer : IDisposable
         _componentCount = ColorSpace.Components;
         _pixelStride = _componentCount + 1;
         _pixels = new SnapLayerPixels(result, Bounds, _componentCount);
+        _paintedRows = new SnapRowSpans(Bounds, _scratch.MemoryPool);
+        _elementRows = new SnapRowSpans(Bounds, _scratch.MemoryPool);
         Result = result;
 
         int pixelCount = Bounds.Width * Bounds.Height;
@@ -85,13 +87,12 @@ internal sealed partial class SnapLayer : IDisposable
             _groupAlpha = RentPlane(pixelCount);
             _backdrop = backdrop;
             CopyInitialBackdrop(parent, backdrop);
-            _paintedBounds = _backdropBounds;
-            _elementBounds = PdfIntegerRectangle.Empty;
+            _paintedRows.Add(_backdropBounds);
         }
         else
         {
-            _paintedBounds = painted;
-            _elementBounds = painted;
+            _paintedRows.Add(painted);
+            _elementRows.Add(painted);
         }
     }
 
@@ -122,17 +123,17 @@ internal sealed partial class SnapLayer : IDisposable
     /// Gets the pixels where a child group's backdrop may not be transparent: those painted so far or, in a knockout
     /// group, those of its own initial backdrop.
     /// </summary>
-    public PdfIntegerRectangle BackdropBounds => Knockout ? _backdropBounds : _paintedBounds;
+    public PdfIntegerRectangle BackdropBounds => Knockout ? _backdropBounds : _paintedRows.Bounds;
 
     /// <summary>
     /// Gets the pixels painted so far, initial backdrop included; every pixel outside is transparent.
     /// </summary>
-    public PdfIntegerRectangle PaintedBounds => _paintedBounds;
+    public PdfIntegerRectangle PaintedBounds => _paintedRows.Bounds;
 
     /// <summary>
     /// Gets the pixels the layer's own elements painted.
     /// </summary>
-    public PdfIntegerRectangle ElementBounds => _elementBounds;
+    public PdfIntegerRectangle ElementBounds => _elementRows.Bounds;
 
     public bool Knockout { get; }
 
@@ -150,8 +151,8 @@ internal sealed partial class SnapLayer : IDisposable
 
     private void MarkPainted(int y, int left, int count)
     {
-        _paintedBounds = Widen(_paintedBounds, y, left, left + count);
-        _elementBounds = Widen(_elementBounds, y, left, left + count);
+        _paintedRows.Add(y, left, left + count);
+        _elementRows.Add(y, left, left + count);
     }
 
     /// <summary>
@@ -257,26 +258,6 @@ internal sealed partial class SnapLayer : IDisposable
         return layerBounds.Width * layerBounds.Height * (group.ColorSpace.Components + 1) * sizeof(float);
     }
 
-    private static PdfIntegerRectangle Widen(in PdfIntegerRectangle bounds, int y, int left, int right)
-    {
-        if (bounds.IsEmpty)
-        {
-            return new PdfIntegerRectangle(left, y, right, y + 1);
-        }
-        else if (left < bounds.Left || right > bounds.Right || y < bounds.Top || y >= bounds.Bottom)
-        {
-            return new PdfIntegerRectangle(
-                Math.Min(left, bounds.Left),
-                Math.Min(y, bounds.Top),
-                Math.Max(right, bounds.Right),
-                Math.Max(y + 1, bounds.Bottom));
-        }
-        else
-        {
-            return bounds;
-        }
-    }
-
     private static PdfIntegerRectangle GetOverlap(in PdfIntegerRectangle first, in PdfIntegerRectangle second)
     {
         PdfIntegerRectangle overlap = PdfIntegerRectangle.Intersect(first, second);
@@ -315,5 +296,7 @@ internal sealed partial class SnapLayer : IDisposable
         _backdrop?.Dispose();
         _groupAlpha?.Dispose();
         _groupShape?.Dispose();
+        _paintedRows.Dispose();
+        _elementRows.Dispose();
     }
 }

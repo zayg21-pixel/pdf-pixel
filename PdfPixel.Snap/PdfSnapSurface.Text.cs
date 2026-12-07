@@ -2,9 +2,7 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Fonts;
 using PdfPixel.Geometry;
-using PdfPixel.Memory;
 using PdfPixel.Rendering.Text;
-using PdfPixel.Snap.Clipping;
 using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Rasterization;
 using PdfPixel.Snap.Text;
@@ -103,23 +101,6 @@ public sealed partial class PdfSnapSurface
         }
     }
 
-    private void DrawGlyphStencils<TPainter>(in ReadOnlyMemory<ShapedGlyph> glyphs, in PdfMatrix matrix, TPainter painter)
-        where TPainter : ISnapRowPainter
-    {
-        SnapRowPainterSink<TPainter> rowSink = new(painter);
-
-        if (_state.Clip == null || _state.Clip.IsRectangle)
-        {
-            DrawGlyphStencils(glyphs, matrix, ref rowSink);
-        }
-        else
-        {
-            using PdfMemoryBlock clipRow = Scratch.MemoryPool.Rent(SnapClipRuns.GetRowLength(_state.Clip.Bounds.Width), (int)PdfSnapMemoryCategory.Rasterization);
-            SnapClippedCoverageSink<SnapRowPainterSink<TPainter>> clippedSink = new(_state.Clip, clipRow.Memory, rowSink);
-            DrawGlyphStencils(glyphs, matrix, ref clippedSink);
-        }
-    }
-
     /// <summary>
     /// Places each glyph's stencil at its origin rounded to the nearest 1/<see cref="SnapGlyphStencilCache.SubpixelSteps"/>
     /// pixel, or to the nearest whole pixel across a device axis the glyph's baseline runs along.
@@ -184,7 +165,7 @@ public sealed partial class PdfSnapSurface
 
     private static int FloorDivide(int value, int divisor) => (int)Math.Floor(value / (double)divisor);
 
-    private readonly struct SnapGlyphGeometry : ISnapGeometry
+    private readonly struct SnapGlyphGeometry : ISnapGeometry, ISnapCoverageSource
     {
         private readonly PdfSnapSurface _surface;
         private readonly ReadOnlyMemory<ShapedGlyph> _glyphs;
@@ -204,7 +185,14 @@ public sealed partial class PdfSnapSurface
         public void Draw<TPainter>(TPainter painter)
             where TPainter : ISnapRowPainter
         {
-            _surface.DrawGlyphStencils(_glyphs, _matrix, painter);
+            _surface.Draw(this, painter);
+        }
+
+        /// <inheritdoc />
+        public void Rasterize<TSink>(ref TSink sink)
+            where TSink : ISnapCoverageSink
+        {
+            _surface.DrawGlyphStencils(_glyphs, _matrix, ref sink);
         }
     }
 }

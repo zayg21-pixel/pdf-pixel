@@ -1,3 +1,4 @@
+using PdfPixel.Geometry;
 using PdfPixel.Memory;
 using System;
 using System.Runtime.CompilerServices;
@@ -74,7 +75,31 @@ internal sealed partial class SnapLayer
         }
         else
         {
-            _pixels.Read(y, left, values.Length / _pixelStride).CopyTo(values);
+            CopyPaintedRun(y, left, values);
+        }
+    }
+
+    /// <summary>
+    /// Copies the pixels of a run, those outside what is painted on the row as transparent.
+    /// </summary>
+    private void CopyPaintedRun(int y, int left, in Span<float> values)
+    {
+        PdfIntegerRectangle paintedRow = _paintedRows.GetRow(y);
+        int start = Math.Max(left, paintedRow.Left);
+        int end = Math.Min(left + (values.Length / _pixelStride), paintedRow.Right);
+
+        if (paintedRow.IsEmpty || end <= start)
+        {
+            values.Clear();
+        }
+        else
+        {
+            int runStart = (start - left) * _pixelStride;
+            int runEnd = (end - left) * _pixelStride;
+
+            values.Slice(0, runStart).Clear();
+            _pixels.Read(y, start, end - start).CopyTo(values.Slice(runStart, runEnd - runStart));
+            values.Slice(runEnd).Clear();
         }
     }
 

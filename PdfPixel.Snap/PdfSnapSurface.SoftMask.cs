@@ -5,6 +5,7 @@ using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
 using PdfPixel.Snap.Painting;
+using PdfPixel.Snap.Rasterization;
 using PdfPixel.Snap.Transparency;
 using PdfPixel.Transparency;
 using System;
@@ -180,7 +181,7 @@ public sealed partial class PdfSnapSurface
         {
             float backdropAlpha = ResolveColor(source.BackdropPaint, _sourceColor);
             SnapSolidRowPainter backdropPainter = new(this, _sourceColor, backdropAlpha, source.BackdropPaint);
-            Draw(rootBounds, backdropPainter);
+            Draw(new SnapRectangleSource(Rasterizer, rootBounds, GetDrawLimits()), backdropPainter);
         }
 
         PdfMatrix recordingMatrix = source.Group.Recording.Matrix;

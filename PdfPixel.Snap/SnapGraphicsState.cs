@@ -12,6 +12,7 @@ namespace PdfPixel.Snap;
 /// </summary>
 internal sealed class SnapGraphicsState : IDisposable
 {
+    private bool _ownsClip;
     private bool _ownsSoftMask;
 
     /// <summary>
@@ -33,7 +34,7 @@ internal sealed class SnapGraphicsState : IDisposable
 
     public PdfMatrix DeviceMatrix { get; set; } = PdfMatrix.Identity;
 
-    public SnapClip? Clip { get; set; }
+    public SnapClip? Clip { get; private set; }
 
     public SnapLayer Target { get; set; }
 
@@ -78,6 +79,16 @@ internal sealed class SnapGraphicsState : IDisposable
     }
 
     /// <summary>
+    /// Sets <paramref name="clip"/>, owned by this state, disposing the clip this state owned.
+    /// </summary>
+    public void SetClip(SnapClip? clip)
+    {
+        DisposeOwnedClip();
+        Clip = clip;
+        _ownsClip = clip != null;
+    }
+
+    /// <summary>
     /// Sets <paramref name="softMask"/>, owned by this state, disposing the soft mask this state owned.
     /// </summary>
     public void SetSoftMask(SnapSoftMask? softMask)
@@ -88,7 +99,8 @@ internal sealed class SnapGraphicsState : IDisposable
     }
 
     /// <summary>
-    /// Creates the state that continues after a save, one save deeper, sharing the soft mask without owning it.
+    /// Creates the state that continues after a save, one save deeper, sharing the clip and the soft mask without
+    /// owning them.
     /// </summary>
     public SnapGraphicsState Clone()
     {
@@ -103,6 +115,16 @@ internal sealed class SnapGraphicsState : IDisposable
         return copy;
     }
 
+    private void DisposeOwnedClip()
+    {
+        if (_ownsClip && Clip != null)
+        {
+            Clip.Dispose();
+        }
+
+        _ownsClip = false;
+    }
+
     private void DisposeOwnedSoftMask()
     {
         if (_ownsSoftMask && SoftMask != null)
@@ -114,5 +136,9 @@ internal sealed class SnapGraphicsState : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose() => DisposeOwnedSoftMask();
+    public void Dispose()
+    {
+        DisposeOwnedClip();
+        DisposeOwnedSoftMask();
+    }
 }

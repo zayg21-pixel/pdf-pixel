@@ -187,7 +187,7 @@ public sealed partial class PdfSnapSurface
     {
         Save();
         _state.Target = layer;
-        _state.Clip = null;
+        _state.SetClip(null);
         _state.SetSoftMask(null);
 
         if (source.Tiling != null)
@@ -373,7 +373,7 @@ public sealed partial class PdfSnapSurface
         public void Draw<TPainter>(TPainter painter)
             where TPainter : ISnapRowPainter
         {
-            _surface.Draw(_pixels, painter);
+            _surface.Draw(new SnapRectangleSource(_surface.Rasterizer, _pixels, _surface.GetDrawLimits()), painter);
         }
     }
 }

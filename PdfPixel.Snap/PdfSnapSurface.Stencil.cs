@@ -3,8 +3,6 @@ using PdfPixel.Geometry;
 using PdfPixel.Imaging.Decoding;
 using PdfPixel.Imaging.Processing;
 using PdfPixel.Imaging.Processing.Pipeline;
-using PdfPixel.Memory;
-using PdfPixel.Snap.Clipping;
 using PdfPixel.Snap.Imaging;
 using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Rasterization;
@@ -155,23 +153,6 @@ public sealed partial class PdfSnapSurface
         return new SnapAlignedStencil(reader, vertical, visible, readsBottomUp: unitToDevice.ScaleY < 0, paintsOnZero, columnStarts, columnEnds);
     }
 
-    private void DrawStencil<TPainter>(SnapImageStencil stencil, TPainter painter)
-        where TPainter : ISnapRowPainter
-    {
-        SnapRowPainterSink<TPainter> rowSink = new(painter);
-
-        if (_state.Clip == null || _state.Clip.IsRectangle)
-        {
-            stencil.Rasterize(ref rowSink);
-        }
-        else
-        {
-            using PdfMemoryBlock clipRow = Scratch.MemoryPool.Rent(SnapClipRuns.GetRowLength(_state.Clip.Bounds.Width), (int)PdfSnapMemoryCategory.Rasterization);
-            SnapClippedCoverageSink<SnapRowPainterSink<TPainter>> clippedSink = new(_state.Clip, clipRow.Memory, rowSink);
-            stencil.Rasterize(ref clippedSink);
-        }
-    }
-
     private readonly struct SnapImageStencilGeometry : ISnapGeometry
     {
         private readonly PdfSnapSurface _surface;
@@ -190,7 +171,7 @@ public sealed partial class PdfSnapSurface
         public void Draw<TPainter>(TPainter painter)
             where TPainter : ISnapRowPainter
         {
-            _surface.DrawStencil(_stencil, painter);
+            _surface.Draw(_stencil, painter);
         }
     }
 }
