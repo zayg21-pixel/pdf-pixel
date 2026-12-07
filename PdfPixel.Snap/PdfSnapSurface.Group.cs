@@ -116,6 +116,7 @@ public sealed partial class PdfSnapSurface
                 groupBounds,
                 resolvedGroup,
                 _state.Target,
+                keepsShape: _state.Target.ReadsGroupShape,
                 Scratch,
                 _cache,
                 _executionContext.Parameters.DeviceProfiles);
@@ -277,7 +278,15 @@ public sealed partial class PdfSnapSurface
             PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(_textObject.Limits, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
             _textObject.GroupBlock = block;
             PdfImageSamples result = SnapLayer.CreateResult(_textObject.Limits, resolvedGroup, block.Memory);
-            _textObject.Group = SnapLayer.OpenElement(result, _textObject.Limits, resolvedGroup, _textObject.Parent, Scratch, _cache, _executionContext.Parameters.DeviceProfiles);
+            _textObject.Group = SnapLayer.OpenElement(
+                result,
+                _textObject.Limits,
+                resolvedGroup,
+                _textObject.Parent,
+                keepsShape: _textObject.Parent.ReadsGroupShape,
+                Scratch,
+                _cache,
+                _executionContext.Parameters.DeviceProfiles);
             _state.Target = _textObject.Group;
         }
     }

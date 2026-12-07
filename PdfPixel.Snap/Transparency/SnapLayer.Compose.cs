@@ -240,13 +240,14 @@ internal sealed partial class SnapLayer
                 SnapElementCompositing.AccumulateGroupAlphas(row, AsFloats(_groupAlpha.Value, firstPixel, count));
             }
         }
-        else if (_backdrop == null || _groupAlpha == null)
+        else if (_backdropSource == null || _groupAlpha == null)
         {
             SnapKnockoutCompositing.ComposeKnockoutIsolated(row, results, _componentCount);
         }
         else
         {
-            ReadOnlySpan<float> backdrops = AsFloats(_backdrop.Value, firstPixel * _pixelStride, count * _pixelStride);
+            Span<float> backdrops = _scratch.GetBackdrops(count * _pixelStride);
+            ReadInitialBackdrop(row.Y, row.Left, backdrops);
             SnapRowValues sourceTerms = GetSourceTerms(row, blendMode, backdrops);
             SnapKnockoutCompositing.ComposeKnockout(row, sourceTerms, backdrops, results, AsFloats(_groupAlpha.Value, firstPixel, count), _componentCount);
         }

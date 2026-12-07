@@ -12,9 +12,9 @@ namespace PdfPixel.Snap.Transparency;
 
 /// <summary>
 /// A transparency group being painted (ISO 32000-2 11.4): its result is premultiplied float samples in its blending
-/// space, kept with the group shape and, when it has a backdrop, the group alpha and initial backdrop. A non-isolated
-/// group over a transparent backdrop is stored as isolated (11.4.5). The result is the caller's: disposing the layer
-/// returns only its working planes.
+/// space, kept with the group shape when asked and, when it has a backdrop, the group alpha. A non-isolated group over
+/// a transparent backdrop is stored as isolated (11.4.5). The result is the caller's: disposing the layer returns only
+/// its working planes.
 /// </summary>
 internal sealed partial class SnapLayer : IDisposable
 {
@@ -25,7 +25,7 @@ internal sealed partial class SnapLayer : IDisposable
     private readonly SnapLayerPixels _pixels;
     private readonly PdfMemoryBlock? _groupAlpha;
     private readonly PdfMemoryBlock? _groupShape;
-    private readonly PdfMemoryBlock? _backdrop;
+    private readonly SnapLayer? _backdropSource;
     private readonly PdfIntegerRectangle _backdropBounds;
     private readonly SnapScratchBuffer _scratch;
     private readonly PdfSnapCache _cache;
@@ -82,11 +82,15 @@ internal sealed partial class SnapLayer : IDisposable
 
         if (!Isolated && parent != null)
         {
-            PdfMemoryBlock backdrop = _scratch.MemoryPool.Rent(pixelCount * _pixelStride * sizeof(float), (int)PdfSnapMemoryCategory.Layers);
+            _backdropSource = parent;
+
+            if (parent.Knockout)
+            {
+                _backdropSource = parent._backdropSource;
+            }
 
             _groupAlpha = RentPlane(pixelCount);
-            _backdrop = backdrop;
-            CopyInitialBackdrop(parent, backdrop);
+            CopyInitialBackdrop();
             _paintedRows.Add(_backdropBounds);
         }
         else
@@ -142,6 +146,12 @@ internal sealed partial class SnapLayer : IDisposable
     /// </summary>
     public bool KeepsShape => _groupShape != null;
 
+    /// <summary>
+    /// Gets whether compositing a group into the layer reads the group's shape: the layer keeps its own group shape or
+    /// is a knockout group.
+    /// </summary>
+    public bool ReadsGroupShape => KeepsShape || Knockout;
+
     public SnapColorConverter GetConverter(PdfPaint paint) => _cache.GetColorConverter(paint, ColorSpace, _deviceProfiles);
 
     /// <summary>
@@ -185,19 +195,20 @@ internal sealed partial class SnapLayer : IDisposable
 
     /// <summary>
     /// Opens <paramref name="group"/> over <paramref name="bounds"/> as an element composited later, keeping its group
-    /// shape, in <paramref name="result"/>, the caller's, which it sets to the initial backdrop: taken from
-    /// <paramref name="parent"/> for a non-isolated group, transparent otherwise.
+    /// shape when <paramref name="keepsShape"/> is set, in <paramref name="result"/>, the caller's, which it sets to the
+    /// initial backdrop: taken from <paramref name="parent"/> for a non-isolated group, transparent otherwise.
     /// </summary>
     public static SnapLayer OpenElement(
         PdfImageSamples result,
         in PdfIntegerRectangle bounds,
         SnapLayerGroup group,
         SnapLayer? parent,
+        bool keepsShape,
         SnapScratchBuffer scratch,
         PdfSnapCache cache,
         PdfDeviceProfiles deviceProfiles)
     {
-        SnapLayer layer = new(result, bounds, group, parent, scratch, cache, deviceProfiles, keepsShape: true, PdfIntegerRectangle.Empty);
+        SnapLayer layer = new(result, bounds, group, parent, scratch, cache, deviceProfiles, keepsShape, PdfIntegerRectangle.Empty);
 
         if (layer.Isolated)
         {
@@ -293,7 +304,6 @@ internal sealed partial class SnapLayer : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
-        _backdrop?.Dispose();
         _groupAlpha?.Dispose();
         _groupShape?.Dispose();
         _paintedRows.Dispose();

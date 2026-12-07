@@ -1,5 +1,4 @@
 using PdfPixel.Geometry;
-using PdfPixel.Memory;
 using System;
 using System.Runtime.CompilerServices;
 
@@ -13,14 +12,15 @@ internal sealed partial class SnapLayer
     /// </summary>
     public ReadOnlySpan<float> ReadRow(int y, int left, int count)
     {
-        int firstPixel = GetPixelIndex(left, y);
         ReadOnlySpan<float> results = _pixels.Read(y, left, count);
 
-        if (_backdrop != null && _groupAlpha != null)
+        if (_backdropSource != null && _groupAlpha != null)
         {
-            ReadOnlySpan<float> backdrops = AsFloats(_backdrop.Value, firstPixel * _pixelStride, count * _pixelStride);
+            Span<float> backdrops = _scratch.GetBackdrops(count * _pixelStride);
             Span<float> values = _scratch.GetGroupResults(count * _pixelStride);
-            SnapGroupCompositing.FactorOutBackdrop(results, backdrops, AsFloats(_groupAlpha.Value, firstPixel, count), values, _componentCount);
+
+            ReadInitialBackdrop(y, left, backdrops);
+            SnapGroupCompositing.FactorOutBackdrop(results, backdrops, AsFloats(_groupAlpha.Value, GetPixelIndex(left, y), count), values, _componentCount);
 
             return values;
         }
@@ -41,41 +41,26 @@ internal sealed partial class SnapLayer
     }
 
     /// <summary>
-    /// Reads the backdrop a child group starts from: what is painted so far or, in a knockout group, its own initial
-    /// backdrop (11.4.6 NOTE 6); transparent outside the layer.
+    /// Reads the layer's initial backdrop over a run: what its backdrop source painted within the backdrop bounds,
+    /// transparent elsewhere.
     /// </summary>
-    public void ReadBackdropRow(int y, int left, in Span<float> values)
+    private void ReadInitialBackdrop(int y, int left, in Span<float> values)
     {
-        int start = Math.Max(left, Bounds.Left);
-        int end = Math.Min(left + (values.Length / _pixelStride), Bounds.Right);
+        int start = Math.Max(left, _backdropBounds.Left);
+        int end = Math.Min(left + (values.Length / _pixelStride), _backdropBounds.Right);
 
-        if (y >= Bounds.Top && y < Bounds.Bottom && start < end)
+        if (_backdropSource != null && y >= _backdropBounds.Top && y < _backdropBounds.Bottom && start < end)
         {
             int runStart = (start - left) * _pixelStride;
             int runEnd = (end - left) * _pixelStride;
 
             values.Slice(0, runStart).Clear();
-            CopyBackdropRun(y, start, values.Slice(runStart, runEnd - runStart));
+            _backdropSource.CopyPaintedRun(y, start, values.Slice(runStart, runEnd - runStart));
             values.Slice(runEnd).Clear();
         }
         else
         {
             values.Clear();
-        }
-    }
-
-    private void CopyBackdropRun(int y, int left, in Span<float> values)
-    {
-        if (Knockout)
-        {
-            if (_backdrop != null)
-            {
-                AsFloats(_backdrop.Value, GetPixelIndex(left, y) * _pixelStride, values.Length).CopyTo(values);
-            }
-        }
-        else
-        {
-            CopyPaintedRun(y, left, values);
         }
     }
 
@@ -106,29 +91,13 @@ internal sealed partial class SnapLayer
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void CopyInitialBackdrop(SnapLayer parent, in PdfMemoryBlock backdrop)
+    private void CopyInitialBackdrop()
     {
-        int rowLength = Bounds.Width * _pixelStride;
-        int backdropStart = (_backdropBounds.Left - Bounds.Left) * _pixelStride;
-        int backdropLength = _backdropBounds.Width * _pixelStride;
-
         for (int y = Bounds.Top; y < Bounds.Bottom; y++)
         {
             using SnapLayerRun run = _pixels.Overwrite(y, Bounds.Left, Bounds.Width);
-            Span<float> results = run.Values;
 
-            if (y < _backdropBounds.Top || y >= _backdropBounds.Bottom)
-            {
-                results.Clear();
-            }
-            else
-            {
-                results.Slice(0, backdropStart).Clear();
-                parent.ReadBackdropRow(y, _backdropBounds.Left, results.Slice(backdropStart, backdropLength));
-                results.Slice(backdropStart + backdropLength).Clear();
-            }
-
-            results.CopyTo(AsFloats(backdrop, GetPixelIndex(Bounds.Left, y) * _pixelStride, rowLength));
+            ReadInitialBackdrop(y, Bounds.Left, run.Values);
         }
     }
 }

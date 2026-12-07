@@ -132,6 +132,7 @@ public sealed partial class PdfSnapSurface
             windowBounds,
             resolvedGroup,
             parent: null,
+            keepsShape: true,
             Scratch,
             _cache,
             _executionContext.Parameters.DeviceProfiles);

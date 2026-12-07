@@ -16,6 +16,7 @@ internal sealed class SnapScratchBuffer
 
     private readonly ScratchRow<float> _sourceTerms = new();
     private readonly ScratchRow<float> _backdropColors = new();
+    private readonly ScratchRow<float> _backdrops = new();
     private readonly ScratchRow<float> _groupResults = new();
     private readonly ScratchRow<float> _sourceColors = new();
     private readonly ScratchRow<float> _groupColors = new();
@@ -31,6 +32,11 @@ internal sealed class SnapScratchBuffer
     public Span<float> GetSourceTerms(int length) => _sourceTerms.Get(length);
 
     public Span<float> GetBackdropColors(int length) => _backdropColors.Get(length);
+
+    /// <summary>
+    /// Returns a row for a layer's initial backdrop, premultiplied components followed by alpha.
+    /// </summary>
+    public Span<float> GetBackdrops(int length) => _backdrops.Get(length);
 
     public Span<float> GetGroupResults(int length) => _groupResults.Get(length);
 
