@@ -1,0 +1,157 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 21 0 R >> /ExtGState << /GSD 20 0 R >> >> /Contents 5 0 R /Annots [10 0 R 11 0 R] /Group << /Type /Group /S /Transparency /CS /DeviceCMYK /I true >> >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 21 0 R >> /ExtGState << /GSD 20 0 R >> >> /Contents 6 0 R /Annots [30 0 R 31 0 R] >>
+endobj
+5 0 obj
+<<  /Length 1172 >>
+stream
+q
+0 g
+BT /F1 16 Tf 40 750 Td (Page 1: page group /CS /DeviceCMYK /I true) Tj ET
+BT /F1 9 Tf 40 730 Td (Each square: red = content, green/yellow/black = painted with blend mode Difference.) Tj ET
+q /GSD gs 0 0 0 rg 60 470 160 160 re f Q
+0 g
+BT /F1 9 Tf 60 454 Td (A  content: black, Difference, on paper) Tj ET
+BT /F1 8 Tf 60 442 Td (black = content does not see the paper) Tj ET
+BT /F1 8 Tf 60 432 Td (empty = content sees the paper (white)) Tj ET
+0 g
+BT /F1 9 Tf 340 454 Td (B  annotation: yellow, Difference, on paper) Tj ET
+BT /F1 8 Tf 340 442 Td (blue = annotation sees the paper (white)) Tj ET
+BT /F1 8 Tf 340 432 Td (yellow = annotation does not see the paper) Tj ET
+1 0 0 rg 60 160 160 160 re f
+q /GSD gs 0 1 0 rg 100 200 160 160 re f Q
+0 g
+BT /F1 9 Tf 60 144 Td (C  content green Difference over content red) Tj ET
+BT /F1 8 Tf 60 132 Td (overlap = how the page group blends) Tj ET
+1 0 0 rg 340 160 160 160 re f
+0 g
+BT /F1 9 Tf 340 144 Td (D  annotation green Difference over content red) Tj ET
+BT /F1 8 Tf 340 132 Td (overlap like C = annotation blends in the page group) Tj ET
+BT /F1 8 Tf 340 122 Td (overlap yellow on page 1 = blends in RGB, outside it) Tj ET
+Q
+
+endstream
+endobj
+6 0 obj
+<<  /Length 1161 >>
+stream
+q
+0 g
+BT /F1 16 Tf 40 750 Td (Page 2: no page group (control)) Tj ET
+BT /F1 9 Tf 40 730 Td (Each square: red = content, green/yellow/black = painted with blend mode Difference.) Tj ET
+q /GSD gs 0 0 0 rg 60 470 160 160 re f Q
+0 g
+BT /F1 9 Tf 60 454 Td (A  content: black, Difference, on paper) Tj ET
+BT /F1 8 Tf 60 442 Td (black = content does not see the paper) Tj ET
+BT /F1 8 Tf 60 432 Td (empty = content sees the paper (white)) Tj ET
+0 g
+BT /F1 9 Tf 340 454 Td (B  annotation: yellow, Difference, on paper) Tj ET
+BT /F1 8 Tf 340 442 Td (blue = annotation sees the paper (white)) Tj ET
+BT /F1 8 Tf 340 432 Td (yellow = annotation does not see the paper) Tj ET
+1 0 0 rg 60 160 160 160 re f
+q /GSD gs 0 1 0 rg 100 200 160 160 re f Q
+0 g
+BT /F1 9 Tf 60 144 Td (C  content green Difference over content red) Tj ET
+BT /F1 8 Tf 60 132 Td (overlap = how the page group blends) Tj ET
+1 0 0 rg 340 160 160 160 re f
+0 g
+BT /F1 9 Tf 340 144 Td (D  annotation green Difference over content red) Tj ET
+BT /F1 8 Tf 340 132 Td (overlap like C = annotation blends in the page group) Tj ET
+BT /F1 8 Tf 340 122 Td (overlap yellow on page 1 = blends in RGB, outside it) Tj ET
+Q
+
+endstream
+endobj
+10 0 obj
+<< /Type /Annot /Subtype /Stamp /Rect [340 470 500 630] /F 4 /P 3 0 R /AP << /N 12 0 R >> >>
+endobj
+11 0 obj
+<< /Type /Annot /Subtype /Stamp /Rect [380 200 540 360] /F 4 /P 3 0 R /AP << /N 13 0 R >> >>
+endobj
+12 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 160 160] /Resources << /ExtGState << /GSD 20 0 R >> >> /Length 33 >>
+stream
+/GSD gs 1 1 0 rg 0 0 160 160 re f
+endstream
+endobj
+13 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 160 160] /Resources << /ExtGState << /GSD 20 0 R >> >> /Length 33 >>
+stream
+/GSD gs 0 1 0 rg 0 0 160 160 re f
+endstream
+endobj
+20 0 obj
+<< /Type /ExtGState /BM /Difference >>
+endobj
+21 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+30 0 obj
+<< /Type /Annot /Subtype /Stamp /Rect [340 470 500 630] /F 4 /P 4 0 R /AP << /N 32 0 R >> >>
+endobj
+31 0 obj
+<< /Type /Annot /Subtype /Stamp /Rect [380 200 540 360] /F 4 /P 4 0 R /AP << /N 33 0 R >> >>
+endobj
+32 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 160 160] /Resources << /ExtGState << /GSD 20 0 R >> >> /Length 33 >>
+stream
+/GSD gs 1 1 0 rg 0 0 160 160 re f
+endstream
+endobj
+33 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 160 160] /Resources << /ExtGState << /GSD 20 0 R >> >> /Length 33 >>
+stream
+/GSD gs 0 1 0 rg 0 0 160 160 re f
+endstream
+endobj
+xref
+0 34
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000127 00000 n 
+0000000374 00000 n 
+0000000554 00000 n 
+0000001779 00000 n 
+0000000000 65535 f 
+0000000000 65535 f 
+0000000000 65535 f 
+0000002993 00000 n 
+0000003102 00000 n 
+0000003211 00000 n 
+0000003391 00000 n 
+0000000000 65535 f 
+0000000000 65535 f 
+0000000000 65535 f 
+0000000000 65535 f 
+0000000000 65535 f 
+0000000000 65535 f 
+0000003571 00000 n 
+0000003626 00000 n 
+0000000000 65535 f 
+0000000000 65535 f 
+0000000000 65535 f 
+0000000000 65535 f 
+0000000000 65535 f 
+0000000000 65535 f 
+0000000000 65535 f 
+0000000000 65535 f 
+0000003697 00000 n 
+0000003806 00000 n 
+0000003915 00000 n 
+0000004095 00000 n 
+trailer
+<< /Size 34 /Root 1 0 R >>
+startxref
+4275
+%%EOF

@@ -20,7 +20,7 @@ using System.Collections.Generic;
 namespace PdfPixel.Snap;
 
 /// <summary>
-/// A CPU rasterizer drawing recorded PDF commands onto a transparent surface of <see cref="Width"/> by
+/// A CPU rasterizer drawing recorded PDF commands onto a surface of <see cref="Width"/> by
 /// <see cref="Height"/> pixels; other regions of a page are moved onto it with a matrix.
 /// </summary>
 public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
@@ -53,7 +53,8 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
 
     /// <summary>
     /// Initializes a surface of <paramref name="width"/> by <paramref name="height"/> pixels created with
-    /// <paramref name="parameters"/>, drawing with <paramref name="executionContext"/>.
+    /// <paramref name="parameters"/>, drawing with <paramref name="executionContext"/>; its pixels are undefined until
+    /// <see cref="Clear"/>.
     /// </summary>
     /// <param name="width">Width in pixels; zero for a surface that draws nothing.</param>
     /// <param name="height">Height in pixels; zero for a surface that draws nothing.</param>
@@ -102,14 +103,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         PdfIntegerRectangle rootBounds = new(0, 0, Width, Height);
         SnapLayerGroup resolvedRootGroup = SnapLayerGroup.Resolve(CreateRootGroup(parameters.RootColorSpace), parent: null);
         _rootBlock = rootBlock;
-        PdfIntegerRectangle painted = PdfIntegerRectangle.Empty;
-
-        if (rootBlock == null)
-        {
-            painted = rootBounds;
-        }
-
-        _root = SnapLayer.OpenCanvas(rootSamples, rootBounds, resolvedRootGroup, painted, Scratch, _cache, executionContext.Parameters.DeviceProfiles);
+        _root = SnapLayer.OpenCanvas(rootSamples, rootBounds, resolvedRootGroup, rootBounds, Scratch, _cache, executionContext.Parameters.DeviceProfiles);
         _state = new SnapGraphicsState(_root, executionContext.VisibleRegion);
         _sourceColor = new float[MaximumComponentCount];
         _groupColor = new float[MaximumComponentCount];
@@ -186,6 +180,35 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     }
 
     /// <summary>
+    /// Replaces every pixel of the surface with the color and alpha of <paramref name="paint"/>.
+    /// </summary>
+    /// <param name="paint">The paint whose color and alpha the pixels take.</param>
+    public void Clear(PdfPaint paint)
+    {
+        if (paint == null)
+        {
+            throw new ArgumentNullException(nameof(paint));
+        }
+
+        if (!ReferenceEquals(_state.Target, _root))
+        {
+            throw new InvalidOperationException("The surface can only be cleared outside groups.");
+        }
+
+        PdfIntegerRectangle bounds = _root.Bounds;
+
+        Save();
+        _state.Clip = null;
+        _state.TintPaint = null;
+        _state.SetSoftMask(null);
+        _root.Clear(bounds);
+        DrawWithPaint(new SnapRectangleGeometry(this, bounds), bounds, paint, null);
+        Restore();
+
+        _root.ClearPaint = paint;
+    }
+
+    /// <summary>
     /// Saves the current matrix, clip and drawing state, restored by the matching <see cref="Restore"/>.
     /// </summary>
     public void Save()
@@ -233,7 +256,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     }
 
     /// <summary>
-    /// Rents the block of the transparent root a surface of <paramref name="width"/> by <paramref name="height"/>
+    /// Rents the block of the root a surface of <paramref name="width"/> by <paramref name="height"/>
     /// pixels owns.
     /// </summary>
     private static PdfMemoryBlock RentRootBlock(int width, int height, PdfSnapSurfaceParameters parameters)
@@ -259,16 +282,14 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     }
 
     /// <summary>
-    /// Creates the transparent root of a surface of <paramref name="width"/> by <paramref name="height"/> pixels in
+    /// Creates the root of a surface of <paramref name="width"/> by <paramref name="height"/> pixels in
     /// <paramref name="rootBlock"/>.
     /// </summary>
     private static PdfImageSamples CreateRootResult(int width, int height, in PdfMemoryBlock rootBlock, PdfSnapSurfaceParameters parameters)
     {
         SnapLayerGroup resolvedRootGroup = SnapLayerGroup.Resolve(CreateRootGroup(parameters.RootColorSpace), parent: null);
-        PdfImageSamples result = SnapLayer.CreateResult(new PdfIntegerRectangle(0, 0, width, height), resolvedRootGroup, rootBlock.Memory);
-        result.Clear();
 
-        return result;
+        return SnapLayer.CreateResult(new PdfIntegerRectangle(0, 0, width, height), resolvedRootGroup, rootBlock.Memory);
     }
 
     /// <summary>

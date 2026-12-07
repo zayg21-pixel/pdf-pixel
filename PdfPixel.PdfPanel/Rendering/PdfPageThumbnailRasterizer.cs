@@ -202,7 +202,6 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
         renderAreaBuilder.AddRect(new PdfRectangle(renderPixels.Left, renderPixels.Top, renderPixels.Right, renderPixels.Bottom));
         PdfPath renderArea = renderAreaBuilder.ToPath();
 
-        _surfaceSamples.Clear();
         DrawGroupCommand pageGroup;
 
         lock (page.PanelDocument.DocumentLocker)
@@ -212,12 +211,13 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
 
         _surface.Reset();
         _surface.UpdateContext(executionContext);
+        _surface.Clear(PdfPageRasterExtensions.PaperPaint);
         await _surface.ProcessAsync(new DrawPathCommand(renderArea, new PdfPaint(PdfPaintStyle.Clip))).ConfigureAwait(false);
         _surface.Concat(PdfMatrix.CreateScale(renderScale, renderScale));
-        await _surface.ProcessAsync(pageGroup.GetRootContent()).ConfigureAwait(false);
+        await _surface.ProcessAsync(pageGroup).ConfigureAwait(false);
 
         PdfPageRaster raster = RentRaster(renderPixels.Width, renderPixels.Height);
-        _surfaceSamples.CopyOverPaper(renderPixels, raster.Samples);
+        _surfaceSamples.CopyRegion(renderPixels, raster.Samples);
 
         return raster;
     }

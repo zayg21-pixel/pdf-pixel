@@ -102,6 +102,10 @@ public sealed partial class PdfSnapSurface
         {
             ExecuteDrawRecording(source.Recording);
         }
+        else if (ComposesOverClearedTarget(geometry, source, paint) && _state.Target.ClearPaint != null)
+        {
+            DrawOverClearedTarget(source, _state.Target.ClearPaint);
+        }
         else if (source.Tiling != null && CanTileByRepeating(source, source.Tiling))
         {
             DrawTilingPeriods(geometry, source, source.Tiling, GetSourceBounds(source, geometryBounds), paint);
@@ -133,8 +137,50 @@ public sealed partial class PdfSnapSurface
     private bool ComposesAsElements<TGeometry>(TGeometry geometry, PdfGroupSource source, PdfPaint paint)
         where TGeometry : ISnapGeometry
     {
+        return !source.Group.Isolated && DrawsInsideGeometry(geometry, source, paint);
+    }
+
+    /// <summary>
+    /// Returns whether compositing <paramref name="source"/> over a target holding its clear paint equals drawing its
+    /// elements into the target made transparent, then compositing that paint under them (ISO 32000-2 11.4.7): an
+    /// isolated group blending in the target's color space, composited as <see cref="ComposesAsElements"/> requires.
+    /// </summary>
+    private bool ComposesOverClearedTarget<TGeometry>(TGeometry geometry, PdfGroupSource source, PdfPaint paint)
+        where TGeometry : ISnapGeometry
+    {
+        SnapLayer target = _state.Target;
+
+        return source.Group.Isolated
+            && target.ClearPaint != null
+            && ReferenceEquals(SnapLayerGroup.Resolve(source.Group, target).ColorSpace, target.ColorSpace)
+            && DrawsInsideGeometry(geometry, source, paint);
+    }
+
+    /// <summary>
+    /// Draws the elements of <paramref name="source"/> into the target made transparent within the draw limits, then
+    /// composites <paramref name="clearPaint"/>, the paint the target held, under them.
+    /// </summary>
+    private void DrawOverClearedTarget(PdfGroupSource source, PdfPaint clearPaint)
+    {
+        SnapLayer target = _state.Target;
+        PdfIntegerRectangle limits = GetDrawLimits();
+
+        target.Clear(limits);
+        ExecuteDrawRecording(source.Recording);
+
+        float alpha = ConvertPaintColor(clearPaint, _sourceColor);
+        target.ComposeUnder(limits, _sourceColor, alpha);
+    }
+
+    /// <summary>
+    /// Returns whether the elements of <paramref name="source"/> composite into the target as its group would: a group
+    /// with the knockout attribute of the target, composited with Normal and shape and opacity 1, its content wholly
+    /// inside the geometry.
+    /// </summary>
+    private bool DrawsInsideGeometry<TGeometry>(TGeometry geometry, PdfGroupSource source, PdfPaint paint)
+        where TGeometry : ISnapGeometry
+    {
         if (source.Tiling != null
-            || source.Group.Isolated
             || source.Group.Knockout
             || _state.Target.Knockout
             || !SnapBlendFunctions.IsNormal(paint.BlendMode)

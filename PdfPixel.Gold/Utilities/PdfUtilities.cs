@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PdfPixel.Annotations;
 using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
+using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Commands.Execution;
 using PdfPixel.Encryption;
@@ -11,10 +12,6 @@ using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
 using PdfPixel.OptionalContent;
 using PdfPixel.Snap;
-using PdfPixel.Transparency;
-using System.Numerics;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 
 namespace PdfPixel.Gold.Utilities;
 
@@ -30,12 +27,6 @@ internal static class PdfUtilities
 
     // Each output sample is one byte, as the PNG snapshots store them.
     private const int OutputBitsPerComponent = 8;
-
-    // A pixel read as a little-endian 32-bit value holds red in its lowest byte and alpha in its highest.
-    private const int AlphaShift = 24;
-    private const uint OpaqueValue = 255;
-    private const uint OpaqueAlpha = 0xFF000000u;
-    private const uint ComponentSpread = 0x00010101u;
 
     /// <summary>
     /// Renders the requested pages of the document one at a time, or every page when no page number
@@ -139,49 +130,15 @@ internal static class PdfUtilities
 
     private static PdfImageSamples RenderWithSnap(IPdfPage page, float scale, int width, int height, PdfCommandExecutionContext executionContext, IPdfExecutionObserver executionObserver, PdfSnapSurfaceParameters surfaceParameters)
     {
-        // The surface draws premultiplied RGBA over nothing straight onto the samples; the page is shown over white paper.
+        // The surface draws premultiplied RGBA straight onto the samples, starting from white paper.
         PdfImageChannel[] channels = [PdfImageChannel.Component(0), PdfImageChannel.Component(1), PdfImageChannel.Component(2), PdfImageChannel.Alpha];
         PdfImageSamples samples = new(width, height, PdfImageSampleFormat.Integer, OutputBitsPerComponent, channels, isPremultiplied: true);
-        samples.Clear();
         PdfSnapSurface surface = new(samples, surfaceParameters, executionContext, NullLogger<PdfSnapSurface>.Instance);
+        PdfPaint paper = new(PdfPaintStyle.Fill, new PdfRgbaColor(1, 1, 1));
+        surface.Clear(paper);
         DrawPage(surface, page, scale, executionObserver);
-        ComposeOverWhite(samples);
 
         return samples;
-    }
-
-    /// <summary>
-    /// Composites premultiplied 8-bit RGBA samples over white in place: each color becomes c + 255 − α and alpha 255.
-    /// A premultiplied color never exceeds its alpha, so the sum never carries into the next component.
-    /// </summary>
-    private static void ComposeOverWhite(PdfImageSamples samples)
-    {
-        Vector<uint> opaqueValues = new(OpaqueValue);
-        Vector<uint> componentSpreads = new(ComponentSpread);
-        Vector<uint> opaqueAlphas = new(OpaqueAlpha);
-
-        for (int row = 0; row < samples.Height; row++)
-        {
-            Span<uint> pixels = MemoryMarshal.Cast<byte, uint>(samples.GetRow(row));
-            ref uint firstPixel = ref MemoryMarshal.GetReference(pixels);
-            int index = 0;
-
-            for (; index <= pixels.Length - Vector<uint>.Count; index += Vector<uint>.Count)
-            {
-                Vector<uint> values = Vector.LoadUnsafe(ref firstPixel, (nuint)index);
-                Vector<uint> backgrounds = (opaqueValues - Vector.ShiftRightLogical(values, AlphaShift)) * componentSpreads;
-
-                ((values + backgrounds) | opaqueAlphas).StoreUnsafe(ref firstPixel, (nuint)index);
-            }
-
-            for (; index < pixels.Length; index++)
-            {
-                ref uint pixel = ref Unsafe.Add(ref firstPixel, index);
-                uint background = (OpaqueValue - (pixel >> AlphaShift)) * ComponentSpread;
-
-                pixel = (pixel + background) | OpaqueAlpha;
-            }
-        }
     }
 
     private static void DrawPage(IPdfCommandProcessor processor, IPdfPage page, float scale, IPdfExecutionObserver executionObserver)
@@ -194,13 +151,14 @@ internal static class PdfUtilities
         // translated and flipped vertically to land right-side-up in the output image.
         processor.ApplyPageTransformations(page.CropBox, scale: scale, clipToBounds: false);
 
-        // Records everything the page group holds, so it can be composited as one group.
+        // Records the page content: paths, text, images, and shadings.
         PdfCommandRecorder pageContent = new();
-
-        // Draws the page content: paths, text, images, and shadings.
         page.Render(pageContent, new PdfRenderingParameters(), executionObserver);
 
-        // Annotations (comments, stamps, links, etc.) are rendered separately from page content.
+        // Draws the page content as the page group, put on the paper.
+        processor.Process(page.CreatePageGroup(new DrawRecordingCommand(pageContent)));
+
+        // Annotations (comments, stamps, links, etc.) are drawn over the page, outside the page group.
         foreach (PdfPageAnnotation annotation in page.GetAnnotations())
         {
             // Skip annotations excluded from on-screen and print rendering.
@@ -209,25 +167,7 @@ internal static class PdfUtilities
                 continue;
             }
 
-            annotation.Render(pageContent, PdfAnnotationVisualStateKind.Normal, new PdfRenderingParameters(), executionObserver);
-        }
-
-        // Draws the page content and the annotations over it as the page group. The surface's root is already an
-        // isolated, transparent group blending in DeviceRGB, so a page group declaring DeviceRGB or no color space and
-        // without knockout is drawn straight onto it.
-        DrawRecordingCommand content = new(pageContent);
-        DrawGroupCommand pageGroup = page.CreatePageGroup(content);
-        PdfTransparencyGroupContext pageGroupContext = pageGroup.Source.Group;
-        bool blendsLikeRoot = pageGroupContext.ColorSpace == null
-            || pageGroupContext.ColorSpace is PdfDeviceRgbColorSpaceConverter;
-
-        if (blendsLikeRoot && !pageGroupContext.Knockout)
-        {
-            processor.Process(content);
-        }
-        else
-        {
-            processor.Process(pageGroup);
+            annotation.Render(processor, PdfAnnotationVisualStateKind.Normal, new PdfRenderingParameters(), executionObserver);
         }
 
         // Undoes the scale/translate/flip applied above, leaving the execution context in its original state.

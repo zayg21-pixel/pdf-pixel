@@ -2,6 +2,7 @@
 using PdfPixel.Annotations;
 using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
+using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Geometry;
@@ -21,8 +22,11 @@ namespace PdfPixel.Diagnostics;
 
 internal sealed class Program
 {
-    // Each output sample is one byte, as the PNG snapshot and the over-white step read them.
+    // Each output sample is one byte, as the PNG snapshot reads them.
     private const int OutputBitsPerComponent = 8;
+
+    // The white paper the page is drawn on.
+    private static readonly PdfPaint PaperPaint = new(PdfPaintStyle.Fill, new PdfRgbaColor(1, 1, 1));
 
     private static int Main(string[] args)
     {
@@ -420,13 +424,12 @@ internal sealed class Program
                 replayStopwatch.Start();
 
                 using PdfSnapSurface surface = new(bounds.Width, bounds.Height, surfaceParameters, executionContext, loggerFactory.CreateLogger<PdfSnapSurface>());
+                surface.Clear(PaperPaint);
                 surface.Process(new ConcatMatrixCommand(PdfMatrix.CreateTranslation(-bounds.Left, -bounds.Top)));
 
-                // The page content and the annotations over it are composited together as the page group.
-                PdfCommandRecorder pageGroupContent = new();
-                pageGroupContent.Process(new DrawRecordingCommand(contentRecorder));
-                pageGroupContent.Process(new DrawRecordingCommand(annotationRecorder));
-                surface.Process(page.CreatePageGroup(new DrawRecordingCommand(pageGroupContent)));
+                // The page content is composited as the page group onto the paper, the annotations over it.
+                surface.Process(page.CreatePageGroup(new DrawRecordingCommand(contentRecorder)));
+                surface.Process(new DrawRecordingCommand(annotationRecorder));
 
                 replayStopwatch.Stop();
 
@@ -503,29 +506,9 @@ internal sealed class Program
     {
         string outputPath = Path.Combine(outputDirectory, $"{pageNumber}.png");
 
-        PlaceOverWhite(samples);
         File.WriteAllBytes(outputPath, PdfImageSamplesPngEncoder.Encode(samples));
 
         logger.LogInformation("Exported page {PageNumber} to {OutputPath}", pageNumber, outputPath);
-    }
-
-    // The surface is premultiplied RGBA over nothing; the page is shown over white paper: C = P + (1 − α)·1.
-    private static void PlaceOverWhite(PdfImageSamples samples)
-    {
-        for (int row = 0; row < samples.Height; row++)
-        {
-            Span<byte> pixels = samples.GetRow(row);
-
-            for (int offset = 0; offset < pixels.Length; offset += 4)
-            {
-                int transparency = byte.MaxValue - pixels[offset + 3];
-
-                pixels[offset] = (byte)(pixels[offset] + transparency);
-                pixels[offset + 1] = (byte)(pixels[offset + 1] + transparency);
-                pixels[offset + 2] = (byte)(pixels[offset + 2] + transparency);
-                pixels[offset + 3] = byte.MaxValue;
-            }
-        }
     }
 
     // Save the execution context's state before applying the page transform, so it can be restored afterwards.

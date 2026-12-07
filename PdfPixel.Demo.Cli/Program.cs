@@ -84,7 +84,6 @@ internal sealed class Program
             int width = (int)outputSize.Width;
             int height = (int)outputSize.Height;
             PdfImageSamples pixels = new(width, height, PdfImageSampleFormat.Integer, 8, rgbaChannels, isPremultiplied: true);
-            pixels.Clear();
 
             // Guards the page's lazily-parsed content stream against concurrent access; use a private
             // object per concurrent render of the same page.
@@ -106,10 +105,7 @@ internal sealed class Program
             using PdfSnapSurface processor = new(pixels, surfaceParameters, executionContext, loggerFactory.CreateLogger<PdfSnapSurface>());
 
             // Fills the whole image with the paper.
-            PdfPathBuilder paperArea = new();
-            paperArea.AddRect(new PdfRectangle(0, 0, width, height));
-            DrawPathCommand drawPaper = new(paperArea.ToPath(), paperPaint);
-            processor.Process(drawPaper);
+            processor.Clear(paperPaint);
 
             // Save the execution context's state before applying the page transform, so it can be restored afterwards.
             processor.Process(SaveStateCommand.Instance);
@@ -118,13 +114,14 @@ internal sealed class Program
             // page's own /Rotate, and scales it to the requested output resolution.
             processor.ApplyPageTransformations(page, scale: scale);
 
-            // Records everything the page group holds, so it can be composited as one group.
+            // Records the page content: paths, text, images, and shadings.
             PdfCommandRecorder pageContent = new();
-
-            // Draws the page content: paths, text, images, and shadings.
             page.Render(pageContent, new PdfRenderingParameters(), executionObserver);
 
-            // Annotations (comments, stamps, links, etc.) are rendered separately from page content.
+            // Draws the page content as the page group, put on the paper.
+            processor.Process(page.CreatePageGroup(new DrawRecordingCommand(pageContent)));
+
+            // Annotations (comments, stamps, links, etc.) are drawn over the page, outside the page group.
             foreach (PdfPageAnnotation annotation in page.GetAnnotations())
             {
                 // Skip annotations excluded from on-screen and print rendering.
@@ -133,11 +130,8 @@ internal sealed class Program
                     continue;
                 }
 
-                annotation.Render(pageContent, PdfAnnotationVisualStateKind.Normal, new PdfRenderingParameters(), executionObserver);
+                annotation.Render(processor, PdfAnnotationVisualStateKind.Normal, new PdfRenderingParameters(), executionObserver);
             }
-
-            // Draws the page content and the annotations over it as the page group.
-            processor.Process(page.CreatePageGroup(new DrawRecordingCommand(pageContent)));
 
             // Undoes the scale/translate/flip applied above, leaving the execution context in its original state.
             processor.Process(RestoreStateCommand.Instance);

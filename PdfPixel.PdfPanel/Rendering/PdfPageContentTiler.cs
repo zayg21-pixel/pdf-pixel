@@ -75,7 +75,7 @@ internal sealed class PdfPageContentTiler : IDisposable
 
     /// <summary>
     /// Rasterizes the tiles at the grid points of <paramref name="page"/> from the content and annotation recordings
-    /// of its cache entry, the annotations drawn over the content in the page group, until <paramref name="observer"/>
+    /// of its cache entry, the annotations drawn over the page group, until <paramref name="observer"/>
     /// is cancelled, and hands the tiles rasterized to <paramref name="onTilesRasterized"/> at once, which owns them
     /// from then on.
     /// </summary>
@@ -147,9 +147,9 @@ internal sealed class PdfPageContentTiler : IDisposable
 
         try
         {
-            IPdfCommand pageContent = CreatePageGroup(page.Page, content, annotations).GetRootContent();
+            DrawGroupCommand pageGroup = CreatePageGroup(page.Page, content);
 
-            await RasterizeTilesAsync(pageContent, page, request, observer, rasterizedTiles).ConfigureAwait(false);
+            await RasterizeTilesAsync(pageGroup, annotations, page, request, observer, rasterizedTiles).ConfigureAwait(false);
         }
         finally
         {
@@ -222,22 +222,13 @@ internal sealed class PdfPageContentTiler : IDisposable
     }
 
     /// <summary>
-    /// Returns the command that draws <paramref name="content"/> and <paramref name="annotations"/> over it as the page
-    /// group of <paramref name="page"/>.
+    /// Returns the command that draws <paramref name="content"/> as the page group of <paramref name="page"/>.
     /// </summary>
-    private static DrawGroupCommand CreatePageGroup(PdfPanelPage page, PdfCommandRecorder content, PdfCommandRecorder? annotations)
+    private static DrawGroupCommand CreatePageGroup(PdfPanelPage page, PdfCommandRecorder content)
     {
-        PdfCommandRecorder pageGroupContent = new();
-        pageGroupContent.Process(new DrawRecordingCommand(content));
-
-        if (annotations != null)
-        {
-            pageGroupContent.Process(new DrawRecordingCommand(annotations));
-        }
-
         lock (page.PanelDocument.DocumentLocker)
         {
-            return page.PdfPage.CreatePageGroup(new DrawRecordingCommand(pageGroupContent));
+            return page.PdfPage.CreatePageGroup(new DrawRecordingCommand(content));
         }
     }
 
@@ -246,7 +237,8 @@ internal sealed class PdfPageContentTiler : IDisposable
     /// <paramref name="rasterizedTiles"/>, until <paramref name="observer"/> is cancelled.
     /// </summary>
     private async ValueTask RasterizeTilesAsync(
-        IPdfCommand pageContent,
+        DrawGroupCommand pageGroup,
+        PdfCommandRecorder? annotations,
         ContentUpdatePage page,
         ContentUpdateRequest request,
         IPdfCancellableExecutionObserver observer,
@@ -272,12 +264,12 @@ internal sealed class PdfPageContentTiler : IDisposable
 
             try
             {
-                RasterizeTile(executionContext, pageContent, request.Scale, tilePixels, pagePixels);
+                RasterizeTile(executionContext, pageGroup, annotations, request.Scale, tilePixels, pagePixels);
 
                 if (!observer.IsCancelled)
                 {
                     PdfPageRaster raster = PdfPageRaster.Rent(_memoryPool, TileSize, TileSize, ChannelOrder, PdfPanelMemoryCategory.Tiles);
-                    _tileSamples.CopyOverPaper(new PdfIntegerRectangle(0, 0, TileSize, TileSize), raster.Samples);
+                    _tileSamples.CopyRegion(new PdfIntegerRectangle(0, 0, TileSize, TileSize), raster.Samples);
                     rasterizedTiles.Add(new PdfPageRasterizedTile(
                         page.Page.PageNumber,
                         request.Scale,
@@ -347,12 +339,13 @@ internal sealed class PdfPageContentTiler : IDisposable
     }
 
     /// <summary>
-    /// Rasterizes the tile at <paramref name="tilePixels"/> on the transparent tile surface: the page content clipped to
-    /// the part of the page the tile covers.
+    /// Rasterizes the tile at <paramref name="tilePixels"/> on the tile surface cleared to paper: the page group and the
+    /// annotations over it, clipped to the part of the page the tile covers.
     /// </summary>
     private void RasterizeTile(
         PdfCommandExecutionContext executionContext,
-        IPdfCommand pageContent,
+        DrawGroupCommand pageGroup,
+        PdfCommandRecorder? annotations,
         float scale,
         in PdfIntegerRectangle tilePixels,
         in PdfIntegerRectangle pagePixels)
@@ -361,16 +354,21 @@ internal sealed class PdfPageContentTiler : IDisposable
 
         executionContext.ContentScopes.Reset();
         executionContext.ContentTree.Reset();
-        _tileSamples.Clear();
         _surface.Reset();
         _surface.UpdateContext(executionContext);
+        _surface.Clear(PdfPageRasterExtensions.PaperPaint);
 
         PdfPathBuilder coveredArea = new();
         coveredArea.AddRect(new PdfRectangle(coveredPixels.Left, coveredPixels.Top, coveredPixels.Right, coveredPixels.Bottom));
         _surface.Process(new ConcatMatrixCommand(PdfMatrix.CreateTranslation(-tilePixels.Left, -tilePixels.Top)));
         _surface.Process(new DrawPathCommand(coveredArea.ToPath(), new PdfPaint(PdfPaintStyle.Clip)));
         _surface.Process(new ConcatMatrixCommand(PdfMatrix.CreateScale(scale, scale)));
-        _surface.Process(pageContent);
+        _surface.Process(pageGroup);
+
+        if (annotations != null)
+        {
+            _surface.Process(new DrawRecordingCommand(annotations));
+        }
     }
 
     private PdfIntegerRectangle GetTilePixels(in PdfIntegerPoint gridPoint)
