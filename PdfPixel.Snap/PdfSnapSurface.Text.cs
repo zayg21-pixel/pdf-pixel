@@ -29,11 +29,11 @@ public sealed partial class PdfSnapSurface
             throw new ArgumentNullException(nameof(paint));
         }
 
-        PdfRectangle? bounds = PdfTextRenderUtilities.GetTextBounds(glyphs.Span, matrix);
+        PdfRectangle bounds = PdfTextRenderUtilities.GetTextBounds(glyphs.Span, matrix);
 
-        if (bounds != null && paint.Style == PdfPaintStyle.Stroke)
+        if (paint.Style == PdfPaintStyle.Stroke)
         {
-            bounds = bounds.Value.InflateForStroke(paint);
+            bounds = bounds.InflateForStroke(paint);
         }
 
         DrawText(glyphs, matrix, paint, bounds, source: null);

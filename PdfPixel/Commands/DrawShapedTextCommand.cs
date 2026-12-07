@@ -21,11 +21,11 @@ public sealed class DrawShapedTextCommand : PdfCommand, IMatrixCommand, IPaintCo
         ShapingResult = shapingResult;
         Paint = paint ?? throw new ArgumentNullException(nameof(paint));
 
-        PdfRectangle? textBounds = PdfTextRenderUtilities.GetTextBounds(shapingResult.Span, matrix);
+        PdfRectangle textBounds = PdfTextRenderUtilities.GetTextBounds(shapingResult.Span, matrix);
 
-        if (textBounds != null && paint.Style == PdfPaintStyle.Stroke)
+        if (paint.Style == PdfPaintStyle.Stroke)
         {
-            Bounds = textBounds.Value.InflateForStroke(paint);
+            Bounds = textBounds.InflateForStroke(paint);
         }
         else
         {

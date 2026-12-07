@@ -79,8 +79,4 @@ issue5567.pdf                                                page 1       0.581 
 47. `WpfPdfPanel` does not expose its `PdfPanelContext`; `WpfPanelScriptExecutor` reads `_context` by reflection for the state log.
 48. Tiling windows are always isolated; cells with a non-Normal blend mode must be drawn in place (11.6.7 NOTE 1).
 
-## Buggy PDFs
-- issue17215- wrong color of caret
-
-Stopped at 2129
 
