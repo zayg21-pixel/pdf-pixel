@@ -4,7 +4,6 @@ using PdfPixel.Geometry;
 using PdfPixel.Shading.Builder;
 using PdfPixel.Shading.Decoding;
 using System;
-using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Shading.Builder;
@@ -65,14 +64,14 @@ internal partial class PdfShadingBuilder
         IPdfExecutionObserver? observer)
     {
         GouraudMeshDecoder decoder = new(shading, colorResolver);
-        List<MeshData> triangles = decoder.Decode();
-        if (triangles.Count == 0)
+        PdfVertices? vertices = decoder.Decode(maxTessellationVertices, observer);
+
+        if (vertices == null)
         {
             _logger.LogWarning("Gouraud mesh shading produced no triangles");
-            return null;
         }
 
-        return MeshEvaluator.CreateVerticesForTriangles(triangles, colorResolver, maxTessellationVertices, observer);
+        return vertices;
     }
 
     /// <summary>
@@ -89,13 +88,13 @@ internal partial class PdfShadingBuilder
         IPdfExecutionObserver? observer)
     {
         MeshDecoder decoder = new(shading, colorResolver);
-        List<MeshData> patches = decoder.Decode();
-        if (patches.Count == 0)
+        PdfVertices? vertices = decoder.Decode(maxTessellationVertices, observer);
+
+        if (vertices == null)
         {
             _logger.LogWarning("Patch mesh shading produced no patches");
-            return null;
         }
 
-        return MeshEvaluator.CreateVerticesForPatches(patches, colorResolver, maxTessellationVertices, observer);
+        return vertices;
     }
 }

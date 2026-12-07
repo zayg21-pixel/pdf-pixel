@@ -8,15 +8,17 @@ Item numbers are stable: removing an item never renumbers the others.
 2. One locking model for `PdfDocumentObjectCache` and the pool (the pool locks internally, the object cache relies on `DocumentLocker`).
 49. Thumbnails are never let go: scrolling the thumbnails of an 800+ page document drains all memory. A thumbnail's cache is dropped when it becomes invisible. `PdfThumbnailViewModel.IsVisible = false` disposes its request; the WPF demo sets it only from the item's `Unloaded` (`DocumentTabView.xaml.cs`), which fires only when the ListBox virtualizes its items and never when the side panel is collapsed. Report invisibility from the viewport instead.
 
-8 memory hungry page(s):
-bug1791583.pdf.pdf                                           page 1       0.699 s peak     173.8 MB managed     179.2 MB | retained    148.5 MB
-issue12810.pdf                                               page 1       0.211 s peak     104.4 MB managed     108.2 MB | retained     83.8 MB
-issue1905.pdf                                                page 1       0.324 s peak      98.3 MB managed     112.4 MB | retained     88.6 MB
-issue9418.pdf                                                page 1       0.098 s peak      92.9 MB managed      98.1 MB | retained     89.3 MB
-tiling-pattern-large-steps.pdf                               page 1       0.050 s peak      66.0 MB managed      76.3 MB | retained    127.9 MB
-issue8019.pdf                                                page 1       0.064 s peak      58.2 MB managed      63.7 MB | retained     53.7 MB
-bug1077808.pdf.pdf                                           page 1       0.539 s peak      56.4 MB managed      70.9 MB | retained     54.2 MB
-issue5567.pdf                                                page 1       0.581 s peak      50.5 MB managed      52.5 MB | retained     43.3 MB
+10 memory hungry page(s):
+bug1791583.pdf.pdf                                           page 1       0.629 s peak     136.0 MB managed     126.6 MB | retained     94.9 MB
+issue1905.pdf                                                page 1       0.257 s peak      99.7 MB managed     104.7 MB | retained     80.3 MB
+issue12810.pdf                                               page 1       0.175 s peak      97.3 MB managed     104.2 MB | retained     75.6 MB
+bug1077808.pdf.pdf                                           page 1       0.527 s peak      91.9 MB managed     104.2 MB | retained     87.2 MB
+bug1753983.pdf.pdf                                           page 1       0.524 s peak      65.2 MB managed      70.7 MB | retained     42.4 MB
+tiling-pattern-large-steps.pdf                               page 1       0.035 s peak      65.2 MB managed      72.3 MB | retained     66.0 MB
+issue17981.pdf                                               page 1       0.187 s peak      58.2 MB managed      83.3 MB | retained     46.8 MB
+issue14982.pdf                                               page 1       0.067 s peak      57.7 MB managed      62.2 MB | retained     52.0 MB
+issue12295.pdf                                               page 1       0.257 s peak      56.7 MB managed      59.6 MB | retained     21.5 MB
+issue9418.pdf                                                page 1       0.056 s peak      52.0 MB managed      66.4 MB | retained     52.2 MB
 
 ## Color
 
@@ -65,6 +67,9 @@ issue5567.pdf                                                page 1       0.581 
 36. Device colors of objects (not groups) inside an ICC group convert through the device profile, not as the nearest ICC ancestor space with as many components (`SnapLayer.GetConverter`).
 37. Gold differences not caused by the color work: issue18030 page 1, pr19449 page 1.
 38. Verify that `IPdfExecutionObserver` is still used correctly: passed into the decoders, yielding between commands and between tile decodes.
+51. issue14562, page 1: the mask renders with the wrong intensity/gradient.
+52. issue16395: only pages 1–2 of 5 are rendered (mutool reports 5), with no failure; pages 3–5 keep their old RGBA goldens.
+53. issue17061: wrong rendering found while eyeballing the full-run goldens; not investigated yet.
 
 ## Other
 
@@ -78,5 +83,3 @@ issue5567.pdf                                                page 1       0.581 
 46. MAUI on raster targets (does not build now).
 47. `WpfPdfPanel` does not expose its `PdfPanelContext`; `WpfPanelScriptExecutor` reads `_context` by reflection for the state log.
 48. Tiling windows are always isolated; cells with a non-Normal blend mode must be drawn in place (11.6.7 NOTE 1).
-
-

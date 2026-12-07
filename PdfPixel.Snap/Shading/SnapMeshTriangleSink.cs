@@ -8,8 +8,8 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Snap.Shading;
 
 /// <summary>
-/// Gathers the Gouraud-interpolated colors of one mesh triangle at the pixel centers it contains, for the whole mesh to
-/// be painted once afterwards.
+/// Gathers the Gouraud-interpolated colors of one mesh triangle at the pixel centers it contains, for them to be painted
+/// once afterwards.
 /// </summary>
 internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
 {

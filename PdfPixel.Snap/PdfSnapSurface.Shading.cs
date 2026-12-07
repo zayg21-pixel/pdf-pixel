@@ -194,82 +194,9 @@ public sealed partial class PdfSnapSurface
             return;
         }
 
-        int pixelCount = meshBounds.Width * meshBounds.Height;
-        using PdfMemoryBlock colorsBlock = Scratch.MemoryPool.Rent(pixelCount * ComponentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
-        using PdfMemoryBlock shapesBlock = Scratch.MemoryPool.Rent(pixelCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
-        colorsBlock.Memory.Span.Clear();
-        shapesBlock.Memory.Span.Clear();
-
-        for (int triangle = 0; triangle < triangleCount; triangle++)
-        {
-            GetTriangle(mesh, triangle, out int first, out int second, out int third);
-            ShadeTriangle(devicePositions, mesh, first, second, third, meshBounds, converter, colorsBlock.Memory, shapesBlock.Memory);
-        }
-
-        SnapMeshPainter painter = new(this, colorsBlock.Memory, shapesBlock.Memory, meshBounds, paint);
+        using SnapMeshRows rows = new(mesh, positionsBlock.Memory, meshBounds, converter, ComponentCount, Scratch.MemoryPool);
+        SnapMeshPainter painter = new(this, rows, paint);
         Draw(new SnapRectangleSource(Rasterizer, meshBounds, GetDrawLimits()), painter);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void GetTriangle(PdfVertices mesh, int triangle, out int first, out int second, out int third)
-    {
-        int start = triangle * 3;
-
-        if (mesh.Indices != null)
-        {
-            first = mesh.Indices[start];
-            second = mesh.Indices[start + 1];
-            third = mesh.Indices[start + 2];
-        }
-        else
-        {
-            first = start;
-            second = start + 1;
-            third = start + 2;
-        }
-    }
-
-#if !NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-    private void ShadeTriangle(
-        in ReadOnlySpan<PdfPoint> positions,
-        PdfVertices mesh,
-        int first,
-        int second,
-        int third,
-        in PdfIntegerRectangle meshBounds,
-        SnapColorConverter converter,
-        in Memory<byte> colors,
-        in Memory<byte> shapes)
-    {
-        PdfPoint point0 = positions[first];
-        PdfPoint point1 = positions[second];
-        PdfPoint point2 = positions[third];
-        float doubleArea = ((point1.X - point0.X) * (point2.Y - point0.Y)) - ((point2.X - point0.X) * (point1.Y - point0.Y));
-
-        if (Math.Abs(doubleArea) <= 1e-12f)
-        {
-            return;
-        }
-
-        SnapMeshTriangleSink sink = new(
-            converter,
-            point0,
-            point1,
-            point2,
-            mesh.Colors,
-            first * mesh.ComponentCount,
-            second * mesh.ComponentCount,
-            third * mesh.ComponentCount,
-            mesh.ComponentCount,
-            doubleArea,
-            meshBounds,
-            ComponentCount,
-            colors,
-            shapes);
-
-        SnapRasterizer.FillTriangle(point0, point1, point2, meshBounds, ref sink);
     }
 
 #if !NETSTANDARD2_0

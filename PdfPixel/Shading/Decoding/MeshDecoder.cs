@@ -3,10 +3,10 @@ using PdfPixel.Geometry;
 using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
+using PdfPixel.Shading.Builder;
 using PdfPixel.Streams;
 using PdfPixel.Text;
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Runtime.CompilerServices;
 
@@ -79,110 +79,182 @@ internal class MeshDecoder
     }
 
     /// <summary>
-    /// Decodes all mesh patches from the shading stream, returning normalized control points and corner colors.
+    /// Decodes the mesh patches from the shading stream and tessellates each as it is read into vertices for all of
+    /// them, with up to <paramref name="tessellation"/> subdivisions per patch axis.
     /// </summary>
-    /// <returns>List of decoded <see cref="MeshData"/> instances.</returns>
+    /// <returns>The vertices of every patch, or <see langword="null"/> when the stream holds none.</returns>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public List<MeshData> Decode()
+    public PdfVertices? Decode(int tessellation, IPdfExecutionObserver? observer)
     {
         PdfObjectStream? stream = _shading.Stream;
 
         if (stream == null)
         {
-            throw new ArgumentNullException(nameof(stream));
+            throw new InvalidDataException("Patch mesh shading has no stream.");
         }
 
         using PdfMemoryBlock memory = stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
+        int patchCount = CountPatches(memory.Memory.Span);
+
+        if (patchCount == 0)
+        {
+            return null;
+        }
+
+        int patchTessellation = MeshEvaluator.GetPatchTessellation(tessellation, patchCount);
+        int vertexCountPerAxis = patchTessellation + 1;
+        int componentCount = _colorResolver.ComponentCount;
+        var positions = new PdfPoint[patchCount * vertexCountPerAxis * vertexCountPerAxis];
+        var colors = new float[positions.Length * componentCount];
+        var indices = new ushort[patchCount * patchTessellation * patchTessellation * 6];
+        var points = new PdfPoint[_controlPointCount];
+        var previousPoints = new PdfPoint[_controlPointCount];
+        var cornerValues = new float[4 * _valueCount];
+        var previousCornerValues = new float[4 * _valueCount];
         UintBitReader bitReader = new(memory.Memory.Span);
-        List<MeshData> patches = [];
-        MeshData? previousPatch = null;
+
+        for (int patchIndex = 0; patchIndex < patchCount; patchIndex++)
+        {
+            byte flag = ReadFlag(ref bitReader);
+
+            if (flag != 0 && patchIndex == 0)
+            {
+                throw new InvalidDataException("Nonzero flag with no previous patch.");
+            }
+
+            DecodePatch(ref bitReader, flag, points, cornerValues, previousPoints, previousCornerValues);
+            MeshEvaluator.TessellatePatch(positions, colors, indices, patchIndex, patchTessellation, points, cornerValues, _colorResolver, observer);
+
+            PdfPoint[] decodedPoints = points;
+            points = previousPoints;
+            previousPoints = decodedPoints;
+
+            float[] decodedCornerValues = cornerValues;
+            cornerValues = previousCornerValues;
+            previousCornerValues = decodedCornerValues;
+        }
+
+        return new PdfVertices(positions, colors, componentCount, indices);
+    }
+
+    /// <summary>
+    /// Returns how many patch records <paramref name="data"/> holds, from the size each flag gives its record.
+    /// </summary>
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+    private int CountPatches(in ReadOnlySpan<byte> data)
+    {
+        int pointBits = 2 * _bitsPerCoordinate;
+        int cornerBits = _numColorComponents * _bitsPerComponent;
+        int fullPatchBits = (_controlPointCount * pointBits) + (4 * cornerBits);
+        int continuedPatchBits = ((_controlPointCount - 4) * pointBits) + (2 * cornerBits);
+        UintBitReader bitReader = new(data);
+        int patchCount = 0;
 
         while (!bitReader.EndOfData)
         {
-            var rawFlag = (int)bitReader.ReadBits(_bitsPerFlag);
-            var flag = (byte)(rawFlag & 0x3);
-
-            if (rawFlag != flag)
+            if (ReadFlag(ref bitReader) == 0)
             {
-                throw new InvalidOperationException("Invalid flag for mesh parsing");
+                bitReader.Advance(1, fullPatchBits);
+            }
+            else
+            {
+                bitReader.Advance(1, continuedPatchBits);
             }
 
-            MeshData patch = DecodeMesh(ref bitReader, flag, previousPatch);
-            patches.Add(patch);
-            previousPatch = patch;
+            bitReader.AlignToNextByte();
+            patchCount++;
         }
 
-        return patches;
+        return patchCount;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private byte ReadFlag(ref UintBitReader bitReader)
+    {
+        var rawFlag = (int)bitReader.ReadBits(_bitsPerFlag);
+        var flag = (byte)(rawFlag & 0x3);
+
+        if (rawFlag != flag)
+        {
+            throw new InvalidOperationException("Invalid flag for mesh parsing");
+        }
+
+        return flag;
+    }
+
+    /// <summary>
+    /// Decodes the patch record after its flag into <paramref name="points"/> and <paramref name="cornerValues"/>, taking
+    /// the edge it shares from the previous patch's <paramref name="previousPoints"/> and
+    /// <paramref name="previousCornerValues"/>.
+    /// </summary>
 #if NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
 #else
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
 #endif
-    private MeshData DecodeMesh(ref UintBitReader bitReader, byte flag, MeshData? previousPatch)
+    private void DecodePatch(
+        ref UintBitReader bitReader,
+        byte flag,
+        PdfPoint[] points,
+        float[] cornerValues,
+        PdfPoint[] previousPoints,
+        float[] previousCornerValues)
     {
-        var controlPoints = new PdfPoint[_controlPointCount];
-        MeshData patch = new(controlPoints, new float[4 * _valueCount], flag);
-
         if (flag == 0)
         {
             for (int i = 0; i < _controlPointCount; i++)
             {
-                controlPoints[i] = MeshReader.ReadPoint(ref bitReader, _bitsPerCoordinate, _xmin, _ymin, _xScale, _yScale);
+                points[i] = MeshReader.ReadPoint(ref bitReader, _bitsPerCoordinate, _xmin, _ymin, _xScale, _yScale);
             }
 
             for (int c = 0; c < 4; c++)
             {
-                ReadVertexValues(ref bitReader, patch.GetCorner(c, _valueCount));
+                ReadVertexValues(ref bitReader, GetCorner(cornerValues, c));
             }
         }
         else
         {
-            if (previousPatch == null)
-            {
-                throw new InvalidDataException("Nonzero flag with no previous patch.");
-            }
-
             for (int i = 4; i < _controlPointCount; i++)
             {
-                controlPoints[i] = MeshReader.ReadPoint(ref bitReader, _bitsPerCoordinate, _xmin, _ymin, _xScale, _yScale);
+                points[i] = MeshReader.ReadPoint(ref bitReader, _bitsPerCoordinate, _xmin, _ymin, _xScale, _yScale);
             }
 
-            ReadVertexValues(ref bitReader, patch.GetCorner(2, _valueCount));
-            ReadVertexValues(ref bitReader, patch.GetCorner(3, _valueCount));
+            ReadVertexValues(ref bitReader, GetCorner(cornerValues, 2));
+            ReadVertexValues(ref bitReader, GetCorner(cornerValues, 3));
             switch (flag)
             {
                 case 1:
                     {
-                        controlPoints[0] = previousPatch.Points[3];
-                        controlPoints[1] = previousPatch.Points[4];
-                        controlPoints[2] = previousPatch.Points[5];
-                        controlPoints[3] = previousPatch.Points[6];
-                        previousPatch.GetCorner(1, _valueCount).CopyTo(patch.GetCorner(0, _valueCount));
-                        previousPatch.GetCorner(2, _valueCount).CopyTo(patch.GetCorner(1, _valueCount));
+                        points[0] = previousPoints[3];
+                        points[1] = previousPoints[4];
+                        points[2] = previousPoints[5];
+                        points[3] = previousPoints[6];
+                        GetCorner(previousCornerValues, 1).CopyTo(GetCorner(cornerValues, 0));
+                        GetCorner(previousCornerValues, 2).CopyTo(GetCorner(cornerValues, 1));
                         break;
                     }
                 case 2:
                     {
-                        controlPoints[0] = previousPatch.Points[6];
-                        controlPoints[1] = previousPatch.Points[7];
-                        controlPoints[2] = previousPatch.Points[8];
-                        controlPoints[3] = previousPatch.Points[9];
-                        previousPatch.GetCorner(2, _valueCount).CopyTo(patch.GetCorner(0, _valueCount));
-                        previousPatch.GetCorner(3, _valueCount).CopyTo(patch.GetCorner(1, _valueCount));
+                        points[0] = previousPoints[6];
+                        points[1] = previousPoints[7];
+                        points[2] = previousPoints[8];
+                        points[3] = previousPoints[9];
+                        GetCorner(previousCornerValues, 2).CopyTo(GetCorner(cornerValues, 0));
+                        GetCorner(previousCornerValues, 3).CopyTo(GetCorner(cornerValues, 1));
                         break;
                     }
                 case 3:
                     {
-                        controlPoints[0] = previousPatch.Points[9];
-                        controlPoints[1] = previousPatch.Points[10];
-                        controlPoints[2] = previousPatch.Points[11];
-                        controlPoints[3] = previousPatch.Points[0];
-                        previousPatch.GetCorner(3, _valueCount).CopyTo(patch.GetCorner(0, _valueCount));
-                        previousPatch.GetCorner(0, _valueCount).CopyTo(patch.GetCorner(1, _valueCount));
+                        points[0] = previousPoints[9];
+                        points[1] = previousPoints[10];
+                        points[2] = previousPoints[11];
+                        points[3] = previousPoints[0];
+                        GetCorner(previousCornerValues, 3).CopyTo(GetCorner(cornerValues, 0));
+                        GetCorner(previousCornerValues, 0).CopyTo(GetCorner(cornerValues, 1));
                         break;
                     }
             }
@@ -191,9 +263,10 @@ internal class MeshDecoder
         // PDF spec: Each patch record must be padded to the next byte boundary.
         // If not byte-aligned, skip the remaining bits in the current byte.
         bitReader.AlignToNextByte();
-
-        return patch;
     }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private Span<float> GetCorner(float[] cornerValues, int corner) => cornerValues.AsSpan(corner * _valueCount, _valueCount);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void ReadVertexValues(ref UintBitReader bitReader, in Span<float> destination)

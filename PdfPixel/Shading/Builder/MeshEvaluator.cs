@@ -3,7 +3,6 @@ using PdfPixel.Color.Transform;
 using PdfPixel.Geometry;
 using PdfPixel.Shading.Decoding;
 using System;
-using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -53,247 +52,206 @@ internal static class MeshEvaluator
     ];
 
     /// <summary>
-    /// Creates vertices for all Type 4/5 Gouraud triangles in a single batch for efficient rendering.
+    /// Returns the subdivisions per edge of each of <paramref name="triangleCount"/> Type 4/5 triangles: at most
+    /// <paramref name="tessellation"/>, fewer when the barycentric grids of all triangles would not fit 16-bit indices.
     /// </summary>
-    /// <param name="triangles">List of decoded triangles, three vertices each.</param>
-    /// <param name="colorResolver">Resolver for the color of an interpolated parametric value.</param>
-    /// <param name="tessellation">Number of subdivisions per triangle edge (higher = smoother).</param>
-    /// <param name="observer">Execution observer for long-running operations.</param>
-    /// <returns>PdfVertices instance containing all triangle vertices, colors, and indices.</returns>
+    public static int GetTriangleSubdivisions(int tessellation, int triangleCount)
+    {
+        int vertexBudget = (ushort.MaxValue + 1) / triangleCount;
+        var safeSubdivisions = (int)MathF.Floor((MathF.Sqrt((8f * vertexBudget) + 1f) - 3f) / 2f);
+
+        return Math.Max(1, Math.Min(tessellation, safeSubdivisions));
+    }
+
+    /// <summary>
+    /// Writes the positions, colors and triangle indices of Gouraud triangle <paramref name="triangleIndex"/> with
+    /// <paramref name="subdivisions"/> subdivisions per edge, interpolated from its three corners and their values.
+    /// </summary>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public static PdfVertices CreateVerticesForTriangles(
-        List<MeshData> triangles,
+    public static void TessellateTriangle(
+        PdfPoint[] positions,
+        float[] colors,
+        ushort[] indices,
+        int triangleIndex,
+        int subdivisions,
+        PdfPoint[] corners,
+        float[] cornerValues,
         MeshColorResolver colorResolver,
-        int tessellation,
         IPdfExecutionObserver? observer)
     {
-        if (triangles == null || triangles.Count == 0)
-        {
-            throw new ArgumentException("triangles must not be null or empty.");
-        }
-
-        if (!colorResolver.IsParametric)
-        {
-            return CreateFlatVerticesForTriangles(triangles, colorResolver.ComponentCount);
-        }
-
-        int subdivisions = LimitSubdivisions(tessellation, triangles.Count);
         int verticesPerTriangle = (subdivisions + 1) * (subdivisions + 2) / 2;
         int indicesPerTriangle = subdivisions * subdivisions * 3;
-
-        var allVertices = new PdfPoint[verticesPerTriangle * triangles.Count];
+        int firstVertex = triangleIndex * verticesPerTriangle;
         int componentCount = colorResolver.ComponentCount;
-        var allComponents = new float[allVertices.Length * componentCount];
-        var allIndices = new ushort[indicesPerTriangle * triangles.Count];
+        PdfPoint corner0 = corners[0];
+        PdfPoint corner1 = corners[1];
+        PdfPoint corner2 = corners[2];
+        ref PdfPoint position = ref MemoryMarshal.GetReference(positions.AsSpan(firstVertex, verticesPerTriangle));
+        Span<float> triangleColors = colors.AsSpan(firstVertex * componentCount, verticesPerTriangle * componentCount);
+        int vertexIndex = 0;
 
-        int vertexOffset = 0;
-        int indexOffset = 0;
-        for (int triangleIndex = 0; triangleIndex < triangles.Count; triangleIndex++)
+        for (int rowIndex = 0; rowIndex <= subdivisions; rowIndex++)
         {
-            MeshData triangle = triangles[triangleIndex];
-            PdfPoint[] corners = triangle.Points;
-
-            int vertexIndex = 0;
-            for (int rowIndex = 0; rowIndex <= subdivisions; rowIndex++)
+            for (int columnIndex = 0; columnIndex <= rowIndex; columnIndex++)
             {
-                for (int columnIndex = 0; columnIndex <= rowIndex; columnIndex++)
-                {
-                    float weightC = columnIndex / (float)subdivisions;
-                    float weightB = (rowIndex - columnIndex) / (float)subdivisions;
-                    float weightA = 1f - weightB - weightC;
+                float weightC = columnIndex / (float)subdivisions;
+                float weightB = (rowIndex - columnIndex) / (float)subdivisions;
+                float weightA = 1f - weightB - weightC;
 
-                    allVertices[vertexOffset + vertexIndex] = new PdfPoint(
-                        (corners[0].X * weightA) + (corners[1].X * weightB) + (corners[2].X * weightC),
-                        (corners[0].Y * weightA) + (corners[1].Y * weightB) + (corners[2].Y * weightC));
-                    InterpolateVertexColors(
-                        new Vector4(weightA, weightB, weightC, 0f),
-                        triangle.CornerValues,
-                        colorResolver,
-                        allComponents.AsSpan((vertexOffset + vertexIndex) * componentCount, componentCount));
-                    vertexIndex++;
-                }
-
-                observer?.Notify();
+                Unsafe.Add(ref position, vertexIndex) = new PdfPoint(
+                    (corner0.X * weightA) + (corner1.X * weightB) + (corner2.X * weightC),
+                    (corner0.Y * weightA) + (corner1.Y * weightB) + (corner2.Y * weightC));
+                InterpolateVertexColors(
+                    new Vector4(weightA, weightB, weightC, 0f),
+                    cornerValues,
+                    colorResolver,
+                    triangleColors.Slice(vertexIndex * componentCount, componentCount));
+                vertexIndex++;
             }
 
-            int index = 0;
-            for (int rowIndex = 1; rowIndex <= subdivisions; rowIndex++)
-            {
-                int upperRowStart = vertexOffset + (rowIndex * (rowIndex - 1) / 2);
-                int lowerRowStart = upperRowStart + rowIndex;
-
-                for (int columnIndex = 0; columnIndex < rowIndex; columnIndex++)
-                {
-                    allIndices[indexOffset + index++] = (ushort)(upperRowStart + columnIndex);
-                    allIndices[indexOffset + index++] = (ushort)(lowerRowStart + columnIndex);
-                    allIndices[indexOffset + index++] = (ushort)(lowerRowStart + columnIndex + 1);
-
-                    if (columnIndex < (rowIndex - 1))
-                    {
-                        allIndices[indexOffset + index++] = (ushort)(upperRowStart + columnIndex);
-                        allIndices[indexOffset + index++] = (ushort)(lowerRowStart + columnIndex + 1);
-                        allIndices[indexOffset + index++] = (ushort)(upperRowStart + columnIndex + 1);
-                    }
-                }
-            }
-
-            vertexOffset += verticesPerTriangle;
-            indexOffset += indicesPerTriangle;
+            observer?.Notify();
         }
 
-        return new PdfVertices(allVertices, allComponents, componentCount, allIndices);
+        ref ushort index = ref MemoryMarshal.GetReference(indices.AsSpan(triangleIndex * indicesPerTriangle, indicesPerTriangle));
+
+        for (int rowIndex = 1; rowIndex <= subdivisions; rowIndex++)
+        {
+            int upperRowStart = firstVertex + (rowIndex * (rowIndex - 1) / 2);
+            int lowerRowStart = upperRowStart + rowIndex;
+
+            for (int columnIndex = 0; columnIndex < rowIndex; columnIndex++)
+            {
+                var upper = (ushort)(upperRowStart + columnIndex);
+                var lower = (ushort)(lowerRowStart + columnIndex);
+                var nextLower = (ushort)(lower + 1);
+
+                index = upper;
+                Unsafe.Add(ref index, 1) = lower;
+                Unsafe.Add(ref index, 2) = nextLower;
+
+                if (columnIndex < (rowIndex - 1))
+                {
+                    Unsafe.Add(ref index, 3) = upper;
+                    Unsafe.Add(ref index, 4) = nextLower;
+                    Unsafe.Add(ref index, 5) = (ushort)(upper + 1);
+                    index = ref Unsafe.Add(ref index, 6);
+                }
+                else
+                {
+                    index = ref Unsafe.Add(ref index, 3);
+                }
+            }
+        }
     }
 
     /// <summary>
-    /// Creates tessellated vertices for all Type 6/7 mesh patches in a single batch for efficient rendering.
+    /// Returns the subdivisions per axis of each of <paramref name="patchCount"/> Type 6/7 patches: at most
+    /// <paramref name="tessellation"/>, fewer when the vertices of all patches would not fit 16-bit indices.
     /// </summary>
-    /// <param name="patches">List of mesh patches to tessellate.</param>
-    /// <param name="colorResolver">Resolver for the color of an interpolated parametric value.</param>
-    /// <param name="tessellation">Number of subdivisions per axis (higher = smoother).</param>
-    /// <param name="observer">Execution observer for long-running operations.</param>
-    /// <returns>PdfVertices instance containing all tessellated mesh vertices, colors, and indices.</returns>
+    public static int GetPatchTessellation(int tessellation, int patchCount)
+    {
+        var safeVertexCountPerPatch = (int)MathF.Floor(MathF.Sqrt(ushort.MaxValue / (float)patchCount));
+
+        return Math.Max(1, Math.Min(tessellation, safeVertexCountPerPatch - 1));
+    }
+
+    /// <summary>
+    /// Writes the positions, colors and triangle indices of patch <paramref name="patchIndex"/> of
+    /// <paramref name="tessellation"/> subdivisions per axis, evaluated from its 12 (Type 6) or 16 (Type 7) control
+    /// points and its four corners' values.
+    /// </summary>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public static PdfVertices CreateVerticesForPatches(List<MeshData> patches, MeshColorResolver colorResolver, int tessellation, IPdfExecutionObserver? observer)
+    public static void TessellatePatch(
+        PdfPoint[] positions,
+        float[] colors,
+        ushort[] indices,
+        int patchIndex,
+        int tessellation,
+        PdfPoint[] points,
+        float[] cornerValues,
+        MeshColorResolver colorResolver,
+        IPdfExecutionObserver? observer)
     {
-        if (patches == null || patches.Count == 0)
-        {
-            throw new ArgumentException("patches must not be null or empty.");
-        }
-
-        if (tessellation < 1)
-        {
-            throw new ArgumentOutOfRangeException(nameof(tessellation), "Tessellation must be >= 1.");
-        }
-
-        // Adjust tessellation to avoid 16-bit index overflow.
-        // totalVertices = patches.Count * (tessellation + 1)^2 must be <= 65535.
-        const int maxVertices = ushort.MaxValue;
-        var safeVertexCountPerPatch = (int)MathF.Floor(MathF.Sqrt(maxVertices / (float)patches.Count));
-        tessellation = Math.Max(1, Math.Min(tessellation, safeVertexCountPerPatch - 1));
-
         int vertexCountPerAxis = tessellation + 1;
         int verticesPerPatch = vertexCountPerAxis * vertexCountPerAxis;
-        int quadsPerPatch = tessellation * tessellation;
-        int indicesPerPatch = quadsPerPatch * 6;
-
-        int totalVertices = verticesPerPatch * patches.Count;
-        int totalIndices = indicesPerPatch * patches.Count;
-
-        var allVertices = new PdfPoint[totalVertices];
+        int indicesPerPatch = tessellation * tessellation * 6;
+        int firstVertex = patchIndex * verticesPerPatch;
         int componentCount = colorResolver.ComponentCount;
-        var allComponents = new float[totalVertices * componentCount];
-        var allIndices = new ushort[totalIndices];
+        bool isTensor = points.Length == 16;
+        PatchMatrices matrices = PatchMatrices.Create(points, isTensor ? ControlPointIndexColumnMap : BoundaryControlPointColumnMap);
+        ref PdfPoint position = ref MemoryMarshal.GetReference(positions.AsSpan(firstVertex, verticesPerPatch));
+        Span<float> patchColors = colors.AsSpan(firstVertex * componentCount, verticesPerPatch * componentCount);
+        int vertexIndex = 0;
 
-        int vertexOffset = 0;
-        int indexOffset = 0;
-        for (int patchIndex = 0; patchIndex < patches.Count; patchIndex++)
+        for (int rowIndex = 0; rowIndex < vertexCountPerAxis; rowIndex++)
         {
-            MeshData patch = patches[patchIndex];
-            int vertexIndex = 0;
-            for (int rowIndex = 0; rowIndex < vertexCountPerAxis; rowIndex++)
-            {
-                float v = (float)rowIndex / tessellation;
-                for (int columnIndex = 0; columnIndex < vertexCountPerAxis; columnIndex++)
-                {
-                    float u = (float)columnIndex / tessellation;
-                    PdfPoint evaluatedPoint;
-                    PdfPoint[] patchPoints = patch.Points;
-                    if (patchPoints.Length == 16)
-                    {
-                        evaluatedPoint = EvalTensorBezier(u, v, patchPoints);
-                    }
-                    else if (patchPoints.Length == 12)
-                    {
-                        evaluatedPoint = EvalCoons(u, v, patchPoints);
-                    }
-                    else
-                    {
-                        throw new ArgumentException("Unsupported control point count for mesh patch. Expected 12 or 16.");
-                    }
+            float v = (float)rowIndex / tessellation;
+            Vector4 bv = ComputeVectorBezierCoefficients(v);
 
-                    allVertices[vertexOffset + vertexIndex] = evaluatedPoint;
-                    InterpolateCornerColors(
-                        u,
-                        v,
-                        patch.CornerValues,
-                        colorResolver,
-                        allComponents.AsSpan((vertexOffset + vertexIndex) * componentCount, componentCount));
-                    vertexIndex++;
+            for (int columnIndex = 0; columnIndex < vertexCountPerAxis; columnIndex++)
+            {
+                float u = (float)columnIndex / tessellation;
+                Vector4 bu = ComputeVectorBezierCoefficients(u);
+
+                if (isTensor)
+                {
+                    Unsafe.Add(ref position, vertexIndex) = EvalTensorBezier(matrices, bu, bv);
+                }
+                else
+                {
+                    Unsafe.Add(ref position, vertexIndex) = EvalCoons(u, v, matrices, bu, bv);
                 }
 
-                observer?.Notify();
+                InterpolateCornerColors(u, v, cornerValues, colorResolver, patchColors.Slice(vertexIndex * componentCount, componentCount));
+                vertexIndex++;
             }
 
-            int index = 0;
-            for (int rowIndex = 0; rowIndex < tessellation; rowIndex++)
-            {
-                for (int columnIndex = 0; columnIndex < tessellation; columnIndex++)
-                {
-                    int idx0 = vertexOffset + (rowIndex * vertexCountPerAxis) + columnIndex;
-                    int idx1 = idx0 + 1;
-                    int idx2 = idx0 + vertexCountPerAxis;
-                    int idx3 = idx2 + 1;
-
-                    allIndices[indexOffset + index++] = (ushort)idx0;
-                    allIndices[indexOffset + index++] = (ushort)idx1;
-                    allIndices[indexOffset + index++] = (ushort)idx2;
-                    allIndices[indexOffset + index++] = (ushort)idx1;
-                    allIndices[indexOffset + index++] = (ushort)idx3;
-                    allIndices[indexOffset + index++] = (ushort)idx2;
-                }
-            }
-
-            vertexOffset += verticesPerPatch;
-            indexOffset += indicesPerPatch;
+            observer?.Notify();
         }
 
-        return new PdfVertices(allVertices, allComponents, componentCount, allIndices);
+        ref ushort index = ref MemoryMarshal.GetReference(indices.AsSpan(patchIndex * indicesPerPatch, indicesPerPatch));
+
+        for (int rowIndex = 0; rowIndex < tessellation; rowIndex++)
+        {
+            int rowVertex = firstVertex + (rowIndex * vertexCountPerAxis);
+
+            for (int columnIndex = 0; columnIndex < tessellation; columnIndex++)
+            {
+                var topLeft = (ushort)(rowVertex + columnIndex);
+                var topRight = (ushort)(topLeft + 1);
+                var bottomLeft = (ushort)(topLeft + vertexCountPerAxis);
+                var bottomRight = (ushort)(bottomLeft + 1);
+
+                index = topLeft;
+                Unsafe.Add(ref index, 1) = topRight;
+                Unsafe.Add(ref index, 2) = bottomLeft;
+                Unsafe.Add(ref index, 3) = topRight;
+                Unsafe.Add(ref index, 4) = bottomRight;
+                Unsafe.Add(ref index, 5) = bottomLeft;
+                index = ref Unsafe.Add(ref index, 6);
+            }
+        }
     }
 
     /// <summary>
-    /// Evaluates the tensor-product Bézier surface for a 4x4 patch at (u, v) using direct vectorized operations.
+    /// Evaluates the tensor-product Bézier surface of a 4x4 patch at the parameters whose cubic Bézier coefficients are
+    /// <paramref name="bu"/> and <paramref name="bv"/>.
     /// </summary>
-    /// <param name="u">Normalized horizontal coordinate (0..1).</param>
-    /// <param name="v">Normalized vertical coordinate (0..1).</param>
-    /// <param name="controlPoints">Array of 16 control points.</param>
-    /// <returns>Surface position as PdfPoint.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static PdfPoint EvalTensorBezier(float u, float v, PdfPoint[] controlPoints)
+    private static PdfPoint EvalTensorBezier(in PatchMatrices matrices, Vector4 bu, Vector4 bv)
     {
-        if (controlPoints == null || controlPoints.Length != 16)
-        {
-            throw new ArgumentException("controlPoints must have 16 elements.");
-        }
-
-        Vector4 bu = ComputeVectorBezierCoefficients(u);
-        Vector4 bv = ComputeVectorBezierCoefficients(v);
-
-        // Build X and Y coefficient matrices directly using Unsafe to write into MatrixStruct storage
-        MatrixStruct mx = default;
-        MatrixStruct my = default;
-        ref float mxRef = ref Unsafe.As<MatrixStruct, float>(ref mx);
-        ref float myRef = ref Unsafe.As<MatrixStruct, float>(ref my);
-
-        for (int matrixIndex = 0; matrixIndex < 16; matrixIndex++)
-        {
-            int controlPointIndex = ControlPointIndexColumnMap[matrixIndex];
-            PdfPoint p = controlPoints[controlPointIndex];
-            Unsafe.Add(ref mxRef, matrixIndex) = p.X;
-            Unsafe.Add(ref myRef, matrixIndex) = p.Y;
-        }
-
         Vector4 vx = new(bu.X);
         Vector4 vy = new(bu.Y);
         Vector4 vz = new(bu.Z);
         Vector4 vw = new(bu.W);
 
         // Evaluate bu^T * M * bv using vectorized transform
-        Vector4 dx = (mx.Row0 * vx) + (mx.Row1 * vy) + (mx.Row2 * vz) + (mx.Row3 * vw);
-        Vector4 dy = (my.Row0 * vx) + (my.Row1 * vy) + (my.Row2 * vz) + (my.Row3 * vw);
+        Vector4 dx = (matrices.X.Row0 * vx) + (matrices.X.Row1 * vy) + (matrices.X.Row2 * vz) + (matrices.X.Row3 * vw);
+        Vector4 dy = (matrices.Y.Row0 * vx) + (matrices.Y.Row1 * vy) + (matrices.Y.Row2 * vz) + (matrices.Y.Row3 * vw);
 
         float x = ColorVectorUtilities.CustomDot(dx, bv);
         float y = ColorVectorUtilities.CustomDot(dy, bv);
@@ -302,38 +260,14 @@ internal static class MeshEvaluator
     }
 
     /// <summary>
-    /// Evaluates a Coons patch (Type 6) at (u, v) using 12 boundary control points without central points.
-    /// Order of ALL points matches Type 7 spiral order; Type 6 omits the last 4 central points.
+    /// Evaluates a Coons patch (Type 6) from the boundary matrices of its 12 control points at (u, v), whose cubic
+    /// Bézier coefficients are <paramref name="bu"/> and <paramref name="bv"/>.
     /// </summary>
-    /// <param name="u">Normalized horizontal coordinate (0..1).</param>
-    /// <param name="v">Normalized vertical coordinate (0..1).</param>
-    /// <param name="controlPoints">Array of 12 control points.</param>
-    /// <returns>Surface position as PdfPoint.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static PdfPoint EvalCoons(float u, float v, PdfPoint[] controlPoints)
+    private static PdfPoint EvalCoons(float u, float v, in PatchMatrices matrices, Vector4 bu, Vector4 bv)
     {
-        if (controlPoints == null || controlPoints.Length != 12)
-        {
-            throw new ArgumentException("controlPoints must have 12 elements for Coons patch.");
-        }
-
-        // Precompute Bézier coefficients once
-        Vector4 bu = ComputeVectorBezierCoefficients(u);
-        Vector4 bv = ComputeVectorBezierCoefficients(v);
-
-        // Build boundary curve matrices column-wise in a single loop
-        MatrixStruct boundaryX = default;
-        MatrixStruct boundaryY = default;
-        ref float bxRef = ref Unsafe.As<MatrixStruct, float>(ref boundaryX);
-        ref float byRef = ref Unsafe.As<MatrixStruct, float>(ref boundaryY);
-
-        for (int matrixIndex = 0; matrixIndex < 16; matrixIndex++)
-        {
-            int cpIndex = BoundaryControlPointColumnMap[matrixIndex];
-            PdfPoint p = controlPoints[cpIndex];
-            Unsafe.Add(ref bxRef, matrixIndex) = p.X;
-            Unsafe.Add(ref byRef, matrixIndex) = p.Y;
-        }
+        ref readonly MatrixStruct boundaryX = ref matrices.X;
+        ref readonly MatrixStruct boundaryY = ref matrices.Y;
 
         // Evaluate u-parametric edges (bottom/top) and v-parametric edges (left/right) via column-wise accumulations
         Vector4 buX = new(bu.X);
@@ -372,60 +306,14 @@ internal static class MeshEvaluator
             oneMinusU * v,
             u * v);
 
-        Vector4 cornerX = new(
-            controlPoints[P00].X,
-            controlPoints[P30].X,
-            controlPoints[P03].X,
-            controlPoints[P33].X);
-        Vector4 cornerY = new(
-            controlPoints[P00].Y,
-            controlPoints[P30].Y,
-            controlPoints[P03].Y,
-            controlPoints[P33].Y);
-
-        float bilinearX = ColorVectorUtilities.CustomDot(cornerX, bilinearWeights);
-        float bilinearY = ColorVectorUtilities.CustomDot(cornerY, bilinearWeights);
+        float bilinearX = ColorVectorUtilities.CustomDot(matrices.CornerX, bilinearWeights);
+        float bilinearY = ColorVectorUtilities.CustomDot(matrices.CornerY, bilinearWeights);
 
         // Final Coons blending: (1-v)*b0 + v*b1 + (1-u)*l0 + u*l1 - bilinear
         float finalX = (oneMinusV * b0X) + (v * b1X) + ((oneMinusU * l0X) + (u * l1X)) - bilinearX;
         float finalY = (oneMinusV * b0Y) + (v * b1Y) + ((oneMinusU * l0Y) + (u * l1Y)) - bilinearY;
 
         return new PdfPoint(finalX, finalY);
-    }
-
-    /// <summary>
-    /// Copies the triangles' own vertices and colors into a single batch, without subdivision.
-    /// </summary>
-#if !NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-    private static PdfVertices CreateFlatVerticesForTriangles(List<MeshData> triangles, int componentCount)
-    {
-        var allPoints = new PdfPoint[triangles.Count * 3];
-        var allComponents = new float[allPoints.Length * componentCount];
-
-        for (int triangleIndex = 0; triangleIndex < triangles.Count; triangleIndex++)
-        {
-            MeshData triangle = triangles[triangleIndex];
-            int offset = triangleIndex * 3;
-
-            Array.Copy(triangle.Points, 0, allPoints, offset, 3);
-            Array.Copy(triangle.CornerValues, 0, allComponents, offset * componentCount, 3 * componentCount);
-        }
-
-        return new PdfVertices(allPoints, allComponents, componentCount, null);
-    }
-
-    /// <summary>
-    /// Reduces the requested subdivision count until the barycentric grids of all triangles fit
-    /// into the 16-bit index space.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int LimitSubdivisions(int tessellation, int triangleCount)
-    {
-        int vertexBudget = (ushort.MaxValue + 1) / triangleCount;
-        var safeSubdivisions = (int)MathF.Floor((MathF.Sqrt((8f * vertexBudget) + 1f) - 3f) / 2f);
-        return Math.Max(1, Math.Min(tessellation, safeSubdivisions));
     }
 
     /// <summary>
@@ -523,5 +411,49 @@ internal static class MeshEvaluator
 
         [FieldOffset(48)]
         public Vector4 Row3;
+    }
+
+    /// <summary>
+    /// The X and Y matrices of a patch's control points in the column order of a map, and the X and Y of its four
+    /// corners, built once per patch.
+    /// </summary>
+    private readonly struct PatchMatrices
+    {
+        public readonly MatrixStruct X;
+        public readonly MatrixStruct Y;
+        public readonly Vector4 CornerX;
+        public readonly Vector4 CornerY;
+
+        private PatchMatrices(MatrixStruct x, MatrixStruct y, Vector4 cornerX, Vector4 cornerY)
+        {
+            X = x;
+            Y = y;
+            CornerX = cornerX;
+            CornerY = cornerY;
+        }
+
+        /// <summary>
+        /// Builds the matrices of <paramref name="controlPoints"/>, matrix entry n taking the control point
+        /// <paramref name="columnMap"/> gives for n.
+        /// </summary>
+        public static PatchMatrices Create(PdfPoint[] controlPoints, int[] columnMap)
+        {
+            MatrixStruct x = default;
+            MatrixStruct y = default;
+            ref float xRef = ref Unsafe.As<MatrixStruct, float>(ref x);
+            ref float yRef = ref Unsafe.As<MatrixStruct, float>(ref y);
+
+            for (int matrixIndex = 0; matrixIndex < 16; matrixIndex++)
+            {
+                PdfPoint point = controlPoints[columnMap[matrixIndex]];
+                Unsafe.Add(ref xRef, matrixIndex) = point.X;
+                Unsafe.Add(ref yRef, matrixIndex) = point.Y;
+            }
+
+            Vector4 cornerX = new(controlPoints[P00].X, controlPoints[P30].X, controlPoints[P03].X, controlPoints[P33].X);
+            Vector4 cornerY = new(controlPoints[P00].Y, controlPoints[P30].Y, controlPoints[P03].Y, controlPoints[P33].Y);
+
+            return new PatchMatrices(x, y, cornerX, cornerY);
+        }
     }
 }

@@ -90,6 +90,11 @@ internal static class CompareCommand
                 ConsoleUtilities.Write(ConsoleColor.Red, $"{entry.Name,-60} page {pageNumber} SIZE {page.Width}x{page.Height}, golden {golden.Width}x{golden.Height}");
                 matched = false;
 
+                if (inspect)
+                {
+                    CopyToInspect(paths.InspectDirectory, pdfPath, entry.Name, pageNumber, sourcePath, resultPath);
+                }
+
                 continue;
             }
 
@@ -111,25 +116,25 @@ internal static class CompareCommand
 
             if (inspect)
             {
-                CopyToInspect(paths.InspectDirectory, pdfPath, entry.Name, pageNumber, sourcePath, resultPath, golden, page);
+                CopyToInspect(paths.InspectDirectory, pdfPath, entry.Name, pageNumber, sourcePath, resultPath);
+
+                PdfImageSamples diff = ImageUtilities.CreateDiffImage(golden, page);
+                ImageUtilities.SavePng(diff, Path.Combine(paths.InspectDirectory, $"{Path.GetFileNameWithoutExtension(entry.Name)}_{pageNumber}_diff.png"));
             }
         }
 
         return matched;
     }
 
-    // Gathers everything needed to eyeball one differing page - the source PDF and its golden,
-    // result, and diff images - flat into the inspect folder, named by PDF and page so files from
-    // different PDFs never collide.
-    private static void CopyToInspect(string inspectDirectory, string pdfPath, string pdfName, int pageNumber, string sourcePath, string resultPath, PdfImageSamples golden, PdfImageSamples rendered)
+    // Gathers what is needed to eyeball one differing page - the source PDF and its golden and result
+    // images - flat into the inspect folder, named by PDF and page so files from different PDFs never
+    // collide.
+    private static void CopyToInspect(string inspectDirectory, string pdfPath, string pdfName, int pageNumber, string sourcePath, string resultPath)
     {
         string stem = Path.GetFileNameWithoutExtension(pdfName);
 
         File.Copy(pdfPath, Path.Combine(inspectDirectory, pdfName), overwrite: true);
         File.Copy(sourcePath, Path.Combine(inspectDirectory, $"{stem}_{pageNumber}_source.png"), overwrite: true);
         File.Copy(resultPath, Path.Combine(inspectDirectory, $"{stem}_{pageNumber}_result.png"), overwrite: true);
-
-        PdfImageSamples diff = ImageUtilities.CreateDiffImage(golden, rendered);
-        ImageUtilities.SavePng(diff, Path.Combine(inspectDirectory, $"{stem}_{pageNumber}_diff.png"));
     }
 }
