@@ -41,4 +41,9 @@ internal sealed class GoldEntry
     /// User password of an encrypted PDF. Absent when the document is not encrypted.
     /// </summary>
     public string? Password { get; set; }
+
+    /// <summary>
+    /// False when the PDF is rendered without overprint. Absent when overprint is applied.
+    /// </summary>
+    public bool? Overprint { get; set; }
 }

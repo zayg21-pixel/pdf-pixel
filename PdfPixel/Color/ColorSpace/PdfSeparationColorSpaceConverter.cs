@@ -1,6 +1,7 @@
 using PdfPixel.Color.Transform;
 using PdfPixel.Functions;
 using PdfPixel.Objects;
+using System.Collections.Generic;
 
 namespace PdfPixel.Color.ColorSpace;
 
@@ -11,15 +12,10 @@ public sealed class PdfSeparationColorSpaceConverter : PdfColorSpaceConverter
 {
     internal PdfSeparationColorSpaceConverter(PdfString? name, PdfColorSpaceConverter? alternateSpace, PdfFunction? tintTransform)
     {
-        Name = name;
         AlternateSpace = alternateSpace ?? PdfDeviceGrayColorSpaceConverter.Instance;
         TintTransform = tintTransform;
+        Colorants = new PdfNamedColorant[] { new(name, this, 0) };
     }
-
-    /// <summary>
-    /// Gets the name of the colorant this space's tints apply to (name).
-    /// </summary>
-    public PdfString? Name { get; }
 
     /// <summary>
     /// Gets the alternate color space (alternateSpace), or DeviceGray when absent.
@@ -36,6 +32,11 @@ public sealed class PdfSeparationColorSpaceConverter : PdfColorSpaceConverter
 
     /// <inheritdoc />
     public override bool IsDevice => false;
+
+    /// <summary>
+    /// Gets the colorant this space's tints apply to (name), the only one.
+    /// </summary>
+    public override IReadOnlyList<PdfNamedColorant> Colorants { get; }
 
     /// <inheritdoc />
     internal override float[] GetInitialComponents() => [1f];

@@ -58,6 +58,9 @@ public sealed class PdfIndexedColorSpaceConverter : PdfColorSpaceConverter
     public override bool IsDevice => false;
 
     /// <inheritdoc />
+    public override IReadOnlyList<PdfNamedColorant> Colorants => BaseColorSpace.Colorants;
+
+    /// <inheritdoc />
     public override ChainedColorTransform? GetProfileConnectionTransform(PdfRenderingIntent renderingIntent, bool useBlackPointCompensation) => null;
 
     /// <inheritdoc />

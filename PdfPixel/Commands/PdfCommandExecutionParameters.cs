@@ -17,6 +17,12 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
     public bool Antialias { get; set; } = true;
 
     /// <summary>
+    /// Whether overprint is applied, spot colorants kept as their own components; otherwise every object paints all
+    /// components, spot colorants through their alternates.
+    /// </summary>
+    public bool ApplyOverprint { get; set; } = true;
+
+    /// <summary>
     /// The edge length, in samples, of the tiles images are decoded into when their encoding has no tiles of its own,
     /// and the largest step of a tiling pattern cell, in device pixels.
     /// </summary>
@@ -46,6 +52,7 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
         }
 
         return Antialias == other.Antialias
+            && ApplyOverprint == other.ApplyOverprint
             && ImageTileSize == other.ImageTileSize
             && ReferenceEquals(DeviceProfiles, other.DeviceProfiles)
             && ImageCacheParameters.Equals(other.ImageCacheParameters);
@@ -59,6 +66,7 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
     {
         return HashCode.Combine(
             Antialias,
+            ApplyOverprint,
             ImageTileSize,
             RuntimeHelpers.GetHashCode(DeviceProfiles),
             ImageCacheParameters);
@@ -88,6 +96,7 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
         return new()
         {
             Antialias = Antialias,
+            ApplyOverprint = ApplyOverprint,
             ImageTileSize = ImageTileSize,
             DeviceProfiles = DeviceProfiles,
             ImageCacheParameters = ImageCacheParameters.Clone()

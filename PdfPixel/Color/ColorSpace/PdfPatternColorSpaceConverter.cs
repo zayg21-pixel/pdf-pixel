@@ -1,4 +1,5 @@
 using PdfPixel.Color.Transform;
+using System.Collections.Generic;
 
 namespace PdfPixel.Color.ColorSpace;
 
@@ -19,6 +20,22 @@ public sealed class PdfPatternColorSpaceConverter : PdfColorSpaceConverter
 
     /// <inheritdoc />
     public override int Components => UnderlyingColorSpace?.Components ?? 0;
+
+    /// <inheritdoc />
+    public override IReadOnlyList<PdfNamedColorant> Colorants
+    {
+        get
+        {
+            if (UnderlyingColorSpace == null)
+            {
+                return base.Colorants;
+            }
+            else
+            {
+                return UnderlyingColorSpace.Colorants;
+            }
+        }
+    }
 
     /// <inheritdoc />
     public override ChainedColorTransform? GetProfileConnectionTransform(PdfRenderingIntent renderingIntent, bool useBlackPointCompensation) => null;

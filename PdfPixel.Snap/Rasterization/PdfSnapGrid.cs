@@ -259,6 +259,20 @@ public static class PdfSnapGrid
     }
 
     /// <summary>
+    /// Returns the pixels <paramref name="rectangle"/> touches, a point on a pixel's lower boundary touching it
+    /// (ISO 32000-2 10.7.4).
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static PdfIntegerRectangle GetTouchedPixels(in PdfRectangle rectangle)
+    {
+        return new(
+            ToIndex(Math.Floor(rectangle.Left)),
+            ToIndex(Math.Floor(rectangle.Top)),
+            ToIndex(Math.Floor(rectangle.Right) + 1),
+            ToIndex(Math.Floor(rectangle.Bottom) + 1));
+    }
+
+    /// <summary>
     /// Returns where a glyph drawn through <paramref name="glyphToDevice"/> with its origin at device point
     /// <paramref name="origin"/> lands: its origin rounded to the nearest 1/<see cref="GlyphSubpixelSteps"/> pixel, or
     /// to the nearest whole pixel across a device axis the glyph's baseline runs along.

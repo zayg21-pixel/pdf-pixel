@@ -20,7 +20,8 @@ internal readonly ref struct SnapSourceRow
         in SnapRowValues alpha,
         in SnapRowValues mask,
         float constantAlpha,
-        bool alphaIsShape)
+        bool alphaIsShape,
+        ulong keptComponents)
     {
         Y = y;
         Left = left;
@@ -32,6 +33,7 @@ internal readonly ref struct SnapSourceRow
         Mask = mask;
         ConstantAlpha = constantAlpha;
         AlphaIsShape = alphaIsShape;
+        KeptComponents = keptComponents;
     }
 
     public int Y { get; }
@@ -71,6 +73,12 @@ internal readonly ref struct SnapSourceRow
     /// Gets whether the mask and the constant alpha are shape (AIS).
     /// </summary>
     public bool AlphaIsShape { get; }
+
+    /// <summary>
+    /// Gets the layer components the element leaves to the backdrop by overprinting (ISO 32000-2 11.7.4), one bit each
+    /// from bit 0; none for an element that paints every component.
+    /// </summary>
+    public ulong KeptComponents { get; }
 
     /// <summary>
     /// Returns αs at a pixel.

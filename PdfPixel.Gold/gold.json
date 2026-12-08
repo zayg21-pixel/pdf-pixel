@@ -1820,21 +1820,24 @@
       "url": "https://raw.githubusercontent.com/mozilla/pdf.js/67673ea274faafbbcc70307aaadc3fd2165195f9/test/pdfs/colorspace_atan.pdf",
       "sha256": "d2bdd7636786d28aad52db4b466d5136cdd4750dd6c892a061db1a57537187f5",
       "origin": "https://github.com/mozilla/pdf.js",
-      "pages": []
+      "pages": [],
+      "overprint": false
     },
     {
       "name": "colorspace_cos.pdf",
       "url": "https://raw.githubusercontent.com/mozilla/pdf.js/67673ea274faafbbcc70307aaadc3fd2165195f9/test/pdfs/colorspace_cos.pdf",
       "sha256": "c5bc7fbac9bf7e5a7b5dc9c463e7037ace78a3dd07d6d652e89af5d2ccc72ad3",
       "origin": "https://github.com/mozilla/pdf.js",
-      "pages": []
+      "pages": [],
+      "overprint": false
     },
     {
       "name": "colorspace_sin.pdf",
       "url": "https://raw.githubusercontent.com/mozilla/pdf.js/67673ea274faafbbcc70307aaadc3fd2165195f9/test/pdfs/colorspace_sin.pdf",
       "sha256": "4654651f46981fcd5a9bf7f7d171c417a3eeecc6310880f6a76129c95bb03394",
       "origin": "https://github.com/mozilla/pdf.js",
-      "pages": []
+      "pages": [],
+      "overprint": false
     },
     {
       "name": "comments.pdf",
@@ -3956,7 +3959,8 @@
       "url": "https://raw.githubusercontent.com/mozilla/pdf.js/67673ea274faafbbcc70307aaadc3fd2165195f9/test/pdfs/issue17065.pdf",
       "sha256": "e36c533a459551308f608586e13cf706cdb8419e4388441c6e0c4843f908e5df",
       "origin": "https://github.com/mozilla/pdf.js/issues/17065",
-      "pages": []
+      "pages": [],
+      "overprint": false
     },
     {
       "name": "issue1709.pdf.pdf",

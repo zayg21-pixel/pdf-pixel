@@ -92,6 +92,6 @@ public sealed class PdfShadingPattern : PdfPattern
 
         recorder.Process(RestoreStateCommand.Instance);
 
-        return new PdfGroupSource(new DrawRecordingCommand(recorder), ShadingGroup, null, null);
+        return new PdfGroupSource(new DrawRecordingCommand(recorder), ShadingGroup, null, null, []);
     }
 }

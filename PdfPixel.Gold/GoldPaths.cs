@@ -2,7 +2,7 @@ namespace PdfPixel.Gold;
 
 /// <summary>
 /// Locations inside the working directory: "gold.json" at its root, and the downloaded PDFs, their
-/// golden snapshots and the inspect folder in fixed subfolders.
+/// golden snapshots, the inspect folder and the device profiles in fixed subfolders.
 /// </summary>
 internal sealed class GoldPaths
 {
@@ -13,6 +13,7 @@ internal sealed class GoldPaths
         SourceDirectory = Path.Combine(WorkingDirectory, "Source");
         SnapshotsDirectory = Path.Combine(WorkingDirectory, "Snapshots");
         InspectDirectory = Path.Combine(WorkingDirectory, "Inspect");
+        ProfilesDirectory = Path.Combine(WorkingDirectory, "Profiles");
     }
 
     /// <summary>
@@ -39,6 +40,12 @@ internal sealed class GoldPaths
     /// Folder a comparison collects its differing pages into.
     /// </summary>
     public string InspectDirectory { get; }
+
+    /// <summary>
+    /// Folder of the device profiles every page renders with where its PDF defines none: "DeviceGray.icc",
+    /// "DeviceRGB.icc" and "DeviceCMYK.icc", each optional.
+    /// </summary>
+    public string ProfilesDirectory { get; }
 
     /// <summary>
     /// Path of the downloaded PDF with the given file name.

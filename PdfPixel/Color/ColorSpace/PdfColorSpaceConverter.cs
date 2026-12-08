@@ -40,6 +40,32 @@ public abstract class PdfColorSpaceConverter
     public virtual PdfRange[]? ComponentRanges => null;
 
     /// <summary>
+    /// Gets whether painting in the color space has no effect on the page (ISO 32000-2 8.6.6.4, 8.6.6.5): a Separation
+    /// space for the None colorant, a DeviceN space whose colorants are all None, or a space built on one of these.
+    /// </summary>
+    public bool PaintsNothing
+    {
+        get
+        {
+            IReadOnlyList<PdfNamedColorant> colorants = Colorants;
+            bool paintsNothing = colorants.Count > 0;
+
+            foreach (PdfNamedColorant colorant in colorants)
+            {
+                paintsNothing &= colorant.Colorant == PdfColorant.None;
+            }
+
+            return paintsNothing;
+        }
+    }
+
+    /// <summary>
+    /// Gets the colorants painting in the color space shows: one per component of a Separation or DeviceN space, those
+    /// of the space it is built on, none otherwise.
+    /// </summary>
+    public virtual IReadOnlyList<PdfNamedColorant> Colorants => Array.Empty<PdfNamedColorant>();
+
+    /// <summary>
     /// Returns the component values of the initial color the CS and cs operators set for this color space.
     /// </summary>
     internal virtual float[] GetInitialComponents() => new float[Components];

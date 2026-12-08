@@ -305,10 +305,10 @@ internal class PdfTextRenderer
         TextFillRenderTarget textFillTarget = new(glyphs, state);
         TextStrokeRenderTarget textStrokeTarget = new(glyphs, state);
 
-        PdfCommandRecorder recorder = ImplicitKnockoutGroup.Begin(state);
-        textFillTarget.Render(recorder);
-        textStrokeTarget.Render(recorder);
-        ImplicitKnockoutGroup.Draw(processor, recorder, state);
+        ImplicitFillStrokeGroup group = ImplicitFillStrokeGroup.Begin(processor, state);
+        textFillTarget.Render(group.Target);
+        textStrokeTarget.Render(group.Target);
+        group.End();
     }
 
     [MethodImpl(methodImplOptions: MethodImplOptions.AggressiveInlining)]

@@ -220,7 +220,7 @@ public sealed partial class PdfSnapSurface
             }
             else
             {
-                _surface.DrawShape(_outline, snapsRectangle: false, painter);
+                _surface.DrawShape(_outline, snapsRectangle: false, _surface._executionContext.Parameters.Antialias, painter);
             }
         }
     }

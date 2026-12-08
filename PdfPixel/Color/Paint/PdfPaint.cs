@@ -24,6 +24,7 @@ public sealed class PdfPaint
         PdfTransferFunction? transferFunction,
         PdfBlendMode blendMode,
         bool overprint,
+        PdfOverprintMode overprintMode,
         PdfPattern? pattern,
         PdfStrokeStyle? strokeStyle,
         bool alphaIsShape)
@@ -38,6 +39,7 @@ public sealed class PdfPaint
         TransferFunction = transferFunction;
         BlendMode = blendMode;
         Overprint = overprint;
+        OverprintMode = overprintMode;
         Pattern = pattern;
         StrokeStyle = strokeStyle;
         AlphaIsShape = alphaIsShape;
@@ -91,6 +93,7 @@ public sealed class PdfPaint
             null,
             PdfBlendMode.Normal,
             false,
+            PdfOverprintMode.Standard,
             null,
             strokeStyle,
             false)
@@ -109,6 +112,7 @@ public sealed class PdfPaint
             null,
             PdfBlendMode.Normal,
             false,
+            PdfOverprintMode.Standard,
             null,
             strokeStyle,
             false)
@@ -171,6 +175,11 @@ public sealed class PdfPaint
     public bool Overprint { get; }
 
     /// <summary>
+    /// Gets the overprint mode (OPM), which applies only while <see cref="Overprint"/> is set.
+    /// </summary>
+    public PdfOverprintMode OverprintMode { get; }
+
+    /// <summary>
     /// Gets the pattern definition when the paint represents a pattern; null for solid color paints.
     /// </summary>
     public PdfPattern? Pattern { get; }
@@ -227,6 +236,7 @@ public sealed class PdfPaint
             TransferFunction,
             BlendMode,
             Overprint,
+            OverprintMode,
             null,
             StrokeStyle,
             AlphaIsShape);
@@ -259,6 +269,7 @@ public sealed class PdfPaint
             TransferFunction,
             BlendMode,
             Overprint,
+            OverprintMode,
             Pattern,
             StrokeStyle,
             AlphaIsShape);
@@ -287,6 +298,7 @@ public sealed class PdfPaint
             TransferFunction,
             BlendMode,
             Overprint,
+            OverprintMode,
             pattern,
             StrokeStyle,
             AlphaIsShape);
@@ -296,13 +308,45 @@ public sealed class PdfPaint
     /// Returns a copy of this paint with <see cref="Alpha"/> replaced.
     /// </summary>
     public PdfPaint WithAlpha(float alpha)
-        => new(Style, ColorSpace, DeviceColorMapping, Color, alpha, RenderingIntent, UseBlackPointCompensation, TransferFunction, BlendMode, Overprint, Pattern, StrokeStyle, AlphaIsShape);
+    {
+        return new(
+            Style,
+            ColorSpace,
+            DeviceColorMapping,
+            Color,
+            alpha,
+            RenderingIntent,
+            UseBlackPointCompensation,
+            TransferFunction,
+            BlendMode,
+            Overprint,
+            OverprintMode,
+            Pattern,
+            StrokeStyle,
+            AlphaIsShape);
+    }
 
     /// <summary>
     /// Returns a copy of this paint with <see cref="BlendMode"/> replaced.
     /// </summary>
     public PdfPaint WithBlendMode(PdfBlendMode blendMode)
-        => new(Style, ColorSpace, DeviceColorMapping, Color, Alpha, RenderingIntent, UseBlackPointCompensation, TransferFunction, blendMode, Overprint, Pattern, StrokeStyle, AlphaIsShape);
+    {
+        return new(
+            Style,
+            ColorSpace,
+            DeviceColorMapping,
+            Color,
+            Alpha,
+            RenderingIntent,
+            UseBlackPointCompensation,
+            TransferFunction,
+            blendMode,
+            Overprint,
+            OverprintMode,
+            Pattern,
+            StrokeStyle,
+            AlphaIsShape);
+    }
 
     /// <summary>
     /// Returns a copy of this paint with <see cref="StrokeStyle"/> replaced. Only valid on stroke paints.
@@ -325,6 +369,7 @@ public sealed class PdfPaint
             TransferFunction,
             BlendMode,
             Overprint,
+            OverprintMode,
             Pattern,
             strokeStyle ?? throw new ArgumentNullException(nameof(strokeStyle)),
             AlphaIsShape);
@@ -334,7 +379,23 @@ public sealed class PdfPaint
     /// Returns a copy of this paint with <see cref="RenderingIntent"/> replaced.
     /// </summary>
     internal PdfPaint WithRenderingIntent(PdfRenderingIntent renderingIntent)
-        => new(Style, ColorSpace, DeviceColorMapping, Color, Alpha, renderingIntent, UseBlackPointCompensation, TransferFunction, BlendMode, Overprint, Pattern, StrokeStyle, AlphaIsShape);
+    {
+        return new(
+            Style,
+            ColorSpace,
+            DeviceColorMapping,
+            Color,
+            Alpha,
+            renderingIntent,
+            UseBlackPointCompensation,
+            TransferFunction,
+            BlendMode,
+            Overprint,
+            OverprintMode,
+            Pattern,
+            StrokeStyle,
+            AlphaIsShape);
+    }
 
     /// <summary>
     /// Returns a copy of this paint with <see cref="DeviceColorMapping"/> replaced.
@@ -357,6 +418,7 @@ public sealed class PdfPaint
             TransferFunction,
             BlendMode,
             Overprint,
+            OverprintMode,
             Pattern,
             StrokeStyle,
             AlphaIsShape);
@@ -367,12 +429,28 @@ public sealed class PdfPaint
     /// <see cref="TransferFunction"/> replaced.
     /// </summary>
     public PdfPaint WithColorConversion(PdfRenderingIntent renderingIntent, bool useBlackPointCompensation, PdfTransferFunction? transferFunction)
-        => new(Style, ColorSpace, DeviceColorMapping, Color, Alpha, renderingIntent, useBlackPointCompensation, transferFunction, BlendMode, Overprint, Pattern, StrokeStyle, AlphaIsShape);
+    {
+        return new(
+            Style,
+            ColorSpace,
+            DeviceColorMapping,
+            Color,
+            Alpha,
+            renderingIntent,
+            useBlackPointCompensation,
+            transferFunction,
+            BlendMode,
+            Overprint,
+            OverprintMode,
+            Pattern,
+            StrokeStyle,
+            AlphaIsShape);
+    }
 
     /// <summary>
     /// Returns a copy of this paint with every field present in <paramref name="parameters"/> (from a <c>gs</c>
     /// ExtGState application) applied: alpha (ca for fill paints, CA for stroke paints), blend mode, overprint
-    /// (op/OP), rendering intent, black point compensation, transfer function and stroke styling. Fields absent from
+    /// (op/OP), overprint mode (OPM), rendering intent, black point compensation, transfer function and stroke styling. Fields absent from
     /// <paramref name="parameters"/> are left unchanged.
     /// Returns this instance unchanged when nothing in <paramref name="parameters"/> applies.
     /// </summary>
@@ -387,6 +465,7 @@ public sealed class PdfPaint
         if (alpha == null
             && parameters.AlphaIsShape == null
             && overprint == null
+            && parameters.OverprintMode == null
             && parameters.BlendMode == null
             && parameters.PdfRenderingIntent == null
             && parameters.UseBlackPtComp == null
@@ -419,6 +498,7 @@ public sealed class PdfPaint
             transferFunction,
             parameters.BlendMode ?? BlendMode,
             overprint ?? Overprint,
+            parameters.OverprintMode ?? OverprintMode,
             Pattern,
             strokeStyle,
             parameters.AlphaIsShape ?? AlphaIsShape);

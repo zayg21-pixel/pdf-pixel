@@ -1,3 +1,4 @@
+using PdfPixel.Color;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Gold.Manifest;
 using PdfPixel.Gold.Utilities;
@@ -14,7 +15,7 @@ internal static class GenerateCommand
     /// <summary>
     /// Rewrites the goldens of every entry and returns the process exit code: 0 when none failed.
     /// </summary>
-    public static int Run(GoldPaths paths, PdfFontSubstitutor fontSubstitutor, List<GoldEntry> entries, RunOptions options)
+    public static int Run(GoldPaths paths, PdfFontSubstitutor fontSubstitutor, PdfDeviceProfiles workingProfiles, List<GoldEntry> entries, RunOptions options)
     {
         Stopwatch runStopwatch = Stopwatch.StartNew();
         int failedCount = 0;
@@ -23,7 +24,7 @@ internal static class GenerateCommand
         {
             try
             {
-                Generate(paths, fontSubstitutor, entry);
+                Generate(paths, fontSubstitutor, workingProfiles, entry);
             }
             catch (Exception exception)
             {
@@ -40,14 +41,14 @@ internal static class GenerateCommand
         return failedCount == 0 ? 0 : 1;
     }
 
-    private static void Generate(GoldPaths paths, PdfFontSubstitutor fontSubstitutor, GoldEntry entry)
+    private static void Generate(GoldPaths paths, PdfFontSubstitutor fontSubstitutor, PdfDeviceProfiles workingProfiles, GoldEntry entry)
     {
         string snapshotDirectory = paths.GetSnapshotDirectory(entry.Name);
         Directory.CreateDirectory(snapshotDirectory);
 
         int pageCount = 0;
 
-        foreach ((int PageNumber, PdfImageSamples Samples) renderedPage in PdfUtilities.RenderPages(fontSubstitutor, paths.GetSourcePath(entry.Name), entry.Pages, entry.Password))
+        foreach ((int PageNumber, PdfImageSamples Samples) renderedPage in PdfUtilities.RenderPages(fontSubstitutor, workingProfiles, paths.GetSourcePath(entry.Name), entry))
         {
             ImageUtilities.SavePng(renderedPage.Samples, Path.Combine(snapshotDirectory, $"{renderedPage.PageNumber}_source.png"));
 

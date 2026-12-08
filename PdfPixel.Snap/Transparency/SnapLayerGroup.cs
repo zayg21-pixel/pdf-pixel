@@ -1,4 +1,5 @@
 using PdfPixel.Color.ColorSpace;
+using PdfPixel.Snap.Color;
 using PdfPixel.Transparency;
 using System;
 
@@ -10,17 +11,32 @@ namespace PdfPixel.Snap.Transparency;
 /// </summary>
 internal sealed class SnapLayerGroup
 {
-    private SnapLayerGroup(PdfColorSpaceConverter colorSpace, bool isolated, bool knockout)
+    private SnapLayerGroup(
+        PdfColorSpaceConverter colorSpace,
+        bool isolated,
+        bool knockout,
+        SnapSpotColorants spotColorants)
     {
         ColorSpace = colorSpace;
         Isolated = isolated;
         Knockout = knockout;
+        SpotColorants = spotColorants;
     }
 
     /// <summary>
     /// Gets the blending color space the layer composites in.
     /// </summary>
     public PdfColorSpaceConverter ColorSpace { get; }
+
+    /// <summary>
+    /// Gets the spot colorants the layer keeps after the components of its color space.
+    /// </summary>
+    public SnapSpotColorants SpotColorants { get; }
+
+    /// <summary>
+    /// Gets the number of color components of the layer, spot colorants included.
+    /// </summary>
+    public int ComponentCount => ColorSpace.Components + SpotColorants.Count;
 
     /// <summary>
     /// Gets whether the group is isolated: declared so, or opened without a parent.
@@ -43,9 +59,29 @@ internal sealed class SnapLayerGroup
         }
 
         bool isolated = group.Isolated || parent == null;
+        PdfColorSpaceConverter colorSpace = ResolveColorSpace(group, parent, isolated);
 
-        return new SnapLayerGroup(ResolveColorSpace(group, parent, isolated), isolated, group.Knockout);
+        if (parent == null)
+        {
+            return new SnapLayerGroup(colorSpace, isolated, group.Knockout, SnapSpotColorants.Empty);
+        }
+        else
+        {
+            return new SnapLayerGroup(colorSpace, isolated, group.Knockout, parent.SpotColorants);
+        }
     }
+
+    /// <summary>
+    /// Returns the group keeping <paramref name="spotColorants"/>.
+    /// </summary>
+    public SnapLayerGroup WithSpotColorants(SnapSpotColorants spotColorants)
+        => new(ColorSpace, Isolated, Knockout, spotColorants);
+
+    /// <summary>
+    /// Returns the group compositing in <paramref name="colorSpace"/>.
+    /// </summary>
+    public SnapLayerGroup WithColorSpace(PdfColorSpaceConverter colorSpace)
+        => new(colorSpace, Isolated, Knockout, SpotColorants);
 
     /// <summary>
     /// Returns the color space a group composites in (11.7.2): a non-isolated group its parent's; an isolated group its
@@ -88,13 +124,15 @@ internal sealed class SnapLayerGroup
 
     /// <summary>
     /// Returns the nearest CIE-based blending color space of <paramref name="componentCount"/> colorants among
-    /// <paramref name="layer"/> and its ancestors, or <see langword="null"/> when none is.
+    /// <paramref name="layer"/> and its ancestors, the device CMYK profile excluded, or <see langword="null"/> when none is.
     /// </summary>
     private static PdfColorSpaceConverter? GetNearestCieColorSpace(SnapLayer? layer, int componentCount)
     {
         for (SnapLayer? ancestor = layer; ancestor != null; ancestor = ancestor.Parent)
         {
-            if (!ancestor.ColorSpace.IsDevice && ancestor.ColorSpace.Components == componentCount)
+            if (!ancestor.ColorSpace.IsDevice
+                && !ancestor.DeviceProfiles.IsDeviceCmyk(ancestor.ColorSpace)
+                && ancestor.ColorSpace.Components == componentCount)
             {
                 return ancestor.ColorSpace;
             }

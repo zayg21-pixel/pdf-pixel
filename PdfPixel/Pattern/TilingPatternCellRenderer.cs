@@ -42,7 +42,7 @@ internal sealed class TilingPatternCellRenderer
 
         // Render pattern cell without tint or color filter
         IPdfDocumentInternal document = sourceState.Host.Document;
-        PdfResourceNode cellResources = (pattern.Resources == null) ? PdfResourceNode.CreateEmpty(document) : new PdfResourceNode(document, new PdfResourceDictionary(pattern.Resources), null);
+        PdfResourceNode cellResources = pattern.Resources ?? PdfResourceNode.CreateEmpty(document);
         PdfContentHost patternHost = new(document, cellResources, null);
         PdfGraphicsState cellState = new(patternHost, pattern.BoundingBox, sourceState);
         PdfRenderer cellRenderer = new(document.LoggerFactory);

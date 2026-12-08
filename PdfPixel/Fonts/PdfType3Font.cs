@@ -23,7 +23,6 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
 {
     private readonly Dictionary<PdfCharacterCode, PdfType3CharacterInfo> _characterInfos = [];
     private readonly List<PdfMemoryBlock> _contentBlocks = [];
-    private readonly PdfResourceNode? _resources;
 
     /// <summary>
     /// Constructor for Type3 fonts - lightweight operations only
@@ -42,7 +41,7 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
         PdfResourceDictionary? resources = PdfResourceDictionary.GetResourceDictionary(dictionary, PdfTokens.ResourcesKey);
         if (resources != null)
         {
-            _resources = new PdfResourceNode(Document, resources, null);
+            Resources = new PdfResourceNode(Document, resources, null);
         }
 
         FontMatrix = PdfMatrix.FromArray(dictionary.GetArray(PdfTokens.FontMatrixKey)) ?? PdfMatrix.CreateScale(0.001f, 0.001f);
@@ -97,6 +96,11 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
     public PdfRectangle? FontBoundingBox { get; }
 
     /// <summary>
+    /// The font's resource dictionary (/Resources), or <see langword="null"/> when absent.
+    /// </summary>
+    internal PdfResourceNode? Resources { get; }
+
+    /// <summary>
     /// Gets the character procedure and the d0/d1 metrics of a Type 3 character. They do not depend on the
     /// graphics state, so they are read once per character code.
     /// </summary>
@@ -148,7 +152,7 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
         sourceState.RecursionGuard.Add(info.ObjectNumber);
 
         IPdfContentHost sourceHost = sourceState.Host;
-        PdfContentHost glyphHost = new(sourceHost.Document, _resources ?? sourceHost.Resources, null);
+        PdfContentHost glyphHost = new(sourceHost.Document, Resources ?? sourceHost.Resources, null);
         PdfContentStreamRenderer contentRenderer = new(renderer, glyphHost);
         PdfParseContext parseContext = new(info.Content, sourceHost.Document);
         PdfGraphicsState charState = sourceState.CloneForType3Glyph(glyphHost, glyphToUser);

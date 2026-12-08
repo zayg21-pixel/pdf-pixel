@@ -9,7 +9,6 @@ Items are numbered per section (section.item); removing an item never renumbers 
 
 ## 2. Color
 
-- 2.1 Separation `/None` paints nothing; Separation `/All` complements the tint on an additive output (gray `1 - tint`), both ignoring `alternateSpace` and `tintTransform`; a DeviceN whose names are all `/None` paints nothing, one mixing `/None` with other names stays as is (ISO 32000-2 8.6.6.4, 8.6.6.5). Test pages for all three.
 - 2.2 ICCBased: parse and expose `/Range` (`PdfRange[]`, default [0 1] per component), used as the decode of images without `Decode` (Table 88) as Lab does; expose `/Metadata`.
 - 2.3 DeviceN attributes (Table 70): `Subtype` (DeviceN, NChannel), `Colorants`, `Process` (`ColorSpace`, `Components`), `MixingHints` (`Solidities`, `PrintingOrder`, `DotGain`). Rendering keeps the alternate space and tint transform.
 - 2.4 Missing `/ColorSpace` resolved from the component count the data defines: JPX from its header, JPEG from its SOF instead of DeviceRGB, CCITT and JBIG2 as 1 component; raw images are not drawn. `RawImageDecoder` guessing DeviceGray or DeviceRGB and the resolver's `defaultComponents = 3` go away.
@@ -20,7 +19,6 @@ Items are numbered per section (section.item); removing an item never renumbers 
 - 2.10 One model for the transfer function on `PdfPaint`.
 - 2.11 Transfer function through a lookup; 16-bit precision of the ICC TRC lookup.
 - 2.12 Images: clamp Matte-recovered colors.
-- 2.13 Spot planes (11.7.3, Table 146): layers hold a plane per spot colorant the page's Separation and DeviceN spaces name, so a spot painted with overprint keeps the process components and the other spots; at the page group's end each spot converts through its alternate space and mixes into the process result. Needs the colorant list before drawing, a cap on planes, `/All` and `/None` (2.1), and only separable white-preserving blend modes on spots (11.7.4.2).
 
 ## 3. Performance
 
@@ -53,3 +51,9 @@ Items are numbered per section (section.item); removing an item never renumbers 
 - 6.8 MAUI on raster targets, then back into `PdfPixel.slnx` (does not build now; `PdfPixel.Demo.Maui` and `PdfPixel.PdfPanel.Maui` are out of the solution and CI).
 - 6.9 `WpfPdfPanel` does not expose its `PdfPanelContext`; `WpfPanelScriptExecutor` reads `_context` by reflection for the state log.
 - 6.10 Tiling windows are always isolated; cells with a non-Normal blend mode must be drawn in place (11.6.7 NOTE 1).
+
+## 7. Spot colorants and overprint (plan for 2026-12-09)
+
+- 7.1 `PdfCommandExecutionParameters.ApplyOverprint` is the host's choice (Acrobat's default is only for PDF/X files); the panel needs it in `PdfPageTileSettings` beside `Antialias` and a setting in the demos, and the root needs its own spot colorants for printing to separations.
+- 7.7 The transfer function is not applied to spot components (TODO in `SnapColorConverter.cs`).
+- 7.8 `SnapSpotMixer.Mix` runs its own loop over every pixel; it converts one pixel and goes through `SnapGroupCompositing.ConvertGroupColors` like the group's converter, which skips transparent pixels and reuses the previous pixel's result.

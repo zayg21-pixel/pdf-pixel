@@ -44,7 +44,8 @@ internal static class SnapBlendFunctions
     }
 
     /// <summary>
-    /// Writes B(Cb, Cs) to <paramref name="results"/> for every pixel of a row whose shape is above zero.
+    /// Writes B(Cb, Cs) to <paramref name="results"/> for every pixel of a row whose shape is above zero; the
+    /// <paramref name="componentCount"/> components past those of <paramref name="colorSpace"/> are spot colorants.
     /// </summary>
     public static void BlendRow(
         PdfBlendMode blendMode,
@@ -52,17 +53,50 @@ internal static class SnapBlendFunctions
         in SnapRowValues sources,
         in SnapRowValues shapes,
         in Span<float> results,
-        PdfColorSpaceConverter colorSpace)
+        PdfColorSpaceConverter colorSpace,
+        int componentCount)
     {
         SnapBlendingColorModel colorModel = colorSpace.GetBlendingColorModel();
+        int processComponentCount = colorSpace.Components;
 
         if (IsNonSeparable(blendMode))
         {
-            BlendNonSeparableRow(blendMode, backdrops, sources.Values, sources.Step, shapes, results, colorModel);
+            BlendNonSeparableRow(blendMode, backdrops, sources.Values, sources.Step, shapes, results, colorModel, componentCount);
         }
         else
         {
-            BlendSeparableRow(blendMode, backdrops, sources.Values, sources.Step, shapes, results, colorSpace.Components, colorModel == SnapBlendingColorModel.Cmyk);
+            BlendSeparableRow(blendMode, backdrops, sources.Values, sources.Step, shapes, results, componentCount, 0, processComponentCount, colorModel == SnapBlendingColorModel.Cmyk);
+        }
+
+        if (componentCount > processComponentCount)
+        {
+            BlendSeparableRow(
+                GetSpotBlendMode(blendMode),
+                backdrops,
+                sources.Values,
+                sources.Step,
+                shapes,
+                results,
+                componentCount,
+                processComponentCount,
+                componentCount - processComponentCount,
+                isSubtractive: true);
+        }
+    }
+
+    /// <summary>
+    /// Returns the blend mode spot colorants blend with: Normal in place of a mode that is not separable and
+    /// white-preserving (ISO 32000-2 11.7.4.2).
+    /// </summary>
+    private static PdfBlendMode GetSpotBlendMode(PdfBlendMode blendMode)
+    {
+        if (IsNonSeparable(blendMode) || blendMode == PdfBlendMode.Difference || blendMode == PdfBlendMode.Exclusion)
+        {
+            return PdfBlendMode.Normal;
+        }
+        else
+        {
+            return blendMode;
         }
     }
 
@@ -91,6 +125,8 @@ internal static class SnapBlendFunctions
         int sourceStep,
         in SnapRowValues shapes,
         in Span<float> results,
+        int pixelComponentCount,
+        int firstComponent,
         int componentCount,
         bool isSubtractive)
     {
@@ -98,62 +134,62 @@ internal static class SnapBlendFunctions
         {
             case PdfBlendMode.Multiply:
             {
-                BlendSeparableRow<MultiplyFunction>(backdrops, sources, sourceStep, shapes, results, componentCount, isSubtractive);
+                BlendSeparableRow<MultiplyFunction>(backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, componentCount, isSubtractive);
                 break;
             }
             case PdfBlendMode.Screen:
             {
-                BlendSeparableRow<ScreenFunction>(backdrops, sources, sourceStep, shapes, results, componentCount, isSubtractive);
+                BlendSeparableRow<ScreenFunction>(backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, componentCount, isSubtractive);
                 break;
             }
             case PdfBlendMode.Overlay:
             {
-                BlendSeparableRow<OverlayFunction>(backdrops, sources, sourceStep, shapes, results, componentCount, isSubtractive);
+                BlendSeparableRow<OverlayFunction>(backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, componentCount, isSubtractive);
                 break;
             }
             case PdfBlendMode.Darken:
             {
-                BlendSeparableRow<DarkenFunction>(backdrops, sources, sourceStep, shapes, results, componentCount, isSubtractive);
+                BlendSeparableRow<DarkenFunction>(backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, componentCount, isSubtractive);
                 break;
             }
             case PdfBlendMode.Lighten:
             {
-                BlendSeparableRow<LightenFunction>(backdrops, sources, sourceStep, shapes, results, componentCount, isSubtractive);
+                BlendSeparableRow<LightenFunction>(backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, componentCount, isSubtractive);
                 break;
             }
             case PdfBlendMode.ColorDodge:
             {
-                BlendSeparableRow<ColorDodgeFunction>(backdrops, sources, sourceStep, shapes, results, componentCount, isSubtractive);
+                BlendSeparableRow<ColorDodgeFunction>(backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, componentCount, isSubtractive);
                 break;
             }
             case PdfBlendMode.ColorBurn:
             {
-                BlendSeparableRow<ColorBurnFunction>(backdrops, sources, sourceStep, shapes, results, componentCount, isSubtractive);
+                BlendSeparableRow<ColorBurnFunction>(backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, componentCount, isSubtractive);
                 break;
             }
             case PdfBlendMode.HardLight:
             {
-                BlendSeparableRow<HardLightFunction>(backdrops, sources, sourceStep, shapes, results, componentCount, isSubtractive);
+                BlendSeparableRow<HardLightFunction>(backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, componentCount, isSubtractive);
                 break;
             }
             case PdfBlendMode.SoftLight:
             {
-                BlendSeparableRow<SoftLightFunction>(backdrops, sources, sourceStep, shapes, results, componentCount, isSubtractive);
+                BlendSeparableRow<SoftLightFunction>(backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, componentCount, isSubtractive);
                 break;
             }
             case PdfBlendMode.Difference:
             {
-                BlendSeparableRow<DifferenceFunction>(backdrops, sources, sourceStep, shapes, results, componentCount, isSubtractive);
+                BlendSeparableRow<DifferenceFunction>(backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, componentCount, isSubtractive);
                 break;
             }
             case PdfBlendMode.Exclusion:
             {
-                BlendSeparableRow<ExclusionFunction>(backdrops, sources, sourceStep, shapes, results, componentCount, isSubtractive);
+                BlendSeparableRow<ExclusionFunction>(backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, componentCount, isSubtractive);
                 break;
             }
             default:
             {
-                BlendSeparableRow<SourceFunction>(backdrops, sources, sourceStep, shapes, results, componentCount, isSubtractive);
+                BlendSeparableRow<SourceFunction>(backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, componentCount, isSubtractive);
                 break;
             }
         }
@@ -168,6 +204,8 @@ internal static class SnapBlendFunctions
         int sourceStep,
         in SnapRowValues shapes,
         in Span<float> results,
+        int pixelComponentCount,
+        int firstComponent,
         int componentCount,
         bool isSubtractive)
         where TFunction : struct, ISeparableBlendFunction
@@ -175,12 +213,12 @@ internal static class SnapBlendFunctions
         TFunction function = default;
         float complement = isSubtractive ? 1f : 0f;
         float sign = isSubtractive ? -1f : 1f;
-        int count = results.Length / componentCount;
-        int sourceComponentStep = sourceStep * componentCount;
+        int count = results.Length / pixelComponentCount;
+        int sourceComponentStep = sourceStep * pixelComponentCount;
         int shapeStep = shapes.Step;
-        ref float backdrop = ref MemoryMarshal.GetReference(backdrops);
-        ref float source = ref MemoryMarshal.GetReference(sources);
-        ref float result = ref MemoryMarshal.GetReference(results);
+        ref float backdrop = ref Unsafe.Add(ref MemoryMarshal.GetReference(backdrops), firstComponent);
+        ref float source = ref Unsafe.Add(ref MemoryMarshal.GetReference(sources), firstComponent);
+        ref float result = ref Unsafe.Add(ref MemoryMarshal.GetReference(results), firstComponent);
         ref float shape = ref MemoryMarshal.GetReference(shapes.Values);
 
         for (int index = 0; index < count; index++)
@@ -196,9 +234,9 @@ internal static class SnapBlendFunctions
                 }
             }
 
-            backdrop = ref Unsafe.Add(ref backdrop, componentCount);
+            backdrop = ref Unsafe.Add(ref backdrop, pixelComponentCount);
             source = ref Unsafe.Add(ref source, sourceComponentStep);
-            result = ref Unsafe.Add(ref result, componentCount);
+            result = ref Unsafe.Add(ref result, pixelComponentCount);
             shape = ref Unsafe.Add(ref shape, shapeStep);
         }
     }
@@ -210,28 +248,29 @@ internal static class SnapBlendFunctions
         int sourceStep,
         in SnapRowValues shapes,
         in Span<float> results,
-        SnapBlendingColorModel colorModel)
+        SnapBlendingColorModel colorModel,
+        int pixelComponentCount)
     {
         switch (blendMode)
         {
             case PdfBlendMode.Hue:
             {
-                BlendNonSeparableRow<HueFunction>(backdrops, sources, sourceStep, shapes, results, colorModel,useSourceBlack: false);
+                BlendNonSeparableRow<HueFunction>(backdrops, sources, sourceStep, shapes, results, colorModel, pixelComponentCount, useSourceBlack: false);
                 break;
             }
             case PdfBlendMode.Saturation:
             {
-                BlendNonSeparableRow<SaturationFunction>(backdrops, sources, sourceStep, shapes, results, colorModel,useSourceBlack: false);
+                BlendNonSeparableRow<SaturationFunction>(backdrops, sources, sourceStep, shapes, results, colorModel, pixelComponentCount, useSourceBlack: false);
                 break;
             }
             case PdfBlendMode.Color:
             {
-                BlendNonSeparableRow<ColorFunction>(backdrops, sources, sourceStep, shapes, results, colorModel,useSourceBlack: false);
+                BlendNonSeparableRow<ColorFunction>(backdrops, sources, sourceStep, shapes, results, colorModel, pixelComponentCount, useSourceBlack: false);
                 break;
             }
             default:
             {
-                BlendNonSeparableRow<LuminosityFunction>(backdrops, sources, sourceStep, shapes, results, colorModel,useSourceBlack: true);
+                BlendNonSeparableRow<LuminosityFunction>(backdrops, sources, sourceStep, shapes, results, colorModel, pixelComponentCount, useSourceBlack: true);
                 break;
             }
         }
@@ -252,6 +291,7 @@ internal static class SnapBlendFunctions
         in SnapRowValues shapes,
         in Span<float> results,
         SnapBlendingColorModel colorModel,
+        int pixelComponentCount,
         bool useSourceBlack)
         where TFunction : struct, INonSeparableBlendFunction
     {
@@ -261,8 +301,8 @@ internal static class SnapBlendFunctions
         Span<float> saturated = stackalloc float[3];
         Span<float> blended = stackalloc float[3];
         int componentCount = GetComponentCount(colorModel);
-        int count = results.Length / componentCount;
-        int sourceComponentStep = sourceStep * componentCount;
+        int count = results.Length / pixelComponentCount;
+        int sourceComponentStep = sourceStep * pixelComponentCount;
         int shapeStep = shapes.Step;
         ref float shape = ref MemoryMarshal.GetReference(shapes.Values);
         int offset = 0;
@@ -294,7 +334,7 @@ internal static class SnapBlendFunctions
                 }
             }
 
-            offset += componentCount;
+            offset += pixelComponentCount;
             sourceOffset += sourceComponentStep;
             shape = ref Unsafe.Add(ref shape, shapeStep);
         }

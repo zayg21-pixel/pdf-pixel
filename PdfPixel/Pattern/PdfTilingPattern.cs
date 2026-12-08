@@ -3,6 +3,7 @@ using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.Rendering;
+using PdfPixel.Resources;
 using PdfPixel.Streams;
 using PdfPixel.Transparency;
 
@@ -18,7 +19,7 @@ public sealed class PdfTilingPattern : PdfPattern
     internal PdfTilingPattern(
         in PdfReference sourceReference,
         PdfObjectStream sourceStream,
-        PdfDictionary? resources,
+        PdfResourceNode? resources,
         in PdfRectangle boundingBox,
         float xStep,
         float yStep,
@@ -52,7 +53,7 @@ public sealed class PdfTilingPattern : PdfPattern
     /// The pattern's own /Resources, which the cell's content stream resolves its names against, or
     /// null when the pattern declares none.
     /// </summary>
-    public PdfDictionary? Resources { get; }
+    internal PdfResourceNode? Resources { get; }
 
     /// <summary>
     /// Gets the bounding box of the pattern cell.
@@ -116,6 +117,6 @@ public sealed class PdfTilingPattern : PdfPattern
 
         DrawRecordingCommand recordingCommand = new(tileRecorder, matrix, tintPaint);
 
-        return new PdfGroupSource(recordingCommand, CellGroup, null, new PdfTiling(BoundingBox, XStep, YStep));
+        return new PdfGroupSource(recordingCommand, CellGroup, null, new PdfTiling(BoundingBox, XStep, YStep), []);
     }
 }

@@ -154,7 +154,7 @@ internal sealed class PdfGraphicsStateParameters
         }
 
         Knockout = dictionary.GetBoolean(PdfTokens.KnockoutKey);           // Knockout (/TK)
-        OverprintMode = dictionary.GetInteger(PdfTokens.OverprintModeKey); // Overprint Mode (/OPM)
+        OverprintMode = GetOverprintMode(dictionary.GetInteger(PdfTokens.OverprintModeKey)); // Overprint Mode (/OPM)
         OverprintStroke = dictionary.GetBoolean(PdfTokens.OverprintStrokeKey); // Overprint Stroke (/OP)
         OverprintFill = dictionary.GetBoolean(PdfTokens.OverprintFillKey);     // Overprint Fill (/op)
 
@@ -247,9 +247,9 @@ internal sealed class PdfGraphicsStateParameters
     public bool? Knockout { get; }
 
     /// <summary>
-    /// Parsed overprint mode (/OPM). Null when absent.
+    /// Parsed overprint mode (/OPM). Null when absent or neither 0 nor 1.
     /// </summary>
-    public int? OverprintMode { get; }
+    public PdfOverprintMode? OverprintMode { get; }
 
     /// <summary>
     /// Parsed overprint stroke flag (/OP). Null when absent.
@@ -324,11 +324,6 @@ internal sealed class PdfGraphicsStateParameters
             graphicsState.Knockout = Knockout.Value;
         }
 
-        if (OverprintMode.HasValue)
-        {
-            graphicsState.OverprintMode = OverprintMode.Value;
-        }
-
         if (TransformMatrix.HasValue)
         {
             PdfMatrix matrix = TransformMatrix.Value;
@@ -360,5 +355,27 @@ internal sealed class PdfGraphicsStateParameters
         }
 
         return new PdfGraphicsStateParameters(graphicsStateDictionary);
+    }
+
+    /// <summary>
+    /// Returns the overprint mode an /OPM value names, or <see langword="null"/> when it names none.
+    /// </summary>
+    private static PdfOverprintMode? GetOverprintMode(int? value)
+    {
+        switch (value)
+        {
+            case 0:
+            {
+                return PdfOverprintMode.Standard;
+            }
+            case 1:
+            {
+                return PdfOverprintMode.NonZero;
+            }
+            default:
+            {
+                return null;
+            }
+        }
     }
 }

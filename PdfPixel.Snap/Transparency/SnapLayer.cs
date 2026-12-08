@@ -57,8 +57,9 @@ internal sealed partial class SnapLayer : IDisposable
         Parent = parent;
         Knockout = group.Knockout;
         ColorSpace = group.ColorSpace;
+        SpotColorants = group.SpotColorants;
 
-        _componentCount = ColorSpace.Components;
+        _componentCount = group.ComponentCount;
         _pixelStride = _componentCount + 1;
         _pixels = new SnapLayerPixels(result, Bounds, _componentCount);
         _paintedRows = new SnapRowSpans(Bounds, _scratch.MemoryPool);
@@ -119,6 +120,16 @@ internal sealed partial class SnapLayer : IDisposable
     public PdfColorSpaceConverter ColorSpace { get; }
 
     /// <summary>
+    /// Gets the spot colorants the layer keeps after the components of its color space.
+    /// </summary>
+    public SnapSpotColorants SpotColorants { get; }
+
+    /// <summary>
+    /// Gets the number of color components of the layer, spot colorants included.
+    /// </summary>
+    public int ComponentCount => _componentCount;
+
+    /// <summary>
     /// Gets whether the layer composites against a transparent initial backdrop.
     /// </summary>
     public bool Isolated { get; }
@@ -152,7 +163,17 @@ internal sealed partial class SnapLayer : IDisposable
     /// </summary>
     public bool ReadsGroupShape => KeepsShape || Knockout;
 
-    public SnapColorConverter GetConverter(PdfPaint paint) => _cache.GetColorConverter(paint, ColorSpace, _deviceProfiles);
+    /// <summary>
+    /// Gets the profiles device colors convert through.
+    /// </summary>
+    public PdfDeviceProfiles DeviceProfiles => _deviceProfiles;
+
+    public SnapColorConverter GetConverter(PdfPaint paint) => _cache.GetColorConverter(paint, ColorSpace, SpotColorants, _deviceProfiles);
+
+    /// <summary>
+    /// Returns the converter of <paramref name="paint"/> into the components of the layer's color space alone.
+    /// </summary>
+    public SnapColorConverter GetProcessConverter(PdfPaint paint) => _cache.GetColorConverter(paint, ColorSpace, SnapSpotColorants.Empty, _deviceProfiles);
 
     /// <summary>
     /// Converts device colors through <paramref name="deviceProfiles"/> from now on.
@@ -248,7 +269,7 @@ internal sealed partial class SnapLayer : IDisposable
         }
 
         PdfIntegerRectangle layerBounds = GetLayerBounds(bounds);
-        PdfImageChannel[] channels = SnapLayerPixels.CreateLayerChannels(group.ColorSpace.Components);
+        PdfImageChannel[] channels = SnapLayerPixels.CreateLayerChannels(group.ComponentCount);
 
         return new PdfImageSamples(block, layerBounds.Width, layerBounds.Height, PdfImageSampleFormat.Float, ResultBitsPerComponent, channels, isPremultiplied: true);
     }
@@ -266,7 +287,7 @@ internal sealed partial class SnapLayer : IDisposable
 
         PdfIntegerRectangle layerBounds = GetLayerBounds(bounds);
 
-        return layerBounds.Width * layerBounds.Height * (group.ColorSpace.Components + 1) * sizeof(float);
+        return layerBounds.Width * layerBounds.Height * (group.ComponentCount + 1) * sizeof(float);
     }
 
     private static PdfIntegerRectangle GetOverlap(in PdfIntegerRectangle first, in PdfIntegerRectangle second)

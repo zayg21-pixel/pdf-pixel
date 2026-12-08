@@ -94,11 +94,6 @@ public class PdfGraphicsState
     /// </summary>
     public bool Knockout { get; set; } = true;
 
-    /// <summary>
-    /// Overprint mode (OPM). Default 0.
-    /// </summary>
-    public int OverprintMode { get; set; }
-
     // --------------------------------------------------------------------------------------
     // Text state (see PDF 2.0 spec 9 Text) - tracked between BT/ET
     // --------------------------------------------------------------------------------------
@@ -218,7 +213,6 @@ public class PdfGraphicsState
         FlatnessTolerance = source.FlatnessTolerance;
         SoftMask = source.SoftMask;
         Knockout = source.Knockout;
-        OverprintMode = source.OverprintMode;
         CurrentFont = source.CurrentFont;
         FontSize = source.FontSize;
         CharacterSpacing = source.CharacterSpacing;

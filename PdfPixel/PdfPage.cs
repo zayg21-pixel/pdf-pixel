@@ -262,7 +262,7 @@ internal class PdfPage : IPdfPageInternal
         }
 
         PdfTransparencyGroupContext pageGroupContext = new(colorSpace, isolated: true, knockout);
-        PdfGroupSource source = new(content, pageGroupContext, null, null);
+        PdfGroupSource source = new(content, pageGroupContext, null, null, _resources.GetSpotColorSpaces());
         PdfPaint paint = new(PdfPaintStyle.Fill);
 
         return new DrawGroupCommand(source, paint);

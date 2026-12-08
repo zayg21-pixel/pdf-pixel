@@ -236,7 +236,7 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
             return;
         }
 
-        PdfGroupSource source = new(new DrawRecordingCommand(cellRecorder), OverlayTextGroup, null, new PdfTiling(cellBox, cellBox.Width, cellBox.Height));
+        PdfGroupSource source = new(new DrawRecordingCommand(cellRecorder), OverlayTextGroup, null, new PdfTiling(cellBox, cellBox.Width, cellBox.Height), []);
 
         PdfPathBuilder boxPath = new();
         boxPath.AddRect(textBox);

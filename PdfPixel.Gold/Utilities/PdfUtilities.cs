@@ -8,6 +8,7 @@ using PdfPixel.Commands.Execution;
 using PdfPixel.Encryption;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Geometry;
+using PdfPixel.Gold.Manifest;
 using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
 using PdfPixel.OptionalContent;
@@ -29,12 +30,17 @@ internal static class PdfUtilities
     private const int OutputBitsPerComponent = 8;
 
     /// <summary>
-    /// Renders the requested pages of the document one at a time, or every page when no page number
-    /// is given, with the Snap rasterizer, as opaque 8-bit RGBA samples. An encrypted document needs
-    /// its user password. Fonts not embedded in the PDF are substituted from <paramref name="fontSubstitutor"/>.
+    /// Renders the pages <paramref name="entry"/> selects one at a time, or every page when it selects none, with the
+    /// Snap rasterizer, as opaque 8-bit RGBA samples, with the entry's password and overprint setting. Fonts not
+    /// embedded in the PDF are substituted from <paramref name="fontSubstitutor"/>, and device colors the PDF defines
+    /// no profile for mean what <paramref name="workingProfiles"/> give them.
     /// </summary>
-    public static IEnumerable<(int PageNumber, PdfImageSamples Samples)> RenderPages(PdfFontSubstitutor fontSubstitutor, string pdfPath, IReadOnlyList<int> pageNumbers, string? password)
+    public static IEnumerable<(int PageNumber, PdfImageSamples Samples)> RenderPages(PdfFontSubstitutor fontSubstitutor, PdfDeviceProfiles workingProfiles, string pdfPath, GoldEntry entry)
     {
+        IReadOnlyList<int> pageNumbers = entry.Pages;
+        string? password = entry.Password;
+        bool applyOverprint = entry.Overprint != false;
+
         if (!File.Exists(pdfPath))
         {
             throw new FileNotFoundException($"{pdfPath} is not downloaded; run setup first.", pdfPath);
@@ -66,6 +72,9 @@ internal static class PdfUtilities
         // Snap surfaces drawing RGB into the document's memory pool.
         PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, document.MemoryPool, snapCache);
 
+        // Pages sharing their PDF's profiles share the profiles they render with, so the cache keeps its converters.
+        Dictionary<PdfDeviceProfiles, PdfDeviceProfiles> pageDeviceProfiles = [];
+
         foreach (IPdfPage page in document.Pages)
         {
             if (pageNumbers.Count > 0 && !pageNumbers.Contains(page.PageNumber))
@@ -75,11 +84,17 @@ internal static class PdfUtilities
 
             // Optional content groups are the PDF's layers; the default states render every layer in its
             // default visibility state.
-            yield return (page.PageNumber, RenderPage(surfaceParameters, page, document.OptionalContentProperties.GetDefaultStates()));
+            if (!pageDeviceProfiles.TryGetValue(page.DeviceProfiles, out PdfDeviceProfiles? deviceProfiles))
+            {
+                deviceProfiles = ProfileUtilities.GetPageDeviceProfiles(page.DeviceProfiles, workingProfiles);
+                pageDeviceProfiles.Add(page.DeviceProfiles, deviceProfiles);
+            }
+
+            yield return (page.PageNumber, RenderPage(surfaceParameters, page, deviceProfiles, document.OptionalContentProperties.GetDefaultStates(), applyOverprint));
         }
     }
 
-    private static PdfImageSamples RenderPage(PdfSnapSurfaceParameters surfaceParameters, IPdfPage page, PdfOptionalContentStates optionalContentStates)
+    private static PdfImageSamples RenderPage(PdfSnapSurfaceParameters surfaceParameters, IPdfPage page, PdfDeviceProfiles deviceProfiles, PdfOptionalContentStates optionalContentStates, bool applyOverprint)
     {
         // CropBox is the visible page area in PDF units; scale it to get the output image size.
         float scale = GetScale(page.CropBox);
@@ -94,7 +109,11 @@ internal static class PdfUtilities
         // Lets a long-running render be cancelled cooperatively; CancellationToken.None never cancels.
         IPdfExecutionObserver executionObserver = new PdfCancellationExecutionObserver(CancellationToken.None);
 
-        PdfCommandExecutionParameters executionParameters = new() { DeviceProfiles = page.DeviceProfiles };
+        PdfCommandExecutionParameters executionParameters = new()
+        {
+            DeviceProfiles = deviceProfiles,
+            ApplyOverprint = applyOverprint
+        };
 
         // Bundles the rendering options and the objects above into the state every drawing command
         // reads from while the page is replayed.

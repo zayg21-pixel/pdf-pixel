@@ -18,7 +18,6 @@ internal sealed class SnapRasterizer : IDisposable
     // that, so that the inside of an outline is a full run despite rounding in the accumulated area.
     private const float EmptyCoverage = 0.5f / 255;
     private const float FullCoverage = 1 - (0.5f / 255);
-    private const int TriangleEdgeCount = 3;
 
     private readonly PdfMemoryPool _memoryPool;
     private readonly SnapEdgeList _outline;
@@ -629,100 +628,69 @@ internal sealed class SnapRasterizer : IDisposable
     }
 
     /// <summary>
-    /// Writes the pixels whose centers the triangle through <paramref name="point0"/>, <paramref name="point1"/> and
-    /// <paramref name="point2"/> contains, within <paramref name="limits"/>, as one full run per row, by the same rule as
-    /// point sampling an outline of its three edges.
+    /// Writes every pixel <paramref name="triangle"/> touches, within <paramref name="limits"/>, as one full run per row
+    /// (ISO 32000-2 10.7.4).
     /// </summary>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public static void FillTriangle<TSink>(in PdfPoint point0, in PdfPoint point1, in PdfPoint point2, in PdfIntegerRectangle limits, ref TSink sink)
+    public static void FillTriangle<TSink>(in SnapTriangle triangle, in PdfIntegerRectangle limits, ref TSink sink)
         where TSink : ISnapCoverageSink
     {
-        if (!IsFinite(point0) || !IsFinite(point1) || !IsFinite(point2))
+        PdfIntegerRectangle? touchedPixels = triangle.TouchedPixels;
+
+        if (touchedPixels == null)
         {
             return;
         }
 
-        float minX = Math.Min(point0.X, Math.Min(point1.X, point2.X));
-        float minY = Math.Min(point0.Y, Math.Min(point1.Y, point2.Y));
-        float maxX = Math.Max(point0.X, Math.Max(point1.X, point2.X));
-        float maxY = Math.Max(point0.Y, Math.Max(point1.Y, point2.Y));
-        PdfIntegerRectangle bounds = PdfIntegerRectangle.Intersect(PdfSnapGrid.RoundOut(new PdfRectangle(minX, minY, maxX, maxY)), limits);
-
-        if (bounds.Width <= 0 || bounds.Height <= 0)
-        {
-            return;
-        }
-
-        Span<PreparedEdge> edges = stackalloc PreparedEdge[TriangleEdgeCount];
-        Span<int> firstRows = stackalloc int[TriangleEdgeCount];
-        int edgeCount = 0;
-
-        AddTriangleEdge(point0, point1, bounds, edges, firstRows, ref edgeCount);
-        AddTriangleEdge(point1, point2, bounds, edges, firstRows, ref edgeCount);
-        AddTriangleEdge(point2, point0, bounds, edges, firstRows, ref edgeCount);
-
-        Span<int> activeEdges = stackalloc int[TriangleEdgeCount];
-        Span<float> crossingPositions = stackalloc float[TriangleEdgeCount];
-        Span<SnapCoverageRun> runs = stackalloc SnapCoverageRun[TriangleEdgeCount];
-        ref PreparedEdge firstEdge = ref MemoryMarshal.GetReference(edges);
-        ref int firstRow = ref MemoryMarshal.GetReference(firstRows);
-        ref int activeEdge = ref MemoryMarshal.GetReference(activeEdges);
-        ref float crossingPosition = ref MemoryMarshal.GetReference(crossingPositions);
+        PdfIntegerRectangle bounds = PdfIntegerRectangle.Intersect(touchedPixels.Value, limits);
+        Span<SnapCoverageRun> runs = stackalloc SnapCoverageRun[1];
 
         for (int y = bounds.Top; y < bounds.Bottom; y++)
         {
-            float centerY = y + 0.5f;
-            int crossingCount = 0;
-            ref PreparedEdge edge = ref firstEdge;
-            ref int edgeFirstRow = ref firstRow;
+            float minX = float.MaxValue;
+            float maxX = float.MinValue;
 
-            for (int edgeIndex = 0; edgeIndex < edgeCount; edgeIndex++)
+            AddRowExtent(triangle.Point0, triangle.Point1, triangle.Slope01, y, ref minX, ref maxX);
+            AddRowExtent(triangle.Point1, triangle.Point2, triangle.Slope12, y, ref minX, ref maxX);
+            AddRowExtent(triangle.Point2, triangle.Point0, triangle.Slope20, y, ref minX, ref maxX);
+
+            int firstColumn = Math.Max(bounds.Left, (int)Math.Floor(minX));
+            int endColumn = Math.Min(bounds.Right, (int)Math.Floor(maxX) + 1);
+
+            if (endColumn > firstColumn)
             {
-                if (y >= edgeFirstRow && centerY < edge.Bottom)
-                {
-                    InsertCrossing(ref activeEdge, ref crossingPosition, crossingCount, edgeIndex, edge.GetX(centerY));
-                    crossingCount++;
-                }
-
-                edge = ref Unsafe.Add(ref edge, 1);
-                edgeFirstRow = ref Unsafe.Add(ref edgeFirstRow, 1);
-            }
-
-            if (crossingCount > 1)
-            {
-                EmitPointRow(y, bounds.Left, bounds.Width, edges, activeEdges, crossingPositions, crossingCount, PdfPathFillType.Winding, runs, ref sink);
+                runs[0] = new SnapCoverageRun(firstColumn, endColumn - firstColumn, isFull: true);
+                sink.AddRow(new SnapCoverageRow(y, firstColumn, runs, ReadOnlySpan<float>.Empty));
             }
         }
     }
 
-    /// <summary>
-    /// Adds the edge from <paramref name="start"/> to <paramref name="end"/> of a triangle within <paramref name="bounds"/>
-    /// with the first row it takes part in, unless it is horizontal or takes part in none.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void AddTriangleEdge(in PdfPoint start, in PdfPoint end, in PdfIntegerRectangle bounds, in Span<PreparedEdge> edges, in Span<int> firstRows, ref int edgeCount)
+    private static void AddRowExtent(in PdfPoint start, in PdfPoint end, float slope, int y, ref float minX, ref float maxX)
     {
-        if (start.Y == end.Y)
+        float top = Math.Max(Math.Min(start.Y, end.Y), y);
+        float bottom = Math.Min(Math.Max(start.Y, end.Y), y + 1);
+
+        if (top > bottom)
         {
-            return;
+            // The edge does not reach the row.
         }
-
-        PreparedEdge edge = new(new SnapEdge(start.X, start.Y, end.X, end.Y), bounds.Left);
-        int? firstRow = GetFirstRow(edge.Top, bounds, areaCoverage: false);
-
-        if (firstRow != null)
+        else if (start.Y == end.Y)
         {
-            edges[edgeCount] = edge;
-            firstRows[edgeCount] = firstRow.Value;
-            edgeCount++;
+            minX = Math.Min(minX, Math.Min(start.X, end.X));
+            maxX = Math.Max(maxX, Math.Max(start.X, end.X));
+        }
+        else
+        {
+            float topX = start.X + ((top - start.Y) * slope);
+            float bottomX = start.X + ((bottom - start.Y) * slope);
+
+            minX = Math.Min(minX, Math.Min(topX, bottomX));
+            maxX = Math.Max(maxX, Math.Max(topX, bottomX));
         }
     }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool IsFinite(in PdfPoint point)
-        => !float.IsNaN(point.X) && !float.IsInfinity(point.X) && !float.IsNaN(point.Y) && !float.IsInfinity(point.Y);
 
     /// <summary>
     /// Inserts the crossing of an active edge among the <paramref name="count"/> already sorted by position, keeping the

@@ -18,12 +18,20 @@ internal readonly struct SnapFunctionShadingPainter : ISnapRowPainter
     private readonly int _height;
     private readonly PdfMatrix _deviceToGrid;
     private readonly PdfPaint _paint;
+    private readonly ulong _keptComponents;
 
     /// <summary>
     /// Initializes a painter of the grid of <paramref name="width"/> by <paramref name="height"/> colors held as floats
     /// in <paramref name="gridColors"/>.
     /// </summary>
-    public SnapFunctionShadingPainter(PdfSnapSurface surface, in Memory<byte> gridColors, int width, int height, in PdfMatrix deviceToGrid, PdfPaint paint)
+    public SnapFunctionShadingPainter(
+        PdfSnapSurface surface,
+        in Memory<byte> gridColors,
+        int width,
+        int height,
+        in PdfMatrix deviceToGrid,
+        PdfPaint paint,
+        ulong keptComponents)
     {
         _surface = surface;
         _gridColors = gridColors;
@@ -31,6 +39,7 @@ internal readonly struct SnapFunctionShadingPainter : ISnapRowPainter
         _height = height;
         _deviceToGrid = deviceToGrid;
         _paint = paint;
+        _keptComponents = keptComponents;
     }
 
     /// <inheritdoc />
@@ -59,7 +68,7 @@ internal readonly struct SnapFunctionShadingPainter : ISnapRowPainter
             color = ref Unsafe.Add(ref color, componentCount);
         }
 
-        _surface.PaintRow(y, left, count, coverage, new SnapRowValues(colors, false), SnapRowValues.One, SnapRowValues.One, _paint.Alpha, _paint);
+        _surface.PaintRow(y, left, count, coverage, new SnapRowValues(colors, false), SnapRowValues.One, SnapRowValues.One, _paint.Alpha, _paint, _keptComponents);
     }
 
 #if NETSTANDARD2_0

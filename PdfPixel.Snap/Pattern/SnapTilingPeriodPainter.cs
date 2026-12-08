@@ -76,7 +76,7 @@ internal readonly struct SnapTilingPeriodPainter : ISnapRowPainter
         SnapRowValues objectShapeValues = new(objectShapes, false);
         SnapRowValues alphaValues = new(alphas, false);
         SnapRowValues mask = _surface.GetMaskRow(y, left, count);
-        SnapSourceRow row = new(y, left, count, colorValues, coverage, objectShapeValues, alphaValues, mask, _paint.Alpha, _paint.AlphaIsShape);
+        SnapSourceRow row = new(y, left, count, colorValues, coverage, objectShapeValues, alphaValues, mask, _paint.Alpha, _paint.AlphaIsShape, keptComponents: 0);
 
         _surface.Target.Compose(row, _paint.BlendMode);
     }

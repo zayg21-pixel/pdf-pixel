@@ -34,6 +34,11 @@ public class PdfDictionary
     public int Count => RawValues.Count;
 
     /// <summary>
+    /// Gets the keys of the dictionary's entries.
+    /// </summary>
+    public IEnumerable<PdfString> Keys => RawValues.Keys;
+
+    /// <summary>
     /// Gets the owning PDF document.
     /// </summary>
     internal IPdfDocumentInternal Document { get; }

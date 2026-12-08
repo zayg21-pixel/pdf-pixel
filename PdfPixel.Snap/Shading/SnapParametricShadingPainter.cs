@@ -17,14 +17,22 @@ internal readonly struct SnapParametricShadingPainter : ISnapRowPainter
     private readonly SnapShadingParameter _getParameter;
     private readonly PdfMatrix _deviceToShading;
     private readonly PdfPaint _paint;
+    private readonly ulong _keptComponents;
 
-    public SnapParametricShadingPainter(PdfSnapSurface surface, SnapGradientRamp ramp, SnapShadingParameter getParameter, in PdfMatrix deviceToShading, PdfPaint paint)
+    public SnapParametricShadingPainter(
+        PdfSnapSurface surface,
+        SnapGradientRamp ramp,
+        SnapShadingParameter getParameter,
+        in PdfMatrix deviceToShading,
+        PdfPaint paint,
+        ulong keptComponents)
     {
         _surface = surface;
         _ramp = ramp;
         _getParameter = getParameter;
         _deviceToShading = deviceToShading;
         _paint = paint;
+        _keptComponents = keptComponents;
     }
 
     /// <inheritdoc />
@@ -69,6 +77,6 @@ internal readonly struct SnapParametricShadingPainter : ISnapRowPainter
 
         SnapRowValues shapeValues = new(shapes, false);
 
-        _surface.PaintRow(y, left, count, coverage, new SnapRowValues(colors, false), shapeValues, shapeValues, _paint.Alpha, _paint);
+        _surface.PaintRow(y, left, count, coverage, new SnapRowValues(colors, false), shapeValues, shapeValues, _paint.Alpha, _paint, _keptComponents);
     }
 }

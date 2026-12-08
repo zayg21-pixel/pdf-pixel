@@ -8,8 +8,8 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Snap.Shading;
 
 /// <summary>
-/// Gathers the Gouraud-interpolated colors of one mesh triangle at the pixel centers it contains, for them to be painted
-/// once afterwards.
+/// Gathers the Gouraud-interpolated colors of one mesh triangle at the centers of the pixels it touches, for them to be
+/// painted once afterwards.
 /// </summary>
 internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
 {
@@ -17,50 +17,46 @@ internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
     private readonly PdfPoint _point0;
     private readonly PdfPoint _point1;
     private readonly PdfPoint _point2;
+    private readonly float _inverseArea;
     private readonly float[] _vertexColors;
     private readonly int _color0Offset;
     private readonly int _color1Offset;
     private readonly int _color2Offset;
     private readonly int _vertexComponentCount;
-    private readonly float _inverseArea;
     private readonly PdfIntegerRectangle _meshBounds;
     private readonly int _componentCount;
     private readonly Memory<byte> _colors;
     private readonly Memory<byte> _shapes;
 
     /// <summary>
-    /// Initializes a sink for a triangle in pixel coordinates whose doubled signed area is
-    /// <paramref name="doubleArea"/>, its vertex colors at <paramref name="color0Offset"/>,
-    /// <paramref name="color1Offset"/> and <paramref name="color2Offset"/> of <paramref name="vertexColors"/>, gathering
-    /// into the floats of <paramref name="colors"/> and setting the float shapes of <paramref name="shapes"/> to 1, one per
-    /// pixel of <paramref name="meshBounds"/>.
+    /// Initializes a sink for <paramref name="triangle"/> in pixel coordinates, its vertex colors at
+    /// <paramref name="color0Offset"/>, <paramref name="color1Offset"/> and <paramref name="color2Offset"/> of
+    /// <paramref name="vertexColors"/>, gathering into the floats of <paramref name="colors"/> and setting the float shapes
+    /// of <paramref name="shapes"/> to 1, one per pixel of <paramref name="meshBounds"/>.
     /// </summary>
     public SnapMeshTriangleSink(
         SnapColorConverter converter,
-        in PdfPoint point0,
-        in PdfPoint point1,
-        in PdfPoint point2,
+        in SnapTriangle triangle,
         float[] vertexColors,
         int color0Offset,
         int color1Offset,
         int color2Offset,
         int vertexComponentCount,
-        float doubleArea,
         in PdfIntegerRectangle meshBounds,
         int componentCount,
         in Memory<byte> colors,
         in Memory<byte> shapes)
     {
         _converter = converter;
-        _point0 = point0;
-        _point1 = point1;
-        _point2 = point2;
+        _point0 = triangle.Point0;
+        _point1 = triangle.Point1;
+        _point2 = triangle.Point2;
+        _inverseArea = triangle.InverseDoubleArea;
         _vertexColors = vertexColors;
         _color0Offset = color0Offset;
         _color1Offset = color1Offset;
         _color2Offset = color2Offset;
         _vertexComponentCount = vertexComponentCount;
-        _inverseArea = 1 / doubleArea;
         _meshBounds = meshBounds;
         _componentCount = componentCount;
         _colors = colors;
@@ -95,18 +91,21 @@ internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
             {
                 float centerX = run.Left + index + 0.5f;
 
-                // The center is inside; clamping only absorbs rounding right on an edge.
+                // A center outside the triangle, in a pixel it only touches, takes the color of the nearest edge.
                 float weight1 = Math.Max(0, (((centerX - _point0.X) * (_point2.Y - _point0.Y)) - ((_point2.X - _point0.X) * (centerY - _point0.Y))) * _inverseArea);
                 float weight2 = Math.Max(0, (((_point1.X - _point0.X) * (centerY - _point0.Y)) - ((centerX - _point0.X) * (_point1.Y - _point0.Y))) * _inverseArea);
                 float weight0 = Math.Max(0, 1 - weight1 - weight2);
-                float weightSum = weight0 + weight1 + weight2;
+                float inverseWeightSum = 1 / (weight0 + weight1 + weight2);
+
+                weight0 *= inverseWeightSum;
+                weight1 *= inverseWeightSum;
+                weight2 *= inverseWeightSum;
 
                 for (int component = 0; component < _vertexComponentCount; component++)
                 {
-                    float weighted = (weight0 * Unsafe.Add(ref color0, component))
+                    Unsafe.Add(ref components, component) = (weight0 * Unsafe.Add(ref color0, component))
                         + (weight1 * Unsafe.Add(ref color1, component))
                         + (weight2 * Unsafe.Add(ref color2, component));
-                    Unsafe.Add(ref components, component) = weighted / weightSum;
                 }
 
                 _converter.Convert(ref components, ref color);

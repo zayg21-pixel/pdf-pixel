@@ -179,8 +179,9 @@ public sealed partial class PdfSnapSurface
 
         if (source.BackdropPaint != null)
         {
-            float backdropAlpha = ResolveColor(source.BackdropPaint, _sourceColor);
-            SnapSolidRowPainter backdropPainter = new(this, _sourceColor, backdropAlpha, source.BackdropPaint);
+            float[] backdropColor = GetSourceColor();
+            float backdropAlpha = ResolveColor(source.BackdropPaint, backdropColor);
+            SnapSolidRowPainter backdropPainter = new(this, backdropColor, backdropAlpha, source.BackdropPaint, keptComponents: 0);
             Draw(new SnapRectangleSource(Rasterizer, rootBounds, GetDrawLimits()), backdropPainter);
         }
 

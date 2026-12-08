@@ -1,3 +1,4 @@
+using PdfPixel.Color;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Gold.Manifest;
 using PdfPixel.Gold.Utilities;
@@ -19,7 +20,7 @@ internal static class AddCommand
     /// <summary>
     /// Registers the PDF described by the arguments and returns the process exit code: 0 on success.
     /// </summary>
-    public static async Task<int> RunAsync(GoldPaths paths, PdfFontSubstitutor fontSubstitutor, GoldManifest manifest, string[] arguments)
+    public static async Task<int> RunAsync(GoldPaths paths, PdfFontSubstitutor fontSubstitutor, PdfDeviceProfiles workingProfiles, GoldManifest manifest, string[] arguments)
     {
         string? password = null;
         string? origin = null;
@@ -105,6 +106,16 @@ internal static class AddCommand
 
         string snapshotDirectory = paths.GetSnapshotDirectory(fileName);
 
+        GoldEntry entry = new()
+        {
+            Name = fileName,
+            Url = url,
+            Sha256 = FileUtilities.ComputeSha256(content),
+            Origin = origin,
+            Pages = pages,
+            Password = password,
+        };
+
         // The registration is timed to classify the PDF, so the clock covers the rendering only and
         // is held while a golden is written — a run never pays that cost.
         Stopwatch stopwatch = new();
@@ -115,7 +126,7 @@ internal static class AddCommand
         {
             stopwatch.Start();
 
-            foreach ((int PageNumber, PdfImageSamples Samples) renderedPage in PdfUtilities.RenderPages(fontSubstitutor, pdfPath, pages, password))
+            foreach ((int PageNumber, PdfImageSamples Samples) renderedPage in PdfUtilities.RenderPages(fontSubstitutor, workingProfiles, pdfPath, entry))
             {
                 stopwatch.Stop();
 
@@ -153,17 +164,7 @@ internal static class AddCommand
         }
 
         bool fullRunOnly = stopwatch.Elapsed.TotalSeconds > FullRunThresholdSeconds;
-
-        GoldEntry entry = new()
-        {
-            Name = fileName,
-            Url = url,
-            Sha256 = FileUtilities.ComputeSha256(content),
-            Origin = origin,
-            Pages = pages,
-            FullRun = fullRunOnly ? true : null,
-            Password = password,
-        };
+        entry.FullRun = fullRunOnly ? true : null;
 
         manifest.Files.RemoveAll(existing => string.Equals(existing.Name, fileName, StringComparison.OrdinalIgnoreCase));
         manifest.Files.Add(entry);

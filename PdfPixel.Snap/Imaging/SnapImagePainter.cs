@@ -26,6 +26,7 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
     private readonly float[] _paintColor;
     private readonly float _paintAlpha;
     private readonly bool _takesPaintColor;
+    private readonly ulong _keptComponents;
     private readonly float[] _colorValues;
     private readonly float[] _maskValues;
     private readonly float[] _unblended;
@@ -46,6 +47,7 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
         float[] paintColor,
         float paintAlpha,
         bool takesPaintColor,
+        ulong keptComponents,
         int width)
     {
         _surface = surface;
@@ -60,6 +62,7 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
         _paintColor = paintColor;
         _paintAlpha = paintAlpha;
         _takesPaintColor = takesPaintColor;
+        _keptComponents = keptComponents;
         _colorValues = new float[width * colors.ChannelCount];
         _maskValues = new float[width];
         _unblended = new float[imageComponentCount];
@@ -149,11 +152,11 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
 
         if (_mask != null)
         {
-            _surface.PaintRow(y, left, count, coverage, colorValues, shapes, shapes, _paintAlpha, _paint, new SnapRowValues(maskValues, false));
+            _surface.PaintRow(y, left, count, coverage, colorValues, shapes, shapes, _paintAlpha, _paint, _keptComponents, new SnapRowValues(maskValues, false));
         }
         else
         {
-            _surface.PaintRow(y, left, count, coverage, colorValues, shapes, shapes, _paintAlpha, _paint);
+            _surface.PaintRow(y, left, count, coverage, colorValues, shapes, shapes, _paintAlpha, _paint, _keptComponents);
         }
     }
 

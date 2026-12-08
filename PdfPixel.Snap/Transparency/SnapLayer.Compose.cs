@@ -20,7 +20,11 @@ internal sealed partial class SnapLayer
 
         MarkPainted(row.Y, row.Left, row.Count);
 
-        if (IsOpaque(row, blendMode) && row.Color.IsConstant && row.Shape.IsOne)
+        if (row.KeptComponents != 0)
+        {
+            ComposeOverprint(row, blendMode, firstPixel, groupShapes);
+        }
+        else if (IsOpaque(row, blendMode) && row.Color.IsConstant && row.Shape.IsOne)
         {
             FillOpaque(row, firstPixel, groupShapes);
         }
@@ -49,6 +53,24 @@ internal sealed partial class SnapLayer
     }
 
     /// <summary>
+    /// Returns the mixer of a closed <paramref name="group"/>'s colors with its spot colorants into
+    /// <see cref="ColorSpace"/>, or <see langword="null"/> when this layer keeps the same spot colorants (11.7.3).
+    /// </summary>
+    public SnapSpotMixer? GetSpotMixer(SnapLayer group, PdfPaint paint)
+    {
+        if (group.SpotColorants.Count == 0 || group.SpotColorants.Equals(SpotColorants))
+        {
+            return null;
+        }
+
+        PdfPaint groupPaint = paint
+            .WithColorSpace(group.ColorSpace, PdfDeviceColorMapping.None)
+            .WithColorConversion(paint.RenderingIntent, paint.UseBlackPointCompensation, null);
+
+        return _cache.GetSpotMixer(groupPaint, group.SpotColorants, ColorSpace, _deviceProfiles);
+    }
+
+    /// <summary>
     /// Composites a run of a closed group into this layer as one element (11.4.8), within what the group's elements
     /// painted on the row.
     /// </summary>
@@ -58,6 +80,7 @@ internal sealed partial class SnapLayer
         int count,
         SnapLayer group,
         SnapColorConverter? converter,
+        SnapSpotMixer? spotMixer,
         in SnapRowValues coverage,
         in SnapRowValues mask,
         PdfPaint paint)
@@ -84,13 +107,13 @@ internal sealed partial class SnapLayer
         SnapRowValues runCoverage = coverage.Slice(offset, runCount);
         SnapRowValues runMask = mask.Slice(offset, runCount);
 
-        if (converter == null && !Knockout && SnapBlendFunctions.IsNormal(paint.BlendMode))
+        if (converter == null && spotMixer == null && !Knockout && SnapBlendFunctions.IsNormal(paint.BlendMode))
         {
             ComposePremultipliedGroupRow(y, start, runCount, groupValues, shapes, runCoverage, runMask, paint);
         }
         else
         {
-            ComposeSplitGroupRow(y, start, runCount, group, converter, groupValues, shapes, runCoverage, runMask, paint);
+            ComposeSplitGroupRow(y, start, runCount, group, converter, spotMixer, groupValues, shapes, runCoverage, runMask, paint);
         }
     }
 
@@ -115,10 +138,10 @@ internal sealed partial class SnapLayer
             groupAlphas = AsFloats(_groupAlpha.Value, firstPixel, runCount);
         }
 
-        SnapSourceRow row = new(y, start, runCount, SnapRowValues.One, coverage, shapes, SnapRowValues.One, mask, paint.Alpha, paint.AlphaIsShape);
+        SnapSourceRow row = new(y, start, runCount, SnapRowValues.One, coverage, shapes, SnapRowValues.One, mask, paint.Alpha, paint.AlphaIsShape, keptComponents: 0);
 
         MarkPainted(y, start, runCount);
-        SnapGroupCompositing.ComposeGroup(row, groupValues, results, groupShapes, groupAlphas, ColorSpace);
+        SnapGroupCompositing.ComposeGroup(row, groupValues, results, groupShapes, groupAlphas, ColorSpace, _componentCount);
     }
 
     private void ComposeSplitGroupRow(
@@ -127,17 +150,20 @@ internal sealed partial class SnapLayer
         int runCount,
         SnapLayer group,
         SnapColorConverter? converter,
+        SnapSpotMixer? spotMixer,
         in ReadOnlySpan<float> groupValues,
         in SnapRowValues shapes,
         in SnapRowValues coverage,
         in SnapRowValues mask,
         PdfPaint paint)
     {
-        int groupComponentCount = group.ColorSpace.Components;
+        int groupComponentCount = group._componentCount;
+        int groupProcessCount = group.ColorSpace.Components;
+        int processCount = ColorSpace.Components;
         Span<float> sourceColors = _scratch.GetSourceColors(runCount * _componentCount);
         Span<float> sourceAlphas = _scratch.GetSourceAlphas(runCount);
 
-        if (converter == null)
+        if (converter == null && spotMixer == null)
         {
             SnapGroupCompositing.SplitGroupResult(groupValues, sourceColors, sourceAlphas, _componentCount);
         }
@@ -145,12 +171,31 @@ internal sealed partial class SnapLayer
         {
             Span<float> groupColors = _scratch.GetGroupColors(runCount * groupComponentCount);
             SnapGroupCompositing.SplitGroupResult(groupValues, groupColors, sourceAlphas, groupComponentCount);
-            SnapGroupCompositing.ConvertGroupColors(converter, groupColors, groupComponentCount, sourceAlphas, sourceColors, _componentCount, runCount);
+
+            if (spotMixer != null)
+            {
+                sourceColors.Clear();
+                spotMixer.Mix(groupColors, groupComponentCount, sourceColors, _componentCount, runCount);
+            }
+            else if (converter == null)
+            {
+                sourceColors.Clear();
+                SnapGroupCompositing.CopyComponents(groupColors, groupComponentCount, 0, sourceColors, _componentCount, 0, processCount, runCount);
+            }
+            else
+            {
+                SnapGroupCompositing.ConvertGroupColors(converter, groupColors, groupComponentCount, sourceAlphas, sourceColors, _componentCount, runCount);
+            }
+
+            if (spotMixer == null && _componentCount > processCount)
+            {
+                SnapGroupCompositing.CopyComponents(groupColors, groupComponentCount, groupProcessCount, sourceColors, _componentCount, processCount, _componentCount - processCount, runCount);
+            }
         }
 
         SnapRowValues colors = new(sourceColors, false);
         SnapRowValues alphas = new(sourceAlphas, false);
-        SnapSourceRow row = new(y, start, runCount, colors, coverage, shapes, alphas, mask, paint.Alpha, paint.AlphaIsShape);
+        SnapSourceRow row = new(y, start, runCount, colors, coverage, shapes, alphas, mask, paint.Alpha, paint.AlphaIsShape, keptComponents: 0);
 
         Compose(row, paint.BlendMode);
     }
@@ -176,13 +221,56 @@ internal sealed partial class SnapLayer
 
     private void ComposeRun(in SnapSourceRow row, PdfBlendMode blendMode, int firstPixel, in Span<float> groupShapes)
     {
-        int count = row.Count;
         using SnapLayerRun run = OpenComposedRun(row, blendMode);
+
+        ComposeRunValues(row, blendMode, firstPixel, run.Values, groupShapes);
+    }
+
+    /// <summary>
+    /// Composites an element that overprints (ISO 32000-2 11.7.4): each component it keeps takes as its source color
+    /// what the special overprinting blend mode gives it in an implicit non-isolated, non-knockout group,
+    /// Cs′ = (1 − αb)·Cs + αb·Cb over the element's backdrop, and the run then composites with its own blend mode.
+    /// </summary>
+    private void ComposeOverprint(in SnapSourceRow row, PdfBlendMode blendMode, int firstPixel, in Span<float> groupShapes)
+    {
+        using SnapLayerRun run = _pixels.Open(row.Y, row.Left, row.Count);
         Span<float> results = run.Values;
+        Span<float> colors = _scratch.GetOverprintColors(row.Count * _componentCount);
+
+        if (Knockout)
+        {
+            Span<float> backdrops = _scratch.GetBackdrops(row.Count * _pixelStride);
+            ReadInitialBackdrop(row.Y, row.Left, backdrops);
+            SnapOverprintCompositing.ComputeOverprintColors(row, backdrops, colors, _componentCount);
+        }
+        else
+        {
+            SnapOverprintCompositing.ComputeOverprintColors(row, results, colors, _componentCount);
+        }
+
+        SnapSourceRow overprintRow = new(
+            row.Y,
+            row.Left,
+            row.Count,
+            new SnapRowValues(colors, false),
+            row.Coverage,
+            row.Shape,
+            row.Alpha,
+            row.Mask,
+            row.ConstantAlpha,
+            row.AlphaIsShape,
+            row.KeptComponents);
+
+        ComposeRunValues(overprintRow, blendMode, firstPixel, results, groupShapes);
+    }
+
+    private void ComposeRunValues(in SnapSourceRow row, PdfBlendMode blendMode, int firstPixel, in Span<float> results, in Span<float> groupShapes)
+    {
+        int count = row.Count;
 
         if (!Knockout && SnapBlendFunctions.IsNormal(blendMode))
         {
-            SnapElementCompositing.ComposeElement(row, results, groupShapes, ColorSpace);
+            SnapElementCompositing.ComposeElement(row, results, groupShapes, ColorSpace, _componentCount);
 
             if (_groupAlpha != null)
             {
@@ -264,7 +352,7 @@ internal sealed partial class SnapLayer
             int length = row.Count * _componentCount;
             Span<float> sourceTerms = _scratch.GetSourceTerms(length);
             Span<float> backdropColors = _scratch.GetBackdropColors(length);
-            SnapElementCompositing.ComputeSourceTerms(blendMode, row, backdrops, backdropColors, sourceTerms, ColorSpace);
+            SnapElementCompositing.ComputeSourceTerms(blendMode, row, backdrops, backdropColors, sourceTerms, ColorSpace, _componentCount);
 
             return new SnapRowValues(sourceTerms, false);
         }

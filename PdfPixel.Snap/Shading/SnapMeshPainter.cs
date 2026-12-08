@@ -12,15 +12,17 @@ internal readonly struct SnapMeshPainter : ISnapRowPainter
     private readonly PdfSnapSurface _surface;
     private readonly SnapMeshRows _rows;
     private readonly PdfPaint _paint;
+    private readonly ulong _keptComponents;
 
     /// <summary>
     /// Initializes a painter of the rows of <paramref name="rows"/>.
     /// </summary>
-    public SnapMeshPainter(PdfSnapSurface surface, SnapMeshRows rows, PdfPaint paint)
+    public SnapMeshPainter(PdfSnapSurface surface, SnapMeshRows rows, PdfPaint paint, ulong keptComponents)
     {
         _surface = surface;
         _rows = rows;
         _paint = paint;
+        _keptComponents = keptComponents;
     }
 
     /// <inheritdoc />
@@ -34,6 +36,6 @@ internal readonly struct SnapMeshPainter : ISnapRowPainter
         SnapRowValues colors = new(_rows.GetColors(left, count), false);
         SnapRowValues shapes = new(_rows.GetShapes(left, count), false);
 
-        _surface.PaintRow(y, left, count, coverage, colors, shapes, shapes, _paint.Alpha, _paint);
+        _surface.PaintRow(y, left, count, coverage, colors, shapes, shapes, _paint.Alpha, _paint, _keptComponents);
     }
 }

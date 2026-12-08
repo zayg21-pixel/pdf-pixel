@@ -19,6 +19,7 @@ internal sealed class SnapScratchBuffer
     private readonly ScratchRow<float> _backdrops = new();
     private readonly ScratchRow<float> _groupResults = new();
     private readonly ScratchRow<float> _sourceColors = new();
+    private readonly ScratchRow<float> _overprintColors = new();
     private readonly ScratchRow<float> _groupColors = new();
     private readonly ScratchRow<float> _sourceAlphas = new();
     private readonly ScratchRow<float> _rowColors = new();
@@ -41,6 +42,11 @@ internal sealed class SnapScratchBuffer
     public Span<float> GetGroupResults(int length) => _groupResults.Get(length);
 
     public Span<float> GetSourceColors(int length) => _sourceColors.Get(length);
+
+    /// <summary>
+    /// Returns a row for an overprinting element's colors, its kept components taken from the backdrop.
+    /// </summary>
+    public Span<float> GetOverprintColors(int length) => _overprintColors.Get(length);
 
     /// <summary>
     /// Returns a row for a closed group's colors in its own color space, before conversion.

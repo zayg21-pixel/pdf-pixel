@@ -8,7 +8,7 @@ namespace PdfPixel.Snap.Color;
 
 /// <summary>
 /// Identifies a <see cref="SnapColorConverter"/>, comparing color spaces, transfer function and device profiles by
-/// reference.
+/// reference and spot colorants by content.
 /// </summary>
 internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKey>
 {
@@ -19,6 +19,7 @@ internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKe
         bool useBlackPointCompensation,
         PdfTransferFunction? transferFunction,
         PdfColorSpaceConverter targetColorSpace,
+        SnapSpotColorants spotColorants,
         PdfDeviceProfiles deviceProfiles)
     {
         SourceColorSpace = sourceColorSpace;
@@ -27,6 +28,7 @@ internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKe
         UseBlackPointCompensation = useBlackPointCompensation;
         TransferFunction = transferFunction;
         TargetColorSpace = targetColorSpace;
+        SpotColorants = spotColorants;
         DeviceProfiles = deviceProfiles;
     }
 
@@ -45,6 +47,8 @@ internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKe
 
     public PdfColorSpaceConverter TargetColorSpace { get; }
 
+    public SnapSpotColorants SpotColorants { get; }
+
     /// <summary>
     /// Gets the color spaces device colors mean when they are converted.
     /// </summary>
@@ -59,6 +63,7 @@ internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKe
             && UseBlackPointCompensation == other.UseBlackPointCompensation
             && ReferenceEquals(TransferFunction, other.TransferFunction)
             && ReferenceEquals(TargetColorSpace, other.TargetColorSpace)
+            && SpotColorants.Equals(other.SpotColorants)
             && ReferenceEquals(DeviceProfiles, other.DeviceProfiles);
     }
 
@@ -75,6 +80,7 @@ internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKe
             UseBlackPointCompensation,
             RuntimeHelpers.GetHashCode(TransferFunction),
             RuntimeHelpers.GetHashCode(TargetColorSpace),
+            SpotColorants,
             RuntimeHelpers.GetHashCode(DeviceProfiles));
     }
 }

@@ -169,7 +169,7 @@ public static class PdfAnnotationGraphics
     /// <param name="opacity">The opacity the group is composited with.</param>
     internal static void DrawOpacityGroup(IPdfCommandProcessor processor, in PdfRectangle bounds, PdfCommandRecorder recorder, float opacity)
     {
-        PdfGroupSource source = new(new DrawRecordingCommand(recorder), OpacityGroup, bounds, null);
+        PdfGroupSource source = new(new DrawRecordingCommand(recorder), OpacityGroup, bounds, null, []);
         processor.Process(new DrawGroupCommand(source, PdfAnnotationPaintFactory.CreateOpacityLayerPaint(opacity)));
     }
 

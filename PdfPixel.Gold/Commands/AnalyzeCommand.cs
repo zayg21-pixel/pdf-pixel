@@ -1,3 +1,4 @@
+using PdfPixel.Color;
 using PdfPixel.Diagnostics;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Gold.Manifest;
@@ -22,7 +23,7 @@ internal static class AnalyzeCommand
     /// <summary>
     /// Analyzes every entry and returns the process exit code: 0 when none failed.
     /// </summary>
-    public static int Run(GoldPaths paths, PdfFontSubstitutor fontSubstitutor, List<GoldEntry> entries, RunOptions options)
+    public static int Run(GoldPaths paths, PdfFontSubstitutor fontSubstitutor, PdfDeviceProfiles workingProfiles, List<GoldEntry> entries, RunOptions options)
     {
         if (options.MeasureMemory)
         {
@@ -61,7 +62,7 @@ internal static class AnalyzeCommand
             {
                 try
                 {
-                    renderSeconds += Analyze(paths, fontSubstitutor, entry, options.MeasureMemory, timeOutliers, memoryOutliers);
+                    renderSeconds += Analyze(paths, fontSubstitutor, workingProfiles, entry, options.MeasureMemory, timeOutliers, memoryOutliers);
                 }
                 catch (Exception exception)
                 {
@@ -83,6 +84,7 @@ internal static class AnalyzeCommand
     private static double Analyze(
         GoldPaths paths,
         PdfFontSubstitutor fontSubstitutor,
+        PdfDeviceProfiles workingProfiles,
         GoldEntry entry,
         bool measureMemory,
         List<PageStatistics> timeOutliers,
@@ -99,7 +101,7 @@ internal static class AnalyzeCommand
 
         // The pages are pulled one at a time, so the clock and the memory reading cover the render of
         // a single page; the first page carries the cost of opening the document with it.
-        using IEnumerator<(int PageNumber, PdfImageSamples Samples)> renderedPages = PdfUtilities.RenderPages(fontSubstitutor, paths.GetSourcePath(entry.Name), entry.Pages, entry.Password).GetEnumerator();
+        using IEnumerator<(int PageNumber, PdfImageSamples Samples)> renderedPages = PdfUtilities.RenderPages(fontSubstitutor, workingProfiles, paths.GetSourcePath(entry.Name), entry).GetEnumerator();
 
         while (true)
         {

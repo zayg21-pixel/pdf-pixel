@@ -18,24 +18,36 @@ internal static class SnapElementCompositing
     /// <summary>
     /// Composites an element with Normal over the group's result and adds its shape to the group's, fg′ = fg ∪ fs.
     /// </summary>
-    public static void ComposeElement(in SnapSourceRow row, in Span<float> results, in Span<float> groupShapes, PdfColorSpaceConverter colorSpace)
+    public static void ComposeElement(in SnapSourceRow row, in Span<float> results, in Span<float> groupShapes, PdfColorSpaceConverter colorSpace, int componentCount)
     {
-        switch (colorSpace.GetBlendingColorModel())
+        if (componentCount != colorSpace.Components)
         {
-            case SnapBlendingColorModel.Gray:
+            ComposeOverResult(row, row.Color, results, componentCount);
+
+            if (!groupShapes.IsEmpty)
             {
-                ComposeElementGray(row, results, groupShapes);
-                break;
+                AccumulateShapes(row, groupShapes);
             }
-            case SnapBlendingColorModel.Rgb:
+        }
+        else
+        {
+            switch (colorSpace.GetBlendingColorModel())
             {
-                ComposeElementRgb(row, results, groupShapes);
-                break;
-            }
-            default:
-            {
-                ComposeElementCmyk(row, results, groupShapes);
-                break;
+                case SnapBlendingColorModel.Gray:
+                {
+                    ComposeElementGray(row, results, groupShapes);
+                    break;
+                }
+                case SnapBlendingColorModel.Rgb:
+                {
+                    ComposeElementRgb(row, results, groupShapes);
+                    break;
+                }
+                default:
+                {
+                    ComposeElementCmyk(row, results, groupShapes);
+                    break;
+                }
             }
         }
     }
@@ -101,9 +113,9 @@ internal static class SnapElementCompositing
         in ReadOnlySpan<float> backdrops,
         in Span<float> backdropColors,
         in Span<float> sourceTerms,
-        PdfColorSpaceConverter colorSpace)
+        PdfColorSpaceConverter colorSpace,
+        int componentCount)
     {
-        int componentCount = colorSpace.Components;
         int pixelStride = componentCount + 1;
         int count = row.Count;
         ref float backdrop = ref MemoryMarshal.GetReference(backdrops);
@@ -123,7 +135,7 @@ internal static class SnapElementCompositing
             backdropColor = ref Unsafe.Add(ref backdropColor, componentCount);
         }
 
-        SnapBlendFunctions.BlendRow(blendMode, backdropColors, row.Color, row.Coverage, sourceTerms, colorSpace);
+        SnapBlendFunctions.BlendRow(blendMode, backdropColors, row.Color, row.Coverage, sourceTerms, colorSpace, componentCount);
 
         int colorStep = row.Color.Step * componentCount;
         backdrop = ref MemoryMarshal.GetReference(backdrops);

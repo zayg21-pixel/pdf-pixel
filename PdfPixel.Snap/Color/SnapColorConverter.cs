@@ -20,12 +20,22 @@ internal sealed class SnapColorConverter
 
     private static readonly PdfRange ComplementRange = new(1f, 0f);
 
-    private readonly uint _targetByteCount;
+    private readonly uint _processByteCount;
+    private readonly uint _componentByteCount;
+    private readonly int _processComponentCount;
+    private readonly int _componentCount;
     private readonly PdfColorSampler _sampler;
+    private readonly IPdfColorTransform? _deviceCmykTransform;
+    private readonly PdfColorantComponent[]? _colorantComponents;
+    private readonly PdfPalette? _palette;
+    private readonly bool _paintsAllSpotColorants;
+    private readonly float _unpaintedProcessValue;
 
     public SnapColorConverter(in SnapColorConverterKey key)
     {
         int targetComponentCount = key.TargetColorSpace.Components;
+        _processComponentCount = targetComponentCount;
+        _componentCount = targetComponentCount + key.SpotColorants.Count;
         IsIdentity = key.TransferFunction == null
             && ReferenceEquals(key.DeviceColorMapping.Map(key.SourceColorSpace), key.TargetColorSpace);
 
@@ -55,7 +65,40 @@ internal sealed class SnapColorConverter
             SourceComponentCount = _sampler.InputComponentCount;
         }
 
-        _targetByteCount = (uint)(targetComponentCount * sizeof(float));
+        _processByteCount = (uint)(targetComponentCount * sizeof(float));
+        _componentByteCount = (uint)(_componentCount * sizeof(float));
+        _paintsAllSpotColorants = key.SourceColorSpace is PdfSeparationColorSpaceConverter separation
+            && separation.Colorants[0].Colorant == PdfColorant.All;
+        _unpaintedProcessValue = (key.TargetColorSpace.GetBlendingColorModel() == SnapBlendingColorModel.Cmyk) ? 0f : 1f;
+
+        PdfColorantMapping? mapping = PdfColorTransformFactory.GetColorantMapping(key.SourceColorSpace, key.TargetColorSpace, key.DeviceProfiles, key.SpotColorants.Colorants);
+
+        if (mapping == null)
+        {
+            if (!_paintsAllSpotColorants)
+            {
+                UnpaintedComponents = GetComponentBits(targetComponentCount, _componentCount);
+            }
+        }
+        else
+        {
+            UnpaintedComponents = GetUnpaintedComponents(mapping, _componentCount);
+
+            if (NamesSpotColorant(mapping, targetComponentCount))
+            {
+                _colorantComponents = [.. mapping.Components];
+
+                if (key.SourceColorSpace is PdfIndexedColorSpaceConverter indexed)
+                {
+                    _palette = indexed.Palette;
+                }
+            }
+        }
+
+        if (key.DeviceProfiles.IsDeviceCmyk(key.TargetColorSpace))
+        {
+            _deviceCmykTransform = PdfColorTransformFactory.CreateDeviceCmykTransform(key.SourceColorSpace, key.TargetColorSpace, key.DeviceProfiles);
+        }
     }
 
     /// <summary>
@@ -69,19 +112,135 @@ internal sealed class SnapColorConverter
     public bool IsIdentity { get; }
 
     /// <summary>
+    /// Gets the target components the source colorants do not name, one bit each, from bit 0 (ISO 32000-2, Table 146).
+    /// </summary>
+    public ulong UnpaintedComponents { get; }
+
+    /// <summary>
+    /// Returns the target components the nonzero overprint mode leaves to the backdrop for the source color
+    /// <paramref name="components"/> (ISO 32000-2 8.6.7, 11.7.4.3), one bit each from bit 0: those at 0.0 in the
+    /// DeviceCMYK color it paints in, when the target is DeviceCMYK or the device CMYK profile; none otherwise.
+    /// </summary>
+    public ulong GetZeroTintComponents(in ReadOnlySpan<float> components)
+    {
+        ulong zeroTintComponents = 0;
+
+        if (_deviceCmykTransform != null)
+        {
+            Span<float> source = stackalloc float[Math.Max(1, _deviceCmykTransform.InputComponentCount)];
+            Span<float> deviceCmyk = stackalloc float[_deviceCmykTransform.OutputComponentCount];
+
+            source.Clear();
+            components.Slice(0, Math.Min(components.Length, source.Length)).CopyTo(source);
+            _deviceCmykTransform.Transform(ref MemoryMarshal.GetReference(source), ref MemoryMarshal.GetReference(deviceCmyk));
+
+            for (int component = 0; component < deviceCmyk.Length; component++)
+            {
+                if (deviceCmyk[component] == 0)
+                {
+                    zeroTintComponents |= 1ul << component;
+                }
+            }
+        }
+
+        return zeroTintComponents;
+    }
+
+    /// <summary>
     /// Converts the <see cref="SourceComponentCount"/> components at <paramref name="components"/> into
     /// <paramref name="destination"/>.
     /// </summary>
     public void Convert(ref float components, ref float destination)
     {
-        if (IsIdentity)
+        if (_colorantComponents != null)
         {
-            Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref destination), ref Unsafe.As<float, byte>(ref components), _targetByteCount);
+            WriteColorants(_colorantComponents, ref components, ref destination);
         }
         else
         {
-            _sampler.Sample(ref components, ref destination);
+            if (IsIdentity)
+            {
+                Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref destination), ref Unsafe.As<float, byte>(ref components), _processByteCount);
+            }
+            else
+            {
+                _sampler.Sample(ref components, ref destination);
+            }
+
+            if (_componentCount > _processComponentCount)
+            {
+                float spotTint = _paintsAllSpotColorants ? components : 0;
+
+                for (int component = _processComponentCount; component < _componentCount; component++)
+                {
+                    Unsafe.Add(ref destination, component) = spotTint;
+                }
+            }
         }
+    }
+
+    // TODO: The transfer function is not applied to colorants written directly into spot components.
+    private void WriteColorants(PdfColorantComponent[] colorantComponents, ref float components, ref float destination)
+    {
+        Unsafe.InitBlockUnaligned(ref Unsafe.As<float, byte>(ref destination), 0, _componentByteCount);
+
+        for (int component = 0; component < _processComponentCount; component++)
+        {
+            Unsafe.Add(ref destination, component) = _unpaintedProcessValue;
+        }
+
+        if (_palette == null)
+        {
+            foreach (PdfColorantComponent colorantComponent in colorantComponents)
+            {
+                Unsafe.Add(ref destination, colorantComponent.TargetComponent) = Unsafe.Add(ref components, colorantComponent.SourceComponent);
+            }
+        }
+        else
+        {
+            ReadOnlySpan<float> baseComponents = _palette.GetColor(components).Components.Span;
+
+            foreach (PdfColorantComponent colorantComponent in colorantComponents)
+            {
+                Unsafe.Add(ref destination, colorantComponent.TargetComponent) = baseComponents[colorantComponent.SourceComponent];
+            }
+        }
+    }
+
+    private static bool NamesSpotColorant(PdfColorantMapping mapping, int processComponentCount)
+    {
+        var namesSpotColorant = false;
+
+        foreach (PdfColorantComponent colorantComponent in mapping.Components)
+        {
+            namesSpotColorant |= colorantComponent.TargetComponent >= processComponentCount;
+        }
+
+        return namesSpotColorant;
+    }
+
+    private static ulong GetUnpaintedComponents(PdfColorantMapping mapping, int componentCount)
+    {
+        ulong unpaintedComponents = GetComponentBits(0, componentCount);
+
+        foreach (PdfColorantComponent colorantComponent in mapping.Components)
+        {
+            unpaintedComponents &= ~(1ul << colorantComponent.TargetComponent);
+        }
+
+        return unpaintedComponents;
+    }
+
+    private static ulong GetComponentBits(int firstComponent, int endComponent)
+    {
+        ulong bits = 0;
+
+        for (int component = firstComponent; component < endComponent; component++)
+        {
+            bits |= 1ul << component;
+        }
+
+        return bits;
     }
 
     private static IPdfColorTransform[] CreateTransferTransforms(IPdfColorTransform colorTransform, PdfTransferFunction transferFunction, SnapBlendingColorModel colorModel)

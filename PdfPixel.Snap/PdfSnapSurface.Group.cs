@@ -1,3 +1,4 @@
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
@@ -8,6 +9,7 @@ using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Rasterization;
 using PdfPixel.Snap.Text;
 using PdfPixel.Snap.Transparency;
+using PdfPixel.Transparency;
 using System;
 using System.Runtime.CompilerServices;
 
@@ -93,12 +95,28 @@ public sealed partial class PdfSnapSurface
     private void DrawWithPaint<TGeometry>(TGeometry geometry, in PdfIntegerRectangle geometryBounds, PdfPaint paint, PdfGroupSource? source)
         where TGeometry : ISnapGeometry
     {
-        if (source == null)
+        if (source == null && GetColorPaint(paint).ColorSpace.PaintsNothing)
         {
-            float alpha = ResolveColor(paint, _sourceColor);
-            geometry.Draw(new SnapSolidRowPainter(this, _sourceColor, alpha, paint));
+            // Painting in the color space has no effect (ISO 32000-2 8.6.6.4).
         }
-        else if (ComposesAsElements(geometry, source, paint))
+        else if (source == null)
+        {
+            float[] color = GetSourceColor();
+            float alpha = ResolveColor(paint, color);
+            geometry.Draw(new SnapSolidRowPainter(this, color, alpha, paint, GetColorKeptComponents(paint)));
+        }
+        else
+        {
+            DrawGroupWithPaint(geometry, geometryBounds, paint, source);
+        }
+    }
+
+    private void DrawGroupWithPaint<TGeometry>(TGeometry geometry, in PdfIntegerRectangle geometryBounds, PdfPaint paint, PdfGroupSource source)
+        where TGeometry : ISnapGeometry
+    {
+        SnapLayerGroup resolvedGroup = ResolveSourceGroup(source);
+
+        if (ComposesAsElements(geometry, source, paint, resolvedGroup))
         {
             Save();
             _state.GroupPaint = paint;
@@ -112,7 +130,6 @@ public sealed partial class PdfSnapSurface
         else
         {
             PdfIntegerRectangle groupBounds = GetSourceBounds(source, geometryBounds);
-            SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(source.Group, _state.Target);
             using PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(groupBounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
             using SnapLayer group = SnapLayer.OpenElement(
                 SnapLayer.CreateResult(groupBounds, resolvedGroup, block.Memory),
@@ -130,16 +147,40 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Returns whether compositing <paramref name="source"/> as a group equals compositing its elements straight into
-    /// the target with the group's paint applied to each, under no soft mask, its content wholly inside the geometry.
+    /// Resolves the group of <paramref name="source"/> in the target. Opened on the root while overprint is applied, it
+    /// is the page's: it keeps the spot colorants its resources declare and, when its content overprints, blends in
+    /// the device CMYK profile, the native color space of the press it is made for.
     /// </summary>
-    private bool ComposesAsElements<TGeometry>(TGeometry geometry, PdfGroupSource source, PdfPaint paint)
+    private SnapLayerGroup ResolveSourceGroup(PdfGroupSource source)
+    {
+        SnapLayerGroup group = SnapLayerGroup.Resolve(source.Group, _state.Target);
+
+        if (_executionContext.Parameters.ApplyOverprint && ReferenceEquals(_state.Target, _root) && source.Tiling == null)
+        {
+            group = group.WithSpotColorants(SnapSpotColorants.FromSource(source));
+
+            if (source.UsesOverprint && source.Group.ColorSpace?.GetBlendingColorSpace() == null)
+            {
+                group = group.WithColorSpace(_executionContext.Parameters.DeviceProfiles.Cmyk);
+            }
+        }
+
+        return group;
+    }
+
+    /// <summary>
+    /// Returns whether compositing <paramref name="source"/> as <paramref name="resolvedGroup"/> equals compositing its
+    /// elements straight into the target with the group's paint applied to each, under no soft mask, its content wholly
+    /// inside the geometry and the group keeping the target's spot colorants.
+    /// </summary>
+    private bool ComposesAsElements<TGeometry>(TGeometry geometry, PdfGroupSource source, PdfPaint paint, SnapLayerGroup resolvedGroup)
         where TGeometry : ISnapGeometry
     {
         if (source.Tiling != null
             || _state.SoftMask != null
             || geometry.WholePixels == null
-            || source.Bounds == null)
+            || source.Bounds == null
+            || !resolvedGroup.SpotColorants.Equals(_state.Target.SpotColorants))
         {
             return false;
         }
@@ -147,21 +188,23 @@ public sealed partial class PdfSnapSurface
         PdfIntegerRectangle contentBounds = GetContentDeviceBounds(source.Bounds.Value);
 
         return PdfIntegerRectangle.Intersect(contentBounds, geometry.WholePixels.Value) == contentBounds
-            && (ComposesAsSingleElement(source, paint) || ComposesAsGroupElements(source, paint));
+            && (ComposesAsSingleElement(source, paint, resolvedGroup) || ComposesAsGroupElements(source, paint));
     }
 
     /// <summary>
     /// Returns whether <paramref name="source"/> is one element of Normal blend mode in the target's color space, its
-    /// alpha taken as shape as the group's is.
+    /// alpha taken as shape as the group's is, overprinting only in a non-isolated group, whose backdrop is the
+    /// target's.
     /// </summary>
-    private bool ComposesAsSingleElement(PdfGroupSource source, PdfPaint paint)
+    private bool ComposesAsSingleElement(PdfGroupSource source, PdfPaint paint, SnapLayerGroup resolvedGroup)
     {
         PdfPaint? elementPaint = source.SingleElement?.Paint;
 
         return elementPaint != null
             && SnapBlendFunctions.IsNormal(elementPaint.BlendMode)
+            && (!elementPaint.Overprint || !source.Group.Isolated)
             && elementPaint.AlphaIsShape == paint.AlphaIsShape
-            && ReferenceEquals(SnapLayerGroup.Resolve(source.Group, _state.Target).ColorSpace, _state.Target.ColorSpace);
+            && ReferenceEquals(resolvedGroup.ColorSpace, _state.Target.ColorSpace);
     }
 
     /// <summary>
@@ -341,10 +384,11 @@ public sealed partial class PdfSnapSurface
             SnapLayer parent = textObject.Parent;
             PdfIntegerRectangle bounds = group.ElementBounds;
             SnapColorConverter? converter = parent.GetGroupConverter(group, DefaultGroupPaint);
+            SnapSpotMixer? spotMixer = parent.GetSpotMixer(group, DefaultGroupPaint);
 
             for (int y = bounds.Top; y < bounds.Bottom; y++)
             {
-                parent.ComposeGroupRow(y, bounds.Left, bounds.Width, group, converter, SnapRowValues.One, SnapRowValues.One, DefaultGroupPaint);
+                parent.ComposeGroupRow(y, bounds.Left, bounds.Width, group, converter, spotMixer, SnapRowValues.One, SnapRowValues.One, DefaultGroupPaint);
             }
 
             if (ReferenceEquals(_state.Target, group))

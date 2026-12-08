@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using PdfPixel.Color;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Gold.Manifest;
 using PdfPixel.Gold.Commands;
@@ -33,6 +34,9 @@ internal sealed class Program
         }
 
         GoldManifest manifest = GoldManifest.Load(paths.ManifestPath);
+
+        // Device profiles from the Profiles folder, loaded once for the whole run, stand in for the ones a PDF does not define.
+        PdfDeviceProfiles workingProfiles = ProfileUtilities.LoadDeviceProfiles(paths);
         string[] runArguments = args[1..];
         string command = runArguments.Length > 0 ? runArguments[0] : string.Empty;
         string[] commandArguments = runArguments.Length > 0 ? runArguments[1..] : runArguments;
@@ -44,7 +48,7 @@ internal sealed class Program
 
         if (command == "add")
         {
-            return await AddCommand.RunAsync(paths, PdfFontSubstitutorFactory.Create(NullLoggerFactory.Instance), manifest, commandArguments);
+            return await AddCommand.RunAsync(paths, PdfFontSubstitutorFactory.Create(NullLoggerFactory.Instance), workingProfiles, manifest, commandArguments);
         }
 
         if (command == "remove")
@@ -70,21 +74,21 @@ internal sealed class Program
 
         if (command == "generate")
         {
-            return GenerateCommand.Run(paths, fontSubstitutor, entries, options);
+            return GenerateCommand.Run(paths, fontSubstitutor, workingProfiles, entries, options);
         }
 
         if (command == "analyze")
         {
-            return AnalyzeCommand.Run(paths, fontSubstitutor, entries, options);
+            return AnalyzeCommand.Run(paths, fontSubstitutor, workingProfiles, entries, options);
         }
 
-        return CompareCommand.Run(paths, fontSubstitutor, entries, options);
+        return CompareCommand.Run(paths, fontSubstitutor, workingProfiles, entries, options);
     }
 
     private static void PrintUsage()
     {
         Console.WriteLine("Usage: PdfPixel.Gold <working directory> [setup|add|remove|generate|analyze|compare] [options]");
-        Console.WriteLine("  <working directory>     folder holding gold.json, with Source, Snapshots and Inspect below it");
+        Console.WriteLine("  <working directory>     folder holding gold.json, with Source, Snapshots, Inspect and Profiles below it");
         Console.WriteLine("  setup                   downloads every PDF in gold.json that is not in the Source folder yet");
         Console.WriteLine("  <no command>            compares the short set against its golden snapshots");
         Console.WriteLine("  --full                  compares every registered PDF, slow ones included");
@@ -107,6 +111,8 @@ internal sealed class Program
         Console.WriteLine("Pages are 1-based and comma separated, as in \"1,2,5\"; leaving them out registers every page.");
         Console.WriteLine("An encrypted PDF needs --password; the password is stored in gold.json and reused by every run.");
         Console.WriteLine("A golden snapshot is written for every registered page that has none; existing goldens are kept.");
+        Console.WriteLine("DeviceGray.icc, DeviceRGB.icc and DeviceCMYK.icc in the Profiles folder, each optional, give device");
+        Console.WriteLine("colors their meaning wherever a PDF defines no output intent profile for them.");
         Console.WriteLine("With --inspect, the Inspect folder is cleared and refilled with, per differing page,");
         Console.WriteLine("the source PDF and its golden/result/diff PNGs, flat and named by PDF and page.");
         Console.WriteLine("Analyze renders to measure only: it compares no page and writes no file, and it closes");

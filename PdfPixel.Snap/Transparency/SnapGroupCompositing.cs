@@ -27,25 +27,53 @@ internal static class SnapGroupCompositing
         in Span<float> results,
         in Span<float> groupShapes,
         in Span<float> groupAlphas,
-        PdfColorSpaceConverter colorSpace)
+        PdfColorSpaceConverter colorSpace,
+        int componentCount)
     {
-        switch (colorSpace.GetBlendingColorModel())
+        if (componentCount != colorSpace.Components)
         {
-            case SnapBlendingColorModel.Gray:
+            ComposeGroupComponents(row, groupResults, results, groupShapes, groupAlphas, componentCount);
+        }
+        else
+        {
+            switch (colorSpace.GetBlendingColorModel())
             {
-                ComposeGroupGray(row, groupResults, results, groupShapes, groupAlphas);
-                break;
+                case SnapBlendingColorModel.Gray:
+                {
+                    ComposeGroupGray(row, groupResults, results, groupShapes, groupAlphas);
+                    break;
+                }
+                case SnapBlendingColorModel.Rgb:
+                {
+                    ComposeGroupRgb(row, groupResults, results, groupShapes, groupAlphas);
+                    break;
+                }
+                default:
+                {
+                    ComposeGroupCmyk(row, groupResults, results, groupShapes, groupAlphas);
+                    break;
+                }
             }
-            case SnapBlendingColorModel.Rgb:
-            {
-                ComposeGroupRgb(row, groupResults, results, groupShapes, groupAlphas);
-                break;
-            }
-            default:
-            {
-                ComposeGroupCmyk(row, groupResults, results, groupShapes, groupAlphas);
-                break;
-            }
+        }
+    }
+
+    /// <summary>
+    /// Copies <paramref name="count"/> components of each of <paramref name="pixelCount"/> pixels from
+    /// <paramref name="sources"/> into <paramref name="destinations"/>.
+    /// </summary>
+    public static void CopyComponents(
+        in ReadOnlySpan<float> sources,
+        int sourceStride,
+        int sourceFirst,
+        in Span<float> destinations,
+        int destinationStride,
+        int destinationFirst,
+        int count,
+        int pixelCount)
+    {
+        for (int index = 0; index < pixelCount; index++)
+        {
+            sources.Slice((index * sourceStride) + sourceFirst, count).CopyTo(destinations.Slice((index * destinationStride) + destinationFirst, count));
         }
     }
 
@@ -165,6 +193,74 @@ internal static class SnapGroupCompositing
             backdrop = ref Unsafe.Add(ref backdrop, pixelStride);
             groupAlpha = ref Unsafe.Add(ref groupAlpha, 1);
             value = ref Unsafe.Add(ref value, pixelStride);
+        }
+    }
+
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+    private static void ComposeGroupComponents(
+        in SnapSourceRow row,
+        in ReadOnlySpan<float> groupResults,
+        in Span<float> results,
+        in Span<float> groupShapes,
+        in Span<float> groupAlphas,
+        int componentCount)
+    {
+        int pixelStride = componentCount + 1;
+        ref float pixel = ref MemoryMarshal.GetReference(results);
+        ref float source = ref MemoryMarshal.GetReference(groupResults);
+        ref float groupShape = ref MemoryMarshal.GetReference(groupShapes);
+        bool keepsShape = !groupShapes.IsEmpty;
+        int groupShapeStep = keepsShape ? 1 : 0;
+        ref float groupAlpha = ref MemoryMarshal.GetReference(groupAlphas);
+        bool keepsGroupAlphas = !groupAlphas.IsEmpty;
+        int groupAlphaStep = keepsGroupAlphas ? 1 : 0;
+        ref float coverage = ref MemoryMarshal.GetReference(row.Coverage.Values);
+        ref float shape = ref MemoryMarshal.GetReference(row.Shape.Values);
+        ref float alpha = ref MemoryMarshal.GetReference(row.Alpha.Values);
+        ref float mask = ref MemoryMarshal.GetReference(row.Mask.Values);
+        int coverageStep = row.Coverage.Step;
+        int shapeStep = row.Shape.Step;
+        int alphaStep = row.Alpha.Step;
+        int maskStep = row.Mask.Step;
+
+        for (int index = 0; index < row.Count; index++)
+        {
+            if (coverage > 0)
+            {
+                float factor = row.GetSourceAlpha(coverage, alpha, mask);
+                float sourceAlpha = Unsafe.Add(ref source, componentCount) * factor;
+                float keep = 1 - sourceAlpha;
+
+                if (keepsShape)
+                {
+                    groupShape = SnapCompositing.Union(groupShape, row.GetSourceShape(coverage, shape, mask));
+                }
+
+                if (keepsGroupAlphas)
+                {
+                    groupAlpha = SnapCompositing.Union(groupAlpha, sourceAlpha);
+                }
+
+                for (int component = 0; component < componentCount; component++)
+                {
+                    ref float value = ref Unsafe.Add(ref pixel, component);
+                    value = (keep * value) + (factor * Unsafe.Add(ref source, component));
+                }
+
+                ref float pixelAlpha = ref Unsafe.Add(ref pixel, componentCount);
+                pixelAlpha = (keep * pixelAlpha) + sourceAlpha;
+            }
+
+            pixel = ref Unsafe.Add(ref pixel, pixelStride);
+            source = ref Unsafe.Add(ref source, pixelStride);
+            groupShape = ref Unsafe.Add(ref groupShape, groupShapeStep);
+            groupAlpha = ref Unsafe.Add(ref groupAlpha, groupAlphaStep);
+            coverage = ref Unsafe.Add(ref coverage, coverageStep);
+            shape = ref Unsafe.Add(ref shape, shapeStep);
+            alpha = ref Unsafe.Add(ref alpha, alphaStep);
+            mask = ref Unsafe.Add(ref mask, maskStep);
         }
     }
 

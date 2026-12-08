@@ -66,6 +66,16 @@ public sealed class PdfDeviceProfiles
     }
 
     /// <summary>
+    /// Returns whether <paramref name="colorSpace"/> is the device CMYK space: DeviceCMYK or <see cref="Cmyk"/>.
+    /// </summary>
+    /// <param name="colorSpace">The color space to test.</param>
+    public bool IsDeviceCmyk(PdfColorSpaceConverter colorSpace)
+    {
+        return colorSpace is PdfDeviceCmykColorSpaceConverter
+            || ReferenceEquals(colorSpace, Cmyk);
+    }
+
+    /// <summary>
     /// Returns the transform taking device values of <paramref name="componentCount"/> components to the profile
     /// connection space.
     /// </summary>

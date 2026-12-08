@@ -77,12 +77,16 @@ public sealed partial class PdfSnapSurface
         }
 
         PrepareTextObjectDraw(paint);
-        PaintVertices(vertices, paint);
+
+        if (!paint.ColorSpace.PaintsNothing)
+        {
+            PaintVertices(vertices, paint);
+        }
     }
 
     /// <summary>
-    /// Draws a shading evaluated per pixel from its definition (ISO 32000-2 8.7.4.5); meshes and function grids paint by
-    /// pixel centers, and the BBox clips like any clip (Table 77).
+    /// Draws a shading evaluated per pixel from its definition (ISO 32000-2 8.7.4.5); shadings are never antialiased:
+    /// mesh triangles paint the pixels they touch, function grids and the BBox (Table 77) paint by pixel centers.
     /// </summary>
     private void DrawShading(PdfShadingContent content, PdfPaint paint)
     {
@@ -93,7 +97,11 @@ public sealed partial class PdfSnapSurface
 
         PrepareTextObjectDraw(paint);
 
-        if (content.Axial != null)
+        if (paint.ColorSpace.PaintsNothing)
+        {
+            // Painting in the color space has no effect (ISO 32000-2 8.6.6.4).
+        }
+        else if (content.Axial != null)
         {
             PaintAxialGradient(content.Axial, paint, content.GetBounds());
         }
@@ -135,14 +143,14 @@ public sealed partial class PdfSnapSurface
 
     private void PaintParametricShading(SnapGradientRamp ramp, PdfPaint paint, PdfRectangle? bounds, SnapShadingParameter getParameter)
     {
-        SnapParametricShadingPainter painter = new(this, ramp, getParameter, _state.DeviceMatrix.Invert(), paint);
+        SnapParametricShadingPainter painter = new(this, ramp, getParameter, _state.DeviceMatrix.Invert(), paint, GetKeptComponents(paint, _state.Target.GetConverter(paint)));
 
         if (bounds != null)
         {
             PdfPathBuilder builder = new();
             builder.AddRect(bounds.Value);
 
-            DrawShape(builder.ToPath(), snapsRectangle: !IsType3GlyphContent(), painter);
+            DrawShape(builder.ToPath(), snapsRectangle: !IsType3GlyphContent(), areaCoverage: false, painter);
         }
         else
         {
@@ -152,8 +160,8 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Paints a mesh of Gouraud-shaded triangles: each claims the pixel centers it contains, and the gathered colors are
-    /// painted once per pixel, so shared edges show no seam.
+    /// Paints a mesh of Gouraud-shaded triangles: each claims the pixels it touches, and the gathered colors are painted
+    /// once per pixel, so shared edges show no seam.
     /// </summary>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
@@ -187,7 +195,7 @@ public sealed partial class PdfSnapSurface
             maxY = Math.Max(maxY, position.Y);
         }
 
-        PdfIntegerRectangle meshBounds = PdfIntegerRectangle.Intersect(PdfSnapGrid.RoundOut(new PdfRectangle(minX, minY, maxX, maxY)), GetDrawLimits());
+        PdfIntegerRectangle meshBounds = PdfIntegerRectangle.Intersect(PdfSnapGrid.GetTouchedPixels(new PdfRectangle(minX, minY, maxX, maxY)), GetDrawLimits());
 
         if (meshBounds.Width <= 0 || meshBounds.Height <= 0)
         {
@@ -195,7 +203,7 @@ public sealed partial class PdfSnapSurface
         }
 
         using SnapMeshRows rows = new(mesh, positionsBlock.Memory, meshBounds, converter, ComponentCount, Scratch.MemoryPool);
-        SnapMeshPainter painter = new(this, rows, paint);
+        SnapMeshPainter painter = new(this, rows, paint, GetKeptComponents(paint, converter));
         Draw(new SnapRectangleSource(Rasterizer, meshBounds, GetDrawLimits()), painter);
     }
 
@@ -237,7 +245,7 @@ public sealed partial class PdfSnapSurface
         PdfRectangle gridFootprint = new(0, 0, width, height);
         PdfIntegerRectangle? pixels = PdfSnapGrid.GetImagePixels(gridFootprint, placement);
 
-        SnapFunctionShadingPainter painter = new(this, gridColorsBlock.Memory, width, height, placement.Invert(), paint);
+        SnapFunctionShadingPainter painter = new(this, gridColorsBlock.Memory, width, height, placement.Invert(), paint, GetKeptComponents(paint, converter));
 
         if (pixels != null)
         {

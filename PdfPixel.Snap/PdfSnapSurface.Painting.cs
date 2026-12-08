@@ -16,7 +16,7 @@ public sealed partial class PdfSnapSurface
 {
     internal SnapLayer Target => _state.Target;
 
-    internal int ComponentCount => _state.Target.ColorSpace.Components;
+    internal int ComponentCount => _state.Target.ComponentCount;
 
     /// <summary>
     /// Gets the pixels drawing can reach: the current group within the current clip.
@@ -30,6 +30,33 @@ public sealed partial class PdfSnapSurface
 
     internal Span<float> GetRowColors(int count) => Scratch.GetRowColors(count * ComponentCount);
 
+    /// <summary>
+    /// Returns the buffer an element's color is written to, at least <see cref="ComponentCount"/> long.
+    /// </summary>
+    private float[] GetSourceColor()
+    {
+        if (_sourceColor.Length < ComponentCount)
+        {
+            _sourceColor = new float[ComponentCount];
+        }
+
+        return _sourceColor;
+    }
+
+    /// <summary>
+    /// Returns the buffer the color of a paint taken by an image is written to, at least <see cref="ComponentCount"/>
+    /// long.
+    /// </summary>
+    private float[] GetGroupColor()
+    {
+        if (_groupColor.Length < ComponentCount)
+        {
+            _groupColor = new float[ComponentCount];
+        }
+
+        return _groupColor;
+    }
+
     internal Span<float> GetRowObjectShapes(int count) => Scratch.GetRowObjectShapes(count);
 
     internal Span<float> GetRowAlphas(int count) => Scratch.GetRowAlphas(count);
@@ -37,8 +64,20 @@ public sealed partial class PdfSnapSurface
     /// <summary>
     /// Composites a run of an elementary object into the current group with the soft mask in effect.
     /// </summary>
-    internal void PaintRow(int y, int left, int count, in SnapRowValues coverage, in SnapRowValues colors, in SnapRowValues shapes, in SnapRowValues alphas, float constantAlpha, PdfPaint paint)
-        => PaintRow(y, left, count, coverage, colors, shapes, alphas, constantAlpha, paint, GetMaskRow(y, left, count));
+    internal void PaintRow(
+        int y,
+        int left,
+        int count,
+        in SnapRowValues coverage,
+        in SnapRowValues colors,
+        in SnapRowValues shapes,
+        in SnapRowValues alphas,
+        float constantAlpha,
+        PdfPaint paint,
+        ulong keptComponents)
+    {
+        PaintRow(y, left, count, coverage, colors, shapes, alphas, constantAlpha, paint, keptComponents, GetMaskRow(y, left, count));
+    }
 
     /// <summary>
     /// Composites a run of an elementary object with <paramref name="mask"/> in place of the soft mask in effect.
@@ -53,11 +92,47 @@ public sealed partial class PdfSnapSurface
         in SnapRowValues alphas,
         float constantAlpha,
         PdfPaint paint,
+        ulong keptComponents,
         in SnapRowValues mask)
     {
-        SnapSourceRow row = new(y, left, count, colors, coverage, shapes, alphas, mask, constantAlpha, paint.AlphaIsShape);
+        SnapSourceRow row = new(y, left, count, colors, coverage, shapes, alphas, mask, constantAlpha, paint.AlphaIsShape, keptComponents);
 
         _state.Target.Compose(row, paint.BlendMode);
+    }
+
+    /// <summary>
+    /// Returns the target components an element painted in colors converted by <paramref name="converter"/> leaves to
+    /// the backdrop (ISO 32000-2 11.7.4): when overprint is applied, those its colorants do not name.
+    /// </summary>
+    private ulong GetKeptComponents(PdfPaint paint, SnapColorConverter converter)
+    {
+        if (_executionContext.Parameters.ApplyOverprint && paint.Overprint)
+        {
+            return converter.UnpaintedComponents;
+        }
+        else
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>
+    /// Returns the target components an element painted in the paint's color, or the tint's, leaves to the backdrop
+    /// (ISO 32000-2 8.6.7, 11.7.4): under overprint, those its colorants do not name and, in the nonzero overprint
+    /// mode, those at 0.0 in the DeviceCMYK color it paints in.
+    /// </summary>
+    private ulong GetColorKeptComponents(PdfPaint paint)
+    {
+        PdfPaint colorPaint = GetColorPaint(paint);
+        SnapColorConverter converter = _state.Target.GetConverter(colorPaint);
+        ulong keptComponents = GetKeptComponents(colorPaint, converter);
+
+        if (_executionContext.Parameters.ApplyOverprint && colorPaint.Overprint && colorPaint.OverprintMode == PdfOverprintMode.NonZero)
+        {
+            keptComponents |= converter.GetZeroTintComponents(colorPaint.Color.Components.Span);
+        }
+
+        return keptComponents;
     }
 
     /// <summary>
@@ -72,6 +147,22 @@ public sealed partial class PdfSnapSurface
         else
         {
             return GetSoftMaskRow(_state.SoftMask, y, left, count);
+        }
+    }
+
+    /// <summary>
+    /// Returns the paint whose color an element painted with <paramref name="paint"/> takes: the tint when one is in
+    /// effect.
+    /// </summary>
+    private PdfPaint GetColorPaint(PdfPaint paint)
+    {
+        if (_state.TintPaint == null)
+        {
+            return paint;
+        }
+        else
+        {
+            return _state.TintPaint;
         }
     }
 
@@ -115,7 +206,7 @@ public sealed partial class PdfSnapSurface
         return paint.Alpha;
     }
 
-    private void DrawShape<TPainter>(PdfPath outline, bool snapsRectangle, TPainter painter)
+    private void DrawShape<TPainter>(PdfPath outline, bool snapsRectangle, bool areaCoverage, TPainter painter)
         where TPainter : ISnapRowPainter
     {
         PdfMatrix deviceMatrix = _state.DeviceMatrix;
@@ -134,7 +225,7 @@ public sealed partial class PdfSnapSurface
         {
             SnapEdgeList edges = Rasterizer.StartOutline();
             edges.AddPath(outline, deviceMatrix);
-            Draw(new SnapOutlineSource(Rasterizer, edges, outline.FillType, _executionContext.Parameters.Antialias, GetDrawLimits()), painter);
+            Draw(new SnapOutlineSource(Rasterizer, edges, outline.FillType, areaCoverage, GetDrawLimits()), painter);
         }
     }
 

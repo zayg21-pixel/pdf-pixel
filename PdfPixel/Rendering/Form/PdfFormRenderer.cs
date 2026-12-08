@@ -118,7 +118,7 @@ internal class PdfFormRenderer
     {
         PdfTransparencyGroupContext groupContext = new(group.ResolveColorSpace(graphicsState.Host.Resources), group.Isolated, group.Knockout);
         DrawRecordingCommand recording = new(RecordContent(formXObject, graphicsState, startsGroup: true));
-        PdfGroupSource source = new(recording, groupContext, formXObject.BoundingBox, null);
+        PdfGroupSource source = new(recording, groupContext, formXObject.BoundingBox, null, []);
         PdfPaint formPaint = PdfPaintFactory.CreateCompositionLayerPaint(graphicsState);
 
         processor.Process(new DrawGroupCommand(source, formPaint));

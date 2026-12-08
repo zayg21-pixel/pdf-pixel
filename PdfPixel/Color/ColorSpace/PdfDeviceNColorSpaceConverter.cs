@@ -13,15 +13,24 @@ public sealed class PdfDeviceNColorSpaceConverter : PdfColorSpaceConverter
 {
     internal PdfDeviceNColorSpaceConverter(PdfString?[]? names, PdfColorSpaceConverter? alternateSpace, PdfFunction? tintTransform)
     {
-        Names = names ?? Array.Empty<PdfString?>();
         AlternateSpace = alternateSpace ?? PdfDeviceRgbColorSpaceConverter.Instance;
         TintTransform = tintTransform;
+
+        PdfString?[] colorantNames = names ?? Array.Empty<PdfString?>();
+        var colorants = new PdfNamedColorant[colorantNames.Length];
+
+        for (int index = 0; index < colorants.Length; index++)
+        {
+            colorants[index] = new PdfNamedColorant(colorantNames[index], this, index);
+        }
+
+        Colorants = colorants;
     }
 
     /// <summary>
-    /// Gets the names of the colorants this space's components are tints of (names).
+    /// Gets the colorants this space's components are tints of (names), one per component.
     /// </summary>
-    public IReadOnlyList<PdfString?> Names { get; }
+    public override IReadOnlyList<PdfNamedColorant> Colorants { get; }
 
     /// <summary>
     /// Gets the alternate color space (alternateSpace), or DeviceRGB when absent.
@@ -34,7 +43,7 @@ public sealed class PdfDeviceNColorSpaceConverter : PdfColorSpaceConverter
     public PdfFunction? TintTransform { get; }
 
     /// <inheritdoc />
-    public override int Components => (Names.Count > 0) ? Names.Count : 1;
+    public override int Components => (Colorants.Count > 0) ? Colorants.Count : 1;
 
     /// <inheritdoc />
     public override bool IsDevice => false;

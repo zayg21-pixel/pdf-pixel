@@ -125,7 +125,8 @@ public sealed partial class PdfSnapSurface
         // TODO: A turned or skewed pattern can give a window bigger than this surface, as the window spans the
         // painted area's bounds in pattern space; a window layer is meant never to be bigger than the surface.
         PdfIntegerRectangle windowBounds = new(0, 0, width, height);
-        SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(windowGroup, parent: null);
+        SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(windowGroup, parent: null)
+            .WithSpotColorants(_state.Target.SpotColorants);
         using PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(windowBounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
         using SnapLayer layer = SnapLayer.OpenElement(
             SnapLayer.CreateResult(windowBounds, resolvedGroup, block.Memory),
@@ -144,7 +145,7 @@ public sealed partial class PdfSnapSurface
             _state.TintPaint = source.Recording.TintPaint;
             DrawCells(source.Recording.Recorder, tiling, tiling.ComputeCellGrid(area));
 
-            int componentCount = layer.ColorSpace.Components;
+            int componentCount = layer.ComponentCount;
 
             for (int row = 0; row < height; row++)
             {

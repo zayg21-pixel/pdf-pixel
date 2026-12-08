@@ -2,6 +2,7 @@ using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Rendering;
+using PdfPixel.Resources;
 using PdfPixel.Shading;
 
 namespace PdfPixel.Pattern;
@@ -59,10 +60,17 @@ internal static class PdfPatternParser
         PdfArray? matrixArray = dictionary.GetArray(PdfTokens.MatrixKey);
         PdfMatrix matrix = PdfMatrix.FromArray(matrixArray) ?? PdfMatrix.Identity;
 
+        PdfResourceNode? resources = null;
+        PdfResourceDictionary? resourceDictionary = PdfResourceDictionary.GetResourceDictionary(dictionary, PdfTokens.ResourcesKey);
+        if (resourceDictionary != null)
+        {
+            resources = new PdfResourceNode(dictionary.Document, resourceDictionary, null);
+        }
+
         return new PdfTilingPattern(
             patternObject.Reference.Value,
             patternObject.Stream,
-            dictionary.GetDictionary(PdfTokens.ResourcesKey),
+            resources,
             boundingBox,
             xStep,
             yStep,

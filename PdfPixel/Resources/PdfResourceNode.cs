@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Color.ColorSpace;
+using PdfPixel.Commands;
 using PdfPixel.Files;
 using PdfPixel.Fonts;
 using PdfPixel.Objects;
@@ -251,6 +252,33 @@ internal sealed class PdfResourceNode
         }
 
         return default;
+    }
+
+    /// <summary>
+    /// Gets the spaces naming spot colorants these resources declare, inherited ones included.
+    /// </summary>
+    public List<PdfSpotColorSpace> GetSpotColorSpaces() => GetSpotColorSpaces([]);
+
+    /// <summary>
+    /// Gets the spaces naming spot colorants these resources declare, inherited ones included.
+    /// </summary>
+    /// <param name="walkedOwners">The forms, tiling patterns and Type 3 fonts already walked, whose resources are skipped.</param>
+    public List<PdfSpotColorSpace> GetSpotColorSpaces(HashSet<PdfReference> walkedOwners)
+    {
+        List<PdfSpotColorSpace> spotColorSpaces = [];
+
+        for (var node = this; node != null; node = node._parent)
+        {
+            foreach (PdfSpotColorSpace spotColorSpace in node._resources.GetSpotColorSpaces(walkedOwners))
+            {
+                if (!spotColorSpaces.Contains(spotColorSpace))
+                {
+                    spotColorSpaces.Add(spotColorSpace);
+                }
+            }
+        }
+
+        return spotColorSpaces;
     }
 
     private PdfColorSpaceConverter? ResolveDeviceColorSpace(in PdfString defaultKey, int componentCount)

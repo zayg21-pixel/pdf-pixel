@@ -11,15 +11,15 @@ namespace PdfPixel.Snap.Shading;
 
 /// <summary>
 /// The colors and shapes a mesh's triangles give one row of the mesh bounds at a time, rows taken top to bottom: each
-/// triangle claims the pixel centers it contains, a later triangle over an earlier one.
+/// triangle claims the pixels it touches, a later triangle over an earlier one.
 /// </summary>
 internal sealed class SnapMeshRows : IDisposable
 {
     private readonly PdfVertices _mesh;
-    private readonly Memory<byte> _devicePositions;
     private readonly PdfIntegerRectangle _meshBounds;
     private readonly SnapColorConverter _converter;
     private readonly int _componentCount;
+    private readonly PdfMemoryBlock _triangles;
     private readonly PdfMemoryBlock _orderedTriangles;
     private readonly PdfMemoryBlock _rowEnds;
     private readonly PdfMemoryBlock _activeTriangles;
@@ -44,7 +44,6 @@ internal sealed class SnapMeshRows : IDisposable
         PdfMemoryPool memoryPool)
     {
         _mesh = mesh;
-        _devicePositions = devicePositions;
         _meshBounds = meshBounds;
         _converter = converter;
         _componentCount = componentCount;
@@ -52,6 +51,7 @@ internal sealed class SnapMeshRows : IDisposable
 
         int triangleCount = (mesh.Indices != null) ? mesh.Indices.Length / 3 : mesh.Positions.Length / 3;
         int rowCount = meshBounds.Height;
+        _triangles = memoryPool.Rent(triangleCount * Unsafe.SizeOf<SnapTriangle>(), (int)PdfSnapMemoryCategory.Shadings);
         _orderedTriangles = memoryPool.Rent(triangleCount * Unsafe.SizeOf<SnapMeshTriangleRows>(), (int)PdfSnapMemoryCategory.Shadings);
         _activeTriangles = memoryPool.Rent(triangleCount * Unsafe.SizeOf<SnapMeshTriangleRows>(), (int)PdfSnapMemoryCategory.Shadings);
         _rowEnds = memoryPool.Rent(rowCount * sizeof(int), (int)PdfSnapMemoryCategory.Shadings);
@@ -59,16 +59,23 @@ internal sealed class SnapMeshRows : IDisposable
         _shapes = memoryPool.Rent(meshBounds.Width * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
 
         // The active triangles' storage holds every triangle's rows, by mesh order, until they are sorted by first row.
-        ref SnapMeshTriangleRows triangles = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapMeshTriangleRows>(_activeTriangles.Memory.Span));
+        ref SnapMeshTriangleRows triangleRows = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapMeshTriangleRows>(_activeTriangles.Memory.Span));
         ref SnapMeshTriangleRows orderedTriangles = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapMeshTriangleRows>(_orderedTriangles.Memory.Span));
         ref int rowEnds = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(_rowEnds.Memory.Span));
+        ref SnapTriangle triangles = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapTriangle>(_triangles.Memory.Span));
         ref PdfPoint positions = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, PdfPoint>(devicePositions.Span));
         MemoryMarshal.Cast<byte, int>(_rowEnds.Memory.Span).Clear();
 
-        for (int triangle = 0; triangle < triangleCount; triangle++)
+        for (int triangleIndex = 0; triangleIndex < triangleCount; triangleIndex++)
         {
-            SnapMeshTriangleRows rows = GetTriangleRows(ref positions, triangle);
-            Unsafe.Add(ref triangles, triangle) = rows;
+            ref SnapTriangle triangle = ref Unsafe.Add(ref triangles, triangleIndex);
+            triangle = new SnapTriangle(
+                Unsafe.Add(ref positions, GetVertex(triangleIndex, 0)),
+                Unsafe.Add(ref positions, GetVertex(triangleIndex, 1)),
+                Unsafe.Add(ref positions, GetVertex(triangleIndex, 2)));
+
+            SnapMeshTriangleRows rows = GetTriangleRows(triangle, triangleIndex);
+            Unsafe.Add(ref triangleRows, triangleIndex) = rows;
 
             if (rows.Top < rows.Bottom)
             {
@@ -85,9 +92,9 @@ internal sealed class SnapMeshRows : IDisposable
             rowStart += rowTriangleCount;
         }
 
-        for (int triangle = 0; triangle < triangleCount; triangle++)
+        for (int triangleIndex = 0; triangleIndex < triangleCount; triangleIndex++)
         {
-            SnapMeshTriangleRows rows = Unsafe.Add(ref triangles, triangle);
+            SnapMeshTriangleRows rows = Unsafe.Add(ref triangleRows, triangleIndex);
 
             if (rows.Top < rows.Bottom)
             {
@@ -156,12 +163,13 @@ internal sealed class SnapMeshRows : IDisposable
         _colors.Memory.Span.Clear();
         _shapes.Memory.Span.Clear();
 
-        ref PdfPoint positions = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, PdfPoint>(_devicePositions.Span));
+        ref SnapTriangle triangles = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapTriangle>(_triangles.Memory.Span));
         PdfIntegerRectangle rowBounds = new(_meshBounds.Left, y, _meshBounds.Right, y + 1);
 
         for (int index = 0; index < _activeCount; index++)
         {
-            ShadeTriangle(ref positions, Unsafe.Add(ref activeTriangles, index).Triangle, rowBounds);
+            int triangleIndex = Unsafe.Add(ref activeTriangles, index).Triangle;
+            ShadeTriangle(Unsafe.Add(ref triangles, triangleIndex), triangleIndex, rowBounds);
         }
     }
 
@@ -217,69 +225,49 @@ internal sealed class SnapMeshRows : IDisposable
     /// Returns the rows within the mesh bounds in which the triangle may claim pixels, none when it claims none.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private SnapMeshTriangleRows GetTriangleRows(ref PdfPoint positions, int triangle)
+    private SnapMeshTriangleRows GetTriangleRows(in SnapTriangle triangle, int triangleIndex)
     {
-        PdfPoint point0 = Unsafe.Add(ref positions, GetVertex(triangle, 0));
-        PdfPoint point1 = Unsafe.Add(ref positions, GetVertex(triangle, 1));
-        PdfPoint point2 = Unsafe.Add(ref positions, GetVertex(triangle, 2));
+        PdfIntegerRectangle? touchedPixels = triangle.TouchedPixels;
+        SnapMeshTriangleRows rows = new(triangleIndex, _meshBounds.Top, _meshBounds.Top);
 
-        if (GetDoubleArea(point0, point1, point2) == 0)
+        if (touchedPixels != null)
         {
-            return new SnapMeshTriangleRows(triangle, _meshBounds.Top, _meshBounds.Top);
+            PdfIntegerRectangle bounds = PdfIntegerRectangle.Intersect(touchedPixels.Value, _meshBounds);
+
+            if (bounds.Width > 0 && bounds.Height > 0)
+            {
+                rows = new SnapMeshTriangleRows(triangleIndex, bounds.Top, bounds.Bottom);
+            }
         }
 
-        float minX = Math.Min(point0.X, Math.Min(point1.X, point2.X));
-        float minY = Math.Min(point0.Y, Math.Min(point1.Y, point2.Y));
-        float maxX = Math.Max(point0.X, Math.Max(point1.X, point2.X));
-        float maxY = Math.Max(point0.Y, Math.Max(point1.Y, point2.Y));
-        PdfIntegerRectangle bounds = PdfIntegerRectangle.Intersect(PdfSnapGrid.RoundOut(new PdfRectangle(minX, minY, maxX, maxY)), _meshBounds);
-
-        if (bounds.Width <= 0 || bounds.Height <= 0)
-        {
-            return new SnapMeshTriangleRows(triangle, _meshBounds.Top, _meshBounds.Top);
-        }
-
-        return new SnapMeshTriangleRows(triangle, bounds.Top, bounds.Bottom);
+        return rows;
     }
 
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void ShadeTriangle(ref PdfPoint positions, int triangle, in PdfIntegerRectangle rowBounds)
+    private void ShadeTriangle(in SnapTriangle triangle, int triangleIndex, in PdfIntegerRectangle rowBounds)
     {
-        int first = GetVertex(triangle, 0);
-        int second = GetVertex(triangle, 1);
-        int third = GetVertex(triangle, 2);
-        PdfPoint point0 = Unsafe.Add(ref positions, first);
-        PdfPoint point1 = Unsafe.Add(ref positions, second);
-        PdfPoint point2 = Unsafe.Add(ref positions, third);
-
         SnapMeshTriangleSink sink = new(
             _converter,
-            point0,
-            point1,
-            point2,
+            triangle,
             _mesh.Colors,
-            first * _mesh.ComponentCount,
-            second * _mesh.ComponentCount,
-            third * _mesh.ComponentCount,
+            GetVertex(triangleIndex, 0) * _mesh.ComponentCount,
+            GetVertex(triangleIndex, 1) * _mesh.ComponentCount,
+            GetVertex(triangleIndex, 2) * _mesh.ComponentCount,
             _mesh.ComponentCount,
-            GetDoubleArea(point0, point1, point2),
             rowBounds,
             _componentCount,
             _colors.Memory,
             _shapes.Memory);
 
-        SnapRasterizer.FillTriangle(point0, point1, point2, rowBounds, ref sink);
+        SnapRasterizer.FillTriangle(triangle, rowBounds, ref sink);
     }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static float GetDoubleArea(in PdfPoint point0, in PdfPoint point1, in PdfPoint point2)
-        => ((point1.X - point0.X) * (point2.Y - point0.Y)) - ((point2.X - point0.X) * (point1.Y - point0.Y));
 
     /// <inheritdoc />
     public void Dispose()
     {
+        _triangles.Dispose();
         _orderedTriangles.Dispose();
         _rowEnds.Dispose();
         _activeTriangles.Dispose();

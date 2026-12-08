@@ -92,10 +92,10 @@ internal class PdfPathRenderer
                 PathFillRenderTarget fillTarget = new(path, state);
                 PathStrokeRenderTarget strokeTarget = new(path, state);
 
-                PdfCommandRecorder recorder = ImplicitKnockoutGroup.Begin(state);
-                fillTarget.Render(recorder);
-                strokeTarget.Render(recorder);
-                ImplicitKnockoutGroup.Draw(processor, recorder, state);
+                ImplicitFillStrokeGroup group = ImplicitFillStrokeGroup.Begin(processor, state);
+                fillTarget.Render(group.Target);
+                strokeTarget.Render(group.Target);
+                group.End();
                 break;
             }
         }

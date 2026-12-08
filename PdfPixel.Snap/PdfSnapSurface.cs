@@ -26,8 +26,6 @@ namespace PdfPixel.Snap;
 /// </summary>
 public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
 {
-    internal const int MaximumComponentCount = 4;
-
     // Pixels by which bounds are widened before skipping what lies outside the draw limits.
     private const float DrawLimitsMargin = 2;
 
@@ -46,8 +44,8 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     private readonly HashSet<PdfCommandKind> _reportedUnsupportedKinds = []; // TODO: remove
     private readonly SnapLayer _root;
     private readonly PdfMemoryBlock? _rootBlock;
-    private readonly float[] _sourceColor; // TODO: probably better use stack alloc
-    private readonly float[] _groupColor;
+    private float[] _sourceColor = []; // TODO: probably better use stack alloc
+    private float[] _groupColor = [];
     private PdfCommandExecutionContext _executionContext;
     private SnapGraphicsState _state;
     private SnapTextObject? _textObject;
@@ -102,12 +100,10 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         _executionContext = executionContext ?? throw new ArgumentNullException(nameof(executionContext));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         PdfIntegerRectangle rootBounds = new(0, 0, Width, Height);
-        SnapLayerGroup resolvedRootGroup = SnapLayerGroup.Resolve(CreateRootGroup(parameters.RootColorSpace), parent: null);
+        SnapLayerGroup resolvedRootGroup = ResolveRootGroup(parameters);
         _rootBlock = rootBlock;
         _root = SnapLayer.OpenCanvas(rootSamples, rootBounds, resolvedRootGroup, rootBounds, Scratch, _cache, executionContext.Parameters.DeviceProfiles);
         _state = new SnapGraphicsState(_root, executionContext.VisibleRegion);
-        _sourceColor = new float[MaximumComponentCount];
-        _groupColor = new float[MaximumComponentCount];
     }
 
     /// <summary>
@@ -217,14 +213,11 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     /// <summary>
     /// Returns the isolated, non-knockout group the root layer of a surface composites in.
     /// </summary>
-    private static PdfTransparencyGroupContext CreateRootGroup(PdfColorSpaceConverter colorSpace)
+    private static SnapLayerGroup ResolveRootGroup(PdfSnapSurfaceParameters parameters)
     {
-        if (colorSpace == null)
-        {
-            throw new ArgumentNullException(nameof(colorSpace));
-        }
+        PdfTransparencyGroupContext rootGroup = new(parameters.RootColorSpace, isolated: true, knockout: false);
 
-        return new PdfTransparencyGroupContext(colorSpace, isolated: true, knockout: false);
+        return SnapLayerGroup.Resolve(rootGroup, parent: null);
     }
 
     /// <summary>
@@ -248,7 +241,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
             throw new ArgumentOutOfRangeException(nameof(height), "Height must not be negative.");
         }
 
-        SnapLayerGroup resolvedRootGroup = SnapLayerGroup.Resolve(CreateRootGroup(parameters.RootColorSpace), parent: null);
+        SnapLayerGroup resolvedRootGroup = ResolveRootGroup(parameters);
 
         return parameters.MemoryPool.Rent(SnapLayer.GetResultLength(new PdfIntegerRectangle(0, 0, width, height), resolvedRootGroup), (int)PdfSnapMemoryCategory.Root);
     }
@@ -259,7 +252,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     /// </summary>
     private static PdfImageSamples CreateRootResult(int width, int height, in PdfMemoryBlock rootBlock, PdfSnapSurfaceParameters parameters)
     {
-        SnapLayerGroup resolvedRootGroup = SnapLayerGroup.Resolve(CreateRootGroup(parameters.RootColorSpace), parent: null);
+        SnapLayerGroup resolvedRootGroup = ResolveRootGroup(parameters);
 
         return SnapLayer.CreateResult(new PdfIntegerRectangle(0, 0, width, height), resolvedRootGroup, rootBlock.Memory);
     }
