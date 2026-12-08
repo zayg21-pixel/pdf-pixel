@@ -15,13 +15,12 @@ Items are numbered per section (section.item); removing an item never renumbers 
 - 2.4 Missing `/ColorSpace` resolved from the component count the data defines: JPX from its header, JPEG from its SOF instead of DeviceRGB, CCITT and JBIG2 as 1 component; raw images are not drawn. `RawImageDecoder` guessing DeviceGray or DeviceRGB and the resolver's `defaultComponents = 3` go away.
 - 2.5 Shadings and transparency groups expose their resolved color space, and against which resources it is resolved (`PdfShading.ColorSpaceReference` is internal, `PdfTransparencyGroup.ColorSpaceReference` cannot be resolved by a user). `PdfShading.GetContent` needs the resolved color space for meshes without a function and is cached per color space until then.
 - 2.6 `PdfOutlineItem.Color` and the `PdfLayoutAttribute` colors (BackgroundColor, BorderColor, Color, TextDecorationColor) expose the components as written, converted only where drawn; `PdfRgbaColor` moves to the panel; `ParseHexColor` splits into the icon parser's and the Web interop's formats.
-- 2.7 CMYK targets: black generation and undercolor removal on `PdfPaint`, DeviceRGB → DeviceCMYK (10.3.5) and DeviceGray → DeviceCMYK (10.3.4).
 - 2.8 Black point compensation compensates toward a zero black inside the source half; its join between the source and destination halves gets a shape when a target needs it.
 - 2.9 Transfer function applied only where the topmost object is fully opaque (alpha 1, Normal blend, no soft mask), the default one elsewhere.
 - 2.10 One model for the transfer function on `PdfPaint`.
 - 2.11 Transfer function through a lookup; 16-bit precision of the ICC TRC lookup.
 - 2.12 Images: clamp Matte-recovered colors.
-- 2.13 Overprint simulation (8.6.7): `OP`, `op` and `OPM` are parsed onto `PdfPaint.Overprint` and `PdfGraphicsState.OverprintMode` but never read; on an additive output a page using overprint renders in DeviceCMYK (or the output intent) and converts at the end, as `mutool draw` does.
+- 2.13 Spot planes (11.7.3, Table 146): layers hold a plane per spot colorant the page's Separation and DeviceN spaces name, so a spot painted with overprint keeps the process components and the other spots; at the page group's end each spot converts through its alternate space and mixes into the process result. Needs the colorant list before drawing, a cap on planes, `/All` and `/None` (2.1), and only separable white-preserving blend modes on spots (11.7.4.2).
 
 ## 3. Performance
 
