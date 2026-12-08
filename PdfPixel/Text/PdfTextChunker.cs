@@ -15,11 +15,18 @@ public sealed class PdfTextChunker
     private const string LineBreak = "\n";
     private const char SoftHyphen = '­';
 
+    /// <summary>
+    /// The largest difference in radians between the angles of two characters on one line.
+    /// </summary>
+    private const float AngleTolerance = 0.01f;
+
     private readonly PdfValueList<char> _text = new();
     private readonly PdfValueList<int> _textOffsets = new();
     private readonly PdfValueList<PdfRectangle> _boundingBoxes = new();
+    private readonly PdfValueList<float> _angles = new();
     private readonly List<PdfWord> _words = [];
     private bool _hasMultiUnitCharacter;
+    private bool _hasAngle;
     private PdfWordType _wordType;
     private int _lineIndex;
     private int _partStart;
@@ -32,6 +39,7 @@ public sealed class PdfTextChunker
     /// Quote and other punctuation is a separate word. Whitespace is a <see cref="PdfWordType.Space"/> word, generated as a space
     /// between two words separated by a gap and as a line break at the end of a line when the characters have none.
     /// A word hyphenated at the end of a line continues on the next line in a word with the next <see cref="PdfWord.PartIndex"/>.
+    /// A character whose angle differs from the previous one's starts a new line.
     /// </summary>
     /// <param name="characters">Characters in reading order.</param>
     /// <param name="properties">Properties providing the word gap and line offset ratios.</param>
@@ -47,13 +55,16 @@ public sealed class PdfTextChunker
         _text.Clear();
         _textOffsets.Clear();
         _boundingBoxes.Clear();
+        _angles.Clear();
         _words.Clear();
         _hasMultiUnitCharacter = false;
+        _hasAngle = false;
         _lineIndex = 0;
         _partStart = 0;
         _partIndex = 0;
 
         PdfRectangle? previousContentBox = null;
+        float previousContentAngle = 0;
         var previousIsSpace = false;
 
         foreach (PdfCharacter character in characters)
@@ -63,22 +74,24 @@ public sealed class PdfTextChunker
             if (type != PdfWordType.Space)
             {
                 PdfRectangle box = character.BoundingBox;
+                bool isNewLine = previousContentBox != null
+                    && (!IsSameAngle(previousContentAngle, character.Angle) || IsNewLine(previousContentBox.Value, box));
 
-                if (previousContentBox != null && IsNewLine(previousContentBox.Value, box))
+                if (previousContentBox != null && isNewLine)
                 {
                     PdfRectangle previousBox = previousContentBox.Value;
                     PdfRectangle lineBreakBox = new(previousBox.Right, previousBox.Top, previousBox.Right, previousBox.Bottom);
 
                     if (!previousIsSpace && IsHyphenation(character.Text))
                     {
-                        AddCharacter(LineBreak, lineBreakBox);
+                        AddCharacter(LineBreak, lineBreakBox, previousContentAngle);
                         FlushPart();
                     }
                     else
                     {
                         if (!previousIsSpace)
                         {
-                            AddSeparator(LineBreak, lineBreakBox);
+                            AddSeparator(LineBreak, lineBreakBox, previousContentAngle);
                         }
 
                         FlushWord();
@@ -88,13 +101,14 @@ public sealed class PdfTextChunker
                 }
                 else if (previousContentBox != null && !previousIsSpace && IsWordGap(previousContentBox.Value, box))
                 {
-                    AddSeparator(Space, GetGapBox(previousContentBox.Value, box));
+                    AddSeparator(Space, GetGapBox(previousContentBox.Value, box), character.Angle);
                 }
 
                 previousContentBox = box;
+                previousContentAngle = character.Angle;
             }
 
-            AppendCharacter(character.Text, character.BoundingBox, type);
+            AppendCharacter(character.Text, character.BoundingBox, character.Angle, type);
             previousIsSpace = type == PdfWordType.Space;
         }
 
@@ -108,10 +122,17 @@ public sealed class PdfTextChunker
             textOffsets = _textOffsets.Items.ToArray();
         }
 
-        return new PdfPageText(_text.Items.ToString(), _boundingBoxes.Items.ToArray(), textOffsets, _words.ToArray());
+        float[]? angles = null;
+
+        if (_hasAngle)
+        {
+            angles = _angles.Items.ToArray();
+        }
+
+        return new PdfPageText(_text.Items.ToString(), _boundingBoxes.Items.ToArray(), angles, textOffsets, _words.ToArray());
     }
 
-    private void AppendCharacter(string? text, in PdfRectangle boundingBox, PdfWordType type)
+    private void AppendCharacter(string? text, in PdfRectangle boundingBox, float angle, PdfWordType type)
     {
         bool hasWord = _boundingBoxes.Count > _partStart || _partIndex > 0;
 
@@ -121,23 +142,29 @@ public sealed class PdfTextChunker
         }
 
         _wordType = type;
-        AddCharacter(text, boundingBox);
+        AddCharacter(text, boundingBox, angle);
     }
 
-    private void AddSeparator(string text, in PdfRectangle boundingBox)
+    private void AddSeparator(string text, in PdfRectangle boundingBox, float angle)
     {
         FlushWord();
         _wordType = PdfWordType.Space;
-        AddCharacter(text, boundingBox);
+        AddCharacter(text, boundingBox, angle);
         FlushWord();
     }
 
-    private void AddCharacter(string? text, in PdfRectangle boundingBox)
+    private void AddCharacter(string? text, in PdfRectangle boundingBox, float angle)
     {
         int textStart = _text.Count;
 
         _textOffsets.Add(textStart);
         _boundingBoxes.Add(boundingBox);
+        _angles.Add(angle);
+
+        if (angle != 0)
+        {
+            _hasAngle = true;
+        }
 
         if (text != null)
         {
@@ -218,6 +245,17 @@ public sealed class PdfTextChunker
         }
 
         return (IsWordBreakingPunctuation(text[0])) ? PdfWordType.Punctuation : PdfWordType.Normal;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="previousAngle"/> and <paramref name="currentAngle"/> differ by at most
+    /// <see cref="AngleTolerance"/>, across the turn from π to -π included.
+    /// </summary>
+    private static bool IsSameAngle(float previousAngle, float currentAngle)
+    {
+        float difference = Math.Abs(currentAngle - previousAngle);
+
+        return Math.Min(difference, (2 * MathF.PI) - difference) <= AngleTolerance;
     }
 
     private bool IsNewLine(in PdfRectangle previousBox, in PdfRectangle currentBox)

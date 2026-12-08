@@ -114,14 +114,31 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
     }
 
     /// <summary>
+    /// Returns the box a character's glyph is drawn within, in glyph space: the one its d1 declares when that box has
+    /// an area, otherwise the font's; <see langword="null"/> when neither gives one.
+    /// </summary>
+    internal PdfRectangle? GetGlyphBoundingBox(PdfType3CharacterInfo info)
+    {
+        if (info.BoundingBox != null && info.BoundingBox.Value.Width > 0 && info.BoundingBox.Value.Height > 0)
+        {
+            return info.BoundingBox;
+        }
+        else
+        {
+            return FontBoundingBox;
+        }
+    }
+
+    /// <summary>
     /// Records the glyph description of a Type 3 character shown in <paramref name="sourceState"/>. The glyph inherits
     /// the graphics state of the text-showing operator aside from the CTM, so it is recorded for each use.
     /// </summary>
     /// <param name="info">The character, from <see cref="GetCharacterInfo"/>.</param>
     /// <param name="renderer">Renderer executing the glyph description.</param>
     /// <param name="sourceState">Graphics state of the text-showing operator.</param>
+    /// <param name="glyphToUser">Matrix mapping the glyph space of this character into the user space of <paramref name="sourceState"/>.</param>
     /// <returns>The glyph recorded in glyph space, or null when the character is undefined or recursive.</returns>
-    internal PdfCommandRecorder? RecordCharacter(PdfType3CharacterInfo info, PdfRenderer renderer, PdfGraphicsState sourceState)
+    internal PdfCommandRecorder? RecordCharacter(PdfType3CharacterInfo info, PdfRenderer renderer, PdfGraphicsState sourceState, in PdfMatrix glyphToUser)
     {
         if (!info.IsDefined || sourceState.RecursionGuard.Contains(info.ObjectNumber))
         {
@@ -134,12 +151,12 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
         PdfContentHost glyphHost = new(sourceHost.Document, _resources ?? sourceHost.Resources, null);
         PdfContentStreamRenderer contentRenderer = new(renderer, glyphHost);
         PdfParseContext parseContext = new(info.Content, sourceHost.Document);
-        PdfGraphicsState charState = sourceState.CloneForType3Glyph(glyphHost);
+        PdfGraphicsState charState = sourceState.CloneForType3Glyph(glyphHost, glyphToUser);
 
-        PdfRectangle? glyphBounds = info.BoundingBox ?? FontBoundingBox;
+        PdfRectangle? glyphBounds = GetGlyphBoundingBox(info);
         if (glyphBounds != null)
         {
-            charState.ClipBounds = glyphBounds.Value;
+            charState.IntersectClipBounds(glyphBounds.Value);
         }
 
         PdfCommandRecorder recorder = new();

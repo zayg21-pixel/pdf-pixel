@@ -288,7 +288,7 @@ public sealed class PdfPanelSearch
                 color = _drawnCurrentMatchColor;
             }
 
-            PdfPanelHighlightBuilder.DrawHighlight(recorder, PdfPanelText.GetBoundingBoxes(text, match.Range), color, _drawnLineMergeThreshold);
+            PdfPanelHighlightBuilder.DrawHighlight(recorder, text, PdfPanelText.ClampRange(text, match.Range), color, _drawnLineMergeThreshold);
         }
 
         return recorder;

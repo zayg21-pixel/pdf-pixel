@@ -156,6 +156,18 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
     public static PdfMatrix CreateScaleTranslation(float scaleX, float scaleY, float translateX, float translateY) => new(scaleX, 0, translateX, 0, scaleY, translateY);
 
     /// <summary>
+    /// Creates a matrix that rotates points about the origin by <paramref name="radians"/>.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static PdfMatrix CreateRotation(float radians)
+    {
+        float cos = MathF.Cos(radians);
+        float sin = MathF.Sin(radians);
+
+        return new PdfMatrix(cos, -sin, 0, sin, cos, 0);
+    }
+
+    /// <summary>
     /// Creates a matrix that rotates points about the origin by <paramref name="degrees"/>.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

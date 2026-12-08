@@ -15,10 +15,13 @@ public sealed class PdfTextExtractor
     private static readonly PdfContentExtractionParameters ContentParameters = new();
 
     private readonly PdfValueList<PdfCharacter> _characters = new();
+    private readonly PdfValueList<PdfCharacter> _actualTextCharacters = new();
     private readonly PdfTextChunker _chunker = new();
 
     /// <summary>
-    /// Extracts the text of the content tree under <paramref name="root"/>, with bounding boxes mapped through <paramref name="matrix"/>.
+    /// Extracts the text of the content tree under <paramref name="root"/>, its characters mapped through
+    /// <paramref name="matrix"/> into page coordinates, each with the angle of its baseline and its bounding box in the
+    /// upright frame of that angle.
     /// </summary>
     /// <param name="root">Root of the content tree to extract.</param>
     /// <param name="matrix">Matrix mapping the space of the content tree into page coordinates.</param>
@@ -96,22 +99,41 @@ public sealed class PdfTextExtractor
 
         foreach (PdfCharacter character in command.Content)
         {
-            _characters.Add(new PdfCharacter(character.Text, characterMatrix.MapRect(character.BoundingBox)));
+            _characters.Add(MapCharacter(character, characterMatrix));
         }
     }
 
+    /// <summary>
+    /// Appends <paramref name="actualText"/> as one character covering the characters under <paramref name="node"/>, in
+    /// the upright frame of the first of them.
+    /// </summary>
     private void AppendActualText(PdfContentNode node, in PdfMatrix matrix, in PdfString actualText)
     {
-        PdfRectangle? bounds = null;
-        CollectBounds(node, matrix, ref bounds);
+        _actualTextCharacters.Clear();
+        CollectActualTextCharacters(node, matrix, _actualTextCharacters);
 
-        if (bounds != null)
+        ReadOnlySpan<PdfCharacter> characters = _actualTextCharacters.Items;
+
+        if (characters.Length > 0)
         {
-            _characters.Add(new PdfCharacter(actualText.DecodePdfString(), bounds.Value));
+            float angle = characters[0].Angle;
+            PdfRectangle bounds = characters[0].BoundingBox;
+
+            for (int index = 1; index < characters.Length; index++)
+            {
+                PdfCharacter character = characters[index];
+                bounds = PdfRectangle.Union(bounds, PdfMatrix.CreateRotation(character.Angle - angle).MapRect(character.BoundingBox));
+            }
+
+            _characters.Add(new PdfCharacter(actualText.DecodePdfString(), bounds, angle));
         }
     }
 
-    private static void CollectBounds(PdfContentNode node, in PdfMatrix matrix, ref PdfRectangle? bounds)
+    /// <summary>
+    /// Adds the characters under <paramref name="node"/>, mapped through <paramref name="matrix"/>, to
+    /// <paramref name="characters"/>.
+    /// </summary>
+    private static void CollectActualTextCharacters(PdfContentNode node, in PdfMatrix matrix, PdfValueList<PdfCharacter> characters)
     {
         if (PdfContentExtractionUtilities.IsExcludedContentStream(node.Scope, ContentParameters))
         {
@@ -122,7 +144,7 @@ public sealed class PdfTextExtractor
         {
             if (element.ElementType == PdfContentElementType.Node)
             {
-                CollectBounds((PdfContentNode)element, matrix, ref bounds);
+                CollectActualTextCharacters((PdfContentNode)element, matrix, characters);
                 continue;
             }
 
@@ -137,12 +159,34 @@ public sealed class PdfTextExtractor
 
             foreach (PdfCharacter character in command.Content)
             {
-                PdfRectangle characterBounds = characterMatrix.MapRect(character.BoundingBox);
-
-                bounds = (bounds == null)
-                    ? characterBounds
-                    : PdfRectangle.Union(bounds.Value, characterBounds);
+                characters.Add(MapCharacter(character, characterMatrix));
             }
+        }
+    }
+
+    /// <summary>
+    /// Returns <paramref name="character"/> mapped through <paramref name="matrix"/>: its angle the direction its
+    /// baseline takes, its bounding box the area it covers in the upright frame of that angle. A matrix that collapses
+    /// the baseline keeps the angle at zero.
+    /// </summary>
+    private static PdfCharacter MapCharacter(in PdfCharacter character, in PdfMatrix matrix)
+    {
+        PdfMatrix characterMatrix = matrix.PreConcat(PdfMatrix.CreateRotation(character.Angle));
+        float baselineX = characterMatrix.ScaleX;
+        float baselineY = characterMatrix.SkewY;
+        float baselineLength = MathF.Sqrt((baselineX * baselineX) + (baselineY * baselineY));
+
+        if (baselineLength > 0)
+        {
+            float cos = baselineX / baselineLength;
+            float sin = baselineY / baselineLength;
+            PdfMatrix toUpright = new(cos, sin, 0, -sin, cos, 0);
+
+            return new PdfCharacter(character.Text, toUpright.PreConcat(characterMatrix).MapRect(character.BoundingBox), MathF.Atan2(sin, cos));
+        }
+        else
+        {
+            return new PdfCharacter(character.Text, characterMatrix.MapRect(character.BoundingBox), angle: 0);
         }
     }
 }

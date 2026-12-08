@@ -177,10 +177,13 @@ public sealed class PdfPanelText
             return null;
         }
 
+        PdfPanelTextRange clampedRange = ClampRange(text, range);
         PdfRectangle? bounds = null;
 
-        foreach (PdfRectangle boundingBox in GetBoundingBoxes(text, range))
+        for (int characterIndex = clampedRange.StartIndex; characterIndex < clampedRange.StartIndex + clampedRange.Length; characterIndex++)
         {
+            PdfRectangle boundingBox = text.GetPageBoundingBox(characterIndex);
+
             bounds = (bounds == null)
                 ? boundingBox
                 : PdfRectangle.Union(bounds.Value, boundingBox);
@@ -324,7 +327,7 @@ public sealed class PdfPanelText
         }
 
         PdfCommandRecorder recorder = new();
-        PdfPanelHighlightBuilder.DrawHighlight(recorder, GetBoundingBoxes(text, selection), SelectionColor, LineMergeThreshold);
+        PdfPanelHighlightBuilder.DrawHighlight(recorder, text, ClampRange(text, selection), SelectionColor, LineMergeThreshold);
 
         return recorder;
     }
@@ -418,7 +421,7 @@ public sealed class PdfPanelText
             return;
         }
 
-        int? charIndex = HitTestCharacterNearest(text.BoundingBoxes, pagePoint.Value.Position);
+        int? charIndex = HitTestCharacterNearest(text, pagePoint.Value.Position);
 
         if (charIndex == null || charIndex == _currentCharIndex)
         {
@@ -462,23 +465,13 @@ public sealed class PdfPanelText
             return null;
         }
 
-        return HitTestCharacterNearest(text.BoundingBoxes, pagePoint.Value.Position, maxDistance);
-    }
-
-    /// <summary>
-    /// Returns the bounding boxes of the characters of <paramref name="text"/> in <paramref name="range"/>.
-    /// </summary>
-    internal static ReadOnlySpan<PdfRectangle> GetBoundingBoxes(PdfPageText text, in PdfPanelTextRange range)
-    {
-        PdfPanelTextRange clampedRange = ClampRange(text, range);
-
-        return text.BoundingBoxes.Slice(clampedRange.StartIndex, clampedRange.Length);
+        return HitTestCharacterNearest(text, pagePoint.Value.Position, maxDistance);
     }
 
     /// <summary>
     /// Returns <paramref name="range"/> clamped to the characters of <paramref name="text"/>.
     /// </summary>
-    private static PdfPanelTextRange ClampRange(PdfPageText text, in PdfPanelTextRange range)
+    internal static PdfPanelTextRange ClampRange(PdfPageText text, in PdfPanelTextRange range)
     {
         int start = Math.Min(Math.Max(range.StartIndex, 0), text.CharacterCount);
         int end = Math.Min(Math.Max(range.StartIndex + range.Length, start), text.CharacterCount);
@@ -487,21 +480,33 @@ public sealed class PdfPanelText
     }
 
     /// <summary>
-    /// Returns the index of the character whose box is nearest to <paramref name="point"/>, the one whose center is
-    /// nearest among boxes at the same distance (such as boxes the point is inside), or <see langword="null"/> when the
-    /// nearest box is farther than <paramref name="maxDistance"/>.
+    /// Returns the index of the character of <paramref name="text"/> whose box is nearest to <paramref name="point"/>,
+    /// measured in the box's upright frame, the one whose center is nearest among boxes at the same distance (such as
+    /// boxes the point is inside), or <see langword="null"/> when the nearest box is farther than
+    /// <paramref name="maxDistance"/>.
     /// </summary>
-    private static int? HitTestCharacterNearest(in ReadOnlySpan<PdfRectangle> boundingBoxes, in PdfPoint point, float? maxDistance = null)
+    private static int? HitTestCharacterNearest(PdfPageText text, in PdfPoint point, float? maxDistance = null)
     {
+        ReadOnlySpan<PdfRectangle> boundingBoxes = text.BoundingBoxes;
         int closestIndex = 0;
         float closestDistance = float.MaxValue;
         float closestCenterDistance = float.MaxValue;
+        float uprightAngle = 0;
+        PdfPoint uprightPoint = point;
 
         for (int characterIndex = 0; characterIndex < boundingBoxes.Length; characterIndex++)
         {
+            float angle = text.GetAngle(characterIndex);
+
+            if (angle != uprightAngle)
+            {
+                uprightAngle = angle;
+                uprightPoint = PdfMatrix.CreateRotation(-angle).MapPoint(point);
+            }
+
             PdfRectangle characterBox = boundingBoxes[characterIndex];
-            float distance = GetSquaredDistance(point, characterBox);
-            float centerDistance = GetSquaredDistance(point, characterBox.MidX, characterBox.MidY);
+            float distance = GetSquaredDistance(uprightPoint, characterBox);
+            float centerDistance = GetSquaredDistance(uprightPoint, characterBox.MidX, characterBox.MidY);
 
             if (distance < closestDistance
                 || (distance == closestDistance && centerDistance < closestCenterDistance))

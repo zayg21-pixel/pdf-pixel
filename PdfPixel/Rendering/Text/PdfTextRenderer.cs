@@ -91,13 +91,12 @@ internal class PdfTextRenderer
     private void ProcessType3(IPdfCommandProcessor processor, in ReadOnlySpan<ShapedGlyph> glyphsSpan, PdfGraphicsState state, PdfType3Font type3Font)
     {
         var glyphCommands = new DrawRecordingCommand?[glyphsSpan.Length];
+        PdfMatrix fullTextMatrix = PdfTextRenderUtilities.GetFullTextMatrix(state, inverse: false);
 
         if (state.RenderingParameters.RenderContent
             && state.TextRenderingMode != PdfTextRenderingMode.Invisible
             && state.TextRenderingMode != PdfTextRenderingMode.Clip)
         {
-            PdfMatrix fullTextMatrix = PdfTextRenderUtilities.GetFullTextMatrix(state, inverse: false);
-
             // Type3 glyphs are recorded commands in glyph space (after FontMatrix). Apply text matrix and per-glyph offsets.
             processor.Process(SaveStateCommand.Instance);
             processor.Process(new ConcatMatrixCommand(fullTextMatrix));
@@ -106,7 +105,8 @@ internal class PdfTextRenderer
             {
                 ShapedGlyph glyph = glyphsSpan[i];
                 PdfType3CharacterInfo charInfo = type3Font.GetCharacterInfo(glyph.CharacterInfo.CharacterCode);
-                PdfCommandRecorder? recording = type3Font.RecordCharacter(charInfo, _renderer, state);
+                PdfMatrix glyphMatrix = GetType3GlyphMatrix(glyph, type3Font);
+                PdfCommandRecorder? recording = type3Font.RecordCharacter(charInfo, _renderer, state, fullTextMatrix.PreConcat(glyphMatrix));
 
                 if (recording != null)
                 {
@@ -114,8 +114,6 @@ internal class PdfTextRenderer
                         ? null
                         : state.FillPaint;
 
-                    // Translate by glyph X/Y (already in text space units after fullTextMatrix).
-                    PdfMatrix glyphMatrix = PdfMatrix.CreateTranslation(glyph.X, glyph.Y).PreConcat(type3Font.FontMatrix);
                     DrawRecordingCommand glyphCommand = new(recording, glyphMatrix, tintPaint);
                     glyphCommands[i] = glyphCommand;
                     processor.Process(glyphCommand);
@@ -133,40 +131,87 @@ internal class PdfTextRenderer
             {
                 ShapedGlyph glyph = glyphsSpan[i];
                 PdfType3CharacterInfo charInfo = type3Font.GetCharacterInfo(glyph.CharacterInfo.CharacterCode);
-                characters[i] = new PdfCharacter(glyph.CharacterInfo.Unicode, GetType3CharacterBounds(glyph, charInfo, type3Font, glyphCommands[i]));
+                characters[i] = new PdfCharacter(glyph.CharacterInfo.Unicode, GetType3CharacterBounds(glyph, charInfo, type3Font, glyphCommands[i], state, fullTextMatrix), angle: 0);
             }
 
-            PdfMatrix extractMatrix = PdfTextRenderUtilities.GetFullTextMatrix(state, inverse: false);
-            EmitTextCharacters(processor, extractMatrix, characters);
+            EmitTextCharacters(processor, fullTextMatrix, characters);
         }
     }
 
     /// <summary>
-    /// Returns the box of a Type 3 character in text space: the box its glyph declares through d1 or the font's box,
-    /// otherwise the area its drawn glyph paints, otherwise its advance along the baseline.
+    /// Returns the matrix mapping the glyph space of a Type 3 <paramref name="glyph"/> into text space: the font matrix,
+    /// then the glyph's position.
     /// </summary>
-    private static PdfRectangle GetType3CharacterBounds(in ShapedGlyph glyph, PdfType3CharacterInfo charInfo, PdfType3Font type3Font, DrawRecordingCommand? glyphCommand)
-    {
-        PdfRectangle? glyphBoundingBox = charInfo.BoundingBox ?? type3Font.FontBoundingBox;
-        PdfRectangle? recordedBounds = null;
+    private static PdfMatrix GetType3GlyphMatrix(in ShapedGlyph glyph, PdfType3Font type3Font)
+        => PdfMatrix.CreateTranslation(glyph.X, glyph.Y).PreConcat(type3Font.FontMatrix);
 
-        if (glyphBoundingBox == null && glyphCommand != null)
+    /// <summary>
+    /// Returns the box of a Type 3 character in text space: the box its glyph declares, otherwise the area its glyph
+    /// paints, otherwise, for a glyph that paints nothing, its advance along the baseline.
+    /// </summary>
+    private PdfRectangle GetType3CharacterBounds(
+        in ShapedGlyph glyph,
+        PdfType3CharacterInfo charInfo,
+        PdfType3Font type3Font,
+        DrawRecordingCommand? glyphCommand,
+        PdfGraphicsState state,
+        in PdfMatrix fullTextMatrix)
+    {
+        PdfRectangle? glyphBoundingBox = type3Font.GetGlyphBoundingBox(charInfo);
+        PdfMatrix glyphMatrix = GetType3GlyphMatrix(glyph, type3Font);
+        PdfRectangle? paintedBounds = null;
+
+        if (glyphBoundingBox == null)
         {
-            recordedBounds = glyphCommand.Recorder.GetBounds();
+            paintedBounds = GetType3PaintedBounds(charInfo, type3Font, glyphCommand, state, fullTextMatrix.PreConcat(glyphMatrix));
         }
 
         if (glyphBoundingBox != null)
         {
-            PdfRectangle mapped = type3Font.FontMatrix.MapRect(glyphBoundingBox.Value);
-            return new PdfRectangle(glyph.X + mapped.Left, glyph.Y + mapped.Top, glyph.X + mapped.Right, glyph.Y + mapped.Bottom);
+            return glyphMatrix.MapRect(glyphBoundingBox.Value);
         }
-        else if (recordedBounds != null && glyphCommand != null)
+        else if (paintedBounds != null)
         {
-            return glyphCommand.Matrix.MapRect(recordedBounds.Value);
+            return glyphMatrix.MapRect(paintedBounds.Value);
         }
         else
         {
             return new PdfRectangle(glyph.X, glyph.Y, glyph.X + glyph.Advance, glyph.Y);
+        }
+    }
+
+    /// <summary>
+    /// Returns the area the glyph of a Type 3 character paints, in glyph space, from <paramref name="glyphCommand"/> when
+    /// the glyph is drawn, otherwise from a recording of the glyph made for it; <see langword="null"/> when the glyph
+    /// paints nothing or an unbounded area.
+    /// </summary>
+    private PdfRectangle? GetType3PaintedBounds(
+        PdfType3CharacterInfo charInfo,
+        PdfType3Font type3Font,
+        DrawRecordingCommand? glyphCommand,
+        PdfGraphicsState state,
+        in PdfMatrix glyphToUser)
+    {
+        PdfCommandRecorder? recording;
+
+        if (glyphCommand != null)
+        {
+            recording = glyphCommand.Recorder;
+        }
+        else
+        {
+            recording = type3Font.RecordCharacter(charInfo, _renderer, state, glyphToUser);
+        }
+
+        PdfRectangle? bounds = recording?.GetBounds();
+
+        if (bounds == null || bounds.Value.IsEmpty)
+        {
+            return null;
+        }
+        else
+        {
+            return bounds;
         }
     }
 
@@ -228,7 +273,8 @@ internal class PdfTextRenderer
                 // PdfFontMetrics uses the standard font convention: ascent up positive, descent down negative.
                 characters[characterIndex] = new PdfCharacter(
                     glyph.CharacterInfo.Unicode,
-                    new PdfRectangle(glyph.X, glyph.Y - metrics.Ascent, glyph.X + glyph.CharacterInfo.OriginalWidth, glyph.Y - metrics.Descent));
+                    new PdfRectangle(glyph.X, glyph.Y - metrics.Ascent, glyph.X + glyph.CharacterInfo.OriginalWidth, glyph.Y - metrics.Descent),
+                    angle: 0);
 
                 characterIndex++;
             }
