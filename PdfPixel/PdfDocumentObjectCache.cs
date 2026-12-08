@@ -65,7 +65,7 @@ internal class PdfDocumentObjectCache : IDisposable
     /// Parses the object a reference names, from the offset the index holds for it.
     /// </summary>
     /// <param name="reference">Target object reference.</param>
-    /// <returns>Materialized <see cref="PdfObject"/> or null if unavailable.</returns>
+    /// <returns>Materialized <see cref="PdfObject"/> or null if unavailable or free.</returns>
     public PdfObject? GetObject(PdfReference? reference)
     {
         if (reference == null || !_isLoaded)
@@ -76,6 +76,11 @@ internal class PdfDocumentObjectCache : IDisposable
         PdfObject? parsed = null;
         if (ObjectIndex.TryGetValue(reference.Value, out PdfObjectInfo? info))
         {
+            if (info.IsFree)
+            {
+                return null;
+            }
+
             parsed = _pdfObjectParser.ParseSingleIndexedObject(reference.Value, info);
         }
 

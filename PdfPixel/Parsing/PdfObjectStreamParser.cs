@@ -35,7 +35,7 @@ internal class PdfObjectStreamParser : IDisposable
 
     /// <summary>
     /// Lazily parse a single compressed indirect object using its <see cref="PdfObjectInfo"/> metadata.
-    /// Populates relative offsets for all objects in the containing object stream on first access.
+    /// Reads the containing object stream on first access.
     /// </summary>
     /// <param name="reference">Reference the index holds this entry under.</param>
     /// <param name="info">Compressed object index info.</param>
@@ -60,13 +60,14 @@ internal class PdfObjectStreamParser : IDisposable
             _containers[containerObjectNumber] = container;
         }
 
-        if (info.ObjectStreamRelativeOffset == null)
+        int objectIndex = info.ObjectStreamIndex.Value;
+        if (objectIndex >= container.RelativeOffsets.Length)
         {
             return null;
         }
 
         ReadOnlySpan<byte> span = container.Decoded.Span;
-        int objectStart = container.FirstOffset + info.ObjectStreamRelativeOffset.Value;
+        int objectStart = container.FirstOffset + container.RelativeOffsets[objectIndex];
         if (objectStart < 0 || objectStart >= span.Length)
         {
             return null;
@@ -74,7 +75,7 @@ internal class PdfObjectStreamParser : IDisposable
 
         int objectEnd = span.Length;
         // Find next object's relative offset (same container) with a higher index.
-        int targetNextIndex = info.ObjectStreamIndex.Value + 1;
+        int targetNextIndex = objectIndex + 1;
 
         if (targetNextIndex < container.RelativeOffsets.Length)
         {
@@ -124,7 +125,7 @@ internal class PdfObjectStreamParser : IDisposable
 
         try
         {
-            ObjectStreamContent? content = ReadContainer(containerObject, containerObjectNumber, decodedBlock);
+            ObjectStreamContent? content = ReadContainer(containerObject, decodedBlock);
 
             if (content == null)
             {
@@ -144,7 +145,7 @@ internal class PdfObjectStreamParser : IDisposable
     /// Indexes the header of the container decoded into <paramref name="decodedBlock"/>, which the returned content
     /// owns; returns null when the container is malformed.
     /// </summary>
-    private ObjectStreamContent? ReadContainer(PdfObject containerObject, uint containerObjectNumber, in PdfMemoryBlock decodedBlock)
+    private ObjectStreamContent? ReadContainer(PdfObject containerObject, in PdfMemoryBlock decodedBlock)
     {
         ReadOnlyMemory<byte> decoded = decodedBlock.Memory;
         if (decoded.IsEmpty || containerObject.Dictionary == null)
@@ -184,15 +185,6 @@ internal class PdfObjectStreamParser : IDisposable
 
             relativeOffsets[index] = offsetValue.Value;
             parsedCount = index + 1;
-
-            PdfReference reference = new((uint)objectNumberValue.Value, 0);
-            if (_pdfDocument.ObjectCache.ObjectIndex.TryGetValue(reference, out PdfObjectInfo? info))
-            {
-                if (info.IsCompressed && info.ObjectStreamNumber == containerObjectNumber)
-                {
-                    info.ObjectStreamRelativeOffset = offsetValue.Value;
-                }
-            }
         }
 
         // A header that stopped short leaves a shorter array, so its length is what says which indexes

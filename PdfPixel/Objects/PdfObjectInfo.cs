@@ -20,9 +20,7 @@ public sealed class PdfObjectInfo
     // inside it, and a free one gives neither.
     private readonly long _primary;
     private readonly int _secondary;
-
-    private int _objectStreamRelativeOffset;
-    private PdfObjectInfoFlags _flags;
+    private readonly PdfObjectInfoFlags _flags;
 
     private PdfObjectInfo(PdfObjectInfoFlags flags, long primary, int secondary)
     {
@@ -58,29 +56,6 @@ public sealed class PdfObjectInfo
     /// Null for uncompressed or free objects.
     /// </summary>
     public int? ObjectStreamIndex => IsCompressed ? _secondary : null;
-
-    /// <summary>
-    /// Optional relative byte offset inside the decoded object stream where this compressed object's bytes start.
-    /// Populated on-demand when the containing /ObjStm is first indexed.
-    /// </summary>
-    internal int? ObjectStreamRelativeOffset
-    {
-        get => ((_flags & PdfObjectInfoFlags.HasObjectStreamRelativeOffset) != 0) ? _objectStreamRelativeOffset : null;
-
-        set
-        {
-            if (value == null)
-            {
-                _flags &= ~PdfObjectInfoFlags.HasObjectStreamRelativeOffset;
-                _objectStreamRelativeOffset = 0;
-
-                return;
-            }
-
-            _flags |= PdfObjectInfoFlags.HasObjectStreamRelativeOffset;
-            _objectStreamRelativeOffset = value.Value;
-        }
-    }
 
     /// <summary>
     /// Creates an instance representing an in-use, uncompressed (type 1) indirect object whose bytes
@@ -144,7 +119,6 @@ public sealed class PdfObjectInfo
     {
         None = 0,
         Free = 1 << 0,
-        Compressed = 1 << 1,
-        HasObjectStreamRelativeOffset = 1 << 2
+        Compressed = 1 << 1
     }
 }

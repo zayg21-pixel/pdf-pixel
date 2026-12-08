@@ -43,10 +43,6 @@ Items are numbered per section (section.item); removing an item never renumbers 
 - 4.5 Surface owns its root space, output conversion (in `ToImageSamples`) and converter cache.
 - 4.6 `PdfSnapGrid` tolerance from float precision; reason for `CoordinateLimit`.
 
-## 5. Verification and testing
-
-- 5.9 issue16395: only pages 1–2 of 5 are rendered (mutool reports 5), with no failure; pages 3–5 keep their old RGBA goldens.
-
 ## 6. Other
 
 - 6.1 Before main: soft-mask content never reaches the content tree (`IsLocal` keeps it out; the zero-size surface skips `SetSoftMask`), so `IncludeSoftMaskContent` has no effect.
