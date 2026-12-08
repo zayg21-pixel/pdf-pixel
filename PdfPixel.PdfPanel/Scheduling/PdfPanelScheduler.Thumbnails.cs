@@ -85,7 +85,7 @@ internal sealed partial class PdfPanelScheduler
     {
         IPdfCancellableExecutionObserver observer = _observerFactory.CreateContentObserver(request.PageNumber);
         _thumbnailRequests[request] = observer;
-        _processingQueue.Enqueue(new PdfPageThumbnailWorkItem(
+        Enqueue(new PdfPageThumbnailWorkItem(
             request,
             _panelDocument.Pages[request.PageNumber - 1],
             GetPageThumbnail(request.PageNumber),

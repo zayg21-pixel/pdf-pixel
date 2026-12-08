@@ -74,7 +74,7 @@ internal sealed partial class PdfPanelScheduler
 
         _contentCachePageNumbers.Add(page.PageNumber);
         page.CacheEntry.InitializeForRendering(_observerFactory, page.PageNumber);
-        _processingQueue.Enqueue(new PdfPageUpdateCacheWorkItem(
+        Enqueue(new PdfPageUpdateCacheWorkItem(
             requestPage,
             _tiler,
             _textExtractor,
@@ -122,7 +122,7 @@ internal sealed partial class PdfPanelScheduler
 
         if (evictedPages.Count > 0)
         {
-            _processingQueue.Enqueue(new PdfPageClearCacheWorkItem(
+            Enqueue(new PdfPageClearCacheWorkItem(
                 _panelDocument,
                 evictedPages,
                 CachedContentType.Content | CachedContentType.WholeImages,

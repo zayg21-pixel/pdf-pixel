@@ -6,6 +6,7 @@ using PdfPixel.Text;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace PdfPixel.PdfPanel.Scheduling;
 
@@ -14,6 +15,8 @@ namespace PdfPixel.PdfPanel.Scheduling;
 /// </summary>
 internal sealed partial class PdfPanelScheduler : IDisposable
 {
+    private static readonly TimeSpan IdleTrimDelay = TimeSpan.FromSeconds(1);
+
     private readonly PdfPanelDocument _panelDocument;
     private readonly IWorkQueue _processingQueue;
     private readonly IPdfExecutionObserverFactory _observerFactory;
@@ -22,6 +25,7 @@ internal sealed partial class PdfPanelScheduler : IDisposable
     private readonly PdfSnapSurfaceParameters _surfaceParameters;
     private readonly ConcurrentQueue<PdfPageRaster> _releasedRasters = [];
     private PdfPageContentTiler? _tiler;
+    private CancellationTokenSource? _idleTrimCancellation;
     private long _wholeImageCacheCapacity = PdfPanelRenderer.DefaultWholeImageCacheCapacity;
 
     /// <summary>
@@ -41,7 +45,7 @@ internal sealed partial class PdfPanelScheduler : IDisposable
     public void ClearExtractedContent() => EnqueueClear(CachedContentType.Words);
 
     private void EnqueueClear(CachedContentType contentTypes)
-        => _processingQueue.Enqueue(new PdfPageClearCacheWorkItem(_panelDocument, _panelDocument.Pages, contentTypes, _wholeImageCacheCapacity, OnExtractedContentCleared));
+        => Enqueue(new PdfPageClearCacheWorkItem(_panelDocument, _panelDocument.Pages, contentTypes, _wholeImageCacheCapacity, OnExtractedContentCleared));
 
     private void OnExtractedContentCleared(CachedContentType contentTypes)
     {
@@ -59,7 +63,32 @@ internal sealed partial class PdfPanelScheduler : IDisposable
             _releasedRasters.Enqueue(raster);
         }
 
-        _processingQueue.Enqueue(new PdfPageRasterReleaseWorkItem(_panelDocument, _releasedRasters));
+        Enqueue(new PdfPageRasterReleaseWorkItem(_panelDocument, _releasedRasters));
+    }
+
+    /// <summary>
+    /// Queues <paramref name="item"/>, then a trim of the document's memory pool after <see cref="IdleTrimDelay"/>,
+    /// cancelling the trim queued before.
+    /// </summary>
+    private void Enqueue(IWorkItem item)
+    {
+        _processingQueue.Enqueue(item);
+
+        CancellationTokenSource idleTrimCancellation = new();
+        CancellationToken idleTrimToken = idleTrimCancellation.Token;
+        CancelIdleTrim(Interlocked.Exchange(ref _idleTrimCancellation, idleTrimCancellation));
+        _processingQueue.Enqueue(new PdfMemoryPoolTrimWorkItem(_panelDocument, in IdleTrimDelay, in idleTrimToken));
+    }
+
+    private static void CancelIdleTrim(CancellationTokenSource? idleTrimCancellation)
+    {
+        if (idleTrimCancellation == null)
+        {
+            return;
+        }
+
+        idleTrimCancellation.Cancel();
+        idleTrimCancellation.Dispose();
     }
 
     /// <inheritdoc />
@@ -67,6 +96,7 @@ internal sealed partial class PdfPanelScheduler : IDisposable
     {
         SetTextExtractionSettings(false);
         CancelThumbnails();
+        CancelIdleTrim(Interlocked.Exchange(ref _idleTrimCancellation, null));
         _processingQueue.Dispose();
 
         lock (_panelDocument.DocumentLocker)

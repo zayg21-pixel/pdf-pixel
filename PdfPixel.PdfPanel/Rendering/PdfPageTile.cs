@@ -58,6 +58,11 @@ internal sealed class PdfPageTile
     public PdfPageTileSettings? Settings { get; private set; }
 
     /// <summary>
+    /// Gets whether a content update request built since the tile was created or last rasterized asks for it.
+    /// </summary>
+    public bool IsRequested { get; private set; }
+
+    /// <summary>
     /// Returns whether the tile lies on the tile grid of <paramref name="scale"/> and <paramref name="tileSize"/>.
     /// </summary>
     public bool IsOnGrid(float scale, int tileSize) => Scale == scale && TileSize == tileSize;
@@ -75,5 +80,11 @@ internal sealed class PdfPageTile
     {
         Target = target;
         Settings = settings;
+        IsRequested = false;
     }
+
+    /// <summary>
+    /// Records that a content update request asks for the tile.
+    /// </summary>
+    public void SetRequested() => IsRequested = true;
 }

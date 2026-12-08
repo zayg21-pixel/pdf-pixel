@@ -6,8 +6,7 @@ using System.Threading.Tasks;
 namespace PdfPixel.PdfPanel.Scheduling;
 
 /// <summary>
-/// Work item that returns the rasters the panel has read to the document's memory pool under the document lock, then
-/// trims the pool.
+/// Work item that returns the rasters the panel has read to the document's memory pool under the document lock.
 /// </summary>
 internal sealed class PdfPageRasterReleaseWorkItem : IWorkItem
 {
@@ -32,7 +31,6 @@ internal sealed class PdfPageRasterReleaseWorkItem : IWorkItem
         lock (_panelDocument.DocumentLocker)
         {
             ReturnRasters(_releasedRasters);
-            _panelDocument.Document.MemoryPool.Trim();
         }
 
         return default;

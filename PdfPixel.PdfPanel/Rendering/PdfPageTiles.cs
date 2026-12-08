@@ -123,6 +123,35 @@ internal sealed class PdfPageTiles
     }
 
     /// <summary>
+    /// Returns whether a tile of the current grid at <paramref name="gridPoints"/> is not asked for by a request yet.
+    /// </summary>
+    public bool HasUnrequestedTiles(IReadOnlyList<PdfIntegerPoint> gridPoints)
+    {
+        foreach (PdfIntegerPoint gridPoint in gridPoints)
+        {
+            PdfPageTile? tile = FindTile(_scale, _tileSize, gridPoint);
+
+            if (tile != null && !tile.IsRequested)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Records that a request asks for the tiles of the current grid at <paramref name="gridPoints"/>.
+    /// </summary>
+    public void SetRequested(IReadOnlyList<PdfIntegerPoint> gridPoints)
+    {
+        foreach (PdfIntegerPoint gridPoint in gridPoints)
+        {
+            FindTile(_scale, _tileSize, gridPoint)?.SetRequested();
+        }
+    }
+
+    /// <summary>
     /// Returns the tiles of the current grid row by row.
     /// </summary>
     public List<PdfPageTile> GetGridTiles()

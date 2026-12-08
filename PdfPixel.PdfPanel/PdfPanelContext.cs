@@ -378,9 +378,9 @@ public sealed class PdfPanelContext : IDisposable
 
     /// <summary>
     /// Brings the tiles of the visible <paramref name="pages"/> to the current view and sends a content update request
-    /// for the tiles they still need when it asks for more than the last request built: at once when it is the first,
-    /// a page appeared or an annotation state changed over a tile still to rasterize, otherwise after the zoom or the
-    /// scroll delay.
+    /// for the tiles they still need when one of them is not asked for yet or the settings changed: at once when it is
+    /// the first, a page appeared or an annotation state changed over a tile still to rasterize, otherwise after the
+    /// zoom or the scroll delay.
     /// </summary>
     private void UpdateContent(RequestPageInfo[] pages)
     {
@@ -417,7 +417,7 @@ public sealed class PdfPanelContext : IDisposable
             }
             else
             {
-                if (!requestPage.GridPoints.All(previousPage.GridPoints.Contains))
+                if (Tiles.HasUnrequestedTiles(requestPage))
                 {
                     pagesChanged = true;
                 }
@@ -444,6 +444,7 @@ public sealed class PdfPanelContext : IDisposable
             Renderer.WholeImageCacheCapacity,
             optionalContentStates,
             requestPages);
+        Tiles.SetRequested(requestPages);
         TimeSpan contentUpdateDelay;
 
         if (latestRequest != null && latestRequest.Scale != Scale)

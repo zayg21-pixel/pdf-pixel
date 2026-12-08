@@ -73,11 +73,6 @@ internal sealed class PdfPageThumbnailWorkItem : IWorkItem
             {
                 raster = RenderPage();
             }
-
-            lock (_page.PanelDocument.DocumentLocker)
-            {
-                _page.PanelDocument.Document.MemoryPool.Trim();
-            }
         }
         catch (OperationCanceledException)
         {

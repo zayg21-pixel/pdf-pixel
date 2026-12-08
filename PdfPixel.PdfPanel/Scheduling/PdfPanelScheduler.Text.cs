@@ -65,7 +65,7 @@ internal sealed partial class PdfPanelScheduler
 
             IPdfCancellableExecutionObserver observer = _observerFactory.CreateContentObserver(nextPage.PageNumber);
             _textExtractionObserver = observer;
-            _processingQueue.Enqueue(new PdfPageExtractTextWorkItem(
+            Enqueue(new PdfPageExtractTextWorkItem(
                 nextPage,
                 _textExtractor,
                 _textExtractionProperties,

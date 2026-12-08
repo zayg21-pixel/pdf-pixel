@@ -162,7 +162,6 @@ internal sealed class PdfPageContentTiler : IDisposable
             lock (page.Page.PanelDocument.DocumentLocker)
             {
                 page.Page.PanelDocument.Document.ImageCache.Tiles.Trim(request.ImageTileCacheCapacity);
-                _memoryPool.Trim();
             }
 
             if (rasterizedTiles.Count > 0)

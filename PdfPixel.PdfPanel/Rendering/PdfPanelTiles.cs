@@ -115,6 +115,29 @@ public sealed class PdfPanelTiles : IDisposable
     }
 
     /// <summary>
+    /// Returns whether a tile at the grid points of <paramref name="page"/> is not asked for by a request yet.
+    /// </summary>
+    internal bool HasUnrequestedTiles(ContentUpdatePage page)
+    {
+        return _pages.TryGetValue(page.Page.PageNumber, out PdfPageTiles? pageTiles)
+            && pageTiles.HasUnrequestedTiles(page.GridPoints);
+    }
+
+    /// <summary>
+    /// Records that a request asks for the tiles at the grid points of <paramref name="pages"/>.
+    /// </summary>
+    internal void SetRequested(ContentUpdatePage[] pages)
+    {
+        foreach (ContentUpdatePage page in pages)
+        {
+            if (_pages.TryGetValue(page.Page.PageNumber, out PdfPageTiles? pageTiles))
+            {
+                pageTiles.SetRequested(page.GridPoints);
+            }
+        }
+    }
+
+    /// <summary>
     /// Releases the tiles of every page.
     /// </summary>
     internal void Clear()

@@ -149,6 +149,7 @@ public class PdfLinkAnnotation : PdfAnnotation
     /// </summary>
     private void DrawBorder(IPdfCommandProcessor processor, PdfPaint paint)
     {
+        // TODO: [HIGH] The link border is drawn wrong: pr19449 page 1 loses it, issue18030 page 1 draws it thicker.
         PdfPath borderPath = _activePath;
 
         if (BorderStyle?.StyleType == PdfAnnotationBorderStyleType.Underline)
