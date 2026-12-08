@@ -40,6 +40,11 @@ internal sealed partial class PdfPanelScheduler : IDisposable
     }
 
     /// <summary>
+    /// Gets the parameters of every Snap surface of the document, used under the document locker.
+    /// </summary>
+    public PdfSnapSurfaceParameters SurfaceParameters => _surfaceParameters;
+
+    /// <summary>
     /// Clears the extracted content of every page; <see cref="PdfPanelDocument.ExtractedContentCleared"/> is raised when done.
     /// </summary>
     public void ClearExtractedContent() => EnqueueClear(CachedContentType.Words);

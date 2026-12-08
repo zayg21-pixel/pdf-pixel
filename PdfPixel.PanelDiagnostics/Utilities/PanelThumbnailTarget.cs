@@ -39,4 +39,12 @@ internal sealed class PanelThumbnailTarget : IPdfPanelRasterTarget
             File.WriteAllBytes(path, PdfImageSamplesPngEncoder.Encode(samples));
         }
     }
+
+    /// <inheritdoc />
+    public Memory<byte> Lock() => _pixels.Memory;
+
+    /// <inheritdoc />
+    public void Unlock()
+    {
+    }
 }

@@ -1,4 +1,5 @@
 using PdfPixel.Imaging.Processing.Pipeline;
+using System;
 
 namespace PdfPixel.PdfPanel.Rendering;
 
@@ -25,4 +26,17 @@ public interface IPdfPanelRasterTarget
     /// </summary>
     /// <param name="samples">The pixels drawn.</param>
     void Write(PdfImageSamples samples);
+
+    /// <summary>
+    /// Returns the pixels of the target for the panel to draw on in place until <see cref="Unlock"/>:
+    /// <see cref="Height"/> rows of <see cref="Width"/> premultiplied 8-bit pixels of four channels, without padding,
+    /// in the channel order of <see cref="PdfPanelRenderer.TileChannelOrder"/>, undefined until the panel writes every
+    /// one of them.
+    /// </summary>
+    Memory<byte> Lock();
+
+    /// <summary>
+    /// Shows the pixels drawn since <see cref="Lock"/>.
+    /// </summary>
+    void Unlock();
 }

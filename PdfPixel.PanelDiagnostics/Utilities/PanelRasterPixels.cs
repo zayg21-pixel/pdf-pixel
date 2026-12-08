@@ -22,6 +22,11 @@ internal sealed class PanelRasterPixels
     }
 
     /// <summary>
+    /// Gets the rows of the pixels, without padding.
+    /// </summary>
+    public Memory<byte> Memory => _pixels;
+
+    /// <summary>
     /// Copies <paramref name="samples"/> to the top-left corner of the pixels.
     /// </summary>
     public void Write(PdfImageSamples samples)

@@ -245,14 +245,12 @@ internal static partial class PdfPanelInterop
             Logger.LogInformation("PDF document parsed, pages={PageCount}", resources.Document.Pages.Count);
 
             DisposeContext(resources);
-            resources.Context = new PdfPanelContext(resources.Document, resources.TileResourceFactory, resources.ThumbnailResourceFactory);
+            resources.Context = new PdfPanelContext(resources.Document, resources.TileTargetFactory);
             resources.Configuration.ApplyConfiguration(resources.Context);
             resources.Context.Actions.ActionRequested += resources.OnActionRequested;
             resources.Context.Search.MatchesChanged += resources.OnSearchMatchesChanged;
             resources.Context.Text.TextExtracted += resources.OnTextExtracted;
             resources.Context.Tiles.TilesChanged += resources.OnTilesChanged;
-            resources.Context.Thumbnails.ThumbnailReady += resources.OnThumbnailReady;
-            resources.Context.Thumbnails.Cleared += resources.OnThumbnailsCleared;
             resources.SearchResultsChanged = true;
             resources.CurrentSearchRange = null;
 
@@ -462,18 +460,25 @@ internal static partial class PdfPanelInterop
     }
 
     /// <summary>
-    /// Returns the id of the canvas of the thumbnail of a page in the canvas store, or <see langword="null"/> when it
-    /// has not been produced.
+    /// Returns the id of the canvas in the canvas store the thumbnail of a visible thumbnail item is drawn on, at its
+    /// top-left corner, or <see langword="null"/> when it is not drawn.
     /// </summary>
     [JSExport]
     public static int? GetThumbnail(string containerId, int pageNumber)
     {
-        if (!TryGetContext(containerId, out PdfPanelContext? context) || pageNumber < 1 || pageNumber > context.Document.Pages.Count)
+        if (!TryGetResources(containerId, out PdfPanelResources? resources) || resources.Thumbnails == null)
         {
             return null;
         }
 
-        return (context.Thumbnails.Get(pageNumber) as WebThumbnailResource)?.Id;
+        IReadOnlyList<PdfThumbnailViewModel> thumbnails = resources.Thumbnails.Items;
+
+        if (pageNumber < 1 || pageNumber > thumbnails.Count)
+        {
+            return null;
+        }
+
+        return (thumbnails[pageNumber - 1].Target as WebRasterTarget)?.Id;
     }
 
     /// <summary>
@@ -503,49 +508,21 @@ internal static partial class PdfPanelInterop
 
     /// <summary>
     /// Passes the canvas id of the thumbnail of a page to the thumbnail subscriber of the panel of
-    /// <paramref name="resources"/> when its item is visible and the thumbnail is produced.
+    /// <paramref name="resources"/> when its item is visible and the thumbnail is drawn.
     /// </summary>
     internal static void ReportThumbnail(PdfPanelResources resources, int pageNumber)
     {
-        if (resources.Context == null || resources.Thumbnails == null || !resources.Thumbnails.Items[pageNumber - 1].IsVisible)
+        if (resources.Thumbnails == null)
         {
             return;
         }
 
-        if (resources.Context.Thumbnails.Get(pageNumber) is WebThumbnailResource thumbnail)
+        if (resources.Thumbnails.Items[pageNumber - 1].Target is WebRasterTarget thumbnail)
         {
             ThumbnailUpdated(resources.ContainerId, pageNumber, thumbnail.Id);
         }
     }
 
-    /// <summary>
-    /// Requests the thumbnails of the visible thumbnail items of <paramref name="resources"/> and, while placeholders are
-    /// drawn, of its visible pages, and cancels the rest.
-    /// </summary>
-    internal static void UpdateThumbnailRequests(PdfPanelResources resources)
-    {
-        if (resources.Context == null)
-        {
-            return;
-        }
-
-        HashSet<int> wantedPageNumbers = [];
-
-        if (resources.Thumbnails != null)
-        {
-            wantedPageNumbers.UnionWith(resources.Thumbnails.Items.Where(item => item.IsVisible).Select(item => item.PageNumber));
-        }
-
-        if (resources.Configuration.ThumbnailPlaceholderMode != PdfPanelThumbnailPlaceholderMode.None)
-        {
-            foreach (PdfPanelFramePage page in resources.Context.VisiblePages)
-            {
-                wantedPageNumbers.Add(page.PageNumber);
-            }
-        }
-
-        resources.ThumbnailRequests.Update(resources.Context.Thumbnails, wantedPageNumbers);
-    }
 
     /// <summary>
     /// Returns the JSON frame of the panel of <paramref name="containerId"/>: its visible pages with their tiles and
@@ -559,7 +536,9 @@ internal static partial class PdfPanelInterop
             return null;
         }
 
-        return FrameDtoConverter.CreateFrame(resources.Context, resources.Configuration.ThumbnailPlaceholderMode);
+        resources.TileTargetFactory.IsFramePending = false;
+
+        return FrameDtoConverter.CreateFrame(resources.Context, resources.Placeholders);
     }
 
     /// <summary>
@@ -624,9 +603,19 @@ internal static partial class PdfPanelInterop
 
             output = RedrawDtoConverter.CreateResult(resources, resources.Context);
 
-            resources.Context.Render();
-            UpdateThumbnailRequests(resources);
-            FramePresented(containerId, FrameDtoConverter.CreateFrame(resources.Context, resources.Configuration.ThumbnailPlaceholderMode));
+            resources.TileTargetFactory.IsFramePending = true;
+
+            try
+            {
+                resources.Context.Render();
+                resources.Placeholders.Update(resources.Context, resources.Configuration.ThumbnailPlaceholderMode);
+            }
+            finally
+            {
+                resources.TileTargetFactory.IsFramePending = false;
+            }
+
+            FramePresented(containerId, FrameDtoConverter.CreateFrame(resources.Context, resources.Placeholders));
         }
 #pragma warning disable CA1031
         catch (Exception ex)
@@ -677,13 +666,17 @@ internal static partial class PdfPanelInterop
         resources.Context.Search.MatchesChanged -= resources.OnSearchMatchesChanged;
         resources.Context.Text.TextExtracted -= resources.OnTextExtracted;
         resources.Context.Tiles.TilesChanged -= resources.OnTilesChanged;
-        resources.Context.Thumbnails.ThumbnailReady -= resources.OnThumbnailReady;
-        resources.Context.Thumbnails.Cleared -= resources.OnThumbnailsCleared;
 
         if (resources.Thumbnails != null)
         {
-            resources.Thumbnails.VisibleItemsChanged -= resources.OnVisibleThumbnailsChanged;
+            foreach (PdfThumbnailViewModel item in resources.Thumbnails.Items)
+            {
+                item.PropertyChanged -= resources.OnThumbnailPropertyChanged;
+                item.IsVisible = false;
+            }
         }
+
+        resources.Placeholders.Clear();
 
         if (resources.Layers != null)
         {
@@ -704,7 +697,6 @@ internal static partial class PdfPanelInterop
         resources.Files.Clear();
         resources.FileHandles.Clear();
         resources.LayerItems.Clear();
-        resources.ThumbnailRequests.Clear();
         resources.Context.Dispose();
     }
 
@@ -716,12 +708,16 @@ internal static partial class PdfPanelInterop
     {
         resources.Outlines = new PdfOutlinesViewModel(document, context.Actions);
         resources.Layers = new PdfLayersViewModel(context.Layers);
-        resources.Thumbnails = new PdfThumbnailsViewModel(context.Thumbnails, document, context.Actions);
+        resources.Thumbnails = new PdfThumbnailsViewModel(context.Thumbnails, document, context.Actions, resources.ThumbnailTargetFactory);
         resources.Attachments = new PdfAttachmentsViewModel(document);
         resources.LayersChanged = true;
 
         resources.Layers.PropertyChanged += resources.OnLayersPropertyChanged;
-        resources.Thumbnails.VisibleItemsChanged += resources.OnVisibleThumbnailsChanged;
+
+        foreach (PdfThumbnailViewModel item in resources.Thumbnails.Items)
+        {
+            item.PropertyChanged += resources.OnThumbnailPropertyChanged;
+        }
     }
 
     /// <summary>

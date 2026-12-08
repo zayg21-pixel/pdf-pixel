@@ -23,7 +23,12 @@ internal sealed class PdfPanelResources
     /// <summary>
     /// Initializes the resources of the panel in the container with the given id.
     /// </summary>
-    public PdfPanelResources(string containerId) => ContainerId = containerId;
+    public PdfPanelResources(string containerId)
+    {
+        ContainerId = containerId;
+        TileTargetFactory = new WebRasterTargetFactory(OnTileTargetDrawn);
+        Placeholders = new WebPlaceholders(ThumbnailTargetFactory, OnPlaceholderReady);
+    }
 
     /// <summary>
     /// Gets the id of the container the panel is registered for.
@@ -33,18 +38,17 @@ internal sealed class PdfPanelResources
     /// <summary>
     /// Gets the factory of the tiles' canvases.
     /// </summary>
-    public IPdfPanelTileResourceFactory TileResourceFactory { get; } = new WebTileResourceFactory();
+    public WebRasterTargetFactory TileTargetFactory { get; }
 
     /// <summary>
-    /// Gets the factory of the thumbnails' canvases.
+    /// Gets the factory of the thumbnails' canvases, of the thumbnail items and of the placeholders.
     /// </summary>
-    public IPdfPanelThumbnailResourceFactory ThumbnailResourceFactory { get; } = new WebThumbnailResourceFactory();
+    public WebRasterTargetFactory ThumbnailTargetFactory { get; } = new(frameRequested: null);
 
     /// <summary>
-    /// Gets the thumbnails the panel requests: the visible thumbnail items and, while placeholders are drawn, the
-    /// visible pages.
+    /// Gets the placeholder thumbnails of the visible pages.
     /// </summary>
-    public PdfPanelThumbnailRequests ThumbnailRequests { get; } = new();
+    public WebPlaceholders Placeholders { get; }
 
     /// <summary>
     /// Gets or sets the PDF panel context instance, or null when no document is loaded.
@@ -190,22 +194,23 @@ internal sealed class PdfPanelResources
     public void OnTilesChanged(object? sender, PdfPanelTilesChangedEventArgs args) => PdfPanelInterop.ScheduleFrame(ContainerId);
 
     /// <summary>
-    /// Passes the canvas of a thumbnail that is produced to JS when its item is visible, and schedules the frame to be
-    /// sent again for its placeholder.
+    /// Schedules the frame of the panel to be sent to JS again after a tile was drawn again in place.
     /// </summary>
-    public void OnThumbnailReady(object? sender, PdfPanelThumbnailEventArgs args)
+    private void OnTileTargetDrawn() => PdfPanelInterop.ScheduleFrame(ContainerId);
+
+    /// <summary>
+    /// Schedules the frame of the panel to be sent to JS again after a placeholder thumbnail was drawn.
+    /// </summary>
+    public void OnPlaceholderReady(object? sender, EventArgs args) => PdfPanelInterop.ScheduleFrame(ContainerId);
+
+    /// <summary>
+    /// Passes the canvas of a thumbnail item to JS when its thumbnail was drawn.
+    /// </summary>
+    public void OnThumbnailPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
-        PdfPanelInterop.ReportThumbnail(this, args.PageNumber);
-        PdfPanelInterop.ScheduleFrame(ContainerId);
+        if (sender is PdfThumbnailViewModel item && args.PropertyName == nameof(PdfThumbnailViewModel.Target))
+        {
+            PdfPanelInterop.ReportThumbnail(this, item.PageNumber);
+        }
     }
-
-    /// <summary>
-    /// Schedules the frame of the panel to be sent to JS again after its thumbnails were dropped.
-    /// </summary>
-    public void OnThumbnailsCleared(object? sender, EventArgs args) => PdfPanelInterop.ScheduleFrame(ContainerId);
-
-    /// <summary>
-    /// Requests the thumbnails the panel wants after a thumbnail item became visible or hidden.
-    /// </summary>
-    public void OnVisibleThumbnailsChanged(object? sender, EventArgs args) => PdfPanelInterop.UpdateThumbnailRequests(this);
 }

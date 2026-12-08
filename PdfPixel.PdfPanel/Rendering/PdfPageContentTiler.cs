@@ -264,13 +264,13 @@ internal sealed class PdfPageContentTiler : IDisposable
                 return;
             }
 
-            PdfIntegerRectangle tilePixels = GetTilePixels(gridPoint);
+            PdfIntegerRectangle tilePixels = GetTilePixels(gridPoint, TileSize);
             PdfRectangle visibleRegion = new(
                 passPixels.Left - tilePixels.Left,
                 passPixels.Top - tilePixels.Top,
                 passPixels.Right - tilePixels.Left,
                 passPixels.Bottom - tilePixels.Top);
-            PdfCommandExecutionContext executionContext = CreateExecutionContext(page.Page, settings, visibleRegion, observer);
+            PdfCommandExecutionContext executionContext = CreateExecutionContext(page.Page, settings, settings.AnnotationStates, visibleRegion, observer);
 
             try
             {
@@ -329,15 +329,16 @@ internal sealed class PdfPageContentTiler : IDisposable
     }
 
     /// <summary>
-    /// Creates the execution context a tile of a pass is replayed with, its visible region the pixels the pass covers
-    /// in the device space of the tile; annotations without states in <paramref name="settings"/> are drawn in their
-    /// default state.
+    /// Creates the execution context a tile of <paramref name="page"/> is drawn with in <paramref name="settings"/>, its
+    /// visible region <paramref name="visibleRegion"/> in the device space of the tile; annotations are drawn in
+    /// <paramref name="annotationStates"/>, or in their default state without them.
     /// </summary>
-    private static PdfCommandExecutionContext CreateExecutionContext(
+    public static PdfCommandExecutionContext CreateExecutionContext(
         PdfPanelPage page,
         PdfPageTileSettings settings,
+        PdfAnnotationStates? annotationStates,
         in PdfRectangle visibleRegion,
-        IPdfCancellableExecutionObserver observer)
+        IPdfExecutionObserver observer)
     {
         PdfImageCacheParameters imageCacheParameters = new() { Mode = PdfImageCacheMode.Manual };
         PdfCommandExecutionParameters executionParameters = new()
@@ -346,24 +347,66 @@ internal sealed class PdfPageContentTiler : IDisposable
             DeviceProfiles = page.PdfPage.DeviceProfiles,
             ImageCacheParameters = imageCacheParameters
         };
-        PdfAnnotationStates annotationStates = PdfAnnotationStates.Empty;
+        PdfAnnotationStates drawnStates = PdfAnnotationStates.Empty;
 
-        if (settings.AnnotationStates != null)
+        if (annotationStates != null)
         {
-            annotationStates = settings.AnnotationStates;
+            drawnStates = annotationStates;
         }
 
         return new PdfCommandExecutionContext(
             executionParameters,
             settings.OptionalContentStates,
-            annotationStates,
+            drawnStates,
             observer,
             visibleRegion);
     }
 
     /// <summary>
+    /// Places the content space of a page at <paramref name="scale"/> on <paramref name="surface"/>, which holds the tile
+    /// at <paramref name="tilePixels"/>, clipped to the part of the page pixels <paramref name="pagePixels"/> the tile
+    /// covers.
+    /// </summary>
+    public static void TransformToTile(PdfSnapSurface surface, in PdfIntegerRectangle tilePixels, in PdfIntegerRectangle pagePixels, float scale)
+    {
+        PdfIntegerRectangle coveredPixels = PdfIntegerRectangle.Intersect(tilePixels, pagePixels);
+        PdfPathBuilder coveredArea = new();
+        coveredArea.AddRect(new PdfRectangle(coveredPixels.Left, coveredPixels.Top, coveredPixels.Right, coveredPixels.Bottom));
+
+        surface.Process(new ConcatMatrixCommand(PdfMatrix.CreateTranslation(-tilePixels.Left, -tilePixels.Top)));
+        surface.Process(new DrawPathCommand(coveredArea.ToPath(), new PdfPaint(PdfPaintStyle.Clip)));
+        surface.Process(new ConcatMatrixCommand(PdfMatrix.CreateScale(scale, scale)));
+    }
+
+    /// <summary>
+    /// Returns the pixels of the tile at <paramref name="gridPoint"/> of a grid of tiles of <paramref name="tileSize"/>
+    /// pixels.
+    /// </summary>
+    public static PdfIntegerRectangle GetTilePixels(in PdfIntegerPoint gridPoint, int tileSize)
+    {
+        return new(
+            gridPoint.X * tileSize,
+            gridPoint.Y * tileSize,
+            (gridPoint.X + 1) * tileSize,
+            (gridPoint.Y + 1) * tileSize);
+    }
+
+    /// <summary>
+    /// Returns the pixels of <paramref name="page"/> at <paramref name="scale"/> that the panel draws: its origin lies on
+    /// a whole panel pixel, and its far edges are snapped to the nearest whole pixel, at least one pixel from it.
+    /// </summary>
+    public static PdfIntegerRectangle GetPagePixels(PdfPanelPage page, float scale)
+    {
+        return new(
+            0,
+            0,
+            (int)Math.Max(1f, PdfSnapGrid.SnapToWholePixel(page.Size.Width * scale)),
+            (int)Math.Max(1f, PdfSnapGrid.SnapToWholePixel(page.Size.Height * scale)));
+    }
+
+    /// <summary>
     /// Rasterizes the tile at <paramref name="tilePixels"/> on the tile surface cleared to paper: the page group and the
-    /// annotations over it, clipped to the part of the page the tile covers. Called under the document locker.
+    /// static annotations over it, clipped to the part of the page the tile covers. Called under the document locker.
     /// </summary>
     private void RasterizeTile(
         PdfCommandExecutionContext executionContext,
@@ -373,47 +416,19 @@ internal sealed class PdfPageContentTiler : IDisposable
         in PdfIntegerRectangle tilePixels,
         in PdfIntegerRectangle pagePixels)
     {
-        PdfIntegerRectangle coveredPixels = PdfIntegerRectangle.Intersect(tilePixels, pagePixels);
-
         executionContext.ContentScopes.Reset();
         executionContext.ContentTree.Reset();
         _surface.Reset();
         _surface.UpdateContext(executionContext);
         _surface.DrawRectangle(new PdfRectangle(0, 0, _surface.Width, _surface.Height), PdfPageRasterExtensions.PaperPaint);
 
-        PdfPathBuilder coveredArea = new();
-        coveredArea.AddRect(new PdfRectangle(coveredPixels.Left, coveredPixels.Top, coveredPixels.Right, coveredPixels.Bottom));
-        _surface.Process(new ConcatMatrixCommand(PdfMatrix.CreateTranslation(-tilePixels.Left, -tilePixels.Top)));
-        _surface.Process(new DrawPathCommand(coveredArea.ToPath(), new PdfPaint(PdfPaintStyle.Clip)));
-        _surface.Process(new ConcatMatrixCommand(PdfMatrix.CreateScale(scale, scale)));
+        TransformToTile(_surface, tilePixels, pagePixels, scale);
         _surface.Process(pageGroup);
 
         if (annotations != null)
         {
             _surface.Process(new DrawRecordingCommand(annotations));
         }
-    }
-
-    private PdfIntegerRectangle GetTilePixels(in PdfIntegerPoint gridPoint)
-    {
-        return new(
-            gridPoint.X * TileSize,
-            gridPoint.Y * TileSize,
-            (gridPoint.X + 1) * TileSize,
-            (gridPoint.Y + 1) * TileSize);
-    }
-
-    /// <summary>
-    /// Returns the pixels of <paramref name="page"/> at <paramref name="scale"/> that the panel draws: its origin lies on
-    /// a whole panel pixel, and its far edges are snapped to the nearest whole pixel, at least one pixel from it.
-    /// </summary>
-    private static PdfIntegerRectangle GetPagePixels(PdfPanelPage page, float scale)
-    {
-        return new(
-            0,
-            0,
-            (int)Math.Max(1f, PdfSnapGrid.SnapToWholePixel(page.Size.Width * scale)),
-            (int)Math.Max(1f, PdfSnapGrid.SnapToWholePixel(page.Size.Height * scale)));
     }
 
     private static PdfIntegerRectangle ToPixels(in PdfRectangle rectangle, float scale)

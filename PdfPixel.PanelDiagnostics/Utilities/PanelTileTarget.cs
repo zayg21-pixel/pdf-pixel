@@ -31,4 +31,10 @@ internal sealed class PanelTileTarget : IPdfPanelRasterTarget
         _pixels.Write(samples);
         _log.OnTileWritten();
     }
+
+    /// <inheritdoc />
+    public Memory<byte> Lock() => _pixels.Memory;
+
+    /// <inheritdoc />
+    public void Unlock() => _log.OnTileWritten();
 }

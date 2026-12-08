@@ -3,8 +3,9 @@ using PdfPixel.Geometry;
 namespace PdfPixel.PdfPanel.Rendering;
 
 /// <summary>
-/// One square tile of a page on the tile grid of a scale and tile size: the host's target it was drawn on and the
-/// settings it was rasterized with, empty until it is rasterized.
+/// One square tile of a page on the tile grid of a scale and tile size: its rasterized content, the host's target the
+/// content is shown on with the page's overlay drawn over it, and the settings it was rasterized with, empty until it is
+/// rasterized.
 /// </summary>
 internal sealed class PdfPageTile
 {
@@ -48,9 +49,15 @@ internal sealed class PdfPageTile
     public bool IsRasterized => Target != null;
 
     /// <summary>
-    /// Gets the host's target the tile was drawn on, or <see langword="null"/> while it is empty.
+    /// Gets the host's target the tile is shown on, or <see langword="null"/> while it is empty.
     /// </summary>
     public IPdfPanelRasterTarget? Target { get; private set; }
+
+    /// <summary>
+    /// Gets the rasterized pixels of the tile, without the overlay, in the layout of <see cref="Target"/>, or
+    /// <see langword="null"/> while it is empty.
+    /// </summary>
+    public byte[]? Content { get; private set; }
 
     /// <summary>
     /// Gets the settings the tile was rasterized with, or <see langword="null"/> while it is empty.
@@ -74,11 +81,13 @@ internal sealed class PdfPageTile
     public bool IsOutOfDate(PdfPageTileSettings settings, PdfPanelPage page) => Settings == null || Settings.IsOutOfDate(Destination, settings, page);
 
     /// <summary>
-    /// Records that the tile was drawn on <paramref name="target"/> with <paramref name="settings"/>.
+    /// Records that the tile was rasterized into <paramref name="content"/> with <paramref name="settings"/>, to be
+    /// shown on <paramref name="target"/>.
     /// </summary>
-    public void SetRasterized(IPdfPanelRasterTarget target, PdfPageTileSettings settings)
+    public void SetRasterized(IPdfPanelRasterTarget target, byte[] content, PdfPageTileSettings settings)
     {
         Target = target;
+        Content = content;
         Settings = settings;
         IsRequested = false;
     }

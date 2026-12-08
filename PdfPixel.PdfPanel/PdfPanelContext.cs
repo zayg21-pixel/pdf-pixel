@@ -35,6 +35,7 @@ public sealed class PdfPanelContext : IDisposable
     private const float ScaleTolerance = 0.001f;
 
     private readonly PdfPanelScheduler _scheduler;
+    private readonly PdfPanelGraphics _graphics = new();
     private readonly Timer _contentUpdateTimer;
     private IPdfPanelLayout _layout = new PdfPanelVerticalLayout();
     private ContentUpdateRequest? _sentContentRequest;
@@ -59,15 +60,15 @@ public sealed class PdfPanelContext : IDisposable
         _scheduler.ClearExtractedContent();
 
         Input = new PdfPanelInput();
-        Annotations = new PdfPanelAnnotations(this, document, Input);
-        Text = new PdfPanelText(Document, Input);
-        Search = new PdfPanelSearch(this, Text, Document);
-        Content = new PdfPanelContent(Document, Input);
+        Annotations = new PdfPanelAnnotations(this, document, Input, _graphics);
+        Text = new PdfPanelText(Document, Input, _graphics);
+        Search = new PdfPanelSearch(this, Text, Document, _graphics);
+        Content = new PdfPanelContent(Document, Input, _graphics);
         Layers = new PdfPanelLayers(Document);
         Thumbnails = new PdfPanelThumbnails(Document, _scheduler);
         Actions = new PdfPanelActions(this, Document, Annotations, Layers);
         Renderer = new PdfPanelRenderer();
-        Tiles = new PdfPanelTiles(Document, tileTargetFactory);
+        Tiles = new PdfPanelTiles(this, _graphics, tileTargetFactory);
         Document.OptionalContentStates = Layers.Configuration?.ToStates();
         _contentUpdateTimer = new Timer(OnContentUpdateDue, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
 
@@ -237,7 +238,7 @@ public sealed class PdfPanelContext : IDisposable
 
         Text.Synchronize();
         Search.Synchronize();
-        Content.Synchronize();
+        Content.Synchronize(Scale);
         Thumbnails.ChannelOrder = Renderer.TileChannelOrder;
         Thumbnails.ImageTileCacheCapacity = Renderer.ImageTileCacheCapacity;
         Thumbnails.WholeImageCacheCapacity = Renderer.WholeImageCacheCapacity;
@@ -263,6 +264,8 @@ public sealed class PdfPanelContext : IDisposable
 
         VisiblePages = CreateFramePages(visiblePages);
         UpdateContent(visiblePages);
+        Annotations.UpdateBubbles(visiblePages, Scale, ReferenceScale);
+        Tiles.Draw(visiblePages, _graphics.Update());
     }
 
     /// <summary>
@@ -396,7 +399,7 @@ public sealed class PdfPanelContext : IDisposable
 
         for (int pageIndex = 0; pageIndex < pages.Length; pageIndex++)
         {
-            PdfAnnotationStates? annotationStates = Annotations.CreateStates(pages[pageIndex], Scale, ReferenceScale);
+            PdfAnnotationStates? annotationStates = PdfPanelAnnotations.CreateStaticStates(pages[pageIndex], Scale, ReferenceScale);
             pageSettings[pageIndex] = new PdfPageTileSettings(Renderer.Antialias, optionalContentStates, annotationStates);
         }
 
@@ -479,13 +482,7 @@ public sealed class PdfPanelContext : IDisposable
 
         if (previousStates == null && pageAnnotations != null)
         {
-            previousStates = pageAnnotations.CreateStates(
-                activeAnnotation: null,
-                isOverActiveContent: false,
-                PdfPanelPointerState.None,
-                Scale,
-                ReferenceScale,
-                previousPage.Rotation);
+            previousStates = pageAnnotations.CreateStaticStates(Scale, ReferenceScale, previousPage.Rotation);
         }
 
         PdfPageTileSettings previousSettings = new(requestPage.Settings.Antialias, requestPage.Settings.OptionalContentStates, previousStates);
@@ -628,6 +625,7 @@ public sealed class PdfPanelContext : IDisposable
     {
         Text.OnPageTextExtracted(args.PageNumber);
         Search.SearchPage(args.PageNumber);
+        Tiles.Draw(_graphics.Update());
     }
 
     private void OnExtractedContentCleared(object? sender, ExtractedContentClearedEventArgs args)
@@ -636,6 +634,7 @@ public sealed class PdfPanelContext : IDisposable
         {
             Text.OnExtractedContentCleared();
             Search.OnExtractedContentCleared();
+            Tiles.Draw(_graphics.Update());
         }
     }
 

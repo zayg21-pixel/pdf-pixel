@@ -60,23 +60,28 @@ public sealed class PdfPanelResourcePool<TKey, TResource>
     /// Takes back <paramref name="resource"/> of <paramref name="key"/>, rented with <see cref="Rent"/>, keeping it while
     /// the pool keeps fewer than <see cref="SpareCount"/> free resources.
     /// </summary>
-    public void Release(TKey key, TResource resource)
+    /// <returns>Whether the pool keeps <paramref name="resource"/>; when it does not, the caller releases it.</returns>
+    public bool Release(TKey key, TResource resource)
     {
         if (resource == null)
         {
             throw new ArgumentNullException(nameof(resource));
         }
 
-        if (_freeCount < SpareCount)
+        if (_freeCount >= SpareCount)
         {
-            if (!_freeResources.TryGetValue(key, out Stack<TResource>? free))
-            {
-                free = new Stack<TResource>();
-                _freeResources.Add(key, free);
-            }
-
-            free.Push(resource);
-            _freeCount++;
+            return false;
         }
+
+        if (!_freeResources.TryGetValue(key, out Stack<TResource>? free))
+        {
+            free = new Stack<TResource>();
+            _freeResources.Add(key, free);
+        }
+
+        free.Push(resource);
+        _freeCount++;
+
+        return true;
     }
 }

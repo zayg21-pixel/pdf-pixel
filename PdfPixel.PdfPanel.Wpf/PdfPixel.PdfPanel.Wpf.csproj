@@ -10,11 +10,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Drawing\WpfHighlightEffect.ps" LogicalName="PdfPixel.PdfPanel.Wpf.Drawing.WpfHighlightEffect.ps" />
-    <None Include="Drawing\WpfHighlightEffect.fx" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\PdfPixel.PdfPanel\PdfPixel.PdfPanel.csproj" />
   </ItemGroup>
 

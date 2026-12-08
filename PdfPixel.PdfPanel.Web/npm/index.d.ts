@@ -319,7 +319,10 @@ export interface PdfPixelDocument {
 export interface PdfPixelThumbnailUpdate {
     /** 1-based page number. */
     pageNumber: number;
-    /** The thumbnail canvas, owned by the panel, which empties it when the thumbnail is evicted. */
+    /**
+     * The canvas the thumbnail is drawn on at its top-left corner, in the size `getThumbnailLayout` gives; owned by the
+     * panel, which draws other thumbnails on it once this one is hidden.
+     */
     image: HTMLCanvasElement;
 }
 

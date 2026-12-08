@@ -7,7 +7,7 @@ namespace PdfPixel.PdfPanel.Rendering;
 
 /// <summary>
 /// What the tiles of a page are rasterized with: antialiasing, the optional content states and the states of the
-/// page's annotations.
+/// page's static annotations.
 /// </summary>
 internal sealed class PdfPageTileSettings
 {
@@ -33,7 +33,8 @@ internal sealed class PdfPageTileSettings
     public PdfOptionalContentStates OptionalContentStates { get; }
 
     /// <summary>
-    /// Gets the states the page's annotations are drawn in, or <see langword="null"/> while they are not loaded.
+    /// Gets the states the page's static annotations are drawn in, the dynamic ones hidden, or <see langword="null"/>
+    /// while they are not loaded.
     /// </summary>
     public PdfAnnotationStates? AnnotationStates { get; }
 

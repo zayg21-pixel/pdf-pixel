@@ -1,3 +1,4 @@
+using PdfPixel.Annotations;
 using PdfPixel.Geometry;
 using System.Collections.Generic;
 
@@ -21,16 +22,38 @@ internal sealed class PdfPageTiles
     public PdfPageTileSettings? Settings { get; private set; }
 
     /// <summary>
+    /// Gets the scale of the current tile grid.
+    /// </summary>
+    public float Scale => _scale;
+
+    /// <summary>
+    /// Gets the tile size of the current tile grid.
+    /// </summary>
+    public int TileSize => _tileSize;
+
+    /// <summary>
+    /// Gets the rotation the page is shown at, in degrees.
+    /// </summary>
+    public int Rotation { get; private set; }
+
+    /// <summary>
+    /// Gets or sets the states the dynamic annotations are drawn in over the content of the tiles, or
+    /// <see langword="null"/> when none are drawn.
+    /// </summary>
+    public PdfAnnotationStates? DynamicStates { get; set; }
+
+    /// <summary>
     /// Makes <paramref name="grid"/> of the tile grid of <paramref name="scale"/> and <paramref name="tileSize"/> the
     /// current one, with an empty tile for each of its grid points the page holds no tile for,
-    /// <paramref name="visibleRegion"/>, in content coordinates, the part of the page in view, and
-    /// <paramref name="settings"/> the settings the tiles are drawn with. Removes the tiles of the current grid outside
-    /// it, the empty tiles of earlier grids and the tiles of earlier grids replaced.
+    /// <paramref name="visibleRegion"/>, in content coordinates, the part of the page in view, <paramref name="rotation"/>
+    /// the rotation the page is shown at and <paramref name="settings"/> the settings the tiles are drawn with. Removes
+    /// the tiles of the current grid outside it, the empty tiles of earlier grids and the tiles of earlier grids replaced.
     /// </summary>
     /// <returns>The rasterized tiles removed.</returns>
-    public List<PdfPageTile> Update(float scale, int tileSize, in PdfIntegerRectangle grid, in PdfRectangle visibleRegion, PdfPageTileSettings settings)
+    public List<PdfPageTile> Update(float scale, int tileSize, in PdfIntegerRectangle grid, in PdfRectangle visibleRegion, int rotation, PdfPageTileSettings settings)
     {
         Settings = settings;
+        Rotation = rotation;
         _scale = scale;
         _tileSize = tileSize;
         _grid = grid;

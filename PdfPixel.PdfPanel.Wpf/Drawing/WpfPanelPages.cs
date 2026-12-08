@@ -1,13 +1,5 @@
-using PdfPixel.Annotations;
-using PdfPixel.Annotations.Icons;
-using PdfPixel.Annotations.Rendering;
-using PdfPixel.Color;
 using PdfPixel.Geometry;
-using PdfPixel.PdfPanel.Annotations;
-using PdfPixel.PdfPanel.Content;
-using PdfPixel.PdfPanel.Input;
 using PdfPixel.PdfPanel.Rendering;
-using PdfPixel.PdfPanel.Text;
 using PdfPixel.PdfPanel.Thumbnails;
 using PdfPixel.Snap.Rasterization;
 using System;
@@ -20,9 +12,8 @@ namespace PdfPixel.PdfPanel.Wpf.Drawing;
 /// <summary>
 /// Shows the visible pages of a <see cref="PdfPanelContext"/> as retained visuals: one per page, drawn in page content
 /// coordinates and placed on the panel by its transform, holding the page's shadow, the paper, the thumbnail placeholder
-/// and the content tiles of <see cref="PdfPanelContext.Tiles"/>, under the visible part of its search matches and text
-/// selection, highlighted. Scrolling changes only the transforms and the visible highlights; a page is drawn again when
-/// its tiles change.
+/// and the content tiles of <see cref="PdfPanelContext.Tiles"/>. Scrolling changes only the transforms; a page is drawn
+/// again when its tiles change.
 /// </summary>
 internal sealed class WpfPanelPages
 {
@@ -41,10 +32,6 @@ internal sealed class WpfPanelPages
     private static readonly LinearGradientBrush LeftShadowBrush = CreateEdgeShadowBrush(new Point(1, 0), new Point(0, 0));
     private static readonly LinearGradientBrush RightShadowBrush = CreateEdgeShadowBrush(new Point(0, 0), new Point(1, 0));
 
-    private static readonly DrawingGroup? NormalBubbleDrawing = CreateBubbleDrawing(PdfAnnotationVisualStateKind.Normal);
-    private static readonly DrawingGroup? RolloverBubbleDrawing = CreateBubbleDrawing(PdfAnnotationVisualStateKind.Rollover);
-    private static readonly DrawingGroup? DownBubbleDrawing = CreateBubbleDrawing(PdfAnnotationVisualStateKind.Down);
-
     private readonly Dictionary<int, WpfPageVisual> _visuals = [];
     private readonly HashSet<int> _changedPageNumbers = [];
     private PdfPanelContext? _context;
@@ -52,9 +39,6 @@ internal sealed class WpfPanelPages
     private Point? _hostScale;
     private RadialGradientBrush[]? _cornerShadowBrushes;
     private double? _cornerShadowInnerOffset;
-    private PdfAnnotationPopup? _drawnActiveAnnotation;
-    private PdfPanelPointerState _drawnActiveAnnotationState;
-    private PdfPanelImageContentItem? _drawnSelectedImage;
 
     /// <summary>
     /// Gets the factory of the targets the tiles are drawn on, which the context is created with.
@@ -85,8 +69,6 @@ internal sealed class WpfPanelPages
 
         _context = context;
         _context.Tiles.TilesChanged += OnTilesChanged;
-        _context.Text.SelectionChanged += OnSelectionChanged;
-        _context.Search.HighlightsChanged += OnSearchHighlightsChanged;
     }
 
     /// <summary>
@@ -97,8 +79,6 @@ internal sealed class WpfPanelPages
         if (_context != null)
         {
             _context.Tiles.TilesChanged -= OnTilesChanged;
-            _context.Text.SelectionChanged -= OnSelectionChanged;
-            _context.Search.HighlightsChanged -= OnSearchHighlightsChanged;
             _context = null;
         }
 
@@ -140,15 +120,11 @@ internal sealed class WpfPanelPages
             {
                 pageVisual = new WpfPageVisual(framePage);
                 _visuals.Add(framePage.PageNumber, pageVisual);
-                Visual.Children.Add(pageVisual.Root);
+                Visual.Children.Add(pageVisual.Content);
             }
 
             pageVisual.FramePage = framePage;
-
-            MatrixTransform pageTransform = CreatePageTransform(framePage.ContentToPanel, hostScale, snapOffset);
-            pageVisual.Content.Transform = pageTransform;
-            pageVisual.Highlights.Transform = pageTransform;
-            pageVisual.Overlay.Transform = pageTransform;
+            pageVisual.Content.Transform = CreatePageTransform(framePage.ContentToPanel, hostScale, snapOffset);
 
             UpdatePlaceholder(pageVisual);
 
@@ -175,151 +151,11 @@ internal sealed class WpfPanelPages
         {
             WpfPageVisual hiddenVisual = _visuals[pageNumber];
             ReleasePlaceholder(hiddenVisual);
-            Visual.Children.Remove(hiddenVisual.Root);
+            Visual.Children.Remove(hiddenVisual.Content);
             _visuals.Remove(pageNumber);
         }
 
         DrawChangedPages();
-
-        foreach (WpfPageVisual pageVisual in _visuals.Values)
-        {
-            if (IsHighlightRegionChanged(pageVisual, GetVisibleRegion(_context, pageVisual.FramePage)))
-            {
-                DrawHighlights(pageVisual);
-            }
-        }
-
-        PdfAnnotationPopup? activeAnnotation = _context.Annotations.ActiveAnnotation;
-        PdfPanelPointerState activeAnnotationState = _context.Annotations.ActiveAnnotationState;
-
-        if (activeAnnotation != _drawnActiveAnnotation || activeAnnotationState != _drawnActiveAnnotationState)
-        {
-            PdfAnnotationPopup? previousAnnotation = _drawnActiveAnnotation;
-
-            _drawnActiveAnnotation = activeAnnotation;
-            _drawnActiveAnnotationState = activeAnnotationState;
-
-            DrawOverlay(previousAnnotation?.PageAnnotation.Page.PageNumber);
-            DrawOverlay(activeAnnotation?.PageAnnotation.Page.PageNumber);
-        }
-
-        PdfPanelImageContentItem? selectedImage = _context.Content.SelectedImage;
-
-        if (selectedImage != _drawnSelectedImage)
-        {
-            PdfPanelImageContentItem? previousImage = _drawnSelectedImage;
-
-            _drawnSelectedImage = selectedImage;
-
-            DrawOverlay(previousImage?.PageNumber);
-            DrawOverlay(selectedImage?.PageNumber);
-        }
-    }
-
-    /// <summary>
-    /// Draws again the overlay of the given page when it is visible.
-    /// </summary>
-    public void DrawOverlay(int? pageNumber)
-    {
-        if (pageNumber != null && _visuals.TryGetValue(pageNumber.Value, out WpfPageVisual? pageVisual))
-        {
-            DrawOverlay(pageVisual);
-        }
-    }
-
-    /// <summary>
-    /// Draws the user interface of the page of <paramref name="pageVisual"/> into its overlay: the bubbles of its
-    /// annotations, the bubble icon of the annotation's pointer state scaled into its bubble square and turned upright
-    /// against the page rotation, and the border of the selected image.
-    /// </summary>
-    private void DrawOverlay(WpfPageVisual pageVisual)
-    {
-        if (_context == null)
-        {
-            return;
-        }
-
-        float scale = _context.Scale;
-        int rotation = pageVisual.FramePage.Rotation;
-        PdfAnnotationPopup? activeAnnotation = _context.Annotations.ActiveAnnotation;
-
-        using DrawingContext drawingContext = pageVisual.Overlay.RenderOpen();
-
-        PdfAnnotationPopup[]? popups = _context.Document.Pages[pageVisual.FramePage.PageNumber - 1].Popups;
-
-        if (popups != null)
-        {
-            foreach (PdfAnnotationPopup popup in popups)
-            {
-                PdfRectangle? rectangle = popup.GetBubbleRectangle(scale, _context.ReferenceScale);
-                DrawingGroup? bubbleDrawing = GetBubbleDrawing(popup == activeAnnotation, _context.Annotations.ActiveAnnotationState);
-
-                if (rectangle == null || bubbleDrawing == null)
-                {
-                    continue;
-                }
-
-                Matrix bubbleMatrix = new(rectangle.Value.Width, 0, 0, rectangle.Value.Height, rectangle.Value.Left, rectangle.Value.Top);
-                bubbleMatrix.RotateAt(-rotation, rectangle.Value.MidX, rectangle.Value.MidY);
-
-                MatrixTransform bubbleTransform = new(bubbleMatrix);
-                bubbleTransform.Freeze();
-
-                drawingContext.PushTransform(bubbleTransform);
-                drawingContext.DrawDrawing(bubbleDrawing);
-                drawingContext.Pop();
-            }
-        }
-
-        PdfPanelContent content = _context.Content;
-        PdfPanelImageContentItem? selectedImage = content.SelectedImage;
-
-        if (selectedImage != null && selectedImage.PageNumber == pageVisual.FramePage.PageNumber)
-        {
-            SolidColorBrush borderBrush = new(ToMediaColor(content.SelectionBorderColor));
-            borderBrush.Freeze();
-
-            Pen borderPen = new(borderBrush, content.SelectionBorderThickness / scale);
-            borderPen.Freeze();
-
-            PdfRectangle bounds = selectedImage.BoundingBox;
-            drawingContext.DrawRectangle(null, borderPen, new Rect(bounds.Left, bounds.Top, bounds.Width, bounds.Height));
-        }
-    }
-
-    /// <summary>
-    /// Returns the bubble drawing of an annotation: in <paramref name="activeState"/> when it is the active annotation,
-    /// otherwise the normal one; <see langword="null"/> when the core library has no bubble icon.
-    /// </summary>
-    private static DrawingGroup? GetBubbleDrawing(bool isActive, PdfPanelPointerState activeState)
-    {
-        if (!isActive)
-        {
-            return NormalBubbleDrawing;
-        }
-
-        return activeState switch
-        {
-            PdfPanelPointerState.Hovered => RolloverBubbleDrawing,
-            PdfPanelPointerState.Pressed => DownBubbleDrawing,
-            _ => NormalBubbleDrawing
-        };
-    }
-
-    /// <summary>
-    /// Returns the drawing of the core library's bubble icon in <paramref name="state"/> in the bubble colors, or
-    /// <see langword="null"/> when it has none.
-    /// </summary>
-    private static DrawingGroup? CreateBubbleDrawing(PdfAnnotationVisualStateKind state)
-    {
-        PdfAnnotationIconDefinition? icon = PdfAnnotationGraphics.GetAnnotationBubbleIcon(state);
-
-        if (icon == null)
-        {
-            return null;
-        }
-
-        return WpfAnnotationIconConverter.CreateDrawing(icon, ToMediaColor(PdfAnnotationPopup.BubbleBorderColor), ToMediaColor(PdfAnnotationPopup.BubbleBackgroundColor));
     }
 
     /// <summary>
@@ -490,22 +326,6 @@ internal sealed class WpfPanelPages
         }
     }
 
-    private void OnSelectionChanged(object? sender, PdfPanelSelectionChangedEventArgs args)
-    {
-        if (_visuals.TryGetValue(args.PageNumber, out WpfPageVisual? pageVisual))
-        {
-            DrawSelection(pageVisual);
-        }
-    }
-
-    private void OnSearchHighlightsChanged(object? sender, PdfPanelSearchHighlightsChangedEventArgs args)
-    {
-        if (_visuals.TryGetValue(args.PageNumber, out WpfPageVisual? pageVisual))
-        {
-            DrawSearchHighlights(pageVisual);
-        }
-    }
-
     private void DrawChangedPages()
     {
         foreach (int pageNumber in _changedPageNumbers)
@@ -566,156 +386,11 @@ internal sealed class WpfPanelPages
             drawingContext.DrawDrawing(pageDrawing);
         }
 
-        pageVisual.PageDrawing = pageDrawing;
         pageVisual.DrawnScale = scale;
         pageVisual.DrawnHostScale = _hostScale;
         pageVisual.DrawnCornerRadius = cornerRadius;
         pageVisual.DrawnPlaceholderMode = placeholderMode;
-
-        DrawHighlights(pageVisual);
-        DrawOverlay(pageVisual);
     }
-
-    /// <summary>
-    /// Draws every highlight layer of the page of <paramref name="pageVisual"/>.
-    /// </summary>
-    private void DrawHighlights(WpfPageVisual pageVisual)
-    {
-        DrawSearchHighlights(pageVisual);
-        DrawSelection(pageVisual);
-    }
-
-    /// <summary>
-    /// Draws the search match and current search match highlights of the page of <paramref name="pageVisual"/>.
-    /// </summary>
-    private void DrawSearchHighlights(WpfPageVisual pageVisual)
-    {
-        if (_context == null)
-        {
-            return;
-        }
-
-        int pageNumber = pageVisual.FramePage.PageNumber;
-        PdfPanelSearch search = _context.Search;
-
-        DrawHighlight(pageVisual, pageVisual.SearchMatches, search.GetMatchStrips(pageNumber), search.MatchColor);
-        DrawHighlight(pageVisual, pageVisual.CurrentSearchMatch, search.GetCurrentMatchStrips(pageNumber), search.CurrentMatchColor);
-    }
-
-    /// <summary>
-    /// Draws the text selection highlight of the page of <paramref name="pageVisual"/>.
-    /// </summary>
-    private void DrawSelection(WpfPageVisual pageVisual)
-    {
-        if (_context == null)
-        {
-            return;
-        }
-
-        IReadOnlyList<PdfRectangle> strips = _context.Text.GetSelectionStrips(pageVisual.FramePage.PageNumber);
-        DrawHighlight(pageVisual, pageVisual.Selection, strips, _context.Text.SelectionColor);
-    }
-
-    /// <summary>
-    /// Draws the page drawing of <paramref name="pageVisual"/> again into the visual of <paramref name="layer"/>,
-    /// clipped to <paramref name="strips"/> within the visible region of the page, with its effect in
-    /// <paramref name="color"/>; clears the visual and removes the effect when there are no strips. The effect renders
-    /// the whole visual it is set on, so the visual holds only the visible highlighted part.
-    /// </summary>
-    private void DrawHighlight(WpfPageVisual pageVisual, WpfHighlightLayer layer, IReadOnlyList<PdfRectangle> strips, in PdfRgbaColor color)
-    {
-        if (_context == null || pageVisual.PageDrawing == null)
-        {
-            return;
-        }
-
-        if (strips.Count == 0)
-        {
-            ClearHighlight(layer);
-        }
-        else
-        {
-            Rect visibleRegion = GetVisibleRegion(_context, pageVisual.FramePage);
-            StreamGeometry stripsGeometry = new() { FillRule = FillRule.Nonzero };
-
-            using (StreamGeometryContext geometryContext = stripsGeometry.Open())
-            {
-                foreach (PdfRectangle strip in strips)
-                {
-                    geometryContext.BeginFigure(new Point(strip.Left, strip.Top), isFilled: true, isClosed: true);
-                    geometryContext.LineTo(new Point(strip.Right, strip.Top), isStroked: false, isSmoothJoin: false);
-                    geometryContext.LineTo(new Point(strip.Right, strip.Bottom), isStroked: false, isSmoothJoin: false);
-                    geometryContext.LineTo(new Point(strip.Left, strip.Bottom), isStroked: false, isSmoothJoin: false);
-                }
-            }
-
-            stripsGeometry.Freeze();
-
-            RectangleGeometry visibleGeometry = new(visibleRegion);
-            visibleGeometry.Freeze();
-
-            using (DrawingContext drawingContext = layer.Visual.RenderOpen())
-            {
-                drawingContext.PushClip(visibleGeometry);
-                drawingContext.PushClip(stripsGeometry);
-                drawingContext.DrawDrawing(pageVisual.PageDrawing);
-                drawingContext.Pop();
-                drawingContext.Pop();
-            }
-
-            layer.Effect.Color = ToMediaColor(color);
-            layer.Visual.Effect = layer.Effect;
-            layer.DrawnRegion = visibleRegion;
-        }
-    }
-
-    /// <summary>
-    /// Clears the visual of <paramref name="layer"/> and removes its effect, when it has something drawn.
-    /// </summary>
-    private static void ClearHighlight(WpfHighlightLayer layer)
-    {
-        if (layer.DrawnRegion == null)
-        {
-            return;
-        }
-
-        DrawingContext drawingContext = layer.Visual.RenderOpen();
-        drawingContext.Close();
-
-        layer.Visual.Effect = null;
-        layer.DrawnRegion = null;
-    }
-
-    /// <summary>
-    /// Returns whether a highlight layer of <paramref name="pageVisual"/> has something drawn clipped to another region
-    /// than <paramref name="visibleRegion"/>.
-    /// </summary>
-    private static bool IsHighlightRegionChanged(WpfPageVisual pageVisual, Rect visibleRegion)
-    {
-        return IsHighlightRegionChanged(pageVisual.SearchMatches, visibleRegion)
-            || IsHighlightRegionChanged(pageVisual.CurrentSearchMatch, visibleRegion)
-            || IsHighlightRegionChanged(pageVisual.Selection, visibleRegion);
-    }
-
-    private static bool IsHighlightRegionChanged(WpfHighlightLayer layer, Rect visibleRegion)
-        => layer.DrawnRegion != null && layer.DrawnRegion != visibleRegion;
-
-    /// <summary>
-    /// Returns the part of the panel of <paramref name="context"/>, one pixel wider on every side, in the content
-    /// coordinates of <paramref name="framePage"/>.
-    /// </summary>
-    private static Rect GetVisibleRegion(PdfPanelContext context, in PdfPanelFramePage framePage)
-    {
-        PdfRectangle panelRect = PdfRectangle.FromLocationAndSize(-1, -1, context.PanelWidth + 2, context.PanelHeight + 2);
-        PdfRectangle visibleContent = framePage.ContentToPanel.Invert().MapRect(panelRect);
-
-        return new Rect(visibleContent.Left, visibleContent.Top, visibleContent.Width, visibleContent.Height);
-    }
-
-    private static System.Windows.Media.Color ToMediaColor(in PdfRgbaColor color)
-        => System.Windows.Media.Color.FromArgb(ToColorByte(color.Alpha), ToColorByte(color.Red), ToColorByte(color.Green), ToColorByte(color.Blue));
-
-    private static byte ToColorByte(float component) => (byte)Math.Round(Math.Max(0f, Math.Min(1f, component)) * 255f);
 
     /// <summary>
     /// Returns the drawing of the thumbnail of <paramref name="thumbnailSize"/> at the top-left corner of

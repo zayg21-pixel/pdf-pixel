@@ -1,21 +1,25 @@
+using PdfPixel.Color;
+using PdfPixel.Color.Paint;
+using PdfPixel.Commands;
 using PdfPixel.Geometry;
+using PdfPixel.Transparency;
 using System;
-using System.Collections.Generic;
 
 namespace PdfPixel.PdfPanel.Text;
 
 /// <summary>
-/// Builds the strips of text highlights in unscaled page space.
+/// Records text highlights in unscaled page space.
 /// </summary>
 internal static class PdfPanelHighlightBuilder
 {
     /// <summary>
-    /// Returns the character bounding boxes <paramref name="boundingBoxes"/> as one strip per line, merging boxes whose
-    /// top differs by less than <paramref name="lineMergeThreshold"/> of the strip height.
+    /// Records the character bounding boxes <paramref name="boundingBoxes"/> as one strip per line, merging boxes whose
+    /// top differs by less than <paramref name="lineMergeThreshold"/> of the strip height, multiplying what is under them
+    /// by <paramref name="color"/>.
     /// </summary>
-    public static List<PdfRectangle> GetStrips(in ReadOnlySpan<PdfRectangle> boundingBoxes, float lineMergeThreshold)
+    public static void DrawHighlight(PdfCommandRecorder recorder, in ReadOnlySpan<PdfRectangle> boundingBoxes, in PdfRgbaColor color, float lineMergeThreshold)
     {
-        List<PdfRectangle> strips = [];
+        PdfPaint paint = new PdfPaint(PdfPaintStyle.Fill, color).WithBlendMode(PdfBlendMode.Multiply);
         PdfRectangle? currentStrip = null;
 
         foreach (PdfRectangle box in boundingBoxes)
@@ -30,16 +34,22 @@ internal static class PdfPanelHighlightBuilder
             }
             else
             {
-                strips.Add(currentStrip.Value);
+                DrawStrip(recorder, currentStrip.Value, paint);
                 currentStrip = box;
             }
         }
 
         if (currentStrip != null)
         {
-            strips.Add(currentStrip.Value);
+            DrawStrip(recorder, currentStrip.Value, paint);
         }
+    }
 
-        return strips;
+    private static void DrawStrip(PdfCommandRecorder recorder, in PdfRectangle strip, PdfPaint paint)
+    {
+        PdfPathBuilder builder = new();
+        builder.AddRect(strip);
+
+        recorder.Process(new DrawPathCommand(builder.ToPath(), paint));
     }
 }

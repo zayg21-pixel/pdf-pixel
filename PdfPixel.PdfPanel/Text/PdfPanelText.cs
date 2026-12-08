@@ -1,6 +1,8 @@
 using PdfPixel.Color;
+using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.PdfPanel.Input;
+using PdfPixel.PdfPanel.Rendering;
 using PdfPixel.Text;
 using System;
 using System.Collections.Generic;
@@ -21,6 +23,7 @@ public sealed class PdfPanelText
 
     private readonly PdfPanelDocument _panelDocument;
     private readonly PdfPanelInput _input;
+    private readonly PdfPanelGraphics _graphics;
     private readonly bool[] _extractedPages;
     private int _extractedPageCount;
     private int? _anchorPageNumber;
@@ -32,12 +35,14 @@ public sealed class PdfPanelText
     private bool _isPointerOverText;
 
     /// <summary>
-    /// Initializes a new <see cref="PdfPanelText"/> with the given panel document, and subscribes it to the given input.
+    /// Initializes a new <see cref="PdfPanelText"/> with the given panel document and graphics, and subscribes it to the
+    /// given input.
     /// </summary>
-    internal PdfPanelText(PdfPanelDocument panelDocument, PdfPanelInput input)
+    internal PdfPanelText(PdfPanelDocument panelDocument, PdfPanelInput input, PdfPanelGraphics graphics)
     {
         _panelDocument = panelDocument ?? throw new ArgumentNullException(nameof(panelDocument));
         _input = input ?? throw new ArgumentNullException(nameof(input));
+        _graphics = graphics ?? throw new ArgumentNullException(nameof(graphics));
         _extractedPages = new bool[panelDocument.Pages.Count];
 
         for (int pageNumber = 1; pageNumber <= _extractedPages.Length; pageNumber++)
@@ -62,12 +67,6 @@ public sealed class PdfPanelText
     /// Raised when <see cref="IsTextExtracted"/> becomes <see langword="true"/>.
     /// </summary>
     public event EventHandler? TextExtracted;
-
-    /// <summary>
-    /// Raised when the strips <see cref="GetSelectionStrips"/> returns for a page changed, or the color they are
-    /// highlighted with.
-    /// </summary>
-    public event EventHandler<PdfPanelSelectionChangedEventArgs>? SelectionChanged;
 
     /// <summary>
     /// Whether the words of every page are extracted, not only of the pages that are rendered.
@@ -166,29 +165,6 @@ public sealed class PdfPanelText
     }
 
     /// <summary>
-    /// Returns the selected characters of the given page as one strip per line, in unscaled page space, empty when the
-    /// selection is on another page or the page's characters have not been extracted yet.
-    /// </summary>
-    public IReadOnlyList<PdfRectangle> GetSelectionStrips(int pageNumber)
-    {
-        PdfPanelTextRange? selection = GetSelection();
-
-        if (selection == null || selection.Value.PageNumber != pageNumber)
-        {
-            return Array.Empty<PdfRectangle>();
-        }
-
-        PdfPageText? text = GetPageText(pageNumber);
-
-        if (text == null)
-        {
-            return Array.Empty<PdfRectangle>();
-        }
-
-        return PdfPanelHighlightBuilder.GetStrips(GetBoundingBoxes(text, selection.Value), LineMergeThreshold);
-    }
-
-    /// <summary>
     /// Returns the area the characters in <paramref name="range"/> cover, in unscaled page space,
     /// or <see langword="null"/> if the page's characters have not been extracted yet.
     /// </summary>
@@ -214,8 +190,8 @@ public sealed class PdfPanelText
     }
 
     /// <summary>
-    /// Clamps the selection to the characters of <see cref="SelectionPageNumber"/> and raises
-    /// <see cref="SelectionChanged"/> when the selection or its appearance changed.
+    /// Clamps the selection to the characters of <see cref="SelectionPageNumber"/> and updates the selection graphics
+    /// when the selection or its appearance changed.
     /// </summary>
     internal void Synchronize()
     {
@@ -235,12 +211,12 @@ public sealed class PdfPanelText
             return;
         }
 
-        RaiseSelectionChanged(selection);
+        UpdateGraphics(selection);
     }
 
     /// <summary>
     /// Raises <see cref="PageTextExtracted"/> for the given page, and <see cref="TextExtracted"/> when it was the last page without words.
-    /// Raises <see cref="SelectionChanged"/> when the selection is on that page.
+    /// Updates the selection graphics when the selection is on that page.
     /// </summary>
     internal void OnPageTextExtracted(int pageNumber)
     {
@@ -260,11 +236,11 @@ public sealed class PdfPanelText
         }
 
         ClampSelection();
-        RaiseSelectionChanged(GetSelection());
+        UpdateGraphics(GetSelection());
     }
 
     /// <summary>
-    /// Marks again the pages whose words are extracted and raises <see cref="SelectionChanged"/> for the selection.
+    /// Marks again the pages whose words are extracted and updates the selection graphics.
     /// </summary>
     internal void OnExtractedContentCleared()
     {
@@ -277,7 +253,7 @@ public sealed class PdfPanelText
         }
 
         ClampSelection();
-        RaiseSelectionChanged(GetSelection());
+        UpdateGraphics(GetSelection());
     }
 
     private void MarkExtracted(int pageNumber)
@@ -321,27 +297,36 @@ public sealed class PdfPanelText
         SelectionLength = Math.Max(Math.Min(SelectionLength, characterCount - SelectionStart), 0);
     }
 
-    /// <summary>
-    /// Remembers <paramref name="selection"/> as the one drawn and raises <see cref="SelectionChanged"/> for the page it
-    /// left and the page it is on.
-    /// </summary>
-    private void RaiseSelectionChanged(PdfPanelTextRange? selection)
+    private void UpdateGraphics(PdfPanelTextRange? selection)
     {
-        PdfPanelTextRange? previousSelection = _drawnSelection;
-
-        _drawnSelection = selection;
-        _drawnSelectionColor = SelectionColor;
-        _drawnLineMergeThreshold = LineMergeThreshold;
-
-        if (previousSelection != null && previousSelection.Value.PageNumber != selection?.PageNumber)
+        if (_drawnSelection != null && _drawnSelection.Value.PageNumber != selection?.PageNumber)
         {
-            SelectionChanged?.Invoke(this, new PdfPanelSelectionChangedEventArgs(previousSelection.Value.PageNumber));
+            _graphics.Update(_drawnSelection.Value.PageNumber, PdfPanelGraphicsLayer.Selection, null);
         }
 
         if (selection != null)
         {
-            SelectionChanged?.Invoke(this, new PdfPanelSelectionChangedEventArgs(selection.Value.PageNumber));
+            _graphics.Update(selection.Value.PageNumber, PdfPanelGraphicsLayer.Selection, CreateSelectionRecording(selection.Value));
         }
+
+        _drawnSelection = selection;
+        _drawnSelectionColor = SelectionColor;
+        _drawnLineMergeThreshold = LineMergeThreshold;
+    }
+
+    private PdfCommandRecorder? CreateSelectionRecording(in PdfPanelTextRange selection)
+    {
+        PdfPageText? text = GetPageText(selection.PageNumber);
+
+        if (text == null)
+        {
+            return null;
+        }
+
+        PdfCommandRecorder recorder = new();
+        PdfPanelHighlightBuilder.DrawHighlight(recorder, GetBoundingBoxes(text, selection), SelectionColor, LineMergeThreshold);
+
+        return recorder;
     }
 
     private void OnPointerMoved(object? sender, PdfPanelPointerEventArgs args)

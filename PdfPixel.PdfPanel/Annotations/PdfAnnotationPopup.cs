@@ -1,5 +1,4 @@
 using PdfPixel.Annotations;
-using PdfPixel.Color;
 using PdfPixel.Geometry;
 using PdfPixel.OptionalContent;
 using System;
@@ -54,16 +53,6 @@ public class PdfAnnotationPopup
     /// First message is the root annotation, subsequent messages are replies in chronological order.
     /// </summary>
     public IReadOnlyList<PdfAnnotationMessage> Messages { get; }
-
-    /// <summary>
-    /// Color of the border of every bubble.
-    /// </summary>
-    public static readonly PdfRgbaColor BubbleBorderColor = new(180f / 255f, 140f / 255f, 60f / 255f);
-
-    /// <summary>
-    /// Color of the background of every bubble.
-    /// </summary>
-    public static readonly PdfRgbaColor BubbleBackgroundColor = new(1f, 1f, 235f / 255f);
 
     /// <summary>
     /// Gets whether <paramref name="pdfPoint"/>, in PDF coordinates, is over the annotation or its bubble at the given

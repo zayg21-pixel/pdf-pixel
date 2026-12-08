@@ -123,13 +123,7 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
 
             if (settings.AnnotationStates == null && pageAnnotations != null)
             {
-                settings = settings.WithAnnotationStates(pageAnnotations.CreateStates(
-                    activeAnnotation: null,
-                    isOverActiveContent: false,
-                    PdfPanelPointerState.None,
-                    _request.Scale,
-                    _request.ReferenceScale,
-                    _requestPage.Rotation));
+                settings = settings.WithAnnotationStates(pageAnnotations.CreateStaticStates(_request.Scale, _request.ReferenceScale, _requestPage.Rotation));
             }
 
             await _tiler.UpdateTilesAsync(_requestPage, _request, settings, contentObserver, _onTilesRasterized).ConfigureAwait(false);

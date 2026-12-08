@@ -1,4 +1,5 @@
 using PdfPixel.Annotations;
+using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.PdfPanel.Input;
 using PdfPixel.PdfPanel.Rendering;
@@ -8,23 +9,27 @@ using System.Collections.Generic;
 namespace PdfPixel.PdfPanel.Annotations;
 
 /// <summary>
-/// Tracks the annotation under the pointer and reports clicks on it.
+/// Tracks the annotation under the pointer, reports clicks on it and draws the bubbles of the visible pages.
 /// </summary>
 public sealed class PdfPanelAnnotations
 {
     private readonly PdfPanelContext _context;
     private readonly PdfPanelDocument _panelDocument;
     private readonly PdfPanelInput _input;
+    private readonly PdfPanelGraphics _graphics;
+    private readonly Dictionary<int, BubblesKey> _drawnBubbles = [];
     private bool _isOverActiveContent;
 
     /// <summary>
-    /// Initializes a new <see cref="PdfPanelAnnotations"/> and subscribes it to the given input.
+    /// Initializes a new <see cref="PdfPanelAnnotations"/> drawing its bubbles into <paramref name="graphics"/>, and
+    /// subscribes it to the given input.
     /// </summary>
-    internal PdfPanelAnnotations(PdfPanelContext context, PdfPanelDocument panelDocument, PdfPanelInput input)
+    internal PdfPanelAnnotations(PdfPanelContext context, PdfPanelDocument panelDocument, PdfPanelInput input, PdfPanelGraphics graphics)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _panelDocument = panelDocument ?? throw new ArgumentNullException(nameof(panelDocument));
         _input = input ?? throw new ArgumentNullException(nameof(input));
+        _graphics = graphics ?? throw new ArgumentNullException(nameof(graphics));
 
         _input.PointerMoved += OnPointerMoved;
         _input.PointerPressed += OnPointerPressed;
@@ -63,10 +68,10 @@ public sealed class PdfPanelAnnotations
     internal void ClearClicked() => ClickedAnnotation = null;
 
     /// <summary>
-    /// Returns the states the annotations of <paramref name="page"/> are drawn in at the given scale and the scale of a
-    /// zoom of 100%, with the active annotation in its pointer state, or <see langword="null"/> while they are not loaded.
+    /// Returns the states the static annotations of <paramref name="page"/> are drawn in at the given scale and the scale
+    /// of a zoom of 100%, the dynamic ones hidden, or <see langword="null"/> while they are not loaded.
     /// </summary>
-    internal PdfAnnotationStates? CreateStates(in RequestPageInfo page, float scale, float referenceScale)
+    internal static PdfAnnotationStates? CreateStaticStates(in RequestPageInfo page, float scale, float referenceScale)
     {
         IReadOnlyList<PdfPageAnnotation>? pageAnnotations = page.Page.CacheEntry.Annotations;
 
@@ -75,7 +80,146 @@ public sealed class PdfPanelAnnotations
             return null;
         }
 
-        return pageAnnotations.CreateStates(ActiveAnnotation?.PageAnnotation, _isOverActiveContent, ActiveAnnotationState, scale, referenceScale, page.Rotation);
+        return pageAnnotations.CreateStaticStates(scale, referenceScale, page.Rotation);
+    }
+
+    /// <summary>
+    /// Returns the states the dynamic annotations of <paramref name="page"/> are drawn in at the given rotation, scale
+    /// and scale of a zoom of 100%, with the active annotation in its pointer state and the static ones hidden, or
+    /// <see langword="null"/> while they are not loaded or when the page has no dynamic annotation.
+    /// </summary>
+    internal PdfAnnotationStates? CreateDynamicStates(PdfPanelPage page, int rotation, float scale, float referenceScale)
+    {
+        IReadOnlyList<PdfPageAnnotation>? pageAnnotations = page.CacheEntry.Annotations;
+
+        if (pageAnnotations == null || !pageAnnotations.HasDynamicAnnotation())
+        {
+            return null;
+        }
+
+        return pageAnnotations.CreateDynamicStates(ActiveAnnotation?.PageAnnotation, _isOverActiveContent, ActiveAnnotationState, scale, referenceScale, rotation);
+    }
+
+    /// <summary>
+    /// Records again the bubbles of every page of <paramref name="pages"/> whose scale, rotation or active annotation
+    /// changed, and removes the bubbles of the pages no longer in it.
+    /// </summary>
+    internal void UpdateBubbles(RequestPageInfo[] pages, float scale, float referenceScale)
+    {
+        HashSet<int> requestedPageNumbers = [];
+
+        foreach (RequestPageInfo page in pages)
+        {
+            requestedPageNumbers.Add(page.PageNumber);
+
+            PdfAnnotationPopup? activeAnnotation = GetActiveAnnotation(page.PageNumber);
+            var activeAnnotationState = PdfPanelPointerState.None;
+
+            if (activeAnnotation != null)
+            {
+                activeAnnotationState = ActiveAnnotationState;
+            }
+
+            BubblesKey key = new(
+                scale,
+                referenceScale,
+                page.Rotation,
+                page.Page.CacheEntry.Annotations,
+                activeAnnotation,
+                activeAnnotationState,
+                activeAnnotation != null && _isOverActiveContent);
+
+            if (_drawnBubbles.TryGetValue(page.PageNumber, out BubblesKey drawnKey) && drawnKey.Equals(key))
+            {
+                continue;
+            }
+
+            _graphics.Update(page.PageNumber, PdfPanelGraphicsLayer.Bubbles, CreateBubblesRecording(page, scale, referenceScale));
+            _drawnBubbles[page.PageNumber] = key;
+        }
+
+        List<int> removedPageNumbers = [];
+
+        foreach (int pageNumber in _drawnBubbles.Keys)
+        {
+            if (!requestedPageNumbers.Contains(pageNumber))
+            {
+                removedPageNumbers.Add(pageNumber);
+            }
+        }
+
+        foreach (int pageNumber in removedPageNumbers)
+        {
+            _graphics.Update(pageNumber, PdfPanelGraphicsLayer.Bubbles, null);
+            _drawnBubbles.Remove(pageNumber);
+        }
+    }
+
+    /// <summary>
+    /// Returns the active annotation when it lies on the given page, otherwise <see langword="null"/>.
+    /// </summary>
+    private PdfAnnotationPopup? GetActiveAnnotation(int pageNumber)
+    {
+        if (ActiveAnnotation?.PageAnnotation.Page.PageNumber == pageNumber)
+        {
+            return ActiveAnnotation;
+        }
+        else
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Records the bubbles of the visible annotations of <paramref name="page"/> that display one, screen-fixed at
+    /// <paramref name="scale"/> and the page rotation; <see langword="null"/> when the page has none or its annotations
+    /// are not loaded.
+    /// </summary>
+    private PdfCommandRecorder? CreateBubblesRecording(in RequestPageInfo page, float scale, float referenceScale)
+    {
+        IReadOnlyList<PdfPageAnnotation>? pageAnnotations = page.Page.CacheEntry.Annotations;
+
+        if (pageAnnotations == null)
+        {
+            return null;
+        }
+
+        IPdfPage pdfPage = page.Page.PdfPage;
+        PdfCommandRecorder? recorder = null;
+
+        foreach (PdfPageAnnotation pageAnnotation in pageAnnotations)
+        {
+            PdfAnnotation annotation = pageAnnotation.Content;
+            bool isActive = pageAnnotation == ActiveAnnotation?.PageAnnotation;
+
+            if (!annotation.ShouldDisplayBubble() || !annotation.IsVisible(isActive && _isOverActiveContent))
+            {
+                continue;
+            }
+
+            if (recorder == null)
+            {
+                recorder = new PdfCommandRecorder();
+                recorder.ApplyPageTransformations(pdfPage.CropBox, scale: pdfPage.UserUnit);
+            }
+
+            var visualState = PdfAnnotationVisualStateKind.Normal;
+
+            if (isActive)
+            {
+                visualState = PdfAnnotationExtensions.GetVisualState(ActiveAnnotationState);
+            }
+
+            PdfPoint anchor = annotation.ContentStart;
+
+            recorder.Process(SaveStateCommand.Instance);
+            recorder.Process(new ConcatMatrixCommand(annotation.GetDisplayMatrix(scale, referenceScale, page.Rotation)));
+            recorder.Process(new ConcatMatrixCommand(annotation.GetBubbleMatrix(anchor, scale, referenceScale, page.Rotation, pdfPage.CropBox)));
+            PdfAnnotationExtensions.RenderBubble(recorder, anchor, visualState);
+            recorder.Process(RestoreStateCommand.Instance);
+        }
+
+        return recorder;
     }
 
     private void OnPointerMoved(object? sender, PdfPanelPointerEventArgs args) => UpdateActiveAnnotation(args);
@@ -193,5 +337,55 @@ public sealed class PdfPanelAnnotations
         _input.PointerExited -= OnPointerExited;
         _input.DragStarted -= OnDragStarted;
         _panelDocument.AnnotationsLoaded -= OnAnnotationsLoaded;
+    }
+
+    /// <summary>
+    /// What the bubbles of a page were recorded for: the scale, the scale of a zoom of 100%, the page rotation, the
+    /// page's loaded annotations and the active annotation on the page with its pointer state and whether the pointer is
+    /// over its content.
+    /// </summary>
+    private readonly struct BubblesKey : IEquatable<BubblesKey>
+    {
+        private readonly float _scale;
+        private readonly float _referenceScale;
+        private readonly int _rotation;
+        private readonly IReadOnlyList<PdfPageAnnotation>? _annotations;
+        private readonly PdfAnnotationPopup? _activeAnnotation;
+        private readonly PdfPanelPointerState _activeAnnotationState;
+        private readonly bool _isOverActiveContent;
+
+        public BubblesKey(
+            float scale,
+            float referenceScale,
+            int rotation,
+            IReadOnlyList<PdfPageAnnotation>? annotations,
+            PdfAnnotationPopup? activeAnnotation,
+            PdfPanelPointerState activeAnnotationState,
+            bool isOverActiveContent)
+        {
+            _scale = scale;
+            _referenceScale = referenceScale;
+            _rotation = rotation;
+            _annotations = annotations;
+            _activeAnnotation = activeAnnotation;
+            _activeAnnotationState = activeAnnotationState;
+            _isOverActiveContent = isOverActiveContent;
+        }
+
+        public bool Equals(BubblesKey other)
+        {
+            return _scale == other._scale
+                && _referenceScale == other._referenceScale
+                && _rotation == other._rotation
+                && ReferenceEquals(_annotations, other._annotations)
+                && ReferenceEquals(_activeAnnotation, other._activeAnnotation)
+                && _activeAnnotationState == other._activeAnnotationState
+                && _isOverActiveContent == other._isOverActiveContent;
+        }
+
+        public override bool Equals(object? obj) => obj is BubblesKey other && Equals(other);
+
+        public override int GetHashCode()
+            => HashCode.Combine(_scale, _referenceScale, _rotation, _annotations, _activeAnnotation, _activeAnnotationState, _isOverActiveContent);
     }
 }

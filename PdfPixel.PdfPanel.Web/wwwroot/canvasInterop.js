@@ -675,7 +675,7 @@ class PdfPanelView {
             const thumbnail = (page.thumbnail != null) ? getStoredCanvas(page.thumbnail) : null;
 
             if (thumbnail) {
-                context.drawImage(thumbnail, bounds.left, bounds.top, pageWidth, pageHeight);
+                context.drawImage(thumbnail, 0, 0, page.thumbnailWidth, page.thumbnailHeight, bounds.left, bounds.top, pageWidth, pageHeight);
             }
 
             for (const tile of page.tiles) {
@@ -968,10 +968,11 @@ export function getThumbnailLayout(id) {
 }
 
 /**
- * Get the thumbnail of a page of the specified view when it is already produced.
+ * Get the thumbnail of a page of the specified view when it is visible and already produced.
  * @param {string} id View id.
  * @param {number} pageNumber 1-based page number.
- * @returns {HTMLCanvasElement | null} The thumbnail canvas, owned by the panel, or null when it has not been produced.
+ * @returns {HTMLCanvasElement | null} The canvas the thumbnail is drawn on at its top-left corner, owned by the panel,
+ * or null when it is not visible or not produced.
  */
 export function getThumbnail(id, pageNumber) {
     if (!views.has(id)) {
@@ -985,7 +986,7 @@ export function getThumbnail(id, pageNumber) {
 /**
  * Set whether the thumbnail of a page of the specified view is shown. While it is visible, the thumbnail is requested and
  * its canvas is passed to the `setOnThumbnailUpdated` callback when it is produced, at once when it already is, and again
- * whenever it is produced anew. A thumbnail that is no longer visible may be evicted, which empties its canvas.
+ * whenever it is produced anew. Once a thumbnail is hidden, its canvas may be drawn with another thumbnail.
  * @param {string} id View id.
  * @param {number} pageNumber 1-based page number.
  * @param {boolean} visible Whether the thumbnail is shown.
@@ -1001,7 +1002,8 @@ export function setThumbnailVisible(id, pageNumber, visible) {
 
 /**
  * Subscribe to thumbnail updates of the specified view. The callback receives `{ pageNumber, image }`
- * for each visible thumbnail that is produced, `image` being its canvas, owned by the panel.
+ * for each visible thumbnail that is produced, `image` being the canvas it is drawn on at its top-left corner, in the
+ * size `getThumbnailLayout` gives, owned by the panel.
  * @param {string} id View id.
  * @param {(update: { pageNumber: number, image: HTMLCanvasElement }) => void} callback Called with each update.
  * @returns {boolean} True if the view was found and the callback was registered.

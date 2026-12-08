@@ -1,34 +1,54 @@
+using Microsoft.Extensions.Logging;
+using PdfPixel.Annotations;
+using PdfPixel.Commands;
+using PdfPixel.Commands.Execution;
 using PdfPixel.Geometry;
+using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.PdfPanel.Annotations;
+using PdfPixel.PdfPanel.Caching;
 using PdfPixel.PdfPanel.Scheduling;
+using PdfPixel.Snap;
 using PdfPixel.Snap.Rasterization;
 using System;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace PdfPixel.PdfPanel.Rendering;
 
 /// <summary>
-/// Content tiles of the panel's pages, the only cache of them: which tiles each page needs at the current view, and
-/// the host's target every tile received was drawn on, rented from its <see cref="IPdfPanelRasterTargetFactory"/> and
-/// returned to it when the tile is released. A tile of an earlier scale stays shown until it is out of view or the
-/// tiles of the current scale over it are rasterized, and is released at that moment, so the next tile rasterized
-/// reuses its target.
+/// Content tiles of the panel's pages, the only cache of them: which tiles each page needs at the current view, the
+/// rasterized content of every tile received, and the host's target it is shown on, rented from its
+/// <see cref="IPdfPanelRasterTargetFactory"/> and returned to it when the tile is released. A target shows the tile's
+/// content with the page's dynamic annotations and user interface graphics drawn over it, drawn again in place when they
+/// change. A tile of an earlier scale stays shown until it is out of view or the tiles of the current scale over it are
+/// rasterized, and is released at that moment, so the next tile rasterized reuses its target.
 /// </summary>
 public sealed class PdfPanelTiles : IDisposable
 {
+    private static readonly PdfCancellationExecutionObserver DrawObserver = new(CancellationToken.None);
+
+    private readonly PdfPanelContext _context;
     private readonly PdfPanelDocument _panelDocument;
+    private readonly PdfPanelGraphics _graphics;
     private readonly IPdfPanelRasterTargetFactory _targetFactory;
+    private readonly PdfPanelResourcePool<int, byte[]> _contentPool = new();
+    private readonly ILogger<PdfSnapSurface> _surfaceLogger;
     private readonly Dictionary<int, PdfPageTiles> _pages = [];
     private readonly HashSet<int> _changedPageNumbers = [];
 
-    internal PdfPanelTiles(PdfPanelDocument panelDocument, IPdfPanelRasterTargetFactory targetFactory)
+    internal PdfPanelTiles(PdfPanelContext context, PdfPanelGraphics graphics, IPdfPanelRasterTargetFactory targetFactory)
     {
-        _panelDocument = panelDocument ?? throw new ArgumentNullException(nameof(panelDocument));
+        _context = context ?? throw new ArgumentNullException(nameof(context));
+        _graphics = graphics ?? throw new ArgumentNullException(nameof(graphics));
         _targetFactory = targetFactory ?? throw new ArgumentNullException(nameof(targetFactory));
+        _panelDocument = context.Document;
+        _surfaceLogger = _panelDocument.Document.LoggerFactory.CreateLogger<PdfSnapSurface>();
         _panelDocument.TilesRasterized += OnTilesRasterized;
     }
 
     /// <summary>
-    /// Raised on the UI thread when the tiles <see cref="GetTiles"/> returns for a page changed.
+    /// Raised on the UI thread when the tiles <see cref="GetTiles"/> returns for a page changed. A target whose pixels
+    /// are drawn again in place raises nothing: the host shows them on <see cref="IPdfPanelRasterTarget.Unlock"/>.
     /// </summary>
     public event EventHandler<PdfPanelTilesChangedEventArgs>? TilesChanged;
 
@@ -79,7 +99,7 @@ public sealed class PdfPanelTiles : IDisposable
             }
 
             PdfIntegerRectangle grid = PdfPageContentTiler.GetTileGrid(page.Page, page.VisibleRegion, scale, tileSize);
-            ReleaseTiles(page.PageNumber, pageTiles.Update(scale, tileSize, grid, page.VisibleRegion, settings));
+            ReleaseTiles(page.PageNumber, pageTiles.Update(scale, tileSize, grid, page.VisibleRegion, page.Rotation, settings));
 
             List<PdfIntegerPoint> gridPoints = [];
 
@@ -112,6 +132,49 @@ public sealed class PdfPanelTiles : IDisposable
         RaiseTilesChanged();
 
         return requestPages;
+    }
+
+    /// <summary>
+    /// Draws again the targets of <paramref name="pages"/> whose page's dynamic annotations changed state, those under
+    /// the annotations that changed, and every target of the pages of <paramref name="updatedPageNumbers"/>, whose
+    /// user interface graphics changed.
+    /// </summary>
+    internal void Draw(RequestPageInfo[] pages, IReadOnlyList<int> updatedPageNumbers)
+    {
+        foreach (RequestPageInfo page in pages)
+        {
+            if (!_pages.TryGetValue(page.PageNumber, out PdfPageTiles? pageTiles))
+            {
+                continue;
+            }
+
+            PdfAnnotationStates? previousStates = pageTiles.DynamicStates;
+            PdfAnnotationStates? states = CreateDynamicStates(page.Page, pageTiles);
+            pageTiles.DynamicStates = states;
+
+            if (ContainsPage(updatedPageNumbers, page.PageNumber) || (previousStates == null) != (states == null))
+            {
+                DrawTiles(page.Page, pageTiles, regions: null);
+            }
+            else if (previousStates != null && states != null && previousStates != states)
+            {
+                DrawTiles(page.Page, pageTiles, page.Page.GetChangedAnnotationRegions(previousStates, states));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Draws again every target of the pages of <paramref name="pageNumbers"/>, whose user interface graphics changed.
+    /// </summary>
+    internal void Draw(IReadOnlyList<int> pageNumbers)
+    {
+        foreach (int pageNumber in pageNumbers)
+        {
+            if (_pages.TryGetValue(pageNumber, out PdfPageTiles? pageTiles))
+            {
+                DrawTiles(_panelDocument.Pages[pageNumber - 1], pageTiles, regions: null);
+            }
+        }
     }
 
     /// <summary>
@@ -161,8 +224,8 @@ public sealed class PdfPanelTiles : IDisposable
     }
 
     /// <summary>
-    /// Returns the targets of <paramref name="tiles"/>, which belong to the page of <paramref name="pageNumber"/> and
-    /// are no longer held, to the target factory.
+    /// Returns the targets and content of <paramref name="tiles"/>, which belong to the page of
+    /// <paramref name="pageNumber"/> and are no longer held, to their pools.
     /// </summary>
     private void ReleaseTiles(int pageNumber, List<PdfPageTile> tiles)
     {
@@ -171,17 +234,22 @@ public sealed class PdfPanelTiles : IDisposable
             return;
         }
 
-        ReturnTargets(tiles);
+        ReturnTiles(tiles);
         _changedPageNumbers.Add(pageNumber);
     }
 
-    private void ReturnTargets(List<PdfPageTile> tiles)
+    private void ReturnTiles(List<PdfPageTile> tiles)
     {
         foreach (PdfPageTile tile in tiles)
         {
             if (tile.Target != null)
             {
                 _targetFactory.Release(tile.Target);
+            }
+
+            if (tile.Content != null)
+            {
+                _contentPool.Release(tile.Content.Length, tile.Content);
             }
         }
     }
@@ -203,10 +271,10 @@ public sealed class PdfPanelTiles : IDisposable
     }
 
     /// <summary>
-    /// Writes <paramref name="tiles"/>, rasterized together for one page at one scale and tile size, into the targets
-    /// of the tiles their page still holds at their grid points, renting a target for an empty tile and releasing the
-    /// tiles each one replaces, and raises <see cref="TilesChanged"/> once for the page. Skips the tiles rasterized with
-    /// settings out of date for the page's current ones, from a request a later one replaced.
+    /// Keeps the content of <paramref name="tiles"/>, rasterized together for one page at one scale and tile size, for
+    /// the tiles their page still holds at their grid points, draws their targets, renting a target for an empty tile,
+    /// and releases the tiles each one replaces, and raises <see cref="TilesChanged"/> once for the page. Skips the tiles
+    /// rasterized with settings out of date for the page's current ones, from a request a later one replaced.
     /// </summary>
     private void OnTilesRasterized(IReadOnlyList<PdfPageRasterizedTile> tiles)
     {
@@ -218,6 +286,8 @@ public sealed class PdfPanelTiles : IDisposable
         }
 
         PdfPanelPage page = _panelDocument.Pages[first.PageNumber - 1];
+        PdfAnnotationStates? previousStates = pageTiles.DynamicStates;
+        pageTiles.DynamicStates = CreateDynamicStates(page, pageTiles);
 
         foreach (PdfPageRasterizedTile tile in tiles)
         {
@@ -229,19 +299,173 @@ public sealed class PdfPanelTiles : IDisposable
             }
 
             IPdfPanelRasterTarget? rasterTarget = pageTile.Target;
+            byte[]? content = pageTile.Content;
 
             if (rasterTarget == null)
             {
                 rasterTarget = _targetFactory.Rent(tile.TileSize, tile.TileSize);
             }
 
-            rasterTarget.Write(tile.Samples);
-            pageTile.SetRasterized(rasterTarget, tile.Settings);
-            ReturnTargets(pageTiles.RemoveReplacedTiles());
+            if (content == null)
+            {
+                content = RentContent(tile.Samples);
+            }
+
+            CopyRows(tile.Samples, content);
+            pageTile.SetRasterized(rasterTarget, content, tile.Settings);
+            DrawTile(page, pageTiles, pageTile);
+            ReturnTiles(pageTiles.RemoveReplacedTiles());
+        }
+
+        if (previousStates != pageTiles.DynamicStates)
+        {
+            DrawTiles(page, pageTiles, regions: null);
         }
 
         _changedPageNumbers.Add(first.PageNumber);
         RaiseTilesChanged();
+    }
+
+    private PdfAnnotationStates? CreateDynamicStates(PdfPanelPage page, PdfPageTiles pageTiles)
+        => _context.Annotations.CreateDynamicStates(page, pageTiles.Rotation, pageTiles.Scale, _context.ReferenceScale);
+
+    private byte[] RentContent(PdfImageSamples samples)
+    {
+        int length = samples.RowBytes * samples.Height;
+        byte[]? content = _contentPool.Rent(length);
+
+        if (content == null)
+        {
+            content = new byte[length];
+        }
+
+        return content;
+    }
+
+    private static void CopyRows(PdfImageSamples samples, byte[] content)
+    {
+        int rowBytes = samples.RowBytes;
+
+        for (int row = 0; row < samples.Height; row++)
+        {
+            samples.GetRow(row).Slice(0, rowBytes).CopyTo(content.AsSpan(row * rowBytes, rowBytes));
+        }
+    }
+
+    /// <summary>
+    /// Draws again the targets of the rasterized tiles of the current grid of <paramref name="pageTiles"/> that overlap
+    /// <paramref name="regions"/>, in content coordinates, or all of them without regions.
+    /// </summary>
+    private void DrawTiles(PdfPanelPage page, PdfPageTiles pageTiles, PdfRectangle[]? regions)
+    {
+        foreach (PdfPageTile tile in pageTiles.GetGridTiles())
+        {
+            if (regions == null || Overlaps(tile.Destination, regions))
+            {
+                DrawTile(page, pageTiles, tile);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Draws the target of <paramref name="tile"/>: its content, the page's dynamic annotations and its user interface
+    /// graphics over it. Leaves a tile that is not rasterized for the page's current grid and settings as it is.
+    /// </summary>
+    private void DrawTile(PdfPanelPage page, PdfPageTiles pageTiles, PdfPageTile tile)
+    {
+        IPdfPanelRasterTarget? target = tile.Target;
+        byte[]? content = tile.Content;
+        PdfPageTileSettings? settings = tile.Settings;
+        PdfPageTileSettings? pageSettings = pageTiles.Settings;
+
+        if (target == null
+            || content == null
+            || settings == null
+            || pageSettings == null
+            || !tile.IsOnGrid(pageTiles.Scale, pageTiles.TileSize)
+            || settings.IsOutOfDate(tile.Destination, pageSettings, page))
+        {
+            return;
+        }
+
+        PdfCommandRecorder? graphics = _graphics.GetRecording(page.PageNumber);
+        PdfCommandRecorder? annotations = null;
+
+        if (pageTiles.DynamicStates != null)
+        {
+            using LockedContent<PdfCommandRecorder> lockedAnnotations = page.CacheEntry.AnnotationContent.ContentCommandRecording.GetContent();
+            annotations = lockedAnnotations.Content;
+        }
+
+        Memory<byte> pixels = target.Lock();
+
+        try
+        {
+            content.AsSpan().CopyTo(pixels.Span);
+
+            if (annotations != null || graphics != null)
+            {
+                PdfImageSamples samples = PdfPageRasterExtensions.CreateRasterSamples(pixels, tile.TileSize, tile.TileSize, _context.Renderer.TileChannelOrder);
+                PdfCommandExecutionContext executionContext = PdfPageContentTiler.CreateExecutionContext(
+                    page,
+                    settings,
+                    pageTiles.DynamicStates,
+                    new PdfRectangle(0, 0, tile.TileSize, tile.TileSize),
+                    DrawObserver);
+
+                lock (_panelDocument.DocumentLocker)
+                {
+                    using PdfSnapSurface surface = new(samples, _panelDocument.Scheduler.SurfaceParameters, executionContext, _surfaceLogger);
+                    PdfPageContentTiler.TransformToTile(
+                        surface,
+                        PdfPageContentTiler.GetTilePixels(tile.GridPoint, tile.TileSize),
+                        PdfPageContentTiler.GetPagePixels(page, tile.Scale),
+                        tile.Scale);
+
+                    if (annotations != null)
+                    {
+                        surface.Process(new DrawRecordingCommand(annotations));
+                    }
+
+                    if (graphics != null)
+                    {
+                        surface.Process(new DrawRecordingCommand(graphics));
+                    }
+                }
+            }
+        }
+        finally
+        {
+            target.Unlock();
+        }
+    }
+
+    private static bool Overlaps(in PdfRectangle destination, PdfRectangle[] regions)
+    {
+        foreach (PdfRectangle region in regions)
+        {
+            PdfRectangle overlap = PdfRectangle.Intersect(destination, region);
+
+            if (overlap.Width > 0 && overlap.Height > 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ContainsPage(IReadOnlyList<int> pageNumbers, int pageNumber)
+    {
+        foreach (int number in pageNumbers)
+        {
+            if (number == pageNumber)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <inheritdoc />
@@ -251,7 +475,7 @@ public sealed class PdfPanelTiles : IDisposable
 
         foreach (PdfPageTiles pageTiles in _pages.Values)
         {
-            ReturnTargets(pageTiles.RemoveAll());
+            ReturnTiles(pageTiles.RemoveAll());
         }
 
         _pages.Clear();

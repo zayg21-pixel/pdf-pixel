@@ -59,7 +59,6 @@ Items are numbered per section (section.item); removing an item never renumbers 
 - 6.4 Quarter-turned images as the aligned case, in alignment (`GetImageArea`) and in sample placement, reading sample columns as rows.
 - 6.5 Stroke adjustment (`SA`).
 - 6.6 Fonts to substitute in the browser (Web panel), which has no system fonts.
-- 6.7 Web on raster targets: canvas targets kept for reuse, `Write` marks dirty and `scheduleFrame` flushes, placeholder requests per visible page (does not build now).
 - 6.8 MAUI on raster targets (does not build now).
 - 6.9 `WpfPdfPanel` does not expose its `PdfPanelContext`; `WpfPanelScriptExecutor` reads `_context` by reflection for the state log.
 - 6.10 Tiling windows are always isolated; cells with a non-Normal blend mode must be drawn in place (11.6.7 NOTE 1).

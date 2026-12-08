@@ -297,25 +297,10 @@ public partial class WpfPdfPanel : FrameworkElement
     private void OnViewModelChanged(object? sender, EventArgs e) => InvalidateVisual();
 
     /// <summary>
-    /// Draws the bubbles of the page whose annotations were loaded, and renders the panel again only when the pointer
-    /// is over that page, where one of them can become the active annotation.
+    /// Renders the panel again, which draws the bubbles of the page whose annotations were loaded and picks the active
+    /// annotation when the pointer is over that page.
     /// </summary>
-    private void OnAnnotationsLoaded(object? sender, PdfPanelAnnotationsLoadedEventArgs e)
-    {
-        _pages.DrawOverlay(e.PageNumber);
-
-        if (_context == null || _context.Input.PointerPosition == null)
-        {
-            return;
-        }
-
-        PdfPanelPointerPosition pointerPosition = _context.ResolvePointerPosition(_context.Input.PointerPosition.Value);
-
-        if (pointerPosition.PagePoint?.PageNumber == e.PageNumber)
-        {
-            InvalidateVisual();
-        }
-    }
+    private void OnAnnotationsLoaded(object? sender, PdfPanelAnnotationsLoadedEventArgs e) => InvalidateVisual();
 
     /// <summary>
     /// Scrolls to <paramref name="destination"/> through the context of the current pages, or once that context is created.

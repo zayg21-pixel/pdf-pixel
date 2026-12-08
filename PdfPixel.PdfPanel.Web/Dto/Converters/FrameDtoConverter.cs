@@ -17,10 +17,9 @@ internal static class FrameDtoConverter
 {
     /// <summary>
     /// Builds the JSON frame <c>{ panelWidth, panelHeight, hostToPanel, pageCornerRadius, pages }</c> of the visible
-    /// pages of <paramref name="context"/>, with their tiles and, unless <paramref name="placeholderMode"/> is
-    /// <see cref="PdfPanelThumbnailPlaceholderMode.None"/>, their placeholder thumbnails.
+    /// pages of <paramref name="context"/>, with their tiles and their drawn <paramref name="placeholders"/>.
     /// </summary>
-    public static string CreateFrame(PdfPanelContext context, PdfPanelThumbnailPlaceholderMode placeholderMode)
+    public static string CreateFrame(PdfPanelContext context, WebPlaceholders placeholders)
     {
         List<FramePageDto> pages = new(context.VisiblePages.Count);
 
@@ -30,10 +29,14 @@ internal static class FrameDtoConverter
             PdfRectangle pageBounds = PdfRectangle.FromLocationAndSize(0, 0, page.Size.Width, page.Size.Height);
             PdfRectangle snappedBounds = PdfSnapGrid.SnapToWholeDevicePixels(pageBounds, page.ContentToPanel);
             int? thumbnail = null;
+            PdfIntegerSize? thumbnailSize = null;
 
-            if (placeholderMode != PdfPanelThumbnailPlaceholderMode.None && context.Thumbnails.Get(page.PageNumber) is WebThumbnailResource resource)
+            PdfPanelThumbnailRequest? placeholder = placeholders.Find(page.PageNumber);
+
+            if (placeholder?.Target is WebRasterTarget target && placeholder.Size != null)
             {
-                thumbnail = resource.Id;
+                thumbnail = target.Id;
+                thumbnailSize = placeholder.Size;
             }
 
             FramePageDto pageDto = new()
@@ -49,6 +52,8 @@ internal static class FrameDtoConverter
                 PanelToContent = ToDomMatrix(page.GetPanelToPage(0)),
                 Bounds = ToRectangle(snappedBounds),
                 Thumbnail = thumbnail,
+                ThumbnailWidth = thumbnailSize?.Width,
+                ThumbnailHeight = thumbnailSize?.Height,
                 Tiles = CreateTiles(context.Tiles.GetTiles(page))
             };
 
@@ -73,11 +78,11 @@ internal static class FrameDtoConverter
 
         foreach (PdfPanelTile tile in tiles)
         {
-            if (tile.Resource is WebTileResource resource)
+            if (tile.Target is WebRasterTarget target)
             {
                 FrameTileDto tileDto = new()
                 {
-                    Id = resource.Id,
+                    Id = target.Id,
                     Destination = ToRectangle(tile.Destination)
                 };
 
