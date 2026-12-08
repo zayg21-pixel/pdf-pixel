@@ -39,7 +39,6 @@ Items are numbered per section (section.item); removing an item never renumbers 
 
 - 4.1 Before main: split the mega classes: `SnapRasterizer` (867 lines), `SnapLayer` (result creation and rectangle math are not layer work), `SnapBlendFunctions` (558), `PdfSnapSurface.Image` (472).
 - 4.2 Sources behind one interface; shading pattern as a shading source without a group layer.
-- 4.3 `ExecuteCommandAsync` steps into recordings but not groups: a page group replays without yielding (thumbnails).
 - 4.4 Page group as the surface's root.
 - 4.5 Surface owns its root space, output conversion (in `ToImageSamples`) and converter cache.
 - 4.6 `PdfSnapGrid` tolerance from float precision; reason for `CoordinateLimit`.
@@ -47,7 +46,6 @@ Items are numbered per section (section.item); removing an item never renumbers 
 ## 5. Verification and testing
 
 - 5.3 Before main: issue19624: Type 3 glyph bounds still computed wrong; an earlier "fix" removed the TODO without verifying.
-- 5.7 Verify that `IPdfExecutionObserver` is still used correctly: passed into the decoders, yielding between commands and between tile decodes.
 - 5.8 issue14562, page 1: the mask renders with the wrong intensity/gradient.
 - 5.9 issue16395: only pages 1–2 of 5 are rendered (mutool reports 5), with no failure; pages 3–5 keep their old RGBA goldens.
 

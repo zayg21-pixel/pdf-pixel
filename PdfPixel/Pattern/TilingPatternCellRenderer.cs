@@ -22,7 +22,7 @@ internal sealed class TilingPatternCellRenderer
     {
         PdfReference patternReference = pattern.SourceReference;
 
-        using PdfMemoryBlock streamBlock = pattern.SourceStream.DecodeAsMemory((int)PdfMemoryCategory.ContentStreams);
+        using PdfMemoryBlock streamBlock = pattern.SourceStream.DecodeAsMemory((int)PdfMemoryCategory.ContentStreams, expectedLength: null, sourceState.ExecutionObserver);
         System.ReadOnlyMemory<byte> streamData = streamBlock.Memory;
 
         if (streamData.IsEmpty)

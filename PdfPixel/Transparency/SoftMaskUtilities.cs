@@ -58,7 +58,7 @@ internal static class SoftMaskUtilities
         PdfGraphicsState sourceState,
         in PdfMatrix worldToMaskForm)
     {
-        using PdfMemoryBlock contentBlock = maskForm.Stream.DecodeAsMemory((int)PdfMemoryCategory.ContentStreams);
+        using PdfMemoryBlock contentBlock = maskForm.Stream.DecodeAsMemory((int)PdfMemoryCategory.ContentStreams, expectedLength: null, sourceState.ExecutionObserver);
         ReadOnlyMemory<byte> contentData = contentBlock.Memory;
 
         if (contentData.IsEmpty)

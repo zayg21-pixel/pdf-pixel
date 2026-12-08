@@ -128,7 +128,7 @@ internal class PdfFormRenderer
     {
         PdfCommandRecorder recorder = new();
 
-        using PdfMemoryBlock contentBlock = formXObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.ContentStreams);
+        using PdfMemoryBlock contentBlock = formXObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.ContentStreams, expectedLength: null, graphicsState.ExecutionObserver);
         ReadOnlyMemory<byte> content = contentBlock.Memory;
         if (!content.IsEmpty)
         {

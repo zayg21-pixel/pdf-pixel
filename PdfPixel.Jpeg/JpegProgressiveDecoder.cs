@@ -40,6 +40,7 @@ public sealed class JpegProgressiveDecoder : IJpegDecoder
     private readonly Block8x8F[][] _componentBandBlocks;
     private readonly Block8x8F[][] _upsampledBandBlocks;
     private readonly Block8x8F[][] _workingBandBlocks;
+    private readonly IJpegExecutionObserver? _observer;
 
     private int _bandRows;
     private int _bandRowIndex;
@@ -54,7 +55,11 @@ public sealed class JpegProgressiveDecoder : IJpegDecoder
     /// <param name="header">Parsed JPEG header from <see cref="JpegHeader.Parse"/>.</param>
     /// <param name="entropyData">Full entropy-coded image data starting at the offset recorded in the header.</param>
     /// <param name="options">Optional decoding overrides; uses <see cref="JpegDecoderOptions.Default"/> when null.</param>
-    public JpegProgressiveDecoder(JpegHeader header, in ReadOnlyMemory<byte> entropyData, JpegDecoderOptions? options = null)
+    /// <param name="observer">
+    /// Optional observer notified after each MCU row of every scan and after each reconstructed stripe, which can cancel
+    /// the decoding.
+    /// </param>
+    public JpegProgressiveDecoder(JpegHeader header, in ReadOnlyMemory<byte> entropyData, JpegDecoderOptions? options = null, IJpegExecutionObserver? observer = default)
     {
         if (header == null)
         {
@@ -85,6 +90,7 @@ public sealed class JpegProgressiveDecoder : IJpegDecoder
 
         _header = header;
         _entropyMemory = entropyData;
+        _observer = observer;
         _decodingParameters = new JpegDecodingParameters(header, options.DescaleFactor, options.RegionsOfInterest);
 
         _coeffBuffers = InitializeCoefficientBuffers(_header, _decodingParameters);
@@ -93,7 +99,8 @@ public sealed class JpegProgressiveDecoder : IJpegDecoder
             _entropyMemory.Span,
             _coeffBuffers,
             _decodingParameters.McuColumns,
-            _decodingParameters.McuRows);
+            _decodingParameters.McuRows,
+            observer);
 
         _quantizationManager = JpegQuantizationManager.CreateFromHeader(_header);
         for (int componentIndex = 0; componentIndex < _header.ComponentCount; componentIndex++)
@@ -271,6 +278,8 @@ public sealed class JpegProgressiveDecoder : IJpegDecoder
         _bandRowIndex = 0;
         _bandReconstructed = true;
         _currentMcuRow++;
+
+        _observer?.Notify();
     }
 
     private static CoeffBuffers[] InitializeCoefficientBuffers(JpegHeader header, JpegDecodingParameters parameters)
@@ -297,7 +306,8 @@ public sealed class JpegProgressiveDecoder : IJpegDecoder
         in ReadOnlySpan<byte> content,
         CoeffBuffers[] coeffBuffers,
         int mcuColumns,
-        int mcuRows)
+        int mcuRows,
+        IJpegExecutionObserver? observer)
     {
         List<JpegHuffmanTable> huffTables = new(header.HuffmanTables);
         List<JpegQuantizationTable> quantTables = new(header.QuantizationTables);
@@ -314,7 +324,7 @@ public sealed class JpegProgressiveDecoder : IJpegDecoder
         var previousDc = new int[header.ComponentCount];
         int eobRun = 0;
 
-        ProcessCurrentScan(header, coeffBuffers, huffTables, restartInterval, ref bitReader, currentScan, previousDc, ref eobRun, mcuColumns, mcuRows);
+        ProcessCurrentScan(header, coeffBuffers, huffTables, restartInterval, ref bitReader, currentScan, previousDc, ref eobRun, mcuColumns, mcuRows, observer);
 
         while (true)
         {
@@ -363,7 +373,7 @@ public sealed class JpegProgressiveDecoder : IJpegDecoder
                 case 0xDA: // SOS
                 {
                     currentScan = JpegHeaderParser.ParseSos(payload);
-                    ProcessCurrentScan(header, coeffBuffers, huffTables, restartInterval, ref bitReader, currentScan, previousDc, ref eobRun, mcuColumns, mcuRows);
+                    ProcessCurrentScan(header, coeffBuffers, huffTables, restartInterval, ref bitReader, currentScan, previousDc, ref eobRun, mcuColumns, mcuRows, observer);
                     break;
                 }
                 default:
@@ -388,7 +398,8 @@ public sealed class JpegProgressiveDecoder : IJpegDecoder
         int[] previousDc,
         ref int eobRun,
         int mcuColumns,
-        int mcuRows)
+        int mcuRows,
+        IJpegExecutionObserver? observer)
     {
         if (currentScan == null)
         {
@@ -504,6 +515,8 @@ public sealed class JpegProgressiveDecoder : IJpegDecoder
 
                     restartManager.DecrementRestartCounter();
                 }
+
+                observer?.Notify();
             }
         }
         else
@@ -586,6 +599,8 @@ public sealed class JpegProgressiveDecoder : IJpegDecoder
 
                     restartManager.DecrementRestartCounter();
                 }
+
+                observer?.Notify();
             }
         }
     }

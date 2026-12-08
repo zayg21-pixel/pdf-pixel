@@ -13,8 +13,9 @@ public static class JpegDecoderFactory
     /// <param name="header">Parsed JPEG header from <see cref="JpegHeader.Parse"/>.</param>
     /// <param name="encodedData">Complete JPEG data the header was parsed from.</param>
     /// <param name="options">Optional decoding overrides; uses <see cref="JpegDecoderOptions.Default"/> when null.</param>
+    /// <param name="observer">Optional observer notified between stripes of the decoding, which can cancel it.</param>
     /// <returns>A decoder positioned at the first image row.</returns>
-    public static IJpegDecoder Create(JpegHeader header, in ReadOnlyMemory<byte> encodedData, JpegDecoderOptions? options = null)
+    public static IJpegDecoder Create(JpegHeader header, in ReadOnlyMemory<byte> encodedData, JpegDecoderOptions? options = null, IJpegExecutionObserver? observer = default)
     {
         if (header == null)
         {
@@ -30,8 +31,8 @@ public static class JpegDecoderFactory
 
         return header.FrameType switch
         {
-            JpegFrameType.ProgressiveDct => new JpegProgressiveDecoder(header, entropyData, options),
-            JpegFrameType.BaselineDct or JpegFrameType.ExtendedSequentialDct => new JpegBaselineDecoder(header, entropyData, options),
+            JpegFrameType.ProgressiveDct => new JpegProgressiveDecoder(header, entropyData, options, observer),
+            JpegFrameType.BaselineDct or JpegFrameType.ExtendedSequentialDct => new JpegBaselineDecoder(header, entropyData, options, observer),
             _ => throw new NotSupportedException($"JPEG frame type {header.FrameType.ToString()} is not supported.")
         };
     }

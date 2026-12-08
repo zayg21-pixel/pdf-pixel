@@ -95,7 +95,7 @@ internal class MeshDecoder
             throw new InvalidDataException("Patch mesh shading has no stream.");
         }
 
-        using PdfMemoryBlock memory = stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
+        using PdfMemoryBlock memory = stream.DecodeAsMemory((int)PdfMemoryCategory.Resources, expectedLength: null, observer);
         int patchCount = CountPatches(memory.Memory.Span);
 
         if (patchCount == 0)

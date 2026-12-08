@@ -104,7 +104,7 @@ internal class GouraudMeshDecoder
             throw new InvalidDataException("Gouraud mesh shading has no stream.");
         }
 
-        using PdfMemoryBlock memory = stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
+        using PdfMemoryBlock memory = stream.DecodeAsMemory((int)PdfMemoryCategory.Resources, expectedLength: null, observer);
         int triangleCount;
 
         if (_readFlag)

@@ -49,7 +49,7 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
         JpegHeader header = EnsureHeader(observer);
         List<PdfIntegerRectangle> mappedRegions = MapRegionsToStoredGrid(regions, _descaleFactor);
 
-        _jpegRowDecoder = CreateJpegDecoder(GetDecodedStream(observer), header, _descaleFactor, ToJpegRegions(mappedRegions));
+        _jpegRowDecoder = CreateJpegDecoder(GetDecodedStream(observer), header, _descaleFactor, ToJpegRegions(mappedRegions), observer);
     }
 
     protected override bool TryReadRow(in Span<byte> destination, IPdfExecutionObserver? observer)
@@ -121,7 +121,8 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
         in ReadOnlyMemory<byte> encodedData,
         JpegHeader header,
         int descaleFactor,
-        IReadOnlyList<JpegRectangle>? regionsOfInterest)
+        IReadOnlyList<JpegRectangle>? regionsOfInterest,
+        IPdfExecutionObserver? observer)
     {
         int? colorTransform = (Image.DecodeParameters as PdfDctDecodeParameters)?.ColorTransform;
 
@@ -140,6 +141,15 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
             RegionsOfInterest = regionsOfInterest
         };
 
-        return JpegDecoderFactory.Create(header, encodedData, decoderOptions);
+        return JpegDecoderFactory.Create(header, encodedData, decoderOptions, new JpegObserver(observer));
+    }
+
+    private sealed class JpegObserver : IJpegExecutionObserver
+    {
+        private readonly IPdfExecutionObserver? _pdfObserver;
+
+        public JpegObserver(IPdfExecutionObserver? pdfObserver) => _pdfObserver = pdfObserver;
+
+        public void Notify() => _pdfObserver?.Notify();
     }
 }

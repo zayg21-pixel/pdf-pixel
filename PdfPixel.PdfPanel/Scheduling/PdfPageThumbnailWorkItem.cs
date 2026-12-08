@@ -71,7 +71,7 @@ internal sealed class PdfPageThumbnailWorkItem : IWorkItem
 
             if (raster == null)
             {
-                raster = RenderPage();
+                raster = await RenderPageAsync().ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException)
@@ -131,7 +131,7 @@ internal sealed class PdfPageThumbnailWorkItem : IWorkItem
         return raster;
     }
 
-    private PdfPageRaster RenderPage()
+    private async ValueTask<PdfPageRaster> RenderPageAsync()
     {
         PdfCommandRecorder? recording;
 
@@ -146,6 +146,8 @@ internal sealed class PdfPageThumbnailWorkItem : IWorkItem
             {
                 recording = _page.PanelDocument.Document.GeneratePageCommandRecording(_page.PageNumber, RenderingParameters, _observer);
             }
+
+            await _observer.YieldAsync().ConfigureAwait(false);
         }
 
         return _rasterizer.Render(_page, recording, _optionalContentStates, _imageCacheParameters, _observer);

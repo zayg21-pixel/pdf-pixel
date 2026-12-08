@@ -27,6 +27,7 @@ public sealed class JpegBaselineDecoder : IJpegDecoder
     private readonly Block8x8F[][] _componentBandBlocks;
     private readonly Block8x8F[][] _upsampledBandBlocks;
     private readonly Block8x8F[][] _workingBandBlocks;
+    private readonly IJpegExecutionObserver? _observer;
 
     private int _bandRows;
     private int _bandRowIndex;
@@ -41,7 +42,8 @@ public sealed class JpegBaselineDecoder : IJpegDecoder
     /// <param name="header">Parsed JPEG header from <see cref="JpegHeader.Parse"/>.</param>
     /// <param name="entropyData">Entropy-coded image data beginning at the offset recorded in the header.</param>
     /// <param name="options">Optional decoding overrides; uses <see cref="JpegDecoderOptions.Default"/> when null.</param>
-    public JpegBaselineDecoder(JpegHeader header, in ReadOnlyMemory<byte> entropyData, JpegDecoderOptions? options = null)
+    /// <param name="observer">Optional observer notified after each decoded stripe, which can cancel the decoding.</param>
+    public JpegBaselineDecoder(JpegHeader header, in ReadOnlyMemory<byte> entropyData, JpegDecoderOptions? options = null, IJpegExecutionObserver? observer = default)
     {
         if (header == null)
         {
@@ -72,6 +74,7 @@ public sealed class JpegBaselineDecoder : IJpegDecoder
 
         _header = header;
         _entropyMemory = entropyData;
+        _observer = observer;
         _decodingParameters = new JpegDecodingParameters(header, options.DescaleFactor, options.RegionsOfInterest);
 
         _scan = _header.Scans[0];
@@ -268,5 +271,7 @@ public sealed class JpegBaselineDecoder : IJpegDecoder
         _bandRowIndex = 0;
         _bandReconstructed = reconstructBand;
         _currentMcuRow++;
+
+        _observer?.Notify();
     }
 }
