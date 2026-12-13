@@ -13,15 +13,10 @@ internal sealed class SnapSpotColorants : IEquatable<SnapSpotColorants>
     public const int MaximumCount = 60;
 
     private readonly PdfNamedColorant[] _colorants;
-    private readonly PdfDeviceColorMapping[] _deviceColorMappings;
 
-    private SnapSpotColorants(PdfNamedColorant[] colorants, PdfDeviceColorMapping[] deviceColorMappings)
-    {
-        _colorants = colorants;
-        _deviceColorMappings = deviceColorMappings;
-    }
+    private SnapSpotColorants(PdfNamedColorant[] colorants) => _colorants = colorants;
 
-    public static SnapSpotColorants Empty { get; } = new([], []);
+    public static SnapSpotColorants Empty { get; } = new([]);
 
     public int Count => _colorants.Length;
 
@@ -32,18 +27,17 @@ internal sealed class SnapSpotColorants : IEquatable<SnapSpotColorants>
     /// <summary>
     /// Returns the spot colorants of the color spaces <paramref name="resources"/> and the hosts nested in them declare,
     /// one per colorant name, as the first space naming it shows it, while all of a space's new colorants fit within
-    /// <see cref="MaximumCount"/>; each with the mapping of its host, resolved against <paramref name="rootMapping"/>.
+    /// <see cref="MaximumCount"/>.
     /// </summary>
-    public static SnapSpotColorants FromResources(PdfResourceNode resources, PdfDeviceColorMapping rootMapping)
+    public static SnapSpotColorants FromResources(PdfResourceNode resources)
     {
         List<PdfNamedColorant> colorants = [];
-        List<PdfDeviceColorMapping> deviceColorMappings = [];
 
-        AddColorants(resources, rootMapping, colorants, deviceColorMappings);
+        AddColorants(resources, colorants);
 
         foreach (PdfResourceNode nestedResources in resources.GetNestedResources())
         {
-            AddColorants(nestedResources, rootMapping, colorants, deviceColorMappings);
+            AddColorants(nestedResources, colorants);
         }
 
         if (colorants.Count == 0)
@@ -52,28 +46,16 @@ internal sealed class SnapSpotColorants : IEquatable<SnapSpotColorants>
         }
         else
         {
-            return new SnapSpotColorants([.. colorants], [.. deviceColorMappings]);
+            return new SnapSpotColorants([.. colorants]);
         }
     }
 
     /// <summary>
-    /// Returns the default color spaces the device color spaces of the colorant at <paramref name="index"/> map to.
-    /// </summary>
-    public PdfDeviceColorMapping GetDeviceColorMapping(int index) => _deviceColorMappings[index];
-
-    /// <summary>
     /// Adds the spot colorants of the color spaces <paramref name="resources"/> declare that
-    /// <paramref name="colorants"/> does not name yet, each with the mapping of the host declaring it, a color space
-    /// only when all its new colorants fit.
+    /// <paramref name="colorants"/> does not name yet, a color space only when all its new colorants fit.
     /// </summary>
-    private static void AddColorants(
-        PdfResourceNode resources,
-        PdfDeviceColorMapping rootMapping,
-        List<PdfNamedColorant> colorants,
-        List<PdfDeviceColorMapping> deviceColorMappings)
+    private static void AddColorants(PdfResourceNode resources, List<PdfNamedColorant> colorants)
     {
-        PdfDeviceColorMapping hostMapping = PdfDeviceColorMapping.Resolve(resources.DeviceColorMapping, rootMapping);
-
         foreach (PdfColorSpaceConverter spotColorSpace in resources.GetSpotColorSpaces())
         {
             List<PdfNamedColorant> newColorants = [];
@@ -89,11 +71,6 @@ internal sealed class SnapSpotColorants : IEquatable<SnapSpotColorants>
             if (colorants.Count + newColorants.Count <= MaximumCount)
             {
                 colorants.AddRange(newColorants);
-
-                for (int index = 0; index < newColorants.Count; index++)
-                {
-                    deviceColorMappings.Add(hostMapping);
-                }
             }
         }
     }
@@ -117,8 +94,7 @@ internal sealed class SnapSpotColorants : IEquatable<SnapSpotColorants>
 
         for (int index = 0; index < _colorants.Length && equal && other != null; index++)
         {
-            equal = ReferenceEquals(_colorants[index], other._colorants[index])
-                && _deviceColorMappings[index].Equals(other._deviceColorMappings[index]);
+            equal = ReferenceEquals(_colorants[index], other._colorants[index]);
         }
 
         return equal;

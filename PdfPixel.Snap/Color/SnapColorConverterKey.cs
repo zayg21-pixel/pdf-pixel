@@ -15,21 +15,23 @@ internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKe
     public SnapColorConverterKey(
         PdfColorSpaceConverter sourceColorSpace,
         PdfDeviceColorMapping sourceDeviceColorMapping,
+        SnapSpotColorants sourceSpotColorants,
         PdfRenderingIntent renderingIntent,
         bool useBlackPointCompensation,
         PdfTransferFunction? transferFunction,
         PdfColorSpaceConverter targetColorSpace,
         PdfDeviceColorMapping targetDeviceColorMapping,
-        SnapSpotColorants spotColorants)
+        SnapSpotColorants targetSpotColorants)
     {
         SourceColorSpace = sourceColorSpace;
         SourceDeviceColorMapping = sourceDeviceColorMapping;
+        SourceSpotColorants = sourceSpotColorants;
         RenderingIntent = renderingIntent;
         UseBlackPointCompensation = useBlackPointCompensation;
         TransferFunction = transferFunction;
         TargetColorSpace = targetColorSpace;
         TargetDeviceColorMapping = targetDeviceColorMapping;
-        SpotColorants = spotColorants;
+        TargetSpotColorants = targetSpotColorants;
     }
 
     public PdfColorSpaceConverter SourceColorSpace { get; }
@@ -38,6 +40,11 @@ internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKe
     /// Gets the color spaces device colors of the source are interpreted in.
     /// </summary>
     public PdfDeviceColorMapping SourceDeviceColorMapping { get; }
+
+    /// <summary>
+    /// Gets the spot colorants the source carries after its process components.
+    /// </summary>
+    public SnapSpotColorants SourceSpotColorants { get; }
 
     public PdfRenderingIntent RenderingIntent { get; }
 
@@ -52,19 +59,29 @@ internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKe
     /// </summary>
     public PdfDeviceColorMapping TargetDeviceColorMapping { get; }
 
-    public SnapSpotColorants SpotColorants { get; }
+    /// <summary>
+    /// Gets the spot colorants the target keeps after its process components.
+    /// </summary>
+    public SnapSpotColorants TargetSpotColorants { get; }
+
+    /// <summary>
+    /// Gets whether the source's spot colorants are mixed into the target's process components: the source carries
+    /// spot colorants the target does not keep as they are.
+    /// </summary>
+    public bool MixesSpotColorants => SourceSpotColorants.Count > 0 && !SourceSpotColorants.Equals(TargetSpotColorants);
 
     /// <inheritdoc />
     public bool Equals(SnapColorConverterKey other)
     {
         return ReferenceEquals(SourceColorSpace, other.SourceColorSpace)
             && SourceDeviceColorMapping.Equals(other.SourceDeviceColorMapping)
+            && SourceSpotColorants.Equals(other.SourceSpotColorants)
             && RenderingIntent == other.RenderingIntent
             && UseBlackPointCompensation == other.UseBlackPointCompensation
             && ReferenceEquals(TransferFunction, other.TransferFunction)
             && ReferenceEquals(TargetColorSpace, other.TargetColorSpace)
             && TargetDeviceColorMapping.Equals(other.TargetDeviceColorMapping)
-            && SpotColorants.Equals(other.SpotColorants);
+            && TargetSpotColorants.Equals(other.TargetSpotColorants);
     }
 
     /// <inheritdoc />
@@ -73,14 +90,18 @@ internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKe
     /// <inheritdoc />
     public override int GetHashCode()
     {
-        return HashCode.Combine(
-            RuntimeHelpers.GetHashCode(SourceColorSpace),
-            SourceDeviceColorMapping,
-            RenderingIntent,
-            UseBlackPointCompensation,
-            RuntimeHelpers.GetHashCode(TransferFunction),
-            RuntimeHelpers.GetHashCode(TargetColorSpace),
-            TargetDeviceColorMapping,
-            SpotColorants);
+        HashCode hash = default;
+
+        hash.Add(RuntimeHelpers.GetHashCode(SourceColorSpace));
+        hash.Add(SourceDeviceColorMapping);
+        hash.Add(SourceSpotColorants);
+        hash.Add(RenderingIntent);
+        hash.Add(UseBlackPointCompensation);
+        hash.Add(RuntimeHelpers.GetHashCode(TransferFunction));
+        hash.Add(RuntimeHelpers.GetHashCode(TargetColorSpace));
+        hash.Add(TargetDeviceColorMapping);
+        hash.Add(TargetSpotColorants);
+
+        return hash.ToHashCode();
     }
 }

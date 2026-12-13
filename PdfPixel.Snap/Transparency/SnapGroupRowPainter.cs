@@ -12,7 +12,6 @@ internal readonly struct SnapGroupRowPainter : ISnapRowPainter
     private readonly PdfSnapSurface _surface;
     private readonly SnapLayer _group;
     private readonly SnapColorConverter? _converter;
-    private readonly SnapSpotMixer? _spotMixer;
     private readonly PdfPaint _paint;
 
     public SnapGroupRowPainter(PdfSnapSurface surface, SnapLayer group, PdfPaint paint)
@@ -20,7 +19,6 @@ internal readonly struct SnapGroupRowPainter : ISnapRowPainter
         _surface = surface;
         _group = group;
         _converter = surface.Target.GetGroupConverter(group, paint);
-        _spotMixer = surface.Target.GetSpotMixer(group, paint);
         _paint = paint;
     }
 
@@ -29,6 +27,6 @@ internal readonly struct SnapGroupRowPainter : ISnapRowPainter
     {
         SnapRowValues mask = _surface.GetMaskRow(y, left, count);
 
-        _surface.Target.ComposeGroupRow(y, left, count, _group, _converter, _spotMixer, coverage, mask, _paint);
+        _surface.Target.ComposeGroupRow(y, left, count, _group, _converter, coverage, mask, _paint);
     }
 }

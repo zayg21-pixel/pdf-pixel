@@ -19,7 +19,6 @@ public sealed class PdfSnapCache
     private const int DefaultMaximumGlyphStencilArea = 65536;
 
     private readonly Dictionary<SnapColorConverterKey, SnapColorConverter> _colorConverters = [];
-    private readonly Dictionary<SnapColorConverterKey, SnapSpotMixer> _spotMixers = [];
 
     /// <summary>
     /// Initializes a cache keeping 16 MB of glyph stencils, of glyphs covering up to 65536 pixels.
@@ -59,74 +58,25 @@ public sealed class PdfSnapCache
     internal SnapGlyphStencilCache GlyphStencils { get; }
 
     /// <summary>
-    /// Returns the converter for the colors of <paramref name="paint"/> into <paramref name="targetColorSpace"/> and
-    /// <paramref name="spotColorants"/>, device colors of the paint interpreted in the color spaces
-    /// <paramref name="sourceMapping"/> gives them and of the target in those <paramref name="targetMapping"/> gives
-    /// them, creating it on first use.
+    /// Returns the converter <paramref name="key"/> identifies, creating it on first use, with the mixer of the source's
+    /// spot colorants when it mixes them.
     /// </summary>
-    internal SnapColorConverter GetColorConverter(
-        PdfPaint paint,
-        PdfDeviceColorMapping sourceMapping,
-        PdfColorSpaceConverter targetColorSpace,
-        PdfDeviceColorMapping targetMapping,
-        SnapSpotColorants spotColorants)
+    internal SnapColorConverter GetColorConverter(in SnapColorConverterKey key)
     {
-        SnapColorConverterKey key = new(
-            paint.ColorSpace,
-            sourceMapping,
-            paint.RenderingIntent,
-            paint.UseBlackPointCompensation,
-            paint.TransferFunction,
-            targetColorSpace,
-            targetMapping,
-            spotColorants);
-
         if (!_colorConverters.TryGetValue(key, out SnapColorConverter? converter))
         {
-            converter = new SnapColorConverter(key);
+            SnapSpotMixer? spotMixer = null;
+
+            if (key.MixesSpotColorants)
+            {
+                spotMixer = new SnapSpotMixer(key, this);
+            }
+
+            converter = new SnapColorConverter(key, spotMixer);
             _colorConverters.Add(key, converter);
         }
 
         return converter;
-    }
-
-    /// <summary>
-    /// Returns the mixer of the colors of <paramref name="paint"/> with <paramref name="spotColorants"/> into
-    /// <paramref name="targetColorSpace"/>, device colors of the paint interpreted in the color spaces
-    /// <paramref name="sourceMapping"/> gives them and of the target in those <paramref name="targetMapping"/> gives
-    /// them, creating it on first use.
-    /// </summary>
-    internal SnapSpotMixer GetSpotMixer(
-        PdfPaint paint,
-        PdfDeviceColorMapping sourceMapping,
-        SnapSpotColorants spotColorants,
-        PdfColorSpaceConverter targetColorSpace,
-        PdfDeviceColorMapping targetMapping)
-    {
-        SnapColorConverterKey key = new(
-            paint.ColorSpace,
-            sourceMapping,
-            paint.RenderingIntent,
-            paint.UseBlackPointCompensation,
-            paint.TransferFunction,
-            targetColorSpace,
-            targetMapping,
-            spotColorants);
-
-        if (!_spotMixers.TryGetValue(key, out SnapSpotMixer? spotMixer))
-        {
-            spotMixer = new SnapSpotMixer(
-                spotColorants,
-                paint.ColorSpace,
-                sourceMapping,
-                targetColorSpace,
-                targetMapping,
-                paint.RenderingIntent,
-                paint.UseBlackPointCompensation);
-            _spotMixers.Add(key, spotMixer);
-        }
-
-        return spotMixer;
     }
 
     /// <summary>
@@ -136,6 +86,5 @@ public sealed class PdfSnapCache
     {
         GlyphStencils.Clear();
         _colorConverters.Clear();
-        _spotMixers.Clear();
     }
 }

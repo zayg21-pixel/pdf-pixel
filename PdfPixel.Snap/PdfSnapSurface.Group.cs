@@ -236,7 +236,7 @@ public sealed partial class PdfSnapSurface
             && command.Group.IsRoot
             && command.Group.Resources != null)
         {
-            resolvedGroup = resolvedGroup.WithSpotColorants(SnapSpotColorants.FromResources(command.Group.Resources, _executionContext.Parameters.DeviceColorMapping));
+            resolvedGroup = resolvedGroup.WithSpotColorants(SnapSpotColorants.FromResources(command.Group.Resources));
 
             if (transparencyGroup.ColorSpace?.GetBlendingColorSpace() == null && command.Recording.UsesOverprint())
             {
@@ -478,11 +478,10 @@ public sealed partial class PdfSnapSurface
             SnapLayer parent = textObject.Parent;
             PdfIntegerRectangle bounds = group.ElementBounds;
             SnapColorConverter? converter = parent.GetGroupConverter(group, DefaultGroupPaint);
-            SnapSpotMixer? spotMixer = parent.GetSpotMixer(group, DefaultGroupPaint);
 
             for (int y = bounds.Top; y < bounds.Bottom; y++)
             {
-                parent.ComposeGroupRow(y, bounds.Left, bounds.Width, group, converter, spotMixer, SnapRowValues.One, SnapRowValues.One, DefaultGroupPaint);
+                parent.ComposeGroupRow(y, bounds.Left, bounds.Width, group, converter, SnapRowValues.One, SnapRowValues.One, DefaultGroupPaint);
             }
 
             if (ReferenceEquals(_state.Target, group))

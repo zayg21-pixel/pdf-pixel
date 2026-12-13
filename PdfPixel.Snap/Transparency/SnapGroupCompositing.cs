@@ -58,26 +58,6 @@ internal static class SnapGroupCompositing
     }
 
     /// <summary>
-    /// Copies <paramref name="count"/> components of each of <paramref name="pixelCount"/> pixels from
-    /// <paramref name="sources"/> into <paramref name="destinations"/>.
-    /// </summary>
-    public static void CopyComponents(
-        in ReadOnlySpan<float> sources,
-        int sourceStride,
-        int sourceFirst,
-        in Span<float> destinations,
-        int destinationStride,
-        int destinationFirst,
-        int count,
-        int pixelCount)
-    {
-        for (int index = 0; index < pixelCount; index++)
-        {
-            sources.Slice((index * sourceStride) + sourceFirst, count).CopyTo(destinations.Slice((index * destinationStride) + destinationFirst, count));
-        }
-    }
-
-    /// <summary>
     /// Splits a closed group's result into an element's color and alpha: Cs = Pg / αg and αg.
     /// </summary>
 #if !NETSTANDARD2_0

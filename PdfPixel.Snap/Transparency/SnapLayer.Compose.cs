@@ -35,41 +35,25 @@ internal sealed partial class SnapLayer
     }
 
     /// <summary>
-    /// Returns the converter for a closed <paramref name="group"/>'s colors into <see cref="ColorSpace"/> (11.7.2), each
-    /// layer's device colors interpreted in its own mapping, or <see langword="null"/> when both composite in the same
-    /// color space.
+    /// Returns the converter for a closed <paramref name="group"/>'s colors and spot colorants into
+    /// <see cref="ColorSpace"/> and this layer's spot colorants (11.7.2, 11.7.3), each layer's device colors interpreted
+    /// in its own mapping, or <see langword="null"/> when both composite in the same color space with the same spot
+    /// colorants.
     /// </summary>
     public SnapColorConverter? GetGroupConverter(SnapLayer group, PdfPaint paint)
     {
-        if (ReferenceEquals(group.ColorSpace, ColorSpace))
+        SnapColorConverter? converter = null;
+
+        if (!ReferenceEquals(group.ColorSpace, ColorSpace) || !group.SpotColorants.Equals(SpotColorants))
         {
-            return null;
+            PdfPaint groupPaint = paint
+                .WithColorSpace(group.ColorSpace)
+                .WithColorConversion(paint.RenderingIntent, paint.UseBlackPointCompensation, null);
+
+            converter = GetConverter(groupPaint, group.DeviceColorMapping, group.SpotColorants);
         }
 
-        PdfPaint groupPaint = paint
-            .WithColorSpace(group.ColorSpace)
-            .WithColorConversion(paint.RenderingIntent, paint.UseBlackPointCompensation, null);
-
-        return GetConverter(groupPaint, group.DeviceColorMapping);
-    }
-
-    /// <summary>
-    /// Returns the mixer of a closed <paramref name="group"/>'s colors with its spot colorants into
-    /// <see cref="ColorSpace"/>, each layer's device colors interpreted in its own mapping, or <see langword="null"/>
-    /// when this layer keeps the same spot colorants (11.7.3).
-    /// </summary>
-    public SnapSpotMixer? GetSpotMixer(SnapLayer group, PdfPaint paint)
-    {
-        if (group.SpotColorants.Count == 0 || group.SpotColorants.Equals(SpotColorants))
-        {
-            return null;
-        }
-
-        PdfPaint groupPaint = paint
-            .WithColorSpace(group.ColorSpace)
-            .WithColorConversion(paint.RenderingIntent, paint.UseBlackPointCompensation, null);
-
-        return _cache.GetSpotMixer(groupPaint, group.DeviceColorMapping, group.SpotColorants, ColorSpace, DeviceColorMapping);
+        return converter;
     }
 
     /// <summary>
@@ -82,7 +66,6 @@ internal sealed partial class SnapLayer
         int count,
         SnapLayer group,
         SnapColorConverter? converter,
-        SnapSpotMixer? spotMixer,
         in SnapRowValues coverage,
         in SnapRowValues mask,
         PdfPaint paint)
@@ -109,13 +92,13 @@ internal sealed partial class SnapLayer
         SnapRowValues runCoverage = coverage.Slice(offset, runCount);
         SnapRowValues runMask = mask.Slice(offset, runCount);
 
-        if (converter == null && spotMixer == null && !Knockout && SnapBlendFunctions.IsNormal(paint.BlendMode))
+        if (converter == null && !Knockout && SnapBlendFunctions.IsNormal(paint.BlendMode))
         {
             ComposePremultipliedGroupRow(y, start, runCount, groupValues, shapes, runCoverage, runMask, paint);
         }
         else
         {
-            ComposeSplitGroupRow(y, start, runCount, group, converter, spotMixer, groupValues, shapes, runCoverage, runMask, paint);
+            ComposeSplitGroupRow(y, start, runCount, group, converter, groupValues, shapes, runCoverage, runMask, paint);
         }
     }
 
@@ -152,7 +135,6 @@ internal sealed partial class SnapLayer
         int runCount,
         SnapLayer group,
         SnapColorConverter? converter,
-        SnapSpotMixer? spotMixer,
         in ReadOnlySpan<float> groupValues,
         in SnapRowValues shapes,
         in SnapRowValues coverage,
@@ -160,12 +142,10 @@ internal sealed partial class SnapLayer
         PdfPaint paint)
     {
         int groupComponentCount = group._componentCount;
-        int groupProcessCount = group.ColorSpace.Components;
-        int processCount = ColorSpace.Components;
         Span<float> sourceColors = _scratch.GetSourceColors(runCount * _componentCount);
         Span<float> sourceAlphas = _scratch.GetSourceAlphas(runCount);
 
-        if (converter == null && spotMixer == null)
+        if (converter == null)
         {
             SnapGroupCompositing.SplitGroupResult(groupValues, sourceColors, sourceAlphas, _componentCount);
         }
@@ -173,26 +153,7 @@ internal sealed partial class SnapLayer
         {
             Span<float> groupColors = _scratch.GetGroupColors(runCount * groupComponentCount);
             SnapGroupCompositing.SplitGroupResult(groupValues, groupColors, sourceAlphas, groupComponentCount);
-
-            if (spotMixer != null)
-            {
-                sourceColors.Clear();
-                spotMixer.Mix(groupColors, groupComponentCount, sourceColors, _componentCount, runCount);
-            }
-            else if (converter == null)
-            {
-                sourceColors.Clear();
-                SnapGroupCompositing.CopyComponents(groupColors, groupComponentCount, 0, sourceColors, _componentCount, 0, processCount, runCount);
-            }
-            else
-            {
-                SnapGroupCompositing.ConvertGroupColors(converter, groupColors, groupComponentCount, sourceAlphas, sourceColors, _componentCount, runCount);
-            }
-
-            if (spotMixer == null && _componentCount > processCount)
-            {
-                SnapGroupCompositing.CopyComponents(groupColors, groupComponentCount, groupProcessCount, sourceColors, _componentCount, processCount, _componentCount - processCount, runCount);
-            }
+            SnapGroupCompositing.ConvertGroupColors(converter, groupColors, groupComponentCount, sourceAlphas, sourceColors, _componentCount, runCount);
         }
 
         SnapRowValues colors = new(sourceColors, false);

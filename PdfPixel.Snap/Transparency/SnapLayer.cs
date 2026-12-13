@@ -171,7 +171,27 @@ internal sealed partial class SnapLayer : IDisposable
     /// interpreted in the color spaces <paramref name="mapping"/> gives them.
     /// </summary>
     public SnapColorConverter GetConverter(PdfPaint paint, PdfDeviceColorMapping mapping)
-        => _cache.GetColorConverter(paint, mapping, ColorSpace, DeviceColorMapping, SpotColorants);
+        => GetConverter(paint, mapping, SnapSpotColorants.Empty);
+
+    /// <summary>
+    /// Returns the converter of <paramref name="paint"/>, followed by <paramref name="spotColorants"/>, into the layer's
+    /// components, device colors of the paint interpreted in the color spaces <paramref name="mapping"/> gives them.
+    /// </summary>
+    private SnapColorConverter GetConverter(PdfPaint paint, PdfDeviceColorMapping mapping, SnapSpotColorants spotColorants)
+    {
+        SnapColorConverterKey key = new(
+            paint.ColorSpace,
+            mapping,
+            spotColorants,
+            paint.RenderingIntent,
+            paint.UseBlackPointCompensation,
+            paint.TransferFunction,
+            ColorSpace,
+            DeviceColorMapping,
+            SpotColorants);
+
+        return _cache.GetColorConverter(key);
+    }
 
     private void MarkPainted(int y, int left, int count)
     {

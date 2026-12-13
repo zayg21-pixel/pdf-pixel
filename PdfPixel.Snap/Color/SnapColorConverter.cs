@@ -12,7 +12,8 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Snap.Color;
 
 /// <summary>
-/// Converts colors from a source into a target color space, applying the transfer function last.
+/// Converts colors from a source into a target color space, mixing the source's spot colorants into the target's
+/// process components when the target does not keep them, applying the transfer function last.
 /// </summary>
 internal sealed class SnapColorConverter
 {
@@ -24,19 +25,29 @@ internal sealed class SnapColorConverter
     private readonly uint _componentByteCount;
     private readonly int _processComponentCount;
     private readonly int _componentCount;
+    private readonly int _sourceProcessComponentCount;
     private readonly PdfColorSampler _sampler;
+    private readonly SnapSpotMixer? _spotMixer;
     private readonly IPdfColorTransform? _deviceCmykTransform;
     private readonly PdfColorantComponent[]? _colorantComponents;
     private readonly PdfPalette? _palette;
+    private readonly bool _copiesSpotColorants;
     private readonly bool _paintsAllSpotColorants;
     private readonly float _unpaintedProcessValue;
 
-    public SnapColorConverter(in SnapColorConverterKey key)
+    /// <summary>
+    /// Initializes the converter <paramref name="key"/> identifies, mixing the source's spot colorants with
+    /// <paramref name="spotMixer"/> when the key mixes them.
+    /// </summary>
+    public SnapColorConverter(in SnapColorConverterKey key, SnapSpotMixer? spotMixer)
     {
         int targetComponentCount = key.TargetColorSpace.Components;
         _processComponentCount = targetComponentCount;
-        _componentCount = targetComponentCount + key.SpotColorants.Count;
+        _componentCount = targetComponentCount + key.TargetSpotColorants.Count;
+        _spotMixer = spotMixer;
+        _copiesSpotColorants = key.SourceSpotColorants.Count > 0 && !key.MixesSpotColorants;
         IsIdentity = key.TransferFunction == null
+            && spotMixer == null
             && ReferenceEquals(key.SourceColorSpace, key.TargetColorSpace);
 
         IPdfColorTransform colorTransform = PdfColorTransformFactory.Create(
@@ -58,12 +69,14 @@ internal sealed class SnapColorConverter
 
         if (IsIdentity)
         {
-            SourceComponentCount = targetComponentCount;
+            _sourceProcessComponentCount = targetComponentCount;
         }
         else
         {
-            SourceComponentCount = _sampler.InputComponentCount;
+            _sourceProcessComponentCount = _sampler.InputComponentCount;
         }
+
+        SourceComponentCount = _sourceProcessComponentCount + key.SourceSpotColorants.Count;
 
         _processByteCount = (uint)(targetComponentCount * sizeof(float));
         _componentByteCount = (uint)(_componentCount * sizeof(float));
@@ -71,7 +84,7 @@ internal sealed class SnapColorConverter
             && separation.Colorants[0].Colorant == PdfColorant.All;
         _unpaintedProcessValue = (key.TargetColorSpace.GetBlendingColorModel() == SnapBlendingColorModel.Cmyk) ? 0f : 1f;
 
-        PdfColorantMapping? mapping = PdfColorTransformFactory.GetColorantMapping(key.SourceColorSpace, key.TargetColorSpace, key.SpotColorants.Colorants);
+        PdfColorantMapping? mapping = PdfColorTransformFactory.GetColorantMapping(key.SourceColorSpace, key.TargetColorSpace, key.TargetSpotColorants.Colorants);
 
         if (mapping == null)
         {
@@ -102,7 +115,8 @@ internal sealed class SnapColorConverter
     }
 
     /// <summary>
-    /// Gets the number of components <see cref="Convert"/> reads.
+    /// Gets the number of components <see cref="Convert"/> reads: the source's process components, then its spot
+    /// colorants.
     /// </summary>
     public int SourceComponentCount { get; }
 
@@ -152,7 +166,11 @@ internal sealed class SnapColorConverter
     /// </summary>
     public void Convert(ref float components, ref float destination)
     {
-        if (_colorantComponents != null)
+        if (_spotMixer != null)
+        {
+            _spotMixer.Mix(ref components, ref destination);
+        }
+        else if (_colorantComponents != null)
         {
             WriteColorants(_colorantComponents, ref components, ref destination);
         }
@@ -167,7 +185,11 @@ internal sealed class SnapColorConverter
                 _sampler.Sample(ref components, ref destination);
             }
 
-            if (_componentCount > _processComponentCount)
+            if (_copiesSpotColorants)
+            {
+                CopySpotColorants(ref components, ref destination);
+            }
+            else if (_componentCount > _processComponentCount)
             {
                 float spotTint = _paintsAllSpotColorants ? components : 0;
 
@@ -177,6 +199,15 @@ internal sealed class SnapColorConverter
                 }
             }
         }
+    }
+
+    private void CopySpotColorants(ref float components, ref float destination)
+    {
+        ref float sourceSpots = ref Unsafe.Add(ref components, _sourceProcessComponentCount);
+        ref float targetSpots = ref Unsafe.Add(ref destination, _processComponentCount);
+        var spotByteCount = (uint)((_componentCount - _processComponentCount) * sizeof(float));
+
+        Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref targetSpots), ref Unsafe.As<float, byte>(ref sourceSpots), spotByteCount);
     }
 
     // TODO: The transfer function is not applied to colorants written directly into spot components.
