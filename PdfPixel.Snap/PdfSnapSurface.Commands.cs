@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Annotations;
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
@@ -91,30 +92,36 @@ public sealed partial class PdfSnapSurface
             case PdfCommandKind.DrawGroup:
             {
                 var groupCommand = (DrawGroupCommand)command;
-                DrawGroup(groupCommand.Source, ApplyGroupPaint(groupCommand.Paint));
+                DrawGroup(groupCommand, ApplyGroupPaint(groupCommand.Paint));
                 break;
             }
             case PdfCommandKind.DrawImage:
             {
                 var imageCommand = (DrawImageCommand)command;
-                DrawImage(imageCommand.Image, ApplyGroupPaint(imageCommand.Paint), imageCommand.Source);
+                DrawImage(imageCommand.Image, ApplyGroupPaint(imageCommand.Paint));
                 break;
             }
             case PdfCommandKind.DrawPath:
             {
                 var pathCommand = (DrawPathCommand)command;
-                DrawPath(pathCommand.Path, ApplyGroupPaint(pathCommand.Paint), pathCommand.Bounds, pathCommand.Source);
+                PdfPaint paint = ApplyGroupPaint(pathCommand.Paint);
+
+                if (pathCommand.StrokePaint == null)
+                {
+                    DrawPath(pathCommand.Path, paint, pathCommand.Bounds);
+                }
+                else
+                {
+                    SnapPathElement element = new(pathCommand.Path, pathCommand.Bounds);
+                    DrawFillAndStroke(element, paint, ApplyGroupPaint(pathCommand.StrokePaint));
+                }
+
                 break;
             }
             case PdfCommandKind.DrawShading:
             {
                 var shadingCommand = (DrawShadingCommand)command;
                 DrawShading(shadingCommand.Content, ApplyGroupPaint(shadingCommand.Paint));
-                break;
-            }
-            case PdfCommandKind.DrawRecording:
-            {
-                ExecuteDrawRecording((DrawRecordingCommand)command);
                 break;
             }
             case PdfCommandKind.DrawAnnotation:
@@ -125,7 +132,18 @@ public sealed partial class PdfSnapSurface
             case PdfCommandKind.DrawShapedText:
             {
                 var textCommand = (DrawShapedTextCommand)command;
-                DrawText(textCommand.ShapingResult, textCommand.Matrix, ApplyGroupPaint(textCommand.Paint), textCommand.Bounds, textCommand.Source);
+                PdfPaint paint = ApplyGroupPaint(textCommand.Paint);
+
+                if (textCommand.StrokePaint == null)
+                {
+                    DrawText(textCommand.ShapingResult, textCommand.Matrix, paint, textCommand.Bounds);
+                }
+                else
+                {
+                    SnapTextElement element = new(textCommand.ShapingResult, textCommand.Matrix, textCommand.Bounds);
+                    DrawFillAndStroke(element, paint, ApplyGroupPaint(textCommand.StrokePaint));
+                }
+
                 break;
             }
             case PdfCommandKind.EndScope:
@@ -203,13 +221,66 @@ public sealed partial class PdfSnapSurface
         }
     }
 
-    private void ExecuteDrawRecording(DrawRecordingCommand command)
+    /// <summary>
+    /// Replays the content of <paramref name="host"/>: its recording under its group's matrix concatenated to
+    /// <paramref name="placement"/>, its content space the base of the patterns it paints with, device colors
+    /// interpreted in its default color spaces, then the root mapping, its colors replaced by
+    /// <paramref name="tintPaint"/>'s when it has one.
+    /// </summary>
+    private void ReplayHost(IPdfGroupContent host, in PdfMatrix placement, PdfPaint? tintPaint)
     {
-        int savesAfterOwnSave = BeginDrawRecording(command.TintPaint, command.Matrix);
+        int savesAfterOwnSave = BeginHost(host.Group, placement, tintPaint);
 
-        ReplayCommands(command.Recorder, savesAfterOwnSave);
+        ReplayCommands(host.Recording, savesAfterOwnSave);
 
         EndDrawRecording(savesAfterOwnSave);
+    }
+
+    /// <summary>
+    /// Saves the state and enters the content space of <paramref name="group"/>, placed by <paramref name="placement"/>,
+    /// returning the save count its content starts at.
+    /// </summary>
+    private int BeginHost(PdfGroup group, in PdfMatrix placement, PdfPaint? tintPaint)
+    {
+        Save();
+
+        _state.DeviceMatrix = placement.PreConcat(group.Matrix);
+        EnterHost(group, tintPaint);
+
+        return _savedStates.Count;
+    }
+
+    /// <summary>
+    /// Makes the current device matrix the base of the patterns the host of <paramref name="group"/> paints with and
+    /// interprets device colors in its default color spaces, then the root mapping, its colors replaced by
+    /// <paramref name="tintPaint"/>'s when it has one. An uncolored host paints only in the tint, so the base stays the
+    /// one of the host the tint comes from.
+    /// </summary>
+    private void EnterHost(PdfGroup group, PdfPaint? tintPaint)
+    {
+        if (!group.Uncolored)
+        {
+            _state.PatternBase = _state.DeviceMatrix;
+        }
+
+        _state.TintPaint = tintPaint;
+        _state.DeviceColorMapping = GetHostMapping(group);
+    }
+
+    /// <summary>
+    /// Returns the color spaces device colors in the host of <paramref name="group"/> are interpreted in: its default
+    /// color spaces, then the root mapping.
+    /// </summary>
+    private PdfDeviceColorMapping GetHostMapping(PdfGroup group)
+    {
+        PdfDeviceColorMapping hostMapping = PdfDeviceColorMapping.None;
+
+        if (group.Resources != null)
+        {
+            hostMapping = group.Resources.DeviceColorMapping;
+        }
+
+        return PdfDeviceColorMapping.Resolve(hostMapping, _executionContext.Parameters.DeviceColorMapping);
     }
 
     /// <summary>
@@ -232,7 +303,10 @@ public sealed partial class PdfSnapSurface
             return;
         }
 
-        int savesAfterOwnSave = BeginDrawRecording(tintPaint: null, state.Matrix);
+        Save();
+        Concat(state.Matrix);
+        _state.PatternBase = _state.DeviceMatrix;
+        int savesAfterOwnSave = _savedStates.Count;
 
         ReplayCommands(recording, savesAfterOwnSave);
 
@@ -259,23 +333,6 @@ public sealed partial class PdfSnapSurface
             DiscardTextObject(savesAfterOwnSave);
             throw;
         }
-    }
-
-    /// <summary>
-    /// Saves, takes the recording's tint and matrix, and returns the save count after that save.
-    /// </summary>
-    private int BeginDrawRecording(PdfPaint? tintPaint, in PdfMatrix matrix)
-    {
-        Save();
-
-        if (tintPaint != null)
-        {
-            _state.TintPaint = tintPaint;
-        }
-
-        Concat(matrix);
-
-        return _savedStates.Count;
     }
 
     /// <summary>

@@ -147,14 +147,14 @@ public class PdfPolyLineAnnotation : PdfMarkupAnnotation
 
         PdfPathEnds ends = pathEnds.Value;
 
-        PdfPaint? linePaint = PdfAnnotationPaintFactory.ResolvePaint(Color, page);
+        PdfPaint? linePaint = PdfAnnotationPaintFactory.ResolvePaint(Color);
 
         if (linePaint != null)
         {
             processor.Process(new DrawPathCommand(DrawingPath, PdfAnnotationPaintFactory.CreateStrokePaint(linePaint, StrokeStyle)));
         }
 
-        PdfPaint? interiorPaint = PdfAnnotationPaintFactory.ResolvePaint(InteriorColor, page);
+        PdfPaint? interiorPaint = PdfAnnotationPaintFactory.ResolvePaint(InteriorColor);
 
         if (StartLineEnding != PdfLineEndingStyle.None)
         {

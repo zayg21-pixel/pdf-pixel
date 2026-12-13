@@ -7,37 +7,37 @@ using System.Runtime.CompilerServices;
 namespace PdfPixel.Snap.Color;
 
 /// <summary>
-/// Identifies a <see cref="SnapColorConverter"/>, comparing color spaces, transfer function and device profiles by
-/// reference and spot colorants by content.
+/// Identifies a <see cref="SnapColorConverter"/>, comparing color spaces and transfer function by reference, the
+/// mappings and spot colorants by content.
 /// </summary>
 internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKey>
 {
     public SnapColorConverterKey(
         PdfColorSpaceConverter sourceColorSpace,
-        PdfDeviceColorMapping deviceColorMapping,
+        PdfDeviceColorMapping sourceDeviceColorMapping,
         PdfRenderingIntent renderingIntent,
         bool useBlackPointCompensation,
         PdfTransferFunction? transferFunction,
         PdfColorSpaceConverter targetColorSpace,
-        SnapSpotColorants spotColorants,
-        PdfDeviceProfiles deviceProfiles)
+        PdfDeviceColorMapping targetDeviceColorMapping,
+        SnapSpotColorants spotColorants)
     {
         SourceColorSpace = sourceColorSpace;
-        DeviceColorMapping = deviceColorMapping;
+        SourceDeviceColorMapping = sourceDeviceColorMapping;
         RenderingIntent = renderingIntent;
         UseBlackPointCompensation = useBlackPointCompensation;
         TransferFunction = transferFunction;
         TargetColorSpace = targetColorSpace;
+        TargetDeviceColorMapping = targetDeviceColorMapping;
         SpotColorants = spotColorants;
-        DeviceProfiles = deviceProfiles;
     }
 
     public PdfColorSpaceConverter SourceColorSpace { get; }
 
     /// <summary>
-    /// Gets the color spaces device colors are interpreted in.
+    /// Gets the color spaces device colors of the source are interpreted in.
     /// </summary>
-    public PdfDeviceColorMapping DeviceColorMapping { get; }
+    public PdfDeviceColorMapping SourceDeviceColorMapping { get; }
 
     public PdfRenderingIntent RenderingIntent { get; }
 
@@ -47,24 +47,24 @@ internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKe
 
     public PdfColorSpaceConverter TargetColorSpace { get; }
 
-    public SnapSpotColorants SpotColorants { get; }
-
     /// <summary>
-    /// Gets the color spaces device colors mean when they are converted.
+    /// Gets the color spaces device colors of the target are interpreted in.
     /// </summary>
-    public PdfDeviceProfiles DeviceProfiles { get; }
+    public PdfDeviceColorMapping TargetDeviceColorMapping { get; }
+
+    public SnapSpotColorants SpotColorants { get; }
 
     /// <inheritdoc />
     public bool Equals(SnapColorConverterKey other)
     {
         return ReferenceEquals(SourceColorSpace, other.SourceColorSpace)
-            && DeviceColorMapping.Equals(other.DeviceColorMapping)
+            && SourceDeviceColorMapping.Equals(other.SourceDeviceColorMapping)
             && RenderingIntent == other.RenderingIntent
             && UseBlackPointCompensation == other.UseBlackPointCompensation
             && ReferenceEquals(TransferFunction, other.TransferFunction)
             && ReferenceEquals(TargetColorSpace, other.TargetColorSpace)
-            && SpotColorants.Equals(other.SpotColorants)
-            && ReferenceEquals(DeviceProfiles, other.DeviceProfiles);
+            && TargetDeviceColorMapping.Equals(other.TargetDeviceColorMapping)
+            && SpotColorants.Equals(other.SpotColorants);
     }
 
     /// <inheritdoc />
@@ -75,12 +75,12 @@ internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKe
     {
         return HashCode.Combine(
             RuntimeHelpers.GetHashCode(SourceColorSpace),
-            DeviceColorMapping,
+            SourceDeviceColorMapping,
             RenderingIntent,
             UseBlackPointCompensation,
             RuntimeHelpers.GetHashCode(TransferFunction),
             RuntimeHelpers.GetHashCode(TargetColorSpace),
-            SpotColorants,
-            RuntimeHelpers.GetHashCode(DeviceProfiles));
+            TargetDeviceColorMapping,
+            SpotColorants);
     }
 }

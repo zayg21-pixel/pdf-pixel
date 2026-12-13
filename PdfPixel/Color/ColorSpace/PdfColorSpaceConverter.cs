@@ -74,15 +74,17 @@ public abstract class PdfColorSpaceConverter
     /// Returns the transform taking this space's component values to the profile connection space (CIE XYZ D50),
     /// or null when the space converts no colors itself.
     /// </summary>
+    /// <param name="mapping">The color spaces a device color space the space falls back to is interpreted in.</param>
     /// <param name="renderingIntent">Rendering intent the colors are converted with.</param>
     /// <param name="useBlackPointCompensation">Whether black point compensation is applied.</param>
-    public abstract ChainedColorTransform? GetProfileConnectionTransform(PdfRenderingIntent renderingIntent, bool useBlackPointCompensation);
+    public abstract ChainedColorTransform? GetProfileConnectionTransform(PdfDeviceColorMapping mapping, PdfRenderingIntent renderingIntent, bool useBlackPointCompensation);
 
     /// <summary>
     /// Returns the transform taking the profile connection space (CIE XYZ D50) to this space's component values, or
     /// null when the space converts no colors itself.
     /// </summary>
+    /// <param name="mapping">The color spaces a device color space the space falls back to is interpreted in.</param>
     /// <param name="renderingIntent">Rendering intent the colors are converted with.</param>
     /// <param name="useBlackPointCompensation">Whether black point compensation is applied.</param>
-    public abstract ChainedColorTransform? GetFromProfileConnectionTransform(PdfRenderingIntent renderingIntent, bool useBlackPointCompensation);
+    public abstract ChainedColorTransform? GetFromProfileConnectionTransform(PdfDeviceColorMapping mapping, PdfRenderingIntent renderingIntent, bool useBlackPointCompensation);
 }

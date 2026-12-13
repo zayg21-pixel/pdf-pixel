@@ -424,12 +424,12 @@ public sealed class PdfPanelTiles : IDisposable
 
                     if (annotations != null)
                     {
-                        surface.Process(new DrawRecordingCommand(annotations));
+                        surface.Process(new DrawGroupCommand(annotations));
                     }
 
                     if (graphics != null)
                     {
-                        surface.Process(new DrawRecordingCommand(graphics));
+                        surface.Process(new DrawGroupCommand(graphics));
                     }
                 }
             }

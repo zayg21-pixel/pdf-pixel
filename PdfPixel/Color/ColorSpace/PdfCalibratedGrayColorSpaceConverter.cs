@@ -36,7 +36,7 @@ public sealed class PdfCalibratedGrayColorSpaceConverter : PdfCalibratedColorSpa
     public override int Components => 1;
 
     /// <inheritdoc />
-    public override ChainedColorTransform GetProfileConnectionTransform(PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
+    public override ChainedColorTransform GetProfileConnectionTransform(PdfDeviceColorMapping mapping, PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
     {
         FunctionColorTransform grayToRgbTransform = new(
 #if !NETSTANDARD2_0
@@ -48,6 +48,6 @@ public sealed class PdfCalibratedGrayColorSpaceConverter : PdfCalibratedColorSpa
     }
 
     /// <inheritdoc />
-    public override ChainedColorTransform GetFromProfileConnectionTransform(PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
+    public override ChainedColorTransform GetFromProfileConnectionTransform(PdfDeviceColorMapping mapping, PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
         => GetFromXyzTransform(renderingIntent);
 }

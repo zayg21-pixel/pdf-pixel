@@ -57,3 +57,5 @@ Items are numbered per section (section.item); removing an item never renumbers 
 - 7.1 `PdfCommandExecutionParameters.ApplyOverprint` is the host's choice (Acrobat's default is only for PDF/X files); the panel needs it in `PdfPageTileSettings` beside `Antialias` and a setting in the demos, and the root needs its own spot colorants for printing to separations.
 - 7.7 The transfer function is not applied to spot components (TODO in `SnapColorConverter.cs`).
 - 7.8 `SnapSpotMixer.Mix` runs its own loop over every pixel; it converts one pixel and goes through `SnapGroupCompositing.ConvertGroupColors` like the group's converter, which skips transparent pixels and reuses the previous pixel's result.
+
+issue17190 - something sinister is going on here, cache shows that 800 MB is held after ANOTHER file is open.

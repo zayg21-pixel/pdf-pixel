@@ -34,13 +34,13 @@ public sealed partial class PdfSnapSurface
             bounds = bounds.InflateForStroke(paint);
         }
 
-        DrawText(glyphs, matrix, paint, bounds, source: null);
+        DrawText(glyphs, matrix, paint, bounds);
     }
 
     /// <summary>
     /// Draws text antialiased: filled text from glyph stencils, stroked text from its stroke outline.
     /// </summary>
-    private void DrawText(in ReadOnlyMemory<ShapedGlyph> glyphs, in PdfMatrix matrix, PdfPaint paint, PdfRectangle? textBounds, PdfGroupSource? source)
+    private void DrawText(in ReadOnlyMemory<ShapedGlyph> glyphs, in PdfMatrix matrix, PdfPaint paint, PdfRectangle? textBounds)
     {
         if (glyphs.IsEmpty || IsEmpty)
         {
@@ -59,13 +59,13 @@ public sealed partial class PdfSnapSurface
             {
                 PdfPath textPath = PdfTextRenderUtilities.GetTextPath(glyphs.Span, matrix);
 
-                DrawOutline(BuildStrokeOutline(textPath, paint.RequireStrokeStyle()), snapsRectangle: false, paint, source);
+                DrawOutline(BuildStrokeOutline(textPath, paint.RequireStrokeStyle()), snapsRectangle: false, paint);
             }
             else
             {
                 PdfIntegerRectangle glyphBounds = (textBounds != null) ? GetDeviceBounds(textBounds.Value) : GetDrawLimits();
 
-                DrawWithPaint(new SnapGlyphGeometry(this, glyphs, matrix), glyphBounds, paint, source);
+                DrawWithPaint(new SnapGlyphGeometry(this, glyphs, matrix, glyphBounds), paint);
             }
         }
     }
@@ -155,12 +155,16 @@ public sealed partial class PdfSnapSurface
         private readonly ReadOnlyMemory<ShapedGlyph> _glyphs;
         private readonly PdfMatrix _matrix;
 
-        public SnapGlyphGeometry(PdfSnapSurface surface, in ReadOnlyMemory<ShapedGlyph> glyphs, in PdfMatrix matrix)
+        public SnapGlyphGeometry(PdfSnapSurface surface, in ReadOnlyMemory<ShapedGlyph> glyphs, in PdfMatrix matrix, in PdfIntegerRectangle bounds)
         {
             _surface = surface;
             _glyphs = glyphs;
             _matrix = matrix;
+            Bounds = bounds;
         }
+
+        /// <inheritdoc />
+        public PdfIntegerRectangle Bounds { get; }
 
         /// <inheritdoc />
         public PdfIntegerRectangle? WholePixels => null;

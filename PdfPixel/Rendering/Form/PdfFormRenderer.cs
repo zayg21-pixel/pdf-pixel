@@ -5,6 +5,7 @@ using PdfPixel.Forms;
 using PdfPixel.Geometry;
 using PdfPixel.Memory;
 using PdfPixel.Parsing;
+using PdfPixel.Resources;
 using PdfPixel.Tagging;
 using PdfPixel.Transparency;
 using System;
@@ -16,6 +17,9 @@ namespace PdfPixel.Rendering.Form;
 /// </summary>
 internal class PdfFormRenderer
 {
+    // The paint a form without a transparency group is drawn with: its content paints with its own paints.
+    private static readonly PdfPaint FormPaint = new(PdfPaintStyle.Fill);
+
     private readonly PdfRenderer _renderer;
     private readonly ILoggerFactory _loggerFactory;
 
@@ -90,38 +94,36 @@ internal class PdfFormRenderer
 
     private void DrawFormContent(IPdfCommandProcessor processor, PdfForm formXObject, PdfGraphicsState graphicsState)
     {
-        processor.Process(SaveStateCommand.Instance);
-
-        // Apply form matrix if present
-        processor.Process(new ConcatMatrixCommand(formXObject.Matrix));
-
-        // Clip to /BBox
-        PdfPathBuilder clipBuilder = new();
-        clipBuilder.AddRect(formXObject.BoundingBox);
-        processor.Process(new DrawPathCommand(clipBuilder.ToPath(), new PdfPaint(PdfPaintStyle.Clip)));
-
         PdfTransparencyGroup? group = (graphicsState.RenderingParameters.RenderContent) ? formXObject.TransparencyGroup : null;
+
+        PdfResourceNode formResources = formXObject.GetFormHost(graphicsState).Resources;
 
         if (group != null)
         {
-            DrawGroup(processor, formXObject, graphicsState, group);
+            DrawGroup(processor, formXObject, graphicsState, group, formResources);
         }
         else
         {
-            processor.Process(new DrawRecordingCommand(RecordContent(formXObject, graphicsState, startsGroup: false)));
-        }
+            PdfGroup formGroup = new(isRoot: false, formXObject.Matrix, formResources, transparencyGroup: null, formXObject.GetTransformedBounds(), uncolored: false);
+            PdfCommandRecorder recording = RecordContent(formXObject, graphicsState, startsGroup: false);
 
-        processor.Process(RestoreStateCommand.Instance);
+            processor.Process(new DrawGroupCommand(recording, formGroup, FormPaint));
+        }
     }
 
-    private void DrawGroup(IPdfCommandProcessor processor, PdfForm formXObject, PdfGraphicsState graphicsState, PdfTransparencyGroup group)
+    private void DrawGroup(
+        IPdfCommandProcessor processor,
+        PdfForm formXObject,
+        PdfGraphicsState graphicsState,
+        PdfTransparencyGroup group,
+        PdfResourceNode formResources)
     {
         PdfTransparencyGroupContext groupContext = new(group.ResolveColorSpace(graphicsState.Host.Resources), group.Isolated, group.Knockout);
-        DrawRecordingCommand recording = new(RecordContent(formXObject, graphicsState, startsGroup: true));
-        PdfGroupSource source = new(recording, groupContext, formXObject.BoundingBox, null, []);
+        PdfGroup formGroup = new(isRoot: false, formXObject.Matrix, formResources, groupContext, formXObject.GetTransformedBounds(), uncolored: false);
+        PdfCommandRecorder recording = RecordContent(formXObject, graphicsState, startsGroup: true);
         PdfPaint formPaint = PdfPaintFactory.CreateCompositionLayerPaint(graphicsState);
 
-        processor.Process(new DrawGroupCommand(source, formPaint));
+        processor.Process(new DrawGroupCommand(recording, formGroup, formPaint));
     }
 
     private PdfCommandRecorder RecordContent(PdfForm formXObject, PdfGraphicsState graphicsState, bool startsGroup)
@@ -144,6 +146,10 @@ internal class PdfFormRenderer
                 localGs.StrokePaint = localGs.StrokePaint.WithAlpha(1f).WithBlendMode(PdfBlendMode.Normal);
                 localGs.SoftMask = null;
             }
+
+            PdfPathBuilder clipBuilder = new();
+            clipBuilder.AddRect(formXObject.BoundingBox);
+            recorder.Process(new DrawPathCommand(clipBuilder.ToPath(), new PdfPaint(PdfPaintStyle.Clip)));
 
             PdfContentStreamRenderer renderer = new(_renderer, formHost);
             PdfParseContext parseContext = new(content, formHost.Document);

@@ -107,7 +107,7 @@ public class PdfTextAnnotation : PdfMarkupAnnotation
             return false;
         }
 
-        PdfAnnotationGraphics.RenderIcon(processor, iconDefinition, ContentBounds, PdfAnnotationGraphics.IconExteriorPaint, PdfAnnotationPaintFactory.ResolvePaint(Color, page));
+        PdfAnnotationGraphics.RenderIcon(processor, iconDefinition, ContentBounds, PdfAnnotationGraphics.IconExteriorPaint, PdfAnnotationPaintFactory.ResolvePaint(Color));
         return true;
     }
 

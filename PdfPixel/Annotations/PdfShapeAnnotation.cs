@@ -97,14 +97,14 @@ public abstract class PdfShapeAnnotation : PdfMarkupAnnotation
         }
 
         PdfPath effectPath = BorderEffect.Apply(shapePath, strokeStyle.LineWidth);
-        PdfPaint? interiorPaint = PdfAnnotationPaintFactory.ResolvePaint(InteriorColor, page);
+        PdfPaint? interiorPaint = PdfAnnotationPaintFactory.ResolvePaint(InteriorColor);
 
         if (interiorPaint != null)
         {
             processor.Process(new DrawPathCommand(effectPath, interiorPaint));
         }
 
-        PdfPaint? borderPaint = PdfAnnotationPaintFactory.ResolvePaint(Color, page);
+        PdfPaint? borderPaint = PdfAnnotationPaintFactory.ResolvePaint(Color);
 
         if (HasBorder(strokeStyle) && borderPaint != null)
         {

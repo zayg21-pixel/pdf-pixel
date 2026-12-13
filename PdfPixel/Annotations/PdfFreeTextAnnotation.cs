@@ -103,7 +103,7 @@ public class PdfFreeTextAnnotation : PdfMarkupAnnotation
         PdfPaint paint = state.FillPaint;
         PdfStrokeStyle strokeStyle = BorderStyle?.StrokeStyle ?? new PdfStrokeStyle();
 
-        PdfPaint? backgroundPaint = PdfAnnotationPaintFactory.ResolvePaint(Color, page);
+        PdfPaint? backgroundPaint = PdfAnnotationPaintFactory.ResolvePaint(Color);
         if (backgroundPaint != null)
         {
             PdfAppearanceRenderer.DrawBackground(processor, ContentRectangle, BorderStyle, BorderEffect, backgroundPaint);

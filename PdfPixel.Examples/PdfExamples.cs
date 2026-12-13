@@ -140,8 +140,7 @@ internal static class PdfExamples
             page.Render(pageContent, renderingParameters, executionObserver);
 
             // Draws the recorded content as the page group, blended in the page's own color space.
-            DrawRecordingCommand drawPageContent = new(pageContent);
-            surface.Process(page.CreatePageGroup(drawPageContent));
+            surface.Process(page.CreatePageGroup(pageContent));
         }
         finally
         {

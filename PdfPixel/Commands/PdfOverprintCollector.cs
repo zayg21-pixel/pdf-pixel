@@ -4,7 +4,8 @@ using System.Collections.Generic;
 namespace PdfPixel.Commands;
 
 /// <summary>
-/// Gathers whether recorded commands paint with overprint; a tint in place of what it tints, soft masks excluded.
+/// Gathers whether recorded commands paint with overprint; the paint of an uncolored group in place of its commands,
+/// soft masks excluded.
 /// </summary>
 internal sealed class PdfOverprintCollector
 {
@@ -12,19 +13,7 @@ internal sealed class PdfOverprintCollector
 
     public bool UsesOverprint { get; private set; }
 
-    public void AddRecording(DrawRecordingCommand recording)
-    {
-        if (recording.TintPaint == null)
-        {
-            AddRecorder(recording.Recorder);
-        }
-        else
-        {
-            AddPaint(recording.TintPaint);
-        }
-    }
-
-    private void AddRecorder(PdfCommandRecorder? recorder)
+    public void AddRecording(PdfCommandRecorder? recorder)
     {
         if (recorder != null && _recorders.Add(recorder))
         {
@@ -39,55 +28,44 @@ internal sealed class PdfOverprintCollector
     {
         switch (command)
         {
-            case DrawRecordingCommand recording:
+            case DrawGroupCommand group:
             {
-                AddRecording(recording);
+                AddPaint(group.Paint);
+                AddGroupContent(group.Recording, group.Group);
                 break;
             }
             case DrawAnnotationCommand annotation:
             {
-                AddRecorder(annotation.Normal);
-                AddRecorder(annotation.Rollover);
-                AddRecorder(annotation.Down);
+                AddRecording(annotation.Normal);
+                AddRecording(annotation.Rollover);
+                AddRecording(annotation.Down);
                 break;
             }
-            case DrawGroupCommand group:
+            case DrawPathCommand pathCommand:
             {
-                AddPaint(group.Paint);
-                AddSource(group.Source);
+                AddPaint(pathCommand.Paint);
+                AddPaint(pathCommand.StrokePaint);
                 break;
             }
-            case DrawImageCommand image:
+            case DrawShapedTextCommand textCommand:
             {
-                AddPaint(image.Paint);
-                AddSource(image.Source);
+                AddPaint(textCommand.Paint);
+                AddPaint(textCommand.StrokePaint);
                 break;
             }
-            case DrawPathCommand path:
+            case IPaintCommand paintCommand:
             {
-                AddPaint(path.Paint);
-                AddSource(path.Source);
-                break;
-            }
-            case DrawShapedTextCommand text:
-            {
-                AddPaint(text.Paint);
-                AddSource(text.Source);
-                break;
-            }
-            case DrawShadingCommand shading:
-            {
-                AddPaint(shading.Paint);
+                AddPaint(paintCommand.Paint);
                 break;
             }
         }
     }
 
-    private void AddSource(PdfGroupSource? source)
+    private void AddGroupContent(PdfCommandRecorder recording, PdfGroup group)
     {
-        if (source != null)
+        if (!group.Uncolored)
         {
-            UsesOverprint |= source.UsesOverprint;
+            AddRecording(recording);
         }
     }
 
@@ -96,6 +74,11 @@ internal sealed class PdfOverprintCollector
         if (paint != null && paint.Style != PdfPaintStyle.Clip)
         {
             UsesOverprint |= paint.Overprint;
+
+            if (paint.PatternContent != null)
+            {
+                AddGroupContent(paint.PatternContent.Recording, paint.PatternContent.Group);
+            }
         }
     }
 }

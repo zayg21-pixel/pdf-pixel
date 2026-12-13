@@ -87,6 +87,6 @@ internal class PdfShadingRenderer
         }
 
         PdfColorSpaceConverter contentColorSpace = PdfShadingContent.GetColorSpace(colorSpace);
-        processor.Process(new DrawShadingCommand(content, state.FillPaint.WithColorSpace(contentColorSpace, state.Host.Resources.DeviceColorMapping), shading.BoundingBox));
+        processor.Process(new DrawShadingCommand(content, state.FillPaint.WithColorSpace(contentColorSpace), shading.BoundingBox));
     }
 }

@@ -16,20 +16,18 @@ namespace PdfPixel.Annotations.Rendering;
 internal static class PdfAnnotationPaintFactory
 {
     /// <summary>
-    /// Resolves an annotation color array to a fill paint in the device color space its component count selects, with
-    /// the device color mapping of <paramref name="page"/>.
+    /// Resolves an annotation color array to a fill paint in the device color space its component count selects.
     /// </summary>
     /// <param name="colorComponents">The color component array from the annotation.</param>
-    /// <param name="page">The page the annotation is on.</param>
     /// <returns>The fill paint of the color, or null when there is no color or its component count selects no color space.</returns>
-    public static PdfPaint? ResolvePaint(float[]? colorComponents, IPdfPageInternal page)
+    public static PdfPaint? ResolvePaint(float[]? colorComponents)
     {
         if (colorComponents == null || PdfColorSpaceResolver.ResolveDeviceConverter(colorComponents.Length) == null)
         {
             return null;
         }
 
-        return CreatePaint(colorComponents, page.Resources.DeviceColorMapping);
+        return CreatePaint(colorComponents);
     }
 
     /// <summary>
@@ -37,20 +35,18 @@ internal static class PdfAnnotationPaintFactory
     /// component count.
     /// </summary>
     /// <param name="colorComponents">One, three or four color components.</param>
-    public static PdfPaint CreatePaint(float[] colorComponents) => CreatePaint(colorComponents, PdfDeviceColorMapping.None);
+    public static PdfPaint CreatePaint(float[] colorComponents)
+    {
+        PdfColorSpaceConverter colorSpace = PdfColorSpaceResolver.ResolveDeviceConverter(colorComponents.Length)
+            ?? throw new ArgumentException("An annotation color has one, three or four components.", nameof(colorComponents));
+
+        return new PdfPaint(PdfPaintStyle.Fill).WithSolidColor(colorSpace, new PdfColor(colorComponents));
+    }
 
     /// <summary>
     /// Creates the fill paint of a fixed DeviceRGB color of the fallback rendering, with its alpha.
     /// </summary>
     public static PdfPaint CreatePaint(in PdfRgbaColor color) => CreatePaint([color.Red, color.Green, color.Blue]).WithAlpha(color.Alpha);
-
-    private static PdfPaint CreatePaint(float[] colorComponents, PdfDeviceColorMapping deviceColorMapping)
-    {
-        PdfColorSpaceConverter colorSpace = PdfColorSpaceResolver.ResolveDeviceConverter(colorComponents.Length)
-            ?? throw new ArgumentException("An annotation color has one, three or four components.", nameof(colorComponents));
-
-        return new PdfPaint(PdfPaintStyle.Fill).WithSolidColor(colorSpace, deviceColorMapping, new PdfColor(colorComponents));
-    }
 
     /// <summary>
     /// Fill paint used for the translucent opacity layer wrapping fallback rendering (CA entry).
@@ -99,7 +95,7 @@ internal static class PdfAnnotationPaintFactory
     /// set on <paramref name="strokeStyle"/>.
     /// </summary>
     public static PdfPaint CreateStrokePaint(PdfPaint paint, PdfStrokeStyle strokeStyle)
-        => new PdfPaint(strokeStyle).WithSolidColor(paint.ColorSpace, paint.DeviceColorMapping, paint.Color).WithAlpha(paint.Alpha);
+        => new PdfPaint(strokeStyle).WithSolidColor(paint.ColorSpace, paint.Color).WithAlpha(paint.Alpha);
 
     /// <summary>
     /// Stroke paint from a fully resolved stroke style plus a parsed annotation border effect (BE entry).

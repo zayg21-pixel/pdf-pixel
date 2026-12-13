@@ -114,12 +114,12 @@ internal class PdfPage : IPdfPageInternal
         if (pageOutputIntents == null)
         {
             OutputIntents = document.OutputIntents;
-            DeviceProfiles = document.DeviceProfiles;
+            DeviceColorMapping = document.DeviceColorMapping;
         }
         else
         {
             OutputIntents = pageOutputIntents;
-            DeviceProfiles = PdfDeviceProfiles.FromOutputIntents(pageOutputIntents);
+            DeviceColorMapping = PdfDeviceColorMapping.FromOutputIntents(pageOutputIntents);
         }
     }
 
@@ -193,7 +193,7 @@ internal class PdfPage : IPdfPageInternal
     public IReadOnlyList<PdfOutputIntent>? OutputIntents { get; }
 
     /// <inheritdoc/>
-    public PdfDeviceProfiles DeviceProfiles { get; }
+    public PdfDeviceColorMapping DeviceColorMapping { get; }
 
     PdfResourceNode IPdfContentHost.Resources => _resources;
 
@@ -245,7 +245,7 @@ internal class PdfPage : IPdfPageInternal
     }
 
     /// <inheritdoc/>
-    public DrawGroupCommand CreatePageGroup(DrawRecordingCommand content)
+    public DrawGroupCommand CreatePageGroup(PdfCommandRecorder content)
     {
         if (content == null)
         {
@@ -262,10 +262,10 @@ internal class PdfPage : IPdfPageInternal
         }
 
         PdfTransparencyGroupContext pageGroupContext = new(colorSpace, isolated: true, knockout);
-        PdfGroupSource source = new(content, pageGroupContext, null, null, _resources.GetSpotColorSpaces());
+        PdfGroup pageGroup = new(isRoot: true, PdfMatrix.Identity, _resources, pageGroupContext, bounds: null, uncolored: false);
         PdfPaint paint = new(PdfPaintStyle.Fill);
 
-        return new DrawGroupCommand(source, paint);
+        return new DrawGroupCommand(content, pageGroup, paint);
     }
 
     /// <summary>

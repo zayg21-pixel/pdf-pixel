@@ -1,6 +1,9 @@
+using PdfPixel.Color;
+using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging;
+using PdfPixel.Pattern;
 using PdfPixel.Transparency;
 using System;
 
@@ -8,13 +11,11 @@ namespace PdfPixel.Rendering.Image;
 
 /// <summary>
 /// Standard PDF image renderer supporting normal images, image masks, and soft masks.
-/// Delegates rendering to <see cref="PdfImageFillRenderTarget"/> which handles decoding, shader creation, and blending.
 /// </summary>
 internal class PdfImageRenderer
 {
     /// <summary>
     /// Renders a PDF image using the provided command processor and graphics state.
-    /// Delegates to <see cref="PdfImageFillRenderTarget"/>.
     /// </summary>
     /// <param name="processor">The command processor to draw through.</param>
     /// <param name="pdfImage">The <see cref="PdfImage"/> to be rendered. Must not be <see langword="null"/> and must have positive
@@ -58,7 +59,30 @@ internal class PdfImageRenderer
             return;
         }
 
-        PdfImageFillRenderTarget target = new(pdfImage, state);
-        target.Render(processor);
+        PdfPattern? pattern = (pdfImage.HasImageMask) ? state.FillPattern : null;
+        PdfPaint? paint = PdfPaintFactory.ResolvePaint(CreateImagePaint(pdfImage, state), pattern, state);
+
+        if (paint != null)
+        {
+            processor.Process(new DrawImageCommand(pdfImage, paint));
+        }
+    }
+
+    /// <summary>
+    /// Returns the paint <paramref name="image"/> is drawn with: the fill paint unchanged for a stencil mask, otherwise
+    /// the fill paint with the image's rendering intent.
+    /// </summary>
+    private static PdfPaint CreateImagePaint(PdfImage image, PdfGraphicsState state)
+    {
+        PdfPaint fillPaint = state.FillPaint;
+
+        if (image.HasImageMask)
+        {
+            return fillPaint;
+        }
+
+        PdfRenderingIntent renderingIntent = image.RenderingIntent ?? fillPaint.RenderingIntent;
+
+        return fillPaint.WithRenderingIntent(renderingIntent);
     }
 }

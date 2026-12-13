@@ -85,7 +85,7 @@ public sealed class IccProfileTransform
 #if !NETSTANDARD2_0
                         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-                        (x) => new Vector4(x.X, x.X, x.X, 1)));
+                        (x) => new Vector4(x.X, x.X, x.X, 1) * IccTransforms.D50WhitePoint));
                 _modelInverseTransform = new ChainedColorTransform(
                     new FunctionColorTransform(
 #if !NETSTANDARD2_0

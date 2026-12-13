@@ -10,6 +10,7 @@ using PdfPixel.Measures;
 using PdfPixel.Objects;
 using PdfPixel.Annotations;
 using PdfPixel.Color;
+using PdfPixel.Color.ColorSpace;
 
 namespace PdfPixel;
 
@@ -132,10 +133,10 @@ public interface IPdfPage : IPdfAssociatedFilesHost
     IReadOnlyList<PdfOutputIntent>? OutputIntents { get; }
 
     /// <summary>
-    /// Gets the device profiles of the output intents in effect for the page, the document's when the page has no
-    /// output intents of its own.
+    /// Gets the mapping of device colors the output intents in effect for the page describe, the document's when the
+    /// page has no output intents of its own.
     /// </summary>
-    PdfDeviceProfiles DeviceProfiles { get; }
+    PdfDeviceColorMapping DeviceColorMapping { get; }
 
     /// <summary>
     /// Returns the annotations of the page (/Annots) in array order, each bound to the page.
@@ -154,5 +155,5 @@ public interface IPdfPage : IPdfAssociatedFilesHost
     /// Returns the command that draws <paramref name="content"/> as the page group.
     /// </summary>
     /// <param name="content">The recording drawn as the page group.</param>
-    DrawGroupCommand CreatePageGroup(DrawRecordingCommand content);
+    DrawGroupCommand CreatePageGroup(PdfCommandRecorder content);
 }

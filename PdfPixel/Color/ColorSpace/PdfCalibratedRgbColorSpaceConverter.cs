@@ -37,11 +37,11 @@ public sealed class PdfCalibratedRgbColorSpaceConverter : PdfCalibratedColorSpac
     public override int Components => 3;
 
     /// <inheritdoc />
-    public override ChainedColorTransform GetProfileConnectionTransform(PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
+    public override ChainedColorTransform GetProfileConnectionTransform(PdfDeviceColorMapping mapping, PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
         => GetToXyzTransform(renderingIntent);
 
     /// <inheritdoc />
-    public override ChainedColorTransform GetFromProfileConnectionTransform(PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
+    public override ChainedColorTransform GetFromProfileConnectionTransform(PdfDeviceColorMapping mapping, PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
         => GetFromXyzTransform(renderingIntent);
 
     private static float[] GetGammaOrDefault(float[]? gamma)

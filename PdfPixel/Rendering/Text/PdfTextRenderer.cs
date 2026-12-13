@@ -3,6 +3,7 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Fonts;
 using PdfPixel.Geometry;
+using PdfPixel.Resources;
 using PdfPixel.Text;
 using PdfPixel.Transparency;
 using System;
@@ -90,7 +91,7 @@ internal class PdfTextRenderer
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void ProcessType3(IPdfCommandProcessor processor, in ReadOnlySpan<ShapedGlyph> glyphsSpan, PdfGraphicsState state, PdfType3Font type3Font)
     {
-        var glyphCommands = new DrawRecordingCommand?[glyphsSpan.Length];
+        var glyphCommands = new DrawGroupCommand?[glyphsSpan.Length];
         PdfMatrix fullTextMatrix = PdfTextRenderUtilities.GetFullTextMatrix(state, inverse: false);
 
         if (state.RenderingParameters.RenderContent
@@ -101,20 +102,26 @@ internal class PdfTextRenderer
             processor.Process(SaveStateCommand.Instance);
             processor.Process(new ConcatMatrixCommand(fullTextMatrix));
 
+            PdfPaint? uncoloredPaint = PdfPaintFactory.ResolvePaint(state.FillPaint, state.FillPattern, state);
+
             for (int i = 0; i < glyphsSpan.Length; i++)
             {
                 ShapedGlyph glyph = glyphsSpan[i];
                 PdfType3CharacterInfo charInfo = type3Font.GetCharacterInfo(glyph.CharacterInfo.CharacterCode);
                 PdfMatrix glyphMatrix = GetType3GlyphMatrix(glyph, type3Font);
                 PdfCommandRecorder? recording = type3Font.RecordCharacter(charInfo, _renderer, state, fullTextMatrix.PreConcat(glyphMatrix));
+                PdfPaint? glyphPaint = state.FillPaint;
 
-                if (recording != null)
+                if (!charInfo.IsColored)
                 {
-                    PdfPaint? tintPaint = (charInfo.IsColored)
-                        ? null
-                        : state.FillPaint;
+                    glyphPaint = uncoloredPaint;
+                }
 
-                    DrawRecordingCommand glyphCommand = new(recording, glyphMatrix, tintPaint);
+                if (recording != null && glyphPaint != null)
+                {
+                    PdfResourceNode glyphResources = type3Font.Resources ?? state.Host.Resources;
+                    PdfGroup glyphGroup = new(isRoot: false, glyphMatrix, glyphResources, transparencyGroup: null, bounds: null, uncolored: !charInfo.IsColored);
+                    DrawGroupCommand glyphCommand = new(recording, glyphGroup, glyphPaint);
                     glyphCommands[i] = glyphCommand;
                     processor.Process(glyphCommand);
                 }
@@ -153,7 +160,7 @@ internal class PdfTextRenderer
         in ShapedGlyph glyph,
         PdfType3CharacterInfo charInfo,
         PdfType3Font type3Font,
-        DrawRecordingCommand? glyphCommand,
+        DrawGroupCommand? glyphCommand,
         PdfGraphicsState state,
         in PdfMatrix fullTextMatrix)
     {
@@ -188,7 +195,7 @@ internal class PdfTextRenderer
     private PdfRectangle? GetType3PaintedBounds(
         PdfType3CharacterInfo charInfo,
         PdfType3Font type3Font,
-        DrawRecordingCommand? glyphCommand,
+        DrawGroupCommand? glyphCommand,
         PdfGraphicsState state,
         in PdfMatrix glyphToUser)
     {
@@ -196,7 +203,7 @@ internal class PdfTextRenderer
 
         if (glyphCommand != null)
         {
-            recording = glyphCommand.Recorder;
+            recording = glyphCommand.Recording;
         }
         else
         {
@@ -286,29 +293,45 @@ internal class PdfTextRenderer
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void DrawTextFill(IPdfCommandProcessor processor, in ReadOnlySpan<ShapedGlyph> shapingResult, PdfGraphicsState state)
-    {
-        TextFillRenderTarget textFillTarget = new(shapingResult.ToArray(), state);
-        textFillTarget.Render(processor);
-    }
+        => EmitText(processor, shapingResult, PdfPaintFactory.ResolvePaint(state.FillPaint, state.FillPattern, state), strokePaint: null, state);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void DrawTextStroke(IPdfCommandProcessor processor, in ReadOnlySpan<ShapedGlyph> shapingResult, PdfGraphicsState state)
-    {
-        TextStrokeRenderTarget textStrokeTarget = new(shapingResult.ToArray(), state);
-        textStrokeTarget.Render(processor);
-    }
+        => EmitText(processor, shapingResult, fillPaint: null, PdfPaintFactory.ResolvePaint(state.StrokePaint, state.StrokePattern, state), state);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void DrawTextFillAndStroke(IPdfCommandProcessor processor, in ReadOnlySpan<ShapedGlyph> shapingResult, PdfGraphicsState state)
     {
-        ShapedGlyph[] glyphs = shapingResult.ToArray();
-        TextFillRenderTarget textFillTarget = new(glyphs, state);
-        TextStrokeRenderTarget textStrokeTarget = new(glyphs, state);
+        PdfPaint? fillPaint = PdfPaintFactory.ResolvePaint(state.FillPaint, state.FillPattern, state);
+        PdfPaint? strokePaint = PdfPaintFactory.ResolvePaint(state.StrokePaint, state.StrokePattern, state);
+        EmitText(processor, shapingResult, fillPaint, strokePaint, state);
+    }
 
-        ImplicitFillStrokeGroup group = ImplicitFillStrokeGroup.Begin(processor, state);
-        textFillTarget.Render(group.Target);
-        textStrokeTarget.Render(group.Target);
-        group.End();
+    /// <summary>
+    /// Draws the glyphs filled, stroked, or filled and stroked as one object, by the paints that paint anything.
+    /// </summary>
+    private static void EmitText(IPdfCommandProcessor processor, in ReadOnlySpan<ShapedGlyph> shapingResult, PdfPaint? fillPaint, PdfPaint? strokePaint, PdfGraphicsState state)
+    {
+        if (fillPaint == null && strokePaint == null)
+        {
+            return;
+        }
+
+        PdfMatrix textMatrix = PdfTextRenderUtilities.GetFullTextMatrix(state);
+        ShapedGlyph[] glyphs = shapingResult.ToArray();
+
+        if (fillPaint != null && strokePaint != null)
+        {
+            processor.Process(new DrawShapedTextCommand(textMatrix, glyphs, fillPaint, strokePaint));
+        }
+        else if (fillPaint != null)
+        {
+            processor.Process(new DrawShapedTextCommand(textMatrix, glyphs, fillPaint));
+        }
+        else if (strokePaint != null)
+        {
+            processor.Process(new DrawShapedTextCommand(textMatrix, glyphs, strokePaint));
+        }
     }
 
     [MethodImpl(methodImplOptions: MethodImplOptions.AggressiveInlining)]

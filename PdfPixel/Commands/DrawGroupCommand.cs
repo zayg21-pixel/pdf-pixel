@@ -5,35 +5,54 @@ using System;
 namespace PdfPixel.Commands;
 
 /// <summary>
-/// Paints a transparency group as one element with no geometry of its own.
+/// Draws recorded commands through a group, inside a save and restore.
 /// </summary>
-public sealed class DrawGroupCommand : PdfCommand, IPaintCommand
+public sealed class DrawGroupCommand : PdfCommand, IPaintCommand, IPdfGroupContent
 {
+    private static readonly PdfPaint DefaultPaint = new(PdfPaintStyle.Fill);
+
     /// <summary>
-    /// Initializes the command with the group and the paint it is composited with.
+    /// Initializes the command drawing <paramref name="recording"/> through <paramref name="group"/> with
+    /// <paramref name="paint"/>.
     /// </summary>
-    /// <param name="source">The group.</param>
-    /// <param name="paint">The paint the group is composited with.</param>
-    public DrawGroupCommand(PdfGroupSource source, PdfPaint paint)
+    /// <param name="recording">The recorded commands.</param>
+    /// <param name="group">The group the commands are drawn through.</param>
+    /// <param name="paint">
+    /// The paint the group is drawn with: a transparency group composites with its alpha, blend mode and color
+    /// conversion; uncolored commands paint in its color.
+    /// </param>
+    public DrawGroupCommand(PdfCommandRecorder recording, PdfGroup group, PdfPaint paint)
     {
-        Source = source ?? throw new ArgumentNullException(nameof(source));
+        Recording = recording ?? throw new ArgumentNullException(nameof(recording));
+        Group = group ?? throw new ArgumentNullException(nameof(group));
         Paint = paint ?? throw new ArgumentNullException(nameof(paint));
+        Bounds = PaintBounds.GetGroupBounds(recording, group);
     }
 
     /// <summary>
-    /// Gets the group.
+    /// Initializes the command drawing <paramref name="recording"/> as it is, through <see cref="PdfGroup.Plain"/>.
     /// </summary>
-    public PdfGroupSource Source { get; }
+    /// <param name="recording">The recorded commands.</param>
+    public DrawGroupCommand(PdfCommandRecorder recording)
+        : this(recording, PdfGroup.Plain, DefaultPaint)
+    {
+    }
+
+    /// <inheritdoc />
+    public PdfCommandRecorder Recording { get; }
+
+    /// <inheritdoc />
+    public PdfGroup Group { get; }
 
     /// <inheritdoc />
     public PdfPaint Paint { get; }
 
     /// <inheritdoc />
-    public PdfRectangle? Bounds => Source.Bounds;
+    public PdfRectangle? Bounds { get; }
 
     /// <inheritdoc />
     public override PdfCommandKind Kind => PdfCommandKind.DrawGroup;
 
     /// <inheritdoc />
-    public override string ToString() => $"{nameof(DrawGroupCommand)} {Source} {PdfCommandFormatting.FormatPaint(Paint)}";
+    public override string ToString() => $"{nameof(DrawGroupCommand)} {Group} {PdfCommandFormatting.FormatPaint(Paint)}";
 }

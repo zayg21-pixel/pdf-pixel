@@ -87,7 +87,7 @@ public class PdfFileAttachmentAnnotation : PdfMarkupAnnotation
             return false;
         }
 
-        PdfAnnotationGraphics.RenderIcon(processor, iconDefinition, Rectangle, PdfAnnotationGraphics.IconExteriorPaint, PdfAnnotationPaintFactory.ResolvePaint(Color, page));
+        PdfAnnotationGraphics.RenderIcon(processor, iconDefinition, Rectangle, PdfAnnotationGraphics.IconExteriorPaint, PdfAnnotationPaintFactory.ResolvePaint(Color));
         return true;
     }
 

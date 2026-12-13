@@ -35,7 +35,7 @@ public class PdfSquigglyAnnotation : PdfTextMarkupAnnotation
             return false;
         }
 
-        PdfPaint? linePaint = PdfAnnotationPaintFactory.ResolvePaint(Color, page);
+        PdfPaint? linePaint = PdfAnnotationPaintFactory.ResolvePaint(Color);
 
         if (linePaint != null)
         {

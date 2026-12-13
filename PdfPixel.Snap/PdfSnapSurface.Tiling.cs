@@ -19,14 +19,14 @@ public sealed partial class PdfSnapSurface
     /// grid position. A step that does not advance, on the page or on the device, leaves no period to repeat, and a
     /// period wider than an image tile is not worth rasterizing.
     /// </summary>
-    private bool CanTileByRepeating(PdfGroupSource source, PdfTiling tiling)
+    private bool CanTileByRepeating(PdfTiling tiling, in PdfMatrix patternToDevice)
     {
         if (tiling.XStep <= 0 || tiling.YStep <= 0)
         {
             return false;
         }
 
-        PdfSize deviceStep = GetDeviceStepSize(tiling, _state.DeviceMatrix.PreConcat(source.Recording.Matrix));
+        PdfSize deviceStep = GetDeviceStepSize(tiling, patternToDevice);
         int maximumStep = _executionContext.Parameters.ImageTileSize;
 
         return deviceStep.Width > 0
@@ -46,17 +46,49 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Draws the pattern cell at every grid position reaching the draw limits (ISO 32000-2 8.7.3).
+    /// Draws <paramref name="geometry"/> with the pattern through its group's layer, the cell drawn into it at every grid
+    /// position of <paramref name="tiling"/>.
     /// </summary>
-    private void DrawTiledRecording(PdfGroupSource source, PdfTiling tiling)
+    private void DrawTiledLayer<TGeometry>(
+        TGeometry geometry,
+        PdfPaint paint,
+        PdfPatternContent pattern,
+        PdfTiling tiling,
+        SnapLayerGroup resolvedGroup,
+        PdfPaint? tintPaint)
+        where TGeometry : ISnapGeometry
+    {
+        PdfIntegerRectangle layerBounds = geometry.Bounds;
+        using PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(layerBounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
+        using SnapLayer layer = SnapLayer.OpenElement(
+            SnapLayer.CreateResult(layerBounds, resolvedGroup, block.Memory),
+            layerBounds,
+            resolvedGroup,
+            _state.Target,
+            keepsShape: _state.Target.ReadsGroupShape,
+            Scratch,
+            _cache);
+
+        BeginGroupContent(layer);
+        DrawTiledRecording(pattern, tiling, tintPaint);
+        Restore();
+
+        geometry.Draw(new SnapGroupRowPainter(this, layer, paint));
+    }
+
+    /// <summary>
+    /// Draws the cell of <paramref name="pattern"/> at every grid position reaching the draw limits (ISO 32000-2 8.7.3),
+    /// in the content space its group's matrix places on the pattern base.
+    /// </summary>
+    private void DrawTiledRecording(PdfPatternContent pattern, PdfTiling tiling, PdfPaint? tintPaint)
     {
         PdfIntegerRectangle limits = GetDrawLimits();
-        int savesAfterOwnSave = BeginDrawRecording(source.Recording.TintPaint, source.Recording.Matrix);
+        int savesAfterOwnSave = BeginHost(pattern.Group, _state.PatternBase, tintPaint);
 
         PdfRectangle deviceArea = new(limits.Left, limits.Top, limits.Right, limits.Bottom);
         PdfRectangle area = tiling.GetTilingArea(_state.DeviceMatrix.Invert().MapRect(deviceArea));
 
-        DrawCells(source.Recording.Recorder, tiling, tiling.ComputeCellGrid(area));
+        DrawCells(pattern.Recording, tiling, tiling.ComputeCellGrid(area));
 
         EndDrawRecording(savesAfterOwnSave);
     }
@@ -89,10 +121,11 @@ public sealed partial class PdfSnapSurface
     /// Draws <paramref name="geometry"/> with the pattern by repeating its window, rasterized once over the painted
     /// area.
     /// </summary>
-    private void DrawTilingPeriods<TGeometry>(TGeometry geometry, PdfGroupSource source, PdfTiling tiling, in PdfIntegerRectangle bounds, PdfPaint paint)
+    private void DrawTilingPeriods<TGeometry>(TGeometry geometry, PdfPaint paint, PdfPatternContent pattern, PdfTiling tiling, PdfPaint? tintPaint)
         where TGeometry : ISnapGeometry
     {
-        PdfMatrix patternToDevice = _state.DeviceMatrix.PreConcat(source.Recording.Matrix);
+        PdfIntegerRectangle bounds = geometry.Bounds;
+        PdfMatrix patternToDevice = _state.PatternBase.PreConcat(pattern.Group.Matrix);
         PdfMatrix deviceToPattern = patternToDevice.Invert();
         PdfRectangle paintedPattern = deviceToPattern.MapRect(new PdfRectangle(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom));
         PdfSize deviceStep = GetDeviceStepSize(tiling, patternToDevice);
@@ -100,7 +133,7 @@ public sealed partial class PdfSnapSurface
         SnapTilingAxis vertical = SnapTilingAxis.Create(paintedPattern.Top, paintedPattern.Height, tiling.YStep, deviceStep.Height);
         using SnapTilingWindow window = new(horizontal, vertical, ComponentCount, Scratch);
 
-        RasterizeWindow(source, tiling, window);
+        RasterizeWindow(pattern, tiling, tintPaint, window);
         geometry.Draw(new SnapTilingPeriodPainter(this, window, deviceToPattern, paint));
     }
 
@@ -110,7 +143,7 @@ public sealed partial class PdfSnapSurface
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void RasterizeWindow(PdfGroupSource source, PdfTiling tiling, SnapTilingWindow window)
+    private void RasterizeWindow(PdfPatternContent pattern, PdfTiling tiling, PdfPaint? tintPaint, SnapTilingWindow window)
     {
         int width = window.Horizontal.Size;
         int height = window.Vertical.Size;
@@ -125,7 +158,7 @@ public sealed partial class PdfSnapSurface
         // TODO: A turned or skewed pattern can give a window bigger than this surface, as the window spans the
         // painted area's bounds in pattern space; a window layer is meant never to be bigger than the surface.
         PdfIntegerRectangle windowBounds = new(0, 0, width, height);
-        SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(windowGroup, parent: null)
+        SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(windowGroup, parent: null, _state.Target.DeviceColorMapping)
             .WithSpotColorants(_state.Target.SpotColorants);
         using PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(windowBounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
         using SnapLayer layer = SnapLayer.OpenElement(
@@ -135,15 +168,14 @@ public sealed partial class PdfSnapSurface
             parent: null,
             keepsShape: true,
             Scratch,
-            _cache,
-            _executionContext.Parameters.DeviceProfiles);
+            _cache);
         BeginLocalDrawing(layer, windowMatrix, visibleRegion: null);
 
         try
         {
             // A cell bigger than its step overlaps its neighbors, so every grid position reaching the window is drawn.
-            _state.TintPaint = source.Recording.TintPaint;
-            DrawCells(source.Recording.Recorder, tiling, tiling.ComputeCellGrid(area));
+            EnterHost(pattern.Group, tintPaint);
+            DrawCells(pattern.Recording, tiling, tiling.ComputeCellGrid(area));
 
             int componentCount = layer.ComponentCount;
 

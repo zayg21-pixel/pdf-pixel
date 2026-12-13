@@ -63,14 +63,14 @@ public sealed partial class PdfSnapSurface
             throw new ArgumentNullException(nameof(paint));
         }
 
-        DrawImage(decoder, maskDecoder: null, paint, source: null, matrix);
+        DrawImage(decoder, maskDecoder: null, paint, matrix);
     }
 
     /// <summary>
     /// Draws <paramref name="image"/> with <paramref name="paint"/>, masked by the image its <see cref="PdfImage.MaskKind"/>
     /// names, over the unit square of user space.
     /// </summary>
-    private void DrawImage(PdfImage image, PdfPaint paint, PdfGroupSource? source)
+    private void DrawImage(PdfImage image, PdfPaint paint)
     {
         IPdfImageDecoder? decoder = image.Decoder;
 
@@ -80,14 +80,14 @@ public sealed partial class PdfSnapSurface
             return;
         }
 
-        DrawImage(decoder, image.MaskImage?.Decoder, paint, source, ImageMatrix);
+        DrawImage(decoder, image.MaskImage?.Decoder, paint, ImageMatrix);
     }
 
     /// <summary>
     /// Draws an image by the image rule of ISO 32000-2 10.7.4, averaging samples where a pixel covers more than one,
     /// over the unit square <paramref name="imageMatrix"/> maps to user space.
     /// </summary>
-    private void DrawImage(IPdfImageDecoder decoder, IPdfImageDecoder? maskDecoder, PdfPaint paint, PdfGroupSource? source, in PdfMatrix imageMatrix)
+    private void DrawImage(IPdfImageDecoder decoder, IPdfImageDecoder? maskDecoder, PdfPaint paint, in PdfMatrix imageMatrix)
     {
         if (IsEmpty)
         {
@@ -112,7 +112,7 @@ public sealed partial class PdfSnapSurface
             return;
         }
 
-        SnapImageGeometry geometry = new(this, area.Footprint);
+        SnapImageGeometry geometry = new(this, area.Footprint, bounds);
 
         try
         {
@@ -122,7 +122,7 @@ public sealed partial class PdfSnapSurface
 
                 if (stencil != null)
                 {
-                    DrawWithPaint(new SnapImageStencilGeometry(this, stencil), bounds, paint, source);
+                    DrawWithPaint(new SnapImageStencilGeometry(this, stencil, bounds), paint);
                 }
             }
             else
@@ -152,7 +152,7 @@ public sealed partial class PdfSnapSurface
         }
         else if (decoder.MaskKind == PdfImageMaskKind.Mask && maskDecoder != null)
         {
-            DrawColorImageShape(maskDecoder, area, painter);
+            DrawColorImageShape(maskDecoder, area, geometry.Bounds, painter);
         }
         else
         {
@@ -163,7 +163,7 @@ public sealed partial class PdfSnapSurface
     /// <summary>
     /// Draws a color image over its explicit stencil mask as its shape (ISO 32000-2 11.6.4.2).
     /// </summary>
-    private void DrawColorImageShape(IPdfImageDecoder maskDecoder, in SnapImageArea area, SnapImagePainter painter)
+    private void DrawColorImageShape(IPdfImageDecoder maskDecoder, in SnapImageArea area, in PdfIntegerRectangle bounds, SnapImagePainter painter)
     {
         using SnapImageStencil? shape = CreateImageStencil(maskDecoder, area);
 
@@ -172,7 +172,7 @@ public sealed partial class PdfSnapSurface
             return;
         }
 
-        new SnapImageStencilGeometry(this, shape).Draw(painter);
+        new SnapImageStencilGeometry(this, shape, bounds).Draw(painter);
     }
 
     /// <summary>
@@ -197,16 +197,15 @@ public sealed partial class PdfSnapSurface
             return null;
         }
 
-        PdfPaint samplesPaint = paint.WithColorSpace(samples.ColorSpace, paint.DeviceColorMapping);
-        PdfColorSpaceConverter colorSpace = samplesPaint.DeviceColorMapping.Map(samplesPaint.ColorSpace);
+        PdfColorSpaceConverter colorSpace = samples.ColorSpace;
         PdfRange[] decode = PdfImageSourceSteps.GetColorDecode(decoder.Decode, colorSpace, samples.ComponentCount, samples.BitsPerComponent);
         PdfPalette? palette = null;
-        PdfPaint imagePaint = samplesPaint;
+        PdfPaint imagePaint = paint.WithColorSpace(colorSpace);
 
         if (colorSpace is PdfIndexedColorSpaceConverter indexed)
         {
             palette = indexed.Palette;
-            imagePaint = paint.WithColorSpace(indexed.BaseColorSpace, paint.DeviceColorMapping);
+            imagePaint = paint.WithColorSpace(indexed.BaseColorSpace);
         }
 
         int[]? colorKey = null;
@@ -292,11 +291,10 @@ public sealed partial class PdfSnapSurface
         }
         else
         {
-            PdfColorSpaceConverter componentColorSpace = imagePaint.DeviceColorMapping.Map(imagePaint.ColorSpace);
-            componentRanges = PdfImageSourceSteps.GetComponentRanges(componentColorSpace, colorSteps.ComponentCount);
+            componentRanges = PdfImageSourceSteps.GetComponentRanges(imagePaint.ColorSpace, colorSteps.ComponentCount);
         }
 
-        SnapColorConverter converter = _state.Target.GetConverter(imagePaint);
+        SnapColorConverter converter = _state.Target.GetConverter(imagePaint, _state.DeviceColorMapping);
         float[] paintColor = GetGroupColor();
         float paintAlpha = ResolveColor(paint, paintColor);
         ulong keptComponents;
@@ -468,11 +466,15 @@ public sealed partial class PdfSnapSurface
         private readonly PdfSnapSurface _surface;
         private readonly SnapImageFootprint _footprint;
 
-        public SnapImageGeometry(PdfSnapSurface surface, in SnapImageFootprint footprint)
+        public SnapImageGeometry(PdfSnapSurface surface, in SnapImageFootprint footprint, in PdfIntegerRectangle bounds)
         {
             _surface = surface;
             _footprint = footprint;
+            Bounds = bounds;
         }
+
+        /// <inheritdoc />
+        public PdfIntegerRectangle Bounds { get; }
 
         /// <inheritdoc />
         public PdfIntegerRectangle? WholePixels => _footprint.Pixels;

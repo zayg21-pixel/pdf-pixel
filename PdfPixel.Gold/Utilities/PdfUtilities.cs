@@ -33,9 +33,9 @@ internal static class PdfUtilities
     /// Renders the pages <paramref name="entry"/> selects one at a time, or every page when it selects none, with the
     /// Snap rasterizer, as opaque 8-bit RGBA samples, with the entry's password and overprint setting. Fonts not
     /// embedded in the PDF are substituted from <paramref name="fontSubstitutor"/>, and device colors the PDF defines
-    /// no profile for mean what <paramref name="workingProfiles"/> give them.
+    /// no profile for convert through what <paramref name="workingMapping"/> maps them to.
     /// </summary>
-    public static IEnumerable<(int PageNumber, PdfImageSamples Samples)> RenderPages(PdfFontSubstitutor fontSubstitutor, PdfDeviceProfiles workingProfiles, string pdfPath, GoldEntry entry)
+    public static IEnumerable<(int PageNumber, PdfImageSamples Samples)> RenderPages(PdfFontSubstitutor fontSubstitutor, PdfDeviceColorMapping workingMapping, string pdfPath, GoldEntry entry)
     {
         IReadOnlyList<int> pageNumbers = entry.Pages;
         string? password = entry.Password;
@@ -72,8 +72,8 @@ internal static class PdfUtilities
         // Snap surfaces drawing RGB into the document's memory pool.
         PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, document.MemoryPool, snapCache);
 
-        // Pages sharing their PDF's profiles share the profiles they render with, so the cache keeps its converters.
-        Dictionary<PdfDeviceProfiles, PdfDeviceProfiles> pageDeviceProfiles = [];
+        // Pages sharing their PDF's mapping share the mapping they render with, so the cache keeps its converters.
+        Dictionary<PdfDeviceColorMapping, PdfDeviceColorMapping> pageMappings = [];
 
         foreach (IPdfPage page in document.Pages)
         {
@@ -84,17 +84,17 @@ internal static class PdfUtilities
 
             // Optional content groups are the PDF's layers; the default states render every layer in its
             // default visibility state.
-            if (!pageDeviceProfiles.TryGetValue(page.DeviceProfiles, out PdfDeviceProfiles? deviceProfiles))
+            if (!pageMappings.TryGetValue(page.DeviceColorMapping, out PdfDeviceColorMapping? deviceColorMapping))
             {
-                deviceProfiles = ProfileUtilities.GetPageDeviceProfiles(page.DeviceProfiles, workingProfiles);
-                pageDeviceProfiles.Add(page.DeviceProfiles, deviceProfiles);
+                deviceColorMapping = PdfDeviceColorMapping.Resolve(page.DeviceColorMapping, workingMapping);
+                pageMappings.Add(page.DeviceColorMapping, deviceColorMapping);
             }
 
-            yield return (page.PageNumber, RenderPage(surfaceParameters, page, deviceProfiles, document.OptionalContentProperties.GetDefaultStates(), applyOverprint));
+            yield return (page.PageNumber, RenderPage(surfaceParameters, page, deviceColorMapping, document.OptionalContentProperties.GetDefaultStates(), applyOverprint));
         }
     }
 
-    private static PdfImageSamples RenderPage(PdfSnapSurfaceParameters surfaceParameters, IPdfPage page, PdfDeviceProfiles deviceProfiles, PdfOptionalContentStates optionalContentStates, bool applyOverprint)
+    private static PdfImageSamples RenderPage(PdfSnapSurfaceParameters surfaceParameters, IPdfPage page, PdfDeviceColorMapping deviceColorMapping, PdfOptionalContentStates optionalContentStates, bool applyOverprint)
     {
         // CropBox is the visible page area in PDF units; scale it to get the output image size.
         float scale = GetScale(page.CropBox);
@@ -111,7 +111,7 @@ internal static class PdfUtilities
 
         PdfCommandExecutionParameters executionParameters = new()
         {
-            DeviceProfiles = deviceProfiles,
+            DeviceColorMapping = deviceColorMapping,
             ApplyOverprint = applyOverprint
         };
 
@@ -170,7 +170,7 @@ internal static class PdfUtilities
         page.Render(pageContent, new PdfRenderingParameters(), executionObserver);
 
         // Draws the page content as the page group, put on the paper.
-        processor.Process(page.CreatePageGroup(new DrawRecordingCommand(pageContent)));
+        processor.Process(page.CreatePageGroup(pageContent));
 
         // Annotations (comments, stamps, links, etc.) are drawn over the page, outside the page group.
         foreach (PdfPageAnnotation annotation in page.GetAnnotations())

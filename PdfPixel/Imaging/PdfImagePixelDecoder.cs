@@ -129,7 +129,7 @@ internal static class PdfImagePixelDecoder
         }
 
         PdfImageSourceSteps colorSteps = PdfImageSourceSteps.ForColors(samples, decode, colorKey, palette);
-        PdfColorSampler sampler = CreateRgbSampler(image, componentColorSpace, parameters);
+        PdfColorSampler sampler = CreateRgbSampler(componentColorSpace, parameters);
 
         using PdfImageRowSource colors = CreateSource(colorSteps, decoder, readsAlpha: false, invertsSamples: false, samples, outputSize, observer, memoryPool);
         (PdfImageRowSource? mask, float[]? matte) = CreateMask(decoder, maskDecoder, decodeInfo, decode, palette, parameters, outputSize, observer, memoryPool);
@@ -301,18 +301,18 @@ internal static class PdfImagePixelDecoder
 
     /// <summary>
     /// Returns the sampler converting colors of <paramref name="colorSpace"/> into DeviceRGB, device color spaces
-    /// through the profiles of the image's document's output intents.
+    /// through the mapping of <paramref name="parameters"/>.
     /// </summary>
-    private static PdfColorSampler CreateRgbSampler(PdfImage image, PdfColorSpaceConverter colorSpace, PdfImageDecodingParameters parameters)
+    private static PdfColorSampler CreateRgbSampler(PdfColorSpaceConverter colorSpace, PdfImageDecodingParameters parameters)
     {
         PdfColorSpaceConverter deviceRgb = PdfColorSpaceResolver.ResolveDeviceConverter(PdfColorSpaceType.DeviceRGB);
         IPdfColorTransform transform = PdfColorTransformFactory.Create(
             colorSpace,
-            PdfDeviceColorMapping.None,
+            parameters.DeviceColorMapping,
             deviceRgb,
+            parameters.DeviceColorMapping,
             parameters.RenderingIntent,
-            parameters.UseBlackPointCompensation,
-            image.Document.DeviceProfiles);
+            parameters.UseBlackPointCompensation);
 
         return new PdfColorSampler([transform]);
     }

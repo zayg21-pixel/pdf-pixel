@@ -115,7 +115,7 @@ public sealed partial class PdfSnapSurface
         }
         else if (content.Function != null)
         {
-            PaintFunctionShading(content.Function, _state.Target.GetConverter(paint), paint);
+            PaintFunctionShading(content.Function, _state.Target.GetConverter(paint, _state.DeviceColorMapping), paint);
         }
     }
 
@@ -125,7 +125,8 @@ public sealed partial class PdfSnapSurface
     private void PaintAxialGradient(PdfAxialGradient axial, PdfPaint paint, PdfRectangle? bounds)
     {
         float deviceLength = SnapShadingGeometry.GetAxialDeviceLength(axial, _state.DeviceMatrix);
-        using SnapGradientRamp ramp = new(axial.Colors, axial.ComponentCount, axial.Positions, deviceLength, _state.Target.GetConverter(paint), ComponentCount, Scratch.MemoryPool);
+        SnapColorConverter converter = _state.Target.GetConverter(paint, _state.DeviceColorMapping);
+        using SnapGradientRamp ramp = new(axial.Colors, axial.ComponentCount, axial.Positions, deviceLength, converter, ComponentCount, Scratch.MemoryPool);
 
         PaintParametricShading(ramp, paint, bounds, (in PdfPoint point) => SnapShadingGeometry.GetAxialParameter(axial, point));
     }
@@ -136,14 +137,16 @@ public sealed partial class PdfSnapSurface
     private void PaintRadialGradient(PdfRadialGradient radial, PdfPaint paint, PdfRectangle? bounds)
     {
         float deviceLength = SnapShadingGeometry.GetRadialDeviceLength(radial, _state.DeviceMatrix);
-        using SnapGradientRamp ramp = new(radial.Colors, radial.ComponentCount, radial.Positions, deviceLength, _state.Target.GetConverter(paint), ComponentCount, Scratch.MemoryPool);
+        SnapColorConverter converter = _state.Target.GetConverter(paint, _state.DeviceColorMapping);
+        using SnapGradientRamp ramp = new(radial.Colors, radial.ComponentCount, radial.Positions, deviceLength, converter, ComponentCount, Scratch.MemoryPool);
 
         PaintParametricShading(ramp, paint, bounds, (in PdfPoint point) => SnapShadingGeometry.GetRadialParameter(radial, point));
     }
 
     private void PaintParametricShading(SnapGradientRamp ramp, PdfPaint paint, PdfRectangle? bounds, SnapShadingParameter getParameter)
     {
-        SnapParametricShadingPainter painter = new(this, ramp, getParameter, _state.DeviceMatrix.Invert(), paint, GetKeptComponents(paint, _state.Target.GetConverter(paint)));
+        ulong keptComponents = GetKeptComponents(paint, _state.Target.GetConverter(paint, _state.DeviceColorMapping));
+        SnapParametricShadingPainter painter = new(this, ramp, getParameter, _state.DeviceMatrix.Invert(), paint, keptComponents);
 
         if (bounds != null)
         {
@@ -175,7 +178,7 @@ public sealed partial class PdfSnapSurface
             return;
         }
 
-        SnapColorConverter converter = _state.Target.GetConverter(paint);
+        SnapColorConverter converter = _state.Target.GetConverter(paint, _state.DeviceColorMapping);
         PdfMatrix deviceMatrix = _state.DeviceMatrix;
         int vertexCount = mesh.Positions.Length;
         using PdfMemoryBlock positionsBlock = Scratch.MemoryPool.Rent(vertexCount * Unsafe.SizeOf<PdfPoint>(), (int)PdfSnapMemoryCategory.Shadings);

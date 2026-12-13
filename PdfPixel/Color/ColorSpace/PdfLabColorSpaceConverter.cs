@@ -122,7 +122,7 @@ public sealed class PdfLabColorSpaceConverter : PdfColorSpaceConverter
     public override PdfRange[]? ComponentRanges { get; }
 
     /// <inheritdoc />
-    public override ChainedColorTransform GetProfileConnectionTransform(PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
+    public override ChainedColorTransform GetProfileConnectionTransform(PdfDeviceColorMapping mapping, PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
     {
         if (renderingIntent == PdfRenderingIntent.AbsoluteColorimetric)
         {
@@ -133,7 +133,7 @@ public sealed class PdfLabColorSpaceConverter : PdfColorSpaceConverter
     }
 
     /// <inheritdoc />
-    public override ChainedColorTransform GetFromProfileConnectionTransform(PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
+    public override ChainedColorTransform GetFromProfileConnectionTransform(PdfDeviceColorMapping mapping, PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
     {
         if (renderingIntent == PdfRenderingIntent.AbsoluteColorimetric)
         {

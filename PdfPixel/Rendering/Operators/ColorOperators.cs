@@ -124,7 +124,8 @@ internal class ColorOperators : IOperatorProcessor
             components[componentIndex] = operands[componentIndex].AsFloat() ?? 0f;
         }
 
-        state.FillPaint = state.FillPaint.WithSolidColor(converter, _host.Resources.DeviceColorMapping, new PdfColor(components));
+        state.FillPaint = state.FillPaint.WithSolidColor(converter, new PdfColor(components));
+        state.FillPattern = null;
     }
 
     private void ProcessDeviceStrokeColor(PdfOperator op, PdfGraphicsState state)
@@ -171,7 +172,8 @@ internal class ColorOperators : IOperatorProcessor
             components[componentIndex] = operands[componentIndex].AsFloat() ?? 0f;
         }
 
-        state.StrokePaint = state.StrokePaint.WithSolidColor(converter, _host.Resources.DeviceColorMapping, new PdfColor(components));
+        state.StrokePaint = state.StrokePaint.WithSolidColor(converter, new PdfColor(components));
+        state.StrokePattern = null;
     }
 
     private void ProcessSetFillColor(PdfGraphicsState state)
@@ -189,7 +191,8 @@ internal class ColorOperators : IOperatorProcessor
             components[componentIndex] = operands[componentIndex].AsFloat() ?? 0f;
         }
 
-        state.FillPaint = fillPaint.WithSolidColor(fillPaint.ColorSpace, fillPaint.DeviceColorMapping, new PdfColor(components));
+        state.FillPaint = fillPaint.WithSolidColor(fillPaint.ColorSpace, new PdfColor(components));
+        state.FillPattern = null;
     }
 
     private void ProcessSetStrokeColor(PdfGraphicsState state)
@@ -208,7 +211,8 @@ internal class ColorOperators : IOperatorProcessor
             components[componentIndex] = operands[componentIndex].AsFloat() ?? 0f;
         }
 
-        state.StrokePaint = strokePaint.WithSolidColor(strokePaint.ColorSpace, strokePaint.DeviceColorMapping, new PdfColor(components));
+        state.StrokePaint = strokePaint.WithSolidColor(strokePaint.ColorSpace, new PdfColor(components));
+        state.StrokePattern = null;
     }
 
     private void ProcessSetFillColorN(PdfParseContext context, PdfGraphicsState state)
@@ -226,26 +230,8 @@ internal class ColorOperators : IOperatorProcessor
             PdfString? patternName = operands[operands.Length - 1].GetPdfValue(context).AsName();
             PdfPattern? resolvedPattern = (patternName == null) ? null : _host.Resources.GetPattern(patternName.Value);
 
-            if (resolvedPattern is PdfTilingPattern tilingPattern)
-            {
-                if (tilingPattern.PaintType == PdfTilingPaintType.Uncolored)
-                {
-                    state.FillPaint = fillPaint.WithPattern(tilingPattern, ExtractTintComponents(operands));
-                }
-                else
-                {
-                    state.FillPaint = fillPaint.WithPattern(tilingPattern, PdfColor.Empty);
-                }
-
-                return;
-            }
-            else if (resolvedPattern is PdfShadingPattern shadingPattern)
-            {
-                state.FillPaint = fillPaint.WithPattern(shadingPattern, PdfColor.Empty);
-                return;
-            }
-
-            state.FillPaint = fillPaint.WithSolidColor(converter, fillPaint.DeviceColorMapping, PdfColor.Empty);
+            state.FillPaint = fillPaint.WithSolidColor(converter, GetPatternTint(resolvedPattern, operands));
+            state.FillPattern = resolvedPattern;
             return;
         }
 
@@ -255,7 +241,8 @@ internal class ColorOperators : IOperatorProcessor
             numericComponents[componentIndex] = operands[componentIndex].AsFloat() ?? 0f;
         }
 
-        state.FillPaint = fillPaint.WithSolidColor(converter, fillPaint.DeviceColorMapping, new PdfColor(numericComponents));
+        state.FillPaint = fillPaint.WithSolidColor(converter, new PdfColor(numericComponents));
+        state.FillPattern = null;
     }
 
     private void ProcessSetStrokeColorN(PdfParseContext context, PdfGraphicsState state)
@@ -272,26 +259,9 @@ internal class ColorOperators : IOperatorProcessor
         {
             PdfString? patternName = operands[operands.Length - 1].GetPdfValue(context).AsName();
             PdfPattern? resolvedPattern = (patternName == null) ? null : _host.Resources.GetPattern(patternName.Value);
-            if (resolvedPattern is PdfTilingPattern tilingPattern)
-            {
-                if (tilingPattern.PaintType == PdfTilingPaintType.Uncolored)
-                {
-                    state.StrokePaint = strokePaint.WithPattern(tilingPattern, ExtractTintComponents(operands));
-                }
-                else
-                {
-                    state.StrokePaint = strokePaint.WithPattern(tilingPattern, PdfColor.Empty);
-                }
 
-                return;
-            }
-            else if (resolvedPattern is PdfShadingPattern shadingPattern)
-            {
-                state.StrokePaint = strokePaint.WithPattern(shadingPattern, PdfColor.Empty);
-                return;
-            }
-
-            state.StrokePaint = strokePaint.WithSolidColor(converter, strokePaint.DeviceColorMapping, PdfColor.Empty);
+            state.StrokePaint = strokePaint.WithSolidColor(converter, GetPatternTint(resolvedPattern, operands));
+            state.StrokePattern = resolvedPattern;
             return;
         }
 
@@ -301,7 +271,8 @@ internal class ColorOperators : IOperatorProcessor
             numericComponents[componentIndex] = operands[componentIndex].AsFloat() ?? 0f;
         }
 
-        state.StrokePaint = strokePaint.WithSolidColor(converter, strokePaint.DeviceColorMapping, new PdfColor(numericComponents));
+        state.StrokePaint = strokePaint.WithSolidColor(converter, new PdfColor(numericComponents));
+        state.StrokePattern = null;
     }
 
     private void ProcessSetFillColorSpace(PdfParseContext context, PdfGraphicsState state)
@@ -320,7 +291,8 @@ internal class ColorOperators : IOperatorProcessor
 
         PdfColorSpaceConverter converter = _host.Resources.ResolveColorSpace(raw) ?? PdfDeviceRgbColorSpaceConverter.Instance;
 
-        state.FillPaint = state.FillPaint.WithSolidColor(converter, _host.Resources.DeviceColorMapping, new PdfColor(converter.GetInitialComponents()));
+        state.FillPaint = state.FillPaint.WithSolidColor(converter, new PdfColor(converter.GetInitialComponents()));
+        state.FillPattern = null;
     }
 
     private void ProcessSetStrokeColorSpace(PdfParseContext context, PdfGraphicsState state)
@@ -339,7 +311,24 @@ internal class ColorOperators : IOperatorProcessor
 
         PdfColorSpaceConverter converter = _host.Resources.ResolveColorSpace(raw) ?? PdfDeviceRgbColorSpaceConverter.Instance;
 
-        state.StrokePaint = state.StrokePaint.WithSolidColor(converter, _host.Resources.DeviceColorMapping, new PdfColor(converter.GetInitialComponents()));
+        state.StrokePaint = state.StrokePaint.WithSolidColor(converter, new PdfColor(converter.GetInitialComponents()));
+        state.StrokePattern = null;
+    }
+
+    /// <summary>
+    /// Returns the color a pattern selected with <paramref name="operands"/> paints in: the tint before the pattern name
+    /// for an uncolored tiling pattern, no color otherwise.
+    /// </summary>
+    private PdfColor GetPatternTint(PdfPattern? pattern, in ReadOnlySpan<PdfContentStreamValue> operands)
+    {
+        if (pattern is PdfTilingPattern { PaintType: PdfTilingPaintType.Uncolored })
+        {
+            return ExtractTintComponents(operands);
+        }
+        else
+        {
+            return PdfColor.Empty;
+        }
     }
 
     private PdfColor ExtractTintComponents(in ReadOnlySpan<PdfContentStreamValue> operands)

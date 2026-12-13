@@ -4,6 +4,7 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Fonts;
 using PdfPixel.Geometry;
+using PdfPixel.Pattern;
 using PdfPixel.Rendering.Text;
 using PdfPixel.Transparency;
 using System;
@@ -34,8 +35,8 @@ public class PdfGraphicsState
 
         PdfColorSpaceConverter deviceGray = PdfColorSpaceResolver.ResolveDeviceConverter(PdfColorSpaceType.DeviceGray);
         PdfColor initialGray = new(deviceGray.GetInitialComponents());
-        FillPaint = new PdfPaint(PdfPaintStyle.Fill).WithSolidColor(deviceGray, stateHost.Resources.DeviceColorMapping, initialGray);
-        StrokePaint = new PdfPaint(PdfPaintStyle.Stroke).WithSolidColor(deviceGray, stateHost.Resources.DeviceColorMapping, initialGray);
+        FillPaint = new PdfPaint(PdfPaintStyle.Fill).WithSolidColor(deviceGray, initialGray);
+        StrokePaint = new PdfPaint(PdfPaintStyle.Stroke).WithSolidColor(deviceGray, initialGray);
     }
 
     internal PdfGraphicsState(IPdfContentHost stateHost, in PdfRectangle clipBounds, PdfGraphicsState sourceState)
@@ -72,6 +73,16 @@ public class PdfGraphicsState
     /// Current non-stroking (fill) paint (solid color or pattern).
     /// </summary>
     public PdfPaint FillPaint { get; set; }
+
+    /// <summary>
+    /// Pattern the stroking color selects (SCN with a pattern name), or <see langword="null"/>.
+    /// </summary>
+    public PdfPattern? StrokePattern { get; set; }
+
+    /// <summary>
+    /// Pattern the non-stroking color selects (scn with a pattern name), or <see langword="null"/>.
+    /// </summary>
+    public PdfPattern? FillPattern { get; set; }
 
     /// <summary>
     /// Flatness tolerance (i operator). Controls curve flattening accuracy for path rendering.
@@ -210,6 +221,8 @@ public class PdfGraphicsState
     {
         StrokePaint = source.StrokePaint;
         FillPaint = source.FillPaint;
+        StrokePattern = source.StrokePattern;
+        FillPattern = source.FillPattern;
         FlatnessTolerance = source.FlatnessTolerance;
         SoftMask = source.SoftMask;
         Knockout = source.Knockout;

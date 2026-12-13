@@ -181,7 +181,7 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
         PdfIntegerRectangle renderPixels = new(0, 0, Math.Min(renderSize.Width, _surface.Width), Math.Min(renderSize.Height, _surface.Height));
         PdfCommandExecutionParameters executionParameters = new()
         {
-            DeviceProfiles = page.PdfPage.DeviceProfiles,
+            DeviceColorMapping = page.PdfPage.DeviceColorMapping,
             ImageCacheParameters = imageCacheParameters
         };
         PdfOptionalContentStates statesToRender;
@@ -209,7 +209,7 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
 
         lock (page.PanelDocument.DocumentLocker)
         {
-            DrawGroupCommand pageGroup = page.PdfPage.CreatePageGroup(new DrawRecordingCommand(recording));
+            DrawGroupCommand pageGroup = page.PdfPage.CreatePageGroup(recording);
 
             _surface.Reset();
             _surface.UpdateContext(executionContext);

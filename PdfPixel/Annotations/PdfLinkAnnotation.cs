@@ -127,7 +127,7 @@ public class PdfLinkAnnotation : PdfAnnotation
         IPdfExecutionObserver observer)
     {
         PdfStrokeStyle strokeStyle = BorderStyle?.StrokeStyle ?? new PdfStrokeStyle();
-        PdfPaint? borderPaint = PdfAnnotationPaintFactory.ResolvePaint(Color, page);
+        PdfPaint? borderPaint = PdfAnnotationPaintFactory.ResolvePaint(Color);
 
         if (strokeStyle.LineWidth > 0 && borderPaint != null)
         {

@@ -112,7 +112,7 @@ public class PdfInkAnnotation : PdfMarkupAnnotation
             return false;
         }
 
-        PdfPaint? inkPaint = PdfAnnotationPaintFactory.ResolvePaint(Color, page);
+        PdfPaint? inkPaint = PdfAnnotationPaintFactory.ResolvePaint(Color);
         if (inkPaint != null)
         {
             processor.Process(new DrawPathCommand(DrawingPath, PdfAnnotationPaintFactory.CreateStrokePaint(inkPaint, StrokeStyle)));

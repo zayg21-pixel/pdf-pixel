@@ -1,4 +1,4 @@
-using PdfPixel.Color;
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Gold.Manifest;
 using PdfPixel.Gold.Utilities;
@@ -16,7 +16,7 @@ internal static class CompareCommand
     /// <summary>
     /// Compares every entry and returns the process exit code: 0 when all of them match.
     /// </summary>
-    public static int Run(GoldPaths paths, PdfFontSubstitutor fontSubstitutor, PdfDeviceProfiles workingProfiles, List<GoldEntry> entries, RunOptions options)
+    public static int Run(GoldPaths paths, PdfFontSubstitutor fontSubstitutor, PdfDeviceColorMapping workingMapping, List<GoldEntry> entries, RunOptions options)
     {
         // Every differing page found by this run is collected flat into "Inspect", starting from a
         // clean slate, so a previous run's leftovers never get mixed in with this one's.
@@ -38,7 +38,7 @@ internal static class CompareCommand
         {
             try
             {
-                if (!Compare(paths, fontSubstitutor, workingProfiles, entry, options.Inspect))
+                if (!Compare(paths, fontSubstitutor, workingMapping, entry, options.Inspect))
                 {
                     differentCount++;
                 }
@@ -59,7 +59,7 @@ internal static class CompareCommand
         return problemCount == 0 ? 0 : 1;
     }
 
-    private static bool Compare(GoldPaths paths, PdfFontSubstitutor fontSubstitutor, PdfDeviceProfiles workingProfiles, GoldEntry entry, bool inspect)
+    private static bool Compare(GoldPaths paths, PdfFontSubstitutor fontSubstitutor, PdfDeviceColorMapping workingMapping, GoldEntry entry, bool inspect)
     {
         string pdfPath = paths.GetSourcePath(entry.Name);
         string snapshotDirectory = paths.GetSnapshotDirectory(entry.Name);
@@ -67,7 +67,7 @@ internal static class CompareCommand
 
         bool matched = true;
 
-        foreach ((int PageNumber, PdfImageSamples Samples) renderedPage in PdfUtilities.RenderPages(fontSubstitutor, workingProfiles, pdfPath, entry))
+        foreach ((int PageNumber, PdfImageSamples Samples) renderedPage in PdfUtilities.RenderPages(fontSubstitutor, workingMapping, pdfPath, entry))
         {
             PdfImageSamples page = renderedPage.Samples;
             int pageNumber = renderedPage.PageNumber;

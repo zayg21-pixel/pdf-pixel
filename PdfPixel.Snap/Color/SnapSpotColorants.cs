@@ -1,5 +1,5 @@
 using PdfPixel.Color.ColorSpace;
-using PdfPixel.Commands;
+using PdfPixel.Resources;
 using System;
 using System.Collections.Generic;
 
@@ -30,35 +30,20 @@ internal sealed class SnapSpotColorants : IEquatable<SnapSpotColorants>
     public PdfNamedColorant this[int index] => _colorants[index];
 
     /// <summary>
-    /// Returns the spot colorants of the color spaces the resources of <paramref name="source"/> declare, one per colorant name, as
-    /// the first space naming it shows it, while all of a space's new colorants fit within <see cref="MaximumCount"/>.
+    /// Returns the spot colorants of the color spaces <paramref name="resources"/> and the hosts nested in them declare,
+    /// one per colorant name, as the first space naming it shows it, while all of a space's new colorants fit within
+    /// <see cref="MaximumCount"/>; each with the mapping of its host, resolved against <paramref name="rootMapping"/>.
     /// </summary>
-    public static SnapSpotColorants FromSource(PdfGroupSource source)
+    public static SnapSpotColorants FromResources(PdfResourceNode resources, PdfDeviceColorMapping rootMapping)
     {
         List<PdfNamedColorant> colorants = [];
         List<PdfDeviceColorMapping> deviceColorMappings = [];
 
-        foreach (PdfSpotColorSpace spotColorSpace in source.SpotColorSpaces)
+        AddColorants(resources, rootMapping, colorants, deviceColorMappings);
+
+        foreach (PdfResourceNode nestedResources in resources.GetNestedResources())
         {
-            List<PdfNamedColorant> newColorants = [];
-
-            foreach (PdfNamedColorant colorant in spotColorSpace.ColorSpace.Colorants)
-            {
-                if (colorant.IsSpot && !ContainsName(colorants, colorant) && !ContainsName(newColorants, colorant))
-                {
-                    newColorants.Add(colorant);
-                }
-            }
-
-            if (colorants.Count + newColorants.Count <= MaximumCount)
-            {
-                colorants.AddRange(newColorants);
-
-                for (int index = 0; index < newColorants.Count; index++)
-                {
-                    deviceColorMappings.Add(spotColorSpace.DeviceColorMapping);
-                }
-            }
+            AddColorants(nestedResources, rootMapping, colorants, deviceColorMappings);
         }
 
         if (colorants.Count == 0)
@@ -75,6 +60,43 @@ internal sealed class SnapSpotColorants : IEquatable<SnapSpotColorants>
     /// Returns the default color spaces the device color spaces of the colorant at <paramref name="index"/> map to.
     /// </summary>
     public PdfDeviceColorMapping GetDeviceColorMapping(int index) => _deviceColorMappings[index];
+
+    /// <summary>
+    /// Adds the spot colorants of the color spaces <paramref name="resources"/> declare that
+    /// <paramref name="colorants"/> does not name yet, each with the mapping of the host declaring it, a color space
+    /// only when all its new colorants fit.
+    /// </summary>
+    private static void AddColorants(
+        PdfResourceNode resources,
+        PdfDeviceColorMapping rootMapping,
+        List<PdfNamedColorant> colorants,
+        List<PdfDeviceColorMapping> deviceColorMappings)
+    {
+        PdfDeviceColorMapping hostMapping = PdfDeviceColorMapping.Resolve(resources.DeviceColorMapping, rootMapping);
+
+        foreach (PdfColorSpaceConverter spotColorSpace in resources.GetSpotColorSpaces())
+        {
+            List<PdfNamedColorant> newColorants = [];
+
+            foreach (PdfNamedColorant colorant in spotColorSpace.Colorants)
+            {
+                if (colorant.IsSpot && !ContainsName(colorants, colorant) && !ContainsName(newColorants, colorant))
+                {
+                    newColorants.Add(colorant);
+                }
+            }
+
+            if (colorants.Count + newColorants.Count <= MaximumCount)
+            {
+                colorants.AddRange(newColorants);
+
+                for (int index = 0; index < newColorants.Count; index++)
+                {
+                    deviceColorMappings.Add(hostMapping);
+                }
+            }
+        }
+    }
 
     private static bool ContainsName(List<PdfNamedColorant> colorants, PdfNamedColorant colorant)
     {

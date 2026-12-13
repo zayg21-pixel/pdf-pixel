@@ -237,7 +237,7 @@ internal sealed class PdfPageContentTiler : IDisposable
     {
         lock (page.PanelDocument.DocumentLocker)
         {
-            return page.PdfPage.CreatePageGroup(new DrawRecordingCommand(content));
+            return page.PdfPage.CreatePageGroup(content);
         }
     }
 
@@ -344,7 +344,7 @@ internal sealed class PdfPageContentTiler : IDisposable
         PdfCommandExecutionParameters executionParameters = new()
         {
             Antialias = settings.Antialias,
-            DeviceProfiles = page.PdfPage.DeviceProfiles,
+            DeviceColorMapping = page.PdfPage.DeviceColorMapping,
             ImageCacheParameters = imageCacheParameters
         };
         PdfAnnotationStates drawnStates = PdfAnnotationStates.Empty;
@@ -427,7 +427,7 @@ internal sealed class PdfPageContentTiler : IDisposable
 
         if (annotations != null)
         {
-            _surface.Process(new DrawRecordingCommand(annotations));
+            _surface.Process(new DrawGroupCommand(annotations));
         }
     }
 

@@ -1,6 +1,6 @@
 using System;
 using PdfPixel.Color.ColorSpace;
-using PdfPixel.Pattern;
+using PdfPixel.Commands;
 using PdfPixel.Rendering;
 using PdfPixel.Transparency;
 
@@ -16,7 +16,6 @@ public sealed class PdfPaint
     private PdfPaint(
         PdfPaintStyle style,
         PdfColorSpaceConverter colorSpace,
-        PdfDeviceColorMapping deviceColorMapping,
         in PdfColor color,
         float alpha,
         PdfRenderingIntent renderingIntent,
@@ -25,13 +24,12 @@ public sealed class PdfPaint
         PdfBlendMode blendMode,
         bool overprint,
         PdfOverprintMode overprintMode,
-        PdfPattern? pattern,
+        PdfPatternContent? patternContent,
         PdfStrokeStyle? strokeStyle,
         bool alphaIsShape)
     {
         Style = style;
         ColorSpace = colorSpace;
-        DeviceColorMapping = deviceColorMapping;
         Color = color;
         Alpha = alpha;
         RenderingIntent = renderingIntent;
@@ -40,7 +38,7 @@ public sealed class PdfPaint
         BlendMode = blendMode;
         Overprint = overprint;
         OverprintMode = overprintMode;
-        Pattern = pattern;
+        PatternContent = patternContent;
         StrokeStyle = strokeStyle;
         AlphaIsShape = alphaIsShape;
     }
@@ -85,7 +83,6 @@ public sealed class PdfPaint
         : this(
             style,
             PdfDeviceRgbColorSpaceConverter.Instance,
-            PdfDeviceColorMapping.None,
             new PdfColor([color.Red, color.Green, color.Blue]),
             color.Alpha,
             PdfRenderingIntent.RelativeColorimetric,
@@ -104,7 +101,6 @@ public sealed class PdfPaint
         : this(
             style,
             PdfDeviceGrayColorSpaceConverter.Instance,
-            PdfDeviceColorMapping.None,
             new PdfColor(PdfDeviceGrayColorSpaceConverter.Instance.GetInitialComponents()),
             1f,
             PdfRenderingIntent.RelativeColorimetric,
@@ -128,11 +124,6 @@ public sealed class PdfPaint
     /// Gets the color space <see cref="Color"/> is given in.
     /// </summary>
     public PdfColorSpaceConverter ColorSpace { get; }
-
-    /// <summary>
-    /// Gets the color spaces the device color spaces of <see cref="ColorSpace"/> are interpreted in.
-    /// </summary>
-    public PdfDeviceColorMapping DeviceColorMapping { get; }
 
     /// <summary>
     /// Gets the color components for solid color paints, or the tint of uncolored (stencil) patterns.
@@ -180,9 +171,9 @@ public sealed class PdfPaint
     public PdfOverprintMode OverprintMode { get; }
 
     /// <summary>
-    /// Gets the pattern definition when the paint represents a pattern; null for solid color paints.
+    /// Gets the content the pattern of the operation paints with, or <see langword="null"/> for a solid color paint.
     /// </summary>
-    public PdfPattern? Pattern { get; }
+    public PdfPatternContent? PatternContent { get; }
 
     /// <summary>
     /// Gets the stroke-specific styling (line width, cap, join, miter limit, dash). Non-null when
@@ -193,7 +184,7 @@ public sealed class PdfPaint
     /// <summary>
     /// True if this paint represents a pattern (colored or uncolored), otherwise false for solid colors.
     /// </summary>
-    public bool IsPattern => Pattern != null;
+    public bool IsPattern => PatternContent != null;
 
     /// <summary>
     /// Returns <see cref="StrokeStyle"/>, guaranteed non-null because <see cref="Style"/> is
@@ -210,25 +201,19 @@ public sealed class PdfPaint
     }
 
     /// <summary>
-    /// Returns a copy of this paint with <see cref="ColorSpace"/>, <see cref="DeviceColorMapping"/> and
-    /// <see cref="Color"/> replaced, clearing any pattern.
+    /// Returns a copy of this paint with <see cref="ColorSpace"/> and <see cref="Color"/> replaced, clearing any
+    /// pattern.
     /// </summary>
-    public PdfPaint WithSolidColor(PdfColorSpaceConverter colorSpace, PdfDeviceColorMapping deviceColorMapping, in PdfColor color)
+    public PdfPaint WithSolidColor(PdfColorSpaceConverter colorSpace, in PdfColor color)
     {
         if (colorSpace == null)
         {
             throw new ArgumentNullException(nameof(colorSpace));
         }
 
-        if (deviceColorMapping == null)
-        {
-            throw new ArgumentNullException(nameof(deviceColorMapping));
-        }
-
         return new PdfPaint(
             Style,
             colorSpace,
-            deviceColorMapping,
             color,
             Alpha,
             RenderingIntent,
@@ -243,25 +228,19 @@ public sealed class PdfPaint
     }
 
     /// <summary>
-    /// Returns a copy of this paint with <see cref="ColorSpace"/> and <see cref="DeviceColorMapping"/> replaced and no
-    /// <see cref="Color"/>, for content that carries its own colors in <paramref name="colorSpace"/>.
+    /// Returns a copy of this paint with <see cref="ColorSpace"/> replaced and no <see cref="Color"/>, for content that
+    /// carries its own colors in <paramref name="colorSpace"/>.
     /// </summary>
-    public PdfPaint WithColorSpace(PdfColorSpaceConverter colorSpace, PdfDeviceColorMapping deviceColorMapping)
+    public PdfPaint WithColorSpace(PdfColorSpaceConverter colorSpace)
     {
         if (colorSpace == null)
         {
             throw new ArgumentNullException(nameof(colorSpace));
         }
 
-        if (deviceColorMapping == null)
-        {
-            throw new ArgumentNullException(nameof(deviceColorMapping));
-        }
-
         return new PdfPaint(
             Style,
             colorSpace,
-            deviceColorMapping,
             PdfColor.Empty,
             Alpha,
             RenderingIntent,
@@ -270,36 +249,7 @@ public sealed class PdfPaint
             BlendMode,
             Overprint,
             OverprintMode,
-            Pattern,
-            StrokeStyle,
-            AlphaIsShape);
-    }
-
-    /// <summary>
-    /// Returns a copy of this paint with <see cref="Pattern"/> replaced and <see cref="Color"/> set to
-    /// <paramref name="tintColor"/>, the tint of an uncolored pattern in the underlying color space of
-    /// <see cref="ColorSpace"/>.
-    /// </summary>
-    public PdfPaint WithPattern(PdfPattern pattern, in PdfColor tintColor)
-    {
-        if (pattern == null)
-        {
-            throw new ArgumentNullException(nameof(pattern));
-        }
-
-        return new PdfPaint(
-            Style,
-            ColorSpace,
-            DeviceColorMapping,
-            tintColor,
-            Alpha,
-            RenderingIntent,
-            UseBlackPointCompensation,
-            TransferFunction,
-            BlendMode,
-            Overprint,
-            OverprintMode,
-            pattern,
+            PatternContent,
             StrokeStyle,
             AlphaIsShape);
     }
@@ -312,7 +262,6 @@ public sealed class PdfPaint
         return new(
             Style,
             ColorSpace,
-            DeviceColorMapping,
             Color,
             alpha,
             RenderingIntent,
@@ -321,7 +270,7 @@ public sealed class PdfPaint
             BlendMode,
             Overprint,
             OverprintMode,
-            Pattern,
+            PatternContent,
             StrokeStyle,
             AlphaIsShape);
     }
@@ -334,7 +283,6 @@ public sealed class PdfPaint
         return new(
             Style,
             ColorSpace,
-            DeviceColorMapping,
             Color,
             Alpha,
             RenderingIntent,
@@ -343,7 +291,7 @@ public sealed class PdfPaint
             blendMode,
             Overprint,
             OverprintMode,
-            Pattern,
+            PatternContent,
             StrokeStyle,
             AlphaIsShape);
     }
@@ -361,7 +309,6 @@ public sealed class PdfPaint
         return new PdfPaint(
             Style,
             ColorSpace,
-            DeviceColorMapping,
             Color,
             Alpha,
             RenderingIntent,
@@ -370,7 +317,7 @@ public sealed class PdfPaint
             BlendMode,
             Overprint,
             OverprintMode,
-            Pattern,
+            PatternContent,
             strokeStyle ?? throw new ArgumentNullException(nameof(strokeStyle)),
             AlphaIsShape);
     }
@@ -383,7 +330,6 @@ public sealed class PdfPaint
         return new(
             Style,
             ColorSpace,
-            DeviceColorMapping,
             Color,
             Alpha,
             renderingIntent,
@@ -392,25 +338,19 @@ public sealed class PdfPaint
             BlendMode,
             Overprint,
             OverprintMode,
-            Pattern,
+            PatternContent,
             StrokeStyle,
             AlphaIsShape);
     }
 
     /// <summary>
-    /// Returns a copy of this paint with <see cref="DeviceColorMapping"/> replaced.
+    /// Returns a copy of this paint with <see cref="PatternContent"/> replaced.
     /// </summary>
-    internal PdfPaint WithDeviceColorMapping(PdfDeviceColorMapping deviceColorMapping)
+    internal PdfPaint WithPatternContent(PdfPatternContent patternContent)
     {
-        if (deviceColorMapping == null)
-        {
-            throw new ArgumentNullException(nameof(deviceColorMapping));
-        }
-
-        return new PdfPaint(
+        return new(
             Style,
             ColorSpace,
-            deviceColorMapping,
             Color,
             Alpha,
             RenderingIntent,
@@ -419,7 +359,7 @@ public sealed class PdfPaint
             BlendMode,
             Overprint,
             OverprintMode,
-            Pattern,
+            patternContent,
             StrokeStyle,
             AlphaIsShape);
     }
@@ -433,7 +373,6 @@ public sealed class PdfPaint
         return new(
             Style,
             ColorSpace,
-            DeviceColorMapping,
             Color,
             Alpha,
             renderingIntent,
@@ -442,7 +381,7 @@ public sealed class PdfPaint
             BlendMode,
             Overprint,
             OverprintMode,
-            Pattern,
+            PatternContent,
             StrokeStyle,
             AlphaIsShape);
     }
@@ -490,7 +429,6 @@ public sealed class PdfPaint
         return new PdfPaint(
             Style,
             ColorSpace,
-            DeviceColorMapping,
             Color,
             alpha ?? Alpha,
             parameters.PdfRenderingIntent ?? RenderingIntent,
@@ -499,7 +437,7 @@ public sealed class PdfPaint
             parameters.BlendMode ?? BlendMode,
             overprint ?? Overprint,
             parameters.OverprintMode ?? OverprintMode,
-            Pattern,
+            PatternContent,
             strokeStyle,
             parameters.AlphaIsShape ?? AlphaIsShape);
     }

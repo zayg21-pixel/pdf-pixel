@@ -60,24 +60,26 @@ public sealed class PdfSnapCache
 
     /// <summary>
     /// Returns the converter for the colors of <paramref name="paint"/> into <paramref name="targetColorSpace"/> and
-    /// <paramref name="spotColorants"/>, device colors meaning what <paramref name="deviceProfiles"/> give them,
-    /// creating it on first use.
+    /// <paramref name="spotColorants"/>, device colors of the paint interpreted in the color spaces
+    /// <paramref name="sourceMapping"/> gives them and of the target in those <paramref name="targetMapping"/> gives
+    /// them, creating it on first use.
     /// </summary>
     internal SnapColorConverter GetColorConverter(
         PdfPaint paint,
+        PdfDeviceColorMapping sourceMapping,
         PdfColorSpaceConverter targetColorSpace,
-        SnapSpotColorants spotColorants,
-        PdfDeviceProfiles deviceProfiles)
+        PdfDeviceColorMapping targetMapping,
+        SnapSpotColorants spotColorants)
     {
         SnapColorConverterKey key = new(
             paint.ColorSpace,
-            paint.DeviceColorMapping,
+            sourceMapping,
             paint.RenderingIntent,
             paint.UseBlackPointCompensation,
             paint.TransferFunction,
             targetColorSpace,
-            spotColorants,
-            deviceProfiles);
+            targetMapping,
+            spotColorants);
 
         if (!_colorConverters.TryGetValue(key, out SnapColorConverter? converter))
         {
@@ -90,32 +92,35 @@ public sealed class PdfSnapCache
 
     /// <summary>
     /// Returns the mixer of the colors of <paramref name="paint"/> with <paramref name="spotColorants"/> into
-    /// <paramref name="targetColorSpace"/>, device colors meaning what <paramref name="deviceProfiles"/> give them,
-    /// creating it on first use.
+    /// <paramref name="targetColorSpace"/>, device colors of the paint interpreted in the color spaces
+    /// <paramref name="sourceMapping"/> gives them and of the target in those <paramref name="targetMapping"/> gives
+    /// them, creating it on first use.
     /// </summary>
     internal SnapSpotMixer GetSpotMixer(
         PdfPaint paint,
+        PdfDeviceColorMapping sourceMapping,
         SnapSpotColorants spotColorants,
         PdfColorSpaceConverter targetColorSpace,
-        PdfDeviceProfiles deviceProfiles)
+        PdfDeviceColorMapping targetMapping)
     {
         SnapColorConverterKey key = new(
             paint.ColorSpace,
-            paint.DeviceColorMapping,
+            sourceMapping,
             paint.RenderingIntent,
             paint.UseBlackPointCompensation,
             paint.TransferFunction,
             targetColorSpace,
-            spotColorants,
-            deviceProfiles);
+            targetMapping,
+            spotColorants);
 
         if (!_spotMixers.TryGetValue(key, out SnapSpotMixer? spotMixer))
         {
             spotMixer = new SnapSpotMixer(
                 spotColorants,
                 paint.ColorSpace,
+                sourceMapping,
                 targetColorSpace,
-                deviceProfiles,
+                targetMapping,
                 paint.RenderingIntent,
                 paint.UseBlackPointCompensation);
             _spotMixers.Add(key, spotMixer);

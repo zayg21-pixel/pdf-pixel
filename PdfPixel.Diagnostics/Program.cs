@@ -410,7 +410,7 @@ internal sealed class Program
                 // Bundles the rendering options and the objects above into the state every drawing
                 // command reads from while the recordings are replayed.
                 PdfCommandExecutionContext executionContext = new(
-                    new PdfCommandExecutionParameters { DeviceProfiles = page.DeviceProfiles },
+                    new PdfCommandExecutionParameters { DeviceColorMapping = page.DeviceColorMapping },
                     optionalContentStates,
                     PdfAnnotationStates.Empty,
                     executionObserver,
@@ -423,8 +423,8 @@ internal sealed class Program
                 surface.Process(new ConcatMatrixCommand(PdfMatrix.CreateTranslation(-bounds.Left, -bounds.Top)));
 
                 // The page content is composited as the page group onto the paper, the annotations over it.
-                surface.Process(page.CreatePageGroup(new DrawRecordingCommand(contentRecorder)));
-                surface.Process(new DrawRecordingCommand(annotationRecorder));
+                surface.Process(page.CreatePageGroup(contentRecorder));
+                surface.Process(new DrawGroupCommand(annotationRecorder));
 
                 replayStopwatch.Stop();
 
@@ -516,7 +516,7 @@ internal sealed class Program
         recorder.ApplyPageTransformations(page.CropBox, scale: scale, clipToBounds: false);
     }
 
-    // Prints every command in order; when a command is a DrawRecordingCommand, its nested
+    // Prints every command in order; when a command is a DrawGroupCommand, its nested
     // recording is dumped recursively, indented one tab further per recursion level.
     private static void DumpCommands(IReadOnlyList<IPdfCommand> commands, int depth = 0)
     {
@@ -526,9 +526,9 @@ internal sealed class Program
         {
             Console.WriteLine($"{indent}{command}");
 
-            if (command is DrawRecordingCommand recordingCommand)
+            if (command is DrawGroupCommand groupCommand)
             {
-                DumpCommands(recordingCommand.Recorder.Commands, depth + 1);
+                DumpCommands(groupCommand.Recording.Commands, depth + 1);
             }
         }
     }

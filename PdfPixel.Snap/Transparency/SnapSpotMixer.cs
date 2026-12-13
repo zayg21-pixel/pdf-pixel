@@ -13,8 +13,8 @@ namespace PdfPixel.Snap.Transparency;
 /// <summary>
 /// Converts a group's colors with spot colorants into the process components of a target color space (ISO 32000-2
 /// 11.7.3), as Acrobat's overprint preview does: the process color in CIE XYZ, relative to the paper, multiplied by each
-/// colorant's solid (its alternate at tint 1) relative to its paper, laid down by the amount the DeviceGray profile gives
-/// its tint.
+/// colorant's solid (its alternate at tint 1) relative to its paper, laid down by the amount the target's DeviceGray
+/// profile gives its tint.
 /// </summary>
 internal sealed class SnapSpotMixer
 {
@@ -32,18 +32,17 @@ internal sealed class SnapSpotMixer
     public SnapSpotMixer(
         SnapSpotColorants spotColorants,
         PdfColorSpaceConverter groupColorSpace,
+        PdfDeviceColorMapping groupMapping,
         PdfColorSpaceConverter targetColorSpace,
-        PdfDeviceProfiles deviceProfiles,
+        PdfDeviceColorMapping targetMapping,
         PdfRenderingIntent renderingIntent,
         bool useBlackPointCompensation)
     {
         _processComponentCount = groupColorSpace.Components;
         _targetComponentCount = targetColorSpace.Components;
-        _toProfileConnection = groupColorSpace.GetProfileConnectionTransform(renderingIntent, useBlackPointCompensation)
-            ?? deviceProfiles.GetProfileConnectionTransform(_processComponentCount, renderingIntent, useBlackPointCompensation);
-        _fromProfileConnection = targetColorSpace.GetFromProfileConnectionTransform(renderingIntent, useBlackPointCompensation)
-            ?? deviceProfiles.GetFromProfileConnectionTransform(_targetComponentCount, renderingIntent, useBlackPointCompensation);
-        _grayToProfileConnection = deviceProfiles.GetProfileConnectionTransform(1, renderingIntent, useBlackPointCompensation);
+        _toProfileConnection = GetToProfileConnection(groupColorSpace, groupMapping, renderingIntent, useBlackPointCompensation);
+        _fromProfileConnection = GetFromProfileConnection(targetColorSpace, targetMapping, renderingIntent, useBlackPointCompensation);
+        _grayToProfileConnection = GetToProfileConnection(PdfDeviceGrayColorSpaceConverter.Instance, targetMapping, renderingIntent, useBlackPointCompensation);
         _paper = GetProfileConnectionPaper(_toProfileConnection, groupColorSpace);
         _paperScale = Vector4.One / _paper;
         _grayPaperLuminance = _grayToProfileConnection.Transform(Vector4.One).Y;
@@ -52,7 +51,7 @@ internal sealed class SnapSpotMixer
 
         for (int spot = 0; spot < _solids.Length; spot++)
         {
-            _solids[spot] = GetSolid(spotColorants[spot], spotColorants.GetDeviceColorMapping(spot), deviceProfiles, renderingIntent, useBlackPointCompensation);
+            _solids[spot] = GetSolid(spotColorants[spot], spotColorants.GetDeviceColorMapping(spot), renderingIntent, useBlackPointCompensation);
         }
     }
 
@@ -121,7 +120,6 @@ internal sealed class SnapSpotMixer
     private static Vector4 GetSolid(
         PdfNamedColorant colorant,
         PdfDeviceColorMapping deviceColorMapping,
-        PdfDeviceProfiles deviceProfiles,
         PdfRenderingIntent renderingIntent,
         bool useBlackPointCompensation)
     {
@@ -148,9 +146,7 @@ internal sealed class SnapSpotMixer
             }
         }
 
-        alternateSpace = deviceColorMapping.Map(alternateSpace);
-        ChainedColorTransform toProfileConnection = alternateSpace.GetProfileConnectionTransform(renderingIntent, useBlackPointCompensation)
-            ?? deviceProfiles.GetProfileConnectionTransform(alternateSpace.Components, renderingIntent, useBlackPointCompensation);
+        ChainedColorTransform toProfileConnection = GetToProfileConnection(alternateSpace, deviceColorMapping, renderingIntent, useBlackPointCompensation);
         var tints = new float[colorant.ColorSpace.Components];
         tints[colorant.Component] = 1;
         ReadOnlySpan<float> alternateValues = tints;
@@ -173,6 +169,58 @@ internal sealed class SnapSpotMixer
         solid.W = 1f;
 
         return solid;
+    }
+
+    /// <summary>
+    /// Returns the transform of <paramref name="colorSpace"/> to the profile connection space: through the color space
+    /// <paramref name="mapping"/> maps it to, which interprets its own device color spaces as they are, otherwise
+    /// through itself.
+    /// </summary>
+    private static ChainedColorTransform GetToProfileConnection(
+        PdfColorSpaceConverter colorSpace,
+        PdfDeviceColorMapping mapping,
+        PdfRenderingIntent renderingIntent,
+        bool useBlackPointCompensation)
+    {
+        PdfColorSpaceConverter? mappedColorSpace = mapping.Find(colorSpace);
+        ChainedColorTransform? transform;
+
+        if (mappedColorSpace == null)
+        {
+            transform = colorSpace.GetProfileConnectionTransform(mapping, renderingIntent, useBlackPointCompensation);
+        }
+        else
+        {
+            transform = mappedColorSpace.GetProfileConnectionTransform(PdfDeviceColorMapping.None, renderingIntent, useBlackPointCompensation);
+        }
+
+        return transform ?? throw new InvalidOperationException("The color space has no conversion to the profile connection space.");
+    }
+
+    /// <summary>
+    /// Returns the transform of the profile connection space to <paramref name="colorSpace"/>: through the color space
+    /// <paramref name="mapping"/> maps it to, which interprets its own device color spaces as they are, otherwise
+    /// through itself.
+    /// </summary>
+    private static ChainedColorTransform GetFromProfileConnection(
+        PdfColorSpaceConverter colorSpace,
+        PdfDeviceColorMapping mapping,
+        PdfRenderingIntent renderingIntent,
+        bool useBlackPointCompensation)
+    {
+        PdfColorSpaceConverter? mappedColorSpace = mapping.Find(colorSpace);
+        ChainedColorTransform? transform;
+
+        if (mappedColorSpace == null)
+        {
+            transform = colorSpace.GetFromProfileConnectionTransform(mapping, renderingIntent, useBlackPointCompensation);
+        }
+        else
+        {
+            transform = mappedColorSpace.GetFromProfileConnectionTransform(PdfDeviceColorMapping.None, renderingIntent, useBlackPointCompensation);
+        }
+
+        return transform ?? throw new InvalidOperationException("The color space has no conversion from the profile connection space.");
     }
 
     /// <summary>

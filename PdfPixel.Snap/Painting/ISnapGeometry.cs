@@ -9,6 +9,11 @@ namespace PdfPixel.Snap.Painting;
 internal interface ISnapGeometry
 {
     /// <summary>
+    /// Gets the pixels the shape can reach, within the draw limits.
+    /// </summary>
+    PdfIntegerRectangle Bounds { get; }
+
+    /// <summary>
     /// Gets the pixels the shape covers wholly, or <see langword="null"/> when its coverage can be partial.
     /// </summary>
     PdfIntegerRectangle? WholePixels { get; }

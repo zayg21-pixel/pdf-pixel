@@ -161,11 +161,15 @@ public sealed partial class PdfSnapSurface
         private readonly PdfSnapSurface _surface;
         private readonly SnapImageStencil _stencil;
 
-        public SnapImageStencilGeometry(PdfSnapSurface surface, SnapImageStencil stencil)
+        public SnapImageStencilGeometry(PdfSnapSurface surface, SnapImageStencil stencil, in PdfIntegerRectangle bounds)
         {
             _surface = surface;
             _stencil = stencil;
+            Bounds = bounds;
         }
+
+        /// <inheritdoc />
+        public PdfIntegerRectangle Bounds { get; }
 
         /// <inheritdoc />
         public PdfIntegerRectangle? WholePixels => null;

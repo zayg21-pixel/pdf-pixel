@@ -31,7 +31,6 @@ internal sealed partial class SnapLayer : IDisposable
     private readonly PdfSnapCache _cache;
     private readonly SnapRowSpans _paintedRows;
     private readonly SnapRowSpans _elementRows;
-    private PdfDeviceProfiles _deviceProfiles;
 
     private SnapLayer(
         PdfImageSamples result,
@@ -40,7 +39,6 @@ internal sealed partial class SnapLayer : IDisposable
         SnapLayer? parent,
         SnapScratchBuffer scratch,
         PdfSnapCache cache,
-        PdfDeviceProfiles deviceProfiles,
         bool keepsShape,
         in PdfIntegerRectangle painted)
     {
@@ -52,11 +50,11 @@ internal sealed partial class SnapLayer : IDisposable
         Bounds = GetLayerBounds(bounds);
         _scratch = scratch ?? throw new ArgumentNullException(nameof(scratch));
         _cache = cache ?? throw new ArgumentNullException(nameof(cache));
-        _deviceProfiles = deviceProfiles ?? throw new ArgumentNullException(nameof(deviceProfiles));
 
         Parent = parent;
         Knockout = group.Knockout;
         ColorSpace = group.ColorSpace;
+        DeviceColorMapping = group.DeviceColorMapping;
         SpotColorants = group.SpotColorants;
 
         _componentCount = group.ComponentCount;
@@ -120,6 +118,11 @@ internal sealed partial class SnapLayer : IDisposable
     public PdfColorSpaceConverter ColorSpace { get; }
 
     /// <summary>
+    /// Gets or sets the color spaces device colors of <see cref="ColorSpace"/> are interpreted in.
+    /// </summary>
+    public PdfDeviceColorMapping DeviceColorMapping { get; set; }
+
+    /// <summary>
     /// Gets the spot colorants the layer keeps after the components of its color space.
     /// </summary>
     public SnapSpotColorants SpotColorants { get; }
@@ -164,21 +167,11 @@ internal sealed partial class SnapLayer : IDisposable
     public bool ReadsGroupShape => KeepsShape || Knockout;
 
     /// <summary>
-    /// Gets the profiles device colors convert through.
+    /// Returns the converter of <paramref name="paint"/> into the layer's components, device colors of the paint
+    /// interpreted in the color spaces <paramref name="mapping"/> gives them.
     /// </summary>
-    public PdfDeviceProfiles DeviceProfiles => _deviceProfiles;
-
-    public SnapColorConverter GetConverter(PdfPaint paint) => _cache.GetColorConverter(paint, ColorSpace, SpotColorants, _deviceProfiles);
-
-    /// <summary>
-    /// Returns the converter of <paramref name="paint"/> into the components of the layer's color space alone.
-    /// </summary>
-    public SnapColorConverter GetProcessConverter(PdfPaint paint) => _cache.GetColorConverter(paint, ColorSpace, SnapSpotColorants.Empty, _deviceProfiles);
-
-    /// <summary>
-    /// Converts device colors through <paramref name="deviceProfiles"/> from now on.
-    /// </summary>
-    public void UpdateDeviceProfiles(PdfDeviceProfiles deviceProfiles) => _deviceProfiles = deviceProfiles ?? throw new ArgumentNullException(nameof(deviceProfiles));
+    public SnapColorConverter GetConverter(PdfPaint paint, PdfDeviceColorMapping mapping)
+        => _cache.GetColorConverter(paint, mapping, ColorSpace, DeviceColorMapping, SpotColorants);
 
     private void MarkPainted(int y, int left, int count)
     {
@@ -226,10 +219,9 @@ internal sealed partial class SnapLayer : IDisposable
         SnapLayer? parent,
         bool keepsShape,
         SnapScratchBuffer scratch,
-        PdfSnapCache cache,
-        PdfDeviceProfiles deviceProfiles)
+        PdfSnapCache cache)
     {
-        SnapLayer layer = new(result, bounds, group, parent, scratch, cache, deviceProfiles, keepsShape, PdfIntegerRectangle.Empty);
+        SnapLayer layer = new(result, bounds, group, parent, scratch, cache, keepsShape, PdfIntegerRectangle.Empty);
 
         if (layer.Isolated)
         {
@@ -250,10 +242,9 @@ internal sealed partial class SnapLayer : IDisposable
         SnapLayerGroup group,
         in PdfIntegerRectangle painted,
         SnapScratchBuffer scratch,
-        PdfSnapCache cache,
-        PdfDeviceProfiles deviceProfiles)
+        PdfSnapCache cache)
     {
-        return new(result, bounds, group, parent: null, scratch, cache, deviceProfiles, keepsShape: false, painted);
+        return new(result, bounds, group, parent: null, scratch, cache, keepsShape: false, painted);
     }
 
     /// <summary>

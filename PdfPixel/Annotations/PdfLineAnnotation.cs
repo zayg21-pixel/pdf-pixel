@@ -212,7 +212,7 @@ public class PdfLineAnnotation : PdfMarkupAnnotation
 
         PdfRectangle? captionArea = caption?.Area;
 
-        PdfPaint? linePaint = PdfAnnotationPaintFactory.ResolvePaint(Color, page);
+        PdfPaint? linePaint = PdfAnnotationPaintFactory.ResolvePaint(Color);
 
         if (linePaint != null)
         {
@@ -227,7 +227,7 @@ public class PdfLineAnnotation : PdfMarkupAnnotation
             }
         }
 
-        PdfPaint? interiorPaint = PdfAnnotationPaintFactory.ResolvePaint(InteriorColor, page);
+        PdfPaint? interiorPaint = PdfAnnotationPaintFactory.ResolvePaint(InteriorColor);
 
         if (StartLineEnding != PdfLineEndingStyle.None)
         {

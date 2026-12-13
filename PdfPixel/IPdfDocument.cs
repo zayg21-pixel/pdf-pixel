@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Actions;
 using PdfPixel.Color;
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Encryption;
 using PdfPixel.Files;
 using PdfPixel.Fonts.Substitution;
@@ -89,9 +90,9 @@ public interface IPdfDocument : IPdfAssociatedFilesHost, IDisposable
     IReadOnlyList<PdfOutputIntent>? OutputIntents { get; }
 
     /// <summary>
-    /// Gets the device profiles of the document's output intents.
+    /// Gets the mapping of device colors the document's output intents describe.
     /// </summary>
-    PdfDeviceProfiles DeviceProfiles { get; }
+    PdfDeviceColorMapping DeviceColorMapping { get; }
 
     /// <summary>
     /// Gets the optional content (layers) properties (/OCProperties).

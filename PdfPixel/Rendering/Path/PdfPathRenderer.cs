@@ -77,27 +77,41 @@ internal class PdfPathRenderer
         {
             case PdfPaintOperation.Stroke:
             {
-                PathStrokeRenderTarget target = new(path, state);
-                target.Render(processor);
+                DrawPathWith(processor, path, fillPaint: null, PdfPaintFactory.ResolvePaint(state.StrokePaint, state.StrokePattern, state));
                 break;
             }
             case PdfPaintOperation.Fill:
             {
-                PathFillRenderTarget target = new(path, state);
-                target.Render(processor);
+                DrawPathWith(processor, path, PdfPaintFactory.ResolvePaint(state.FillPaint, state.FillPattern, state), strokePaint: null);
                 break;
             }
             case PdfPaintOperation.FillAndStroke:
             {
-                PathFillRenderTarget fillTarget = new(path, state);
-                PathStrokeRenderTarget strokeTarget = new(path, state);
-
-                ImplicitFillStrokeGroup group = ImplicitFillStrokeGroup.Begin(processor, state);
-                fillTarget.Render(group.Target);
-                strokeTarget.Render(group.Target);
-                group.End();
+                PdfPaint? fillPaint = PdfPaintFactory.ResolvePaint(state.FillPaint, state.FillPattern, state);
+                PdfPaint? strokePaint = PdfPaintFactory.ResolvePaint(state.StrokePaint, state.StrokePattern, state);
+                DrawPathWith(processor, path, fillPaint, strokePaint);
                 break;
             }
+        }
+    }
+
+    /// <summary>
+    /// Draws <paramref name="path"/> filled, stroked, or filled and stroked as one object, by the paints that paint
+    /// anything.
+    /// </summary>
+    private static void DrawPathWith(IPdfCommandProcessor processor, PdfPath path, PdfPaint? fillPaint, PdfPaint? strokePaint)
+    {
+        if (fillPaint != null && strokePaint != null)
+        {
+            processor.Process(new DrawPathCommand(path, fillPaint, strokePaint));
+        }
+        else if (fillPaint != null)
+        {
+            processor.Process(new DrawPathCommand(path, fillPaint));
+        }
+        else if (strokePaint != null)
+        {
+            processor.Process(new DrawPathCommand(path, strokePaint));
         }
     }
 }

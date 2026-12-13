@@ -86,7 +86,7 @@ public class PdfCaretAnnotation : PdfMarkupAnnotation
             return false;
         }
 
-        PdfPaint? paint = PdfAnnotationPaintFactory.ResolvePaint(Color, page);
+        PdfPaint? paint = PdfAnnotationPaintFactory.ResolvePaint(Color);
         PdfAnnotationGraphics.RenderIcon(processor, icon, MarkRectangle, paint, paint);
         return true;
     }

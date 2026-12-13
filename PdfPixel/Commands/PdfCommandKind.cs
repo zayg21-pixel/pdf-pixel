@@ -52,11 +52,6 @@ public enum PdfCommandKind
     DrawPath,
 
     /// <summary>
-    /// <see cref="DrawRecordingCommand"/>.
-    /// </summary>
-    DrawRecording,
-
-    /// <summary>
     /// <see cref="DrawShadingCommand"/>.
     /// </summary>
     DrawShading,

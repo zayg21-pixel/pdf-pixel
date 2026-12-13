@@ -26,7 +26,7 @@ public sealed partial class PdfSnapSurface
             return;
         }
 
-        PdfIntegerRectangle bounds = (source.Group.Bounds != null) ? GetContentDeviceBounds(source.Group.Bounds.Value) : GetDrawLimits();
+        PdfIntegerRectangle bounds = GetContentBounds(source.Bounds, _state.DeviceMatrix, GetDrawLimits());
 
         _state.SetSoftMask(DrawSoftMask(source, bounds, GetOutsideMaskValue(source)));
     }
@@ -89,8 +89,8 @@ public sealed partial class PdfSnapSurface
             return new SnapSoftMask(PdfIntegerRectangle.Empty, outsideValue, Scratch);
         }
 
-        PdfTransparencyGroupContext maskGroup = new(source.Group.Group.ColorSpace, isolated: true, knockout: false);
-        SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(maskGroup, parent: null);
+        PdfTransparencyGroupContext maskGroup = new(source.Group.TransparencyGroup?.ColorSpace, isolated: true, knockout: false);
+        SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(maskGroup, parent: null, GetHostMapping(source.Group));
         using PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(bounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
         block.Memory.Span.Clear();
         using SnapLayer layer = SnapLayer.OpenCanvas(
@@ -99,8 +99,7 @@ public sealed partial class PdfSnapSurface
             resolvedGroup,
             PdfIntegerRectangle.Empty,
             Scratch,
-            _cache,
-            _executionContext.Parameters.DeviceProfiles);
+            _cache);
         BeginLocalDrawing(layer, _state.DeviceMatrix, _state.VisibleRegion);
 
         try
@@ -185,17 +184,19 @@ public sealed partial class PdfSnapSurface
             Draw(new SnapRectangleSource(Rasterizer, rootBounds, GetDrawLimits()), backdropPainter);
         }
 
-        PdfMatrix recordingMatrix = source.Group.Recording.Matrix;
+        PdfGroup group = source.Group;
+        PdfTransparencyGroupContext transparencyGroup = group.TransparencyGroup
+            ?? throw new InvalidOperationException("A soft mask has no transparency group.");
+        PdfMatrix placement = _state.DeviceMatrix;
         PdfPathBuilder builder = new();
         builder.AddRect(source.BoundingBox);
 
         Save();
-        Concat(recordingMatrix);
-        ApplyClip(builder.ToPath(), _state.DeviceMatrix);
-        Concat(recordingMatrix.Invert());
+        ApplyClip(builder.ToPath(), placement.PreConcat(group.Matrix));
 
-        PdfIntegerRectangle bounds = GetDeviceBounds(recordingMatrix.MapRect(source.BoundingBox));
-        DrawWithPaint(new SnapRectangleGeometry(this, bounds), bounds, DefaultGroupPaint, source.Group);
+        PdfIntegerRectangle bounds = GetDeviceBounds(group.Matrix.MapRect(source.BoundingBox));
+        SnapLayerGroup resolvedGroup = ResolveGroup(group, transparencyGroup);
+        DrawHostWithPaint(new SnapRectangleGeometry(this, bounds), DefaultGroupPaint, source, resolvedGroup, placement, tintPaint: null);
 
         Restore();
     }

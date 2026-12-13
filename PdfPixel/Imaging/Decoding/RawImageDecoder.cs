@@ -41,7 +41,8 @@ internal class RawImageDecoder : PdfImageDecoder
         {
             int? dataLength = PdfImage.ComputeRawDataLength(Image.Width, Image.Height, sampleInfo.BitsPerComponent, sampleInfo.ComponentCount);
             PdfMemoryBlock data = ReadData(dataLength, observer);
-
+            // TODO: [HIGH] whole implementation here is useless bug, RAW images can be enormous, but decoding is cheap, we do NEVER want to cache them fully, moreover to do never want to store fully decoded image in memory ALONGSIDE with tiles
+            
             _data = data.Memory;
             DecodedCache.PutDecoded(Image, PdfImageCacheKey.WholeImage, data);
         }

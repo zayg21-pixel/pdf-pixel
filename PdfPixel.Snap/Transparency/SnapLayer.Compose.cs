@@ -35,8 +35,9 @@ internal sealed partial class SnapLayer
     }
 
     /// <summary>
-    /// Returns the converter for a closed <paramref name="group"/>'s colors into <see cref="ColorSpace"/> (11.7.2), or
-    /// <see langword="null"/> when both composite in the same color space.
+    /// Returns the converter for a closed <paramref name="group"/>'s colors into <see cref="ColorSpace"/> (11.7.2), each
+    /// layer's device colors interpreted in its own mapping, or <see langword="null"/> when both composite in the same
+    /// color space.
     /// </summary>
     public SnapColorConverter? GetGroupConverter(SnapLayer group, PdfPaint paint)
     {
@@ -46,15 +47,16 @@ internal sealed partial class SnapLayer
         }
 
         PdfPaint groupPaint = paint
-            .WithColorSpace(group.ColorSpace, PdfDeviceColorMapping.None)
+            .WithColorSpace(group.ColorSpace)
             .WithColorConversion(paint.RenderingIntent, paint.UseBlackPointCompensation, null);
 
-        return GetConverter(groupPaint);
+        return GetConverter(groupPaint, group.DeviceColorMapping);
     }
 
     /// <summary>
     /// Returns the mixer of a closed <paramref name="group"/>'s colors with its spot colorants into
-    /// <see cref="ColorSpace"/>, or <see langword="null"/> when this layer keeps the same spot colorants (11.7.3).
+    /// <see cref="ColorSpace"/>, each layer's device colors interpreted in its own mapping, or <see langword="null"/>
+    /// when this layer keeps the same spot colorants (11.7.3).
     /// </summary>
     public SnapSpotMixer? GetSpotMixer(SnapLayer group, PdfPaint paint)
     {
@@ -64,10 +66,10 @@ internal sealed partial class SnapLayer
         }
 
         PdfPaint groupPaint = paint
-            .WithColorSpace(group.ColorSpace, PdfDeviceColorMapping.None)
+            .WithColorSpace(group.ColorSpace)
             .WithColorConversion(paint.RenderingIntent, paint.UseBlackPointCompensation, null);
 
-        return _cache.GetSpotMixer(groupPaint, group.SpotColorants, ColorSpace, _deviceProfiles);
+        return _cache.GetSpotMixer(groupPaint, group.DeviceColorMapping, group.SpotColorants, ColorSpace, DeviceColorMapping);
     }
 
     /// <summary>

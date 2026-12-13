@@ -14,8 +14,6 @@ namespace PdfPixel.Pattern;
 /// </summary>
 public sealed class PdfTilingPattern : PdfPattern
 {
-    private static readonly PdfTransparencyGroupContext CellGroup = new(null, isolated: false, knockout: false);
-
     internal PdfTilingPattern(
         in PdfReference sourceReference,
         PdfObjectStream sourceStream,
@@ -84,39 +82,4 @@ public sealed class PdfTilingPattern : PdfPattern
     /// The recorded cell, or null until one has been recorded.
     /// </summary>
     internal PdfCommandRecorder? CellRecording { get; set; }
-
-    internal override PdfGroupSource? GetGroupSource(PdfGraphicsState state, PdfPaint paint)
-    {
-        PdfCommandRecorder? tileRecorder = CellRecording;
-
-        if (tileRecorder == null)
-        {
-            // Anything already under way is suppressed wherever the cell reaches it again, which makes
-            // the recording specific to this use; only a cell reached with nothing else in flight holds
-            // for every other use of the pattern.
-            bool reachedAtTopLevel = state.RecursionGuard.Count == 0;
-
-            tileRecorder = TilingPatternCellRenderer.RenderTilingCell(this, state);
-
-            if (tileRecorder != null && reachedAtTopLevel)
-            {
-                CellRecording = tileRecorder;
-            }
-        }
-
-        if (tileRecorder == null)
-        {
-            return null;
-        }
-
-        PdfMatrix matrix = PdfMatrix.Concat(state.CTM.Invert(), Matrix);
-
-        PdfPaint? tintPaint = (PaintType == PdfTilingPaintType.Uncolored)
-            ? paint
-            : null;
-
-        DrawRecordingCommand recordingCommand = new(tileRecorder, matrix, tintPaint);
-
-        return new PdfGroupSource(recordingCommand, CellGroup, null, new PdfTiling(BoundingBox, XStep, YStep), []);
-    }
 }

@@ -374,7 +374,7 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
     private static PdfPaint CreateOverlayPaint(float red, float green, float blue)
     {
         return new PdfPaint(PdfPaintStyle.Fill)
-            .WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, PdfDeviceColorMapping.None, new PdfColor([red, green, blue]))
+            .WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, new PdfColor([red, green, blue]))
             .WithAlpha(0.5f);
     }
 

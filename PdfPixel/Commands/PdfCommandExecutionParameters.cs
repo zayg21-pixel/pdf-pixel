@@ -1,7 +1,6 @@
-﻿using PdfPixel.Color;
+﻿using PdfPixel.Color.ColorSpace;
 using PdfPixel.Imaging;
 using System;
-using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Commands;
 
@@ -29,9 +28,10 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
     public int ImageTileSize { get; set; } = 1024;
 
     /// <summary>
-    /// The color spaces device gray, RGB and CMYK values are converted with.
+    /// The mapping device gray, RGB and CMYK values fall back to where the content's default color spaces leave them
+    /// device colors; a device color space this mapping leaves too is converted by its own conversion.
     /// </summary>
-    public PdfDeviceProfiles DeviceProfiles { get; set; } = PdfDeviceProfiles.Default;
+    public PdfDeviceColorMapping DeviceColorMapping { get; set; } = PdfDeviceColorMapping.None;
 
     /// <summary>
     /// When the decoded data of the images drawn is dropped from the document's image cache.
@@ -54,7 +54,7 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
         return Antialias == other.Antialias
             && ApplyOverprint == other.ApplyOverprint
             && ImageTileSize == other.ImageTileSize
-            && ReferenceEquals(DeviceProfiles, other.DeviceProfiles)
+            && DeviceColorMapping.Equals(other.DeviceColorMapping)
             && ImageCacheParameters.Equals(other.ImageCacheParameters);
     }
 
@@ -68,7 +68,7 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
             Antialias,
             ApplyOverprint,
             ImageTileSize,
-            RuntimeHelpers.GetHashCode(DeviceProfiles),
+            DeviceColorMapping,
             ImageCacheParameters);
     }
 
@@ -98,7 +98,7 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
             Antialias = Antialias,
             ApplyOverprint = ApplyOverprint,
             ImageTileSize = ImageTileSize,
-            DeviceProfiles = DeviceProfiles,
+            DeviceColorMapping = DeviceColorMapping,
             ImageCacheParameters = ImageCacheParameters.Clone()
         };
     }

@@ -168,7 +168,7 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfPaint interiorPaint = PdfAnnotationPaintFactory.ResolvePaint(InteriorColor, page) ?? DefaultInteriorPaint;
+        PdfPaint interiorPaint = PdfAnnotationPaintFactory.ResolvePaint(InteriorColor) ?? DefaultInteriorPaint;
 
         processor.Process(new DrawPathCommand(_regionPath, interiorPaint));
 
@@ -236,12 +236,14 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
             return;
         }
 
-        PdfGroupSource source = new(new DrawRecordingCommand(cellRecorder), OverlayTextGroup, null, new PdfTiling(cellBox, cellBox.Width, cellBox.Height), []);
+        PdfGroup cellGroup = new(isRoot: false, PdfMatrix.Identity, resources: null, OverlayTextGroup, bounds: null, uncolored: false);
+        PdfPatternContent content = PdfPatternContent.FromTiling(cellRecorder, cellGroup, cellBox, cellBox.Width, cellBox.Height);
 
         PdfPathBuilder boxPath = new();
         boxPath.AddRect(textBox);
 
-        processor.Process(new DrawPathCommand(boxPath.ToPath(), new PdfPaint(PdfPaintStyle.Fill), source));
+        PdfPaint overlayPaint = new PdfPaint(PdfPaintStyle.Fill).WithPatternContent(content);
+        processor.Process(new DrawPathCommand(boxPath.ToPath(), overlayPaint));
     }
 
     /// <summary>

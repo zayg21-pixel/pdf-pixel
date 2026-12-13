@@ -1,4 +1,5 @@
 using PdfPixel.Color;
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 using PdfPixel.Memory;
@@ -240,11 +241,11 @@ public class SnapGroupCompositingTests
         public SnapLayer Open(bool isolated, bool knockout, SnapLayer? parent)
         {
             PdfTransparencyGroupContext context = new(null, isolated, knockout);
-            SnapLayerGroup group = SnapLayerGroup.Resolve(context, parent);
+            SnapLayerGroup group = SnapLayerGroup.Resolve(context, parent, PdfDeviceColorMapping.None);
             PdfMemoryBlock block = _memoryPool.Rent(SnapLayer.GetResultLength(Pixel, group));
             _blocks.Add(block);
 
-            SnapLayer layer = SnapLayer.OpenElement(SnapLayer.CreateResult(Pixel, group, block.Memory), Pixel, group, parent, _scratch, _cache, PdfDeviceProfiles.Default);
+            SnapLayer layer = SnapLayer.OpenElement(SnapLayer.CreateResult(Pixel, group, block.Memory), Pixel, group, parent, _scratch, _cache);
             _layers.Add(layer);
 
             return layer;

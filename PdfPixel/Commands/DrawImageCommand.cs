@@ -11,23 +11,16 @@ public sealed class DrawImageCommand : PdfCommand, IPaintCommand
 {
     private static readonly PdfRectangle UnitSquare = new(0, 0, 1, 1);
 
-    internal DrawImageCommand(PdfImage image, PdfPaint paint, PdfGroupSource? source)
+    internal DrawImageCommand(PdfImage image, PdfPaint paint)
     {
         Image = image;
         Paint = paint;
-        Source = source;
     }
 
     /// <summary>
     /// Gets the image, which holds its decoder and its masks.
     /// </summary>
     public PdfImage Image { get; }
-
-    /// <summary>
-    /// Gets the group a stencil mask is painted with, or <see langword="null"/> when it is painted in the fill paint's
-    /// color.
-    /// </summary>
-    public PdfGroupSource? Source { get; }
 
     /// <inheritdoc />
     public PdfPaint Paint { get; }

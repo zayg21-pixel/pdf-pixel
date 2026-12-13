@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using PdfPixel.Color;
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Gold.Manifest;
 using PdfPixel.Gold.Commands;
@@ -36,7 +36,7 @@ internal sealed class Program
         GoldManifest manifest = GoldManifest.Load(paths.ManifestPath);
 
         // Device profiles from the Profiles folder, loaded once for the whole run, stand in for the ones a PDF does not define.
-        PdfDeviceProfiles workingProfiles = ProfileUtilities.LoadDeviceProfiles(paths);
+        PdfDeviceColorMapping workingMapping = ProfileUtilities.LoadWorkingMapping(paths);
         string[] runArguments = args[1..];
         string command = runArguments.Length > 0 ? runArguments[0] : string.Empty;
         string[] commandArguments = runArguments.Length > 0 ? runArguments[1..] : runArguments;
@@ -48,7 +48,7 @@ internal sealed class Program
 
         if (command == "add")
         {
-            return await AddCommand.RunAsync(paths, PdfFontSubstitutorFactory.Create(NullLoggerFactory.Instance), workingProfiles, manifest, commandArguments);
+            return await AddCommand.RunAsync(paths, PdfFontSubstitutorFactory.Create(NullLoggerFactory.Instance), workingMapping, manifest, commandArguments);
         }
 
         if (command == "remove")
@@ -74,15 +74,15 @@ internal sealed class Program
 
         if (command == "generate")
         {
-            return GenerateCommand.Run(paths, fontSubstitutor, workingProfiles, entries, options);
+            return GenerateCommand.Run(paths, fontSubstitutor, workingMapping, entries, options);
         }
 
         if (command == "analyze")
         {
-            return AnalyzeCommand.Run(paths, fontSubstitutor, workingProfiles, entries, options);
+            return AnalyzeCommand.Run(paths, fontSubstitutor, workingMapping, entries, options);
         }
 
-        return CompareCommand.Run(paths, fontSubstitutor, workingProfiles, entries, options);
+        return CompareCommand.Run(paths, fontSubstitutor, workingMapping, entries, options);
     }
 
     private static void PrintUsage()

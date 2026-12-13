@@ -38,7 +38,7 @@ public class PdfHighlightAnnotation : PdfTextMarkupAnnotation
             return false;
         }
 
-        PdfPaint? paint = PdfAnnotationPaintFactory.ResolvePaint(Color, page);
+        PdfPaint? paint = PdfAnnotationPaintFactory.ResolvePaint(Color);
         if (paint != null)
         {
             PdfPathBuilder path = new();

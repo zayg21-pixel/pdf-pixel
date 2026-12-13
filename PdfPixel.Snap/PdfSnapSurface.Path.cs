@@ -46,7 +46,7 @@ public sealed partial class PdfSnapSurface
             bounds = path.GetBounds();
         }
 
-        DrawPath(path, paint, bounds, source: null);
+        DrawPath(path, paint, bounds);
     }
 
     /// <summary>
@@ -67,7 +67,7 @@ public sealed partial class PdfSnapSurface
     /// Draws <paramref name="path"/>, or clips to it with a clip paint; a clip is never skipped for lying outside the
     /// draw limits, as it still clips everything away.
     /// </summary>
-    private void DrawPath(PdfPath path, PdfPaint paint, PdfRectangle? bounds, PdfGroupSource? source)
+    private void DrawPath(PdfPath path, PdfPaint paint, PdfRectangle? bounds)
     {
         if (IsEmpty)
         {
@@ -84,7 +84,7 @@ public sealed partial class PdfSnapSurface
 
             PdfPath outline = GetDrawingOutline(path, paint);
 
-            DrawOutline(outline, snapsRectangle: !IsType3GlyphContent(), paint, source);
+            DrawOutline(outline, snapsRectangle: !IsType3GlyphContent(), paint);
         }
     }
 
@@ -188,8 +188,8 @@ public sealed partial class PdfSnapSurface
         return (sharedWidth, PdfMatrix.CreateScale(widthX / sharedWidth, widthY / sharedWidth));
     }
 
-    private void DrawOutline(PdfPath outline, bool snapsRectangle, PdfPaint paint, PdfGroupSource? source)
-        => DrawWithPaint(new SnapOutlineGeometry(this, outline, snapsRectangle), GetDeviceBounds(outline.GetBounds()), paint, source);
+    private void DrawOutline(PdfPath outline, bool snapsRectangle, PdfPaint paint)
+        => DrawWithPaint(new SnapOutlineGeometry(this, outline, snapsRectangle), paint);
 
     private readonly struct SnapOutlineGeometry : ISnapGeometry
     {
@@ -200,12 +200,16 @@ public sealed partial class PdfSnapSurface
         {
             _surface = surface;
             _outline = outline;
+            Bounds = surface.GetDeviceBounds(outline.GetBounds());
 
             if (snapsRectangle)
             {
                 WholePixels = PdfSnapGrid.GetShapePixels(outline, surface._state.DeviceMatrix);
             }
         }
+
+        /// <inheritdoc />
+        public PdfIntegerRectangle Bounds { get; }
 
         /// <inheritdoc />
         public PdfIntegerRectangle? WholePixels { get; }

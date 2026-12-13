@@ -52,54 +52,66 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Paints a group as one element over its own extent, within the clip; a surface without pixels only follows the
-    /// content of the group's recording.
+    /// Draws the content of a host: through its transparency group as one element over its own extent, within the
+    /// clip, or, with no transparency group or on a surface without pixels, straight into the target.
     /// </summary>
-    private void DrawGroup(PdfGroupSource source, PdfPaint paint)
+    private void DrawGroup(DrawGroupCommand command, PdfPaint paint)
     {
-        if (IsEmpty)
+        PdfTransparencyGroupContext? transparencyGroup = command.Group.TransparencyGroup;
+        PdfPaint? tintPaint = GetHostTintPaint(command.Group, paint);
+        PdfMatrix placement = _state.DeviceMatrix;
+
+        if (transparencyGroup == null || IsEmpty)
         {
-            FollowGroupContent(source);
+            ReplayHost(command, placement, tintPaint);
         }
         else
         {
-            PaintGroup(source, paint);
+            PrepareTextObjectDraw(paint);
+
+            PdfIntegerRectangle bounds = GetContentBounds(command.Bounds, placement, GetDrawLimits());
+
+            if (bounds.Width <= 0 || bounds.Height <= 0)
+            {
+                return;
+            }
+
+            SnapLayerGroup resolvedGroup = ResolveHostGroup(command, transparencyGroup);
+            DrawHostWithPaint(new SnapRectangleGeometry(this, bounds), paint, command, resolvedGroup, placement, tintPaint);
         }
-    }
-
-    private void FollowGroupContent(PdfGroupSource source)
-    {
-        if (source.Tiling == null)
-        {
-            ExecuteDrawRecording(source.Recording);
-        }
-    }
-
-    private void PaintGroup(PdfGroupSource source, PdfPaint paint)
-    {
-        PrepareTextObjectDraw(paint);
-
-        PdfIntegerRectangle bounds = GetSourceBounds(source, GetDrawLimits());
-
-        if (bounds.Width <= 0 || bounds.Height <= 0)
-        {
-            return;
-        }
-
-        DrawWithPaint(new SnapRectangleGeometry(this, bounds), bounds, paint, source);
     }
 
     /// <summary>
-    /// Draws <paramref name="geometry"/> in the paint's color, or with <paramref name="source"/> as its source.
+    /// Returns the tint the content of <paramref name="group"/>'s host is drawn with when painted with
+    /// <paramref name="paint"/>: the color it takes when uncolored, the tint in effect otherwise.
     /// </summary>
-    private void DrawWithPaint<TGeometry>(TGeometry geometry, in PdfIntegerRectangle geometryBounds, PdfPaint paint, PdfGroupSource? source)
+    private PdfPaint? GetHostTintPaint(PdfGroup group, PdfPaint paint)
+    {
+        if (group.Uncolored)
+        {
+            return GetColorPaint(paint);
+        }
+        else
+        {
+            return _state.TintPaint;
+        }
+    }
+
+    /// <summary>
+    /// Draws <paramref name="geometry"/> with the source of the paint, or of the tint in effect: its pattern content, or
+    /// else its color.
+    /// </summary>
+    private void DrawWithPaint<TGeometry>(TGeometry geometry, PdfPaint paint)
         where TGeometry : ISnapGeometry
     {
-        if (source == null && GetColorPaint(paint).ColorSpace.PaintsNothing)
+        PdfPaint colorPaint = GetColorPaint(paint);
+        PdfPatternContent? patternContent = colorPaint.PatternContent;
+
+        if (patternContent == null && colorPaint.ColorSpace.PaintsNothing)
         {
             // Painting in the color space has no effect (ISO 32000-2 8.6.6.4).
         }
-        else if (source == null)
+        else if (patternContent == null)
         {
             float[] color = GetSourceColor();
             float alpha = ResolveColor(paint, color);
@@ -107,115 +119,205 @@ public sealed partial class PdfSnapSurface
         }
         else
         {
-            DrawGroupWithPaint(geometry, geometryBounds, paint, source);
+            DrawPatternWithPaint(geometry, paint, colorPaint, patternContent);
         }
     }
 
-    private void DrawGroupWithPaint<TGeometry>(TGeometry geometry, in PdfIntegerRectangle geometryBounds, PdfPaint paint, PdfGroupSource source)
+    /// <summary>
+    /// Draws <paramref name="geometry"/> with <paramref name="patternContent"/> as its source, placed in the content
+    /// space of the host painting it (ISO 32000-2 8.7.2); an uncolored pattern takes the color of
+    /// <paramref name="colorPaint"/> in its underlying color space.
+    /// </summary>
+    private void DrawPatternWithPaint<TGeometry>(TGeometry geometry, PdfPaint paint, PdfPaint colorPaint, PdfPatternContent patternContent)
         where TGeometry : ISnapGeometry
     {
-        SnapLayerGroup resolvedGroup = ResolveSourceGroup(source);
+        PdfGroup group = patternContent.Group;
+        PdfTransparencyGroupContext transparencyGroup = group.TransparencyGroup
+            ?? throw new InvalidOperationException("Pattern content has no transparency group.");
+        PdfTiling? tiling = patternContent.Tiling;
+        PdfPaint? tintPaint = null;
 
-        if (ComposesAsElements(geometry, source, paint, resolvedGroup))
+        if (group.Uncolored)
         {
-            Save();
-            _state.GroupPaint = paint;
-            ExecuteDrawRecording(source.Recording);
-            Restore();
+            tintPaint = GetUncoloredPatternTint(colorPaint);
         }
-        else if (source.Tiling != null && CanTileByRepeating(source, source.Tiling))
+
+        if (tiling == null)
         {
-            DrawTilingPeriods(geometry, source, source.Tiling, GetSourceBounds(source, geometryBounds), paint);
+            DrawHostWithPaint(geometry, paint, patternContent, ResolveGroup(group, transparencyGroup), _state.PatternBase, tintPaint);
+        }
+        else if (CanTileByRepeating(tiling, _state.PatternBase.PreConcat(group.Matrix)))
+        {
+            DrawTilingPeriods(geometry, paint, patternContent, tiling, tintPaint);
         }
         else
         {
-            PdfIntegerRectangle groupBounds = GetSourceBounds(source, geometryBounds);
-            using PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(groupBounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
-            using SnapLayer group = SnapLayer.OpenElement(
-                SnapLayer.CreateResult(groupBounds, resolvedGroup, block.Memory),
-                groupBounds,
+            DrawTiledLayer(geometry, paint, patternContent, tiling, ResolveGroup(group, transparencyGroup), tintPaint);
+        }
+    }
+
+    /// <summary>
+    /// Returns the color the cell of an uncolored pattern paints in (ISO 32000-2 8.7.3.3): the components of
+    /// <paramref name="colorPaint"/> in the pattern's underlying color space, without the pattern; with no underlying
+    /// color space, a pattern color without content, which paints nothing.
+    /// </summary>
+    private static PdfPaint GetUncoloredPatternTint(PdfPaint colorPaint)
+    {
+        if (colorPaint.ColorSpace is PdfPatternColorSpaceConverter { UnderlyingColorSpace: { } underlyingColorSpace })
+        {
+            return colorPaint.WithSolidColor(underlyingColorSpace, colorPaint.Color);
+        }
+        else
+        {
+            return colorPaint.WithSolidColor(colorPaint.ColorSpace, colorPaint.Color);
+        }
+    }
+
+    /// <summary>
+    /// Draws <paramref name="geometry"/> with the content of <paramref name="host"/> as its source, in the content space
+    /// its group's matrix places on <paramref name="placement"/>, composited as <paramref name="resolvedGroup"/>, its
+    /// colors replaced by <paramref name="tintPaint"/>'s when it has one: its elements straight into the target when
+    /// that composites the same, otherwise through the group's layer.
+    /// </summary>
+    private void DrawHostWithPaint<TGeometry>(
+        TGeometry geometry,
+        PdfPaint paint,
+        IPdfGroupContent host,
+        SnapLayerGroup resolvedGroup,
+        in PdfMatrix placement,
+        PdfPaint? tintPaint)
+        where TGeometry : ISnapGeometry
+    {
+        if (ComposesAsElements(geometry, paint, host, resolvedGroup, placement))
+        {
+            Save();
+            _state.GroupPaint = paint;
+            ReplayHost(host, placement, tintPaint);
+            Restore();
+        }
+        else
+        {
+            PdfIntegerRectangle layerBounds = GetContentBounds(host.Bounds, placement, geometry.Bounds);
+            using PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(layerBounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
+            using SnapLayer layer = SnapLayer.OpenElement(
+                SnapLayer.CreateResult(layerBounds, resolvedGroup, block.Memory),
+                layerBounds,
                 resolvedGroup,
                 _state.Target,
                 keepsShape: _state.Target.ReadsGroupShape,
                 Scratch,
-                _cache,
-                _executionContext.Parameters.DeviceProfiles);
+                _cache);
 
-            DrawGroupContent(source, group);
-            geometry.Draw(new SnapGroupRowPainter(this, group, paint));
+            BeginGroupContent(layer);
+            ReplayHost(host, placement, tintPaint);
+            Restore();
+
+            geometry.Draw(new SnapGroupRowPainter(this, layer, paint));
         }
     }
 
     /// <summary>
-    /// Resolves the group of <paramref name="source"/> in the target. Opened on the root while overprint is applied, it
-    /// is the page's: it keeps the spot colorants its resources declare and, when its content overprints, blends in
-    /// the device CMYK profile, the native color space of the press it is made for.
+    /// Resolves <paramref name="transparencyGroup"/>, declared by the host of <paramref name="group"/>, in the target.
     /// </summary>
-    private SnapLayerGroup ResolveSourceGroup(PdfGroupSource source)
+    private SnapLayerGroup ResolveGroup(PdfGroup group, PdfTransparencyGroupContext transparencyGroup)
+        => SnapLayerGroup.Resolve(transparencyGroup, _state.Target, GetHostMapping(group));
+
+    /// <summary>
+    /// Resolves <paramref name="transparencyGroup"/>, the group of <paramref name="command"/>, in the target. The page
+    /// group, while overprint is applied, keeps the spot colorants its resources and the hosts nested in them declare
+    /// and, when its content overprints and it declares no color space, blends in DeviceCMYK, the native color space of
+    /// the press it is made for.
+    /// </summary>
+    private SnapLayerGroup ResolveHostGroup(DrawGroupCommand command, PdfTransparencyGroupContext transparencyGroup)
     {
-        SnapLayerGroup group = SnapLayerGroup.Resolve(source.Group, _state.Target);
+        SnapLayerGroup resolvedGroup = ResolveGroup(command.Group, transparencyGroup);
 
-        if (_executionContext.Parameters.ApplyOverprint && ReferenceEquals(_state.Target, _root) && source.Tiling == null)
+        if (_executionContext.Parameters.ApplyOverprint
+            && command.Group.IsRoot
+            && command.Group.Resources != null)
         {
-            group = group.WithSpotColorants(SnapSpotColorants.FromSource(source));
+            resolvedGroup = resolvedGroup.WithSpotColorants(SnapSpotColorants.FromResources(command.Group.Resources, _executionContext.Parameters.DeviceColorMapping));
 
-            if (source.UsesOverprint && source.Group.ColorSpace?.GetBlendingColorSpace() == null)
+            if (transparencyGroup.ColorSpace?.GetBlendingColorSpace() == null && command.Recording.UsesOverprint())
             {
-                group = group.WithColorSpace(_executionContext.Parameters.DeviceProfiles.Cmyk);
+                resolvedGroup = resolvedGroup.WithColorSpace(PdfDeviceCmykColorSpaceConverter.Instance);
             }
         }
 
-        return group;
+        return resolvedGroup;
     }
 
     /// <summary>
-    /// Returns whether compositing <paramref name="source"/> as <paramref name="resolvedGroup"/> equals compositing its
-    /// elements straight into the target with the group's paint applied to each, under no soft mask, its content wholly
-    /// inside the geometry and the group keeping the target's spot colorants.
+    /// Returns whether compositing <paramref name="host"/> as <paramref name="resolvedGroup"/> equals compositing its
+    /// elements straight into the target with the group's paint applied to each, under no soft mask, its content,
+    /// placed by <paramref name="placement"/>, wholly inside the geometry and the group keeping the target's spot
+    /// colorants.
     /// </summary>
-    private bool ComposesAsElements<TGeometry>(TGeometry geometry, PdfGroupSource source, PdfPaint paint, SnapLayerGroup resolvedGroup)
+    private bool ComposesAsElements<TGeometry>(
+        TGeometry geometry,
+        PdfPaint paint,
+        IPdfGroupContent host,
+        SnapLayerGroup resolvedGroup,
+        in PdfMatrix placement)
         where TGeometry : ISnapGeometry
     {
-        if (source.Tiling != null
-            || _state.SoftMask != null
+        PdfRectangle? hostBounds = host.Bounds;
+
+        if (_state.SoftMask != null
             || geometry.WholePixels == null
-            || source.Bounds == null
+            || hostBounds == null
             || !resolvedGroup.SpotColorants.Equals(_state.Target.SpotColorants))
         {
             return false;
         }
 
-        PdfIntegerRectangle contentBounds = GetContentDeviceBounds(source.Bounds.Value);
+        PdfIntegerRectangle contentBounds = GetContentDeviceBounds(placement, hostBounds.Value);
 
         return PdfIntegerRectangle.Intersect(contentBounds, geometry.WholePixels.Value) == contentBounds
-            && (ComposesAsSingleElement(source, paint, resolvedGroup) || ComposesAsGroupElements(source, paint));
+            && (ComposesAsSingleElement(host.Recording, resolvedGroup, paint) || ComposesAsGroupElements(resolvedGroup, paint));
     }
 
     /// <summary>
-    /// Returns whether <paramref name="source"/> is one element of Normal blend mode in the target's color space, its
-    /// alpha taken as shape as the group's is, overprinting only in a non-isolated group, whose backdrop is the
-    /// target's.
+    /// Returns whether <paramref name="recording"/> is one element whose paints, the stroke paint of a fill and stroke
+    /// included, are of Normal blend mode, their alpha taken as shape as the group's is, overprinting only in a
+    /// non-isolated group, whose backdrop is the target's, in the target's color space.
     /// </summary>
-    private bool ComposesAsSingleElement(PdfGroupSource source, PdfPaint paint, SnapLayerGroup resolvedGroup)
+    private bool ComposesAsSingleElement(PdfCommandRecorder recording, SnapLayerGroup resolvedGroup, PdfPaint paint)
     {
-        PdfPaint? elementPaint = source.SingleElement?.Paint;
+        IPaintCommand? element = recording.GetSingleElement();
+        PdfPaint? strokePaint = null;
 
-        return elementPaint != null
-            && SnapBlendFunctions.IsNormal(elementPaint.BlendMode)
-            && (!elementPaint.Overprint || !source.Group.Isolated)
-            && elementPaint.AlphaIsShape == paint.AlphaIsShape
+        if (element is DrawPathCommand pathCommand)
+        {
+            strokePaint = pathCommand.StrokePaint;
+        }
+
+        return element?.Paint != null
+            && ComposesAsElementPaint(element.Paint, resolvedGroup.Isolated, paint)
+            && (strokePaint == null || ComposesAsElementPaint(strokePaint, resolvedGroup.Isolated, paint))
             && ReferenceEquals(resolvedGroup.ColorSpace, _state.Target.ColorSpace);
     }
 
     /// <summary>
-    /// Returns whether <paramref name="source"/> composites as its elements (ISO 32000-2 11.4.8 NOTE 5): a non-isolated
-    /// group with the knockout attribute of the target, composited with Normal and shape and opacity 1, within a
-    /// rectangle clip.
+    /// Returns whether <paramref name="elementPaint"/> is of Normal blend mode, its alpha taken as shape as
+    /// <paramref name="paint"/>'s is, overprinting only in a non-isolated group.
     /// </summary>
-    private bool ComposesAsGroupElements(PdfGroupSource source, PdfPaint paint)
+    private static bool ComposesAsElementPaint(PdfPaint elementPaint, bool isolated, PdfPaint paint)
     {
-        return !source.Group.Isolated
-            && !source.Group.Knockout
+        return SnapBlendFunctions.IsNormal(elementPaint.BlendMode)
+            && (!elementPaint.Overprint || !isolated)
+            && elementPaint.AlphaIsShape == paint.AlphaIsShape;
+    }
+
+    /// <summary>
+    /// Returns whether <paramref name="resolvedGroup"/> composites as its elements (ISO 32000-2 11.4.8 NOTE 5): a
+    /// non-isolated group with the knockout attribute of the target, composited with Normal and shape and opacity 1,
+    /// within a rectangle clip.
+    /// </summary>
+    private bool ComposesAsGroupElements(SnapLayerGroup resolvedGroup, PdfPaint paint)
+    {
+        return !resolvedGroup.Isolated
+            && !resolvedGroup.Knockout
             && !_state.Target.Knockout
             && SnapBlendFunctions.IsNormal(paint.BlendMode)
             && paint.Alpha == 1
@@ -226,22 +328,26 @@ public sealed partial class PdfSnapSurface
         => PdfIntegerRectangle.Intersect(PdfSnapGrid.RoundOut(_state.DeviceMatrix.MapRect(userBounds)), GetDrawLimits());
 
     /// <summary>
-    /// Returns the device pixels of <paramref name="userBounds"/> padded by one pixel for hairlines and shapes or
-    /// images grown to a pixel, within the draw limits.
+    /// Returns the device pixels of <paramref name="bounds"/>, placed by <paramref name="matrix"/>, padded by one pixel
+    /// for hairlines and shapes or images grown to a pixel, within the draw limits.
     /// </summary>
-    private PdfIntegerRectangle GetContentDeviceBounds(in PdfRectangle userBounds)
+    private PdfIntegerRectangle GetContentDeviceBounds(in PdfMatrix matrix, in PdfRectangle bounds)
     {
-        PdfIntegerRectangle bounds = PdfSnapGrid.RoundOut(_state.DeviceMatrix.MapRect(userBounds));
-        PdfIntegerRectangle paddedBounds = new(bounds.Left - 1, bounds.Top - 1, bounds.Right + 1, bounds.Bottom + 1);
+        PdfIntegerRectangle deviceBounds = PdfSnapGrid.RoundOut(matrix.MapRect(bounds));
+        PdfIntegerRectangle paddedBounds = new(deviceBounds.Left - 1, deviceBounds.Top - 1, deviceBounds.Right + 1, deviceBounds.Bottom + 1);
 
         return PdfIntegerRectangle.Intersect(paddedBounds, GetDrawLimits());
     }
 
-    private PdfIntegerRectangle GetSourceBounds(PdfGroupSource source, in PdfIntegerRectangle geometryBounds)
+    /// <summary>
+    /// Returns the part of <paramref name="geometryBounds"/> content within <paramref name="bounds"/>, placed by
+    /// <paramref name="placement"/>, reaches; all of it when the content is unbounded.
+    /// </summary>
+    private PdfIntegerRectangle GetContentBounds(PdfRectangle? bounds, in PdfMatrix placement, in PdfIntegerRectangle geometryBounds)
     {
-        if (source.Bounds != null)
+        if (bounds != null)
         {
-            return PdfIntegerRectangle.Intersect(geometryBounds, GetContentDeviceBounds(source.Bounds.Value));
+            return PdfIntegerRectangle.Intersect(geometryBounds, GetContentDeviceBounds(placement, bounds.Value));
         }
         else
         {
@@ -250,27 +356,16 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Draws the recording of <paramref name="source"/> into its group's <paramref name="layer"/> (ISO 32000-2 11.4),
-    /// starting with no clip and no soft mask (11.6.6).
+    /// Saves the state and makes a group's <paramref name="layer"/> the target of the content drawn into it (ISO 32000-2
+    /// 11.4), starting with no clip and no soft mask (11.6.6), until the matching restore.
     /// </summary>
-    private void DrawGroupContent(PdfGroupSource source, SnapLayer layer)
+    private void BeginGroupContent(SnapLayer layer)
     {
         Save();
         _state.Target = layer;
         _state.GroupPaint = null;
         _state.SetClip(null);
         _state.SetSoftMask(null);
-
-        if (source.Tiling != null)
-        {
-            DrawTiledRecording(source, source.Tiling);
-        }
-        else
-        {
-            ExecuteDrawRecording(source.Recording);
-        }
-
-        Restore();
     }
 
     /// <summary>
@@ -284,7 +379,7 @@ public sealed partial class PdfSnapSurface
         _textObject = null;
 
         Save();
-        _state = SnapGraphicsState.CreateLocal(layer, deviceMatrix, visibleRegion, textObject);
+        _state = _state.CreateLocal(layer, deviceMatrix, visibleRegion, textObject);
     }
 
     /// <summary>
@@ -344,7 +439,7 @@ public sealed partial class PdfSnapSurface
         {
             // TODO: Draws before the one opening the group are already composited into the parent, so they are not
             // knocked out by the draws after it.
-            SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(TextObjectGroup, _textObject.Parent);
+            SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(TextObjectGroup, _textObject.Parent, _state.DeviceColorMapping);
             PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(_textObject.Limits, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
             _textObject.GroupBlock = block;
             PdfImageSamples result = SnapLayer.CreateResult(_textObject.Limits, resolvedGroup, block.Memory);
@@ -355,8 +450,7 @@ public sealed partial class PdfSnapSurface
                 _textObject.Parent,
                 keepsShape: _textObject.Parent.ReadsGroupShape,
                 Scratch,
-                _cache,
-                _executionContext.Parameters.DeviceProfiles);
+                _cache);
             _state.Target = _textObject.Group;
         }
     }
@@ -445,6 +539,9 @@ public sealed partial class PdfSnapSurface
             _surface = surface;
             _pixels = pixels;
         }
+
+        /// <inheritdoc />
+        public PdfIntegerRectangle Bounds => _pixels;
 
         /// <inheritdoc />
         public PdfIntegerRectangle? WholePixels => _pixels;

@@ -29,12 +29,4 @@ public abstract class PdfPattern
     /// Underlying pattern type enum.
     /// </summary>
     public PdfPatternType PatternType { get; }
-
-    /// <summary>
-    /// Returns the group an object painted with the pattern takes as its source (ISO 32000-2 11.6.7), or
-    /// <see langword="null"/> when the pattern paints nothing.
-    /// </summary>
-    /// <param name="state">Graphics state the object is painted in.</param>
-    /// <param name="paint">The paint the object is painted with.</param>
-    internal abstract PdfGroupSource? GetGroupSource(PdfGraphicsState state, PdfPaint paint);
 }

@@ -1,3 +1,4 @@
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 using PdfPixel.Snap.Clipping;
@@ -17,22 +18,35 @@ internal sealed class SnapGraphicsState : IDisposable
 
     /// <summary>
     /// Initializes the state of drawing into <paramref name="target"/> under the identity matrix, with no clip, tint or
-    /// soft mask, adding content to the content tree, within <paramref name="visibleRegion"/>.
+    /// soft mask, device colors interpreted in the color spaces <paramref name="deviceColorMapping"/> gives them,
+    /// adding content to the content tree, within <paramref name="visibleRegion"/>.
     /// </summary>
-    public SnapGraphicsState(SnapLayer target, PdfRectangle? visibleRegion)
-        : this(target, visibleRegion, localSaveDepth: null, setAsideTextObject: null)
+    public SnapGraphicsState(SnapLayer target, PdfDeviceColorMapping deviceColorMapping, PdfRectangle? visibleRegion)
+        : this(target, deviceColorMapping, visibleRegion, localSaveDepth: null, setAsideTextObject: null)
     {
     }
 
-    private SnapGraphicsState(SnapLayer target, PdfRectangle? visibleRegion, int? localSaveDepth, SnapTextObject? setAsideTextObject)
+    private SnapGraphicsState(SnapLayer target, PdfDeviceColorMapping deviceColorMapping, PdfRectangle? visibleRegion, int? localSaveDepth, SnapTextObject? setAsideTextObject)
     {
         Target = target ?? throw new ArgumentNullException(nameof(target));
+        DeviceColorMapping = deviceColorMapping ?? throw new ArgumentNullException(nameof(deviceColorMapping));
         VisibleRegion = visibleRegion;
         LocalSaveDepth = localSaveDepth;
         SetAsideTextObject = setAsideTextObject;
     }
 
     public PdfMatrix DeviceMatrix { get; set; } = PdfMatrix.Identity;
+
+    /// <summary>
+    /// Gets or sets the device matrix of the content space of the host drawn now, the space its patterns are placed in.
+    /// </summary>
+    public PdfMatrix PatternBase { get; set; } = PdfMatrix.Identity;
+
+    /// <summary>
+    /// Gets or sets the color spaces device colors are interpreted in: the default color spaces of the host drawn now,
+    /// then the root mapping.
+    /// </summary>
+    public PdfDeviceColorMapping DeviceColorMapping { get; set; }
 
     public SnapClip? Clip { get; private set; }
 
@@ -74,12 +88,16 @@ internal sealed class SnapGraphicsState : IDisposable
 
     /// <summary>
     /// Returns the state a local drawing into <paramref name="target"/> starts in: under <paramref name="deviceMatrix"/>
-    /// and <paramref name="visibleRegion"/>, with no clip, tint or soft mask, adding nothing to the content tree, with
-    /// <paramref name="setAsideTextObject"/> kept for its end.
+    /// and <paramref name="visibleRegion"/>, with no clip, tint or soft mask, the pattern base and device color mapping
+    /// of this state, adding nothing to the content tree, with <paramref name="setAsideTextObject"/> kept for its end.
     /// </summary>
-    public static SnapGraphicsState CreateLocal(SnapLayer target, in PdfMatrix deviceMatrix, PdfRectangle? visibleRegion, SnapTextObject? setAsideTextObject)
+    public SnapGraphicsState CreateLocal(SnapLayer target, in PdfMatrix deviceMatrix, PdfRectangle? visibleRegion, SnapTextObject? setAsideTextObject)
     {
-        SnapGraphicsState state = new(target, visibleRegion, localSaveDepth: 0, setAsideTextObject) { DeviceMatrix = deviceMatrix };
+        SnapGraphicsState state = new(target, DeviceColorMapping, visibleRegion, localSaveDepth: 0, setAsideTextObject)
+        {
+            DeviceMatrix = deviceMatrix,
+            PatternBase = PatternBase
+        };
 
         return state;
     }
@@ -110,9 +128,10 @@ internal sealed class SnapGraphicsState : IDisposable
     /// </summary>
     public SnapGraphicsState Clone()
     {
-        SnapGraphicsState copy = new(Target, VisibleRegion, LocalSaveDepth + 1, SetAsideTextObject)
+        SnapGraphicsState copy = new(Target, DeviceColorMapping, VisibleRegion, LocalSaveDepth + 1, SetAsideTextObject)
         {
             DeviceMatrix = DeviceMatrix,
+            PatternBase = PatternBase,
             Clip = Clip,
             TintPaint = TintPaint,
             GroupPaint = GroupPaint,

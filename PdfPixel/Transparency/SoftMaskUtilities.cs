@@ -40,10 +40,10 @@ internal static class SoftMaskUtilities
             groupContext = new PdfTransparencyGroupContext(group.ResolveColorSpace(state.Host.Resources), group.Isolated, group.Knockout);
         }
 
-        PdfGroupSource source = new(new DrawRecordingCommand(recorder, maskForm.Matrix, null), groupContext, maskForm.Matrix.MapRect(maskForm.BoundingBox), null, []);
+        PdfGroup maskGroup = new(isRoot: false, maskForm.Matrix, maskForm.GetFormHost(state).Resources, groupContext, maskForm.Matrix.MapRect(maskForm.BoundingBox), uncolored: false);
         PdfPaint? backdropPaint = (softMask.Subtype == PdfSoftMaskSubtype.Luminosity) ? softMask.GetBackgroundPaint(state) : null;
 
-        return new PdfSoftMaskSource(softMask.Subtype, source, maskForm.BoundingBox, backdropPaint, softMask.TransferFunction);
+        return new PdfSoftMaskSource(softMask.Subtype, recorder, maskGroup, maskForm.BoundingBox, backdropPaint, softMask.TransferFunction);
     }
 
     /// <summary>

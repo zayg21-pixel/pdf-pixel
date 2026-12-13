@@ -124,7 +124,7 @@ public sealed partial class PdfSnapSurface
     private ulong GetColorKeptComponents(PdfPaint paint)
     {
         PdfPaint colorPaint = GetColorPaint(paint);
-        SnapColorConverter converter = _state.Target.GetConverter(colorPaint);
+        SnapColorConverter converter = _state.Target.GetConverter(colorPaint, _state.DeviceColorMapping);
         ulong keptComponents = GetKeptComponents(colorPaint, converter);
 
         if (_executionContext.Parameters.ApplyOverprint && colorPaint.Overprint && colorPaint.OverprintMode == PdfOverprintMode.NonZero)
@@ -184,18 +184,18 @@ public sealed partial class PdfSnapSurface
 
     /// <summary>
     /// Writes the color of <paramref name="paint"/> in the target's color space and returns its alpha; a pattern color
-    /// space without a pattern paints nothing (ISO 32000-2, Table 73).
+    /// space without pattern content paints nothing (ISO 32000-2, Table 73).
     /// </summary>
     private float ConvertPaintColor(PdfPaint paint, in Span<float> color)
     {
-        if (paint.Pattern == null && paint.ColorSpace is PdfPatternColorSpaceConverter)
+        if (paint.PatternContent == null && paint.ColorSpace is PdfPatternColorSpaceConverter)
         {
             color.Clear();
 
             return 0;
         }
 
-        SnapColorConverter converter = _state.Target.GetConverter(paint);
+        SnapColorConverter converter = _state.Target.GetConverter(paint, _state.DeviceColorMapping);
         ReadOnlySpan<float> components = paint.Color.Components.Span;
         Span<float> source = stackalloc float[Math.Max(1, converter.SourceComponentCount)];
 

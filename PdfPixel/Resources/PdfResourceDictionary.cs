@@ -39,7 +39,8 @@ internal sealed class PdfResourceDictionary
     private readonly PdfDictionary? _shadingDictionary;
     private readonly PdfDictionary? _propertiesDictionary;
     private readonly PdfDictionary? _colorSpaceDictionary;
-    private List<PdfSpotColorSpace>? _spotColorSpaces;
+    private List<PdfColorSpaceConverter>? _spotColorSpaces;
+    private List<PdfResourceNode>? _nestedResources;
 
     public PdfResourceDictionary(PdfDictionary dictionary)
     {
@@ -87,19 +88,30 @@ internal sealed class PdfResourceDictionary
         => PdfColorSpaceReference.FromDictionary(_colorSpaceDictionary, colorSpaceName);
 
     /// <summary>
-    /// Gets the spaces naming spot colorants these resources declare, each with the default color spaces of the
-    /// resources declaring it: the /ColorSpace entries, the color spaces of the images, shadings and shading patterns,
-    /// then those the resources of the forms, tiling patterns and Type 3 fonts declare.
+    /// Gets the spaces naming spot colorants these resources declare themselves: the /ColorSpace entries, then the
+    /// color spaces of the images, shadings and shading patterns.
     /// </summary>
-    /// <param name="walkedOwners">The forms, tiling patterns and Type 3 fonts already walked, whose resources are skipped.</param>
-    public IReadOnlyList<PdfSpotColorSpace> GetSpotColorSpaces(HashSet<PdfReference> walkedOwners)
+    public IReadOnlyList<PdfColorSpaceConverter> GetSpotColorSpaces()
     {
         if (_spotColorSpaces == null)
         {
-            _spotColorSpaces = CollectSpotColorSpaces(walkedOwners);
+            _spotColorSpaces = CollectSpotColorSpaces();
         }
 
         return _spotColorSpaces;
+    }
+
+    /// <summary>
+    /// Gets the resources of the forms, tiling patterns and Type 3 fonts these resources declare, each once.
+    /// </summary>
+    public IReadOnlyList<PdfResourceNode> GetNestedResources()
+    {
+        if (_nestedResources == null)
+        {
+            _nestedResources = CollectNestedResources();
+        }
+
+        return _nestedResources;
     }
 
     /// <summary>
@@ -259,36 +271,19 @@ internal sealed class PdfResourceDictionary
         return parameters;
     }
 
-    private static void AddSpotColorSpace(List<PdfSpotColorSpace> spotColorSpaces, PdfColorSpaceConverter? colorSpace, PdfDeviceColorMapping deviceColorMapping)
+    private static void AddSpotColorSpace(List<PdfColorSpaceConverter> spotColorSpaces, PdfColorSpaceConverter? colorSpace)
     {
-        if (colorSpace != null && HasSpotColorant(colorSpace))
+        if (colorSpace != null && HasSpotColorant(colorSpace) && !spotColorSpaces.Contains(colorSpace))
         {
-            AddSpotColorSpace(spotColorSpaces, new PdfSpotColorSpace(colorSpace, deviceColorMapping));
+            spotColorSpaces.Add(colorSpace);
         }
     }
 
-    private static void AddSpotColorSpace(List<PdfSpotColorSpace> spotColorSpaces, PdfSpotColorSpace spotColorSpace)
+    private static void AddNestedResources(List<PdfResourceNode> nestedResources, PdfResourceNode? resources)
     {
-        if (!spotColorSpaces.Contains(spotColorSpace))
+        if (resources != null && !nestedResources.Contains(resources))
         {
-            spotColorSpaces.Add(spotColorSpace);
-        }
-    }
-
-    private static void AddNestedResources(
-        List<PdfResourceNode> nestedResources,
-        PdfDictionary container,
-        in PdfString name,
-        PdfResourceNode? resources,
-        HashSet<PdfReference> walkedOwners)
-    {
-        if (resources != null)
-        {
-            PdfReference? reference = container.GetReference(name);
-            if (reference == null || walkedOwners.Add(reference.Value))
-            {
-                nestedResources.Add(resources);
-            }
+            nestedResources.Add(resources);
         }
     }
 
@@ -305,23 +300,28 @@ internal sealed class PdfResourceDictionary
         return false;
     }
 
-    private List<PdfSpotColorSpace> CollectSpotColorSpaces(HashSet<PdfReference> walkedOwners)
+    private List<PdfColorSpaceConverter> CollectSpotColorSpaces()
     {
         PdfResourceNode resources = new(_document, this, null);
-        List<PdfSpotColorSpace> spotColorSpaces = [];
-        List<PdfResourceNode> nestedResources = [];
+        List<PdfColorSpaceConverter> spotColorSpaces = [];
 
         if (_colorSpaceDictionary != null)
         {
             foreach (PdfString name in _colorSpaceDictionary.Keys)
             {
-                AddSpotColorSpace(spotColorSpaces, resources.ResolveColorSpace(GetColorSpace(name)), resources.DeviceColorMapping);
+                AddSpotColorSpace(spotColorSpaces, resources.ResolveColorSpace(GetColorSpace(name)));
             }
         }
 
         if (_xObjectDictionary != null)
         {
-            AddXObjects(spotColorSpaces, nestedResources, resources, _xObjectDictionary, walkedOwners);
+            foreach (PdfString name in _xObjectDictionary.Keys)
+            {
+                if (GetXObject(name) is PdfImage image)
+                {
+                    AddSpotColorSpace(spotColorSpaces, image.ColorSpace);
+                }
+            }
         }
 
         if (_shadingDictionary != null)
@@ -331,83 +331,60 @@ internal sealed class PdfResourceDictionary
                 PdfShading? shading = GetShading(name);
                 if (shading != null)
                 {
-                    AddSpotColorSpace(spotColorSpaces, resources.ResolveColorSpace(shading.ColorSpaceReference), resources.DeviceColorMapping);
+                    AddSpotColorSpace(spotColorSpaces, resources.ResolveColorSpace(shading.ColorSpaceReference));
                 }
             }
         }
 
         if (_patternDictionary != null)
         {
-            AddPatterns(spotColorSpaces, nestedResources, resources, _patternDictionary, walkedOwners);
-        }
-
-        if (_fontDictionary != null)
-        {
-            AddType3Fonts(nestedResources, _fontDictionary, walkedOwners);
-        }
-
-        foreach (PdfResourceNode nested in nestedResources)
-        {
-            foreach (PdfSpotColorSpace spotColorSpace in nested.GetSpotColorSpaces(walkedOwners))
+            foreach (PdfString name in _patternDictionary.Keys)
             {
-                AddSpotColorSpace(spotColorSpaces, spotColorSpace);
+                if (GetPattern(name) is PdfShadingPattern shadingPattern)
+                {
+                    AddSpotColorSpace(spotColorSpaces, resources.ResolveColorSpace(shadingPattern.Shading.ColorSpaceReference));
+                }
             }
         }
 
         return spotColorSpaces;
     }
 
-    private void AddXObjects(
-        List<PdfSpotColorSpace> spotColorSpaces,
-        List<PdfResourceNode> nestedResources,
-        PdfResourceNode resources,
-        PdfDictionary xObjectDictionary,
-        HashSet<PdfReference> walkedOwners)
+    private List<PdfResourceNode> CollectNestedResources()
     {
-        foreach (PdfString name in xObjectDictionary.Keys)
+        List<PdfResourceNode> nestedResources = [];
+
+        if (_xObjectDictionary != null)
         {
-            switch (GetXObject(name))
+            foreach (PdfString name in _xObjectDictionary.Keys)
             {
-                case PdfImage image:
+                if (GetXObject(name) is PdfForm form)
                 {
-                    AddSpotColorSpace(spotColorSpaces, image.ColorSpace, resources.DeviceColorMapping);
-                    break;
-                }
-                case PdfForm form:
-                {
-                    AddNestedResources(nestedResources, xObjectDictionary, name, form.Resources, walkedOwners);
-                    break;
+                    AddNestedResources(nestedResources, form.Resources);
                 }
             }
         }
-    }
 
-    private void AddPatterns(
-        List<PdfSpotColorSpace> spotColorSpaces,
-        List<PdfResourceNode> nestedResources,
-        PdfResourceNode resources,
-        PdfDictionary patternDictionary,
-        HashSet<PdfReference> walkedOwners)
-    {
-        foreach (PdfString name in patternDictionary.Keys)
+        if (_patternDictionary != null)
         {
-            switch (GetPattern(name))
+            foreach (PdfString name in _patternDictionary.Keys)
             {
-                case PdfShadingPattern shadingPattern:
+                if (GetPattern(name) is PdfTilingPattern tilingPattern)
                 {
-                    AddSpotColorSpace(spotColorSpaces, resources.ResolveColorSpace(shadingPattern.Shading.ColorSpaceReference), resources.DeviceColorMapping);
-                    break;
-                }
-                case PdfTilingPattern tilingPattern:
-                {
-                    AddNestedResources(nestedResources, patternDictionary, name, tilingPattern.Resources, walkedOwners);
-                    break;
+                    AddNestedResources(nestedResources, tilingPattern.Resources);
                 }
             }
         }
+
+        if (_fontDictionary != null)
+        {
+            AddType3Fonts(nestedResources, _fontDictionary);
+        }
+
+        return nestedResources;
     }
 
-    private void AddType3Fonts(List<PdfResourceNode> nestedResources, PdfDictionary fontDictionary, HashSet<PdfReference> walkedOwners)
+    private void AddType3Fonts(List<PdfResourceNode> nestedResources, PdfDictionary fontDictionary)
     {
         foreach (PdfString name in fontDictionary.Keys)
         {
@@ -416,7 +393,7 @@ internal sealed class PdfResourceDictionary
                 && font.GetNameOrDefault(PdfTokens.SubtypeKey).AsEnum<PdfFontSubType>() == PdfFontSubType.Type3
                 && GetFont(name) is PdfType3Font type3Font)
             {
-                AddNestedResources(nestedResources, fontDictionary, name, type3Font.Resources, walkedOwners);
+                AddNestedResources(nestedResources, type3Font.Resources);
             }
         }
     }

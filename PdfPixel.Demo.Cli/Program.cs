@@ -114,7 +114,7 @@ internal sealed class Program
             page.Render(pageContent, new PdfRenderingParameters(), executionObserver);
 
             // Draws the page content as the page group, put on the paper.
-            processor.Process(page.CreatePageGroup(new DrawRecordingCommand(pageContent)));
+            processor.Process(page.CreatePageGroup(pageContent));
 
             // Annotations (comments, stamps, links, etc.) are drawn over the page, outside the page group.
             foreach (PdfPageAnnotation annotation in page.GetAnnotations())

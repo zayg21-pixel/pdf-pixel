@@ -119,11 +119,11 @@ public sealed class PdfIccColorSpaceConverter : PdfColorSpaceConverter
     }
 
     /// <inheritdoc />
-    public override ChainedColorTransform? GetProfileConnectionTransform(PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
+    public override ChainedColorTransform? GetProfileConnectionTransform(PdfDeviceColorMapping mapping, PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
     {
         if (_useDefault || _iccTransform == null)
         {
-            return Alternate.GetProfileConnectionTransform(renderingIntent, useBlackPointCompensation);
+            return GetAlternateProfileConnectionTransform(mapping, renderingIntent, useBlackPointCompensation);
         }
         else
         {
@@ -133,11 +133,11 @@ public sealed class PdfIccColorSpaceConverter : PdfColorSpaceConverter
     }
 
     /// <inheritdoc />
-    public override ChainedColorTransform? GetFromProfileConnectionTransform(PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
+    public override ChainedColorTransform? GetFromProfileConnectionTransform(PdfDeviceColorMapping mapping, PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
     {
         if (_useDefault || _iccTransform == null)
         {
-            return Alternate.GetFromProfileConnectionTransform(renderingIntent, useBlackPointCompensation);
+            return GetAlternateFromProfileConnectionTransform(mapping, renderingIntent, useBlackPointCompensation);
         }
         else
         {
@@ -149,8 +149,46 @@ public sealed class PdfIccColorSpaceConverter : PdfColorSpaceConverter
             }
             else
             {
-                return Alternate.GetFromProfileConnectionTransform(renderingIntent, useBlackPointCompensation);
+                return GetAlternateFromProfileConnectionTransform(mapping, renderingIntent, useBlackPointCompensation);
             }
+        }
+    }
+
+    /// <summary>
+    /// Returns the transform of the alternate space to the profile connection space: through the color space
+    /// <paramref name="mapping"/> maps it to, which interprets its own device color spaces as they are, otherwise
+    /// through the alternate itself.
+    /// </summary>
+    private ChainedColorTransform? GetAlternateProfileConnectionTransform(PdfDeviceColorMapping mapping, PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
+    {
+        PdfColorSpaceConverter? mappedColorSpace = mapping.Find(Alternate);
+
+        if (mappedColorSpace == null)
+        {
+            return Alternate.GetProfileConnectionTransform(mapping, renderingIntent, useBlackPointCompensation);
+        }
+        else
+        {
+            return mappedColorSpace.GetProfileConnectionTransform(PdfDeviceColorMapping.None, renderingIntent, useBlackPointCompensation);
+        }
+    }
+
+    /// <summary>
+    /// Returns the transform of the profile connection space to the alternate space: through the color space
+    /// <paramref name="mapping"/> maps it to, which interprets its own device color spaces as they are, otherwise
+    /// through the alternate itself.
+    /// </summary>
+    private ChainedColorTransform? GetAlternateFromProfileConnectionTransform(PdfDeviceColorMapping mapping, PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
+    {
+        PdfColorSpaceConverter? mappedColorSpace = mapping.Find(Alternate);
+
+        if (mappedColorSpace == null)
+        {
+            return Alternate.GetFromProfileConnectionTransform(mapping, renderingIntent, useBlackPointCompensation);
+        }
+        else
+        {
+            return mappedColorSpace.GetFromProfileConnectionTransform(PdfDeviceColorMapping.None, renderingIntent, useBlackPointCompensation);
         }
     }
 }

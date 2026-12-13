@@ -18,12 +18,14 @@ namespace PdfPixel.Resources;
 /// resources inherited from the page tree. Each name is looked up in the own dictionary first and then
 /// in the inherited resources.
 /// </summary>
-internal sealed class PdfResourceNode
+public sealed class PdfResourceNode
 {
     private readonly ILogger<PdfResourceNode> _logger;
     private readonly PdfResourceDictionary _resources;
     private readonly PdfResourceNode? _parent;
     private readonly PdfColorSpaceResolver _colorSpaceResolver;
+    private List<PdfColorSpaceConverter>? _spotColorSpaces;
+    private List<PdfResourceNode>? _nestedResources;
 
     /// <summary>
     /// Initializes a new instance.
@@ -31,7 +33,7 @@ internal sealed class PdfResourceNode
     /// <param name="document">Owning document.</param>
     /// <param name="resources">Own resource dictionary.</param>
     /// <param name="parent">Inherited resources, or null when nothing is inherited.</param>
-    public PdfResourceNode(IPdfDocumentInternal document, PdfResourceDictionary resources, PdfResourceNode? parent)
+    internal PdfResourceNode(IPdfDocumentInternal document, PdfResourceDictionary resources, PdfResourceNode? parent)
     {
         _logger = document.LoggerFactory.CreateLogger<PdfResourceNode>();
         _resources = resources;
@@ -49,10 +51,42 @@ internal sealed class PdfResourceNode
     public PdfDeviceColorMapping DeviceColorMapping { get; }
 
     /// <summary>
+    /// Returns the spaces naming spot colorants these resources declare themselves, inherited ones included: their
+    /// /ColorSpace entries and the color spaces of their images, shadings and shading patterns.
+    /// </summary>
+    public IReadOnlyList<PdfColorSpaceConverter> GetSpotColorSpaces()
+    {
+        if (_spotColorSpaces == null)
+        {
+            _spotColorSpaces = CollectSpotColorSpaces();
+        }
+
+        return _spotColorSpaces;
+    }
+
+    /// <summary>
+    /// Returns the resources of the forms, tiling patterns and Type 3 fonts nested in these resources, at any depth,
+    /// each once, depth first in the order the resources declare them.
+    /// </summary>
+    public IReadOnlyList<PdfResourceNode> GetNestedResources()
+    {
+        if (_nestedResources == null)
+        {
+            List<PdfResourceNode> nestedResources = [];
+            HashSet<PdfResourceNode> walkedResources = [this];
+
+            AddNestedResources(this, nestedResources, walkedResources);
+            _nestedResources = nestedResources;
+        }
+
+        return _nestedResources;
+    }
+
+    /// <summary>
     /// Creates resources holding no resource dictionary entries.
     /// </summary>
     /// <param name="document">Owning document.</param>
-    public static PdfResourceNode CreateEmpty(IPdfDocumentInternal document)
+    internal static PdfResourceNode CreateEmpty(IPdfDocumentInternal document)
     {
         PdfResourceDictionary emptyResources = new(new PdfDictionary(document));
         return new PdfResourceNode(document, emptyResources, null);
@@ -185,7 +219,7 @@ internal sealed class PdfResourceNode
     /// <summary>
     /// Get the graphics state parameters of an ExtGState by resource name. Returns null if not found.
     /// </summary>
-    public PdfGraphicsStateParameters? GetGraphicsStateParameters(in PdfString graphicsStateName)
+    internal PdfGraphicsStateParameters? GetGraphicsStateParameters(in PdfString graphicsStateName)
     {
         for (var node = this; node != null; node = node._parent)
         {
@@ -255,21 +289,15 @@ internal sealed class PdfResourceNode
     }
 
     /// <summary>
-    /// Gets the spaces naming spot colorants these resources declare, inherited ones included.
+    /// Returns the spaces naming spot colorants these resources declare themselves, inherited ones included.
     /// </summary>
-    public List<PdfSpotColorSpace> GetSpotColorSpaces() => GetSpotColorSpaces([]);
-
-    /// <summary>
-    /// Gets the spaces naming spot colorants these resources declare, inherited ones included.
-    /// </summary>
-    /// <param name="walkedOwners">The forms, tiling patterns and Type 3 fonts already walked, whose resources are skipped.</param>
-    public List<PdfSpotColorSpace> GetSpotColorSpaces(HashSet<PdfReference> walkedOwners)
+    private List<PdfColorSpaceConverter> CollectSpotColorSpaces()
     {
-        List<PdfSpotColorSpace> spotColorSpaces = [];
+        List<PdfColorSpaceConverter> spotColorSpaces = [];
 
         for (var node = this; node != null; node = node._parent)
         {
-            foreach (PdfSpotColorSpace spotColorSpace in node._resources.GetSpotColorSpaces(walkedOwners))
+            foreach (PdfColorSpaceConverter spotColorSpace in node._resources.GetSpotColorSpaces())
             {
                 if (!spotColorSpaces.Contains(spotColorSpace))
                 {
@@ -281,13 +309,28 @@ internal sealed class PdfResourceNode
         return spotColorSpaces;
     }
 
+    private static void AddNestedResources(PdfResourceNode resources, List<PdfResourceNode> nestedResources, HashSet<PdfResourceNode> walkedResources)
+    {
+        for (PdfResourceNode? node = resources; node != null; node = node._parent)
+        {
+            foreach (PdfResourceNode declaredResources in node._resources.GetNestedResources())
+            {
+                if (walkedResources.Add(declaredResources))
+                {
+                    nestedResources.Add(declaredResources);
+                    AddNestedResources(declaredResources, nestedResources, walkedResources);
+                }
+            }
+        }
+    }
+
     private PdfColorSpaceConverter? ResolveDeviceColorSpace(in PdfString defaultKey, int componentCount)
     {
         PdfColorSpaceReference defaultColorSpace = GetColorSpace(defaultKey);
         if (defaultColorSpace.IsPresent)
         {
             PdfColorSpaceConverter? converter = ResolveColorSpace(defaultColorSpace, -1);
-            if (converter != null && converter.Components == componentCount)
+            if (converter != null && !converter.IsDevice && converter.Components == componentCount)
             {
                 return converter;
             }

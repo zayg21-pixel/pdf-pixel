@@ -61,19 +61,6 @@ public sealed class PdfCommandRecorder : IPdfCommandProcessor
                     matrix = matrix.PreConcat(((ConcatMatrixCommand)command).Matrix);
                     continue;
                 }
-                case PdfCommandKind.DrawRecording:
-                {
-                    var recordingCommand = (DrawRecordingCommand)command;
-                    PdfRectangle? recordingBounds = recordingCommand.Recorder.GetBounds();
-                    commandBounds = null;
-
-                    if (recordingBounds != null)
-                    {
-                        commandBounds = recordingCommand.Matrix.MapRect(recordingBounds.Value);
-                    }
-
-                    break;
-                }
                 case PdfCommandKind.DrawAnnotation:
                 {
                     commandBounds = null;
@@ -158,16 +145,28 @@ public sealed class PdfCommandRecorder : IPdfCommandProcessor
     }
 
     /// <summary>
-    /// Returns the recorded commands that paint, those of nested recordings in their place: paint commands other than
-    /// clips, and annotations.
+    /// Returns whether any of the recorded commands paints with overprint, nested groups and pattern content included,
+    /// the paint of an uncolored group in place of its commands', soft masks excluded.
+    /// </summary>
+    public bool UsesOverprint()
+    {
+        PdfOverprintCollector overprint = new();
+        overprint.AddRecording(this);
+
+        return overprint.UsesOverprint;
+    }
+
+    /// <summary>
+    /// Returns the recorded commands that paint, those of nested groups without a transparency group in their place:
+    /// paint commands other than clips, and annotations.
     /// </summary>
     private IEnumerable<IPdfCommand> GetPaintingCommands()
     {
         foreach (IPdfCommand command in _commands)
         {
-            if (command.Kind == PdfCommandKind.DrawRecording)
+            if (command is DrawGroupCommand { Group.TransparencyGroup: null } groupCommand)
             {
-                foreach (IPdfCommand nestedCommand in ((DrawRecordingCommand)command).Recorder.GetPaintingCommands())
+                foreach (IPdfCommand nestedCommand in groupCommand.Recording.GetPaintingCommands())
                 {
                     yield return nestedCommand;
                 }

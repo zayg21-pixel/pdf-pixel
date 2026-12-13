@@ -37,15 +37,15 @@ internal sealed class SnapColorConverter
         _processComponentCount = targetComponentCount;
         _componentCount = targetComponentCount + key.SpotColorants.Count;
         IsIdentity = key.TransferFunction == null
-            && ReferenceEquals(key.DeviceColorMapping.Map(key.SourceColorSpace), key.TargetColorSpace);
+            && ReferenceEquals(key.SourceColorSpace, key.TargetColorSpace);
 
         IPdfColorTransform colorTransform = PdfColorTransformFactory.Create(
             key.SourceColorSpace,
-            key.DeviceColorMapping,
+            key.SourceDeviceColorMapping,
             key.TargetColorSpace,
+            key.TargetDeviceColorMapping,
             key.RenderingIntent,
-            key.UseBlackPointCompensation,
-            key.DeviceProfiles);
+            key.UseBlackPointCompensation);
 
         if (key.TransferFunction == null)
         {
@@ -71,7 +71,7 @@ internal sealed class SnapColorConverter
             && separation.Colorants[0].Colorant == PdfColorant.All;
         _unpaintedProcessValue = (key.TargetColorSpace.GetBlendingColorModel() == SnapBlendingColorModel.Cmyk) ? 0f : 1f;
 
-        PdfColorantMapping? mapping = PdfColorTransformFactory.GetColorantMapping(key.SourceColorSpace, key.TargetColorSpace, key.DeviceProfiles, key.SpotColorants.Colorants);
+        PdfColorantMapping? mapping = PdfColorTransformFactory.GetColorantMapping(key.SourceColorSpace, key.TargetColorSpace, key.SpotColorants.Colorants);
 
         if (mapping == null)
         {
@@ -95,9 +95,9 @@ internal sealed class SnapColorConverter
             }
         }
 
-        if (key.DeviceProfiles.IsDeviceCmyk(key.TargetColorSpace))
+        if (key.TargetColorSpace is PdfDeviceCmykColorSpaceConverter)
         {
-            _deviceCmykTransform = PdfColorTransformFactory.CreateDeviceCmykTransform(key.SourceColorSpace, key.TargetColorSpace, key.DeviceProfiles);
+            _deviceCmykTransform = PdfColorTransformFactory.CreateDeviceCmykTransform(key.SourceColorSpace, key.TargetColorSpace);
         }
     }
 

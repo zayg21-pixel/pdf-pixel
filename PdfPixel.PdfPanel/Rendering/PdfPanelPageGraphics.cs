@@ -62,7 +62,7 @@ internal sealed class PdfPanelPageGraphics
         {
             if (layer != null)
             {
-                recorder.Process(new DrawRecordingCommand(layer));
+                recorder.Process(new DrawGroupCommand(layer));
             }
         }
 

@@ -9,20 +9,23 @@ namespace PdfPixel.Commands;
 /// <summary>
 /// A soft mask (ISO 32000-2 11.6.5), positioned in the space current when it was set.
 /// </summary>
-public sealed class PdfSoftMaskSource
+public sealed class PdfSoftMaskSource : IPdfGroupContent
 {
     internal PdfSoftMaskSource(
         PdfSoftMaskSubtype subtype,
-        PdfGroupSource group,
+        PdfCommandRecorder recording,
+        PdfGroup group,
         in PdfRectangle boundingBox,
         PdfPaint? backdropPaint,
         PdfTransferFunction? transferFunction)
     {
         Subtype = subtype;
+        Recording = recording ?? throw new ArgumentNullException(nameof(recording));
         Group = group ?? throw new ArgumentNullException(nameof(group));
         BoundingBox = boundingBox;
         BackdropPaint = backdropPaint;
         TransferFunction = transferFunction;
+        Bounds = PaintBounds.GetGroupBounds(recording, group);
     }
 
     /// <summary>
@@ -30,10 +33,14 @@ public sealed class PdfSoftMaskSource
     /// </summary>
     public PdfSoftMaskSubtype Subtype { get; }
 
-    /// <summary>
-    /// Gets the group whose result gives the mask values.
-    /// </summary>
-    public PdfGroupSource Group { get; }
+    /// <inheritdoc />
+    public PdfCommandRecorder Recording { get; }
+
+    /// <inheritdoc />
+    public PdfGroup Group { get; }
+
+    /// <inheritdoc />
+    public PdfRectangle? Bounds { get; }
 
     /// <summary>
     /// Gets the group's bounding box, in the space of its recording.
