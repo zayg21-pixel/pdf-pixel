@@ -62,6 +62,22 @@ public sealed class MemorySampler : IDisposable
         GC.WaitForPendingFinalizers();
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, blocking: true, compacting: true);
         FullCollection retained = CreateFullCollection(GC.GetGCMemoryInfo(GCKind.FullBlocking), "retained");
+        // TODO: temporary probe for the issue17190 retained-memory investigation, remove when done.
+        GCMemoryInfo probeInfo = GC.GetGCMemoryInfo(GCKind.FullBlocking);
+        Console.WriteLine($"PROBE after compacting full GCs: private {ReadPrivateBytes() / 1048576.0:F1} MB, GC committed {probeInfo.TotalCommittedBytes / 1048576.0:F1} MB, heap size {probeInfo.HeapSizeBytes / 1048576.0:F1} MB");
+        System.Threading.Thread.Sleep(5000);
+        Console.WriteLine($"PROBE 5 s later: private {ReadPrivateBytes() / 1048576.0:F1} MB, GC committed {GC.GetGCMemoryInfo().TotalCommittedBytes / 1048576.0:F1} MB");
+
+        for (int probeIndex = 1; probeIndex <= 20; probeIndex++)
+        {
+            GC.Collect();
+            System.Threading.Thread.Sleep(200);
+
+            if (probeIndex % 5 == 0)
+            {
+                Console.WriteLine($"PROBE after {probeIndex} more full GCs: private {ReadPrivateBytes() / 1048576.0:F1} MB");
+            }
+        }
 
         string samplesPath = Path.Combine(outputDirectory, "memory-samples.csv");
         string collectionsPath = Path.Combine(outputDirectory, "memory-full-collections.csv");

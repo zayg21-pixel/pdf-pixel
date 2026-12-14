@@ -1,19 +1,22 @@
-using Microsoft.Extensions.Logging;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
-using PdfPixel.Memory;
 using System;
+using System.Collections.Generic;
 using System.IO;
 
 namespace PdfPixel.Imaging.Decoding;
 
-internal class RawImageDecoder : PdfImageDecoder
+/// <summary>
+/// Decodes the samples of an image stored as is, reading its decoded stream row by row.
+/// </summary>
+internal sealed class RawImageDecoder : PdfRowImageDecoder
 {
     private readonly PdfColorSpaceConverter _colorSpaceConverter;
 
     private PdfImageSampleInfo? _sampleInfo;
-    private ReadOnlyMemory<byte>? _data;
+    private Stream? _dataStream;
+    private byte[]? _readBuffer;
 
     public RawImageDecoder(PdfImage image)
         : base(image)
@@ -26,54 +29,8 @@ internal class RawImageDecoder : PdfImageDecoder
             ?? PdfColorSpaceResolver.ResolveDeviceConverter(defaultColorSpace);
     }
 
-    protected override PdfDecodedImageCache DecodedCache => Image.Document.ImageCache.WholeImages;
-
-    public override PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, int tileSize, IPdfExecutionObserver? observer)
-    {
-        PdfImageSampleInfo sampleInfo = EnsureSampleInfo(tileSize);
-
-        if (_data == null)
-        {
-            _data = DecodedCache.AcquireDecoded(Image, PdfImageCacheKey.WholeImage);
-        }
-
-        if (_data == null)
-        {
-            int? dataLength = PdfImage.ComputeRawDataLength(Image.Width, Image.Height, sampleInfo.BitsPerComponent, sampleInfo.ComponentCount);
-            PdfMemoryBlock data = ReadData(dataLength, observer);
-            // TODO: [HIGH] whole implementation here is useless bug, RAW images can be enormous, but decoding is cheap, we do NEVER want to cache them fully, moreover to do never want to store fully decoded image in memory ALONGSIDE with tiles
-            
-            _data = data.Memory;
-            DecodedCache.PutDecoded(Image, PdfImageCacheKey.WholeImage, data);
-        }
-
-        return new PdfImageDecodeInfo(sampleInfo, null);
-    }
-
-    public override PdfImageTile? GetTile(int tileIndex, IPdfExecutionObserver? observer)
-    {
-        if (_sampleInfo == null || _data == null)
-        {
-            throw new InvalidOperationException("No tiles are selected.");
-        }
-
-        int rowStride = PdfImageTileSelection.GetRowStride(_sampleInfo, Image.Width);
-
-        return CreateBitmapTile(_sampleInfo, _data.Value, rowStride, tileIndex);
-    }
-
-    protected override void DropTiles()
-    {
-        if (_data != null)
-        {
-            DecodedCache.ReleaseDecoded(Image, PdfImageCacheKey.WholeImage);
-            _data = null;
-        }
-    }
-
-    protected override long GetCacheCapacity(PdfImageCacheParameters cacheParameters) => cacheParameters.WholeImageCacheCapacity;
-
-    private PdfImageSampleInfo EnsureSampleInfo(int tileSize)
+    /// <inheritdoc />
+    protected override PdfImageSampleInfo SelectSamples(in PdfIntegerSize targetSize, int tileSize, IPdfExecutionObserver? observer)
     {
         if (_sampleInfo == null || !HasTileSize(_sampleInfo, tileSize))
         {
@@ -85,16 +42,46 @@ internal class RawImageDecoder : PdfImageDecoder
         return _sampleInfo;
     }
 
-    private PdfMemoryBlock ReadData(int? length, IPdfExecutionObserver? observer)
+    /// <inheritdoc />
+    protected override void BeginRows(PdfImageSampleInfo samples, IReadOnlyList<PdfIntegerRectangle> regions, IPdfExecutionObserver? observer)
     {
-        PdfMemoryBlock data = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.WholeImages, length, observer);
+        // TODO: [HIGH] whole implementation here is useless bug, RAW images can be enormous, but decoding is cheap, we do NEVER want to cache them fully. Streaming alone changes nothing: the whole region is copied into tiles at once and kept in the tile cache until the page's batch ends (Manual mode), so issue17190_1 still rents 520 MB. Decode one band of tiles per miss with the stream kept open, release the bands the reader left, never cache raw tiles; readers must go forward (SNAP-TODO 1.3).
+        _dataStream = Image.Stream.OpenDecodedStream();
+        _readBuffer = new byte[PdfImageTileSelection.GetRowStride(samples, samples.Grid.ImageSize.Width)];
+    }
 
-        if (length != null && data.Memory.Length < length.Value)
+    /// <inheritdoc />
+    protected override bool TryReadRow(in Span<byte> destination, IPdfExecutionObserver? observer)
+    {
+        if (_dataStream == null || _readBuffer == null)
         {
-            data.Dispose();
-            throw new EndOfStreamException("Premature end of raw stream at image row");
+            return false;
         }
 
-        return data;
+        int bytesRead = 0;
+
+        while (bytesRead < destination.Length)
+        {
+            int read = _dataStream.Read(_readBuffer, bytesRead, destination.Length - bytesRead);
+
+            if (read == 0)
+            {
+                return false;
+            }
+
+            bytesRead += read;
+        }
+
+        _readBuffer.AsSpan(0, destination.Length).CopyTo(destination);
+
+        return true;
+    }
+
+    /// <inheritdoc />
+    protected override void EndRows()
+    {
+        _dataStream?.Dispose();
+        _dataStream = null;
+        _readBuffer = null;
     }
 }

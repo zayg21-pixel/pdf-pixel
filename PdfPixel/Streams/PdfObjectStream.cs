@@ -148,6 +148,19 @@ public sealed class PdfObjectStream
         => new PdfMemoryBlockStream(DecodeAsMemory(category, expectedLength));
 
     /// <summary>
+    /// Returns a forward-only stream over the decoded bytes, decoding them as they are read (caller disposes).
+    /// </summary>
+    public Stream OpenDecodedStream()
+    {
+        if (!HasContent)
+        {
+            return Stream.Null;
+        }
+
+        return _streamDecoder.DecodeContentAsStream(GetRawStream(), Filters);
+    }
+
+    /// <summary>
     /// Decodes the stream into a block of the document's memory pool rented for <paramref name="category"/>, as long
     /// as the decoded bytes (caller disposes). <paramref name="expectedLength"/> is the decoded length the caller
     /// expects, a hint for the first allocation; without it the stream's /DL is used.
