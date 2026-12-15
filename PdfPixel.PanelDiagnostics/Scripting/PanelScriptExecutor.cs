@@ -136,6 +136,18 @@ public abstract class PanelScriptExecutor : IDisposable
     /// </summary>
     protected abstract void Search(string query);
 
+    /// <summary>
+    /// Shows the host's page thumbnails, or hides them when <paramref name="visible"/> is <see langword="false"/>; the
+    /// default throws, for hosts that show no thumbnails.
+    /// </summary>
+    protected virtual void ShowThumbnails(bool visible) => throw new NotSupportedException("The host shows no thumbnails.");
+
+    /// <summary>
+    /// Scrolls the host's page thumbnails to <paramref name="offset"/>, in the host's scroll units; the default throws,
+    /// for hosts that show no thumbnails.
+    /// </summary>
+    protected virtual void ScrollThumbnails(float offset) => throw new NotSupportedException("The host shows no thumbnails.");
+
     private void Replay(string pdfPath, List<PanelScriptLine> script, PdfMemoryPool memoryPool, MemorySampler memorySampler)
     {
         WaitUntilRendered();
@@ -157,6 +169,10 @@ public abstract class PanelScriptExecutor : IDisposable
             if (line.Name == "close")
             {
                 Profiler.PrintPoolStatistics("after close", memoryPool.GetStatistics());
+            }
+            else if (line.Name == "gc")
+            {
+                Profiler.PrintPoolStatistics("after gc", memoryPool.GetStatistics());
             }
         }
 
@@ -203,6 +219,17 @@ public abstract class PanelScriptExecutor : IDisposable
                 break;
             case "close":
                 Close();
+                break;
+            case "gc":
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                break;
+            case "thumbnails":
+                ShowThumbnails(arguments[0] != 0);
+                break;
+            case "thumbnails_scroll":
+                ScrollThumbnails(arguments[0]);
                 break;
         }
     }

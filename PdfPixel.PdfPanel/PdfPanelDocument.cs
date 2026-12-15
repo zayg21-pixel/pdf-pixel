@@ -22,7 +22,6 @@ namespace PdfPixel.PdfPanel;
 public sealed class PdfPanelDocument : IDisposable
 {
     private readonly PdfPanelPage[] _pages;
-    private readonly object _disposeLocker = new();
     private bool _disposed;
 
     private PdfPanelDocument(
@@ -227,20 +226,18 @@ public sealed class PdfPanelDocument : IDisposable
     /// </summary>
     private void ReleaseRasters(List<PdfPageRaster> rasters)
     {
-        lock (_disposeLocker)
-        {
-            if (!_disposed)
-            {
-                Scheduler.ReleaseRasters(rasters);
-                return;
-            }
-        }
-
         lock (DocumentLocker)
         {
-            foreach (PdfPageRaster raster in rasters)
+            if (_disposed)
             {
-                raster.Dispose();
+                foreach (PdfPageRaster raster in rasters)
+                {
+                    raster.Dispose();
+                }
+            }
+            else
+            {
+                Scheduler.ReleaseRasters(rasters);
             }
         }
     }
@@ -301,7 +298,7 @@ public sealed class PdfPanelDocument : IDisposable
     /// </summary>
     public void Dispose()
     {
-        lock (_disposeLocker)
+        lock (DocumentLocker)
         {
             if (_disposed)
             {
@@ -309,14 +306,17 @@ public sealed class PdfPanelDocument : IDisposable
             }
 
             _disposed = true;
+        }
 
-            Scheduler.Dispose();
+        Scheduler.Dispose();
 
-            foreach (PdfPanelPage page in _pages)
-            {
-                page.CacheEntry.Dispose();
-            }
+        foreach (PdfPanelPage page in _pages)
+        {
+            page.CacheEntry.Dispose();
+        }
 
+        lock (DocumentLocker)
+        {
             SnapCache.Clear();
         }
     }

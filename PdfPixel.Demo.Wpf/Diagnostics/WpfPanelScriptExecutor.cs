@@ -3,12 +3,15 @@ using PdfPixel.Diagnostics;
 using PdfPixel.Memory;
 using PdfPixel.PanelDiagnostics.Scripting;
 using PdfPixel.PdfPanel;
+using PdfPixel.PdfPanel.Mvvm;
 using PdfPixel.PdfPanel.Wpf;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Threading;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
 
@@ -128,6 +131,32 @@ internal sealed class WpfPanelScriptExecutor : PanelScriptExecutor
     /// <inheritdoc />
     protected override void Search(string query) => _viewModel.SelectedTab.SearchQuery = query;
 
+    /// <inheritdoc />
+    protected override void ShowThumbnails(bool visible)
+    {
+        if (visible)
+        {
+            _viewModel.SelectedTab.SidePanel = DocumentSidePanel.Thumbnails;
+        }
+        else
+        {
+            _viewModel.SelectedTab.SidePanel = DocumentSidePanel.None;
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void ScrollThumbnails(float offset)
+    {
+        ListBox thumbnailList = FindThumbnailList(_window);
+
+        if (thumbnailList == null)
+        {
+            throw new InvalidOperationException("The window shows no thumbnails.");
+        }
+
+        FindDescendant<ScrollViewer>(thumbnailList).ScrollToVerticalOffset(offset);
+    }
+
     private static void Replay(Window window, MainWindowViewModel viewModel, string pdfPath, string scriptPath, ProfileMode profile)
     {
         string outputDirectory = Path.GetDirectoryName(Path.GetFullPath(scriptPath)) ?? Environment.CurrentDirectory;
@@ -163,6 +192,49 @@ internal sealed class WpfPanelScriptExecutor : PanelScriptExecutor
         }
 
         return panel;
+    }
+
+    private static ListBox FindThumbnailList(DependencyObject element)
+    {
+        if (element is ListBox list && list.IsVisible && list.ItemsSource is IReadOnlyList<PdfThumbnailViewModel>)
+        {
+            return list;
+        }
+
+        for (int childIndex = 0; childIndex < VisualTreeHelper.GetChildrenCount(element); childIndex++)
+        {
+            ListBox found = FindThumbnailList(VisualTreeHelper.GetChild(element, childIndex));
+
+            if (found != null)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    private static T FindDescendant<T>(DependencyObject element)
+        where T : DependencyObject
+    {
+        for (int childIndex = 0; childIndex < VisualTreeHelper.GetChildrenCount(element); childIndex++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(element, childIndex);
+
+            if (child is T match)
+            {
+                return match;
+            }
+
+            T found = FindDescendant<T>(child);
+
+            if (found != null)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     private static WpfPdfPanel FindVisiblePanel(DependencyObject element)

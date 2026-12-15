@@ -23,6 +23,9 @@ public sealed class PanelScriptLine
         ["page"] = 1,
         ["sleep"] = 1,
         ["close"] = 0,
+        ["gc"] = 0,
+        ["thumbnails"] = 1,
+        ["thumbnails_scroll"] = 1,
     };
 
     private PanelScriptLine(string text, string name, float[] arguments, string? path, string? query, bool? fitsWidth)

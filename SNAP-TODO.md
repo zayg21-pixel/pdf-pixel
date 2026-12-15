@@ -2,10 +2,6 @@
 
 Items are numbered per section (section.item); removing an item never renumbers the others.
 
-## 1. Memory
-
-- 1.2 Thumbnails are never let go: scrolling the thumbnails of an 800+ page document drains all memory. A thumbnail's cache is dropped when it becomes invisible. `PdfThumbnailViewModel.IsVisible = false` disposes its request; the WPF demo sets it when the ListBox virtualizes an item away (`CleanUpVirtualizedItem`), never when the side panel is collapsed.
-
 ## 2. Color
 
 - 2.2 ICCBased: parse and expose `/Range` (`PdfRange[]`, default [0 1] per component), used as the decode of images without `Decode` (Table 88) as Lab does; expose `/Metadata`.
