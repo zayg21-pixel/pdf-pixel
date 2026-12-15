@@ -16,7 +16,9 @@ internal sealed class RawImageDecoder : PdfRowImageDecoder
 
     private PdfImageSampleInfo? _sampleInfo;
     private Stream? _dataStream;
-    private byte[]? _readBuffer;
+#if NETSTANDARD2_0
+    private byte[] _readBuffer = Array.Empty<byte>();
+#endif
 
     public RawImageDecoder(PdfImage image)
         : base(image)
@@ -47,13 +49,15 @@ internal sealed class RawImageDecoder : PdfRowImageDecoder
     {
         // TODO: [HIGH] whole implementation here is useless bug, RAW images can be enormous, but decoding is cheap, we do NEVER want to cache them fully. Streaming alone changes nothing: the whole region is copied into tiles at once and kept in the tile cache until the page's batch ends (Manual mode), so issue17190_1 still rents 520 MB. Tile mode (SNAP-TODO 1.3): tiles handed out forward, empty outside the region; raw decodes per band internally with the stream kept open, one band alive, never caching its tiles.
         _dataStream = Image.Stream.OpenDecodedStream();
+#if NETSTANDARD2_0
         _readBuffer = new byte[PdfImageTileSelection.GetRowStride(samples, samples.Grid.ImageSize.Width)];
+#endif
     }
 
     /// <inheritdoc />
     protected override bool TryReadRow(in Span<byte> destination, IPdfExecutionObserver? observer)
     {
-        if (_dataStream == null || _readBuffer == null)
+        if (_dataStream == null)
         {
             return false;
         }
@@ -62,7 +66,7 @@ internal sealed class RawImageDecoder : PdfRowImageDecoder
 
         while (bytesRead < destination.Length)
         {
-            int read = _dataStream.Read(_readBuffer, bytesRead, destination.Length - bytesRead);
+            int read = ReadInto(_dataStream, destination.Slice(bytesRead));
 
             if (read == 0)
             {
@@ -72,8 +76,6 @@ internal sealed class RawImageDecoder : PdfRowImageDecoder
             bytesRead += read;
         }
 
-        _readBuffer.AsSpan(0, destination.Length).CopyTo(destination);
-
         return true;
     }
 
@@ -82,6 +84,25 @@ internal sealed class RawImageDecoder : PdfRowImageDecoder
     {
         _dataStream?.Dispose();
         _dataStream = null;
-        _readBuffer = null;
+#if NETSTANDARD2_0
+        _readBuffer = Array.Empty<byte>();
+#endif
     }
+
+    /// <summary>
+    /// Reads the next decoded bytes of <paramref name="dataStream"/> into <paramref name="destination"/>; returns how
+    /// many were read.
+    /// </summary>
+#if NETSTANDARD2_0
+    private int ReadInto(Stream dataStream, in Span<byte> destination)
+    {
+        int read = dataStream.Read(_readBuffer, 0, Math.Min(destination.Length, _readBuffer.Length));
+
+        _readBuffer.AsSpan(0, read).CopyTo(destination);
+
+        return read;
+    }
+#else
+    private static int ReadInto(Stream dataStream, in Span<byte> destination) => dataStream.Read(destination);
+#endif
 }

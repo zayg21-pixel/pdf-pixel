@@ -81,27 +81,13 @@ internal sealed class PdfDecryptStream : Stream
             throw new ArgumentException("offset and count exceed buffer length.", nameof(count));
         }
 
-        if (count == 0)
-        {
-            return 0;
-        }
-
-        while (ReturnableCount <= 0 && !_sourceEnded)
-        {
-            Fill();
-        }
-
-        int returned = Math.Min(count, ReturnableCount);
-        if (returned <= 0)
-        {
-            return 0;
-        }
-
-        Buffer.BlockCopy(_plaintext, _plaintextStart, buffer, offset, returned);
-        _plaintextStart += returned;
-
-        return returned;
+        return ReadInto(buffer.AsSpan(offset, count));
     }
+
+#if !NETSTANDARD2_0
+    /// <inheritdoc />
+    public override int Read(Span<byte> buffer) => ReadInto(buffer);
+#endif
 
     /// <inheritdoc />
     public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
@@ -111,6 +97,33 @@ internal sealed class PdfDecryptStream : Stream
 
     /// <inheritdoc />
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    /// <summary>
+    /// Reads up to the length of <paramref name="destination"/> decrypted bytes into it; returns how many were read.
+    /// </summary>
+    private int ReadInto(in Span<byte> destination)
+    {
+        if (destination.Length == 0)
+        {
+            return 0;
+        }
+
+        while (ReturnableCount <= 0 && !_sourceEnded)
+        {
+            Fill();
+        }
+
+        int returned = Math.Min(destination.Length, ReturnableCount);
+        if (returned <= 0)
+        {
+            return 0;
+        }
+
+        _plaintext.AsSpan(_plaintextStart, returned).CopyTo(destination);
+        _plaintextStart += returned;
+
+        return returned;
+    }
 
     /// <summary>
     /// Decrypts the next chunk of whole blocks after the held back last block.

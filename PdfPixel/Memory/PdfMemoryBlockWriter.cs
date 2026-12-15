@@ -8,7 +8,8 @@ namespace PdfPixel.Memory;
 /// </summary>
 internal sealed class PdfMemoryBlockWriter : IDisposable
 {
-    private const int ReadLength = 4096;
+    private const int MinimumLength = 4096;
+    private const int ReadLength = 65536;
 
     private readonly PdfMemoryPool _memoryPool;
     private readonly int _category;
@@ -20,7 +21,7 @@ internal sealed class PdfMemoryBlockWriter : IDisposable
     {
         _memoryPool = memoryPool;
         _category = category;
-        _block = memoryPool.Rent(Math.Max(initialLength, ReadLength), category);
+        _block = memoryPool.Rent(Math.Max(initialLength, MinimumLength), category);
     }
 
     /// <summary>
@@ -48,7 +49,7 @@ internal sealed class PdfMemoryBlockWriter : IDisposable
         {
             if (_length == _block.Memory.Length)
             {
-                int nextByte = source.ReadByte();
+                int nextByte = ReadNextByte(source);
 
                 if (nextByte < 0)
                 {
@@ -79,6 +80,25 @@ internal sealed class PdfMemoryBlockWriter : IDisposable
 
         return _block.WithLength(_length);
     }
+
+    /// <summary>
+    /// Returns the next byte of <paramref name="source"/>, or -1 at its end.
+    /// </summary>
+#if NETSTANDARD2_0
+    private static int ReadNextByte(Stream source) => source.ReadByte();
+#else
+    private static int ReadNextByte(Stream source)
+    {
+        Span<byte> nextByte = stackalloc byte[1];
+
+        if (source.Read(nextByte) == 0)
+        {
+            return -1;
+        }
+
+        return nextByte[0];
+    }
+#endif
 
     private void EnsureCapacity(int length)
     {

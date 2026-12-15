@@ -258,14 +258,10 @@ internal sealed class TiffChunkDecoder
     {
         int bitsPerSample = sampleBits[0];
         int bytesPerSample = Math.Max(1, bitsPerSample / 8);
-        var row = new byte[rowBytes];
 
         for (int rowIndex = 0; rowIndex < chunkRows; rowIndex++)
         {
-            int rowOffset = rowIndex * rowBytes;
-            Buffer.BlockCopy(destination, rowOffset, row, 0, rowBytes);
-            TiffPredictorUndo.UndoTiffPredictor(row, chunkWidth, sampleBits.Length, bitsPerSample, bytesPerSample);
-            Buffer.BlockCopy(row, 0, destination, rowOffset, rowBytes);
+            TiffPredictorUndo.UndoTiffPredictor(destination.AsSpan(rowIndex * rowBytes, rowBytes), chunkWidth, sampleBits.Length, bitsPerSample, bytesPerSample);
         }
     }
 

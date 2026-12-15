@@ -36,11 +36,31 @@ internal sealed class PngSegmentStream : Stream
         set => throw new NotSupportedException();
     }
 
-    public override int Read(byte[] buffer, int offset, int count)
+    public override int Read(byte[] buffer, int offset, int count) => ReadInto(buffer.AsSpan(offset, count));
+
+#if !NETSTANDARD2_0
+    public override int Read(Span<byte> buffer) => ReadInto(buffer);
+#endif
+
+    public override void Flush()
+    {
+    }
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    /// <summary>
+    /// Copies up to the length of <paramref name="destination"/> bytes of the image data into it; returns how many
+    /// were copied.
+    /// </summary>
+    private int ReadInto(in Span<byte> destination)
     {
         int totalCopied = 0;
 
-        while (count > 0 && _segmentIndex < _segments.Count)
+        while (totalCopied < destination.Length && _segmentIndex < _segments.Count)
         {
             PngDataSegment segment = _segments[_segmentIndex];
             int remaining = segment.Length - _segmentPosition;
@@ -52,25 +72,13 @@ internal sealed class PngSegmentStream : Stream
                 continue;
             }
 
-            int toCopy = Math.Min(remaining, count);
-            _data.Span.Slice(segment.Offset + _segmentPosition, toCopy).CopyTo(buffer.AsSpan(offset, toCopy));
+            int toCopy = Math.Min(remaining, destination.Length - totalCopied);
+            _data.Span.Slice(segment.Offset + _segmentPosition, toCopy).CopyTo(destination.Slice(totalCopied));
 
             _segmentPosition += toCopy;
-            offset += toCopy;
-            count -= toCopy;
             totalCopied += toCopy;
         }
 
         return totalCopied;
     }
-
-    public override void Flush()
-    {
-    }
-
-    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-
-    public override void SetLength(long value) => throw new NotSupportedException();
-
-    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
 }

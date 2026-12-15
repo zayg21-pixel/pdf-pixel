@@ -1,7 +1,5 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Tiff.Streams;
 
@@ -12,9 +10,11 @@ public sealed class LzwDecodeStream : Stream
 {
     private const int ClearCode = 256;
     private const int EndOfDataCode = 257;
+    private const int FirstEntryCode = EndOfDataCode + 1;
     private const int InitialCodeLength = 9;
     private const int MaxCodeLength = 12;
     private const int MaxDictionarySize = 1 << MaxCodeLength;
+    private const int InputBufferSize = 4096;
 
     private const int NineBitBoundary = 511;
     private const int TenBitBoundary = 1023;
@@ -24,38 +24,28 @@ public sealed class LzwDecodeStream : Stream
     private readonly bool _leaveOpen;
     private readonly bool _earlyChange;
 
-    private int _currentCodeLength;
-    private int _nextCode;
-    private bool _endReached;
+    // Each entry is the entry of its prefix plus one byte: the strings are read back from their last byte.
+    private readonly int[] _prefixes = new int[MaxDictionarySize];
+    private readonly byte[] _suffixes = new byte[MaxDictionarySize];
+    private readonly byte[] _firstBytes = new byte[MaxDictionarySize];
+    private readonly int[] _lengths = new int[MaxDictionarySize];
+
+    private readonly byte[] _input = new byte[InputBufferSize];
+    private int _inputIndex;
+    private int _inputCount;
 
     // Bit buffer, consumed MSB-first.
     private int _bitBuffer;
     private int _bitCount;
 
-    private readonly List<byte[]> _dictionary = new(MaxDictionarySize);
-    private byte[]? _previousDecoded;
+    private int _currentCodeLength;
+    private int _nextCode;
+    private int _previousCode;
+    private bool _endReached;
 
-    private readonly List<byte> _outputBytes = [];
+    private readonly byte[] _output = new byte[MaxDictionarySize];
     private int _outputIndex;
-
-    #region Stream overrides
-
-    /// <inheritdoc/>
-    public override bool CanRead => true;
-    /// <inheritdoc/>
-    public override bool CanSeek => false;
-    /// <inheritdoc/>
-    public override bool CanWrite => false;
-    /// <inheritdoc/>
-    public override long Length => throw new NotSupportedException();
-    /// <inheritdoc/>
-    public override long Position
-    {
-        get => throw new NotSupportedException();
-        set => throw new NotSupportedException();
-    }
-
-    #endregion
+    private int _outputCount;
 
     /// <summary>
     /// Initialize a new LZW decoding stream wrapper.
@@ -79,40 +69,36 @@ public sealed class LzwDecodeStream : Stream
         _leaveOpen = leaveOpen;
         _earlyChange = earlyChange;
 
-        InitializeAllState();
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void InitializeAllState()
-    {
-        ResetDictionaryOnly();
-        _bitBuffer = 0;
-        _bitCount = 0;
-        _endReached = false;
-        _outputBytes.Clear();
-        _outputIndex = 0;
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void ResetDictionaryOnly()
-    {
-        _dictionary.Clear();
-        for (int i = 0; i < 256; i++)
+        for (int code = 0; code < ClearCode; code++)
         {
-            _dictionary.Add(new byte[] { (byte)i });
+            _suffixes[code] = (byte)code;
+            _firstBytes[code] = (byte)code;
+            _lengths[code] = 1;
         }
 
-        // Placeholders for ClearCode and EndOfDataCode.
-        _dictionary.Add(Array.Empty<byte>());
-        _dictionary.Add(Array.Empty<byte>());
-
-        _currentCodeLength = InitialCodeLength;
-        _nextCode = EndOfDataCode + 1;
-        _previousDecoded = null;
+        ResetDictionary();
     }
 
     /// <inheritdoc/>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public override bool CanRead => true;
+
+    /// <inheritdoc/>
+    public override bool CanSeek => false;
+
+    /// <inheritdoc/>
+    public override bool CanWrite => false;
+
+    /// <inheritdoc/>
+    public override long Length => throw new NotSupportedException();
+
+    /// <inheritdoc/>
+    public override long Position
+    {
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
+    }
+
+    /// <inheritdoc/>
     public override int Read(byte[] buffer, int offset, int count)
     {
         if (buffer == null)
@@ -125,180 +111,13 @@ public sealed class LzwDecodeStream : Stream
             throw new ArgumentOutOfRangeException(nameof(offset));
         }
 
-        if (count == 0)
-        {
-            return 0;
-        }
-
-        int written = 0;
-        while (written < count)
-        {
-            if (_outputIndex >= _outputBytes.Count)
-            {
-                _outputBytes.Clear();
-                _outputIndex = 0;
-                if (!DecodeNextCode())
-                {
-                    break;
-                }
-            }
-
-            int remaining = _outputBytes.Count - _outputIndex;
-            if (remaining <= 0)
-            {
-                break;
-            }
-
-            int toCopy = Math.Min(remaining, count - written);
-            for (int i = 0; i < toCopy; i++)
-            {
-                buffer[offset + written + i] = _outputBytes[_outputIndex + i];
-            }
-
-            _outputIndex += toCopy;
-            written += toCopy;
-        }
-
-        return written;
+        return ReadInto(buffer.AsSpan(offset, count));
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private bool DecodeNextCode()
-    {
-        if (_endReached)
-        {
-            return false;
-        }
-
-        while (true)
-        {
-            int code = ReadNextCode();
-            if (code < 0)
-            {
-                _endReached = true;
-                return false;
-            }
-
-            if (code == ClearCode)
-            {
-                ResetDictionaryOnly();
-                continue;
-            }
-
-            if (code == EndOfDataCode)
-            {
-                _endReached = true;
-                return false;
-            }
-
-            byte[] decoded;
-            if (code < _dictionary.Count && _dictionary[code]?.Length > 0)
-            {
-                decoded = _dictionary[code];
-            }
-            else if (code == _nextCode && _previousDecoded != null)
-            {
-                // KwKwK case.
-                byte first = _previousDecoded[0];
-                decoded = ConcatPrevPlusByte(_previousDecoded, first);
-            }
-            else
-            {
-                throw new InvalidDataException($"LZWDecode: malformed code {code} (nextCode={_nextCode}, codeLength={_currentCodeLength}, earlyChange={_earlyChange}).");
-            }
-
-            if (_previousDecoded != null)
-            {
-                byte firstByte = decoded[0];
-                if (_nextCode < MaxDictionarySize)
-                {
-                    _dictionary.Add(ConcatPrevPlusByte(_previousDecoded, firstByte));
-                    _nextCode++;
-
-                    int codeOffset = _earlyChange ? 0 : 1;
-                    int dictionarySize = _dictionary.Count;
-
-                    if (dictionarySize >= ElevenBitBoundary + codeOffset)
-                    {
-                        if (_currentCodeLength < MaxCodeLength)
-                        {
-                            _currentCodeLength = MaxCodeLength;
-                        }
-                    }
-                    else if (dictionarySize >= TenBitBoundary + codeOffset)
-                    {
-                        if (_currentCodeLength < 11)
-                        {
-                            _currentCodeLength = 11;
-                        }
-                    }
-                    else if (dictionarySize >= NineBitBoundary + codeOffset)
-                    {
-                        if (_currentCodeLength < 10)
-                        {
-                            _currentCodeLength = 10;
-                        }
-                    }
-                }
-            }
-
-            _previousDecoded = decoded;
-
-            for (int i = 0; i < decoded.Length; i++)
-            {
-                _outputBytes.Add(decoded[i]);
-            }
-
-            return _outputBytes.Count > 0;
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static byte[] ConcatPrevPlusByte(byte[] previous, byte next)
-    {
-        var combined = new byte[previous.Length + 1];
-        Buffer.BlockCopy(previous, 0, combined, 0, previous.Length);
-        combined[previous.Length] = next;
-        return combined;
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private int ReadNextCode()
-    {
-        if (_endReached)
-        {
-            return -1;
-        }
-
-        while (_bitCount < _currentCodeLength)
-        {
-            int b = _inner.ReadByte();
-            if (b < 0)
-            {
-                return -1;
-            }
-
-            _bitBuffer = (_bitBuffer << 8) | b;
-            _bitCount += 8;
-        }
-
-        int shift = _bitCount - _currentCodeLength;
-        int mask = (1 << _currentCodeLength) - 1;
-        int code = (_bitBuffer >> shift) & mask;
-        _bitCount -= _currentCodeLength;
-
-        if (_bitCount == 0)
-        {
-            _bitBuffer = 0;
-        }
-        else
-        {
-            int remainingMask = (1 << _bitCount) - 1;
-            _bitBuffer &= remainingMask;
-        }
-
-        return code;
-    }
+#if !NETSTANDARD2_0
+    /// <inheritdoc/>
+    public override int Read(Span<byte> buffer) => ReadInto(buffer);
+#endif
 
     /// <inheritdoc/>
     public override void Flush()
@@ -307,10 +126,171 @@ public sealed class LzwDecodeStream : Stream
 
     /// <inheritdoc/>
     public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
     /// <inheritdoc/>
     public override void SetLength(long value) => throw new NotSupportedException();
+
     /// <inheritdoc/>
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    /// <summary>
+    /// Decodes up to the length of <paramref name="destination"/> bytes into it; returns how many were decoded.
+    /// </summary>
+    private int ReadInto(in Span<byte> destination)
+    {
+        int written = 0;
+
+        while (written < destination.Length)
+        {
+            if (_outputIndex == _outputCount && !DecodeNextCode())
+            {
+                break;
+            }
+
+            int copied = Math.Min(_outputCount - _outputIndex, destination.Length - written);
+            _output.AsSpan(_outputIndex, copied).CopyTo(destination.Slice(written));
+            _outputIndex += copied;
+            written += copied;
+        }
+
+        return written;
+    }
+
+    /// <summary>
+    /// Forgets every entry past the single bytes and starts over with 9-bit codes.
+    /// </summary>
+    private void ResetDictionary()
+    {
+        _currentCodeLength = InitialCodeLength;
+        _nextCode = FirstEntryCode;
+        _previousCode = -1;
+    }
+
+    /// <summary>
+    /// Decodes the next code that produces bytes into the output buffer; returns false once the data ends.
+    /// </summary>
+    private bool DecodeNextCode()
+    {
+        while (!_endReached)
+        {
+            int code = ReadNextCode();
+
+            if (code < 0 || code == EndOfDataCode)
+            {
+                _endReached = true;
+            }
+            else if (code == ClearCode)
+            {
+                ResetDictionary();
+            }
+            else
+            {
+                byte firstByte;
+
+                if (code < ClearCode || (code >= FirstEntryCode && code < _nextCode))
+                {
+                    firstByte = _firstBytes[code];
+                }
+                else if (code == _nextCode && _previousCode >= 0)
+                {
+                    // KwKwK case: the code is the entry this step adds.
+                    firstByte = _firstBytes[_previousCode];
+                }
+                else
+                {
+                    throw new InvalidDataException($"LZWDecode: malformed code {code} (nextCode={_nextCode}, codeLength={_currentCodeLength}, earlyChange={_earlyChange}).");
+                }
+
+                if (_previousCode >= 0 && _nextCode < MaxDictionarySize)
+                {
+                    AddEntry(firstByte);
+                }
+
+                _previousCode = code;
+                WriteEntry(code);
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Adds the entry of the previous code plus <paramref name="lastByte"/> and widens the codes at their boundaries.
+    /// </summary>
+    private void AddEntry(byte lastByte)
+    {
+        _prefixes[_nextCode] = _previousCode;
+        _suffixes[_nextCode] = lastByte;
+        _firstBytes[_nextCode] = _firstBytes[_previousCode];
+        _lengths[_nextCode] = _lengths[_previousCode] + 1;
+        _nextCode++;
+
+        int codeOffset = _earlyChange ? 0 : 1;
+
+        if (_nextCode >= ElevenBitBoundary + codeOffset)
+        {
+            _currentCodeLength = MaxCodeLength;
+        }
+        else if (_nextCode >= TenBitBoundary + codeOffset)
+        {
+            _currentCodeLength = Math.Max(_currentCodeLength, 11);
+        }
+        else if (_nextCode >= NineBitBoundary + codeOffset)
+        {
+            _currentCodeLength = Math.Max(_currentCodeLength, 10);
+        }
+    }
+
+    /// <summary>
+    /// Writes the bytes of the entry of <paramref name="code"/> into the output buffer, from its last byte back.
+    /// </summary>
+    private void WriteEntry(int code)
+    {
+        int length = _lengths[code];
+        int entry = code;
+
+        for (int index = length - 1; index > 0; index--)
+        {
+            _output[index] = _suffixes[entry];
+            entry = _prefixes[entry];
+        }
+
+        _output[0] = _suffixes[entry];
+        _outputIndex = 0;
+        _outputCount = length;
+    }
+
+    /// <summary>
+    /// Reads the next code of the current length, or returns -1 once the data ends.
+    /// </summary>
+    private int ReadNextCode()
+    {
+        while (_bitCount < _currentCodeLength)
+        {
+            if (_inputIndex == _inputCount)
+            {
+                _inputIndex = 0;
+                _inputCount = _inner.Read(_input, 0, _input.Length);
+
+                if (_inputCount <= 0)
+                {
+                    _inputCount = 0;
+                    return -1;
+                }
+            }
+
+            _bitBuffer = (_bitBuffer << 8) | _input[_inputIndex++];
+            _bitCount += 8;
+        }
+
+        _bitCount -= _currentCodeLength;
+        int code = (_bitBuffer >> _bitCount) & ((1 << _currentCodeLength) - 1);
+        _bitBuffer &= (1 << _bitCount) - 1;
+
+        return code;
+    }
 
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)

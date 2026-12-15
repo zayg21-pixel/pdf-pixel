@@ -61,6 +61,7 @@ public sealed class FlateDecodeStream : Stream
     /// <inheritdoc/>
     public override int Read(byte[] buffer, int offset, int count)
     {
+#if NETSTANDARD2_0
         if (_endOfStream)
         {
             return 0;
@@ -68,19 +69,50 @@ public sealed class FlateDecodeStream : Stream
 
         try
         {
-            int bytesRead = _deflateStream.Read(buffer, offset, count);
-            if (bytesRead == 0)
-            {
-                _endOfStream = true;
-            }
-
-            return bytesRead;
+            return CountRead(_deflateStream.Read(buffer, offset, count));
         }
         catch (InvalidDataException)
         {
             _endOfStream = true;
             return 0;
         }
+#else
+        return Read(buffer.AsSpan(offset, count));
+#endif
+    }
+
+#if !NETSTANDARD2_0
+    /// <inheritdoc/>
+    public override int Read(Span<byte> buffer)
+    {
+        if (_endOfStream)
+        {
+            return 0;
+        }
+
+        try
+        {
+            return CountRead(_deflateStream.Read(buffer));
+        }
+        catch (InvalidDataException)
+        {
+            _endOfStream = true;
+            return 0;
+        }
+    }
+#endif
+
+    /// <summary>
+    /// Returns <paramref name="bytesRead"/>, ending the stream when nothing was read.
+    /// </summary>
+    private int CountRead(int bytesRead)
+    {
+        if (bytesRead == 0)
+        {
+            _endOfStream = true;
+        }
+
+        return bytesRead;
     }
 
     /// <inheritdoc/>

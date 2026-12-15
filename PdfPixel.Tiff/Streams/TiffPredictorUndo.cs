@@ -18,13 +18,8 @@ public static class TiffPredictorUndo
     /// <param name="bitsPerComponent">Bits per component (1,2,4,8,16,32 supported).</param>
     /// <param name="bytesPerSample">Bytes per sample (1 for &lt;=8 bpc, 2 for 16 bpc, 4 for 32 bpc). For packed sub-byte samples this remains 1.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void UndoTiffPredictor(byte[] row, int columns, int colors, int bitsPerComponent, int bytesPerSample)
+    public static void UndoTiffPredictor(in Span<byte> row, int columns, int colors, int bitsPerComponent, int bytesPerSample)
     {
-        if (row == null)
-        {
-            throw new ArgumentNullException(nameof(row));
-        }
-
         if (columns <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(columns));
@@ -58,11 +53,10 @@ public static class TiffPredictorUndo
             else if (bytesPerSample == 4)
             {
                 // 32-bit samples: big-endian.
-                Span<byte> rowSpan = row;
                 for (int sampleIndex = colors; sampleIndex < samplesPerRow; sampleIndex++)
                 {
-                    Span<byte> current = rowSpan.Slice(sampleIndex * 4, 4);
-                    uint left = BinaryPrimitives.ReadUInt32BigEndian(rowSpan.Slice((sampleIndex - colors) * 4, 4));
+                    Span<byte> current = row.Slice(sampleIndex * 4, 4);
+                    uint left = BinaryPrimitives.ReadUInt32BigEndian(row.Slice((sampleIndex - colors) * 4, 4));
                     BinaryPrimitives.WriteUInt32BigEndian(current, BinaryPrimitives.ReadUInt32BigEndian(current) + left);
                 }
             }
@@ -89,66 +83,21 @@ public static class TiffPredictorUndo
             return;
         }
 
-        // Packed (sub-byte) samples: unpack, apply the predictor, repack.
-        int bits = bitsPerComponent;
-        int sampleMask = (1 << bits) - 1;
-        var samples = new int[samplesPerRow];
-        int bitPos = 0;
+        // Packed (sub-byte) samples, decoded in place: 1, 2 and 4 bits never straddle a byte, and the sample to the left
+        // of each one is already decoded when it is reached.
+        int sampleMask = (1 << bitsPerComponent) - 1;
+        int leftDistance = colors * bitsPerComponent;
 
-        for (int sampleIndex = 0; sampleIndex < samplesPerRow; sampleIndex++)
+        for (int bitPosition = leftDistance; bitPosition < samplesPerRow * bitsPerComponent; bitPosition += bitsPerComponent)
         {
-            int byteIndex = bitPos >> 3;
-            int intraBits = bitPos & 7;
-            int remainingBits = 8 - intraBits;
-            int value;
-            if (remainingBits >= bits)
-            {
-                int shift = remainingBits - bits;
-                value = (row[byteIndex] >> shift) & sampleMask;
-            }
-            else
-            {
-                // Sample spans two bytes.
-                int firstPart = row[byteIndex] & ((1 << remainingBits) - 1);
-                int secondPart = row[byteIndex + 1] >> (8 - (bits - remainingBits));
-                value = ((firstPart << (bits - remainingBits)) | secondPart) & sampleMask;
-            }
+            int shift = 8 - (bitPosition & 7) - bitsPerComponent;
+            int leftPosition = bitPosition - leftDistance;
+            int leftShift = 8 - (leftPosition & 7) - bitsPerComponent;
+            int left = (row[leftPosition >> 3] >> leftShift) & sampleMask;
+            int byteIndex = bitPosition >> 3;
+            int value = ((row[byteIndex] >> shift) + left) & sampleMask;
 
-            int leftSampleIndex = sampleIndex - colors;
-            int left = (leftSampleIndex >= 0) ? samples[leftSampleIndex] : 0;
-            samples[sampleIndex] = (value + left) & sampleMask;
-            bitPos += bits;
-        }
-
-        Array.Clear(row, 0, row.Length);
-
-        int outBitPos = 0;
-        for (int sampleIndex = 0; sampleIndex < samplesPerRow; sampleIndex++)
-        {
-            int value = samples[sampleIndex] & sampleMask;
-            int outByteIndex = outBitPos >> 3;
-            int outIntra = outBitPos & 7;
-            int freeBits = 8 - outIntra;
-            if (freeBits >= bits)
-            {
-                int shift = freeBits - bits;
-                int mask = sampleMask << shift;
-                row[outByteIndex] = (byte)((row[outByteIndex] & ~mask) | ((value & sampleMask) << shift));
-            }
-            else
-            {
-                int firstBits = freeBits;
-                int secondBits = bits - firstBits;
-                int firstMask = (1 << firstBits) - 1;
-                int firstValue = (value >> secondBits) & firstMask;
-                row[outByteIndex] = (byte)((row[outByteIndex] & ~firstMask) | firstValue);
-                int secondValue = value & ((1 << secondBits) - 1);
-                int secondShift = 8 - secondBits;
-                int secondMask = ((1 << secondBits) - 1) << secondShift;
-                row[outByteIndex + 1] = (byte)((row[outByteIndex + 1] & ~secondMask) | (secondValue << secondShift));
-            }
-
-            outBitPos += bits;
+            row[byteIndex] = (byte)((row[byteIndex] & ~(sampleMask << shift)) | (value << shift));
         }
     }
 

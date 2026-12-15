@@ -127,20 +127,37 @@ public sealed class SubrangeReadOnlyStream : Stream
             throw new ArgumentException("offset and count exceed buffer length.", nameof(count));
         }
 
-        if (count == 0)
+        int read = _innerStream.Read(buffer, offset, PrepareRead(count));
+        _position += read;
+        return read;
+    }
+
+#if !NETSTANDARD2_0
+    /// <inheritdoc/>
+    public override int Read(Span<byte> buffer)
+    {
+        if (_disposed)
         {
-            return 0;
+            throw new ObjectDisposedException(nameof(SubrangeReadOnlyStream));
         }
 
-        if (_position >= Length)
-        {
-            return 0;
-        }
+        int read = _innerStream.Read(buffer.Slice(0, PrepareRead(buffer.Length)));
+        _position += read;
+        return read;
+    }
+#endif
 
+    /// <summary>
+    /// Moves the inner stream to the current position and returns how many of <paramref name="count"/> bytes the
+    /// subrange still holds.
+    /// </summary>
+    private int PrepareRead(int count)
+    {
         long remaining = Length - _position;
-        if (count > remaining)
+
+        if (count == 0 || remaining <= 0)
         {
-            count = (int)remaining;
+            return 0;
         }
 
         long absolute = _subrangeOffset + _position;
@@ -149,9 +166,7 @@ public sealed class SubrangeReadOnlyStream : Stream
             _innerStream.Position = absolute;
         }
 
-        int read = _innerStream.Read(buffer, offset, count);
-        _position += read;
-        return read;
+        return (int)Math.Min(count, remaining);
     }
 
     /// <inheritdoc/>

@@ -13,6 +13,9 @@ public sealed class AsciiHexDecodeStream : Stream
     private bool _endReached;
     private int _pendingHighNibble = -1; // -1 => none, 0..15 => value
     private bool _oddNibblePaddedReturned;
+    private readonly byte[] _input = new byte[PdfStreamDecoder.StreamChunkSize];
+    private int _inputIndex;
+    private int _inputCount;
 
     /// <summary>
     /// Initializes the decoder wrapping the given ASCIIHex-encoded stream.
@@ -76,20 +79,28 @@ public sealed class AsciiHexDecodeStream : Stream
             throw new ArgumentException("offset and count exceed buffer length.", nameof(count));
         }
 
-        if (count == 0)
-        {
-            return 0;
-        }
+        return ReadInto(buffer.AsSpan(offset, count));
+    }
 
+#if !NETSTANDARD2_0
+    /// <inheritdoc/>
+    public override int Read(Span<byte> buffer) => ReadInto(buffer);
+#endif
+
+    /// <summary>
+    /// Decodes up to the length of <paramref name="destination"/> bytes into it; returns how many were decoded.
+    /// </summary>
+    private int ReadInto(in Span<byte> destination)
+    {
         int written = 0;
 
-        while (written < count)
+        while (written < destination.Length)
         {
             if (_endReached)
             {
                 if (_pendingHighNibble >= 0 && !_oddNibblePaddedReturned)
                 {
-                    buffer[offset + written] = (byte)((_pendingHighNibble << 4) & 0xF0);
+                    destination[written] = (byte)((_pendingHighNibble << 4) & 0xF0);
                     _pendingHighNibble = -1;
                     _oddNibblePaddedReturned = true;
                     written++;
@@ -117,7 +128,7 @@ public sealed class AsciiHexDecodeStream : Stream
                 continue;
             }
 
-            buffer[offset + written] = (byte)((_pendingHighNibble << 4) | lowNibble);
+            destination[written] = (byte)((_pendingHighNibble << 4) | lowNibble);
             _pendingHighNibble = -1;
             written++;
         }
@@ -129,7 +140,7 @@ public sealed class AsciiHexDecodeStream : Stream
     {
         while (true)
         {
-            int b = _inner.ReadByte();
+            int b = ReadInputByte();
             if (b < 0)
             {
                 _endReached = true;
@@ -153,6 +164,26 @@ public sealed class AsciiHexDecodeStream : Stream
                 return nibble;
             }
         }
+    }
+
+    /// <summary>
+    /// Returns the next byte of the encoded data, or -1 at its end.
+    /// </summary>
+    private int ReadInputByte()
+    {
+        if (_inputIndex == _inputCount)
+        {
+            _inputIndex = 0;
+            _inputCount = _inner.Read(_input, 0, _input.Length);
+
+            if (_inputCount <= 0)
+            {
+                _inputCount = 0;
+                return -1;
+            }
+        }
+
+        return _input[_inputIndex++];
     }
 
     private static bool IsWhiteSpace(byte b)

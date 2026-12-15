@@ -92,22 +92,44 @@ public sealed class ReadOnlyFontStream : Stream
             throw new ObjectDisposedException(nameof(ReadOnlyFontStream));
         }
 
+        int read = _innerStream.Read(buffer, offset, PrepareRead(count));
+        _position += read;
+        return read;
+    }
+
+#if !NETSTANDARD2_0
+    /// <inheritdoc/>
+    public override int Read(Span<byte> buffer)
+    {
+        if (_disposed)
+        {
+            throw new ObjectDisposedException(nameof(ReadOnlyFontStream));
+        }
+
+        int read = _innerStream.Read(buffer.Slice(0, PrepareRead(buffer.Length)));
+        _position += read;
+        return read;
+    }
+#endif
+
+    /// <summary>
+    /// Moves the inner stream to the current position and returns how many of <paramref name="count"/> bytes are left.
+    /// </summary>
+    private int PrepareRead(int count)
+    {
         long remaining = Length - _position;
+
         if (remaining <= 0)
         {
             return 0;
         }
-
-        var toRead = (int)Math.Min(count, remaining);
 
         if (_innerStream.Position != _position)
         {
             _innerStream.Position = _position;
         }
 
-        int read = _innerStream.Read(buffer, offset, toRead);
-        _position += read;
-        return read;
+        return (int)Math.Min(count, remaining);
     }
 
     /// <inheritdoc/>

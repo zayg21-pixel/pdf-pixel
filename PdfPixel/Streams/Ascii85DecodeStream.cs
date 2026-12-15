@@ -19,6 +19,10 @@ public sealed class Ascii85DecodeStream : Stream
     private int _bufferOffset;
     private int _bufferCount;
 
+    private readonly byte[] _input = new byte[PdfStreamDecoder.StreamChunkSize];
+    private int _inputIndex;
+    private int _inputCount;
+
     /// <summary>
     /// Initializes the decoder wrapping the given ASCII85-encoded stream.
     /// </summary>
@@ -81,13 +85,21 @@ public sealed class Ascii85DecodeStream : Stream
             throw new ArgumentException("offset and count exceed buffer length.", nameof(count));
         }
 
-        if (count == 0)
-        {
-            return 0;
-        }
+        return ReadInto(buffer.AsSpan(offset, count));
+    }
 
+#if !NETSTANDARD2_0
+    /// <inheritdoc/>
+    public override int Read(Span<byte> buffer) => ReadInto(buffer);
+#endif
+
+    /// <summary>
+    /// Decodes up to the length of <paramref name="destination"/> bytes into it; returns how many were decoded.
+    /// </summary>
+    private int ReadInto(in Span<byte> destination)
+    {
         int written = 0;
-        while (written < count)
+        while (written < destination.Length)
         {
             if (_bufferCount == 0)
             {
@@ -97,8 +109,8 @@ public sealed class Ascii85DecodeStream : Stream
                 }
             }
 
-            int toCopy = Math.Min(count - written, _bufferCount);
-            Array.Copy(_buffer, _bufferOffset, buffer, offset + written, toCopy);
+            int toCopy = Math.Min(destination.Length - written, _bufferCount);
+            _buffer.AsSpan(_bufferOffset, toCopy).CopyTo(destination.Slice(written));
             _bufferOffset += toCopy;
             _bufferCount -= toCopy;
             written += toCopy;
@@ -119,7 +131,7 @@ public sealed class Ascii85DecodeStream : Stream
 
         while (true)
         {
-            int b = _inner.ReadByte();
+            int b = ReadInputByte();
             if (b < 0)
             {
                 _endReached = true;
@@ -153,7 +165,7 @@ public sealed class Ascii85DecodeStream : Stream
             if (b == '~')
             {
                 // Expect '>' end marker; consume if present.
-                int next = _inner.ReadByte();
+                int next = ReadInputByte();
                 if (next != '>')
                 {
                     // Robustness: if '>' missing, treat '~' as end anyway.
@@ -190,6 +202,26 @@ public sealed class Ascii85DecodeStream : Stream
                 return true;
             }
         }
+    }
+
+    /// <summary>
+    /// Returns the next byte of the encoded data, or -1 at its end.
+    /// </summary>
+    private int ReadInputByte()
+    {
+        if (_inputIndex == _inputCount)
+        {
+            _inputIndex = 0;
+            _inputCount = _inner.Read(_input, 0, _input.Length);
+
+            if (_inputCount <= 0)
+            {
+                _inputCount = 0;
+                return -1;
+            }
+        }
+
+        return _input[_inputIndex++];
     }
 
     private void EmitFinalPartialGroupIfNeeded()

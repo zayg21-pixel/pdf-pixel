@@ -150,13 +150,21 @@ public sealed class PredictorDecodeStream : Stream
             throw new ArgumentOutOfRangeException(nameof(offset));
         }
 
-        if (count == 0)
-        {
-            return 0;
-        }
+        return ReadInto(buffer.AsSpan(offset, count));
+    }
 
+#if !NETSTANDARD2_0
+    /// <inheritdoc/>
+    public override int Read(Span<byte> buffer) => ReadInto(buffer);
+#endif
+
+    /// <summary>
+    /// Reads up to the length of <paramref name="destination"/> decoded bytes into it; returns how many were read.
+    /// </summary>
+    private int ReadInto(in Span<byte> destination)
+    {
         int totalCopied = 0;
-        while (count > 0)
+        while (totalCopied < destination.Length)
         {
             if (!_currentRowValid || _rowOffset >= _decodedRowBytes)
             {
@@ -171,12 +179,9 @@ public sealed class PredictorDecodeStream : Stream
                 }
             }
 
-            int remainingInRow = _decodedRowBytes - _rowOffset;
-            int toCopy = (remainingInRow < count) ? remainingInRow : count;
-            Array.Copy(_currentRow, _rowDataOffset + _rowOffset, buffer, offset, toCopy);
+            int toCopy = Math.Min(_decodedRowBytes - _rowOffset, destination.Length - totalCopied);
+            _currentRow.AsSpan(_rowDataOffset + _rowOffset, toCopy).CopyTo(destination.Slice(totalCopied));
             _rowOffset += toCopy;
-            offset += toCopy;
-            count -= toCopy;
             totalCopied += toCopy;
         }
 
