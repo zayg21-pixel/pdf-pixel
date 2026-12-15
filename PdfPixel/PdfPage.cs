@@ -257,7 +257,7 @@ internal class PdfPage : IPdfPageInternal
 
         if (_transparencyGroup != null)
         {
-            colorSpace = _transparencyGroup.ResolveColorSpace(_resources);
+            colorSpace = _transparencyGroup.ColorSpace;
             knockout = _transparencyGroup.Knockout;
         }
 

@@ -57,8 +57,8 @@ internal class PdfShadingRenderer
             return;
         }
 
-        PdfColorSpaceConverter colorSpace = state.Host.Resources.ResolveColorSpace(shading.ColorSpaceReference) ?? PdfDeviceRgbColorSpaceConverter.Instance;
-        PdfShadingContent content = shading.GetContent(colorSpace, state);
+        PdfColorSpaceConverter colorSpace = shading.ColorSpace ?? PdfDeviceRgbColorSpaceConverter.Instance;
+        PdfShadingContent content = shading.GetContent(state.RenderingParameters, state.ExecutionObserver);
 
         DrawShadingCore(processor, shading, colorSpace, state, content);
     }

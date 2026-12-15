@@ -1,7 +1,6 @@
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
-using PdfPixel.Resources;
 
 namespace PdfPixel.Transparency;
 
@@ -10,17 +9,17 @@ namespace PdfPixel.Transparency;
 /// </summary>
 public class PdfTransparencyGroup
 {
-    private PdfTransparencyGroup(in PdfColorSpaceReference colorSpaceReference, bool isolated, bool knockout)
+    private PdfTransparencyGroup(PdfColorSpaceConverter? colorSpace, bool isolated, bool knockout)
     {
-        ColorSpaceReference = colorSpaceReference;
+        ColorSpace = colorSpace;
         Isolated = isolated;
         Knockout = knockout;
     }
 
     /// <summary>
-    /// The group's blending color space (CS) as written.
+    /// The group's blending color space (CS), or <see langword="null"/> when the group declares none.
     /// </summary>
-    public PdfColorSpaceReference ColorSpaceReference { get; }
+    public PdfColorSpaceConverter? ColorSpace { get; }
 
     /// <summary>
     /// Isolated flag (I). When true, the group composites against a transparent backdrop.
@@ -31,22 +30,6 @@ public class PdfTransparencyGroup
     /// Knockout flag (K).
     /// </summary>
     public bool Knockout { get; }
-
-    /// <summary>
-    /// Returns the converter of the group's color space (CS), or <see langword="null"/> when the group declares none.
-    /// </summary>
-    /// <param name="resources">Resources the group is painted with.</param>
-    internal PdfColorSpaceConverter? ResolveColorSpace(PdfResourceNode resources)
-    {
-        if (ColorSpaceReference.IsPresent)
-        {
-            return resources.ResolveColorSpace(ColorSpaceReference);
-        }
-        else
-        {
-            return null;
-        }
-    }
 
     /// <summary>
     /// The transparency group <paramref name="ownerDictionary"/> holds under <paramref name="key"/>, or
@@ -71,7 +54,7 @@ public class PdfTransparencyGroup
         }
 
         return new PdfTransparencyGroup(
-            PdfColorSpaceReference.FromDictionary(groupDictionary, PdfTokens.GroupColorSpaceKey),
+            groupDictionary.Document.ColorSpaceResolver.Resolve(PdfColorSpaceReference.FromDictionary(groupDictionary, PdfTokens.GroupColorSpaceKey), defaultComponents: -1),
             groupDictionary.GetBooleanOrDefault(PdfTokens.GroupIsolatedKey),
             groupDictionary.GetBooleanOrDefault(PdfTokens.GroupKnockoutKey));
     }

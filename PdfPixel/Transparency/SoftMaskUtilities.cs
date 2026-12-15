@@ -37,7 +37,7 @@ internal static class SoftMaskUtilities
 
         if (group != null)
         {
-            groupContext = new PdfTransparencyGroupContext(group.ResolveColorSpace(state.Host.Resources), group.Isolated, group.Knockout);
+            groupContext = new PdfTransparencyGroupContext(group.ColorSpace, group.Isolated, group.Knockout);
         }
 
         PdfGroup maskGroup = new(isRoot: false, maskForm.Matrix, maskForm.GetFormHost(state).Resources, groupContext, maskForm.Matrix.MapRect(maskForm.BoundingBox), uncolored: false);

@@ -85,7 +85,7 @@ public class PdfSoftMask
             return new PdfPaint(PdfPaintStyle.Fill);
         }
 
-        PdfColorSpaceConverter? converter = state.Host.Resources.ResolveColorSpace(MaskForm.TransparencyGroup.ColorSpaceReference);
+        PdfColorSpaceConverter? converter = MaskForm.TransparencyGroup.ColorSpace;
 
         if (converter == null)
         {

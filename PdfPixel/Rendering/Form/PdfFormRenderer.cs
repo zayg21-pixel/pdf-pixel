@@ -118,7 +118,7 @@ internal class PdfFormRenderer
         PdfTransparencyGroup group,
         PdfResourceNode formResources)
     {
-        PdfTransparencyGroupContext groupContext = new(group.ResolveColorSpace(graphicsState.Host.Resources), group.Isolated, group.Knockout);
+        PdfTransparencyGroupContext groupContext = new(group.ColorSpace, group.Isolated, group.Knockout);
         PdfGroup formGroup = new(isRoot: false, formXObject.Matrix, formResources, groupContext, formXObject.GetTransformedBounds(), uncolored: false);
         PdfCommandRecorder recording = RecordContent(formXObject, graphicsState, startsGroup: true);
         PdfPaint formPaint = PdfPaintFactory.CreateCompositionLayerPaint(graphicsState);

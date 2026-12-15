@@ -3,7 +3,7 @@ using PdfPixel.Functions;
 using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
-using PdfPixel.Rendering;
+using PdfPixel.Shading.Builder;
 using PdfPixel.Streams;
 using System;
 using System.Collections.Generic;
@@ -17,11 +17,12 @@ namespace PdfPixel.Shading;
 /// </summary>
 public sealed class PdfShading
 {
-    private readonly Dictionary<PdfColorSpaceConverter, PdfShadingContent> _contentByColorSpace = [];
+    private PdfShadingContent? _content;
 
     private PdfShading(PdfObject pdfObject)
     {
         PdfDictionary rawDictionary = pdfObject.Dictionary;
+        Document = pdfObject.Document;
         SourceReference = pdfObject.Reference;
 
         if (rawDictionary == null)
@@ -43,7 +44,7 @@ public sealed class PdfShading
             ExtendEnd = extendArr.GetBooleanOrDefault(1);
         }
 
-        ColorSpaceReference = PdfColorSpaceReference.FromDictionary(rawDictionary, PdfTokens.ColorSpaceKey);
+        ColorSpace = Document.ColorSpaceResolver.Resolve(PdfColorSpaceReference.FromDictionary(rawDictionary, PdfTokens.ColorSpaceKey), defaultComponents: -1);
         List<PdfFunction> functions = [];
 
         PdfFunction? singleFunction = PdfFunctions.GetFunction(rawDictionary, PdfTokens.FunctionKey);
@@ -98,6 +99,11 @@ public sealed class PdfShading
     }
 
     /// <summary>
+    /// Document the shading belongs to.
+    /// </summary>
+    internal IPdfDocumentInternal Document { get; }
+
+    /// <summary>
     /// Source object reference, or <see langword="null"/> when it is a direct object.
     /// </summary>
     public PdfReference? SourceReference { get; }
@@ -127,22 +133,20 @@ public sealed class PdfShading
     }
 
     /// <summary>
-    /// Returns the rendering primitives for this shading drawn from the given state, using the shading's cache if available.
+    /// Returns the rendering primitives for this shading, built on the first call.
     /// </summary>
-    /// <param name="colorSpace">Color space resolved for the shading's /ColorSpace.</param>
-    /// <param name="state">Graphics state the shading is drawn from.</param>
-    /// <returns>Shading content, resolved from cache or newly built.</returns>
-    internal PdfShadingContent GetContent(PdfColorSpaceConverter colorSpace, PdfGraphicsState state)
+    /// <param name="parameters">Rendering parameters the shading is built with.</param>
+    /// <param name="observer">Execution observer for progress and cancellation.</param>
+    /// <returns>Shading content.</returns>
+    internal PdfShadingContent GetContent(PdfRenderingParameters parameters, IPdfExecutionObserver? observer)
     {
-        if (_contentByColorSpace.TryGetValue(colorSpace, out PdfShadingContent? cachedContent))
+        if (_content == null)
         {
-            return cachedContent;
+            PdfShadingBuilder builder = new(Document.LoggerFactory);
+            _content = builder.Build(this, ColorSpace ?? PdfDeviceRgbColorSpaceConverter.Instance, parameters, observer);
         }
 
-        PdfShadingContent content = PdfShadingContent.Build(this, colorSpace, state);
-        _contentByColorSpace[colorSpace] = content;
-
-        return content;
+        return _content;
     }
 
     /// <summary>
@@ -176,9 +180,9 @@ public sealed class PdfShading
     public bool ExtendEnd { get; }
 
     /// <summary>
-    /// Color space (/ColorSpace) as written, resolved on demand.
+    /// Color space (/ColorSpace), or <see langword="null"/> when absent.
     /// </summary>
-    internal PdfColorSpaceReference ColorSpaceReference { get; }
+    public PdfColorSpaceConverter? ColorSpace { get; }
 
     /// <summary>
     /// List of resolved PdfFunction(s) for function-based color evaluation.

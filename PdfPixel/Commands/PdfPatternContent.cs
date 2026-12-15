@@ -136,7 +136,7 @@ public sealed class PdfPatternContent : IPdfGroupContent
             pattern.ExtGState.ApplyToGraphicsState(shadingState);
         }
 
-        PdfColorSpaceConverter colorSpace = shadingState.Host.Resources.ResolveColorSpace(shading.ColorSpaceReference) ?? PdfDeviceRgbColorSpaceConverter.Instance;
+        PdfColorSpaceConverter colorSpace = shading.ColorSpace ?? PdfDeviceRgbColorSpaceConverter.Instance;
 
         PdfCommandRecorder recorder = new();
 
@@ -157,7 +157,7 @@ public sealed class PdfPatternContent : IPdfGroupContent
             recorder.Process(new DrawPathCommand(rectPath.ToPath(), backgroundPaint));
         }
 
-        PdfShadingContent content = shading.GetContent(colorSpace, shadingState);
+        PdfShadingContent content = shading.GetContent(shadingState.RenderingParameters, shadingState.ExecutionObserver);
 
         PdfColorSpaceConverter contentColorSpace = PdfShadingContent.GetColorSpace(colorSpace);
         PdfPaint shadingPaint = shadingState.FillPaint

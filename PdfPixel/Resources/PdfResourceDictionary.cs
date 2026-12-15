@@ -331,7 +331,7 @@ internal sealed class PdfResourceDictionary
                 PdfShading? shading = GetShading(name);
                 if (shading != null)
                 {
-                    AddSpotColorSpace(spotColorSpaces, resources.ResolveColorSpace(shading.ColorSpaceReference));
+                    AddSpotColorSpace(spotColorSpaces, shading.ColorSpace);
                 }
             }
         }
@@ -342,7 +342,7 @@ internal sealed class PdfResourceDictionary
             {
                 if (GetPattern(name) is PdfShadingPattern shadingPattern)
                 {
-                    AddSpotColorSpace(spotColorSpaces, resources.ResolveColorSpace(shadingPattern.Shading.ColorSpaceReference));
+                    AddSpotColorSpace(spotColorSpaces, shadingPattern.Shading.ColorSpace);
                 }
             }
         }

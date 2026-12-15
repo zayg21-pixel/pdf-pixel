@@ -36,7 +36,7 @@ internal partial class PdfShadingBuilder
         int defaultFunctionSamples,
         IPdfExecutionObserver? observer)
     {
-        if (shading.Functions == null || shading.Functions.Length == 0 || !shading.ColorSpaceReference.IsPresent || componentCount <= 0)
+        if (shading.Functions == null || shading.Functions.Length == 0 || shading.ColorSpace == null || componentCount <= 0)
         {
             _logger.LogWarning("Function-based shading has no functions or color space converter");
             return null;
