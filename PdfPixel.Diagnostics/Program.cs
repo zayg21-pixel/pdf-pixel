@@ -340,12 +340,9 @@ internal sealed class Program
             // Content and annotations are recorded into separate recorders so they can be dumped
             // and replayed independently.
             PdfCommandRecorder contentRecorder = new();
-            RecordPageTransform(contentRecorder, page, scale);
             page.Render(contentRecorder, renderingParameters, executionObserver);
-            contentRecorder.Process(RestoreStateCommand.Instance);
 
             PdfCommandRecorder annotationRecorder = new();
-            RecordPageTransform(annotationRecorder, page, scale);
 
             // Annotations (comments, stamps, links, etc.) are recorded separately from page content.
             // Text-only reads page content alone, so annotation text never mixes into the page's characters.
@@ -362,8 +359,6 @@ internal sealed class Program
                     annotation.Render(annotationRecorder, PdfAnnotationVisualStateKind.Normal, renderingParameters, executionObserver);
                 }
             }
-
-            annotationRecorder.Process(RestoreStateCommand.Instance);
 
             if (dumpCommands && iteration == 0)
             {
@@ -421,6 +416,11 @@ internal sealed class Program
                 using PdfSnapSurface surface = new(bounds.Width, bounds.Height, surfaceParameters, executionContext, loggerFactory.CreateLogger<PdfSnapSurface>());
                 surface.DrawRectangle(new PdfRectangle(0, 0, bounds.Width, bounds.Height), PaperPaint);
                 surface.Process(new ConcatMatrixCommand(PdfMatrix.CreateTranslation(-bounds.Left, -bounds.Top)));
+
+                // Scales the whole page up or down to the requested output resolution, then translates and flips it:
+                // PDF content is authored with the origin at the bottom-left and Y increasing upward, while the canvas
+                // has the origin at the top-left and Y increasing downward.
+                surface.ApplyPageTransformations(page.CropBox, scale: scale, clipToBounds: false);
 
                 // The page content is composited as the page group onto the paper, the annotations over it.
                 surface.Process(page.CreatePageGroup(contentRecorder));
@@ -505,16 +505,6 @@ internal sealed class Program
         File.WriteAllBytes(outputPath, PdfImageSamplesPngEncoder.Encode(samples));
 
         logger.LogInformation("Exported page {PageNumber} to {OutputPath}", pageNumber, outputPath);
-    }
-
-    // Save the execution context's state before applying the page transform, so it can be restored afterwards.
-    // Scales the whole page up or down to the requested output resolution, then translates and flips it:
-    // PDF content is authored with the origin at the bottom-left and Y increasing upward, while the canvas
-    // has the origin at the top-left and Y increasing downward.
-    private static void RecordPageTransform(PdfCommandRecorder recorder, IPdfPage page, float scale)
-    {
-        recorder.Process(SaveStateCommand.Instance);
-        recorder.ApplyPageTransformations(page.CropBox, scale: scale, clipToBounds: false);
     }
 
     // Prints every command in order; when a command is a DrawGroupCommand, its nested

@@ -424,7 +424,10 @@ public sealed class PdfPanelTiles : IDisposable
 
                     if (annotations != null)
                     {
+                        surface.Save();
+                        surface.ApplyPageTransformations(page.PdfPage.CropBox, scale: page.PdfPage.UserUnit);
                         surface.Process(new DrawGroupCommand(annotations));
+                        surface.Restore();
                     }
 
                     if (graphics != null)

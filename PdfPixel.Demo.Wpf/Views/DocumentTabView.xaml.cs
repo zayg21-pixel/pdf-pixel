@@ -55,6 +55,14 @@ public partial class DocumentTabView : UserControl
         }
     }
 
+    private void ThumbnailList_CleanUpVirtualizedItem(object sender, CleanUpVirtualizedItemEventArgs e)
+    {
+        if (e.Value is PdfThumbnailViewModel item)
+        {
+            item.IsVisible = false;
+        }
+    }
+
     private void ThumbnailItem_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is PdfThumbnailViewModel item)

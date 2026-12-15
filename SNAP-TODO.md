@@ -4,7 +4,7 @@ Items are numbered per section (section.item); removing an item never renumbers 
 
 ## 1. Memory
 
-- 1.2 Thumbnails are never let go: scrolling the thumbnails of an 800+ page document drains all memory. A thumbnail's cache is dropped when it becomes invisible. `PdfThumbnailViewModel.IsVisible = false` disposes its request; the WPF demo sets it only from the item's `Unloaded` (`DocumentTabView.xaml.cs`), which fires only when the ListBox virtualizes its items and never when the side panel is collapsed. Report invisibility from the viewport instead.
+- 1.2 Thumbnails are never let go: scrolling the thumbnails of an 800+ page document drains all memory. A thumbnail's cache is dropped when it becomes invisible. `PdfThumbnailViewModel.IsVisible = false` disposes its request; the WPF demo sets it when the ListBox virtualizes an item away (`CleanUpVirtualizedItem`), never when the side panel is collapsed.
 
 ## 2. Color
 

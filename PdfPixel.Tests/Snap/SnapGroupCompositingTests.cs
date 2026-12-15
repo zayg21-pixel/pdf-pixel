@@ -165,7 +165,7 @@ public class SnapGroupCompositingTests
         SnapRowValues colors = new(color, false);
         SnapRowValues shapes = new([shape], false);
         SnapRowValues alphas = new([alpha], false);
-        SnapSourceRow row = new(0, 0, 1, colors, SnapRowValues.One, shapes, alphas, SnapRowValues.One, 1, alphaIsShape: false);
+        SnapSourceRow row = new(0, 0, 1, colors, SnapRowValues.One, shapes, alphas, SnapRowValues.One, 1, alphaIsShape: false, keptComponents: 0);
 
         layer.Compose(row, blendMode);
     }
@@ -245,7 +245,7 @@ public class SnapGroupCompositingTests
             PdfMemoryBlock block = _memoryPool.Rent(SnapLayer.GetResultLength(Pixel, group));
             _blocks.Add(block);
 
-            SnapLayer layer = SnapLayer.OpenElement(SnapLayer.CreateResult(Pixel, group, block.Memory), Pixel, group, parent, _scratch, _cache);
+            SnapLayer layer = SnapLayer.OpenElement(SnapLayer.CreateResult(Pixel, group, block.Memory), Pixel, group, parent, keepsShape: true, _scratch, _cache);
             _layers.Add(layer);
 
             return layer;

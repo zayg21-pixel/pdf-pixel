@@ -4,6 +4,8 @@
                  xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
                  xmlns:views="clr-namespace:PdfPixel.Demo.Wpf.Views"
                  Width="440"
+                 MinWidth="0"
+                 MinHeight="0"
                  SizeToContent="Height"
                  ResizeMode="NoResize"
                  WindowStartupLocation="CenterOwner"

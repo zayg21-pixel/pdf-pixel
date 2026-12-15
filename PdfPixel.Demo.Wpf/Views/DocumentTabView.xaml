@@ -207,6 +207,7 @@
                     </DockPanel.Style>
                     <TextBlock DockPanel.Dock="Top" Text="Thumbnails" Style="{StaticResource SidePanelHeaderStyle}" />
                     <ListBox ItemsSource="{Binding Thumbnails.Items, ElementName=pdfPanel}"
+                             VirtualizingStackPanel.CleanUpVirtualizedItem="ThumbnailList_CleanUpVirtualizedItem"
                              HorizontalContentAlignment="Center"
                              UseLayoutRounding="True"
                              Background="Transparent">

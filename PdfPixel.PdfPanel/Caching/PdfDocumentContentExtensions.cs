@@ -36,8 +36,6 @@ internal static class PdfDocumentContentExtensions
 
         PdfCommandRecorder recorder = new();
 
-        recorder.ApplyPageTransformations(pdfPage.CropBox, scale: pdfPage.UserUnit);
-
         foreach (PdfPageAnnotation pageAnnotation in pageAnnotations)
         {
             PdfAnnotationVisualStateKind supportedStates = pageAnnotation.Content.SupportedStates;
@@ -119,8 +117,6 @@ internal static class PdfDocumentContentExtensions
         IPdfPage pdfPage = document.Pages[pageNumber - 1];
 
         PdfCommandRecorder commandRecording = new();
-
-        commandRecording.ApplyPageTransformations(pdfPage.CropBox, scale: pdfPage.UserUnit);
 
         pdfPage.Render(commandRecording, renderingParameters, observer);
 
