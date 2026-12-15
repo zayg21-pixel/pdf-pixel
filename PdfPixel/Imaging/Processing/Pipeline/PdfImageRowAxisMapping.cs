@@ -83,9 +83,9 @@ public readonly struct PdfImageRowAxisMapping
     public float GetCenter(int destinationIndex) => FirstCenter + (destinationIndex * Step);
 
     /// <summary>
-    /// Returns the source samples interpolating the destination samples reads in any
-    /// <see cref="PdfImageRowInterpolationMode"/>: the two around each destination sample's center, clamped to the
-    /// source.
+    /// Returns the source samples interpolating the destination samples reads by
+    /// <see cref="PdfImageRowInterpolationMode.Linear"/> or <see cref="PdfImageRowInterpolationMode.Point"/>: the two
+    /// around each destination sample's center, clamped to the source.
     /// </summary>
     public PdfImageRowSampleRange GetInterpolationRange()
     {
@@ -93,6 +93,18 @@ public readonly struct PdfImageRowAxisMapping
         int end = ClampToSource((int)Math.Floor(GetCenter(DestinationCount - 1) - 0.5f) + 1) + 1;
 
         return new PdfImageRowSampleRange(start, end);
+    }
+
+    /// <summary>
+    /// Returns the source samples the cells of the destination samples cover, clamped to the source, at least one.
+    /// </summary>
+    public PdfImageRowSampleRange GetCoveredRange()
+    {
+        float halfStep = Step * 0.5f;
+        int start = ClampToSource((int)Math.Floor(FirstCenter - halfStep));
+        int end = ClampToSource((int)Math.Ceiling(GetCenter(DestinationCount - 1) + halfStep) - 1) + 1;
+
+        return new PdfImageRowSampleRange(start, Math.Max(start + 1, end));
     }
 
     /// <summary>

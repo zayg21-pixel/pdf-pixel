@@ -74,15 +74,21 @@ public sealed class PdfClockCache<TKey, TValue>
     }
 
     /// <summary>
-    /// Ends one acquisition of the value kept under <paramref name="key"/>; a key the cache no longer keeps, after
-    /// <see cref="Clear"/>, is ignored.
+    /// Ends one acquisition of the value kept under <paramref name="key"/>, dropping it when none is left; a key the
+    /// cache no longer keeps, after <see cref="Clear"/>, is ignored.
     /// </summary>
     /// <param name="key">The key.</param>
     public void Release(TKey key)
     {
         if (_slotIndices.TryGetValue(key, out int slotIndex))
         {
-            _slots[slotIndex].AcquireCount--;
+            ref Slot slot = ref _slots[slotIndex];
+            slot.AcquireCount--;
+
+            if (slot.AcquireCount <= 0)
+            {
+                Drop(slotIndex);
+            }
         }
     }
 

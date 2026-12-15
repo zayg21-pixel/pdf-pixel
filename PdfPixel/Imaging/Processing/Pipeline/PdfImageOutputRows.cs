@@ -9,7 +9,7 @@ namespace PdfPixel.Imaging.Processing.Pipeline;
 /// The output rows of an image source: its sample rows run through its pipeline as far as asked, the last ones kept in a
 /// ring of a fixed number of rows.
 /// </summary>
-public sealed class PdfImageRowSource : IPdfImageRowTarget, IDisposable
+public sealed class PdfImageOutputRows : IPdfImageRowTarget, IDisposable
 {
     private readonly PdfImageTileRowReader _reader;
     private readonly int _channelCount;
@@ -22,28 +22,20 @@ public sealed class PdfImageRowSource : IPdfImageRowTarget, IDisposable
     private int _firstKeptRow;
 
     /// <summary>
-    /// Initializes the output rows of the <paramref name="sourceRowCount"/> sample rows from
-    /// <paramref name="sourceRowStart"/> read by <paramref name="reader"/> through <paramref name="steps"/>, keeping at
-    /// most <paramref name="keptRowCount"/> of them; its buffers are rented from <paramref name="memoryPool"/> in
-    /// <paramref name="memoryCategory"/> until <see cref="Dispose"/>, which also disposes the reader.
+    /// Initializes the output rows of the sample rows read by <paramref name="reader"/> through
+    /// <paramref name="steps"/>, keeping at most <paramref name="keptRowCount"/> of them; its buffers are rented from
+    /// <paramref name="memoryPool"/> in <paramref name="memoryCategory"/> until <see cref="Dispose"/>, which also
+    /// disposes the reader.
     /// </summary>
-    /// <param name="reader">The reader of the sample rows, owned by the source.</param>
-    /// <param name="sourceRowStart">The first sample row read, in reading order.</param>
-    /// <param name="sourceRowCount">The number of sample rows read.</param>
-    /// <param name="gridHeight">The number of sample rows of the image.</param>
-    /// <param name="readsBottomUp">Whether the sample rows are read from the bottom of the image up.</param>
+    /// <param name="reader">The reader of the sample rows, owned by the output rows.</param>
     /// <param name="steps">The steps from the sample rows to float output rows.</param>
     /// <param name="channelCount">The number of channels of an output row.</param>
     /// <param name="outputWidth">The number of pixels of an output row.</param>
     /// <param name="keptRowCount">The number of output rows kept.</param>
     /// <param name="memoryPool">The pool the buffers are rented from.</param>
     /// <param name="memoryCategory">The category the buffers are rented in.</param>
-    public PdfImageRowSource(
+    public PdfImageOutputRows(
         PdfImageTileRowReader reader,
-        int sourceRowStart,
-        int sourceRowCount,
-        int gridHeight,
-        bool readsBottomUp,
         IPdfImageRowProcessingStep[] steps,
         int channelCount,
         int outputWidth,
@@ -69,9 +61,7 @@ public sealed class PdfImageRowSource : IPdfImageRowTarget, IDisposable
         _zeroRow = memoryPool.Rent(RowBytes, memoryCategory);
         _zeroRow.Memory.Span.Clear();
         _pipelineBuffer = memoryPool.Rent(PdfImageRowProcessingPipeline.GetBufferLength(steps, reader.RowLength), memoryCategory);
-
-        PdfImageRowWindow window = new(reader, sourceRowStart, sourceRowCount, gridHeight, readsBottomUp);
-        _pipeline = new PdfImageRowProcessingPipeline(window, steps, this, _pipelineBuffer.Memory);
+        _pipeline = new PdfImageRowProcessingPipeline(reader, steps, this, _pipelineBuffer.Memory);
     }
 
     /// <summary>

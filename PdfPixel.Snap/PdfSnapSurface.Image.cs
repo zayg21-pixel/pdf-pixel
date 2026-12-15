@@ -105,7 +105,7 @@ public sealed partial class PdfSnapSurface
             return;
         }
 
-        SnapImageArea area = GetImageArea(unitToDevice, footprint, bounds);
+        SnapImageArea area = GetImageArea(unitToDevice, footprint, bounds, byGlyphRule: decoder.HasImageMask && IsType3GlyphContent());
 
         if (area.Visible.Width <= 0 || area.Visible.Height <= 0)
         {
@@ -325,20 +325,30 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Returns where an image lands, by one rule for color images and stencil masks: the whole pixels of an image along
-    /// the device axes, quarter turns included, and the outline by pixel centers of any other.
+    /// Returns where an image lands. By the image rule, the same for color images and stencil masks: the whole pixels of
+    /// an image along the device axes, quarter turns included, and the outline by pixel centers of any other. By the
+    /// glyph rule: every pixel its exact outline touches.
     /// </summary>
-    private SnapImageArea GetImageArea(in PdfMatrix unitToDevice, in PdfRectangle footprint, in PdfIntegerRectangle bounds)
+    private SnapImageArea GetImageArea(in PdfMatrix unitToDevice, in PdfRectangle footprint, in PdfIntegerRectangle bounds, bool byGlyphRule)
     {
         PdfIntegerRectangle? pixels = PdfSnapGrid.GetImagePixels(footprint, unitToDevice);
-        SnapImageFootprint imageFootprint = new(pixels, footprint, unitToDevice);
 
-        if (pixels != null && PdfSnapGrid.IsUnturned(unitToDevice))
+        if (byGlyphRule)
         {
+            SnapImageFootprint glyphFootprint = SnapImageFootprint.CreateGlyphFootprint(footprint, unitToDevice, _executionContext.Parameters.Antialias);
+
+            return new SnapImageArea(unitToDevice, bounds, PdfSnapGrid.IsUnturned(unitToDevice), glyphFootprint);
+        }
+        else if (pixels != null && PdfSnapGrid.IsUnturned(unitToDevice))
+        {
+            SnapImageFootprint imageFootprint = new(pixels, footprint, unitToDevice);
+
             return new SnapImageArea(unitToDevice, PdfIntegerRectangle.Intersect(pixels.Value, GetDrawLimits()), isAligned: true, imageFootprint);
         }
         else
         {
+            SnapImageFootprint imageFootprint = new(pixels, footprint, unitToDevice);
+
             return new SnapImageArea(unitToDevice, bounds, isAligned: false, imageFootprint);
         }
     }
@@ -384,62 +394,38 @@ public sealed partial class PdfSnapSurface
         in SnapImageArea area)
     {
         PdfIntegerSize sampleSize = samples.Grid.ImageSize;
-        PdfMatrix unitToDevice = area.UnitToDevice;
-        PdfIntegerRectangle visible = area.Visible;
-        IPdfExecutionObserver observer = _executionContext.ExecutionObserver;
-        var memoryCategory = (int)PdfSnapMemoryCategory.ImageRows;
+        SnapImageGrid grid;
 
         if (area.IsAligned)
         {
-            PdfImageRowAxisMapping horizontal = PdfSnapGrid.GetImageColumnMapping(sampleSize.Width, visible, unitToDevice);
-            PdfImageRowAxisMapping vertical = PdfSnapGrid.GetImageRowMapping(sampleSize.Height, visible, unitToDevice);
-            bool mirrors = unitToDevice.ScaleX < 0;
-            bool readsBottomUp = unitToDevice.ScaleY < 0;
-            PdfImageRowSource rowSource = sourceSteps.CreateRowSource(
-                decoder,
-                readsAlpha,
-                invertsSamples,
-                horizontal,
-                vertical,
-                readsBottomUp,
-                mirrors,
-                keptRowCount: 1,
-                observer,
-                Scratch.MemoryPool,
-                memoryCategory);
-
-            return new SnapAlignedImagePlacement(rowSource, visible);
+            grid = PdfSnapGrid.GetAlignedImageGrid(sampleSize, area.Visible, area.UnitToDevice);
         }
         else
         {
-            SnapResizedImageGrid grid = PdfSnapGrid.GetResizedImageGrid(sampleSize, visible, unitToDevice);
-            int bandRowCount = GetBandRowCount(grid.DeviceToResized, visible.Width, grid.Vertical.DestinationCount);
-            PdfImageRowSource rowSource = sourceSteps.CreateRowSource(
-                decoder,
-                readsAlpha,
-                invertsSamples,
-                grid.Horizontal,
-                grid.Vertical,
-                grid.ReadsBottomUp,
-                mirrors: false,
-                bandRowCount,
-                observer,
-                Scratch.MemoryPool,
-                memoryCategory);
-
-            return new SnapTransformedImagePlacement(rowSource, grid.DeviceToResized, visible, grid.Horizontal.DestinationCount, grid.Vertical.DestinationCount);
+            grid = PdfSnapGrid.GetResizedImageGrid(sampleSize, area.Visible, area.UnitToDevice);
         }
-    }
 
-    /// <summary>
-    /// Returns how many resized rows a device row <paramref name="visibleWidth"/> pixels wide can cross under
-    /// <paramref name="deviceToResized"/>, at most <paramref name="resizedHeight"/>.
-    /// </summary>
-    private static int GetBandRowCount(in PdfMatrix deviceToResized, int visibleWidth, int resizedHeight)
-    {
-        int crossedRows = (int)Math.Ceiling(Math.Abs(deviceToResized.SkewY) * visibleWidth) + 2;
+        int gridHeight = grid.Vertical.DestinationCount;
+        PdfImageOutputRows outputRows = sourceSteps.CreateOutputRows(
+            decoder,
+            readsAlpha,
+            invertsSamples,
+            grid.Horizontal,
+            grid.Vertical,
+            SnapImagePlacement.GetKeptRowCount(grid.DeviceToGrid, area.Visible, gridHeight),
+            _executionContext.ExecutionObserver,
+            Scratch.MemoryPool,
+            (int)PdfSnapMemoryCategory.ImageRows);
 
-        return Math.Max(1, Math.Min(resizedHeight, crossedRows));
+        try
+        {
+            return new SnapImagePlacement(outputRows,grid.DeviceToGrid, area.Visible, grid.Horizontal.DestinationCount, gridHeight);
+        }
+        catch
+        {
+            outputRows.Dispose();
+            throw;
+        }
     }
 
     private readonly struct SnapImageArea
@@ -491,7 +477,7 @@ public sealed partial class PdfSnapSurface
             {
                 SnapEdgeList edges = _surface.Rasterizer.StartOutline();
                 _footprint.AddOutline(edges);
-                _surface.Draw(new SnapOutlineSource(_surface.Rasterizer, edges, PdfPathFillType.Winding, areaCoverage: false, _surface.GetDrawLimits()), painter);
+                _surface.Draw(new SnapOutlineSource(_surface.Rasterizer, edges, PdfPathFillType.Winding, _footprint.AreaCoverage, _surface.GetDrawLimits()), painter);
             }
         }
     }

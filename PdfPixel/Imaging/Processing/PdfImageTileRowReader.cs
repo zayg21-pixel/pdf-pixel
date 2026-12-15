@@ -1,4 +1,6 @@
+using PdfPixel.Geometry;
 using PdfPixel.Imaging.Decoding;
+using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
 using System;
 using System.Runtime.CompilerServices;
@@ -7,10 +9,10 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Imaging.Processing;
 
 /// <summary>
-/// Reads a window of columns of an image source's sample rows from its decoder's tiles, packed from bit 0, every bit
+/// Reads a window of an image source's samples from its decoder's tiles, row by row, packed from bit 0, every bit
 /// complemented when the reader inverts its samples.
 /// </summary>
-public sealed class PdfImageTileRowReader : IDisposable
+public sealed class PdfImageTileRowReader : IPdfImageRowSource, IDisposable
 {
     private readonly IPdfImageDecoder _decoder;
     private readonly bool _readsAlpha;
@@ -19,6 +21,7 @@ public sealed class PdfImageTileRowReader : IDisposable
     private readonly IPdfExecutionObserver _observer;
     private readonly int _columnStart;
     private readonly int _columnEnd;
+    private readonly int _rowStart;
     private readonly int _pixelBits;
     private readonly int _firstTileColumn;
     private readonly PdfImageTile?[] _tiles;
@@ -26,17 +29,16 @@ public sealed class PdfImageTileRowReader : IDisposable
     private int _tileRow = -1;
 
     /// <summary>
-    /// Initializes a reader of <paramref name="columnCount"/> columns from <paramref name="columnStart"/> of the tiles
-    /// <paramref name="decoder"/> selected as <paramref name="samples"/>, its row rented from
-    /// <paramref name="memoryPool"/> in <paramref name="memoryCategory"/> until <see cref="Dispose"/>.
+    /// Initializes a reader of <paramref name="window"/> of the tiles <paramref name="decoder"/> selected as
+    /// <paramref name="samples"/>, its row rented from <paramref name="memoryPool"/> in
+    /// <paramref name="memoryCategory"/> until <see cref="Dispose"/>.
     /// </summary>
     /// <param name="decoder">The decoder whose tiles are read.</param>
     /// <param name="readsAlpha">Whether the decoder's alpha tiles are read instead of its color tiles.</param>
     /// <param name="invertsSamples">Whether every bit read is complemented.</param>
     /// <param name="samples">The samples the decoder selected.</param>
     /// <param name="observer">Observer notified as tiles are decoded, which can cancel it.</param>
-    /// <param name="columnStart">The first column read.</param>
-    /// <param name="columnCount">The number of columns read.</param>
+    /// <param name="window">The columns and rows of samples read.</param>
     /// <param name="memoryPool">The pool the row is rented from.</param>
     /// <param name="memoryCategory">The category the row is rented in.</param>
     public PdfImageTileRowReader(
@@ -45,8 +47,7 @@ public sealed class PdfImageTileRowReader : IDisposable
         bool invertsSamples,
         PdfImageSampleInfo samples,
         IPdfExecutionObserver observer,
-        int columnStart,
-        int columnCount,
+        in PdfIntegerRectangle window,
         PdfMemoryPool memoryPool,
         int memoryCategory)
     {
@@ -75,14 +76,19 @@ public sealed class PdfImageTileRowReader : IDisposable
         _invertsSamples = invertsSamples;
         _grid = samples.Grid;
         _observer = observer;
-        _columnStart = columnStart;
-        _columnEnd = columnStart + columnCount;
+        _columnStart = window.Left;
+        _columnEnd = window.Right;
+        _rowStart = window.Top;
         _pixelBits = samples.ComponentCount * samples.BitsPerComponent;
-        _firstTileColumn = columnStart / _grid.TileWidth;
+        _firstTileColumn = _columnStart / _grid.TileWidth;
         _tiles = new PdfImageTile?[((_columnEnd - 1) / _grid.TileWidth) - _firstTileColumn + 1];
-        RowLength = ((columnCount * _pixelBits) + 7) / 8;
+        RowCount = window.Height;
+        RowLength = ((window.Width * _pixelBits) + 7) / 8;
         _row = memoryPool.Rent(RowLength, memoryCategory);
     }
+
+    /// <inheritdoc />
+    public int RowCount { get; }
 
     /// <summary>
     /// Gets the number of bytes of a row read.
@@ -90,14 +96,15 @@ public sealed class PdfImageTileRowReader : IDisposable
     public int RowLength { get; }
 
     /// <summary>
-    /// Returns the window of sample row <paramref name="row"/>, valid until the next read; tiles that cannot be
-    /// produced read as zero.
+    /// Returns row <paramref name="rowIndex"/> of the window, valid until the next read; tiles that cannot be produced
+    /// read as zero.
     /// </summary>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public ReadOnlySpan<byte> ReadRow(int row)
+    public ReadOnlySpan<byte> ReadRow(int rowIndex)
     {
+        int row = _rowStart + rowIndex;
         int tileRow = row / _grid.TileHeight;
         Span<byte> rowBytes = _row.Memory.Span;
 

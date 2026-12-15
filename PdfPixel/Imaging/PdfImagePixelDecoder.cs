@@ -80,7 +80,8 @@ internal static class PdfImagePixelDecoder
         bool paintsOnZero = PdfImageSourceSteps.PaintsOnZero(decoder.Decode);
         PdfImageSamples pixels = new(outputSize.Width, outputSize.Height, PdfImageSampleFormat.Integer, 8, RgbaChannels, isPremultiplied: false);
 
-        using PdfImageRowSource coverage = CreateSource(PdfImageSourceSteps.ForStencil(samples), decoder, readsAlpha: false, invertsSamples: paintsOnZero, samples, outputSize, observer, memoryPool);
+        PdfImageSourceSteps stencilSteps = PdfImageSourceSteps.ForStencil(samples);
+        using PdfImageOutputRows coverage = CreateOutputRows(stencilSteps, decoder, readsAlpha: false, invertsSamples: paintsOnZero, samples, outputSize, observer, memoryPool);
 
         for (int y = 0; y < outputSize.Height; y++)
         {
@@ -131,8 +132,8 @@ internal static class PdfImagePixelDecoder
         PdfImageSourceSteps colorSteps = PdfImageSourceSteps.ForColors(samples, decode, colorKey, palette);
         PdfColorSampler sampler = CreateRgbSampler(componentColorSpace, parameters);
 
-        using PdfImageRowSource colors = CreateSource(colorSteps, decoder, readsAlpha: false, invertsSamples: false, samples, outputSize, observer, memoryPool);
-        (PdfImageRowSource? mask, float[]? matte) = CreateMask(decoder, maskDecoder, decodeInfo, decode, palette, parameters, outputSize, observer, memoryPool);
+        using PdfImageOutputRows colors = CreateOutputRows(colorSteps, decoder, readsAlpha: false, invertsSamples: false, samples, outputSize, observer, memoryPool);
+        (PdfImageOutputRows? mask, float[]? matte) = CreateMask(decoder, maskDecoder, decodeInfo, decode, palette, parameters, outputSize, observer, memoryPool);
 
         try
         {
@@ -159,7 +160,7 @@ internal static class PdfImagePixelDecoder
     /// Returns the source of the image's alpha by its mask kind, when masks are applied: its soft mask with its matte,
     /// its opacity channel, premultiplied by the decoded zero unless it is indexed, or its stencil mask's coverage.
     /// </summary>
-    private static (PdfImageRowSource? Mask, float[]? Matte) CreateMask(
+    private static (PdfImageOutputRows? Mask, float[]? Matte) CreateMask(
         IPdfImageDecoder decoder,
         IPdfImageDecoder? maskDecoder,
         PdfImageDecodeInfo decodeInfo,
@@ -184,14 +185,14 @@ internal static class PdfImagePixelDecoder
                 PdfImageSampleInfo maskSamples = maskDecoder.SelectTiles(outputSize, null, parameters.ImageTileSize, observer).Samples;
                 PdfImageSourceSteps maskSteps = PdfImageSourceSteps.ForMask(maskSamples, PdfImageSourceSteps.GetMaskDecode(maskDecoder.Decode));
 
-                return (CreateSource(maskSteps, maskDecoder, readsAlpha: false, invertsSamples: false, maskSamples, outputSize, observer, memoryPool), decoder.Matte);
+                return (CreateOutputRows(maskSteps, maskDecoder, readsAlpha: false, invertsSamples: false, maskSamples, outputSize, observer, memoryPool), decoder.Matte);
             }
             case PdfImageMaskKind.SoftMaskInData when decodeInfo.Alpha != null:
             case PdfImageMaskKind.PremultipliedSoftMaskInData when decodeInfo.Alpha != null:
             {
                 PdfImageSampleInfo alphaSamples = decodeInfo.Alpha;
                 PdfImageSourceSteps alphaSteps = PdfImageSourceSteps.ForMask(alphaSamples, PdfImageSourceSteps.GetMaskDecode(null));
-                PdfImageRowSource alpha = CreateSource(alphaSteps, decoder, readsAlpha: true, invertsSamples: false, alphaSamples, outputSize, observer, memoryPool);
+                PdfImageOutputRows alpha = CreateOutputRows(alphaSteps, decoder, readsAlpha: true, invertsSamples: false, alphaSamples, outputSize, observer, memoryPool);
                 float[]? matte = null;
 
                 if (maskKind == PdfImageMaskKind.PremultipliedSoftMaskInData && palette == null)
@@ -205,8 +206,9 @@ internal static class PdfImagePixelDecoder
             {
                 PdfImageSampleInfo maskSamples = maskDecoder.SelectTiles(outputSize, null, parameters.ImageTileSize, observer).Samples;
                 bool paintsOnZero = PdfImageSourceSteps.PaintsOnZero(maskDecoder.Decode);
+                PdfImageSourceSteps stencilSteps = PdfImageSourceSteps.ForStencil(maskSamples);
 
-                return (CreateSource(PdfImageSourceSteps.ForStencil(maskSamples), maskDecoder, readsAlpha: false, invertsSamples: paintsOnZero, maskSamples, outputSize, observer, memoryPool), null);
+                return (CreateOutputRows(stencilSteps, maskDecoder,readsAlpha: false, invertsSamples: paintsOnZero, maskSamples, outputSize, observer, memoryPool), null);
             }
             default:
             {
@@ -220,10 +222,10 @@ internal static class PdfImagePixelDecoder
     /// first, and its alpha the color key's shape times the mask.
     /// </summary>
     private static PdfImageSamples ConvertPixels(
-        PdfImageRowSource colors,
+        PdfImageOutputRows colors,
         PdfImageSourceSteps colorSteps,
         bool hasColorKey,
-        PdfImageRowSource? mask,
+        PdfImageOutputRows? mask,
         float[]? matte,
         PdfRange[]? componentRanges,
         PdfColorSampler sampler,
@@ -320,7 +322,7 @@ internal static class PdfImagePixelDecoder
     /// <summary>
     /// Returns the output rows of a source resized from its samples to <paramref name="outputSize"/>.
     /// </summary>
-    private static PdfImageRowSource CreateSource(
+    private static PdfImageOutputRows CreateOutputRows(
         PdfImageSourceSteps steps,
         IPdfImageDecoder decoder,
         bool readsAlpha,
@@ -334,14 +336,12 @@ internal static class PdfImagePixelDecoder
         PdfImageRowAxisMapping horizontal = CreateMapping(sampleSize.Width, outputSize.Width);
         PdfImageRowAxisMapping vertical = CreateMapping(sampleSize.Height, outputSize.Height);
 
-        return steps.CreateRowSource(
+        return steps.CreateOutputRows(
             decoder,
             readsAlpha,
             invertsSamples,
             horizontal,
             vertical,
-            readsBottomUp: false,
-            mirrors: false,
             keptRowCount: 1,
             observer,
             memoryPool,

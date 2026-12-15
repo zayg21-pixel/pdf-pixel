@@ -1,7 +1,8 @@
 namespace PdfPixel.Imaging.Processing.Pipeline;
 
 /// <summary>
-/// How an image source is interpolated where it is enlarged.
+/// How an image source is resampled to its destination: the first three choose the interpolation where it is
+/// enlarged, the samples averaged where it shrinks; the last two resample it one way along every axis.
 /// </summary>
 public enum PdfImageSourceInterpolation
 {
@@ -18,5 +19,15 @@ public enum PdfImageSourceInterpolation
     /// <summary>
     /// Never, whatever the image asks.
     /// </summary>
-    Never
+    Never,
+
+    /// <summary>
+    /// By the area of each destination sample's cell its source samples cover, enlarged or shrunk.
+    /// </summary>
+    ByCoveredArea,
+
+    /// <summary>
+    /// By the source sample under each destination sample's center, enlarged or shrunk.
+    /// </summary>
+    ByPoint
 }

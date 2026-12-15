@@ -6,8 +6,8 @@ using System.Runtime.CompilerServices;
 namespace PdfPixel.Imaging;
 
 /// <summary>
-/// Decoded image data a document keeps for reuse, in one category of its memory pool. Each piece of data kept is
-/// dropped on its own by <see cref="Trim"/>, the data used longest ago first; data a decoder holds is kept.
+/// Decoded image data a document shares between decoders, in one category of its memory pool. Each piece of data lives
+/// while a decoder holds it and is dropped when the last hold ends.
 /// </summary>
 public sealed class PdfDecodedImageCache
 {
@@ -46,8 +46,8 @@ public sealed class PdfDecodedImageCache
     }
 
     /// <summary>
-    /// Ends one hold of the data decoded from <paramref name="image"/> under <paramref name="key"/>: it may be dropped
-    /// by <see cref="Trim"/> once no decoder holds it.
+    /// Ends one hold of the data decoded from <paramref name="image"/> under <paramref name="key"/>: it is dropped once
+    /// no decoder holds it.
     /// </summary>
     internal void ReleaseDecoded(PdfImage image, in PdfImageCacheKey key) => _blocks.Release(new DecodedKey(image, key));
 

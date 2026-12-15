@@ -135,89 +135,63 @@ public static class PdfSnapGrid
         float halfHeight = footprint.Height * GetWideningScale(area, axisLengths.Width * footprint.Width) * 0.5f;
         PdfRectangle widened = new(footprint.MidX - halfWidth, footprint.MidY - halfHeight, footprint.MidX + halfWidth, footprint.MidY + halfHeight);
 
+        AddImageOutline(edges, widened, deviceMatrix);
+    }
+
+    /// <summary>
+    /// Replaces the content of <paramref name="edges"/> with the exact device outline of <paramref name="footprint"/>.
+    /// </summary>
+    internal static void AddImageOutline(SnapEdgeList edges, in PdfRectangle footprint, in PdfMatrix deviceMatrix)
+    {
         edges.Clear();
         edges.AddQuadrilateral(
-            deviceMatrix.MapPoint(new PdfPoint(widened.Left, widened.Top)),
-            deviceMatrix.MapPoint(new PdfPoint(widened.Right, widened.Top)),
-            deviceMatrix.MapPoint(new PdfPoint(widened.Right, widened.Bottom)),
-            deviceMatrix.MapPoint(new PdfPoint(widened.Left, widened.Bottom)));
+            deviceMatrix.MapPoint(new PdfPoint(footprint.Left, footprint.Top)),
+            deviceMatrix.MapPoint(new PdfPoint(footprint.Right, footprint.Top)),
+            deviceMatrix.MapPoint(new PdfPoint(footprint.Right, footprint.Bottom)),
+            deviceMatrix.MapPoint(new PdfPoint(footprint.Left, footprint.Bottom)));
     }
 
     /// <summary>
-    /// Returns how the columns of <paramref name="pixels"/> map onto an axis-aligned image's sample columns, in sample
-    /// order: from the rightmost pixel when the image is mirrored.
+    /// Returns the grid an axis-aligned image is sized to: one sample per pixel of <paramref name="pixels"/>, each
+    /// centered where its pixel's center lands on the image.
     /// </summary>
-    internal static PdfImageRowAxisMapping GetImageColumnMapping(int sampleCount, in PdfIntegerRectangle pixels, in PdfMatrix unitToDevice)
+    internal static SnapImageGrid GetAlignedImageGrid(in PdfIntegerSize sampleSize, in PdfIntegerRectangle pixels, in PdfMatrix unitToDevice)
     {
-        float scale = unitToDevice.ScaleX;
-        int firstPixel = (scale < 0) ? pixels.Right - 1 : pixels.Left;
-        float firstCenter = GetSamplePosition(sampleCount, firstPixel, unitToDevice.TranslateX, scale);
+        int firstColumn = (unitToDevice.ScaleX < 0) ? pixels.Right - 1 : pixels.Left;
+        int firstRow = (unitToDevice.ScaleY < 0) ? pixels.Bottom - 1 : pixels.Top;
+        PdfImageRowAxisMapping horizontal = GetAlignedAxisMapping(sampleSize.Width, pixels.Width, firstColumn, unitToDevice.TranslateX, unitToDevice.ScaleX);
+        PdfImageRowAxisMapping vertical = GetAlignedAxisMapping(sampleSize.Height, pixels.Height, firstRow, unitToDevice.TranslateY, unitToDevice.ScaleY);
+        PdfMatrix deviceToGrid = PdfMatrix.CreateTranslation(-(firstColumn + 0.5f), -(firstRow + 0.5f))
+            .PostConcat(PdfMatrix.CreateScale(Math.Sign(unitToDevice.ScaleX), Math.Sign(unitToDevice.ScaleY)))
+            .PostConcat(PdfMatrix.CreateTranslation(0.5f, 0.5f));
 
-        return new PdfImageRowAxisMapping(sampleCount, pixels.Width, firstCenter, sampleCount / Math.Abs(scale));
-    }
-
-    /// <summary>
-    /// Returns how the rows of <paramref name="pixels"/> map onto an axis-aligned image's sample rows, in device order:
-    /// counted from the bottom sample row when the image's rows run up the device.
-    /// </summary>
-    internal static PdfImageRowAxisMapping GetImageRowMapping(int sampleCount, in PdfIntegerRectangle pixels, in PdfMatrix unitToDevice)
-    {
-        float scale = unitToDevice.ScaleY;
-        float firstCenter = GetSamplePosition(sampleCount, pixels.Top, unitToDevice.TranslateY, scale);
-
-        if (scale < 0)
-        {
-            firstCenter = sampleCount - firstCenter;
-        }
-
-        return new PdfImageRowAxisMapping(sampleCount, pixels.Height, firstCenter, sampleCount / Math.Abs(scale));
+        return new SnapImageGrid(horizontal, vertical, deviceToGrid);
     }
 
     /// <summary>
     /// Returns the grid a turned or skewed image is resized to: as many samples per axis as the axis spans device
     /// pixels, over the part of the image <paramref name="pixels"/> reaches.
     /// </summary>
-    internal static SnapResizedImageGrid GetResizedImageGrid(in PdfIntegerSize sampleSize, in PdfIntegerRectangle pixels, in PdfMatrix unitToDevice)
+    internal static SnapImageGrid GetResizedImageGrid(in PdfIntegerSize sampleSize, in PdfIntegerRectangle pixels, in PdfMatrix unitToDevice)
     {
         PdfMatrix deviceToUnit = unitToDevice.Invert();
         PdfIntegerSize resizedSize = GetResizedSize(unitToDevice);
         int width = resizedSize.Width;
         int height = resizedSize.Height;
-        bool readsBottomUp = deviceToUnit.ScaleY < 0;
         PdfRectangle unitRegion = deviceToUnit.MapRect(new PdfRectangle(pixels.Left, pixels.Top, pixels.Right, pixels.Bottom));
-        float regionTop = unitRegion.Top;
-        float regionBottom = unitRegion.Bottom;
-
-        if (readsBottomUp)
-        {
-            regionTop = 1 - unitRegion.Bottom;
-            regionBottom = 1 - unitRegion.Top;
-        }
-
         int columnStart = Math.Max(0, Math.Min(width - 1, (int)Math.Floor(unitRegion.Left * width)));
         int columnEnd = Math.Max(columnStart + 1, Math.Min(width, (int)Math.Ceiling(unitRegion.Right * width)));
-        int rowStart = Math.Max(0, Math.Min(height - 1, (int)Math.Floor(regionTop * height)));
-        int rowEnd = Math.Max(rowStart + 1, Math.Min(height, (int)Math.Ceiling(regionBottom * height)));
+        int rowStart = Math.Max(0, Math.Min(height - 1, (int)Math.Floor(unitRegion.Top * height)));
+        int rowEnd = Math.Max(rowStart + 1, Math.Min(height, (int)Math.Ceiling(unitRegion.Bottom * height)));
         float columnStep = sampleSize.Width / (float)width;
         float rowStep = sampleSize.Height / (float)height;
         PdfImageRowAxisMapping horizontal = new(sampleSize.Width, columnEnd - columnStart, (columnStart + 0.5f) * columnStep, columnStep);
         PdfImageRowAxisMapping vertical = new(sampleSize.Height, rowEnd - rowStart, (rowStart + 0.5f) * rowStep, rowStep);
-        PdfMatrix deviceToResized;
+        PdfMatrix deviceToGrid = deviceToUnit
+            .PostConcat(PdfMatrix.CreateScale(width, height))
+            .PostConcat(PdfMatrix.CreateTranslation(-columnStart, -rowStart));
 
-        if (readsBottomUp)
-        {
-            deviceToResized = deviceToUnit
-                .PostConcat(PdfMatrix.CreateScale(width, -height))
-                .PostConcat(PdfMatrix.CreateTranslation(-columnStart, height - rowStart));
-        }
-        else
-        {
-            deviceToResized = deviceToUnit
-                .PostConcat(PdfMatrix.CreateScale(width, height))
-                .PostConcat(PdfMatrix.CreateTranslation(-columnStart, -rowStart));
-        }
-
-        return new SnapResizedImageGrid(horizontal, vertical, readsBottomUp, deviceToResized);
+        return new SnapImageGrid(horizontal, vertical, deviceToGrid);
     }
 
     /// <summary>
@@ -383,6 +357,13 @@ public static class PdfSnapGrid
 
     private static float GetSamplePosition(int sampleCount, int pixel, float translate, float scale)
         => sampleCount * (pixel + 0.5f - translate) / scale;
+
+    /// <summary>
+    /// Returns the mapping of <paramref name="pixelCount"/> pixels of an axis-aligned image's axis onto its
+    /// <paramref name="sampleCount"/> samples, from <paramref name="firstPixel"/>, the pixel nearest the first sample.
+    /// </summary>
+    private static PdfImageRowAxisMapping GetAlignedAxisMapping(int sampleCount, int pixelCount, int firstPixel, float translate, float scale)
+        => new(sampleCount, pixelCount, GetSamplePosition(sampleCount, firstPixel, translate, scale), sampleCount / Math.Abs(scale));
 
     /// <summary>
     /// Returns the factor that widens one axis of a footprint of <paramref name="area"/> to one pixel across, the

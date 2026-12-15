@@ -124,6 +124,28 @@ public sealed class PdfImageSourceSteps
     }
 
     /// <summary>
+    /// Returns the steps of a stencil mask drawn by the glyph rule, its bits as coverage: by the area of each
+    /// destination sample its painting samples cover when <paramref name="antialias"/> is set, otherwise by the sample
+    /// under its center.
+    /// </summary>
+    public static PdfImageSourceSteps ForGlyphStencil(PdfImageSampleInfo samples, bool antialias)
+    {
+        if (samples == null)
+        {
+            throw new ArgumentNullException(nameof(samples));
+        }
+
+        var interpolation = PdfImageSourceInterpolation.ByPoint;
+
+        if (antialias)
+        {
+            interpolation = PdfImageSourceInterpolation.ByCoveredArea;
+        }
+
+        return new PdfImageSourceSteps(samples, null, null, null, 1, interpolation);
+    }
+
+    /// <summary>
     /// Returns the image's /Decode when it has one per component, otherwise the default of ISO 32000-2 Table 88: the
     /// code range of an indexed image, the component ranges of its color space, or 0 to 1.
     /// </summary>
@@ -227,20 +249,16 @@ public sealed class PdfImageSourceSteps
     /// <param name="invertsSamples">Whether every sample bit is complemented.</param>
     /// <param name="horizontal">The mapping from the samples of a row to the destination columns.</param>
     /// <param name="vertical">The mapping from the sample rows to the destination rows.</param>
-    /// <param name="readsBottomUp">Whether the sample rows are read from the bottom of the image up.</param>
-    /// <param name="mirrors">Whether each output row is mirrored.</param>
     /// <param name="keptRowCount">The number of output rows kept.</param>
     /// <param name="observer">Observer notified as tiles are decoded, which can cancel it.</param>
     /// <param name="memoryPool">The pool the rows are rented from.</param>
     /// <param name="memoryCategory">The category the rows are rented in.</param>
-    public PdfImageRowSource CreateRowSource(
+    public PdfImageOutputRows CreateOutputRows(
         IPdfImageDecoder decoder,
         bool readsAlpha,
         bool invertsSamples,
         in PdfImageRowAxisMapping horizontal,
         in PdfImageRowAxisMapping vertical,
-        bool readsBottomUp,
-        bool mirrors,
         int keptRowCount,
         IPdfExecutionObserver observer,
         PdfMemoryPool memoryPool,
@@ -251,72 +269,92 @@ public sealed class PdfImageSourceSteps
             throw new ArgumentNullException(nameof(decoder));
         }
 
-        PdfImageRowInterpolationMode? interpolation = null;
+        (IPdfImageRowProcessingStep[] resizeSteps, PdfIntegerRectangle window) = CreateResize(decoder, horizontal, vertical);
+        PdfImageTileRowReader reader = new(decoder, readsAlpha, invertsSamples, _samples, observer, window, memoryPool, memoryCategory);
 
-        if (horizontal.Grows || vertical.Grows)
+        IPdfImageRowProcessingStep[] steps = CreateSteps(window.Width, resizeSteps);
+
+        return new PdfImageOutputRows(
+            reader,
+            steps,
+            ChannelCount,
+            horizontal.DestinationCount,
+            keptRowCount,
+            memoryPool,
+            memoryCategory);
+    }
+
+    /// <summary>
+    /// Returns the steps resizing to the destination by <see cref="Interpolation"/>, on packed codes or on floats after a
+    /// palette or color key, and the source window they read.
+    /// </summary>
+    private (IPdfImageRowProcessingStep[] Steps, PdfIntegerRectangle Window) CreateResize(
+        IPdfImageDecoder decoder,
+        in PdfImageRowAxisMapping horizontal,
+        in PdfImageRowAxisMapping vertical)
+    {
+        switch (Interpolation)
         {
-            interpolation = GetInterpolationMode(decoder);
-        }
+            case PdfImageSourceInterpolation.AsRequested:
+                if (decoder.Interpolate)
+                {
+                    return CreateInterpolatedResize(PdfImageRowInterpolationMode.Linear, horizontal, vertical);
+                }
+                else
+                {
+                    return CreateUninterpolatedResize(horizontal, vertical);
+                }
 
-        (IPdfImageRowProcessingStep[] resizeSteps, PdfIntegerRectangle window) = CreateResize(horizontal, vertical, interpolation);
-        PdfImageTileRowReader reader = new(decoder, readsAlpha, invertsSamples, _samples, observer, window.Left, window.Width, memoryPool, memoryCategory);
+            case PdfImageSourceInterpolation.ByArea:
+                return CreateInterpolatedResize(PdfImageRowInterpolationMode.Area, horizontal, vertical);
 
-        try
-        {
-            IPdfImageRowProcessingStep[] steps = CreateSteps(window.Width, resizeSteps, mirrors);
+            case PdfImageSourceInterpolation.Never:
+                return CreateUninterpolatedResize(horizontal, vertical);
 
-            return new PdfImageRowSource(
-                reader,
-                window.Top,
-                window.Height,
-                _samples.Grid.ImageSize.Height,
-                readsBottomUp,
-                steps,
-                ChannelCount,
-                horizontal.DestinationCount,
-                keptRowCount,
-                memoryPool,
-                memoryCategory);
-        }
-        catch
-        {
-            reader.Dispose();
-            throw;
+            case PdfImageSourceInterpolation.ByCoveredArea:
+                return CreateResampling(PdfImageRowInterpolationMode.Area, horizontal, vertical);
+
+            case PdfImageSourceInterpolation.ByPoint:
+                return CreateResampling(PdfImageRowInterpolationMode.Point, horizontal, vertical);
+
+            default:
+                throw new NotSupportedException($"Source interpolation {Interpolation} is not supported.");
         }
     }
 
     /// <summary>
-    /// Returns how the source is interpolated where it is enlarged, by <see cref="Interpolation"/>, or
-    /// <see langword="null"/> when it is not.
+    /// Returns the box resize followed by the interpolation by <paramref name="mode"/> of the axes that grow, which the
+    /// box resize then keeps at their source samples; without an axis that grows, the resize without interpolation.
     /// </summary>
-    private PdfImageRowInterpolationMode? GetInterpolationMode(IPdfImageDecoder decoder)
+    private (IPdfImageRowProcessingStep[] Steps, PdfIntegerRectangle Window) CreateInterpolatedResize(
+        PdfImageRowInterpolationMode mode,
+        in PdfImageRowAxisMapping horizontal,
+        in PdfImageRowAxisMapping vertical)
     {
-        if (Interpolation == PdfImageSourceInterpolation.ByArea)
+        if (horizontal.Grows || vertical.Grows)
         {
-            return PdfImageRowInterpolationMode.Area;
-        }
-        else if (Interpolation == PdfImageSourceInterpolation.AsRequested && decoder.Interpolate)
-        {
-            return PdfImageRowInterpolationMode.Linear;
+            PdfImageRowAxisTaps columns = GetGrowingTaps(mode, horizontal);
+            PdfImageRowAxisTaps rows = GetGrowingTaps(mode, vertical);
+            PdfImageRowResizeStep box = CreateBoxResize(GetBoxMapping(horizontal, columns), GetBoxMapping(vertical, rows));
+            PdfImageRowInterpolationStep interpolationStep = new(ChannelCount, columns, rows);
+
+            return ([box, interpolationStep], box.SourceWindow);
         }
         else
         {
-            return null;
+            return CreateUninterpolatedResize(horizontal, vertical);
         }
     }
 
     /// <summary>
-    /// Returns the steps resizing to the destination, on packed codes or on floats after a palette or color key, and the
-    /// source window they read: the box resize, followed when there is an <paramref name="interpolation"/> by the
-    /// interpolation of the axes that grow, which the box resize then keeps at their source samples. Where both axes
-    /// map one source sample to one destination sample there is nothing to resize: packed codes are only unpacked.
+    /// Returns the box resize; where both axes map one source sample to one destination sample there is nothing to
+    /// resize: packed codes are only unpacked.
     /// </summary>
-    private (IPdfImageRowProcessingStep[] Steps, PdfIntegerRectangle Window) CreateResize(
+    private (IPdfImageRowProcessingStep[] Steps, PdfIntegerRectangle Window) CreateUninterpolatedResize(
         in PdfImageRowAxisMapping horizontal,
-        in PdfImageRowAxisMapping vertical,
-        PdfImageRowInterpolationMode? interpolation)
+        in PdfImageRowAxisMapping vertical)
     {
-        if (interpolation == null && horizontal.IsOneToOne && vertical.IsOneToOne)
+        if (horizontal.IsOneToOne && vertical.IsOneToOne)
         {
             int left = horizontal.GetNearestSource(0);
             int top = vertical.GetNearestSource(0);
@@ -331,15 +369,6 @@ public sealed class PdfImageSourceSteps
                 return ([], window);
             }
         }
-        else if (interpolation != null)
-        {
-            PdfImageRowAxisMapping boxHorizontal = GetBoxMapping(horizontal);
-            PdfImageRowAxisMapping boxVertical = GetBoxMapping(vertical);
-            PdfImageRowResizeStep box = CreateBoxResize(boxHorizontal, boxVertical);
-            PdfImageRowInterpolationStep interpolationStep = new(ChannelCount, interpolation.Value, horizontal, vertical);
-
-            return ([box, interpolationStep], box.SourceWindow);
-        }
         else
         {
             PdfImageRowResizeStep box = CreateBoxResize(horizontal, vertical);
@@ -349,14 +378,54 @@ public sealed class PdfImageSourceSteps
     }
 
     /// <summary>
-    /// Returns the mapping the box resize uses along an axis that is interpolated after it: the source samples the
-    /// interpolation reads where the axis grows, otherwise the axis as it is.
+    /// Returns the steps resampling both axes by <paramref name="mode"/>, enlarged or shrunk, and the source window they
+    /// read; packed codes are unpacked first.
     /// </summary>
-    private static PdfImageRowAxisMapping GetBoxMapping(in PdfImageRowAxisMapping mapping)
+    private (IPdfImageRowProcessingStep[] Steps, PdfIntegerRectangle Window) CreateResampling(
+        PdfImageRowInterpolationMode mode,
+        in PdfImageRowAxisMapping horizontal,
+        in PdfImageRowAxisMapping vertical)
+    {
+        PdfImageRowAxisTaps columns = PdfImageRowAxisTaps.Create(mode, horizontal);
+        PdfImageRowAxisTaps rows = PdfImageRowAxisTaps.Create(mode, vertical);
+        PdfIntegerRectangle window = new(columns.InputRange.Start, rows.InputRange.Start, columns.InputRange.End, rows.InputRange.End);
+        PdfImageRowInterpolationStep resampling = new(ChannelCount, columns, rows);
+
+        if (AveragesCodes)
+        {
+            return ([new PdfImageRowUnpackStep(window.Width, ChannelCount, BitsPerComponent), resampling], window);
+        }
+        else
+        {
+            return ([resampling], window);
+        }
+    }
+
+    /// <summary>
+    /// Returns the taps of an axis interpolated by <paramref name="mode"/> where it grows; along one that does not, the
+    /// box resize before the interpolation already writes its destination samples.
+    /// </summary>
+    private static PdfImageRowAxisTaps GetGrowingTaps(PdfImageRowInterpolationMode mode, in PdfImageRowAxisMapping mapping)
     {
         if (mapping.Grows)
         {
-            return mapping.GetSourceSamplesMapping(mapping.GetInterpolationRange());
+            return PdfImageRowAxisTaps.Create(mode, mapping);
+        }
+        else
+        {
+            return PdfImageRowAxisTaps.Kept(mapping.DestinationCount);
+        }
+    }
+
+    /// <summary>
+    /// Returns the mapping the box resize uses along an axis that is interpolated after it by <paramref name="taps"/>:
+    /// the source samples the taps read where the axis grows, otherwise the axis as it is.
+    /// </summary>
+    private static PdfImageRowAxisMapping GetBoxMapping(in PdfImageRowAxisMapping mapping, PdfImageRowAxisTaps taps)
+    {
+        if (mapping.Grows)
+        {
+            return mapping.GetSourceSamplesMapping(taps.InputRange);
         }
         else
         {
@@ -376,7 +445,7 @@ public sealed class PdfImageSourceSteps
         }
     }
 
-    private IPdfImageRowProcessingStep[] CreateSteps(int width, IPdfImageRowProcessingStep[] resizeSteps, bool mirrors)
+    private IPdfImageRowProcessingStep[] CreateSteps(int width, IPdfImageRowProcessingStep[] resizeSteps)
     {
         List<IPdfImageRowProcessingStep> steps = [];
 
@@ -392,11 +461,6 @@ public sealed class PdfImageSourceSteps
         else
         {
             AddUnpackedSteps(steps, width, resizeSteps);
-        }
-
-        if (mirrors)
-        {
-            steps.Add(new PdfImageRowMirrorStep(ChannelCount));
         }
 
         return steps.ToArray();
