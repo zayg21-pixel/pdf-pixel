@@ -413,6 +413,7 @@ public sealed partial class PdfSnapSurface
             grid.Horizontal,
             grid.Vertical,
             SnapImagePlacement.GetKeptRowCount(grid.DeviceToGrid, area.Visible, gridHeight),
+            _executionContext.Parameters.ImageCacheParameters,
             _executionContext.ExecutionObserver,
             Scratch.MemoryPool,
             (int)PdfSnapMemoryCategory.ImageRows);

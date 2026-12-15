@@ -6,7 +6,7 @@ Items are numbered per section (section.item); removing an item never renumbers 
 
 - 1.1 Glyph stencil cost on text-heavy pages (083014_hanrei).
 - 1.2 Thumbnails are never let go: scrolling the thumbnails of an 800+ page document drains all memory. A thumbnail's cache is dropped when it becomes invisible. `PdfThumbnailViewModel.IsVisible = false` disposes its request; the WPF demo sets it only from the item's `Unloaded` (`DocumentTabView.xaml.cs`), which fires only when the ListBox virtualizes its items and never when the side panel is collapsed. Report invisibility from the viewport instead.
-- 1.3 issue17190_1 (raw Indexed 8-bit image, 19522×27655, 540 MB of samples): private memory stays 564–569 MB after switching to another file and closing, while 15 MB is alive. Not a leak: the .NET regions GC keeps freed large-object memory committed and hands it back only after about 5–15 more full GCs, which an idle app never runs (segments GC, `DOTNET_GCName=clrgc.dll`: 43 MB right after the GC; `GCConserveMemory=9`: no change). The cure is never renting the burst. `RawImageDecoder` now streams rows (`PdfObjectStream.OpenDecodedStream`), but `PdfRowImageDecoder.DecodeTiles` copies the whole region into tiles at once, and the tiler (`PdfImageCacheMode.Manual`) keeps them until the page's batch ends: still 520 MB rented. Temporary probe in `MemorySampler.Finish` (TODO) prints private memory after the final GCs. Direction: images are drawn tile by tile, tiles always read forward.
+- 1.3 Images drawn tile by tile, tiles always read forward, instead of `PdfRowImageDecoder.DecodeTiles` decoding every tile of the selected region at once and the tiler (`PdfImageCacheMode.Manual`) keeping them until the page's batch ends.
   - Grid, a separate call: the decoder returns the full tile grid for a target size (reduction factor, each tile's rectangle in samples) without decoding anything.
   - Placement on the renderer: from that grid and the image's unit-to-device matrix, the renderer works out which tiles the visible area needs and where each tile lands in device space, flips, quarter turns and skews included, per tile rather than per image.
   - Tile mode, forward: the API changes to a forward call (`GetNextTile` or similar) handing every tile of the grid out in decode order, each valid until the next; a tile outside the selected region comes back empty, much as in the old API. How a decoder produces its tiles is its own: JPEG and JPX decode per tile, raw keeps its stream open and decodes per band (one band alive, the stream never restarted), CCITT and JBIG2 may keep the whole image cached.
@@ -18,7 +18,7 @@ Items are numbered per section (section.item); removing an item never renumbers 
   - A separate soft mask (`/SMask`) or `/Mask` stencil has its own grid, and the matte needs the mask at every pixel: the mask is drawn by tiles into a buffer of the visible device area first, then every color tile composites against it. 1 MB for a 512×512 panel tile, about 140 MB for a 5000×7000 whole-page render: for large targets keep it at the mask's reduced resolution or banded. Open. `SoftMaskInData` (alpha in the same grid), color key, Decode and palette are per sample and stay in the tile.
   - `PdfImagePixelDecoder` (whole-image decoding on the public API) reads through `PdfImageTileRowReader` too and moves to the forward tiles; it may assemble rows internally.
   - Placement per tile should also settle the quarter-turn TODO in `SnapTransformedImagePlacement`: a turned tile becomes an aligned placement with its axes swapped.
-  - Cache converted tiles (keyed by reduction factor and target color space) instead of decoded ones: decide later, not needed for the memory fix.
+  - Cache converted tiles (keyed by reduction factor and target color space) instead of decoded ones: decide later.
 
 ## 2. Color
 
@@ -70,5 +70,3 @@ Items are numbered per section (section.item); removing an item never renumbers 
 - 7.1 `PdfCommandExecutionParameters.ApplyOverprint` is the host's choice (Acrobat's default is only for PDF/X files); the panel needs it in `PdfPageTileSettings` beside `Antialias` and a setting in the demos, and the root needs its own spot colorants for printing to separations.
 - 7.7 The transfer function is not applied to spot components (TODO in `SnapColorConverter.cs`).
 - 7.8 `SnapSpotMixer.Mix` runs its own loop over every pixel; it converts one pixel and goes through `SnapGroupCompositing.ConvertGroupColors` like the group's converter, which skips transparent pixels and reuses the previous pixel's result.
-
-issue17190 - something sinister is going on here, cache shows that 800 MB is held after ANOTHER file is open.

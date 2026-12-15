@@ -33,7 +33,7 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     /// <summary>
     /// Source PDF image to decode.
     /// </summary>
-    protected PdfImage Image { get; }
+    public PdfImage Image { get; }
 
     /// <summary>
     /// The cache of the document the decoded data of the image is kept in.
@@ -111,6 +111,20 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
 
     /// <inheritdoc />
     public virtual PdfImageTile? GetAlphaTile(int tileIndex, IPdfExecutionObserver? observer) => null;
+
+    /// <inheritdoc />
+    public virtual IPdfImageRowReader CreateRowReader(
+        bool readsAlpha,
+        bool invertsSamples,
+        PdfImageSampleInfo samples,
+        in PdfIntegerRectangle window,
+        PdfImageCacheParameters cacheParameters,
+        IPdfExecutionObserver observer,
+        PdfMemoryPool memoryPool,
+        int memoryCategory)
+    {
+        return new PdfImageTileRowReader(this, readsAlpha, invertsSamples, samples, observer, window, memoryPool, memoryCategory);
+    }
 
     /// <inheritdoc />
     public void ReleaseTiles(PdfImageCacheParameters cacheParameters)

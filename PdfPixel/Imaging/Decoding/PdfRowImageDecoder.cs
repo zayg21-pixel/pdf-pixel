@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
+using PdfPixel.Memory;
 using System;
 using System.Collections.Generic;
 
@@ -63,6 +64,30 @@ internal abstract class PdfRowImageDecoder : PdfImageDecoder
     }
 
     /// <inheritdoc />
+    public override IPdfImageRowReader CreateRowReader(
+        bool readsAlpha,
+        bool invertsSamples,
+        PdfImageSampleInfo samples,
+        in PdfIntegerRectangle window,
+        PdfImageCacheParameters cacheParameters,
+        IPdfExecutionObserver observer,
+        PdfMemoryPool memoryPool,
+        int memoryCategory)
+    {
+        PdfIntegerSize sampleSize = samples.Grid.ImageSize;
+        long sampleBytes = (long)PdfImageTileSelection.GetRowStride(samples, sampleSize.Width) * sampleSize.Height;
+
+        if (!readsAlpha && sampleBytes > cacheParameters.RowStreamingThreshold)
+        {
+            return new PdfImageStreamRowReader(this, invertsSamples, samples, observer, window, memoryPool, memoryCategory);
+        }
+        else
+        {
+            return base.CreateRowReader(readsAlpha, invertsSamples, samples, window, cacheParameters, observer, memoryPool, memoryCategory);
+        }
+    }
+
+    /// <inheritdoc />
     protected override void DropTiles()
     {
         _tiles.Clear();
@@ -82,18 +107,18 @@ internal abstract class PdfRowImageDecoder : PdfImageDecoder
     /// Starts decoding the rows of <paramref name="samples"/>, reconstructing at least <paramref name="regions"/>, in
     /// decoded samples.
     /// </summary>
-    protected abstract void BeginRows(PdfImageSampleInfo samples, IReadOnlyList<PdfIntegerRectangle> regions, IPdfExecutionObserver? observer);
+    public abstract void BeginRows(PdfImageSampleInfo samples, IReadOnlyList<PdfIntegerRectangle> regions, IPdfExecutionObserver? observer);
 
     /// <summary>
     /// Reads the next row of every selected sample into <paramref name="destination"/>, the components of a
     /// sample packed together. Returns false once no further row can be produced.
     /// </summary>
-    protected abstract bool TryReadRow(in Span<byte> destination, IPdfExecutionObserver? observer);
+    public abstract bool TryReadRow(in Span<byte> destination, IPdfExecutionObserver? observer);
 
     /// <summary>
     /// Releases the state of the rows begun by <see cref="BeginRows"/>.
     /// </summary>
-    protected abstract void EndRows();
+    public abstract void EndRows();
 
     private void DecodeTiles(PdfImageSampleInfo sampleInfo, int requestedTileIndex, in PdfIntegerRectangle regionTiles, IPdfExecutionObserver? observer)
     {

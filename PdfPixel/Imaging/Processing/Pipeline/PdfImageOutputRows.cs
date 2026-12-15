@@ -11,7 +11,7 @@ namespace PdfPixel.Imaging.Processing.Pipeline;
 /// </summary>
 public sealed class PdfImageOutputRows : IPdfImageRowTarget, IDisposable
 {
-    private readonly PdfImageTileRowReader _reader;
+    private readonly IPdfImageRowReader _reader;
     private readonly int _channelCount;
     private readonly int _outputWidth;
     private readonly int _keptRowCount;
@@ -35,7 +35,7 @@ public sealed class PdfImageOutputRows : IPdfImageRowTarget, IDisposable
     /// <param name="memoryPool">The pool the buffers are rented from.</param>
     /// <param name="memoryCategory">The category the buffers are rented in.</param>
     public PdfImageOutputRows(
-        PdfImageTileRowReader reader,
+        IPdfImageRowReader reader,
         IPdfImageRowProcessingStep[] steps,
         int channelCount,
         int outputWidth,

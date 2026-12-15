@@ -3,6 +3,7 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
 using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Memory;
 using PdfPixel.Objects;
 using System;
 using System.Collections.Generic;
@@ -117,6 +118,20 @@ public sealed class PdfImageSamplesDecoder : IPdfImageDecoder
 
     /// <inheritdoc />
     public PdfImageTile? GetAlphaTile(int tileIndex, IPdfExecutionObserver? observer) => _alphaTile;
+
+    /// <inheritdoc />
+    public IPdfImageRowReader CreateRowReader(
+        bool readsAlpha,
+        bool invertsSamples,
+        PdfImageSampleInfo samples,
+        in PdfIntegerRectangle window,
+        PdfImageCacheParameters cacheParameters,
+        IPdfExecutionObserver observer,
+        PdfMemoryPool memoryPool,
+        int memoryCategory)
+    {
+        return new PdfImageTileRowReader(this, readsAlpha, invertsSamples, samples, observer, window, memoryPool, memoryCategory);
+    }
 
     /// <inheritdoc />
     public void ReleaseTiles(PdfImageCacheParameters cacheParameters)

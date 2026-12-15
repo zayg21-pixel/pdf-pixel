@@ -44,7 +44,7 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
         return _sampleInfo;
     }
 
-    protected override void BeginRows(PdfImageSampleInfo samples, IReadOnlyList<PdfIntegerRectangle> regions, IPdfExecutionObserver? observer)
+    public override void BeginRows(PdfImageSampleInfo samples, IReadOnlyList<PdfIntegerRectangle> regions, IPdfExecutionObserver? observer)
     {
         JpegHeader header = EnsureHeader(observer);
         List<PdfIntegerRectangle> mappedRegions = MapRegionsToStoredGrid(regions, _descaleFactor);
@@ -52,7 +52,7 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
         _jpegRowDecoder = CreateJpegDecoder(GetDecodedStream(observer), header, _descaleFactor, ToJpegRegions(mappedRegions), observer);
     }
 
-    protected override bool TryReadRow(in Span<byte> destination, IPdfExecutionObserver? observer)
+    public override bool TryReadRow(in Span<byte> destination, IPdfExecutionObserver? observer)
     {
         if (_jpegRowDecoder == null)
         {
@@ -67,7 +67,7 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
         return true;
     }
 
-    protected override void EndRows() => _jpegRowDecoder = null;
+    public override void EndRows() => _jpegRowDecoder = null;
 
     private JpegHeader EnsureHeader(IPdfExecutionObserver? observer)
     {

@@ -1,5 +1,6 @@
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
+using PdfPixel.Memory;
 using PdfPixel.Objects;
 
 namespace PdfPixel.Imaging.Decoding;
@@ -62,6 +63,30 @@ public interface IPdfImageDecoder
     /// no alpha.
     /// </summary>
     PdfImageTile? GetAlphaTile(int tileIndex, IPdfExecutionObserver? observer);
+
+    /// <summary>
+    /// Returns the reader of <paramref name="window"/> of the selected samples: from the tiles, or, for an image
+    /// decoded row by row whose decoded samples exceed <see cref="PdfImageCacheParameters.RowStreamingThreshold"/>,
+    /// straight from its rows without caching them. Its row is rented from <paramref name="memoryPool"/> in
+    /// <paramref name="memoryCategory"/> until it is disposed.
+    /// </summary>
+    /// <param name="readsAlpha">Whether the alpha tiles are read instead of the color tiles.</param>
+    /// <param name="invertsSamples">Whether every bit read is complemented.</param>
+    /// <param name="samples">The samples <see cref="SelectTiles"/> selected.</param>
+    /// <param name="window">The columns and rows of samples read.</param>
+    /// <param name="cacheParameters">When the decoded data of the image is cached.</param>
+    /// <param name="observer">Observer notified as samples are decoded, which can cancel it.</param>
+    /// <param name="memoryPool">The pool the row is rented from.</param>
+    /// <param name="memoryCategory">The category the row is rented in.</param>
+    IPdfImageRowReader CreateRowReader(
+        bool readsAlpha,
+        bool invertsSamples,
+        PdfImageSampleInfo samples,
+        in PdfIntegerRectangle window,
+        PdfImageCacheParameters cacheParameters,
+        IPdfExecutionObserver observer,
+        PdfMemoryPool memoryPool,
+        int memoryCategory);
 
     /// <summary>
     /// Releases the selected tiles; in <see cref="PdfImageCacheMode.Automatic"/> mode, then trims the cache the image's
