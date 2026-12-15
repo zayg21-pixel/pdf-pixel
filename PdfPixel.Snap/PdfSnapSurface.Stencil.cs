@@ -57,7 +57,7 @@ public sealed partial class PdfSnapSurface
     /// </summary>
     private SnapPlacedStencil? CreateImageStencil(IPdfImageDecoder decoder, in SnapImageArea area)
     {
-        PdfImageSampleInfo samples = SelectImageTiles(decoder, area).Samples;
+        PdfImageSampleInfo samples = SelectImageSamples(decoder, area).Samples;
         bool paintsOnZero = PdfImageSourceSteps.PaintsOnZero(decoder.Decode);
 
         if (samples.ComponentCount * samples.BitsPerComponent != 1)

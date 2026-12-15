@@ -495,6 +495,7 @@ internal sealed class Program
                 + $" peak private {currentProcess.PeakPagedMemorySize64 / 1048576.0,8:F1} MB");
 
         GC.KeepAlive(pageTexts);
+        snapCache.Clear();
     }
 
     private static void SavePageSnapshot(ILogger logger, PdfImageSamples samples, string outputDirectory, int pageNumber)

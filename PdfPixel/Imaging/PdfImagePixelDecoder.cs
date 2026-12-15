@@ -57,7 +57,7 @@ internal static class PdfImagePixelDecoder
         {
             if (decoder.HasImageMask)
             {
-                return DecodeStencil(decoder, outputSize, parameters.ImageTileSize, parameters.ImageCacheParameters, observer, memoryPool);
+                return DecodeStencil(decoder, outputSize, parameters.ImageCacheParameters, observer, memoryPool);
             }
             else
             {
@@ -66,8 +66,8 @@ internal static class PdfImagePixelDecoder
         }
         finally
         {
-            decoder.ReleaseTiles(parameters.ImageCacheParameters);
-            maskDecoder?.ReleaseTiles(parameters.ImageCacheParameters);
+            decoder.ReleaseSamples(parameters.ImageCacheParameters);
+            maskDecoder?.ReleaseSamples(parameters.ImageCacheParameters);
         }
     }
 
@@ -77,17 +77,16 @@ internal static class PdfImagePixelDecoder
     private static PdfImageSamples DecodeStencil(
         IPdfImageDecoder decoder,
         in PdfIntegerSize outputSize,
-        int tileSize,
         PdfImageCacheParameters cacheParameters,
         IPdfExecutionObserver observer,
         PdfMemoryPool memoryPool)
     {
-        PdfImageSampleInfo samples = decoder.SelectTiles(outputSize, null, tileSize, observer).Samples;
+        PdfImageSampleInfo samples = decoder.SelectSamples(outputSize, null, cacheParameters, observer).Samples;
         bool paintsOnZero = PdfImageSourceSteps.PaintsOnZero(decoder.Decode);
         PdfImageSamples pixels = new(outputSize.Width, outputSize.Height, PdfImageSampleFormat.Integer, 8, RgbaChannels, isPremultiplied: false);
 
         PdfImageSourceSteps stencilSteps = PdfImageSourceSteps.ForStencil(samples);
-        using PdfImageOutputRows coverage = CreateOutputRows(stencilSteps, decoder, readsAlpha: false, invertsSamples: paintsOnZero, samples, outputSize, cacheParameters, observer, memoryPool);
+        using PdfImageOutputRows coverage = CreateOutputRows(stencilSteps, decoder, readsAlpha: false, invertsSamples: paintsOnZero, samples, outputSize, observer, memoryPool);
 
         for (int y = 0; y < outputSize.Height; y++)
         {
@@ -115,7 +114,7 @@ internal static class PdfImagePixelDecoder
         IPdfExecutionObserver observer,
         PdfMemoryPool memoryPool)
     {
-        PdfImageDecodeInfo decodeInfo = decoder.SelectTiles(outputSize, null, parameters.ImageTileSize, observer);
+        PdfImageDecodeInfo decodeInfo = decoder.SelectSamples(outputSize, null, parameters.ImageCacheParameters, observer);
         PdfImageSampleInfo samples = decodeInfo.Samples;
         PdfColorSpaceConverter colorSpace = samples.ColorSpace;
         PdfColorSpaceConverter componentColorSpace = colorSpace;
@@ -138,7 +137,7 @@ internal static class PdfImagePixelDecoder
         PdfImageSourceSteps colorSteps = PdfImageSourceSteps.ForColors(samples, decode, colorKey, palette);
         PdfColorSampler sampler = CreateRgbSampler(componentColorSpace, parameters);
 
-        using PdfImageOutputRows colors = CreateOutputRows(colorSteps, decoder, readsAlpha: false, invertsSamples: false, samples, outputSize, parameters.ImageCacheParameters, observer, memoryPool);
+        using PdfImageOutputRows colors = CreateOutputRows(colorSteps, decoder, readsAlpha: false, invertsSamples: false, samples, outputSize, observer, memoryPool);
         (PdfImageOutputRows? mask, float[]? matte) = CreateMask(decoder, maskDecoder, decodeInfo, decode, palette, parameters, outputSize, observer, memoryPool);
 
         try
@@ -188,37 +187,17 @@ internal static class PdfImagePixelDecoder
         {
             case PdfImageMaskKind.SoftMask when maskDecoder != null:
             {
-                PdfImageSampleInfo maskSamples = maskDecoder.SelectTiles(outputSize, null, parameters.ImageTileSize, observer).Samples;
+                PdfImageSampleInfo maskSamples = maskDecoder.SelectSamples(outputSize, null, parameters.ImageCacheParameters, observer).Samples;
                 PdfImageSourceSteps maskSteps = PdfImageSourceSteps.ForMask(maskSamples, PdfImageSourceSteps.GetMaskDecode(maskDecoder.Decode));
 
-                PdfImageOutputRows mask = CreateOutputRows(
-                    maskSteps,
-                    maskDecoder,
-                    readsAlpha: false,
-                    invertsSamples: false,
-                    maskSamples,
-                    outputSize,
-                    parameters.ImageCacheParameters,
-                    observer,
-                    memoryPool);
-
-                return (mask, decoder.Matte);
+                return (CreateOutputRows(maskSteps, maskDecoder, readsAlpha: false, invertsSamples: false, maskSamples, outputSize, observer, memoryPool), decoder.Matte);
             }
             case PdfImageMaskKind.SoftMaskInData when decodeInfo.Alpha != null:
             case PdfImageMaskKind.PremultipliedSoftMaskInData when decodeInfo.Alpha != null:
             {
                 PdfImageSampleInfo alphaSamples = decodeInfo.Alpha;
                 PdfImageSourceSteps alphaSteps = PdfImageSourceSteps.ForMask(alphaSamples, PdfImageSourceSteps.GetMaskDecode(null));
-                PdfImageOutputRows alpha = CreateOutputRows(
-                    alphaSteps,
-                    decoder,
-                    readsAlpha: true,
-                    invertsSamples: false,
-                    alphaSamples,
-                    outputSize,
-                    parameters.ImageCacheParameters,
-                    observer,
-                    memoryPool);
+                PdfImageOutputRows alpha = CreateOutputRows(alphaSteps, decoder, readsAlpha: true, invertsSamples: false, alphaSamples, outputSize, observer, memoryPool);
                 float[]? matte = null;
 
                 if (maskKind == PdfImageMaskKind.PremultipliedSoftMaskInData && palette == null)
@@ -230,22 +209,11 @@ internal static class PdfImagePixelDecoder
             }
             case PdfImageMaskKind.Mask when maskDecoder != null:
             {
-                PdfImageSampleInfo maskSamples = maskDecoder.SelectTiles(outputSize, null, parameters.ImageTileSize, observer).Samples;
+                PdfImageSampleInfo maskSamples = maskDecoder.SelectSamples(outputSize, null, parameters.ImageCacheParameters, observer).Samples;
                 bool paintsOnZero = PdfImageSourceSteps.PaintsOnZero(maskDecoder.Decode);
                 PdfImageSourceSteps stencilSteps = PdfImageSourceSteps.ForStencil(maskSamples);
 
-                PdfImageOutputRows coverage = CreateOutputRows(
-                    stencilSteps,
-                    maskDecoder,
-                    readsAlpha: false,
-                    invertsSamples: paintsOnZero,
-                    maskSamples,
-                    outputSize,
-                    parameters.ImageCacheParameters,
-                    observer,
-                    memoryPool);
-
-                return (coverage, null);
+                return (CreateOutputRows(stencilSteps, maskDecoder,readsAlpha: false, invertsSamples: paintsOnZero, maskSamples, outputSize, observer, memoryPool), null);
             }
             default:
             {
@@ -366,11 +334,10 @@ internal static class PdfImagePixelDecoder
         bool invertsSamples,
         PdfImageSampleInfo samples,
         in PdfIntegerSize outputSize,
-        PdfImageCacheParameters cacheParameters,
         IPdfExecutionObserver observer,
         PdfMemoryPool memoryPool)
     {
-        PdfIntegerSize sampleSize = samples.Grid.ImageSize;
+        PdfIntegerSize sampleSize = samples.Size;
         PdfImageRowAxisMapping horizontal = CreateMapping(sampleSize.Width, outputSize.Width);
         PdfImageRowAxisMapping vertical = CreateMapping(sampleSize.Height, outputSize.Height);
 
@@ -381,7 +348,6 @@ internal static class PdfImagePixelDecoder
             horizontal,
             vertical,
             keptRowCount: 1,
-            cacheParameters,
             observer,
             memoryPool,
             (int)PdfMemoryCategory.ImageRows);

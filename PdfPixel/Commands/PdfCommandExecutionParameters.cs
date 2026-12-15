@@ -22,10 +22,9 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
     public bool ApplyOverprint { get; set; } = true;
 
     /// <summary>
-    /// The edge length, in samples, of the tiles images are decoded into when their encoding has no tiles of its own,
-    /// and the largest step of a tiling pattern cell, in device pixels.
+    /// The largest step, in device pixels, of a tiling pattern whose period is rasterized once and repeated.
     /// </summary>
-    public int ImageTileSize { get; set; } = 1024;
+    public int MaximumTilingPatternStep { get; set; } = 1024;
 
     /// <summary>
     /// The mapping device gray, RGB and CMYK values fall back to where the content's default color spaces leave them
@@ -53,7 +52,7 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
 
         return Antialias == other.Antialias
             && ApplyOverprint == other.ApplyOverprint
-            && ImageTileSize == other.ImageTileSize
+            && MaximumTilingPatternStep == other.MaximumTilingPatternStep
             && DeviceColorMapping.Equals(other.DeviceColorMapping)
             && ImageCacheParameters.Equals(other.ImageCacheParameters);
     }
@@ -67,7 +66,7 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
         return HashCode.Combine(
             Antialias,
             ApplyOverprint,
-            ImageTileSize,
+            MaximumTilingPatternStep,
             DeviceColorMapping,
             ImageCacheParameters);
     }
@@ -97,7 +96,7 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
         {
             Antialias = Antialias,
             ApplyOverprint = ApplyOverprint,
-            ImageTileSize = ImageTileSize,
+            MaximumTilingPatternStep = MaximumTilingPatternStep,
             DeviceColorMapping = DeviceColorMapping,
             ImageCacheParameters = ImageCacheParameters.Clone()
         };

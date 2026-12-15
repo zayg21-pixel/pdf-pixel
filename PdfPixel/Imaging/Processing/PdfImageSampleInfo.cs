@@ -1,23 +1,24 @@
 using PdfPixel.Color.ColorSpace;
+using PdfPixel.Geometry;
 
 namespace PdfPixel.Imaging.Processing;
 
 /// <summary>
-/// The samples a decoder produces at one resolution: their tile grid, reduction, depth, components and color space.
+/// The samples a decoder produces at one resolution: their size, reduction, depth, components and color space.
 /// </summary>
 public sealed class PdfImageSampleInfo
 {
     /// <summary>
     /// Initializes the sample info.
     /// </summary>
-    /// <param name="grid">The tile grid over the decoded samples.</param>
+    /// <param name="size">The number of decoded samples per axis.</param>
     /// <param name="descaleFactor">The power-of-two reduction the samples are decoded at; 1 for the stored size.</param>
     /// <param name="bitsPerComponent">The bit depth of a component.</param>
     /// <param name="componentCount">The number of color components of a sample.</param>
     /// <param name="colorSpace">The color space of the samples.</param>
-    public PdfImageSampleInfo(PdfTileInfo grid, int descaleFactor, int bitsPerComponent, int componentCount, PdfColorSpaceConverter colorSpace)
+    public PdfImageSampleInfo(in PdfIntegerSize size, int descaleFactor, int bitsPerComponent, int componentCount, PdfColorSpaceConverter colorSpace)
     {
-        Grid = grid;
+        Size = size;
         DescaleFactor = descaleFactor;
         BitsPerComponent = bitsPerComponent;
         ComponentCount = componentCount;
@@ -25,9 +26,9 @@ public sealed class PdfImageSampleInfo
     }
 
     /// <summary>
-    /// Gets the tile grid over the decoded samples.
+    /// Gets the number of decoded samples per axis.
     /// </summary>
-    public PdfTileInfo Grid { get; }
+    public PdfIntegerSize Size { get; }
 
     /// <summary>
     /// Gets the power-of-two reduction the samples are decoded at; 1 for the stored size.
@@ -48,4 +49,9 @@ public sealed class PdfImageSampleInfo
     /// Gets the color space of the samples.
     /// </summary>
     public PdfColorSpaceConverter ColorSpace { get; }
+
+    /// <summary>
+    /// Returns the number of bytes of a row of <paramref name="width"/> samples, packed from bit 0.
+    /// </summary>
+    public int GetRowStride(int width) => ((width * ComponentCount * BitsPerComponent) + 7) / 8;
 }

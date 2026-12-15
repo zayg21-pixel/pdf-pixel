@@ -27,7 +27,7 @@ public sealed partial class PdfSnapSurface
         }
 
         PdfSize deviceStep = GetDeviceStepSize(tiling, patternToDevice);
-        int maximumStep = _executionContext.Parameters.ImageTileSize;
+        int maximumStep = _executionContext.Parameters.MaximumTilingPatternStep;
 
         return deviceStep.Width > 0
             && deviceStep.Height > 0

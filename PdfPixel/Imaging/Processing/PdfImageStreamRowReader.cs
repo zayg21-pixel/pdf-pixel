@@ -13,15 +13,11 @@ namespace PdfPixel.Imaging.Processing;
 internal sealed class PdfImageStreamRowReader : IPdfImageRowReader
 {
     private readonly PdfRowImageDecoder _decoder;
-    private readonly bool _invertsSamples;
     private readonly IPdfExecutionObserver _observer;
     private readonly ILogger _logger;
-    private readonly int _rowStart;
-    private readonly int _sourceBit;
-    private readonly int _bitCount;
     private readonly int _imageHeight;
     private readonly PdfMemoryBlock _sourceRow;
-    private readonly PdfMemoryBlock _row;
+    private readonly PdfImageWindowRow _row;
     private int _nextSourceRow;
     private bool _rowsEnded;
 
@@ -31,36 +27,27 @@ internal sealed class PdfImageStreamRowReader : IPdfImageRowReader
     /// <paramref name="memoryCategory"/> until <see cref="Dispose"/>.
     /// </summary>
     /// <param name="decoder">The decoder whose rows are read.</param>
-    /// <param name="invertsSamples">Whether every bit read is complemented.</param>
     /// <param name="samples">The samples the decoder selected.</param>
-    /// <param name="observer">Observer notified as rows are decoded, which can cancel it.</param>
+    /// <param name="invertsSamples">Whether every bit read is complemented.</param>
     /// <param name="window">The columns and rows of samples read.</param>
+    /// <param name="observer">Observer notified as rows are decoded, which can cancel it.</param>
     /// <param name="memoryPool">The pool the rows are rented from.</param>
     /// <param name="memoryCategory">The category the rows are rented in.</param>
     public PdfImageStreamRowReader(
         PdfRowImageDecoder decoder,
-        bool invertsSamples,
         PdfImageSampleInfo samples,
-        IPdfExecutionObserver observer,
+        bool invertsSamples,
         in PdfIntegerRectangle window,
+        IPdfExecutionObserver observer,
         PdfMemoryPool memoryPool,
         int memoryCategory)
     {
-        int pixelBits = samples.ComponentCount * samples.BitsPerComponent;
-        PdfIntegerSize sampleSize = samples.Grid.ImageSize;
-
         _decoder = decoder;
-        _invertsSamples = invertsSamples;
         _observer = observer;
         _logger = decoder.Image.Document.LoggerFactory.CreateLogger<PdfImageStreamRowReader>();
-        _rowStart = window.Top;
-        _sourceBit = window.Left * pixelBits;
-        _bitCount = window.Width * pixelBits;
-        _imageHeight = sampleSize.Height;
-        RowCount = window.Height;
-        RowLength = (_bitCount + 7) / 8;
-        _sourceRow = memoryPool.Rent(PdfImageTileSelection.GetRowStride(samples, sampleSize.Width), memoryCategory);
-        _row = memoryPool.Rent(RowLength, memoryCategory);
+        _imageHeight = samples.Size.Height;
+        _sourceRow = memoryPool.Rent(samples.GetRowStride(samples.Size.Width), memoryCategory);
+        _row = new PdfImageWindowRow(samples, window, invertsSamples, memoryPool, memoryCategory);
 
         try
         {
@@ -75,10 +62,10 @@ internal sealed class PdfImageStreamRowReader : IPdfImageRowReader
     }
 
     /// <inheritdoc />
-    public int RowCount { get; }
+    public int RowCount => _row.RowCount;
 
     /// <inheritdoc />
-    public int RowLength { get; }
+    public int RowLength => _row.Length;
 
     /// <inheritdoc />
     /// <remarks>
@@ -86,9 +73,8 @@ internal sealed class PdfImageStreamRowReader : IPdfImageRowReader
     /// </remarks>
     public ReadOnlySpan<byte> ReadRow(int rowIndex)
     {
-        int row = _rowStart + rowIndex;
+        int row = _row.RowStart + rowIndex;
         Span<byte> sourceBytes = _sourceRow.Memory.Span;
-        Span<byte> rowBytes = _row.Memory.Span;
 
         while (!_rowsEnded && _nextSourceRow <= row)
         {
@@ -107,19 +93,14 @@ internal sealed class PdfImageStreamRowReader : IPdfImageRowReader
 
         if (_nextSourceRow == row + 1)
         {
-            PdfImageRowBits.CopyBits(sourceBytes, _sourceBit, rowBytes, 0, _bitCount);
+            _row.CopyWindow(sourceBytes);
         }
         else
         {
-            rowBytes.Clear();
+            _row.ClearWindow();
         }
 
-        if (_invertsSamples)
-        {
-            PdfImageRowBits.InvertBits(rowBytes);
-        }
-
-        return rowBytes;
+        return _row.Complete();
     }
 
     /// <inheritdoc />

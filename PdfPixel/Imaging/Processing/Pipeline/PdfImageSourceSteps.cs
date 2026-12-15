@@ -250,7 +250,6 @@ public sealed class PdfImageSourceSteps
     /// <param name="horizontal">The mapping from the samples of a row to the destination columns.</param>
     /// <param name="vertical">The mapping from the sample rows to the destination rows.</param>
     /// <param name="keptRowCount">The number of output rows kept.</param>
-    /// <param name="cacheParameters">When the decoded data of the image is cached.</param>
     /// <param name="observer">Observer notified as tiles are decoded, which can cancel it.</param>
     /// <param name="memoryPool">The pool the rows are rented from.</param>
     /// <param name="memoryCategory">The category the rows are rented in.</param>
@@ -261,7 +260,6 @@ public sealed class PdfImageSourceSteps
         in PdfImageRowAxisMapping horizontal,
         in PdfImageRowAxisMapping vertical,
         int keptRowCount,
-        PdfImageCacheParameters cacheParameters,
         IPdfExecutionObserver observer,
         PdfMemoryPool memoryPool,
         int memoryCategory)
@@ -272,7 +270,7 @@ public sealed class PdfImageSourceSteps
         }
 
         (IPdfImageRowProcessingStep[] resizeSteps, PdfIntegerRectangle window) = CreateResize(decoder, horizontal, vertical);
-        IPdfImageRowReader reader = decoder.CreateRowReader(readsAlpha, invertsSamples, _samples, window, cacheParameters, observer, memoryPool, memoryCategory);
+        IPdfImageRowReader reader = decoder.CreateRowReader(readsAlpha, invertsSamples, window, observer, memoryPool, memoryCategory);
 
         IPdfImageRowProcessingStep[] steps = CreateSteps(window.Width, resizeSteps);
 

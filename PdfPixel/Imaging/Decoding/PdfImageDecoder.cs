@@ -18,6 +18,7 @@ namespace PdfPixel.Imaging.Decoding;
 internal abstract class PdfImageDecoder : IPdfImageDecoder
 {
     private PdfMemoryBlock? _decodedStream;
+    private PdfImageDecodeInfo? _selection;
 
     /// <summary>
     /// Initializes the base decoder of <paramref name="image"/>.
@@ -104,32 +105,52 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     }
 
     /// <inheritdoc />
-    public abstract PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, int tileSize, IPdfExecutionObserver? observer);
+    public PdfImageDecodeInfo SelectSamples(in PdfIntegerSize targetSize, PdfRectangle? region, PdfImageCacheParameters cacheParameters, IPdfExecutionObserver? observer)
+    {
+        if (cacheParameters == null)
+        {
+            throw new ArgumentNullException(nameof(cacheParameters));
+        }
+
+        PdfImageDecodeInfo selection = SelectSamplesCore(targetSize, region, cacheParameters, observer);
+
+        _selection = selection;
+
+        return selection;
+    }
 
     /// <inheritdoc />
-    public abstract PdfImageTile? GetTile(int tileIndex, IPdfExecutionObserver? observer);
-
-    /// <inheritdoc />
-    public virtual PdfImageTile? GetAlphaTile(int tileIndex, IPdfExecutionObserver? observer) => null;
-
-    /// <inheritdoc />
-    public virtual IPdfImageRowReader CreateRowReader(
+    public IPdfImageRowReader CreateRowReader(
         bool readsAlpha,
         bool invertsSamples,
-        PdfImageSampleInfo samples,
         in PdfIntegerRectangle window,
-        PdfImageCacheParameters cacheParameters,
         IPdfExecutionObserver observer,
         PdfMemoryPool memoryPool,
         int memoryCategory)
     {
-        return new PdfImageTileRowReader(this, readsAlpha, invertsSamples, samples, observer, window, memoryPool, memoryCategory);
+        if (observer == null)
+        {
+            throw new ArgumentNullException(nameof(observer));
+        }
+
+        if (memoryPool == null)
+        {
+            throw new ArgumentNullException(nameof(memoryPool));
+        }
+
+        return CreateRowReaderCore(GetSelectedSamples(readsAlpha), readsAlpha, invertsSamples, window, observer, memoryPool, memoryCategory);
     }
 
     /// <inheritdoc />
-    public void ReleaseTiles(PdfImageCacheParameters cacheParameters)
+    public void ReleaseSamples(PdfImageCacheParameters cacheParameters)
     {
-        DropTiles();
+        if (cacheParameters == null)
+        {
+            throw new ArgumentNullException(nameof(cacheParameters));
+        }
+
+        DropSamples();
+        _selection = null;
         _decodedStream?.Dispose();
         _decodedStream = null;
 
@@ -140,9 +161,27 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     }
 
     /// <summary>
-    /// Drops the decoder's references to the selected tiles, releasing them in the cache.
+    /// Selects the samples read until the next selection, as <see cref="SelectSamples"/> describes.
     /// </summary>
-    protected virtual void DropTiles()
+    protected abstract PdfImageDecodeInfo SelectSamplesCore(in PdfIntegerSize targetSize, PdfRectangle? region, PdfImageCacheParameters cacheParameters, IPdfExecutionObserver? observer);
+
+    /// <summary>
+    /// Returns the reader of <paramref name="window"/> of the selected <paramref name="samples"/>, as
+    /// <see cref="CreateRowReader"/> describes.
+    /// </summary>
+    protected abstract IPdfImageRowReader CreateRowReaderCore(
+        PdfImageSampleInfo samples,
+        bool readsAlpha,
+        bool invertsSamples,
+        in PdfIntegerRectangle window,
+        IPdfExecutionObserver observer,
+        PdfMemoryPool memoryPool,
+        int memoryCategory);
+
+    /// <summary>
+    /// Drops the decoder's references to the selected samples, releasing them in the cache.
+    /// </summary>
+    protected virtual void DropSamples()
     {
     }
 
@@ -154,7 +193,7 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     protected abstract long GetCacheCapacity(PdfImageCacheParameters cacheParameters);
 
     /// <summary>
-    /// Returns the image's decoded stream, rented from the memory pool until <see cref="ReleaseTiles"/>.
+    /// Returns the image's decoded stream, rented from the memory pool until <see cref="ReleaseSamples"/>.
     /// </summary>
     protected ReadOnlyMemory<byte> GetDecodedStream(IPdfExecutionObserver? observer)
     {
@@ -164,53 +203,6 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
         }
 
         return _decodedStream.Value.Memory;
-    }
-
-    /// <summary>
-    /// Returns the tile grid over <paramref name="sampleSize"/> decoded samples, in square tiles of
-    /// <paramref name="tileSize"/> samples.
-    /// </summary>
-    protected static PdfTileInfo CreateGrid(in PdfIntegerSize sampleSize, int tileSize) => new(sampleSize, new PdfIntegerSize(tileSize, tileSize));
-
-    /// <summary>
-    /// Returns whether <paramref name="samples"/> are split into square tiles of <paramref name="tileSize"/> samples.
-    /// </summary>
-    protected static bool HasTileSize(PdfImageSampleInfo samples, int tileSize)
-        => samples.Grid.TileWidth == tileSize && samples.Grid.TileHeight == tileSize;
-
-    /// <summary>
-    /// Returns a view over the tile at <paramref name="tileIndex"/> of samples held whole in <paramref name="data"/>,
-    /// <paramref name="rowStride"/> bytes per row.
-    /// </summary>
-    protected static PdfImageTile CreateBitmapTile(PdfImageSampleInfo samples, in ReadOnlyMemory<byte> data, int rowStride, int tileIndex)
-    {
-        PdfIntegerRectangle bounds = samples.Grid.GetTilePosition(tileIndex);
-
-        return new PdfImageTile(data.Slice(bounds.Top * rowStride), rowStride, bounds, 0, samples.BitsPerComponent, samples.ComponentCount);
-    }
-
-    /// <summary>
-    /// Returns the tile columns and rows of <paramref name="samples"/> that <paramref name="region"/> of the unit square
-    /// reaches, rounded outward.
-    /// </summary>
-    protected static PdfIntegerRectangle GetRegionTileRange(PdfImageSampleInfo samples, PdfRectangle? region)
-    {
-        PdfIntegerSize size = samples.Grid.ImageSize;
-        PdfIntegerRectangle allSamples = new(0, 0, size.Width, size.Height);
-
-        if (region == null)
-        {
-            return samples.Grid.GetTileRange(allSamples);
-        }
-
-        PdfRectangle unitRegion = region.Value;
-        PdfIntegerRectangle sampleRegion = new(
-            (int)Math.Floor(Math.Max(0, Math.Min(1, unitRegion.Left)) * size.Width),
-            (int)Math.Floor(Math.Max(0, Math.Min(1, unitRegion.Top)) * size.Height),
-            (int)Math.Ceiling(Math.Max(0, Math.Min(1, unitRegion.Right)) * size.Width),
-            (int)Math.Ceiling(Math.Max(0, Math.Min(1, unitRegion.Bottom)) * size.Height));
-
-        return samples.Grid.GetTileRange(PdfIntegerRectangle.Intersect(sampleRegion, allSamples));
     }
 
     /// <summary>
@@ -274,6 +266,30 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     /// <param name="sampleCount">Stored sample count.</param>
     /// <param name="descaleFactor">Power-of-two reduction.</param>
     protected static int Descale(int sampleCount, int descaleFactor) => Math.Max(1, (sampleCount + descaleFactor - 1) / descaleFactor);
+
+    /// <summary>
+    /// Returns the selected alpha when <paramref name="readsAlpha"/> is set, otherwise the selected colors.
+    /// </summary>
+    private PdfImageSampleInfo GetSelectedSamples(bool readsAlpha)
+    {
+        if (_selection == null)
+        {
+            throw new InvalidOperationException("No samples are selected.");
+        }
+
+        if (!readsAlpha)
+        {
+            return _selection.Samples;
+        }
+        else if (_selection.Alpha == null)
+        {
+            throw new InvalidOperationException("The selected samples carry no alpha.");
+        }
+        else
+        {
+            return _selection.Alpha;
+        }
+    }
 
     /// <inheritdoc />
     public override string ToString()

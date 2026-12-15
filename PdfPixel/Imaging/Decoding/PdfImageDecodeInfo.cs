@@ -3,7 +3,7 @@ using PdfPixel.Imaging.Processing;
 namespace PdfPixel.Imaging.Decoding;
 
 /// <summary>
-/// The tiles one <see cref="IPdfImageDecoder.SelectTiles"/> selected: the samples and the alpha they carry.
+/// The tiles one <see cref="IPdfImageDecoder.SelectSamples"/> selected: the samples and the alpha they carry.
 /// </summary>
 public sealed class PdfImageDecodeInfo
 {

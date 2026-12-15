@@ -42,11 +42,6 @@ public sealed class PdfImageDecodingParameters
     public PdfIntegerSize? MaximumSize { get; set; }
 
     /// <summary>
-    /// The edge length, in samples, of the tiles the image is decoded into when its encoding has no tiles of its own.
-    /// </summary>
-    public int ImageTileSize { get; set; } = 1024;
-
-    /// <summary>
     /// When the decoded data of the image is dropped from the document's image cache.
     /// </summary>
     public PdfImageCacheParameters ImageCacheParameters { get; set; } = new();

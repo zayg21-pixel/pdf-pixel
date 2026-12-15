@@ -8,100 +8,44 @@ using System.Collections.Generic;
 namespace PdfPixel.Imaging.Decoding;
 
 /// <summary>
-/// A decoder producing its samples row by row, decoding its tiles into the image cache.
+/// A decoder producing its samples row by row: decoded into square tiles in the image cache within the selected region,
+/// or, when they exceed <see cref="PdfImageCacheParameters.RowStreamingThreshold"/>, read straight from their rows by
+/// each reader through a <see cref="PdfImageStreamRowReader"/>.
 /// </summary>
-internal abstract class PdfRowImageDecoder : PdfImageDecoder
+internal abstract class PdfRowImageDecoder : PdfTiledImageDecoder
 {
-    private readonly PdfImageTileSelection _tiles;
-    private PdfImageSampleInfo? _sampleInfo;
-    private PdfIntegerRectangle? _regionTiles;
+    private PdfImageTileSelection? _tiles;
 
     protected PdfRowImageDecoder(PdfImage image)
         : base(image)
     {
-        _tiles = new PdfImageTileSelection(image, DecodedCache, plane: 0);
-    }
-
-    /// <inheritdoc />
-    protected sealed override PdfDecodedImageCache DecodedCache => Image.Document.ImageCache.Tiles;
-
-    /// <inheritdoc />
-    public override PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, int tileSize, IPdfExecutionObserver? observer)
-    {
-        PdfImageSampleInfo sampleInfo = SelectSamples(targetSize, tileSize, observer);
-        PdfIntegerRectangle regionTiles = GetRegionTileRange(sampleInfo, region);
-
-        _tiles.SetSamples(sampleInfo);
-
-        if (_regionTiles != regionTiles)
-        {
-            _tiles.EvictOutside(regionTiles);
-            _regionTiles = regionTiles;
-        }
-
-        _sampleInfo = sampleInfo;
-
-        return new PdfImageDecodeInfo(sampleInfo, null);
     }
 
     /// <inheritdoc />
     /// <remarks>
     /// A tile not decoded yet is decoded in one pass with every other missing tile of the selected region.
     /// </remarks>
-    public override PdfImageTile? GetTile(int tileIndex, IPdfExecutionObserver? observer)
+    public override PdfImageTile? GetTile(int tileIndex, bool readsAlpha, IPdfExecutionObserver? observer)
     {
-        if (_sampleInfo == null || _regionTiles == null)
+        if (_tiles == null)
         {
             throw new InvalidOperationException("No tiles are selected.");
         }
 
-        if (!_tiles.Contains(tileIndex))
+        if (readsAlpha)
         {
-            DecodeTiles(_sampleInfo, tileIndex, _regionTiles.Value, observer);
-        }
-
-        return _tiles.GetTile(tileIndex);
-    }
-
-    /// <inheritdoc />
-    public override IPdfImageRowReader CreateRowReader(
-        bool readsAlpha,
-        bool invertsSamples,
-        PdfImageSampleInfo samples,
-        in PdfIntegerRectangle window,
-        PdfImageCacheParameters cacheParameters,
-        IPdfExecutionObserver observer,
-        PdfMemoryPool memoryPool,
-        int memoryCategory)
-    {
-        PdfIntegerSize sampleSize = samples.Grid.ImageSize;
-        long sampleBytes = (long)PdfImageTileSelection.GetRowStride(samples, sampleSize.Width) * sampleSize.Height;
-
-        if (!readsAlpha && sampleBytes > cacheParameters.RowStreamingThreshold)
-        {
-            return new PdfImageStreamRowReader(this, invertsSamples, samples, observer, window, memoryPool, memoryCategory);
+            return null;
         }
         else
         {
-            return base.CreateRowReader(readsAlpha, invertsSamples, samples, window, cacheParameters, observer, memoryPool, memoryCategory);
+            if (!_tiles.Contains(tileIndex))
+            {
+                DecodeTiles(_tiles, tileIndex, observer);
+            }
+
+            return _tiles.GetTile(tileIndex);
         }
     }
-
-    /// <inheritdoc />
-    protected override void DropTiles()
-    {
-        _tiles.Clear();
-        _regionTiles = null;
-    }
-
-    /// <inheritdoc />
-    protected override long GetCacheCapacity(PdfImageCacheParameters cacheParameters) => cacheParameters.TileCacheCapacity;
-
-    /// <summary>
-    /// Returns the samples the image is decoded to with at least <paramref name="targetSize"/> samples per axis, in
-    /// square tiles of <paramref name="tileSize"/> samples.
-    /// </summary>
-    protected abstract PdfImageSampleInfo SelectSamples(in PdfIntegerSize targetSize, int tileSize, IPdfExecutionObserver? observer);
 
     /// <summary>
     /// Starts decoding the rows of <paramref name="samples"/>, reconstructing at least <paramref name="regions"/>, in
@@ -120,9 +64,78 @@ internal abstract class PdfRowImageDecoder : PdfImageDecoder
     /// </summary>
     public abstract void EndRows();
 
-    private void DecodeTiles(PdfImageSampleInfo sampleInfo, int requestedTileIndex, in PdfIntegerRectangle regionTiles, IPdfExecutionObserver? observer)
+    /// <inheritdoc />
+    protected sealed override PdfImageDecodeInfo SelectSamplesCore(in PdfIntegerSize targetSize, PdfRectangle? region, PdfImageCacheParameters cacheParameters, IPdfExecutionObserver? observer)
     {
-        PdfTileInfo grid = sampleInfo.Grid;
+        PdfImageSampleInfo samples = SelectDecodedSamples(targetSize, observer);
+        PdfIntegerSize size = samples.Size;
+        bool streamsRows = (long)samples.GetRowStride(size.Width) * size.Height > cacheParameters.RowStreamingThreshold;
+
+        if (streamsRows)
+        {
+            _tiles?.Clear();
+            _tiles = null;
+        }
+        else
+        {
+            if (_tiles == null || !ReferenceEquals(_tiles.Samples, samples) || _tiles.Grid.TileWidth != cacheParameters.TileSize)
+            {
+                PdfIntegerSize tileSize = new(cacheParameters.TileSize, cacheParameters.TileSize);
+
+                _tiles?.Clear();
+                _tiles = new PdfImageTileSelection(Image, DecodedCache, plane: 0, samples, new PdfTileInfo(size, tileSize));
+            }
+
+            _tiles.Select(region);
+        }
+
+        return new PdfImageDecodeInfo(samples, null);
+    }
+
+    /// <inheritdoc />
+    protected sealed override IPdfImageRowReader CreateRowReaderCore(
+        PdfImageSampleInfo samples,
+        bool readsAlpha,
+        bool invertsSamples,
+        in PdfIntegerRectangle window,
+        IPdfExecutionObserver observer,
+        PdfMemoryPool memoryPool,
+        int memoryCategory)
+    {
+        if (_tiles == null)
+        {
+            return new PdfImageStreamRowReader(this, samples, invertsSamples, window, observer, memoryPool, memoryCategory);
+        }
+        else
+        {
+            return base.CreateRowReaderCore(samples, readsAlpha, invertsSamples, window, observer, memoryPool, memoryCategory);
+        }
+    }
+
+    /// <inheritdoc />
+    protected sealed override PdfTileInfo GetTileGrid(bool readsAlpha)
+    {
+        if (_tiles == null)
+        {
+            throw new InvalidOperationException("No tiles are selected.");
+        }
+
+        return _tiles.Grid;
+    }
+
+    /// <inheritdoc />
+    protected sealed override void DropSamples() => _tiles?.Clear();
+
+    /// <summary>
+    /// Returns the samples the image is decoded to with at least <paramref name="targetSize"/> samples per axis.
+    /// </summary>
+    protected abstract PdfImageSampleInfo SelectDecodedSamples(in PdfIntegerSize targetSize, IPdfExecutionObserver? observer);
+
+    private void DecodeTiles(PdfImageTileSelection tiles, int requestedTileIndex, IPdfExecutionObserver? observer)
+    {
+        PdfImageSampleInfo sampleInfo = tiles.Samples;
+        PdfTileInfo grid = tiles.Grid;
+        PdfIntegerRectangle regionTiles = tiles.RegionTiles;
         List<int> tileIndexes = [requestedTileIndex];
 
         for (int row = regionTiles.Top; row < regionTiles.Bottom; row++)
@@ -131,7 +144,7 @@ internal abstract class PdfRowImageDecoder : PdfImageDecoder
             {
                 int tileIndex = grid.GetTileIndex(column, row);
 
-                if (tileIndex != requestedTileIndex && !_tiles.Contains(tileIndex))
+                if (tileIndex != requestedTileIndex && !tiles.Contains(tileIndex))
                 {
                     tileIndexes.Add(tileIndex);
                 }
@@ -147,11 +160,11 @@ internal abstract class PdfRowImageDecoder : PdfImageDecoder
 
             regions.Add(bounds);
             bottom = Math.Max(bottom, bounds.Bottom);
-            _tiles.GetRowForWriting(tileIndex, bounds.Top);
+            tiles.GetRowForWriting(tileIndex, bounds.Top);
         }
 
         int pixelBits = sampleInfo.ComponentCount * sampleInfo.BitsPerComponent;
-        var rowBuffer = new byte[PdfImageTileSelection.GetRowStride(sampleInfo, grid.ImageSize.Width)];
+        var rowBuffer = new byte[sampleInfo.GetRowStride(grid.ImageSize.Width)];
 
         try
         {
@@ -175,7 +188,7 @@ internal abstract class PdfRowImageDecoder : PdfImageDecoder
                         }
 
                         int tileIndex = grid.GetTileIndex(bounds.Left / grid.TileWidth, bounds.Top / grid.TileHeight);
-                        Span<byte> tileRow = _tiles.GetRowForWriting(tileIndex, row);
+                        Span<byte> tileRow = tiles.GetRowForWriting(tileIndex, row);
 
                         rowBuffer.AsSpan((bounds.Left * pixelBits) >> 3, tileRow.Length).CopyTo(tileRow);
                     }
@@ -192,7 +205,7 @@ internal abstract class PdfRowImageDecoder : PdfImageDecoder
         {
             foreach (int tileIndex in tileIndexes)
             {
-                _tiles.Remove(tileIndex);
+                tiles.Remove(tileIndex);
             }
 
             throw;
@@ -200,7 +213,7 @@ internal abstract class PdfRowImageDecoder : PdfImageDecoder
 
         foreach (int tileIndex in tileIndexes)
         {
-            _tiles.Complete(tileIndex);
+            tiles.Complete(tileIndex);
         }
     }
 }

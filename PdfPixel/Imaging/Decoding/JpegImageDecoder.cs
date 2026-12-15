@@ -27,17 +27,17 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
             ?? PdfColorSpaceResolver.ResolveDeviceConverter(PdfColorSpaceType.DeviceRGB);
     }
 
-    protected override PdfImageSampleInfo SelectSamples(in PdfIntegerSize targetSize, int tileSize, IPdfExecutionObserver? observer)
+    protected override PdfImageSampleInfo SelectDecodedSamples(in PdfIntegerSize targetSize, IPdfExecutionObserver? observer)
     {
         JpegHeader header = EnsureHeader(observer);
         PdfIntegerSize sampleSize = GetSampleSize(header);
         int descaleFactor = SelectDescaleFactor(sampleSize, targetSize, _colorSpaceConverter, MaxDescaleFactor);
 
-        if (_sampleInfo == null || _descaleFactor != descaleFactor || !HasTileSize(_sampleInfo, tileSize))
+        if (_sampleInfo == null || _descaleFactor != descaleFactor)
         {
             PdfIntegerSize decodedSize = new(Descale(sampleSize.Width, descaleFactor), Descale(sampleSize.Height, descaleFactor));
 
-            _sampleInfo = new PdfImageSampleInfo(CreateGrid(decodedSize, tileSize), descaleFactor, Image.BitsPerComponent, _colorSpaceConverter.Components, _colorSpaceConverter);
+            _sampleInfo = new PdfImageSampleInfo(decodedSize, descaleFactor, Image.BitsPerComponent, _colorSpaceConverter.Components, _colorSpaceConverter);
             _descaleFactor = descaleFactor;
         }
 

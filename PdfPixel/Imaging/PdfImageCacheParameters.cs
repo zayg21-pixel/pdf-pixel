@@ -23,6 +23,12 @@ public sealed class PdfImageCacheParameters : IEquatable<PdfImageCacheParameters
     public long WholeImageCacheCapacity { get; set; } = 32 * 1024 * 1024;
 
     /// <summary>
+    /// The edge length, in samples, of the tiles images are decoded and cached in when their encoding has no tiles of
+    /// its own.
+    /// </summary>
+    public int TileSize { get; set; } = 1024;
+
+    /// <summary>
     /// The bytes of decoded samples above which an image decoded row by row streams its rows each time it is read
     /// instead of decoding them into cached tiles.
     /// </summary>
@@ -44,6 +50,7 @@ public sealed class PdfImageCacheParameters : IEquatable<PdfImageCacheParameters
         return Mode == other.Mode
             && TileCacheCapacity == other.TileCacheCapacity
             && WholeImageCacheCapacity == other.WholeImageCacheCapacity
+            && TileSize == other.TileSize
             && RowStreamingThreshold == other.RowStreamingThreshold;
     }
 
@@ -51,7 +58,7 @@ public sealed class PdfImageCacheParameters : IEquatable<PdfImageCacheParameters
     public override bool Equals(object? obj) => Equals(obj as PdfImageCacheParameters);
 
     /// <inheritdoc />
-    public override int GetHashCode() => HashCode.Combine(Mode, TileCacheCapacity, WholeImageCacheCapacity, RowStreamingThreshold);
+    public override int GetHashCode() => HashCode.Combine(Mode, TileCacheCapacity, WholeImageCacheCapacity, TileSize, RowStreamingThreshold);
 
     /// <inheritdoc/>
     public PdfImageCacheParameters Clone()
@@ -61,6 +68,7 @@ public sealed class PdfImageCacheParameters : IEquatable<PdfImageCacheParameters
             Mode = Mode,
             TileCacheCapacity = TileCacheCapacity,
             WholeImageCacheCapacity = WholeImageCacheCapacity,
+            TileSize = TileSize,
             RowStreamingThreshold = RowStreamingThreshold
         };
     }

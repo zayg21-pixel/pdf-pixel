@@ -11,8 +11,8 @@ using System.Collections.Generic;
 namespace PdfPixel.Imaging.Decoding;
 
 /// <summary>
-/// Serves <see cref="PdfImageSamples"/> as one tile of colors and, when they hold alpha, one tile of alpha, drawn
-/// with a paint whose color space the samples are in.
+/// Serves the colors of <see cref="PdfImageSamples"/> and, when they hold alpha, their alpha, each read whole from
+/// memory, drawn with a paint whose color space the samples are in.
 /// </summary>
 public sealed class PdfImageSamplesDecoder : IPdfImageDecoder
 {
@@ -21,8 +21,8 @@ public sealed class PdfImageSamplesDecoder : IPdfImageDecoder
     private readonly int? _alphaChannel;
     private readonly PdfImageSampleInfo _colorInfo;
     private readonly PdfImageSampleInfo? _alphaInfo;
-    private PdfImageTile? _colorTile;
-    private PdfImageTile? _alphaTile;
+    private ReadOnlyMemory<byte>? _colors;
+    private ReadOnlyMemory<byte>? _alpha;
 
     /// <summary>
     /// Initializes a decoder of <paramref name="samples"/> drawn with <paramref name="paint"/>.
@@ -52,13 +52,12 @@ public sealed class PdfImageSamplesDecoder : IPdfImageDecoder
         (_componentChannels, _alphaChannel) = GetChannels(samples, colorSpace.Components);
 
         PdfIntegerSize size = new(samples.Width, samples.Height);
-        PdfTileInfo grid = new(size, size);
 
-        _colorInfo = new PdfImageSampleInfo(grid, descaleFactor: 1, samples.BitsPerComponent, colorSpace.Components, colorSpace);
+        _colorInfo = new PdfImageSampleInfo(size, descaleFactor: 1, samples.BitsPerComponent, colorSpace.Components, colorSpace);
 
         if (_alphaChannel != null)
         {
-            _alphaInfo = new PdfImageSampleInfo(grid, descaleFactor: 1, samples.BitsPerComponent, componentCount: 1, PdfDeviceGrayColorSpaceConverter.Instance);
+            _alphaInfo = new PdfImageSampleInfo(size, descaleFactor: 1, samples.BitsPerComponent, componentCount: 1, PdfDeviceGrayColorSpaceConverter.Instance);
         }
     }
 
@@ -98,43 +97,57 @@ public sealed class PdfImageSamplesDecoder : IPdfImageDecoder
     public float[]? Matte => null;
 
     /// <inheritdoc />
-    public PdfImageDecodeInfo SelectTiles(in PdfIntegerSize targetSize, PdfRectangle? region, int tileSize, IPdfExecutionObserver? observer)
+    public PdfImageDecodeInfo SelectSamples(in PdfIntegerSize targetSize, PdfRectangle? region, PdfImageCacheParameters cacheParameters, IPdfExecutionObserver? observer)
     {
-        if (_colorTile == null)
+        if (_colors == null)
         {
-            _colorTile = CreateTile(_componentChannels);
+            _colors = GetChannelData(_componentChannels);
         }
 
-        if (_alphaChannel != null && _alphaTile == null)
+        if (_alphaChannel != null && _alpha == null)
         {
-            _alphaTile = CreateTile([_alphaChannel.Value]);
+            _alpha = GetChannelData([_alphaChannel.Value]);
         }
 
         return new PdfImageDecodeInfo(_colorInfo, _alphaInfo);
     }
 
     /// <inheritdoc />
-    public PdfImageTile? GetTile(int tileIndex, IPdfExecutionObserver? observer) => _colorTile;
-
-    /// <inheritdoc />
-    public PdfImageTile? GetAlphaTile(int tileIndex, IPdfExecutionObserver? observer) => _alphaTile;
-
-    /// <inheritdoc />
     public IPdfImageRowReader CreateRowReader(
         bool readsAlpha,
         bool invertsSamples,
-        PdfImageSampleInfo samples,
         in PdfIntegerRectangle window,
-        PdfImageCacheParameters cacheParameters,
         IPdfExecutionObserver observer,
         PdfMemoryPool memoryPool,
         int memoryCategory)
     {
-        return new PdfImageTileRowReader(this, readsAlpha, invertsSamples, samples, observer, window, memoryPool, memoryCategory);
+        if (memoryPool == null)
+        {
+            throw new ArgumentNullException(nameof(memoryPool));
+        }
+
+        if (readsAlpha)
+        {
+            if (_alpha == null || _alphaInfo == null || _alphaChannel == null)
+            {
+                throw new InvalidOperationException("The selected samples carry no alpha.");
+            }
+
+            return new PdfImageBitmapRowReader(_alpha.Value, GetChannelRowStride([_alphaChannel.Value]), _alphaInfo, invertsSamples, window, memoryPool, memoryCategory);
+        }
+        else
+        {
+            if (_colors == null)
+            {
+                throw new InvalidOperationException("No samples are selected.");
+            }
+
+            return new PdfImageBitmapRowReader(_colors.Value, GetChannelRowStride(_componentChannels), _colorInfo, invertsSamples, window, memoryPool, memoryCategory);
+        }
     }
 
     /// <inheritdoc />
-    public void ReleaseTiles(PdfImageCacheParameters cacheParameters)
+    public void ReleaseSamples(PdfImageCacheParameters cacheParameters)
     {
     }
 
@@ -176,21 +189,20 @@ public sealed class PdfImageSamplesDecoder : IPdfImageDecoder
     }
 
     /// <summary>
-    /// Returns the tile of the samples' <paramref name="channels"/>, in that order: the samples themselves when they
-    /// hold nothing else, otherwise a copy of those channels.
+    /// Returns the samples' <paramref name="channels"/>, in that order: the samples themselves when they hold nothing
+    /// else, otherwise a copy of those channels, <see cref="GetChannelRowStride"/> bytes per row.
     /// </summary>
-    private PdfImageTile CreateTile(int[] channels)
+    private ReadOnlyMemory<byte> GetChannelData(int[] channels)
     {
         PdfImageSamples samples = _samples;
         int channelCount = samples.Channels.Count;
-        PdfIntegerRectangle bounds = new(0, 0, samples.Width, samples.Height);
 
         if (IsIdentity(channels, channelCount))
         {
-            return new PdfImageTile(samples.Memory, samples.RowBytes, bounds, 0, samples.BitsPerComponent, channelCount);
+            return samples.Memory;
         }
 
-        PdfImageRowChannelMapStep step = new(channelCount, channels, samples.Format, samples.BitsPerComponent);
+        PdfImageRowChannelMapStep step = CreateChannelMapStep(channels);
         int rowStride = step.GetOutputLength(samples.RowBytes);
         var data = new byte[rowStride * samples.Height];
         ReadOnlySpan<byte> pixels = samples.Pixels;
@@ -200,8 +212,29 @@ public sealed class PdfImageSamplesDecoder : IPdfImageDecoder
             step.Process(pixels.Slice(row * samples.RowBytes, samples.RowBytes), data.AsSpan(row * rowStride, rowStride));
         }
 
-        return new PdfImageTile(data, rowStride, bounds, 0, samples.BitsPerComponent, channels.Length);
+        return data;
     }
+
+    /// <summary>
+    /// Returns the number of bytes from one row to the next of the data <see cref="GetChannelData"/> returns for
+    /// <paramref name="channels"/>.
+    /// </summary>
+    private int GetChannelRowStride(int[] channels)
+    {
+        PdfImageSamples samples = _samples;
+
+        if (IsIdentity(channels, samples.Channels.Count))
+        {
+            return samples.RowBytes;
+        }
+        else
+        {
+            return CreateChannelMapStep(channels).GetOutputLength(samples.RowBytes);
+        }
+    }
+
+    private PdfImageRowChannelMapStep CreateChannelMapStep(int[] channels)
+        => new(_samples.Channels.Count, channels, _samples.Format, _samples.BitsPerComponent);
 
     private static bool IsIdentity(int[] channels, int channelCount)
     {

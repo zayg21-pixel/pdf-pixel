@@ -134,8 +134,8 @@ public sealed partial class PdfSnapSurface
         {
             PdfCommandExecutionParameters parameters = _executionContext.Parameters;
 
-            decoder.ReleaseTiles(parameters.ImageCacheParameters);
-            maskDecoder?.ReleaseTiles(parameters.ImageCacheParameters);
+            decoder.ReleaseSamples(parameters.ImageCacheParameters);
+            maskDecoder?.ReleaseSamples(parameters.ImageCacheParameters);
         }
     }
 
@@ -182,7 +182,7 @@ public sealed partial class PdfSnapSurface
     private SnapImagePainter? CreateImagePainter(IPdfImageDecoder decoder, IPdfImageDecoder? maskDecoder, PdfPaint paint, in SnapImageArea area)
     {
         PdfImageMaskKind maskKind = decoder.MaskKind;
-        PdfImageDecodeInfo decodeInfo = SelectImageTiles(decoder, area);
+        PdfImageDecodeInfo decodeInfo = SelectImageSamples(decoder, area);
         PdfImageSampleInfo samples = decodeInfo.Samples;
 
         PdfColorSpaceConverter paintedColorSpace = samples.ColorSpace;
@@ -255,7 +255,7 @@ public sealed partial class PdfSnapSurface
             {
                 if (maskDecoder != null)
                 {
-                    PdfImageSampleInfo maskSamples = SelectImageTiles(maskDecoder, area).Samples;
+                    PdfImageSampleInfo maskSamples = SelectImageSamples(maskDecoder, area).Samples;
                     PdfImageSourceSteps maskSteps = PdfImageSourceSteps.ForMask(maskSamples, PdfImageSourceSteps.GetMaskDecode(maskDecoder.Decode));
 
                     mask = CreatePlacement(maskDecoder, readsAlpha: false, invertsSamples: false, maskSamples, maskSteps, area);
@@ -354,9 +354,10 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Selects the decoder's tiles for the image's whole footprint, prefetching what the visible region reaches.
+    /// Selects the decoder's samples for the image's whole footprint, decoding and caching what the visible region
+    /// reaches.
     /// </summary>
-    private PdfImageDecodeInfo SelectImageTiles(IPdfImageDecoder decoder, in SnapImageArea area)
+    private PdfImageDecodeInfo SelectImageSamples(IPdfImageDecoder decoder, in SnapImageArea area)
     {
         PdfMatrix unitToDevice = area.UnitToDevice;
         PdfIntegerRectangle? alignedPixels = null;
@@ -382,7 +383,7 @@ public sealed partial class PdfSnapSurface
             region = unitToDevice.Invert().MapRect(_state.VisibleRegion.Value);
         }
 
-        return decoder.SelectTiles(targetSize, region, _executionContext.Parameters.ImageTileSize, _executionContext.ExecutionObserver);
+        return decoder.SelectSamples(targetSize, region, _executionContext.Parameters.ImageCacheParameters, _executionContext.ExecutionObserver);
     }
 
     private SnapImagePlacement CreatePlacement(
@@ -393,7 +394,7 @@ public sealed partial class PdfSnapSurface
         PdfImageSourceSteps sourceSteps,
         in SnapImageArea area)
     {
-        PdfIntegerSize sampleSize = samples.Grid.ImageSize;
+        PdfIntegerSize sampleSize = samples.Size;
         SnapImageGrid grid;
 
         if (area.IsAligned)
@@ -413,7 +414,6 @@ public sealed partial class PdfSnapSurface
             grid.Horizontal,
             grid.Vertical,
             SnapImagePlacement.GetKeptRowCount(grid.DeviceToGrid, area.Visible, gridHeight),
-            _executionContext.Parameters.ImageCacheParameters,
             _executionContext.ExecutionObserver,
             Scratch.MemoryPool,
             (int)PdfSnapMemoryCategory.ImageRows);

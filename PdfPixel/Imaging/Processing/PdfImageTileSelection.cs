@@ -6,44 +6,66 @@ using System;
 namespace PdfPixel.Imaging.Processing;
 
 /// <summary>
-/// The tiles of one set of samples a decoder reads while an image is drawn, found in or decoded into a
-/// <see cref="PdfDecodedImageCache"/>, each put into it once decoded.
+/// The tiles of one set of samples a decoder reads while an image is drawn, on a tile grid, within the region they are
+/// decoded and cached in: found in or decoded into a <see cref="PdfDecodedImageCache"/>, each put into it once decoded.
 /// </summary>
 internal sealed class PdfImageTileSelection
 {
     private readonly PdfImage _image;
     private readonly PdfDecodedImageCache _cache;
     private readonly int _plane;
-    private ReadOnlyMemory<byte>?[] _tiles = [];
-    private PdfMemoryBlock?[] _writtenTiles = [];
-    private PdfImageSampleInfo? _samples;
+    private readonly ReadOnlyMemory<byte>?[] _tiles;
+    private readonly PdfMemoryBlock?[] _writtenTiles;
 
     /// <summary>
-    /// Initializes the selection of the tiles of <paramref name="plane"/> of <paramref name="image"/>, found in and
-    /// decoded into <paramref name="cache"/>.
+    /// Initializes the selection of the tiles of <paramref name="samples"/> on <paramref name="grid"/>, of
+    /// <paramref name="plane"/> of <paramref name="image"/>, found in and decoded into <paramref name="cache"/>, the
+    /// whole grid selected.
     /// </summary>
     /// <param name="image">The image the tiles are decoded from.</param>
     /// <param name="cache">The cache the tiles are found in and put into.</param>
     /// <param name="plane">The plane: 0 for the colors, 1 for an opacity channel decoded apart.</param>
-    public PdfImageTileSelection(PdfImage image, PdfDecodedImageCache cache, int plane)
+    /// <param name="samples">The samples the tiles hold.</param>
+    /// <param name="grid">The tile grid over the samples.</param>
+    public PdfImageTileSelection(PdfImage image, PdfDecodedImageCache cache, int plane, PdfImageSampleInfo samples, PdfTileInfo grid)
     {
         _image = image;
         _cache = cache;
         _plane = plane;
+        Samples = samples;
+        Grid = grid;
+        RegionTiles = GetRegionTileRange(grid, region: null);
+        _tiles = new ReadOnlyMemory<byte>?[grid.TotalTiles];
+        _writtenTiles = new PdfMemoryBlock?[grid.TotalTiles];
     }
 
     /// <summary>
-    /// Selects tiles of <paramref name="samples"/>, dropping every tile of other samples.
+    /// Gets the samples the tiles hold.
     /// </summary>
-    public void SetSamples(PdfImageSampleInfo samples)
+    public PdfImageSampleInfo Samples { get; }
+
+    /// <summary>
+    /// Gets the tile grid over the samples.
+    /// </summary>
+    public PdfTileInfo Grid { get; }
+
+    /// <summary>
+    /// Gets the tile columns and rows of the selected region.
+    /// </summary>
+    public PdfIntegerRectangle RegionTiles { get; private set; }
+
+    /// <summary>
+    /// Selects the tiles that <paramref name="region"/> of the unit square reaches, rounded outward, dropping every
+    /// tile outside it.
+    /// </summary>
+    public void Select(PdfRectangle? region)
     {
-        if (!ReferenceEquals(_samples, samples))
+        PdfIntegerRectangle regionTiles = GetRegionTileRange(Grid, region);
+
+        if (RegionTiles != regionTiles)
         {
-            ReleaseTiles();
-            DisposeWrittenTiles();
-            _samples = samples;
-            _tiles = new ReadOnlyMemory<byte>?[samples.Grid.TotalTiles];
-            _writtenTiles = new PdfMemoryBlock?[samples.Grid.TotalTiles];
+            EvictOutside(regionTiles);
+            RegionTiles = regionTiles;
         }
     }
 
@@ -76,28 +98,20 @@ internal sealed class PdfImageTileSelection
     {
         ReadOnlyMemory<byte>? data = _tiles[tileIndex];
 
-        if (_samples == null || data == null)
+        if (data == null)
         {
             return null;
         }
 
-        PdfIntegerRectangle bounds = _samples.Grid.GetTilePosition(tileIndex);
+        PdfIntegerRectangle bounds = Grid.GetTilePosition(tileIndex);
 
-        return new PdfImageTile(data.Value, GetRowStride(_samples, bounds.Width), bounds, bounds.Left, _samples.BitsPerComponent, _samples.ComponentCount);
+        return new PdfImageTile(data.Value, Samples.GetRowStride(bounds.Width), bounds, bounds.Left, Samples.BitsPerComponent, Samples.ComponentCount);
     }
 
     /// <summary>
     /// Returns the whole tile at <paramref name="tileIndex"/> to decode into, rented from the memory pool.
     /// </summary>
-    public Span<byte> GetTileForWriting(int tileIndex)
-    {
-        if (_samples == null)
-        {
-            throw new InvalidOperationException("No samples are set.");
-        }
-
-        return RentTile(tileIndex, _samples).Span;
-    }
+    public Span<byte> GetTileForWriting(int tileIndex) => RentTile(tileIndex).Span;
 
     /// <summary>
     /// Returns row <paramref name="row"/> of the tile at <paramref name="tileIndex"/> to decode into, rented from the
@@ -105,14 +119,9 @@ internal sealed class PdfImageTileSelection
     /// </summary>
     public Span<byte> GetRowForWriting(int tileIndex, int row)
     {
-        if (_samples == null)
-        {
-            throw new InvalidOperationException("No samples are set.");
-        }
-
-        PdfIntegerRectangle bounds = _samples.Grid.GetTilePosition(tileIndex);
-        int rowStride = GetRowStride(_samples, bounds.Width);
-        Memory<byte> data = RentTile(tileIndex, _samples);
+        PdfIntegerRectangle bounds = Grid.GetTilePosition(tileIndex);
+        int rowStride = Samples.GetRowStride(bounds.Width);
+        Memory<byte> data = RentTile(tileIndex);
 
         return data.Span.Slice((row - bounds.Top) * rowStride, rowStride);
     }
@@ -132,25 +141,6 @@ internal sealed class PdfImageTileSelection
         _cache.PutDecoded(_image, GetKey(tileIndex), block.Value);
         _tiles[tileIndex] = block.Value.Memory;
         _writtenTiles[tileIndex] = null;
-    }
-
-    /// <summary>
-    /// Drops the tiles outside <paramref name="tileRange"/>.
-    /// </summary>
-    public void EvictOutside(in PdfIntegerRectangle tileRange)
-    {
-        if (_samples == null)
-        {
-            return;
-        }
-
-        for (int tileIndex = 0; tileIndex < _tiles.Length; tileIndex++)
-        {
-            if (!_samples.Grid.IsTileInRange(tileIndex, tileRange))
-            {
-                Remove(tileIndex);
-            }
-        }
     }
 
     /// <summary>
@@ -178,18 +168,51 @@ internal sealed class PdfImageTileSelection
     }
 
     /// <summary>
-    /// Returns the number of bytes of a row of <paramref name="width"/> samples.
+    /// Returns the tile columns and rows of <paramref name="grid"/> that <paramref name="region"/> of the unit square
+    /// reaches, rounded outward.
     /// </summary>
-    public static int GetRowStride(PdfImageSampleInfo samples, int width) => ((width * samples.ComponentCount * samples.BitsPerComponent) + 7) / 8;
+    private static PdfIntegerRectangle GetRegionTileRange(PdfTileInfo grid, PdfRectangle? region)
+    {
+        PdfIntegerSize size = grid.ImageSize;
+        PdfIntegerRectangle allSamples = new(0, 0, size.Width, size.Height);
 
-    private Memory<byte> RentTile(int tileIndex, PdfImageSampleInfo samples)
+        if (region == null)
+        {
+            return grid.GetTileRange(allSamples);
+        }
+
+        PdfRectangle unitRegion = region.Value;
+        PdfIntegerRectangle sampleRegion = new(
+            (int)Math.Floor(Math.Max(0, Math.Min(1, unitRegion.Left)) * size.Width),
+            (int)Math.Floor(Math.Max(0, Math.Min(1, unitRegion.Top)) * size.Height),
+            (int)Math.Ceiling(Math.Max(0, Math.Min(1, unitRegion.Right)) * size.Width),
+            (int)Math.Ceiling(Math.Max(0, Math.Min(1, unitRegion.Bottom)) * size.Height));
+
+        return grid.GetTileRange(PdfIntegerRectangle.Intersect(sampleRegion, allSamples));
+    }
+
+    /// <summary>
+    /// Drops the tiles outside <paramref name="tileRange"/>.
+    /// </summary>
+    private void EvictOutside(in PdfIntegerRectangle tileRange)
+    {
+        for (int tileIndex = 0; tileIndex < _tiles.Length; tileIndex++)
+        {
+            if (!Grid.IsTileInRange(tileIndex, tileRange))
+            {
+                Remove(tileIndex);
+            }
+        }
+    }
+
+    private Memory<byte> RentTile(int tileIndex)
     {
         PdfMemoryBlock? block = _writtenTiles[tileIndex];
 
         if (block == null)
         {
-            PdfIntegerRectangle bounds = samples.Grid.GetTilePosition(tileIndex);
-            int length = GetRowStride(samples, bounds.Width) * bounds.Height;
+            PdfIntegerRectangle bounds = Grid.GetTilePosition(tileIndex);
+            int length = Samples.GetRowStride(bounds.Width) * bounds.Height;
 
             block = _image.Document.MemoryPool.Rent(length, (int)PdfMemoryCategory.ImageTiles);
 
@@ -227,13 +250,8 @@ internal sealed class PdfImageTileSelection
 
     private PdfImageCacheKey GetKey(int tileIndex)
     {
-        if (_samples == null)
-        {
-            throw new InvalidOperationException("No samples are set.");
-        }
+        PdfIntegerSize tileSize = new(Grid.TileWidth, Grid.TileHeight);
 
-        PdfIntegerSize tileSize = new(_samples.Grid.TileWidth, _samples.Grid.TileHeight);
-
-        return new PdfImageCacheKey(_plane, _samples.DescaleFactor, tileSize, tileIndex);
+        return new PdfImageCacheKey(_plane, Samples.DescaleFactor, tileSize, tileIndex);
     }
 }
