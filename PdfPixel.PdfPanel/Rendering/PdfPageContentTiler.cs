@@ -276,7 +276,7 @@ internal sealed class PdfPageContentTiler : IDisposable
             {
                 lock (page.Page.PanelDocument.DocumentLocker)
                 {
-                    RasterizeTile(executionContext, page.Page.PdfPage, pageGroup, annotations, request.Scale, tilePixels, pagePixels);
+                    RasterizeTile(executionContext, page.Page, pageGroup, annotations, request.Scale, tilePixels, pagePixels);
                 }
 
                 if (!observer.IsCancelled)
@@ -406,12 +406,12 @@ internal sealed class PdfPageContentTiler : IDisposable
 
     /// <summary>
     /// Rasterizes the tile at <paramref name="tilePixels"/> on the tile surface cleared to paper: the page group and the
-    /// static annotations over it, placed by the page transformations of <paramref name="pdfPage"/>, clipped to the part
-    /// of the page the tile covers. Called under the document locker.
+    /// static annotations over it, in the PDF coordinates of <paramref name="page"/>, clipped to the part of the page the
+    /// tile covers. Called under the document locker.
     /// </summary>
     private void RasterizeTile(
         PdfCommandExecutionContext executionContext,
-        IPdfPage pdfPage,
+        PdfPanelPage page,
         DrawGroupCommand pageGroup,
         PdfCommandRecorder? annotations,
         float scale,
@@ -425,7 +425,7 @@ internal sealed class PdfPageContentTiler : IDisposable
         _surface.DrawRectangle(new PdfRectangle(0, 0, _surface.Width, _surface.Height), PdfPageRasterExtensions.PaperPaint);
 
         TransformToTile(_surface, tilePixels, pagePixels, scale);
-        _surface.ApplyPageTransformations(pdfPage.CropBox, scale: pdfPage.UserUnit);
+        _surface.Concat(page.PdfToPageMatrix);
         _surface.Process(pageGroup);
 
         if (annotations != null)

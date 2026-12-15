@@ -216,7 +216,7 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
             _surface.DrawRectangle(new PdfRectangle(0, 0, _surface.Width, _surface.Height), PdfPageRasterExtensions.PaperPaint);
             _surface.Process(new DrawPathCommand(renderArea, new PdfPaint(PdfPaintStyle.Clip)));
             _surface.Concat(PdfMatrix.CreateScale(renderScale, renderScale));
-            _surface.ApplyPageTransformations(page.PdfPage.CropBox, scale: page.PdfPage.UserUnit);
+            _surface.Concat(page.PdfToPageMatrix);
             _surface.Process(pageGroup);
 
             raster = RentRaster(renderPixels.Width, renderPixels.Height);

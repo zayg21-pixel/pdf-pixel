@@ -39,6 +39,21 @@ public class PdfPanelPage
     public PdfSize Size => new(PdfPage.CropBox.Width * PdfPage.UserUnit, PdfPage.CropBox.Height * PdfPage.UserUnit);
 
     /// <summary>
+    /// Matrix that maps the PDF coordinates of the page (bottom-left origin, Y-up) to page coordinates (top-left origin,
+    /// Y-down, unrotated, in panel units).
+    /// </summary>
+    public PdfMatrix PdfToPageMatrix
+    {
+        get
+        {
+            PdfRectangle cropBox = PdfPage.CropBox;
+            float userUnit = PdfPage.UserUnit;
+
+            return PdfMatrix.CreateScaleTranslation(userUnit, -userUnit, -cropBox.Left * userUnit, cropBox.Bottom * userUnit);
+        }
+    }
+
+    /// <summary>
     /// Clockwise rotation of the page in degrees, normalized to 0-359. Starts at the rotation defined in the PDF.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when the value is not a multiple of 90.</exception>

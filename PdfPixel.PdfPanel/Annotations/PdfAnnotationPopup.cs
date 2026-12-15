@@ -83,7 +83,7 @@ public class PdfAnnotationPopup
     {
         PdfRectangle? bubbleRectangle = GetBubbleRectangle(scale, referenceScale);
 
-        return bubbleRectangle != null && bubbleRectangle.Value.Contains(GetPanelPage().FromPdfPoint(pdfPoint));
+        return bubbleRectangle != null && bubbleRectangle.Value.Contains(GetPanelPage().PdfToPageMatrix.MapPoint(pdfPoint));
     }
 
     /// <summary>
@@ -103,9 +103,10 @@ public class PdfAnnotationPopup
         PdfPanelPage page = GetPanelPage();
         PdfPoint anchor = annotation.ContentStart;
         PdfMatrix bubbleToPage = annotation.GetBubbleMatrix(anchor, scale, referenceScale, page.Rotation, PageAnnotation.Page.CropBox)
-            .PostConcat(annotation.GetDisplayMatrix(scale, referenceScale, page.Rotation));
+            .PostConcat(annotation.GetDisplayMatrix(scale, referenceScale, page.Rotation))
+            .PostConcat(page.PdfToPageMatrix);
 
-        return page.FromPdfRect(bubbleToPage.MapRect(PdfAnnotationExtensions.GetBubbleRectangle(anchor)));
+        return bubbleToPage.MapRect(PdfAnnotationExtensions.GetBubbleRectangle(anchor));
     }
 
     /// <summary>

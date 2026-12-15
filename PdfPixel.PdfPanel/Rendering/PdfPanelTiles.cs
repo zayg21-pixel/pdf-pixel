@@ -425,7 +425,7 @@ public sealed class PdfPanelTiles : IDisposable
                     if (annotations != null)
                     {
                         surface.Save();
-                        surface.ApplyPageTransformations(page.PdfPage.CropBox, scale: page.PdfPage.UserUnit);
+                        surface.Concat(page.PdfToPageMatrix);
                         surface.Process(new DrawGroupCommand(annotations));
                         surface.Restore();
                     }

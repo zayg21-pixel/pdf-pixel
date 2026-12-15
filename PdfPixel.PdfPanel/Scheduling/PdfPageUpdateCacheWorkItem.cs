@@ -168,8 +168,7 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
         lock (_requestPage.Page.PanelDocument.DocumentLocker)
         {
             using PdfSnapSurface surface = new(0, 0, _surfaceParameters, executionContext, _requestPage.Page.PanelDocument.Document.LoggerFactory.CreateLogger<PdfSnapSurface>());
-            IPdfPage pdfPage = _requestPage.Page.PdfPage;
-            surface.ApplyPageTransformations(pdfPage.CropBox, scale: pdfPage.UserUnit);
+            surface.Concat(_requestPage.Page.PdfToPageMatrix);
             recording.Replay(surface);
         }
 

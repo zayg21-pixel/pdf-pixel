@@ -84,21 +84,4 @@ internal readonly struct RequestPageInfo
                 PdfSnapGrid.SnapToWholePixel((Offset.X + rotationOffsetX) * scale),
                 PdfSnapGrid.SnapToWholePixel((Offset.Y + rotationOffsetY) * scale)));
     }
-
-    /// <summary>
-    /// Converts a rectangle from PDF coordinates (bottom-left origin, Y-up) to page coordinates (top-left origin, Y-down).
-    /// </summary>
-    /// <param name="pdfRect">Rectangle in PDF coordinates.</param>
-    /// <returns>Rectangle in page coordinates.</returns>
-    public PdfRectangle FromPdfRect(in PdfRectangle pdfRect)
-    {
-        PdfRectangle cropBox = Page.PdfPage.CropBox;
-        float userUnit = Page.PdfPage.UserUnit;
-
-        return PdfRectangle.FromLocationAndSize(
-            (pdfRect.Left - cropBox.Left) * userUnit,
-            (cropBox.Height + cropBox.Top - pdfRect.Bottom) * userUnit,
-            pdfRect.Width * userUnit,
-            pdfRect.Height * userUnit);
-    }
 }

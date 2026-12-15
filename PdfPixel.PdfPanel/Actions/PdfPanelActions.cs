@@ -114,7 +114,7 @@ public sealed class PdfPanelActions
             return;
         }
 
-        PdfPoint pageLocation = page.FromPdfPoint(location.Value);
+        PdfPoint pageLocation = page.PdfToPageMatrix.MapPoint(location.Value);
         PdfMatrix pageToExtent = page.PanelToPageMatrix(_context.Scale, 0, 0).Invert();
         PdfPoint extentLocation = pageToExtent.MapPoint(pageLocation);
 
@@ -451,10 +451,8 @@ public sealed class PdfPanelActions
             return null;
         }
 
-        PdfRectangle cropBox = currentPage.PdfPage.CropBox;
-        float userUnit = currentPage.PdfPage.UserUnit;
         PdfPoint pageLocation = currentPage.PanelToPageMatrix(_context).MapPoint(new PdfPoint(0, 0));
 
-        return new PdfPoint((pageLocation.X / userUnit) + cropBox.Left, cropBox.Height + cropBox.Top - (pageLocation.Y / userUnit));
+        return currentPage.PdfToPageMatrix.Invert().MapPoint(pageLocation);
     }
 }

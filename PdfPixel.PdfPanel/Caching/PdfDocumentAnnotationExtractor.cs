@@ -19,7 +19,7 @@ internal static class PdfDocumentAnnotationExtractor
             return null;
         }
 
-        PdfPoint pdfPosition = page.ToPdfPoint(pagePosition);
+        PdfPoint pdfPosition = page.PdfToPageMatrix.Invert().MapPoint(pagePosition);
 
         return popups.FirstOrDefault(x =>
             x.IsInteractive

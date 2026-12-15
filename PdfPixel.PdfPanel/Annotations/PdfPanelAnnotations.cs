@@ -200,7 +200,7 @@ public sealed class PdfPanelAnnotations
             if (recorder == null)
             {
                 recorder = new PdfCommandRecorder();
-                recorder.ApplyPageTransformations(pdfPage.CropBox, scale: pdfPage.UserUnit);
+                recorder.Process(new ConcatMatrixCommand(page.Page.PdfToPageMatrix));
             }
 
             var visualState = PdfAnnotationVisualStateKind.Normal;
@@ -313,7 +313,7 @@ public sealed class PdfPanelAnnotations
             return false;
         }
 
-        PdfPoint pdfPoint = _panelDocument.Pages[pagePoint.Value.PageNumber - 1].ToPdfPoint(pagePoint.Value.Position);
+        PdfPoint pdfPoint = _panelDocument.Pages[pagePoint.Value.PageNumber - 1].PdfToPageMatrix.Invert().MapPoint(pagePoint.Value.Position);
 
         return annotation.IsOverContent(pdfPoint, _context.Scale, _context.ReferenceScale);
     }

@@ -243,8 +243,8 @@ internal static class PdfAnnotationExtensions
 
             if (!state.Equals(previousState))
             {
-                regions.Add(page.FromPdfRect(previousState.Matrix.MapRect(annotation.ContentBounds)));
-                regions.Add(page.FromPdfRect(state.Matrix.MapRect(annotation.ContentBounds)));
+                regions.Add(previousState.Matrix.PostConcat(page.PdfToPageMatrix).MapRect(annotation.ContentBounds));
+                regions.Add(state.Matrix.PostConcat(page.PdfToPageMatrix).MapRect(annotation.ContentBounds));
             }
         }
 
