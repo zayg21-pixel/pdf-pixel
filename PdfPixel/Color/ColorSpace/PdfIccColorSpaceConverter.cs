@@ -15,9 +15,10 @@ public sealed class PdfIccColorSpaceConverter : PdfColorSpaceConverter
     private readonly IccProfileTransform? _iccTransform;
     private readonly bool _isStandardRgbOrGray;
 
-    internal PdfIccColorSpaceConverter(int n, PdfColorSpaceConverter? alternate, IccProfile? profile)
+    internal PdfIccColorSpaceConverter(int n, PdfColorSpaceConverter? alternate, IccProfile? profile, float[]? range, PdfMetadata? metadata)
     {
         Profile = profile;
+        Metadata = metadata;
 
         _isStandardRgbOrGray = profile != null && (IccProfileAnalyzer.IsStandardSrgb(profile) || IccProfileAnalyzer.IsStandardGray(profile));
         if (profile == null || profile.ChannelsCount != n || _isStandardRgbOrGray)
@@ -37,10 +38,24 @@ public sealed class PdfIccColorSpaceConverter : PdfColorSpaceConverter
                 4 => PdfDeviceCmykColorSpaceConverter.Instance,
                 _ => PdfDeviceRgbColorSpaceConverter.Instance
             };
+
+        int componentCount = Alternate.Components;
+
+        if (range?.Length == componentCount * 2)
+        {
+            var componentRanges = new PdfRange[componentCount];
+
+            for (int componentIndex = 0; componentIndex < componentCount; componentIndex++)
+            {
+                componentRanges[componentIndex] = new PdfRange(range[componentIndex * 2], range[(componentIndex * 2) + 1]);
+            }
+
+            ComponentRanges = componentRanges;
+        }
     }
 
-    internal PdfIccColorSpaceConverter(int n, PdfColorSpaceConverter? alternate, byte[]? iccProfileBytes)
-        : this(n, alternate, GetProfile(iccProfileBytes))
+    internal PdfIccColorSpaceConverter(int n, PdfColorSpaceConverter? alternate, byte[]? iccProfileBytes, float[]? range, PdfMetadata? metadata)
+        : this(n, alternate, GetProfile(iccProfileBytes), range, metadata)
     {
     }
 
@@ -49,7 +64,7 @@ public sealed class PdfIccColorSpaceConverter : PdfColorSpaceConverter
     /// </summary>
     /// <exception cref="ArgumentException">The profile has neither 1, 3 nor 4 channels.</exception>
     public PdfIccColorSpaceConverter(IccProfile profile)
-        : this(GetChannelCount(profile), null, profile)
+        : this(GetChannelCount(profile), null, profile, range: null, metadata: null)
     {
     }
 
@@ -57,6 +72,11 @@ public sealed class PdfIccColorSpaceConverter : PdfColorSpaceConverter
     /// Gets the embedded ICC profile, or null when the space carries none or it could not be parsed.
     /// </summary>
     public IccProfile? Profile { get; }
+
+    /// <summary>
+    /// Gets the metadata stream of the profile (/Metadata), or <see langword="null"/> when absent.
+    /// </summary>
+    public PdfMetadata? Metadata { get; }
 
     /// <inheritdoc />
     public override int Components => Alternate.Components;
@@ -75,8 +95,10 @@ public sealed class PdfIccColorSpaceConverter : PdfColorSpaceConverter
     /// <inheritdoc />
     public override IColorTransform? DenormalizeTransform => Alternate.DenormalizeTransform;
 
-    /// <inheritdoc />
-    public override PdfRange[]? ComponentRanges => Alternate.ComponentRanges;
+    /// <summary>
+    /// Gets the range of each component (/Range), or null when absent and every component spans [0 1].
+    /// </summary>
+    public override PdfRange[]? ComponentRanges { get; }
 
     private static int GetChannelCount(IccProfile profile)
     {

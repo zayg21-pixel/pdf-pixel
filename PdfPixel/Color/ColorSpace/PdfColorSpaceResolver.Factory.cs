@@ -181,7 +181,10 @@ internal partial class PdfColorSpaceResolver
             iccProfileBytes = iccData.Memory.ToArray();
         }
 
-        return new PdfIccColorSpaceConverter(componentCount, alternateConverter, iccProfileBytes);
+        float[]? range = dictionary.GetArray(PdfTokens.RangeKey)?.GetFloatArray();
+        PdfMetadata? metadata = PdfMetadata.FromDictionary(dictionary);
+
+        return new PdfIccColorSpaceConverter(componentCount, alternateConverter, iccProfileBytes, range, metadata);
     }
 
     private PdfPatternColorSpaceConverter CreatePatternColorSpace(PdfValue colorSpaceValue)
