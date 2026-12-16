@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace PdfPixel.Jpx;
 
@@ -96,11 +97,17 @@ public sealed class JpxTileToRowConverter
             throw new ArgumentException($"Row buffer too small. Required: {_rowBytes}, provided: {rowBuffer.Length}");
         }
 
-        int tileRow = _currentRow / _tileReader.Layout.TileHeight;
+        IReadOnlyList<int> tileRowStarts = _tileReader.Layout.TileRowStarts;
+        int tileRow = Math.Max(_loadedTileRow, 0);
+
+        while (_currentRow >= tileRowStarts[tileRow + 1])
+        {
+            tileRow++;
+        }
 
         EnsureTileRowLoaded(tileRow, observer);
 
-        int rowWithinTile = _currentRow - (tileRow * _tileReader.Layout.TileHeight);
+        int rowWithinTile = _currentRow - tileRowStarts[tileRow];
 
         _band.AsSpan(rowWithinTile * _rowBytes, _rowBytes).CopyTo(rowBuffer);
         _currentRow++;
@@ -126,7 +133,7 @@ public sealed class JpxTileToRowConverter
 
             int tileIndex = (tileRow * _tileReader.TilesHorizontal) + tileColumn;
 
-            _tileReader.ReadTile(tileIndex, _band, _rowBytes, tileColumn * _tileReader.Layout.TileWidth, observer);
+            _tileReader.ReadTile(tileIndex, _band, _rowBytes, _tileReader.Layout.TileColumnStarts[tileColumn], observer);
         }
 
         _loadedTileRow = tileRow;

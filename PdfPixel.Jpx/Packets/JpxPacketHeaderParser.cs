@@ -43,7 +43,7 @@ internal sealed class JpxPacketHeaderParser
             throw new InvalidOperationException("Coding style is not defined.");
         }
 
-        JpxRectangle tileBounds = JpxPacketEnumerationHelper.CalculateTileBounds(header, tileHeader);
+        JpxRectangle tileBounds = JpxBandGeometry.GetTileBounds(header, tileHeader.TileX, tileHeader.TileY);
         int componentCount = header.ComponentCount;
 
         int decompositionLevels = header.CodingStyle.DecompositionLevels;
@@ -100,12 +100,12 @@ internal sealed class JpxPacketHeaderParser
     /// reused by the next call and must be consumed before parsing the next packet.
     /// </summary>
     public ReadOnlySpan<JpxCodeBlock> ParsePacketHeader(
-    scoped ref JpxBitReader bitReader,
-    int layer,
-    int resolution,
-    int component,
-    int precinctX,
-    int precinctY)
+        scoped ref JpxBitReader bitReader,
+        int layer,
+        int resolution,
+        int component,
+        int precinctX,
+        int precinctY)
     {
         // Skip SOP marker if present (ITU-T T.800 Annex A.8.1)
         if (_header.CodingStyle?.HasSopMarkers == true)
@@ -184,14 +184,14 @@ internal sealed class JpxPacketHeaderParser
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private JpxCodeBlock? ParseCodeBlockHeader(
-    ref JpxBitReader bitReader,
-    JpxPrecinctState state,
-    int layer,
-    int cbx,
-    int cby,
-    int component,
-    int resolution,
-    int subbandIndex)
+        ref JpxBitReader bitReader,
+        JpxPrecinctState state,
+        int layer,
+        int cbx,
+        int cby,
+        int component,
+        int resolution,
+        int subbandIndex)
     {
         bool isFirstInclusion;
 
@@ -383,9 +383,9 @@ internal sealed class JpxPacketHeaderParser
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static (int precinctsX, int precinctsY) ComputePrecinctGrid(
-    int resolution,
-    in JpxRectangle tileBounds,
-    JpxCodingStyle codingStyle)
+        int resolution,
+        in JpxRectangle tileBounds,
+        JpxCodingStyle codingStyle)
     {
         (int precinctsX, int precinctsY) = JpxPrecinctHelper.ComputePrecinctGrid(
             tileBounds, resolution, codingStyle);
@@ -423,41 +423,4 @@ internal sealed class JpxPacketHeaderParser
         // When HasEphMarkers is true, the marker is guaranteed to be present.
         bitReader.ReadRawSpan(2);
     }
-
-    /// <summary>
-    /// Calculates the width of the current tile, accounting for edge tiles.
-    /// Per ITU-T T.800, the last tile column may be narrower than the nominal tile width.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int CalculateTileWidth(JpxHeader header, JpxTileHeader tileHeader)
-    {
-        int nominalWidth = (header.TileWidth > 0)
-            ? (int)header.TileWidth
-            : (int)header.Width / Math.Max(tileHeader.TilesHorizontal, 1);
-
-        int tileX = tileHeader.TileX;
-        int tileStartX = tileX * nominalWidth;
-        int tileEndX = Math.Min(tileStartX + nominalWidth, (int)header.Width);
-
-        return tileEndX - tileStartX;
-    }
-
-    /// <summary>
-    /// Calculates the height of the current tile, accounting for edge tiles.
-    /// Per ITU-T T.800, the last tile row may be shorter than the nominal tile height.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int CalculateTileHeight(JpxHeader header, JpxTileHeader tileHeader)
-    {
-        int nominalHeight = (header.TileHeight > 0)
-            ? (int)header.TileHeight
-            : (int)header.Height / Math.Max(tileHeader.TilesVertical, 1);
-
-        int tileY = tileHeader.TileY;
-        int tileStartY = tileY * nominalHeight;
-        int tileEndY = Math.Min(tileStartY + nominalHeight, (int)header.Height);
-
-        return tileEndY - tileStartY;
-    }
-
-    }
+}

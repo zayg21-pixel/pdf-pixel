@@ -102,7 +102,7 @@ internal static class JpxExamples
         JpxTileReader tileReader = new(header, fileBytes.AsMemory(header.CodestreamOffset), JpxArrayAllocator.Instance);
 
         // The samples the tile covers, at the decoded resolution.
-        JpxRectangle bounds = tileReader.GetTileBounds(tileIndex);
+        JpxRectangle bounds = tileReader.Layout.GetTileBounds(tileIndex);
 
         // Samples arrive bit-packed at the codestream's own precision, one byte per component here.
         int rowBytes = tileReader.GetRowBytes(bounds.Width);

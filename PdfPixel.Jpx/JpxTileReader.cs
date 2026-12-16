@@ -89,17 +89,6 @@ public sealed class JpxTileReader
     public int TotalTiles => _tileProvider.TotalTiles;
 
     /// <summary>
-    /// Returns the samples the tile at <paramref name="tileIndex"/> covers, at the decoded resolution.
-    /// </summary>
-    public JpxRectangle GetTileBounds(int tileIndex)
-    {
-        int x = (tileIndex % TilesHorizontal) * Layout.TileWidth;
-        int y = (tileIndex / TilesHorizontal) * Layout.TileHeight;
-
-        return new JpxRectangle(x, y, Math.Min(Layout.TileWidth, Layout.Width - x), Math.Min(Layout.TileHeight, Layout.Height - y));
-    }
-
-    /// <summary>
     /// Returns the number of bytes <paramref name="width"/> packed samples take.
     /// </summary>
     public int GetRowBytes(int width) => ((width * _components.Length * Layout.BitsPerComponent) + 7) / 8;
@@ -115,7 +104,7 @@ public sealed class JpxTileReader
     /// <param name="observer">Observer notified on progress.</param>
     public void ReadTile(int tileIndex, in Span<byte> destination, int rowStride, int sampleOffset, IJpxExecutionObserver? observer = default)
     {
-        JpxRectangle bounds = GetTileBounds(tileIndex);
+        JpxRectangle bounds = Layout.GetTileBounds(tileIndex);
 
         using JpxTile tile = _tileProvider.CreateTile();
         using JpxScratchBuffer packedRowSamples = new(_allocator);

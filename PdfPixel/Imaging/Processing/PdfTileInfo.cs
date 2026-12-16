@@ -1,34 +1,46 @@
 using PdfPixel.Geometry;
 using System;
+using System.Collections.Generic;
 
 namespace PdfPixel.Imaging.Processing;
 
 /// <summary>
-/// Precomputed tile grid metrics for a PDF image: tile dimensions clamped to the image boundary,
-/// and the total tile counts in each axis.
+/// The tile grid over a PDF image's decoded samples: the first sample column of each tile column and the first sample
+/// row of each tile row, and the tile size the grid was built with.
 /// </summary>
 public sealed class PdfTileInfo
 {
+    private readonly int[] _columnStarts;
+    private readonly int[] _rowStarts;
+
     /// <summary>
-    /// Computes the tile grid for an image of <paramref name="imageSize"/> divided into tiles of
-    /// at most <paramref name="tileSize"/>. Tile dimensions are clamped so they never exceed the
-    /// corresponding image dimension; an image without samples has no tiles.
+    /// Computes the grid dividing an image of <paramref name="imageSize"/> into tiles of <paramref name="tileSize"/>
+    /// from its first sample, the last column and row cut at the image's edge; an image without samples has no
+    /// tiles.
     /// </summary>
     /// <param name="imageSize">Full size of the image in samples.</param>
-    /// <param name="tileSize">Requested maximum tile size in samples.</param>
+    /// <param name="tileSize">Size of a tile in samples.</param>
     public PdfTileInfo(in PdfIntegerSize imageSize, in PdfIntegerSize tileSize)
     {
         ImageSize = imageSize;
-        TileWidth = Math.Min(tileSize.Width, imageSize.Width);
-        TileHeight = Math.Min(tileSize.Height, imageSize.Height);
+        TileSize = tileSize;
+        _columnStarts = CreateUniformStarts(imageSize.Width, tileSize.Width);
+        _rowStarts = CreateUniformStarts(imageSize.Height, tileSize.Height);
+    }
 
-        if (TileWidth > 0 && TileHeight > 0)
-        {
-            TilesHorizontal = (imageSize.Width + TileWidth - 1) / TileWidth;
-            TilesVertical = (imageSize.Height + TileHeight - 1) / TileHeight;
-        }
-
-        TotalTiles = TilesHorizontal * TilesVertical;
+    /// <summary>
+    /// Initializes the grid whose tile columns start at <paramref name="columnStarts"/> and whose tile rows start at
+    /// <paramref name="rowStarts"/>, each list ending with the image's size along its axis.
+    /// </summary>
+    /// <param name="columnStarts">The first sample column of each tile column, in increasing order, then the image width.</param>
+    /// <param name="rowStarts">The first sample row of each tile row, in increasing order, then the image height.</param>
+    /// <param name="tileSize">The size no tile exceeds, which identifies the grid.</param>
+    public PdfTileInfo(IReadOnlyList<int> columnStarts, IReadOnlyList<int> rowStarts, in PdfIntegerSize tileSize)
+    {
+        _columnStarts = CopyStarts(columnStarts, nameof(columnStarts));
+        _rowStarts = CopyStarts(rowStarts, nameof(rowStarts));
+        ImageSize = new PdfIntegerSize(_columnStarts[_columnStarts.Length - 1], _rowStarts[_rowStarts.Length - 1]);
+        TileSize = tileSize;
     }
 
     /// <summary>
@@ -37,29 +49,24 @@ public sealed class PdfTileInfo
     public PdfIntegerSize ImageSize { get; }
 
     /// <summary>
-    /// Width of each tile in samples, clamped to the image width.
+    /// The tile size the grid was built with, which no tile exceeds.
     /// </summary>
-    public int TileWidth { get; }
-
-    /// <summary>
-    /// Height of each tile in samples, clamped to the image height.
-    /// </summary>
-    public int TileHeight { get; }
+    public PdfIntegerSize TileSize { get; }
 
     /// <summary>
     /// Number of tile columns across the full image width.
     /// </summary>
-    public int TilesHorizontal { get; }
+    public int TilesHorizontal => _columnStarts.Length - 1;
 
     /// <summary>
     /// Number of tile rows across the full image height.
     /// </summary>
-    public int TilesVertical { get; }
+    public int TilesVertical => _rowStarts.Length - 1;
 
     /// <summary>
     /// Total number of tiles in the grid (<see cref="TilesHorizontal"/> × <see cref="TilesVertical"/>).
     /// </summary>
-    public int TotalTiles { get; }
+    public int TotalTiles => TilesHorizontal * TilesVertical;
 
     /// <summary>
     /// Returns the position and size of the tile at <paramref name="tileIndex"/> in decoded samples.
@@ -69,18 +76,15 @@ public sealed class PdfTileInfo
     {
         int column = tileIndex % TilesHorizontal;
         int row = tileIndex / TilesHorizontal;
-        int x = column * TileWidth;
-        int y = row * TileHeight;
-        int width = Math.Min(TileWidth, ImageSize.Width - x);
-        int height = Math.Min(TileHeight, ImageSize.Height - y);
-        return new PdfIntegerRectangle(x, y, x + width, y + height);
+
+        return new PdfIntegerRectangle(_columnStarts[column], _rowStarts[row], _columnStarts[column + 1], _rowStarts[row + 1]);
     }
 
     /// <summary>
     /// Returns the columns and rows of the tiles covering <paramref name="imageRegion"/>, as an end-exclusive
     /// rectangle in tile units; empty when the region is empty or the grid has no tiles.
     /// </summary>
-    /// <param name="imageRegion">Region in decoded samples.</param>
+    /// <param name="imageRegion">Region in decoded samples, inside the image.</param>
     public PdfIntegerRectangle GetTileRange(in PdfIntegerRectangle imageRegion)
     {
         if (imageRegion.IsEmpty || TotalTiles == 0)
@@ -89,14 +93,25 @@ public sealed class PdfTileInfo
         }
         else
         {
-            int columnStart = imageRegion.Left / TileWidth;
-            int columnEnd = (imageRegion.Right - 1) / TileWidth;
-            int rowStart = imageRegion.Top / TileHeight;
-            int rowEnd = (imageRegion.Bottom - 1) / TileHeight;
-
-            return new PdfIntegerRectangle(columnStart, rowStart, columnEnd + 1, rowEnd + 1);
+            return new PdfIntegerRectangle(
+                GetTileColumn(imageRegion.Left),
+                GetTileRow(imageRegion.Top),
+                GetTileColumn(imageRegion.Right - 1) + 1,
+                GetTileRow(imageRegion.Bottom - 1) + 1);
         }
     }
+
+    /// <summary>
+    /// Returns the tile column holding sample column <paramref name="column"/>.
+    /// </summary>
+    /// <param name="column">Sample column inside the image.</param>
+    public int GetTileColumn(int column) => FindTile(_columnStarts, column);
+
+    /// <summary>
+    /// Returns the tile row holding sample row <paramref name="row"/>.
+    /// </summary>
+    /// <param name="row">Sample row inside the image.</param>
+    public int GetTileRow(int row) => FindTile(_rowStarts, row);
 
     /// <summary>
     /// Returns whether the tile at <paramref name="tileIndex"/> lies inside <paramref name="tileRange"/>.
@@ -120,4 +135,82 @@ public sealed class PdfTileInfo
     /// <param name="column">Zero-based tile column.</param>
     /// <param name="row">Zero-based tile row.</param>
     public int GetTileIndex(int column, int row) => (row * TilesHorizontal) + column;
+
+    /// <summary>
+    /// Returns the starts of tiles of <paramref name="tileSize"/> from 0, then <paramref name="imageSize"/>; only
+    /// <paramref name="imageSize"/>, no tile, when either is not positive.
+    /// </summary>
+    private static int[] CreateUniformStarts(int imageSize, int tileSize)
+    {
+        if (imageSize <= 0 || tileSize <= 0)
+        {
+            return new int[] { Math.Max(imageSize, 0) };
+        }
+
+        int tileCount = (imageSize + tileSize - 1) / tileSize;
+        var starts = new int[tileCount + 1];
+
+        for (int tile = 0; tile < tileCount; tile++)
+        {
+            starts[tile] = tile * tileSize;
+        }
+
+        starts[tileCount] = imageSize;
+
+        return starts;
+    }
+
+    /// <summary>
+    /// Copies <paramref name="starts"/>, rejecting a list that is empty, does not start at 0 or decreases.
+    /// </summary>
+    private static int[] CopyStarts(IReadOnlyList<int> starts, string parameterName)
+    {
+        if (starts == null)
+        {
+            throw new ArgumentNullException(parameterName);
+        }
+
+        if (starts.Count == 0 || starts[0] != 0)
+        {
+            throw new ArgumentException("Tile starts begin at 0 and end with the image size.", parameterName);
+        }
+
+        var copy = new int[starts.Count];
+
+        for (int index = 0; index < copy.Length; index++)
+        {
+            if (index > 0 && starts[index] < starts[index - 1])
+            {
+                throw new ArgumentException("Tile starts are in increasing order.", parameterName);
+            }
+
+            copy[index] = starts[index];
+        }
+
+        return copy;
+    }
+
+    /// <summary>
+    /// Returns the last tile of <paramref name="starts"/> starting at or before <paramref name="position"/>, past tiles
+    /// without samples.
+    /// </summary>
+    private static int FindTile(int[] starts, int position)
+    {
+        int lastTile = starts.Length - 2;
+        int index = Array.BinarySearch(starts, 0, lastTile + 1, position);
+
+        if (index < 0)
+        {
+            index = ~index - 1;
+        }
+        else
+        {
+            while (index < lastTile && starts[index + 1] == position)
+            {
+                index++;
+            }
+        }
+
+        return index;
+    }
 }

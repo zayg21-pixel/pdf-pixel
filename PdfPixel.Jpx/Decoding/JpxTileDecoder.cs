@@ -78,11 +78,11 @@ internal sealed class JpxTileDecoder
         }
 
         int decompositionLevels = _codingStyle.DecompositionLevels;
-        int levelsToSkip = Math.Min(decodingParameters.LevelsToSkip, decompositionLevels);
+        int levelsToSkip = JpxBandGeometry.GetLevelsToSkip(_header, decodingParameters);
 
         // Tile bounds on the reference grid. Subband and code-block partitions are anchored
         // there, so the tile's position matters and not only its size.
-        JpxRectangle tileBounds = JpxPacketEnumerationHelper.CalculateTileBounds(_header, tileHeader);
+        JpxRectangle tileBounds = JpxBandGeometry.GetTileBounds(_header, tileHeader.TileX, tileHeader.TileY);
 
         // Target the output tile at the reduced dimensions
         destination.Reset(tileHeader, tileBounds, decodingParameters);

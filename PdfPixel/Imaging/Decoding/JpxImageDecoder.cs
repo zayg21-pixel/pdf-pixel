@@ -402,7 +402,7 @@ internal class JpxImageDecoder : PdfTiledImageDecoder
             JpxTileLayout layout = new(header, parameters);
             PdfIntegerSize size = new(layout.Width, layout.Height);
             PdfImageSampleInfo samples = new(size, parameters.DescaleFactor, layout.BitsPerComponent, layout.ComponentCount, colorSpace);
-            PdfTileInfo grid = new(size, new PdfIntegerSize(layout.TileWidth, layout.TileHeight));
+            PdfTileInfo grid = new(layout.TileColumnStarts, layout.TileRowStarts, new PdfIntegerSize(layout.TileWidth, layout.TileHeight));
 
             Tiles?.Clear();
             _header = header;

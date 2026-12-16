@@ -10,6 +10,8 @@ namespace PdfPixel.Jpx;
 public sealed class JpxTileLayout
 {
     private readonly int[] _components;
+    private readonly int[] _tileColumnStarts;
+    private readonly int[] _tileRowStarts;
 
     /// <summary>
     /// Initializes the layout of the codestream that follows <paramref name="header"/>, read with
@@ -25,16 +27,14 @@ public sealed class JpxTileLayout
         }
 
         JpxDecodingParameters parameters = (decodingParameters.DescaleFactor >= 1) ? decodingParameters : JpxDecodingParameters.Default;
+        int levelsToSkip = JpxBandGeometry.GetLevelsToSkip(header, parameters);
 
-        // TODO: [HIGH] Account for the reference grid origin. The image spans Xsiz - XOsiz by
-        // Ysiz - YOsiz, but these take Xsiz and Ysiz whole, so an image whose origin is away from
-        // zero comes out too large by the origin and its samples land at the wrong offset. The
-        // tile grid needs the same treatment, since a tile starts at XTOsiz + index * XTsiz.
-        // Covered by the failing baboon-offset-image and baboon-offset-tile corpus files.
-        Width = parameters.ReduceDimension((int)header.Width);
-        Height = parameters.ReduceDimension((int)header.Height);
-        TileWidth = parameters.ReduceDimension((int)header.TileWidth);
-        TileHeight = parameters.ReduceDimension((int)header.TileHeight);
+        _tileColumnStarts = GetTileStarts(header.OriginX, header.Width, header.TileOriginX, header.TileWidth, JpxBandGeometry.GetTilesHorizontal(header), levelsToSkip);
+        _tileRowStarts = GetTileStarts(header.OriginY, header.Height, header.TileOriginY, header.TileHeight, JpxBandGeometry.GetTilesVertical(header), levelsToSkip);
+        Width = _tileColumnStarts[_tileColumnStarts.Length - 1];
+        Height = _tileRowStarts[_tileRowStarts.Length - 1];
+        TileWidth = JpxBandGeometry.GetResolutionCoordinate((int)header.TileWidth, levelsToSkip);
+        TileHeight = JpxBandGeometry.GetResolutionCoordinate((int)header.TileHeight, levelsToSkip);
 
         _components = JpxTileProvider.ResolveComponentSelection(header, parameters);
         int precisionBits = 0;
@@ -49,24 +49,46 @@ public sealed class JpxTileLayout
     }
 
     /// <summary>
-    /// Gets the image width in samples, at the decoded resolution.
+    /// Gets the image width in samples, at the decoded resolution: from the image origin on the reference grid to its
+    /// end.
     /// </summary>
     public int Width { get; }
 
     /// <summary>
-    /// Gets the image height in samples, at the decoded resolution.
+    /// Gets the image height in samples, at the decoded resolution: from the image origin on the reference grid to its
+    /// end.
     /// </summary>
     public int Height { get; }
 
     /// <summary>
-    /// Gets the width of a tile in samples, at the decoded resolution.
+    /// Gets the codestream's tile width at the decoded resolution, which no tile exceeds.
     /// </summary>
     public int TileWidth { get; }
 
     /// <summary>
-    /// Gets the height of a tile in samples, at the decoded resolution.
+    /// Gets the codestream's tile height at the decoded resolution, which no tile exceeds.
     /// </summary>
     public int TileHeight { get; }
+
+    /// <summary>
+    /// Gets the number of tile columns.
+    /// </summary>
+    public int TilesHorizontal => _tileColumnStarts.Length - 1;
+
+    /// <summary>
+    /// Gets the number of tile rows.
+    /// </summary>
+    public int TilesVertical => _tileRowStarts.Length - 1;
+
+    /// <summary>
+    /// Gets the first sample column of each tile column, then <see cref="Width"/>.
+    /// </summary>
+    public IReadOnlyList<int> TileColumnStarts => _tileColumnStarts;
+
+    /// <summary>
+    /// Gets the first sample row of each tile row, then <see cref="Height"/>.
+    /// </summary>
+    public IReadOnlyList<int> TileRowStarts => _tileRowStarts;
 
     /// <summary>
     /// Gets the components read, by index in the codestream, in the order they are packed.
@@ -87,6 +109,43 @@ public sealed class JpxTileLayout
     /// Gets whether the first three components are converted from sYCC to RGB before they are packed.
     /// </summary>
     public bool ConvertsYcc { get; }
+
+    /// <summary>
+    /// Returns the samples the tile at <paramref name="tileIndex"/>, in row-major order, covers.
+    /// </summary>
+    public JpxRectangle GetTileBounds(int tileIndex)
+    {
+        int column = tileIndex % TilesHorizontal;
+        int row = tileIndex / TilesHorizontal;
+        int x = _tileColumnStarts[column];
+        int y = _tileRowStarts[row];
+
+        return new JpxRectangle(x, y, _tileColumnStarts[column + 1] - x, _tileRowStarts[row + 1] - y);
+    }
+
+    /// <summary>
+    /// Returns the first sample of each of <paramref name="tileCount"/> tiles along one axis, then the image size, at
+    /// <paramref name="levelsToSkip"/> levels below full resolution: the image spans <paramref name="origin"/> to
+    /// <paramref name="end"/> on the reference grid, and tile p starts at
+    /// max(<paramref name="tileOrigin"/> + p * <paramref name="tileSize"/>, <paramref name="origin"/>) (ITU-T T.800 B.3),
+    /// each reduced as ceil(x / 2^levels).
+    /// </summary>
+    private static int[] GetTileStarts(uint origin, uint end, uint tileOrigin, uint tileSize, int tileCount, int levelsToSkip)
+    {
+        int imageStart = JpxBandGeometry.GetResolutionCoordinate((int)origin, levelsToSkip);
+        var starts = new int[tileCount + 1];
+
+        for (int tile = 0; tile < tileCount; tile++)
+        {
+            long tileStart = Math.Max(tileOrigin + ((long)tile * tileSize), origin);
+
+            starts[tile] = JpxBandGeometry.GetResolutionCoordinate((int)tileStart, levelsToSkip) - imageStart;
+        }
+
+        starts[tileCount] = JpxBandGeometry.GetResolutionCoordinate((int)end, levelsToSkip) - imageStart;
+
+        return starts;
+    }
 
     /// <summary>
     /// Whether the first three components are converted from sYCC: never unless they are the first three selected, in

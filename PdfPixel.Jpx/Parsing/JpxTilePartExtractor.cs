@@ -1,3 +1,4 @@
+using PdfPixel.Jpx.Packets;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -41,8 +42,8 @@ internal sealed class JpxTilePartExtractor
             throw new ArgumentNullException(nameof(header));
         }
 
-        var tilesHorizontal = (int)JpxIntegerMath.CeilDivide(header.Width, header.TileWidth);
-        var tilesVertical = (int)JpxIntegerMath.CeilDivide(header.Height, header.TileHeight);
+        int tilesHorizontal = JpxBandGeometry.GetTilesHorizontal(header);
+        int tilesVertical = JpxBandGeometry.GetTilesVertical(header);
         int totalTiles = tilesHorizontal * tilesVertical;
 
         // Store lightweight slice indices instead of copying byte arrays during scan.

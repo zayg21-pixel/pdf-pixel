@@ -69,19 +69,4 @@ public readonly struct JpxDecodingParameters
         ComponentSelection = componentSelection;
         YccMode = yccMode;
     }
-
-    /// <summary>
-    /// Computes the reduced dimension for a given full-resolution dimension.
-    /// </summary>
-    /// <param name="fullDimension">Full-resolution size in pixels.</param>
-    /// <returns>Reduced size, always at least 1.</returns>
-    public int ReduceDimension(int fullDimension)
-    {
-        if (DescaleFactor <= 1)
-        {
-            return fullDimension;
-        }
-
-        return Math.Max(1, JpxIntegerMath.CeilDivide(fullDimension, DescaleFactor));
-    }
 }

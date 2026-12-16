@@ -18,8 +18,11 @@ internal sealed class PdfImageTileRowReader : IPdfImageRowReader
     private readonly IPdfExecutionObserver _observer;
     private readonly int _firstTileColumn;
     private readonly PdfImageTile?[] _tiles;
+    private readonly int[] _tileColumnStarts;
+    private readonly int[] _tileColumnEnds;
     private readonly PdfImageWindowRow _row;
-    private int _tileRow = -1;
+    private int _tileRowTop;
+    private int _tileRowBottom;
 
     /// <summary>
     /// Initializes a reader of <paramref name="window"/> of the tiles <paramref name="decoder"/> selected as
@@ -50,9 +53,22 @@ internal sealed class PdfImageTileRowReader : IPdfImageRowReader
         _readsAlpha = readsAlpha;
         _grid = grid;
         _observer = observer;
-        _firstTileColumn = window.Left / grid.TileWidth;
-        _tiles = new PdfImageTile?[((window.Right - 1) / grid.TileWidth) - _firstTileColumn + 1];
+        _firstTileColumn = grid.GetTileColumn(window.Left);
         _row = new PdfImageWindowRow(samples, window, invertsSamples, memoryPool, memoryCategory);
+
+        int tileCount = grid.GetTileColumn(window.Right - 1) - _firstTileColumn + 1;
+
+        _tiles = new PdfImageTile?[tileCount];
+        _tileColumnStarts = new int[tileCount];
+        _tileColumnEnds = new int[tileCount];
+
+        for (int index = 0; index < tileCount; index++)
+        {
+            PdfIntegerRectangle tileBounds = grid.GetTilePosition(grid.GetTileIndex(_firstTileColumn + index, 0));
+
+            _tileColumnStarts[index] = Math.Max(_row.ColumnStart, tileBounds.Left);
+            _tileColumnEnds[index] = Math.Min(_row.ColumnEnd, tileBounds.Right);
+        }
     }
 
     /// <inheritdoc />
@@ -71,18 +87,16 @@ internal sealed class PdfImageTileRowReader : IPdfImageRowReader
     public ReadOnlySpan<byte> ReadRow(int rowIndex)
     {
         int row = _row.RowStart + rowIndex;
-        int tileRow = row / _grid.TileHeight;
 
-        if (tileRow != _tileRow)
+        if (row < _tileRowTop || row >= _tileRowBottom)
         {
-            LoadTiles(tileRow);
+            LoadTiles(_grid.GetTileRow(row));
         }
 
         for (int index = 0; index < _tiles.Length; index++)
         {
-            int tileColumn = _firstTileColumn + index;
-            int columnStart = Math.Max(_row.ColumnStart, tileColumn * _grid.TileWidth);
-            int columnEnd = Math.Min(_row.ColumnEnd, (tileColumn + 1) * _grid.TileWidth);
+            int columnStart = _tileColumnStarts[index];
+            int columnEnd = _tileColumnEnds[index];
             PdfImageTile? tile = _tiles[index];
 
             if (tile == null)
@@ -110,7 +124,10 @@ internal sealed class PdfImageTileRowReader : IPdfImageRowReader
             _tiles[index] = _decoder.GetTile(_grid.GetTileIndex(_firstTileColumn + index, tileRow), _readsAlpha, _observer);
         }
 
-        _tileRow = tileRow;
+        PdfIntegerRectangle tileBounds = _grid.GetTilePosition(_grid.GetTileIndex(_firstTileColumn, tileRow));
+
+        _tileRowTop = tileBounds.Top;
+        _tileRowBottom = tileBounds.Bottom;
     }
 
     /// <inheritdoc />

@@ -28,7 +28,7 @@ internal sealed class JpxCprlPacketParser : IJpxPacketParser
         int resolutions = _header.CodingStyle.DecompositionLevels;
         int components = _header.ComponentCount;
 
-        JpxRectangle tileBounds = JpxPacketEnumerationHelper.CalculateTileBounds(_header, tileHeader);
+        JpxRectangle tileBounds = JpxBandGeometry.GetTileBounds(_header, tileHeader.TileX, tileHeader.TileY);
 
         int totalPackets = JpxPacketEnumerationHelper.CountPackets(_header, _header.CodingStyle, tileBounds);
 

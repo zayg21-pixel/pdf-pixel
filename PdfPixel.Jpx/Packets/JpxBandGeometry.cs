@@ -17,6 +17,51 @@ namespace PdfPixel.Jpx.Packets;
 internal static class JpxBandGeometry
 {
     /// <summary>
+    /// Returns the number of tile columns of the codestream of <paramref name="header"/>, per ITU-T T.800 B.3:
+    /// ceil((Xsiz - XTOsiz) / XTsiz).
+    /// </summary>
+    public static int GetTilesHorizontal(JpxHeader header)
+        => (int)JpxIntegerMath.CeilDivide((long)header.Width - header.TileOriginX, header.TileWidth);
+
+    /// <summary>
+    /// Returns the number of tile rows of the codestream of <paramref name="header"/>, per ITU-T T.800 B.3:
+    /// ceil((Ysiz - YTOsiz) / YTsiz).
+    /// </summary>
+    public static int GetTilesVertical(JpxHeader header)
+        => (int)JpxIntegerMath.CeilDivide((long)header.Height - header.TileOriginY, header.TileHeight);
+
+    /// <summary>
+    /// Returns the bounds of the tile at <paramref name="tileX"/>, <paramref name="tileY"/> of the tile grid on the
+    /// reference grid, per ITU-T T.800 B.3: tx0 = max(XTOsiz + p * XTsiz, XOsiz), tx1 = min(XTOsiz + (p + 1) * XTsiz,
+    /// Xsiz), and so on.
+    /// </summary>
+    public static JpxRectangle GetTileBounds(JpxHeader header, int tileX, int tileY)
+    {
+        long tileStartX = header.TileOriginX + ((long)tileX * header.TileWidth);
+        long tileStartY = header.TileOriginY + ((long)tileY * header.TileHeight);
+        var x0 = (int)Math.Max(tileStartX, header.OriginX);
+        var y0 = (int)Math.Max(tileStartY, header.OriginY);
+        var x1 = (int)Math.Min(tileStartX + header.TileWidth, header.Width);
+        var y1 = (int)Math.Min(tileStartY + header.TileHeight, header.Height);
+
+        return new JpxRectangle(x0, y0, x1 - x0, y1 - y0);
+    }
+
+    /// <summary>
+    /// Returns the number of decomposition levels <paramref name="decodingParameters"/> skip in the codestream of
+    /// <paramref name="header"/>, at most its decomposition levels.
+    /// </summary>
+    public static int GetLevelsToSkip(JpxHeader header, in JpxDecodingParameters decodingParameters)
+    {
+        if (header.CodingStyle == null)
+        {
+            return decodingParameters.LevelsToSkip;
+        }
+
+        return Math.Min(decodingParameters.LevelsToSkip, header.CodingStyle.DecompositionLevels);
+    }
+
+    /// <summary>
     /// Returns the bounds of <paramref name="component"/> within the tile at <paramref name="tileBounds"/>,
     /// on the component's own sample grid, per ITU-T T.800 B.3: tcx0 = ceil(tx0 / XRsiz), and so on.
     /// </summary>

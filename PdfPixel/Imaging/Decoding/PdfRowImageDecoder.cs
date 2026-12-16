@@ -78,7 +78,7 @@ internal abstract class PdfRowImageDecoder : PdfTiledImageDecoder
         }
         else
         {
-            if (_tiles == null || !ReferenceEquals(_tiles.Samples, samples) || _tiles.Grid.TileWidth != cacheParameters.TileSize)
+            if (_tiles == null || !ReferenceEquals(_tiles.Samples, samples) || _tiles.Grid.TileSize.Width != cacheParameters.TileSize)
             {
                 PdfIntegerSize tileSize = new(cacheParameters.TileSize, cacheParameters.TileSize);
 
@@ -180,15 +180,16 @@ internal abstract class PdfRowImageDecoder : PdfTiledImageDecoder
                         break;
                     }
 
-                    foreach (PdfIntegerRectangle bounds in regions)
+                    for (int regionIndex = 0; regionIndex < regions.Count; regionIndex++)
                     {
+                        PdfIntegerRectangle bounds = regions[regionIndex];
+
                         if (row < bounds.Top || row >= bounds.Bottom)
                         {
                             continue;
                         }
 
-                        int tileIndex = grid.GetTileIndex(bounds.Left / grid.TileWidth, bounds.Top / grid.TileHeight);
-                        Span<byte> tileRow = tiles.GetRowForWriting(tileIndex, row);
+                        Span<byte> tileRow = tiles.GetRowForWriting(tileIndexes[regionIndex], row);
 
                         rowBuffer.AsSpan((bounds.Left * pixelBits) >> 3, tileRow.Length).CopyTo(tileRow);
                     }

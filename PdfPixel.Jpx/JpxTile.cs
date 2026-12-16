@@ -107,17 +107,12 @@ public sealed class JpxTile : IDisposable
     {
         TileHeader = tileHeader ?? throw new ArgumentNullException(nameof(tileHeader));
 
-        int levelsToSkip = decodingParameters.LevelsToSkip;
-
-        if (_header.CodingStyle != null)
-        {
-            levelsToSkip = Math.Min(levelsToSkip, _header.CodingStyle.DecompositionLevels);
-        }
+        int levelsToSkip = JpxBandGeometry.GetLevelsToSkip(_header, decodingParameters);
 
         X = JpxBandGeometry.GetResolutionCoordinate(tileBounds.X, levelsToSkip);
         Y = JpxBandGeometry.GetResolutionCoordinate(tileBounds.Y, levelsToSkip);
-        Width = decodingParameters.ReduceDimension(tileBounds.Width);
-        Height = decodingParameters.ReduceDimension(tileBounds.Height);
+        Width = JpxBandGeometry.GetResolutionCoordinate(tileBounds.Right, levelsToSkip) - X;
+        Height = JpxBandGeometry.GetResolutionCoordinate(tileBounds.Bottom, levelsToSkip) - Y;
 
         for (int index = 0; index < ComponentSelection.Count; index++)
         {

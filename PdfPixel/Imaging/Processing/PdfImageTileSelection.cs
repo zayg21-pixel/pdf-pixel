@@ -248,10 +248,5 @@ internal sealed class PdfImageTileSelection
         }
     }
 
-    private PdfImageCacheKey GetKey(int tileIndex)
-    {
-        PdfIntegerSize tileSize = new(Grid.TileWidth, Grid.TileHeight);
-
-        return new PdfImageCacheKey(_plane, Samples.DescaleFactor, tileSize, tileIndex);
-    }
+    private PdfImageCacheKey GetKey(int tileIndex) => new(_plane, Samples.DescaleFactor, Grid.TileSize, tileIndex);
 }
