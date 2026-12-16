@@ -3,8 +3,7 @@ using System.Collections.Generic;
 namespace PdfPixel.Fonts.Sfnt;
 
 /// <summary>
-/// Represents a parsed SFNT "post" table. Read-only - "post" is never written back, only ever passed
-/// through unchanged as raw bytes.
+/// Represents a parsed SFNT "post" table. Read-only.
 /// </summary>
 public class SfntPost
 {

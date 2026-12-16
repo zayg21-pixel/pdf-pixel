@@ -38,7 +38,3 @@ Items are numbered per section (section.item); removing an item never renumbers 
 - 9.5 Colored glyphs cached: a separate concept, keyed by the parts of `PdfPaint` the glyph inherits.
 - 9.6 Glyph recordings cached in the core so a show does not re-evaluate the glyph's content stream: keyed by what the recording takes from the inherited state.
 
-## 10. Performance
-
-- 10.5 Type 1 fonts: glyph outlines straight from the Type 1 program; Snap does not need the CFF conversion (2.6% of the short analyze).
-- 10.6 `100mb.pdf` renders slower than before: 80% of its time is JPEG baseline decoding (`JpegBaselineDecoder.ProduceNextBand`). In the panel, when its selected samples exceed `RowStreamingThreshold`, every tile's row reader restarts the rows from the top; to measure with PanelDiagnostics (Diagnostics draws no tiles).

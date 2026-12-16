@@ -24,13 +24,14 @@ public class CffEncodingReader
     /// <summary>
     /// Reads a CFF Encoding.
     /// </summary>
-    /// <param name="cffData">The complete CFF data.</param>
     /// <param name="encodingOffset">The encoding offset from the Top DICT, or a predefined encoding ID
     /// (0 = Standard, 1 = Expert).</param>
+    /// <param name="encodingData">The CFF data from <paramref name="encodingOffset"/> on; unused for a
+    /// predefined encoding.</param>
     /// <param name="charset">This font's already-parsed charset, used to resolve SIDs (predefined
     /// encoding names, supplement entries) back to a GID.</param>
     /// <returns>The parsed encoding, or null if the data is malformed.</returns>
-    public CffEncoding? Read(in ReadOnlySpan<byte> cffData, int encodingOffset, CffCharset charset)
+    public CffEncoding? Read(int encodingOffset, in ReadOnlySpan<byte> encodingData, CffCharset charset)
     {
         if (charset == null)
         {
@@ -42,7 +43,7 @@ public class CffEncodingReader
             return ReadPredefined(encodingOffset, charset);
         }
 
-        return ReadExplicit(cffData, encodingOffset, charset);
+        return ReadExplicit(encodingData, charset);
     }
 
     private CffEncoding? ReadPredefined(int predefinedId, CffCharset charset)
@@ -77,15 +78,9 @@ public class CffEncodingReader
         return new CffEncoding { PredefinedId = predefinedId, GidByCode = gidByCode };
     }
 
-    private CffEncoding? ReadExplicit(in ReadOnlySpan<byte> cffData, int encodingOffset, CffCharset charset)
+    private CffEncoding? ReadExplicit(in ReadOnlySpan<byte> encodingData, CffCharset charset)
     {
-        if (encodingOffset < 0 || encodingOffset >= cffData.Length)
-        {
-            _logger.LogWarning("Invalid CFF encoding offset {Offset}.", encodingOffset);
-            return null;
-        }
-
-        CffBinaryReader reader = new(cffData.Slice(encodingOffset));
+        CffBinaryReader reader = new(encodingData);
         if (!reader.TryReadByte(out byte formatByte))
         {
             _logger.LogWarning("Failed to read CFF encoding: missing format byte.");

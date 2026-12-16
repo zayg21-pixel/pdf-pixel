@@ -1,5 +1,4 @@
 using System;
-using System.Text;
 
 namespace PdfPixel.Fonts.Sfnt;
 
@@ -51,17 +50,4 @@ public readonly struct SfntNameRecord
     /// Gets the record's raw, undecoded string bytes.
     /// </summary>
     public ReadOnlyMemory<byte> Value { get; }
-
-    /// <summary>
-    /// Creates a Windows-platform (platformId 3), Unicode BMP (encodingId 1) record from a string,
-    /// encoded as big-endian UTF-16 as that platform/encoding requires.
-    /// </summary>
-    /// <param name="languageId">The record's language ID (e.g. 0x0409 for English/US).</param>
-    /// <param name="nameId">The name ID identifying what this record contains.</param>
-    /// <param name="value">The string to encode.</param>
-    public static SfntNameRecord CreateWindowsUnicode(ushort languageId, ushort nameId, string value)
-    {
-        byte[] bytes = Encoding.BigEndianUnicode.GetBytes(value);
-        return new SfntNameRecord(platformId: 3, encodingId: 1, languageId, nameId, bytes);
-    }
 }

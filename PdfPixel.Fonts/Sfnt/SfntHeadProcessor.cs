@@ -4,18 +4,12 @@ using System;
 namespace PdfPixel.Fonts.Sfnt;
 
 /// <summary>
-/// Reads and writes the binary form of the SFNT "head" table.
+/// Reads the binary form of the SFNT "head" table.
 /// </summary>
 public class SfntHeadProcessor
 {
     private const int TableLength = 54;
     private const uint MagicNumber = 0x5F0F3CF5;
-
-    /// <summary>
-    /// Byte offset of the checkSumAdjustment field within a "head" table's content, for container
-    /// writers to patch once the whole font's checksum is known.
-    /// </summary>
-    public const int CheckSumAdjustmentOffset = 8;
 
     private readonly ILogger<SfntHeadProcessor> _logger;
 
@@ -41,7 +35,7 @@ public class SfntHeadProcessor
 
         int versionFixed = reader.ReadInt32OrDefault();
         int fontRevisionFixed = reader.ReadInt32OrDefault();
-        reader.Skip(4); // checkSumAdjustment: computed by the container writer, not font-authored data
+        reader.Skip(4); // checkSumAdjustment
         uint magicNumber = reader.ReadUInt32OrDefault();
 
         if (magicNumber != MagicNumber)
@@ -68,39 +62,5 @@ public class SfntHeadProcessor
             IndexToLocFormat = reader.ReadInt16OrDefault(),
             GlyphDataFormat = reader.ReadInt16OrDefault()
         };
-    }
-
-    /// <summary>
-    /// Writes a "head" table's binary content. The checksumAdjustment field is always written as 0 -
-    /// only the container writer knows the whole font's checksum needed to patch it.
-    /// </summary>
-    public byte[] Write(SfntHead head)
-    {
-        if (head == null)
-        {
-            throw new ArgumentNullException(nameof(head));
-        }
-
-        SfntWriter writer = new();
-
-        writer.WriteInt32((int)Math.Round(head.Version * 65536f));
-        writer.WriteInt32((int)Math.Round(head.FontRevision * 65536f));
-        writer.WriteUInt32(0); // checkSumAdjustment, patched later by the container writer
-        writer.WriteUInt32(MagicNumber);
-        writer.WriteUInt16(head.Flags);
-        writer.WriteUInt16(head.UnitsPerEm);
-        writer.WriteInt64(head.Created);
-        writer.WriteInt64(head.Modified);
-        writer.WriteInt16(head.XMin);
-        writer.WriteInt16(head.YMin);
-        writer.WriteInt16(head.XMax);
-        writer.WriteInt16(head.YMax);
-        writer.WriteUInt16(head.MacStyle);
-        writer.WriteUInt16(head.LowestRecPpem);
-        writer.WriteInt16(head.FontDirectionHint);
-        writer.WriteInt16(head.IndexToLocFormat);
-        writer.WriteInt16(head.GlyphDataFormat);
-
-        return writer.Detach();
     }
 }

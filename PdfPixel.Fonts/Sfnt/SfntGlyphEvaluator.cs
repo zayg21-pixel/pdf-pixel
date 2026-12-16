@@ -8,9 +8,7 @@ namespace PdfPixel.Fonts.Sfnt;
 /// <summary>
 /// Collects a single "glyf" glyph's points into one flat <see cref="GlyphOutline"/>, resolving a
 /// composite glyph's components - whether they carry an x/y offset or match a pair of points - into
-/// that same outline. What the outline is then used for is the caller's choice:
-/// <see cref="SfntGlyphRepacker"/> writes it back as glyph bytes,
-/// <see cref="SfntGlyphPathEmitter"/> turns it into a path.
+/// that same outline, which <see cref="SfntGlyphPathEmitter"/> turns into a path.
 /// </summary>
 public class SfntGlyphEvaluator
 {
@@ -82,7 +80,7 @@ public class SfntGlyphEvaluator
 
         SfntReader reader = new(data.Span);
         short numberOfContours = reader.ReadInt16OrDefault();
-        reader.Skip(8); // xMin, yMin, xMax, yMax - recomputed from the collected points when written back.
+        reader.Skip(8); // xMin, yMin, xMax, yMax
 
         if (numberOfContours >= 0)
         {
@@ -198,7 +196,7 @@ public class SfntGlyphEvaluator
     /// Reads a simple glyph's contour end points, hinting instructions, per-point flags and
     /// delta-decoded coordinates, leaving <paramref name="reader"/> positioned after the glyph's point
     /// data. Only the on-curve bit of each flag is kept: the rest describe how the source encoded its
-    /// deltas, which a writer decides for itself from the coordinates it is given.
+    /// deltas.
     /// </summary>
     private static GlyphOutline? ReadSimpleOutline(ref SfntReader reader, short numberOfContours, in ReadOnlyMemory<byte> data)
     {

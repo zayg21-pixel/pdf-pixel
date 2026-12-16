@@ -5,7 +5,7 @@ using System.Collections.Generic;
 namespace PdfPixel.Fonts.Sfnt;
 
 /// <summary>
-/// Reads and writes the binary form of the SFNT "loca" table. Like "hmtx", it is not self-describing:
+/// Reads the binary form of the SFNT "loca" table. Like "hmtx", it is not self-describing:
 /// <see cref="Read"/> needs the glyph count (from "maxp") and the offset format (from "head"'s
 /// indexToLocFormat) as inputs, since "loca" encodes offsets either as halved UInt16 values (format 0)
 /// or literal UInt32 values (format 1).
@@ -52,44 +52,6 @@ public class SfntLocaProcessor
         }
 
         return new SfntLoca { Ranges = ResolveRanges(offsets, (uint)glyfDataLength) };
-    }
-
-    /// <summary>
-    /// Writes a "loca" table's binary content in the format <paramref name="indexToLocFormat"/>
-    /// specifies, which must be the same value written to <c>head.indexToLocFormat</c>.
-    /// </summary>
-    public byte[] Write(SfntLoca loca, short indexToLocFormat)
-    {
-        if (loca == null)
-        {
-            throw new ArgumentNullException(nameof(loca));
-        }
-
-        SfntWriter writer = new();
-        bool isLongFormat = indexToLocFormat != 0;
-        IReadOnlyList<SfntGlyphRange> ranges = loca.Ranges;
-        for (int index = 0; index < ranges.Count; index++)
-        {
-            WriteOffset(writer, ranges[index].Offset, isLongFormat);
-        }
-
-        SfntGlyphRange lastRange = (ranges.Count > 0) ? ranges[ranges.Count - 1] : default;
-        uint glyfDataLength = lastRange.Offset + lastRange.Length;
-        WriteOffset(writer, glyfDataLength, isLongFormat);
-
-        return writer.Detach();
-    }
-
-    private static void WriteOffset(SfntWriter writer, uint offset, bool isLongFormat)
-    {
-        if (isLongFormat)
-        {
-            writer.WriteUInt32(offset);
-        }
-        else
-        {
-            writer.WriteUInt16((ushort)(offset / 2));
-        }
     }
 
     /// <summary>

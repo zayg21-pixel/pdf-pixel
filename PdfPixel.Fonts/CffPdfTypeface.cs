@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PdfPixel.Fonts.Cff;
 using PdfPixel.Geometry;
 using System;
-using System.IO;
 
 namespace PdfPixel.Fonts;
 
@@ -15,29 +14,34 @@ public sealed class CffPdfTypeface : IPdfTypeface
     private static readonly CffCharStringEvaluator PathEvaluator = new(NullLogger<CffCharStringEvaluator>.Instance);
 
     private readonly CffFont _font;
-    private readonly Stream? _fontStream;
+    private readonly ReadOnlyFontStream _fontStream;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="CffPdfTypeface"/> class by reading a CFF font
-    /// program from a stream, then parsing it. Takes ownership of <paramref name="fontStream"/>;
-    /// it is disposed together with this instance.
+    /// Initializes a new instance of the <see cref="CffPdfTypeface"/> class by parsing the CFF font program
+    /// <paramref name="fontStream"/> holds. Takes ownership of <paramref name="fontStream"/>, which glyphs are
+    /// read from on demand; it is disposed together with this instance.
     /// </summary>
-    /// <param name="fontStream">Stream containing the raw CFF font program bytes.</param>
+    /// <param name="fontStream">The stream holding the CFF font program.</param>
     /// <param name="loggerFactory">Logger factory used for structured diagnostics during parsing.</param>
-    public CffPdfTypeface(Stream fontStream, ILoggerFactory loggerFactory)
-        : this(ParseTypeface(ReadAllBytes(fontStream), loggerFactory))
+    public CffPdfTypeface(ReadOnlyFontStream fontStream, ILoggerFactory loggerFactory)
+        : this(fontStream, ParseTypeface(fontStream, loggerFactory))
     {
-        _fontStream = fontStream;
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="CffPdfTypeface"/> class from an already-parsed
-    /// CFF typeface. Repacking into an OpenType (OTTO) container is redone on every call to
-    /// <see cref="GetFontStream"/>.
+    /// Initializes a new instance of the <see cref="CffPdfTypeface"/> class from a CFF typeface already parsed
+    /// from <paramref name="fontStream"/>. Takes ownership of <paramref name="fontStream"/>, which glyphs are
+    /// read from on demand; it is disposed together with this instance.
     /// </summary>
+    /// <param name="fontStream">The stream <paramref name="typeface"/> was read from.</param>
     /// <param name="typeface">The parsed CFF typeface. Must contain at least one font.</param>
-    public CffPdfTypeface(CffTypeface typeface)
+    public CffPdfTypeface(ReadOnlyFontStream fontStream, CffTypeface typeface)
     {
+        if (fontStream == null)
+        {
+            throw new ArgumentNullException(nameof(fontStream));
+        }
+
         if (typeface == null)
         {
             throw new ArgumentNullException(nameof(typeface));
@@ -48,31 +52,25 @@ public sealed class CffPdfTypeface : IPdfTypeface
             throw new ArgumentException("Typeface has no fonts.", nameof(typeface));
         }
 
+        _fontStream = fontStream;
         CffTypeface = typeface;
         _font = typeface.Fonts[0];
 
         Metrics = BuildMetrics(_font);
     }
 
-    private static byte[] ReadAllBytes(Stream fontStream)
+    private static CffTypeface ParseTypeface(ReadOnlyFontStream fontStream, ILoggerFactory loggerFactory)
     {
         if (fontStream == null)
         {
             throw new ArgumentNullException(nameof(fontStream));
         }
 
-        using MemoryStream memoryStream = new();
-        fontStream.CopyTo(memoryStream);
-        return memoryStream.ToArray();
-    }
-
-    private static CffTypeface ParseTypeface(in ReadOnlyMemory<byte> fontBytes, ILoggerFactory loggerFactory)
-    {
         CffTypefaceReader reader = new(loggerFactory);
-        CffTypeface? typeface = reader.Read(fontBytes);
+        CffTypeface? typeface = reader.Read(fontStream, offset: 0, (int)fontStream.Length);
         if (typeface == null)
         {
-            throw new ArgumentException("Data is not a valid CFF font program.", nameof(fontBytes));
+            throw new ArgumentException("Data is not a valid CFF font program.", nameof(fontStream));
         }
 
         return typeface;
@@ -87,25 +85,13 @@ public sealed class CffPdfTypeface : IPdfTypeface
     public PdfFontMetrics Metrics { get; }
 
     /// <inheritdoc/>
-    public Stream GetFontStream()
-    {
-        byte[]? fontBytes = CffOpenTypeWrapper.Wrap(CffTypeface);
-        if (fontBytes == null)
-        {
-            throw new InvalidOperationException("Failed to wrap CFF typeface in an OpenType container.");
-        }
-
-        return new MemoryStream(fontBytes, writable: false);
-    }
-
-    /// <inheritdoc/>
     public bool IsGidExists(ushort gid) => gid < _font.Characters.Length;
 
     /// <inheritdoc/>
-    public float? GetWidth(ushort gid) => (IsGidExists(gid)) ? _font.Characters[gid].Width / Metrics.UnitsPerEm : null;
+    public float? GetWidth(ushort gid) => (IsGidExists(gid)) ? PathEvaluator.ResolveWidth(_font, gid) / Metrics.UnitsPerEm : null;
 
     /// <inheritdoc/>
-    public PdfPath? GetPath(ushort gid) => (IsGidExists(gid)) ? PathEvaluator.ResolvePath(_font, _font.Characters[gid]) : null;
+    public PdfPath? GetPath(ushort gid) => (IsGidExists(gid)) ? PathEvaluator.ResolvePath(_font, gid) : null;
 
     /// <summary>
     /// Always returns null.
@@ -141,5 +127,5 @@ public sealed class CffPdfTypeface : IPdfTypeface
     }
 
     /// <inheritdoc/>
-    public void Dispose() => _fontStream?.Dispose();
+    public void Dispose() => _fontStream.Dispose();
 }

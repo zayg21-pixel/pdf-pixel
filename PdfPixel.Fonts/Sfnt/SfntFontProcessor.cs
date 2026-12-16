@@ -6,11 +6,11 @@ using System.Collections.Generic;
 namespace PdfPixel.Fonts.Sfnt;
 
 /// <summary>
-/// Reads and writes a full SFNT font through its per-table models: decodes the container via
+/// Reads a full SFNT font through its per-table models: decodes the container via
 /// <see cref="SfntContainerProcessor"/>, then parses every table that has a dedicated processor
 /// (head, hhea, maxp, OS/2, name, cmap, post, gasp, CFF); "hmtx", "loca" and the "post" glyph names, like the
 /// "cmap" subtables, are parsed on first use. Tables without a processor remain accessible only as a byte range on
-/// <see cref="SfntFont.Tables"/>, and writing drops them.
+/// <see cref="SfntFont.Tables"/>.
 /// </summary>
 public class SfntFontProcessor
 {
@@ -146,7 +146,7 @@ public class SfntFontProcessor
         {
             // "hmtx" holds one long entry per glyph at most, so a numberOfHMetrics past numGlyphs
             // describes entries that cannot exist. Clamping it here - rather than only where "hmtx" is
-            // read - keeps the two tables telling the same story when the font is written back out.
+            // read - keeps the two tables telling the same story.
             hhea.NumberOfHMetrics = maxp.NumGlyphs;
         }
 
@@ -188,7 +188,7 @@ public class SfntFontProcessor
 
         if (cffRecord != null)
         {
-            font.CffTypeface = _cffProcessor.Read(stream.GetMemory(cffRecord.Value));
+            font.CffTypeface = _cffProcessor.Read(stream, cffRecord.Value);
         }
 
         if (locaRecord != null && glyfRecord != null && font.Head != null && font.Maxp != null)
@@ -346,107 +346,6 @@ public class SfntFontProcessor
     }
 
     /// <summary>
-    /// Writes a full SFNT font back to bytes. Tables with a dedicated model are re-serialized from it
-    /// and every other source table is dropped. "post", and "cmap" when
-    /// <paramref name="repackParameters"/> states no mapping, always get a minimal empty stub. "OS/2"
-    /// falls back to a stub of its own when the source carries none. "gasp" gets no stub in turn: a
-    /// font that carries none is written without it.
-    /// </summary>
-    /// <param name="font">The font to write.</param>
-    /// <param name="sourceStream">The stream <paramref name="font"/> was read from, read for the source glyph bytes.</param>
-    /// <param name="repackParameters">The glyph subset and character mapping to write. Null writes every glyph at the id it already had, and no character mapping.</param>
-    public byte[] Write(SfntFont font, ReadOnlyFontStream sourceStream, SfntRepackParameters? repackParameters = null)
-    {
-        if (font == null)
-        {
-            throw new ArgumentNullException(nameof(font));
-        }
-
-        if (sourceStream == null)
-        {
-            throw new ArgumentNullException(nameof(sourceStream));
-        }
-
-        IReadOnlyList<ushort>? glyphOrder = repackParameters?.GlyphOrder;
-
-        List<SfntTableData> tables = [];
-
-        if (font.Head != null)
-        {
-            tables.Add(new SfntTableData(SfntTableTags.Head, _headProcessor.Write(font.Head)));
-        }
-
-        ushort numGlyphs = (glyphOrder != null) ? (ushort)glyphOrder.Count : (font.Maxp?.NumGlyphs ?? 0);
-
-        if (font.Hhea != null)
-        {
-            ushort numberOfHMetrics = (glyphOrder != null) ? numGlyphs : font.Hhea.NumberOfHMetrics;
-            tables.Add(new SfntTableData(SfntTableTags.Hhea, _hheaProcessor.Write(font.Hhea, numberOfHMetrics)));
-        }
-
-        if (font.Maxp != null)
-        {
-            tables.Add(new SfntTableData(SfntTableTags.Maxp, _maxpProcessor.Write(font.Maxp, numGlyphs)));
-        }
-
-        SfntHmtx? sourceHmtx = GetHmtx(font, sourceStream);
-
-        if (sourceHmtx != null && font.Hhea != null)
-        {
-            SfntHmtx hmtx = (glyphOrder != null) ? ReorderHmtx(sourceHmtx, glyphOrder) : sourceHmtx;
-            ushort numberOfHMetrics = (glyphOrder != null) ? numGlyphs : font.Hhea.NumberOfHMetrics;
-            tables.Add(new SfntTableData(SfntTableTags.Hmtx, _hmtxProcessor.Write(hmtx, numberOfHMetrics)));
-        }
-
-        if (font.Os2 != null)
-        {
-            tables.Add(new SfntTableData(SfntTableTags.Os2, _os2Processor.Write(font.Os2)));
-        }
-        else
-        {
-            tables.Add(new SfntTableData(SfntTableTags.Os2, SfntOs2Processor.CreateEmptyStub()));
-        }
-
-        if (font.Name != null)
-        {
-            tables.Add(new SfntTableData(SfntTableTags.Name, _nameProcessor.Write(font.Name)));
-        }
-        else
-        {
-            tables.Add(new SfntTableData(SfntTableTags.Name, SfntNameProcessor.CreateEmptyStub()));
-        }
-
-        if (font.CffTypeface != null)
-        {
-            tables.Add(new SfntTableData(SfntTableTags.Cff, _cffProcessor.Write(font.CffTypeface)));
-        }
-
-        if (font.Glyf != null && font.Head != null)
-        {
-            if (font.GlyfRecord != null)
-            {
-                ResolveLoca(font, font.Glyf, sourceStream);
-
-                SfntGlyfWriteResult glyfResult = _glyfProcessor.Write(font.Glyf, new SfntGlyfSource(sourceStream, font.GlyfRecord.Value), glyphOrder);
-                tables.Add(new SfntTableData(SfntTableTags.Glyf, glyfResult.GlyfData));
-
-                byte[] locaData = _locaProcessor.Write(glyfResult.Loca, font.Head.IndexToLocFormat);
-                tables.Add(new SfntTableData(SfntTableTags.Loca, locaData));
-            }
-        }
-
-        if (font.Gasp != null)
-        {
-            tables.Add(new SfntTableData(SfntTableTags.Gasp, _gaspProcessor.Write(font.Gasp)));
-        }
-
-        tables.Add(new SfntTableData(SfntTableTags.Cmap, WriteCmap(repackParameters)));
-        tables.Add(new SfntTableData(SfntTableTags.Post, SfntPostProcessor.CreateEmptyStub()));
-
-        return _containerProcessor.Write(font.Version, tables);
-    }
-
-    /// <summary>
     /// Parses the glyph ranges of <paramref name="glyf"/> from the font's "loca" table on first use.
     /// </summary>
     private void ResolveLoca(SfntFont font, SfntGlyf glyf, ReadOnlyFontStream stream)
@@ -455,42 +354,5 @@ public class SfntFontProcessor
         {
             glyf.SetLoca(_locaProcessor.Read(stream.GetMemory(font.LocaRecord.Value), font.Maxp.NumGlyphs, font.Head.IndexToLocFormat, font.GlyfRecord.Value.Length));
         }
-    }
-
-    /// <summary>
-    /// Writes the "cmap" <paramref name="repackParameters"/> states, or an empty placeholder when it
-    /// states none.
-    /// </summary>
-    private static byte[] WriteCmap(SfntRepackParameters? repackParameters)
-    {
-        IReadOnlyDictionary<int, ushort>? codeToGid = repackParameters?.CodeToGid;
-
-        if (repackParameters == null || codeToGid == null)
-        {
-            return SfntCmapProcessor.CreateEmptyStub();
-        }
-
-        return SfntCmapGenerator.Write(repackParameters.CmapPlatformId, repackParameters.CmapEncodingId, codeToGid);
-    }
-
-    /// <summary>
-    /// Builds one metric per entry of <paramref name="glyphOrder"/>, taken from the source metric of
-    /// the glyph it names. A named glyph the source has no metric for takes a zero-width one.
-    /// </summary>
-    private static SfntHmtx ReorderHmtx(SfntHmtx hmtx, IReadOnlyList<ushort> glyphOrder)
-    {
-        IReadOnlyList<SfntHorizontalMetric> sourceMetrics = hmtx.Metrics;
-        var metrics = new SfntHorizontalMetric[glyphOrder.Count];
-
-        for (int gid = 0; gid < glyphOrder.Count; gid++)
-        {
-            ushort sourceGid = glyphOrder[gid];
-
-            metrics[gid] = (sourceGid < sourceMetrics.Count)
-                ? sourceMetrics[sourceGid]
-                : new SfntHorizontalMetric(0, 0);
-        }
-
-        return new SfntHmtx { Metrics = metrics };
     }
 }

@@ -21,12 +21,13 @@ public class CffCharsetReader
     /// <summary>
     /// Reads a CFF charset.
     /// </summary>
-    /// <param name="cffData">The complete CFF data.</param>
     /// <param name="charsetOffset">The charset offset from the Top DICT, or a predefined charset ID
     /// (0 = ISOAdobe, 1 = Expert, 2 = ExpertSubset).</param>
+    /// <param name="charsetData">The CFF data from <paramref name="charsetOffset"/> on; unused for a
+    /// predefined charset.</param>
     /// <param name="glyphCount">The number of glyphs (CharStrings INDEX count) this charset must cover.</param>
     /// <returns>The parsed charset, or null if the data is malformed.</returns>
-    public CffCharset? Read(in ReadOnlySpan<byte> cffData, int charsetOffset, int glyphCount)
+    public CffCharset? Read(int charsetOffset, in ReadOnlySpan<byte> charsetData, int glyphCount)
     {
         if (glyphCount <= 0)
         {
@@ -39,18 +40,12 @@ public class CffCharsetReader
             return ReadPredefined(charsetOffset, glyphCount);
         }
 
-        return ReadExplicit(cffData, charsetOffset, glyphCount);
+        return ReadExplicit(charsetData, glyphCount);
     }
 
-    private CffCharset? ReadExplicit(in ReadOnlySpan<byte> cffData, int charsetOffset, int glyphCount)
+    private CffCharset? ReadExplicit(in ReadOnlySpan<byte> charsetData, int glyphCount)
     {
-        if (charsetOffset < 0 || charsetOffset >= cffData.Length)
-        {
-            _logger.LogWarning("Invalid CFF charset offset {Offset}.", charsetOffset);
-            return null;
-        }
-
-        CffBinaryReader reader = new(cffData.Slice(charsetOffset));
+        CffBinaryReader reader = new(charsetData);
         if (!reader.TryReadByte(out byte format))
         {
             _logger.LogWarning("Failed to read CFF charset: missing format byte.");

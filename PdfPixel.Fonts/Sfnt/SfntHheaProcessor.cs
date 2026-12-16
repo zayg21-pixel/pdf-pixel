@@ -4,7 +4,7 @@ using System;
 namespace PdfPixel.Fonts.Sfnt;
 
 /// <summary>
-/// Reads and writes the binary form of the SFNT "hhea" table. Reading never fails: a field the data
+/// Reads the binary form of the SFNT "hhea" table. Reading never fails: a field the data
 /// is too short to carry falls back to a default. <see cref="CreateDefault"/> covers the other case:
 /// synthesizing an "hhea" for a font that carries none, without which "hmtx" has nothing to size it
 /// and the font loses its advance widths entirely.
@@ -87,43 +87,5 @@ public class SfntHheaProcessor
             CaretSlopeRise = DefaultCaretSlopeRise,
             NumberOfHMetrics = numberOfHMetrics
         };
-    }
-
-    /// <summary>
-    /// Writes an "hhea" table's binary content, stating <paramref name="numberOfHMetrics"/> in place of
-    /// <see cref="SfntHhea.NumberOfHMetrics"/>.
-    /// </summary>
-    /// <param name="hhea">The table to write.</param>
-    /// <param name="numberOfHMetrics">The number of long horizontal metrics "hmtx" is written with.</param>
-    public byte[] Write(SfntHhea hhea, ushort numberOfHMetrics)
-    {
-        if (hhea == null)
-        {
-            throw new ArgumentNullException(nameof(hhea));
-        }
-
-        SfntWriter writer = new();
-
-        writer.WriteInt32((int)Math.Round(hhea.Version * 65536f));
-        writer.WriteInt16(hhea.Ascender);
-        writer.WriteInt16(hhea.Descender);
-        writer.WriteInt16(hhea.LineGap);
-        writer.WriteUInt16(hhea.AdvanceWidthMax);
-        writer.WriteInt16(hhea.MinLeftSideBearing);
-        writer.WriteInt16(hhea.MinRightSideBearing);
-        writer.WriteInt16(hhea.XMaxExtent);
-        writer.WriteInt16(hhea.CaretSlopeRise);
-        writer.WriteInt16(hhea.CaretSlopeRun);
-        writer.WriteInt16(hhea.CaretOffset);
-
-        for (int reservedIndex = 0; reservedIndex < 4; reservedIndex++)
-        {
-            writer.WriteInt16(0);
-        }
-
-        writer.WriteInt16(hhea.MetricDataFormat);
-        writer.WriteUInt16(numberOfHMetrics);
-
-        return writer.Detach();
     }
 }

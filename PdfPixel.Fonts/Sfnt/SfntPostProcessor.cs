@@ -7,15 +7,11 @@ using System.Collections.Generic;
 namespace PdfPixel.Fonts.Sfnt;
 
 /// <summary>
-/// Reads the binary form of the SFNT "post" table. A parsed <see cref="SfntPost"/> is read-only -
-/// edits to it are never written back, and a written font always states the placeholder
-/// <see cref="CreateEmptyStub"/> builds.
+/// Reads the binary form of the SFNT "post" table. A parsed <see cref="SfntPost"/> is read-only.
 /// </summary>
 public class SfntPostProcessor
 {
     private const int HeaderLength = 32;
-    private const uint EmptyStubVersion = 0x00030000; // 3.0: no glyph names
-    private const short EmptyStubUnderlineThickness = 50;
 
     private static readonly PdfFontString[] StandardMacGlyphOrder =
         FontResourceConverter.FromPdfStringBlob(FontResourceLoader.GetResource("PostGlyphOrder.bin"));
@@ -27,28 +23,6 @@ public class SfntPostProcessor
     /// </summary>
     /// <param name="logger">Logger used for structured diagnostics during parsing.</param>
     public SfntPostProcessor(ILogger<SfntPostProcessor> logger) => _logger = logger;
-
-    /// <summary>
-    /// Builds a minimal placeholder "post" table: format 3.0, which by spec carries no glyph names at
-    /// all. For synthesizing a brand new font that needs a structurally valid "post" table but has no
-    /// real glyph name data to give it (e.g. a CFF font being wrapped in an OTTO container).
-    /// </summary>
-    public static byte[] CreateEmptyStub()
-    {
-        SfntWriter writer = new();
-
-        writer.WriteUInt32(EmptyStubVersion);
-        writer.WriteUInt32(0); // italicAngle
-        writer.WriteInt16(0); // underlinePosition
-        writer.WriteInt16(EmptyStubUnderlineThickness);
-        writer.WriteUInt32(0); // isFixedPitch
-        writer.WriteUInt32(0); // minMemType42
-        writer.WriteUInt32(0); // maxMemType42
-        writer.WriteUInt32(0); // minMemType1
-        writer.WriteUInt32(0); // maxMemType1
-
-        return writer.Detach();
-    }
 
     /// <summary>
     /// Parses the fixed 32-byte header of a "post" table from its raw content bytes: italic angle, underline

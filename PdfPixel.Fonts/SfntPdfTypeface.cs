@@ -121,18 +121,6 @@ public sealed class SfntPdfTypeface : IPdfTypeface
     public SfntPdfTypefaceParameters Parameters => _parameters;
 
     /// <inheritdoc/>
-    public Stream GetFontStream()
-    {
-        if (_parameters.RepackTypeface)
-        {
-            byte[] repackedFontBytes = _processor.Write(_font, _fontStream, _parameters.Repack);
-            return new MemoryStream(repackedFontBytes, writable: false);
-        }
-
-        return ReadOnlyFontStream.Create(_fontStream, leaveOpen: true);
-    }
-
-    /// <inheritdoc/>
     public bool IsGidExists(ushort gid) => (_cffFont != null) ? gid < _cffFont.Characters.Length : gid < _maxp.NumGlyphs;
 
     /// <inheritdoc/>
@@ -153,7 +141,7 @@ public sealed class SfntPdfTypeface : IPdfTypeface
 
         if (_cffFont != null)
         {
-            return PathEvaluator.ResolvePath(_cffFont, _cffFont.Characters[gid]);
+            return PathEvaluator.ResolvePath(_cffFont, gid);
         }
 
         float unitsPerEmScale = 1f / _head.UnitsPerEm;

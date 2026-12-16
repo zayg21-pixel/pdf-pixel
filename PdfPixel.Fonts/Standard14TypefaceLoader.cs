@@ -61,14 +61,13 @@ public static class Standard14TypefaceLoader
     }
 
     /// <summary>
-    /// Parses one Standard 14 resource font. The program is served to a rasterizer as it stands.
+    /// Parses one Standard 14 resource font.
     /// </summary>
     private static SfntPdfTypeface LoadTypeface(string fileName, ILoggerFactory loggerFactory)
     {
         byte[] fontProgram = FontResourceLoader.GetResource($"{ResourceDirectory}.{fileName}");
-        SfntPdfTypefaceParameters parameters = new() { RepackTypeface = false };
 
-        return new SfntPdfTypeface(new MemoryStream(fontProgram, writable: false), loggerFactory, parameters);
+        return new SfntPdfTypeface(new MemoryStream(fontProgram, writable: false), loggerFactory);
     }
 
     /// <summary>

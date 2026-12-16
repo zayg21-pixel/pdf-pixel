@@ -29,7 +29,7 @@ public class CffTypeface
     internal ReadOnlyMemory<byte>[] Strings { get; set; } = Array.Empty<ReadOnlyMemory<byte>>();
 
     /// <summary>
-    /// Gets or sets the entries of the Global Subr INDEX (charstring subroutines callable via <c>callgsubr</c>).
+    /// Gets or sets the Global Subr INDEX (charstring subroutines callable via <c>callgsubr</c>).
     /// </summary>
-    internal ReadOnlyMemory<byte>[] GlobalSubrs { get; set; } = Array.Empty<ReadOnlyMemory<byte>>();
+    internal CffLazyIndex GlobalSubrs { get; set; } = CffLazyIndex.Empty;
 }

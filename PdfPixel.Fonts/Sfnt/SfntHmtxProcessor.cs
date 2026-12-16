@@ -5,7 +5,7 @@ using System.Collections.Generic;
 namespace PdfPixel.Fonts.Sfnt;
 
 /// <summary>
-/// Reads and writes the binary form of the SFNT "hmtx" table. Unlike the other table processors,
+/// Reads the binary form of the SFNT "hmtx" table. Unlike the other table processors,
 /// <see cref="Read"/> needs <c>numberOfHMetrics</c> (from "hhea") and the glyph count (from "maxp")
 /// as inputs, since "hmtx" is not self-describing: its own compression scheme (trailing glyphs share
 /// the last long entry's advance width) can only be undone with those two numbers.
@@ -69,38 +69,5 @@ public class SfntHmtxProcessor
         }
 
         return new SfntHmtx { Metrics = metrics };
-    }
-
-    /// <summary>
-    /// Writes an "hmtx" table's binary content: a long (advance width + lsb) entry for the first
-    /// <paramref name="numberOfHMetrics"/> glyphs, then a leading-side-bearing-only entry for every
-    /// remaining glyph, per the table's own compression scheme. <paramref name="numberOfHMetrics"/>
-    /// must be the same value written to <c>hhea.numberOfHMetrics</c>, and every glyph beyond it must
-    /// share <see cref="SfntHmtx.Metrics"/>'s advance width at index <c>numberOfHMetrics - 1</c> -
-    /// otherwise its (unwritten) advance width would silently read back wrong.
-    /// </summary>
-    public byte[] Write(SfntHmtx hmtx, ushort numberOfHMetrics)
-    {
-        if (hmtx == null)
-        {
-            throw new ArgumentNullException(nameof(hmtx));
-        }
-
-        SfntWriter writer = new();
-        IReadOnlyList<SfntHorizontalMetric> metrics = hmtx.Metrics;
-
-        int longEntryCount = Math.Min((int)numberOfHMetrics, metrics.Count);
-        for (int glyphIndex = 0; glyphIndex < longEntryCount; glyphIndex++)
-        {
-            writer.WriteUInt16(metrics[glyphIndex].AdvanceWidth);
-            writer.WriteInt16(metrics[glyphIndex].LeftSideBearing);
-        }
-
-        for (int glyphIndex = longEntryCount; glyphIndex < metrics.Count; glyphIndex++)
-        {
-            writer.WriteInt16(metrics[glyphIndex].LeftSideBearing);
-        }
-
-        return writer.Detach();
     }
 }

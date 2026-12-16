@@ -200,7 +200,7 @@ public sealed class PdfFontSubstitutor : IFontSubstitutor
     /// </summary>
     private SfntPdfTypeface? LoadTypeface(string path, int faceIndex)
     {
-        SfntPdfTypefaceParameters parameters = new() { RepackTypeface = false, TtcIndex = faceIndex, IsSystemFont = true };
+        SfntPdfTypefaceParameters parameters = new() { TtcIndex = faceIndex, IsSystemFont = true };
         FileStream? stream = null;
 
         try

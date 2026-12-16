@@ -4,46 +4,51 @@ using System;
 namespace PdfPixel.Fonts.Cff;
 
 /// <summary>
-/// The result of evaluating a single CFF charstring: a repacked hint-free/subroutine-free charstring
-/// and its width, with the outline built on demand.
+/// A single glyph of a CFF font: what evaluating its charstring needs, with the outline and width evaluated on
+/// demand.
 /// </summary>
 public class CffCharacter
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="CffCharacter"/> class.
     /// </summary>
-    /// <param name="charString">The repacked Type2 charstring: subroutine calls inlined, hints dropped.</param>
-    /// <param name="width">The glyph's width in font design units.</param>
+    /// <param name="localSubrs">The Local Subr INDEX the glyph's charstring calls into.</param>
+    /// <param name="privateDict">The Private DICT giving the glyph's default and nominal widths, or null when
+    /// there is none.</param>
     /// <param name="dict">For a CID-keyed font, the FDArray entry this specific character's FDSelect
     /// entry names. Null for a non-CID font, which has no per-character Font DICT.</param>
-    public CffCharacter(in ReadOnlyMemory<byte> charString, float width, CffFontDict? dict)
+    internal CffCharacter(CffLazyIndex localSubrs, CffPrivateDict? privateDict, CffFontDict? dict)
     {
-        CharString = charString;
-        Width = width;
+        LocalSubrs = localSubrs;
+        PrivateDict = privateDict;
         Dict = dict;
     }
 
     /// <summary>
-    /// Gets or sets the glyph outline. Null until built on demand from <see cref="CharString"/>.
+    /// Gets or sets the glyph outline. Null until evaluated.
     /// </summary>
     public PdfPath? Path { get; set; }
 
     /// <summary>
-    /// Gets the repacked Type2 charstring: subroutine calls inlined, hints dropped, with a leading
-    /// width operand present when it differs from the font's default.
+    /// Gets or sets the glyph's width in font design units. Null until evaluated.
     /// </summary>
-    public ReadOnlyMemory<byte> CharString { get; }
+    public float? Width { get; set; }
 
     /// <summary>
-    /// Gets the glyph's width in font design units.
+    /// Gets the Private DICT giving the glyph's default and nominal widths, or null when there is none.
     /// </summary>
-    public float Width { get; }
+    public CffPrivateDict? PrivateDict { get; }
 
     /// <summary>
     /// Gets, for a CID-keyed font, the FDArray entry this specific character's FDSelect entry names.
     /// Null for a non-CID font, which has no per-character Font DICT.
     /// </summary>
     public CffFontDict? Dict { get; }
+
+    /// <summary>
+    /// Gets the Local Subr INDEX the glyph's charstring calls into.
+    /// </summary>
+    internal CffLazyIndex LocalSubrs { get; }
 
     /// <summary>
     /// Combines <paramref name="font"/>'s Top DICT FontMatrix with this character's own <see cref="Dict"/>

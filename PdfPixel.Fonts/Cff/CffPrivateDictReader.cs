@@ -48,7 +48,7 @@ public class CffPrivateDictReader
                     {
                         // Every escaped Private DICT operator (BlueScale, BlueShift, BlueFuzz,
                         // StemSnapH/V, ForceBold, LanguageGroup, ExpansionFactor, initialRandomSeed) is
-                        // hint data. Charstrings are repacked hint-free, so it is discarded rather than
+                        // hint data. Glyphs are evaluated without hints, so it is discarded rather than
                         // preserved.
                         operands.Clear();
                         break;

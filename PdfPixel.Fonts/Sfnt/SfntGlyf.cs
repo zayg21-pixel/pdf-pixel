@@ -6,7 +6,6 @@ namespace PdfPixel.Fonts.Sfnt;
 /// Represents an evaluated SFNT "glyf" table: a lazily-populated, GID-indexed cache of glyph paths.
 /// A path is emitted on demand (see <see cref="SfntGlyfProcessor.ResolvePath"/>) and cached here
 /// afterward, a glyph without outline (e.g. space) as an empty path.
-/// Repacking does not read this cache: it walks every glyph exactly once and keeps none of them.
 /// </summary>
 public class SfntGlyf
 {

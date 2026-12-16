@@ -4,8 +4,8 @@ namespace PdfPixel.Fonts.Cff;
 
 /// <summary>
 /// Represents a parsed CFF charset: the per-GID SID (name-keyed fonts) or CID (CID-keyed fonts)
-/// assignment. Retains both the raw table format as read from the font -- so an unmodified charset
-/// can be repacked without re-deriving it -- and the fully expanded per-GID mapping used for lookups.
+/// assignment. Retains both the raw table format as read from the font and the fully expanded per-GID
+/// mapping used for lookups.
 /// </summary>
 public class CffCharset
 {

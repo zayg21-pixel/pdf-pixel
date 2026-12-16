@@ -4,8 +4,8 @@ namespace PdfPixel.Fonts.Cff;
 
 /// <summary>
 /// Represents a parsed CFF FDSelect: the GID-to-Font-DICT-index mapping for CID-keyed fonts. Retains
-/// the raw table format as read from the font -- so an unmodified FDSelect can be repacked without
-/// re-deriving it -- alongside the fully expanded per-GID mapping used for lookups.
+/// the raw table format as read from the font alongside the fully expanded per-GID mapping used for
+/// lookups.
 /// </summary>
 public class CffFdSelect
 {

@@ -4,11 +4,9 @@ using System;
 namespace PdfPixel.Fonts.Sfnt;
 
 /// <summary>
-/// Reads and writes the binary form of the SFNT "OS/2" table (versions 0 through 5). Reading never
+/// Reads the binary form of the SFNT "OS/2" table (versions 0 through 5). Reading never
 /// fails: a field the data is too short to carry falls back to the value the spec treats as
-/// "unspecified" for it, so a truncated table still yields a complete, writable model.
-/// <see cref="CreateEmptyStub"/> covers the other case: synthesizing a placeholder "OS/2" for a font
-/// that carries none at all.
+/// "unspecified" for it, so a truncated table still yields a complete model.
 /// </summary>
 public class SfntOs2Processor
 {
@@ -118,112 +116,13 @@ public class SfntOs2Processor
     }
 
     /// <summary>
-    /// Creates a minimal placeholder "OS/2" table for a font that carries none: version 0, with every
-    /// field at the value the spec treats as "unspecified" for it.
-    /// </summary>
-    public static byte[] CreateEmptyStub()
-    {
-        SfntOs2 os2 = new()
-        {
-            Version = 0,
-            UsWeightClass = DefaultWeightClass,
-            UsWidthClass = DefaultWidthClass,
-            AchVendId = new SfntTableTag(DefaultVendorId),
-            FsSelection = DefaultFsSelection,
-            UsLastCharIndex = DefaultLastCharIndex
-        };
-
-        return WriteTable(os2);
-    }
-
-    /// <summary>
     /// Reads the 10-byte PANOSE classification, falling back to an all-zero one ("any" for every
-    /// digit) when the data cannot carry it - the field is fixed-width, so a short read cannot be
-    /// written back out as-is.
+    /// digit) when the data cannot carry it.
     /// </summary>
     private static byte[] ReadPanose(ref SfntReader reader)
     {
         ReadOnlySpan<byte> panose = reader.ReadBytes(PanoseLength);
 
         return (panose.Length == PanoseLength) ? panose.ToArray() : new byte[PanoseLength];
-    }
-
-    /// <summary>
-    /// Writes an "OS/2" table's binary content, at the length its <see cref="SfntOs2.Version"/>
-    /// implies. Fields introduced by a later version than the model's own are omitted; fields the
-    /// version requires but that are unset on the model write as 0.
-    /// </summary>
-    public byte[] Write(SfntOs2 os2)
-    {
-        if (os2 == null)
-        {
-            throw new ArgumentNullException(nameof(os2));
-        }
-
-        return WriteTable(os2);
-    }
-
-    private static byte[] WriteTable(SfntOs2 os2)
-    {
-        SfntWriter writer = new();
-        writer.WriteUInt16(os2.Version);
-        writer.WriteInt16(os2.XAvgCharWidth);
-        writer.WriteUInt16(os2.UsWeightClass);
-        writer.WriteUInt16(os2.UsWidthClass);
-        writer.WriteUInt16(os2.FsType);
-        writer.WriteInt16(os2.YSubscriptXSize);
-        writer.WriteInt16(os2.YSubscriptYSize);
-        writer.WriteInt16(os2.YSubscriptXOffset);
-        writer.WriteInt16(os2.YSubscriptYOffset);
-        writer.WriteInt16(os2.YSuperscriptXSize);
-        writer.WriteInt16(os2.YSuperscriptYSize);
-        writer.WriteInt16(os2.YSuperscriptXOffset);
-        writer.WriteInt16(os2.YSuperscriptYOffset);
-        writer.WriteInt16(os2.YStrikeoutSize);
-        writer.WriteInt16(os2.YStrikeoutPosition);
-        writer.WriteInt16(os2.SFamilyClass);
-        writer.WriteBytes(os2.Panose);
-        writer.WriteUInt32(os2.UlUnicodeRange1);
-        writer.WriteUInt32(os2.UlUnicodeRange2);
-        writer.WriteUInt32(os2.UlUnicodeRange3);
-        writer.WriteUInt32(os2.UlUnicodeRange4);
-        writer.WriteUInt32(os2.AchVendId.Value);
-        writer.WriteUInt16(os2.FsSelection);
-        writer.WriteUInt16(os2.UsFirstCharIndex);
-        writer.WriteUInt16(os2.UsLastCharIndex);
-        writer.WriteInt16(os2.STypoAscender);
-        writer.WriteInt16(os2.STypoDescender);
-        writer.WriteInt16(os2.STypoLineGap);
-        writer.WriteUInt16(os2.UsWinAscent);
-        writer.WriteUInt16(os2.UsWinDescent);
-
-        if (os2.Version == 0)
-        {
-            return writer.Detach();
-        }
-
-        writer.WriteUInt32(os2.UlCodePageRange1.GetValueOrDefault());
-        writer.WriteUInt32(os2.UlCodePageRange2.GetValueOrDefault());
-
-        if (os2.Version == 1)
-        {
-            return writer.Detach();
-        }
-
-        writer.WriteInt16(os2.SxHeight.GetValueOrDefault());
-        writer.WriteInt16(os2.SCapHeight.GetValueOrDefault());
-        writer.WriteUInt16(os2.UsDefaultChar.GetValueOrDefault());
-        writer.WriteUInt16(os2.UsBreakChar.GetValueOrDefault());
-        writer.WriteUInt16(os2.UsMaxContext.GetValueOrDefault());
-
-        if (os2.Version != 5)
-        {
-            return writer.Detach();
-        }
-
-        writer.WriteUInt16(os2.UsLowerOpticalPointSize.GetValueOrDefault());
-        writer.WriteUInt16(os2.UsUpperOpticalPointSize.GetValueOrDefault());
-
-        return writer.Detach();
     }
 }

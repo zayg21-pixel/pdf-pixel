@@ -1,22 +1,30 @@
-using PdfPixel.Fonts.Cff;
-using System;
+using PdfPixel.Geometry;
 using System.Collections.Generic;
 
 namespace PdfPixel.Fonts.Type1;
 
 /// <summary>
 /// Mutable state threaded through <see cref="Type1CharStringEvaluator"/>'s recursive evaluation of a
-/// charstring and its inlined subroutine and seac component calls.
+/// charstring and its inlined subroutine and seac component calls. A null <see cref="PathBuilder"/>
+/// evaluates only up to the width.
 /// </summary>
 internal sealed class Type1CharStringContext
 {
-    public Type1CharStringContext(IReadOnlyDictionary<int, byte[]> localSubrs, IReadOnlyDictionary<PdfFontString, byte[]> charStrings)
+    public Type1CharStringContext(IReadOnlyDictionary<int, byte[]> localSubrs, IReadOnlyDictionary<PdfFontString, byte[]> charStrings, PdfPathBuilder? pathBuilder)
     {
         LocalSubrs = localSubrs;
         CharStrings = charStrings;
+        PathBuilder = pathBuilder;
     }
 
     public IReadOnlyDictionary<int, byte[]> LocalSubrs { get; }
+
+    /// <summary>
+    /// Gets the outline being built, or null to evaluate only up to the width.
+    /// </summary>
+    public PdfPathBuilder? PathBuilder { get; }
+
+    public bool SawMoveTo { get; set; }
 
     /// <summary>
     /// Gets this font's raw (undecoded-to-Type2) Type1 charstrings by glyph name -- used to resolve the
@@ -25,8 +33,6 @@ internal sealed class Type1CharStringContext
     public IReadOnlyDictionary<PdfFontString, byte[]> CharStrings { get; }
 
     public List<float> Operands { get; } = new(32);
-
-    public CffCharStringWriter Writer { get; } = new();
 
     public float CurrentX { get; set; }
 

@@ -5,18 +5,30 @@ using System.Collections.Generic;
 namespace PdfPixel.Fonts.Cff;
 
 /// <summary>
-/// Orchestrates parsing of a CFF typeface: uses <see cref="CffBinaryReader"/> to read binary blocks
-/// (header, INDEX structures) and delegates slices of the data to the relevant block parsers.
+/// Orchestrates parsing of a CFF typeface: reads the header, the INDEX structures and the DICTs, charset,
+/// encoding and FDSelect from the font's stream and delegates them to the relevant block parsers. The
+/// CharStrings and Subr INDEXes are read by range only; their entries are read when a glyph is evaluated.
 /// </summary>
 public class CffTypefaceReader
 {
+    private const int HeaderLength = 4;
+    private const int CharsetFormat0EntryLength = 2;
+    private const int CharsetFormat1EntryLength = 3;
+    private const int CharsetFormat2EntryLength = 4;
+    private const int FdSelectFormat0EntryLength = 1;
+    private const int FdSelectFormat3EntryLength = 3;
+    private const int FdSelectFormat3FixedLength = 4;
+
+    // A format byte, then at most 255 codes (format 0) or 255 two-byte ranges (format 1), then at most 255
+    // three-byte supplements behind their count.
+    private const int EncodingMaximumLength = 1 + 1 + (255 * 2) + 1 + (255 * 3);
+
     private readonly ILogger<CffTypefaceReader> _logger;
     private readonly CffTopDictReader _topDictReader;
     private readonly CffPrivateDictReader _privateDictReader;
     private readonly CffFdSelectReader _fdSelectReader;
     private readonly CffCharsetReader _charsetReader;
     private readonly CffEncodingReader _encodingReader;
-    private readonly CffCharStringEvaluator _charStringEvaluator;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CffTypefaceReader"/> class.
@@ -30,68 +42,67 @@ public class CffTypefaceReader
         _fdSelectReader = new CffFdSelectReader(loggerFactory.CreateLogger<CffFdSelectReader>());
         _charsetReader = new CffCharsetReader(loggerFactory.CreateLogger<CffCharsetReader>());
         _encodingReader = new CffEncodingReader(loggerFactory.CreateLogger<CffEncodingReader>());
-        _charStringEvaluator = new CffCharStringEvaluator(loggerFactory.CreateLogger<CffCharStringEvaluator>());
     }
 
     /// <summary>
-    /// Reads a CFF typeface from its raw table bytes.
+    /// Reads a CFF typeface from <paramref name="stream"/>, which the typeface keeps reading glyphs from.
     /// </summary>
-    /// <param name="cffData">The raw CFF table bytes.</param>
+    /// <param name="stream">The font's stream.</param>
+    /// <param name="offset">Where the CFF program starts within <paramref name="stream"/>.</param>
+    /// <param name="length">The length of the CFF program.</param>
     /// <returns>The parsed typeface, or null if the data is structurally malformed.</returns>
-    public CffTypeface? Read(in ReadOnlyMemory<byte> cffData)
+    public CffTypeface? Read(ReadOnlyFontStream stream, int offset, int length)
     {
-        CffBinaryReader headerReader = new(cffData.Span);
-
-        if (!headerReader.TryReadByte(out byte majorVersion))
+        if (stream == null)
         {
-            _logger.LogWarning("Failed to read CFF header: missing major version byte.");
+            throw new ArgumentNullException(nameof(stream));
+        }
+
+        CffSource source = new(stream, offset, length);
+        byte[] header = source.Read(0, HeaderLength);
+
+        if (header.Length < HeaderLength)
+        {
+            _logger.LogWarning("Failed to read CFF header: {Length} of {HeaderLength} bytes.", header.Length, HeaderLength);
             return null;
         }
 
-        if (!headerReader.TryReadByte(out byte minorVersion))
-        {
-            _logger.LogWarning("Failed to read CFF header: missing minor version byte.");
-            return null;
-        }
+        byte majorVersion = header[0];
+        byte minorVersion = header[1];
+        byte headerSize = header[2];
 
-        if (!headerReader.TryReadByte(out byte headerSize))
-        {
-            _logger.LogWarning("Failed to read CFF header: missing header size byte.");
-            return null;
-        }
-
-        if (!headerReader.TryReadByte(out _))
-        {
-            _logger.LogWarning("Failed to read CFF header: missing offSize byte.");
-            return null;
-        }
-
-        ReadOnlyMemory<byte> body = cffData.Slice(headerSize);
-        CffBinaryReader reader = new(body.Span);
-
-        if (!TryReadEntries(ref reader, body, out ReadOnlyMemory<byte>[] names))
+        CffIndex? nameIndex = source.ReadIndex(headerSize);
+        if (nameIndex == null)
         {
             _logger.LogWarning("Failed to read CFF Name INDEX.");
             return null;
         }
 
-        if (!TryReadEntries(ref reader, body, out ReadOnlyMemory<byte>[] topDicts))
+        CffIndex? topDictIndex = source.ReadIndex(nameIndex.Value.EndPosition);
+        if (topDictIndex == null)
         {
             _logger.LogWarning("Failed to read CFF Top DICT INDEX.");
             return null;
         }
 
-        if (!TryReadEntries(ref reader, body, out ReadOnlyMemory<byte>[] strings))
+        CffIndex? stringIndex = source.ReadIndex(topDictIndex.Value.EndPosition);
+        if (stringIndex == null)
         {
             _logger.LogWarning("Failed to read CFF String INDEX.");
             return null;
         }
 
-        if (!TryReadEntries(ref reader, body, out ReadOnlyMemory<byte>[] globalSubrs))
+        CffIndex? globalSubrIndex = source.ReadIndex(stringIndex.Value.EndPosition);
+        if (globalSubrIndex == null)
         {
             _logger.LogWarning("Failed to read CFF Global Subr INDEX.");
             return null;
         }
+
+        ReadOnlyMemory<byte>[] names = source.ReadEntries(nameIndex.Value);
+        ReadOnlyMemory<byte>[] topDicts = source.ReadEntries(topDictIndex.Value);
+        ReadOnlyMemory<byte>[] strings = source.ReadEntries(stringIndex.Value);
+        CffLazyIndex globalSubrs = new(source, globalSubrIndex.Value);
 
         if (names.Length != topDicts.Length)
         {
@@ -102,7 +113,7 @@ public class CffTypefaceReader
         var fonts = new CffFont[names.Length];
         for (int fontIndex = 0; fontIndex < fonts.Length; fontIndex++)
         {
-            fonts[fontIndex] = ReadFont(names[fontIndex], topDicts[fontIndex], cffData, globalSubrs, strings);
+            fonts[fontIndex] = ReadFont(names[fontIndex], topDicts[fontIndex], source, globalSubrs, strings);
         }
 
         return new CffTypeface
@@ -118,44 +129,36 @@ public class CffTypefaceReader
     private CffFont ReadFont(
         in ReadOnlyMemory<byte> nameEntry,
         in ReadOnlyMemory<byte> topDictEntry,
-        in ReadOnlyMemory<byte> cffData,
-        ReadOnlyMemory<byte>[] globalSubrs,
+        in CffSource source,
+        CffLazyIndex globalSubrs,
         ReadOnlyMemory<byte>[] strings)
     {
         CffTopDict topDict = _topDictReader.Read(topDictEntry.Span);
-        CffPrivateDict? privateDict = ReadPrivateDict(topDict, cffData);
+        CffPrivateDict? privateDict = ReadPrivateDict(topDict, source);
         CffFontDict dict = new() { TopDict = topDict, PrivateDict = privateDict };
-        ReadOnlyMemory<byte>[] charStrings = ReadCharStrings(topDict, cffData);
-        CffFontDict[] fdArray = ReadFdArray(topDict, cffData);
-        CffFdSelect? fdSelect = ReadFdSelect(topDict, charStrings.Length, cffData);
+        CffLazyIndex charStrings = ReadCharStrings(topDict, source);
+        int glyphCount = charStrings.Count;
+        CffFontDict[] fdArray = ReadFdArray(topDict, source);
+        CffFdSelect? fdSelect = ReadFdSelect(topDict, glyphCount, source);
 
-        CffCharset? charset = _charsetReader.Read(cffData.Span, topDict.CharsetOffset ?? 0, charStrings.Length);
+        int charsetOffset = topDict.CharsetOffset ?? CffConstants.CharsetPredefinedIsoAdobe;
+        CffCharset? charset = _charsetReader.Read(charsetOffset, ReadCharsetData(charsetOffset, glyphCount, source), glyphCount);
 
-        var characters = new CffCharacter[charStrings.Length];
+        var characters = new CffCharacter[glyphCount];
         Dictionary<PdfFontString, ushort>? fontNameToGid = null;
-
-        // No outlines here: each is built from its repacked charstring when first asked for.
-        CffCharStringWriter charStringWriter = new();
-        CffCharStringContext context = new()
-        {
-            Writer = charStringWriter,
-            GlobalSubrs = globalSubrs,
-            CharStrings = charStrings
-        };
 
         if (fdArray.Length > 0 && fdSelect != null)
         {
             // CID-keyed fonts carry CIDs rather than glyph-name SIDs in their charset, and the deprecated
             // seac-style endchar accent composition is not used with CIDFonts, so no name resolution is
             // needed here.
-            Dictionary<PdfFontString, ushort> nameToGid = [];
-            var localSubrsByFdIndex = new ReadOnlyMemory<byte>[fdArray.Length][];
-            ReadOnlyMemory<byte>[]? fallbackLocalSubrs = null;
+            var localSubrsByFdIndex = new CffLazyIndex[fdArray.Length];
+            CffLazyIndex? fallbackLocalSubrs = null;
 
-            for (int glyphIndex = 0; glyphIndex < charStrings.Length; glyphIndex++)
+            for (int glyphIndex = 0; glyphIndex < glyphCount; glyphIndex++)
             {
                 CffFontDict? glyphDict = null;
-                ReadOnlyMemory<byte>[] glyphLocalSubrs;
+                CffLazyIndex glyphLocalSubrs;
 
                 int fdIndex = (glyphIndex < fdSelect.FdIndexByGid.Length) ? fdSelect.FdIndexByGid[glyphIndex] : -1;
                 if (fdIndex >= 0 && fdIndex < fdArray.Length)
@@ -163,7 +166,7 @@ public class CffTypefaceReader
                     glyphDict = fdArray[fdIndex];
                     if (localSubrsByFdIndex[fdIndex] == null)
                     {
-                        localSubrsByFdIndex[fdIndex] = ReadLocalSubrs(glyphDict.TopDict, glyphDict.PrivateDict, cffData);
+                        localSubrsByFdIndex[fdIndex] = ReadLocalSubrs(glyphDict.TopDict, glyphDict.PrivateDict, source);
                     }
 
                     glyphLocalSubrs = localSubrsByFdIndex[fdIndex];
@@ -177,40 +180,28 @@ public class CffTypefaceReader
 
                     if (fallbackLocalSubrs == null)
                     {
-                        fallbackLocalSubrs = ReadLocalSubrs(topDict, privateDict, cffData);
+                        fallbackLocalSubrs = ReadLocalSubrs(topDict, privateDict, source);
                     }
 
                     glyphLocalSubrs = fallbackLocalSubrs;
                 }
 
                 CffPrivateDict? glyphPrivateDict = glyphDict?.PrivateDict ?? privateDict;
-                context.NameToGid = nameToGid;
-                context.LocalSubrs = glyphLocalSubrs;
-                context.NominalWidthX = glyphPrivateDict?.NominalWidthX ?? 0f;
-                context.DefaultWidthX = glyphPrivateDict?.DefaultWidthX ?? 0f;
-
-                _charStringEvaluator.Evaluate(charStrings[glyphIndex], context);
-                characters[glyphIndex] = new CffCharacter(charStringWriter.ToArray(), context.Width, glyphDict);
+                characters[glyphIndex] = new CffCharacter(glyphLocalSubrs, glyphPrivateDict, glyphDict);
             }
         }
         else
         {
-            Dictionary<PdfFontString, ushort> nameToGid = BuildNameToGid(charset, strings);
-            fontNameToGid = nameToGid;
+            fontNameToGid = BuildNameToGid(charset, strings);
+            CffLazyIndex localSubrs = ReadLocalSubrs(topDict, privateDict, source);
 
-            context.NameToGid = nameToGid;
-            context.LocalSubrs = ReadLocalSubrs(topDict, privateDict, cffData);
-            context.NominalWidthX = privateDict?.NominalWidthX ?? 0f;
-            context.DefaultWidthX = privateDict?.DefaultWidthX ?? 0f;
-
-            for (int glyphIndex = 0; glyphIndex < charStrings.Length; glyphIndex++)
+            for (int glyphIndex = 0; glyphIndex < glyphCount; glyphIndex++)
             {
-                _charStringEvaluator.Evaluate(charStrings[glyphIndex], context);
-                characters[glyphIndex] = new CffCharacter(charStringWriter.ToArray(), context.Width, null);
+                characters[glyphIndex] = new CffCharacter(localSubrs, privateDict, dict: null);
             }
         }
 
-        CffEncoding? encoding = ReadEncoding(topDict, fdArray, charset, cffData);
+        CffEncoding? encoding = ReadEncoding(topDict, fdArray, charset, source);
 
         return new CffFont
         {
@@ -222,6 +213,8 @@ public class CffTypefaceReader
             Encoding = encoding,
             CodeToName = BuildCodeToName(encoding, charset, strings),
             NameToGid = fontNameToGid,
+            CharStrings = charStrings,
+            GlobalSubrs = globalSubrs,
             Characters = characters
         };
     }
@@ -248,7 +241,34 @@ public class CffTypefaceReader
         return codeToName;
     }
 
-    private CffEncoding? ReadEncoding(CffTopDict topDict, CffFontDict[] fdArray, CffCharset? charset, in ReadOnlyMemory<byte> cffData)
+    /// <summary>
+    /// Reads the bytes of an explicit charset at <paramref name="charsetOffset"/>, as many as its format can take
+    /// for <paramref name="glyphCount"/> glyphs; none for a predefined charset.
+    /// </summary>
+    private static byte[] ReadCharsetData(int charsetOffset, int glyphCount, in CffSource source)
+    {
+        if (charsetOffset is CffConstants.CharsetPredefinedIsoAdobe or CffConstants.CharsetPredefinedExpert or CffConstants.CharsetPredefinedExpertSubset)
+        {
+            return Array.Empty<byte>();
+        }
+
+        byte[] format = source.Read(charsetOffset, 1);
+        if (format.Length == 0)
+        {
+            return format;
+        }
+
+        int entryLength = format[0] switch
+        {
+            0 => CharsetFormat0EntryLength,
+            1 => CharsetFormat1EntryLength,
+            _ => CharsetFormat2EntryLength
+        };
+
+        return source.Read(charsetOffset, 1 + (entryLength * Math.Max(0, glyphCount - 1)));
+    }
+
+    private CffEncoding? ReadEncoding(CffTopDict topDict, CffFontDict[] fdArray, CffCharset? charset, in CffSource source)
     {
         // CID-keyed fonts select glyphs by CID via the charset, not by character code -- the CFF spec
         // requires Encoding to be absent (or predefined/unused) for them, so there is nothing to read.
@@ -258,7 +278,14 @@ public class CffTypefaceReader
         }
 
         int encodingOffset = topDict.EncodingOffset ?? CffConstants.EncodingPredefinedStandard;
-        return _encodingReader.Read(cffData.Span, encodingOffset, charset);
+        byte[] encodingData = Array.Empty<byte>();
+
+        if (encodingOffset != CffConstants.EncodingPredefinedStandard && encodingOffset != CffConstants.EncodingPredefinedExpert)
+        {
+            encodingData = source.Read(encodingOffset, EncodingMaximumLength);
+        }
+
+        return _encodingReader.Read(encodingOffset, encodingData, charset);
     }
 
     private static Dictionary<PdfFontString, ushort> BuildNameToGid(CffCharset? charset, ReadOnlyMemory<byte>[] strings)
@@ -282,7 +309,7 @@ public class CffTypefaceReader
         return nameToGid;
     }
 
-    private CffPrivateDict? ReadPrivateDict(CffTopDict topDict, in ReadOnlyMemory<byte> cffData)
+    private CffPrivateDict? ReadPrivateDict(CffTopDict topDict, in CffSource source)
     {
         if (topDict.PrivateDictOffset == null || topDict.PrivateDictSize == null)
         {
@@ -291,43 +318,45 @@ public class CffTypefaceReader
 
         int start = topDict.PrivateDictOffset.Value;
         int size = topDict.PrivateDictSize.Value;
-        if (start < 0 || size < 0 || start + size > cffData.Length)
+        if (start < 0 || size < 0 || start + size > source.Length)
         {
-            _logger.LogWarning("Invalid Private DICT range: offset={Offset}, size={Size}, length={Length}.", start, size, cffData.Length);
+            _logger.LogWarning("Invalid Private DICT range: offset={Offset}, size={Size}, length={Length}.", start, size, source.Length);
             return null;
         }
 
-        return _privateDictReader.Read(cffData.Span.Slice(start, size));
+        return _privateDictReader.Read(source.Read(start, size));
     }
 
-    private CffFontDict[] ReadFdArray(CffTopDict topDict, in ReadOnlyMemory<byte> cffData)
+    private CffFontDict[] ReadFdArray(CffTopDict topDict, in CffSource source)
     {
         if (topDict.FdArrayOffset == null)
         {
             return Array.Empty<CffFontDict>();
         }
 
-        if (!TryReadEntriesAt(cffData, topDict.FdArrayOffset.Value, out ReadOnlyMemory<byte>[] fdEntries))
+        CffIndex? fdIndex = source.ReadIndex(topDict.FdArrayOffset.Value);
+        if (fdIndex == null)
         {
             _logger.LogWarning("Failed to read CFF FDArray INDEX at offset {Offset}.", topDict.FdArrayOffset.Value);
             return Array.Empty<CffFontDict>();
         }
 
+        ReadOnlyMemory<byte>[] fdEntries = source.ReadEntries(fdIndex.Value);
         var fdArray = new CffFontDict[fdEntries.Length];
-        for (int fdIndex = 0; fdIndex < fdEntries.Length; fdIndex++)
+        for (int fdArrayIndex = 0; fdArrayIndex < fdEntries.Length; fdArrayIndex++)
         {
-            CffTopDict fontDict = _topDictReader.Read(fdEntries[fdIndex].Span);
-            fdArray[fdIndex] = new CffFontDict
+            CffTopDict fontDict = _topDictReader.Read(fdEntries[fdArrayIndex].Span);
+            fdArray[fdArrayIndex] = new CffFontDict
             {
                 TopDict = fontDict,
-                PrivateDict = ReadPrivateDict(fontDict, cffData)
+                PrivateDict = ReadPrivateDict(fontDict, source)
             };
         }
 
         return fdArray;
     }
 
-    private CffFdSelect? ReadFdSelect(CffTopDict topDict, int glyphCount, in ReadOnlyMemory<byte> cffData)
+    private CffFdSelect? ReadFdSelect(CffTopDict topDict, int glyphCount, in CffSource source)
     {
         if (topDict.FdSelectOffset == null)
         {
@@ -335,91 +364,52 @@ public class CffTypefaceReader
         }
 
         int position = topDict.FdSelectOffset.Value;
-        if (position < 0 || position >= cffData.Length)
+        if (position < 0 || position >= source.Length)
         {
             _logger.LogWarning("Invalid CFF FDSelect offset {Offset}.", position);
             return null;
         }
 
-        return _fdSelectReader.Read(cffData.Span.Slice(position), glyphCount);
+        byte[] format = source.Read(position, 1);
+        int length = (format[0] == 0)
+            ? 1 + (FdSelectFormat0EntryLength * glyphCount)
+            : 1 + FdSelectFormat3FixedLength + (FdSelectFormat3EntryLength * glyphCount);
+
+        return _fdSelectReader.Read(source.Read(position, length), glyphCount);
     }
 
-    private ReadOnlyMemory<byte>[] ReadCharStrings(CffTopDict topDict, in ReadOnlyMemory<byte> cffData)
+    private CffLazyIndex ReadCharStrings(CffTopDict topDict, in CffSource source)
     {
         if (topDict.CharStringsOffset == null)
         {
-            return Array.Empty<ReadOnlyMemory<byte>>();
+            return CffLazyIndex.Empty;
         }
 
-        if (!TryReadEntriesAt(cffData, topDict.CharStringsOffset.Value, out ReadOnlyMemory<byte>[] charStrings))
+        CffIndex? index = source.ReadIndex(topDict.CharStringsOffset.Value);
+        if (index == null)
         {
             _logger.LogWarning("Failed to read CFF CharStrings INDEX at offset {Offset}.", topDict.CharStringsOffset.Value);
-            return Array.Empty<ReadOnlyMemory<byte>>();
+            return CffLazyIndex.Empty;
         }
 
-        return charStrings;
+        return new CffLazyIndex(source, index.Value);
     }
 
-    private ReadOnlyMemory<byte>[] ReadLocalSubrs(CffTopDict topDict, CffPrivateDict? privateDict, in ReadOnlyMemory<byte> cffData)
+    private CffLazyIndex ReadLocalSubrs(CffTopDict topDict, CffPrivateDict? privateDict, in CffSource source)
     {
         if (privateDict?.SubrsOffset == null || topDict.PrivateDictOffset == null)
         {
-            return Array.Empty<ReadOnlyMemory<byte>>();
+            return CffLazyIndex.Empty;
         }
 
         int position = topDict.PrivateDictOffset.Value + privateDict.SubrsOffset.Value;
-        if (!TryReadEntriesAt(cffData, position, out ReadOnlyMemory<byte>[] localSubrs))
-        {
-            _logger.LogWarning("Failed to read CFF Local Subr INDEX at offset {Offset}.", position);
-            return Array.Empty<ReadOnlyMemory<byte>>();
-        }
-
-        return localSubrs;
-    }
-
-    private static bool TryReadEntriesAt(in ReadOnlyMemory<byte> data, int position, out ReadOnlyMemory<byte>[] entries)
-    {
-        entries = Array.Empty<ReadOnlyMemory<byte>>();
-        if (position < 0 || position >= data.Length)
-        {
-            return false;
-        }
-
-        ReadOnlyMemory<byte> slice = data.Slice(position);
-        CffBinaryReader reader = new(slice.Span);
-        return TryReadEntries(ref reader, slice, out entries);
-    }
-
-    private static bool TryReadEntries(ref CffBinaryReader reader, in ReadOnlyMemory<byte> data, out ReadOnlyMemory<byte>[] entries)
-    {
-        entries = Array.Empty<ReadOnlyMemory<byte>>();
-
-        CffIndex? index = reader.ReadIndex();
+        CffIndex? index = source.ReadIndex(position);
         if (index == null)
         {
-            return false;
+            _logger.LogWarning("Failed to read CFF Local Subr INDEX at offset {Offset}.", position);
+            return CffLazyIndex.Empty;
         }
 
-        CffIndex indexValue = index.Value;
-        if (indexValue.Count == 0)
-        {
-            return true;
-        }
-
-        var result = new ReadOnlyMemory<byte>[indexValue.Count];
-        for (int entryIndex = 0; entryIndex < indexValue.Count; entryIndex++)
-        {
-            int start = indexValue.DataStart + (indexValue.Offsets[entryIndex] - 1);
-            int end = indexValue.DataStart + (indexValue.Offsets[entryIndex + 1] - 1);
-            if (start < 0 || end < start || end > data.Length)
-            {
-                return false;
-            }
-
-            result[entryIndex] = data.Slice(start, end - start);
-        }
-
-        entries = result;
-        return true;
+        return new CffLazyIndex(source, index.Value);
     }
 }

@@ -1,39 +1,21 @@
 using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
-using System.IO;
 
 namespace PdfPixel.Fonts.Sfnt;
 
 /// <summary>
-/// Reads and writes an SFNT container's header and table directory. Table-content interpretation
+/// Reads an SFNT container's header and table directory. Table-content interpretation
 /// (cmap, glyf, CFF, ...) is handled by separate per-table processors.
 /// </summary>
 public class SfntContainerProcessor
 {
     private const int HeaderLength = 12;
     private const int DirectoryEntryLength = 16;
-    private const uint ChecksumAdjustmentMagic = 0xB1B0AFBA;
     private const uint TtcTag = 0x74746366; // 'ttcf'
     private const int TtcHeaderLength = 12;
 
     private readonly ILogger<SfntContainerProcessor> _logger;
-
-    private readonly struct DirectoryParams
-    {
-        public DirectoryParams(ushort searchRange, ushort entrySelector, ushort rangeShift)
-        {
-            SearchRange = searchRange;
-            EntrySelector = entrySelector;
-            RangeShift = rangeShift;
-        }
-
-        public ushort SearchRange { get; }
-
-        public ushort EntrySelector { get; }
-
-        public ushort RangeShift { get; }
-    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SfntContainerProcessor"/> class.
@@ -171,146 +153,5 @@ public class SfntContainerProcessor
 
         SfntReader offsetReader = new(stream.GetMemory((int)offsetEntryPosition, 4).Span);
         return (int)offsetReader.ReadUInt32OrDefault();
-    }
-
-    /// <summary>
-    /// Assembles a full sfnt font from its version tag and tables: sorts the tables by tag, lays out
-    /// the header and directory, computes every table's checksum, and - if a "head" table is present -
-    /// patches its checkSumAdjustment field once the whole font's checksum is known.
-    /// </summary>
-    public byte[] Write(uint version, IReadOnlyList<SfntTableData> tables)
-    {
-        if (tables == null)
-        {
-            throw new ArgumentNullException(nameof(tables));
-        }
-
-        List<SfntTableData> sortedTables = new(tables);
-        sortedTables.Sort((left, right) => left.Tag.Value.CompareTo(right.Tag.Value));
-
-        var tableCount = (ushort)sortedTables.Count;
-        DirectoryParams directoryParams = ComputeDirParams(tableCount);
-
-        var tableOffsets = new int[sortedTables.Count];
-        int offset = HeaderLength + (sortedTables.Count * DirectoryEntryLength);
-        for (int tableIndex = 0; tableIndex < sortedTables.Count; tableIndex++)
-        {
-            offset = Align4(offset);
-            tableOffsets[tableIndex] = offset;
-            offset += Align4(sortedTables[tableIndex].Data.Length);
-        }
-
-        byte[] fontBytes = BuildFontBytes(version, sortedTables, tableOffsets, directoryParams, offset);
-
-        int headTableIndex = sortedTables.FindIndex(table => table.Tag == SfntTableTags.Head);
-        if (headTableIndex < 0)
-        {
-            return fontBytes;
-        }
-
-        uint totalChecksum = CalcChecksum(fontBytes);
-        uint checksumAdjustment = unchecked(ChecksumAdjustmentMagic - totalChecksum);
-        int checksumAdjustmentOffset = tableOffsets[headTableIndex] + SfntHeadProcessor.CheckSumAdjustmentOffset;
-        WriteUInt32BigEndian(fontBytes, checksumAdjustmentOffset, checksumAdjustment);
-
-        return fontBytes;
-    }
-
-    private static byte[] BuildFontBytes(uint version, List<SfntTableData> sortedTables, int[] tableOffsets, in DirectoryParams directoryParams, int totalLength)
-    {
-        SfntWriter writer = new(totalLength);
-
-        writer.WriteUInt32(version);
-        writer.WriteUInt16((ushort)sortedTables.Count);
-        writer.WriteUInt16(directoryParams.SearchRange);
-        writer.WriteUInt16(directoryParams.EntrySelector);
-        writer.WriteUInt16(directoryParams.RangeShift);
-
-        for (int tableIndex = 0; tableIndex < sortedTables.Count; tableIndex++)
-        {
-            SfntTableData table = sortedTables[tableIndex];
-            writer.WriteUInt32(table.Tag.Value);
-            writer.WriteUInt32(CalcChecksum(table.Data.Span));
-            writer.WriteUInt32((uint)tableOffsets[tableIndex]);
-            writer.WriteUInt32((uint)table.Data.Length);
-        }
-
-        for (int tableIndex = 0; tableIndex < sortedTables.Count; tableIndex++)
-        {
-            SfntTableData table = sortedTables[tableIndex];
-            while (writer.Length < tableOffsets[tableIndex])
-            {
-                writer.WriteByte(0);
-            }
-
-            writer.WriteBytes(table.Data.Span);
-
-            int paddedLength = Align4(table.Data.Length);
-            for (int padIndex = table.Data.Length; padIndex < paddedLength; padIndex++)
-            {
-                writer.WriteByte(0);
-            }
-        }
-
-        return writer.Detach();
-    }
-
-    private static int Align4(int value) => (value + 3) & ~3;
-
-    private static uint CalcChecksum(in ReadOnlySpan<byte> data)
-    {
-        uint sum = 0;
-        int length = Align4(data.Length);
-        for (int index = 0; index < length; index += 4)
-        {
-            uint word = 0;
-            if (index < data.Length)
-            {
-                word |= (uint)data[index] << 24;
-            }
-
-            if (index + 1 < data.Length)
-            {
-                word |= (uint)data[index + 1] << 16;
-            }
-
-            if (index + 2 < data.Length)
-            {
-                word |= (uint)data[index + 2] << 8;
-            }
-
-            if (index + 3 < data.Length)
-            {
-                word |= data[index + 3];
-            }
-
-            sum += word;
-        }
-
-        return sum;
-    }
-
-    private static void WriteUInt32BigEndian(byte[] buffer, int offset, uint value)
-    {
-        buffer[offset] = (byte)(value >> 24);
-        buffer[offset + 1] = (byte)(value >> 16);
-        buffer[offset + 2] = (byte)(value >> 8);
-        buffer[offset + 3] = (byte)value;
-    }
-
-    private static DirectoryParams ComputeDirParams(ushort numTables)
-    {
-        ushort maxPowerOfTwo = 1;
-        ushort entrySelector = 0;
-        while ((maxPowerOfTwo << 1) <= numTables)
-        {
-            maxPowerOfTwo <<= 1;
-            entrySelector++;
-        }
-
-        var searchRange = (ushort)(maxPowerOfTwo * 16);
-        var rangeShift = (ushort)((numTables * 16) - searchRange);
-
-        return new DirectoryParams(searchRange, entrySelector, rangeShift);
     }
 }

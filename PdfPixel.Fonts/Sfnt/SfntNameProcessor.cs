@@ -5,10 +5,9 @@ using System.Collections.Generic;
 namespace PdfPixel.Fonts.Sfnt;
 
 /// <summary>
-/// Reads and writes the binary form of the SFNT "name" table (format 0 only - format 1's additional
+/// Reads the binary form of the SFNT "name" table (format 0 only - format 1's additional
 /// language-tag records are legacy and effectively unused in practice). Reading never fails: a header
 /// too short to state a record count yields no records, just as a table that declares none does.
-/// <see cref="CreateEmptyStub"/> covers the other case: a font carrying no "name" table at all.
 /// </summary>
 public class SfntNameProcessor
 {
@@ -71,88 +70,5 @@ public class SfntNameProcessor
         }
 
         return new SfntName { Records = records };
-    }
-
-    /// <summary>
-    /// Creates a minimal placeholder "name" table for a font that carries none: format 0 with no
-    /// records at all. Unlike the other tables' stubs this invents no values, because every field it
-    /// could fill is the font's identity - and a fabricated family or PostScript name would flow
-    /// straight into font matching and substitution, where a wrong name is worse than none.
-    /// </summary>
-    public static byte[] CreateEmptyStub()
-    {
-        SfntWriter writer = new();
-
-        writer.WriteUInt16(0); // format
-        writer.WriteUInt16(0); // recordCount
-        writer.WriteUInt16(HeaderLength); // storageOffset: the empty storage area starts past the header
-
-        return writer.Detach();
-    }
-
-    /// <summary>
-    /// Writes a "name" table's binary content (format 0). Records are sorted by
-    /// (platformID, encodingID, languageID, nameID), as the spec requires.
-    /// </summary>
-    public byte[] Write(SfntName name)
-    {
-        if (name == null)
-        {
-            throw new ArgumentNullException(nameof(name));
-        }
-
-        List<SfntNameRecord> sortedRecords = new(name.Records);
-        sortedRecords.Sort(CompareRecords);
-
-        var recordCount = (ushort)sortedRecords.Count;
-        var storageOffset = (ushort)(HeaderLength + (recordCount * RecordLength));
-
-        SfntWriter writer = new();
-        writer.WriteUInt16(0); // format
-        writer.WriteUInt16(recordCount);
-        writer.WriteUInt16(storageOffset);
-
-        int currentValueOffset = 0;
-        for (int recordIndex = 0; recordIndex < sortedRecords.Count; recordIndex++)
-        {
-            SfntNameRecord record = sortedRecords[recordIndex];
-            writer.WriteUInt16(record.PlatformId);
-            writer.WriteUInt16(record.EncodingId);
-            writer.WriteUInt16(record.LanguageId);
-            writer.WriteUInt16(record.NameId);
-            writer.WriteUInt16((ushort)record.Value.Length);
-            writer.WriteUInt16((ushort)currentValueOffset);
-            currentValueOffset += record.Value.Length;
-        }
-
-        for (int recordIndex = 0; recordIndex < sortedRecords.Count; recordIndex++)
-        {
-            writer.WriteBytes(sortedRecords[recordIndex].Value.Span);
-        }
-
-        return writer.Detach();
-    }
-
-    private static int CompareRecords(SfntNameRecord left, SfntNameRecord right)
-    {
-        int comparison = left.PlatformId.CompareTo(right.PlatformId);
-        if (comparison != 0)
-        {
-            return comparison;
-        }
-
-        comparison = left.EncodingId.CompareTo(right.EncodingId);
-        if (comparison != 0)
-        {
-            return comparison;
-        }
-
-        comparison = left.LanguageId.CompareTo(right.LanguageId);
-        if (comparison != 0)
-        {
-            return comparison;
-        }
-
-        return left.NameId.CompareTo(right.NameId);
     }
 }

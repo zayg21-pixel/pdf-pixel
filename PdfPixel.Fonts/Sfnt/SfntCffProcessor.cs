@@ -5,13 +5,11 @@ using System;
 namespace PdfPixel.Fonts.Sfnt;
 
 /// <summary>
-/// Reads and writes the binary form of the SFNT "CFF " table (CFF-flavored OpenType fonts), by
-/// delegating to <see cref="CffTypefaceReader"/> and <see cref="CffTypefaceWriter"/>.
+/// Reads the SFNT "CFF " table (CFF-flavored OpenType fonts), by delegating to <see cref="CffTypefaceReader"/>.
 /// </summary>
 public class SfntCffProcessor
 {
     private readonly CffTypefaceReader _reader;
-    private readonly CffTypefaceWriter _writer = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SfntCffProcessor"/> class.
@@ -20,14 +18,18 @@ public class SfntCffProcessor
     public SfntCffProcessor(ILoggerFactory loggerFactory) => _reader = new CffTypefaceReader(loggerFactory);
 
     /// <summary>
-    /// Parses the raw "CFF " table bytes into a <see cref="CffTypeface"/>.
+    /// Parses the "CFF " table <paramref name="cffRecord"/> locates within <paramref name="stream"/> into a
+    /// <see cref="CffTypeface"/>, which keeps reading glyphs from <paramref name="stream"/>.
     /// </summary>
-    /// <param name="data">The raw "CFF " table bytes.</param>
-    public CffTypeface? Read(in ReadOnlyMemory<byte> data) => _reader.Read(data);
+    /// <param name="stream">The font's stream.</param>
+    /// <param name="cffRecord">The "CFF " table's byte range within <paramref name="stream"/>.</param>
+    public CffTypeface? Read(ReadOnlyFontStream stream, in SfntTableRecord cffRecord)
+    {
+        if (stream == null)
+        {
+            throw new ArgumentNullException(nameof(stream));
+        }
 
-    /// <summary>
-    /// Serializes a <see cref="CffTypeface"/> back into "CFF " table bytes.
-    /// </summary>
-    /// <param name="typeface">The typeface to write.</param>
-    public byte[] Write(CffTypeface typeface) => _writer.Write(typeface);
+        return _reader.Read(stream, cffRecord.Offset, cffRecord.Length);
+    }
 }

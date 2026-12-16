@@ -9,17 +9,12 @@ namespace PdfPixel.Fonts.Sfnt;
 /// Reads the binary form of the SFNT "cmap" table. <see cref="Read"/> parses only the directory
 /// (format/platform/encoding/offset per subtable); a subtable's actual mapping is parsed lazily by
 /// <see cref="GetGid"/> on first query and cached on the <see cref="SfntCmapSubtable"/> itself, so a
-/// subtable nothing ever queries is never parsed. A parsed <see cref="SfntCmap"/> is read-only - edits
-/// to it are never written back, and a written font states the mapping its repack parameters carry or,
-/// through <see cref="CreateEmptyStub"/>, none at all.
+/// subtable nothing ever queries is never parsed. A parsed <see cref="SfntCmap"/> is read-only.
 /// </summary>
 public class SfntCmapProcessor
 {
     private const int HeaderLength = 4;
     private const int RecordLength = 8;
-
-    private const ushort EmptyStubPlatformId = 3;
-    private const ushort EmptyStubEncodingId = 1;
 
     private readonly ILogger<SfntCmapProcessor> _logger;
 
@@ -28,39 +23,6 @@ public class SfntCmapProcessor
     /// </summary>
     /// <param name="logger">Logger used for structured diagnostics during parsing.</param>
     public SfntCmapProcessor(ILogger<SfntCmapProcessor> logger) => _logger = logger;
-
-    /// <summary>
-    /// Builds a minimal placeholder "cmap" table: a single Windows/Unicode-BMP (platform 3,
-    /// encoding 1) format 4 subtable mapping no codepoints at all. For synthesizing a brand new
-    /// font that needs a structurally valid "cmap" table but has no real character mapping to give
-    /// it (e.g. a CFF font being wrapped in an OTTO container).
-    /// </summary>
-    public static byte[] CreateEmptyStub()
-    {
-        SfntWriter writer = new();
-
-        writer.WriteUInt16(0); // version
-        writer.WriteUInt16(1); // numTables
-        writer.WriteUInt16(EmptyStubPlatformId);
-        writer.WriteUInt16(EmptyStubEncodingId);
-        writer.WriteUInt32(12); // offset to the subtable below
-
-        // Format 4 subtable with a single, terminating segment that maps nothing.
-        writer.WriteUInt16(4); // format
-        writer.WriteUInt16(24); // length
-        writer.WriteUInt16(0); // language
-        writer.WriteUInt16(2); // segCountX2 (1 segment)
-        writer.WriteUInt16(2); // searchRange
-        writer.WriteUInt16(0); // entrySelector
-        writer.WriteUInt16(0); // rangeShift
-        writer.WriteUInt16(0xFFFF); // endCode
-        writer.WriteUInt16(0); // reservedPad
-        writer.WriteUInt16(0xFFFF); // startCode
-        writer.WriteUInt16(1); // idDelta
-        writer.WriteUInt16(0); // idRangeOffset
-
-        return writer.Detach();
-    }
 
     /// <summary>
     /// Parses a "cmap" table's directory only: every subtable's format, platform/encoding, and byte

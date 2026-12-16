@@ -57,8 +57,17 @@ public class CffFont
     public IReadOnlyDictionary<PdfFontString, ushort>? NameToGid { get; set; }
 
     /// <summary>
-    /// Gets or sets this font's evaluated characters (one per glyph, indexed by GID): outline,
-    /// repacked charstring, and width.
+    /// Gets or sets this font's characters (one per glyph, indexed by GID).
     /// </summary>
     public CffCharacter[] Characters { get; set; } = Array.Empty<CffCharacter>();
+
+    /// <summary>
+    /// Gets or sets this font's CharStrings INDEX, indexed by GID.
+    /// </summary>
+    internal CffLazyIndex CharStrings { get; set; } = CffLazyIndex.Empty;
+
+    /// <summary>
+    /// Gets or sets the Global Subr INDEX of the typeface this font belongs to.
+    /// </summary>
+    internal CffLazyIndex GlobalSubrs { get; set; } = CffLazyIndex.Empty;
 }

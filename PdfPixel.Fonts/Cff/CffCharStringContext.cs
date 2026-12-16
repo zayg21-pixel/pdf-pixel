@@ -6,58 +6,52 @@ namespace PdfPixel.Fonts.Cff;
 
 /// <summary>
 /// Mutable state threaded through <see cref="CffCharStringEvaluator"/>'s recursive evaluation of a
-/// charstring and its inlined subroutine calls. Supplied by the caller and reusable across glyphs.
-/// A null <see cref="PathBuilder"/> evaluates without building an outline, a null
-/// <see cref="Writer"/> without emitting a repacked charstring.
+/// charstring and its inlined subroutine calls. A null <see cref="PathBuilder"/> evaluates only up to
+/// the width.
 /// </summary>
 internal sealed class CffCharStringContext
 {
-    private ReadOnlyMemory<byte>[] _localSubrs = Array.Empty<ReadOnlyMemory<byte>>();
-    private ReadOnlyMemory<byte>[] _globalSubrs = Array.Empty<ReadOnlyMemory<byte>>();
+    private CffLazyIndex _localSubrs = CffLazyIndex.Empty;
+    private CffLazyIndex _globalSubrs = CffLazyIndex.Empty;
 
     /// <summary>
-    /// Gets or sets the outline being built, or null to evaluate without building one.
+    /// Gets or sets the outline being built, or null to evaluate only up to the width.
     /// </summary>
     public PdfPathBuilder? PathBuilder { get; set; }
 
     /// <summary>
-    /// Gets or sets the repacked charstring being written, or null to evaluate without emitting one.
+    /// Gets or sets the Local Subr INDEX in scope. Setting this recomputes <see cref="LocalBias"/>.
     /// </summary>
-    public CffCharStringWriter? Writer { get; set; }
-
-    /// <summary>
-    /// Gets or sets the Local Subr INDEX entries in scope. Setting this recomputes <see cref="LocalBias"/>.
-    /// </summary>
-    public ReadOnlyMemory<byte>[] LocalSubrs
+    public CffLazyIndex LocalSubrs
     {
         get => _localSubrs;
 
         set
         {
             _localSubrs = value;
-            LocalBias = CalculateBias(value.Length);
+            LocalBias = CalculateBias(value.Count);
         }
     }
 
     /// <summary>
-    /// Gets or sets the Global Subr INDEX entries. Setting this recomputes <see cref="GlobalBias"/>.
+    /// Gets or sets the Global Subr INDEX. Setting this recomputes <see cref="GlobalBias"/>.
     /// </summary>
-    public ReadOnlyMemory<byte>[] GlobalSubrs
+    public CffLazyIndex GlobalSubrs
     {
         get => _globalSubrs;
 
         set
         {
             _globalSubrs = value;
-            GlobalBias = CalculateBias(value.Length);
+            GlobalBias = CalculateBias(value.Count);
         }
     }
 
     /// <summary>
-    /// Gets this font's raw CharStrings INDEX entries, indexed by GID -- used to resolve the base
-    /// and accent glyphs of a deprecated seac-style <c>endchar</c> accent composition.
+    /// Gets this font's CharStrings INDEX, indexed by GID -- used to resolve the base and accent glyphs
+    /// of a deprecated seac-style <c>endchar</c> accent composition.
     /// </summary>
-    public ReadOnlyMemory<byte>[] CharStrings { get; set; } = Array.Empty<ReadOnlyMemory<byte>>();
+    public CffLazyIndex CharStrings { get; set; } = CffLazyIndex.Empty;
 
     /// <summary>
     /// Gets or sets this font's glyph-name-to-GID map -- used to resolve the base and accent glyphs of
@@ -106,7 +100,6 @@ internal sealed class CffCharStringContext
     {
         Operands.Clear();
         PathBuilder?.Reset();
-        Writer?.Reset();
         InSeacComponent = false;
         CurrentX = 0f;
         CurrentY = 0f;

@@ -3,8 +3,7 @@ using System.Collections.Generic;
 namespace PdfPixel.Fonts.Sfnt;
 
 /// <summary>
-/// Represents a parsed SFNT "cmap" table: every subtable it contains. Read-only - "cmap" is never
-/// written back from this model.
+/// Represents a parsed SFNT "cmap" table: every subtable it contains. Read-only.
 /// </summary>
 public class SfntCmap
 {

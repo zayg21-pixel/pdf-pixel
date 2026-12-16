@@ -170,25 +170,23 @@ public sealed class PdfTypefaceLoader
         if (container != null && cffRecord != null && (!_isComposite || !HasSfntTables(container)))
         {
             SfntCffProcessor cffProcessor = new(_loggerFactory);
-            CffTypeface? cffTypeface = cffProcessor.Read(fontStream.GetMemory(cffRecord.Value));
+            CffTypeface? cffTypeface = cffProcessor.Read(fontStream, cffRecord.Value);
 
             if (cffTypeface == null)
             {
                 throw new InvalidDataException("The sfnt 'CFF ' table is not a valid CFF font program.");
             }
 
-            fontStream.Dispose();
-
-            return new CffPdfTypeface(cffTypeface);
+            return new CffPdfTypeface(fontStream, cffTypeface);
         }
 
         return new SfntPdfTypeface(fontStream, _loggerFactory);
     }
 
-    private CffPdfTypeface LoadType1(ReadOnlyFontStream fontStream)
+    private Type1PdfTypeface LoadType1(ReadOnlyFontStream fontStream)
     {
-        // The eexec-encrypted section is decrypted as one block and converted to CFF up front, so
-        // there is no part of a Type1 program this can leave unread.
+        // The eexec-encrypted section is decrypted as one block, so there is no part of a Type1 program
+        // this can leave unread.
         ReadOnlyMemory<byte> fontProgram = fontStream.GetMemory(0, (int)fontStream.Length);
 
         Type1RawFontProgram rawProgram = new(
@@ -197,19 +195,14 @@ public sealed class PdfTypefaceLoader
             _fontFile.EncryptedLength,
             _fontFile.FixedContentLength);
 
-        CffTypeface? cffTypeface = Type1ToCffConverter.GetCffFont(rawProgram, _loggerFactory);
-
-        if (cffTypeface == null)
-        {
-            throw new InvalidDataException("Data is not a valid Type1 font program.");
-        }
+        Type1PdfTypeface typeface = new(rawProgram, _loggerFactory);
 
         fontStream.Dispose();
 
-        return new CffPdfTypeface(cffTypeface);
+        return typeface;
     }
 
-    private CffPdfTypeface LoadCff(Stream fontStream) => new(fontStream, _loggerFactory);
+    private CffPdfTypeface LoadCff(ReadOnlyFontStream fontStream) => new(fontStream, _loggerFactory);
 
     /// <summary>
     /// Returns the decoded length <paramref name="fontFile"/> declares: /Length1 of a TrueType program, /Length1,

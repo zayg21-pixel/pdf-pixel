@@ -1,6 +1,5 @@
 using PdfPixel.Geometry;
 using System;
-using System.IO;
 
 namespace PdfPixel.Fonts;
 
@@ -15,13 +14,6 @@ public interface IPdfTypeface : IDisposable
     /// Gets the font metrics and style information for this typeface.
     /// </summary>
     PdfFontMetrics Metrics { get; }
-
-    /// <summary>
-    /// Gets a readable stream over the final font bytes for this typeface. Each call returns an
-    /// independent stream over the same underlying data - the caller disposes it, and doing so never
-    /// affects any other stream returned from this method.
-    /// </summary>
-    Stream GetFontStream();
 
     /// <summary>
     /// Determines whether the given glyph id exists in this typeface.

@@ -108,7 +108,7 @@ public class PdfSimpleFont : PdfSingleByteFont
                 PdfTypefaceLoader loader = new(fontFile, Type, Document.LoggerFactory);
                 IPdfTypeface typeface = loader.GetTypeface();
 
-                if (fontFile.Format == PdfFontFileFormat.Type1 && typeface is CffPdfTypeface type1Typeface)
+                if (fontFile.Format == PdfFontFileFormat.Type1 && (typeface is CffPdfTypeface || typeface is Type1PdfTypeface))
                 {
                     if (Encoding.BaseEncoding == PdfEncoding.Unknown)
                     {
@@ -121,7 +121,7 @@ public class PdfSimpleFont : PdfSingleByteFont
 
                     // CodeToName for Font1 already contains base encoding vector, so, if Encoding.BaseEncoding is unknown,
                     // it will fallback to correct CodeToName
-                    return BuildFromCffTypeface(type1Typeface);
+                    return BuildFromNamedGlyphTypeface(typeface);
                 }
 
                 return BuildFromTypeface(typeface);
@@ -181,38 +181,57 @@ public class PdfSimpleFont : PdfSingleByteFont
             throw new InvalidOperationException($"The Standard 14 resource font for '{standardFontName.Value}' carries no CFF outlines.");
         }
 
-        CffByteCodeToGidMapper mapper = new(cffTypeface, typeface, Encoding);
+        GlyphNameByteCodeToGidMapper mapper = new(cffTypeface.Fonts[0].NameToGid, typeface, Encoding);
 
         return new TypefaceResolution(typeface, mapper, isSubstituted: false, descriptor, ResolveSpaceWidth(mapper));
     }
 
     /// <summary>
-    /// Builds the typeface and glyph-ID mapper from an already-parsed CFF typeface, merging its
+    /// Builds the typeface and glyph-ID mapper from a typeface whose glyphs are named (CFF or Type1), merging its
     /// built-in encoding vector into <see cref="PdfSingleByteFont.Encoding"/> as a code-to-name fallback.
     /// </summary>
-    /// <param name="typeface">The CFF typeface.</param>
-    private TypefaceResolution BuildFromCffTypeface(CffPdfTypeface typeface)
+    /// <param name="typeface">The CFF or Type1 typeface.</param>
+    private TypefaceResolution BuildFromNamedGlyphTypeface(IPdfTypeface typeface)
     {
-        CffFont font = typeface.CffTypeface.Fonts[0];
-        Encoding.MergeCodeToName(font.CodeToName);
+        switch (typeface)
+        {
+            case CffPdfTypeface cffPdfTypeface:
+            {
+                CffFont font = cffPdfTypeface.CffTypeface.Fonts[0];
+                Encoding.MergeCodeToName(font.CodeToName);
 
-        CffByteCodeToGidMapper mapper = new(typeface.CffTypeface, typeface, Encoding);
+                GlyphNameByteCodeToGidMapper mapper = new(font.NameToGid, typeface, Encoding);
 
-        return new TypefaceResolution(typeface, mapper, isSubstituted: false, descriptor: null, spaceWidth: null);
+                return new TypefaceResolution(typeface, mapper, isSubstituted: false, descriptor: null, spaceWidth: null);
+            }
+            case Type1PdfTypeface type1PdfTypeface:
+            {
+                Encoding.MergeCodeToName(type1PdfTypeface.CodeToName);
+
+                GlyphNameByteCodeToGidMapper mapper = new(type1PdfTypeface.NameToGid, typeface, Encoding);
+
+                return new TypefaceResolution(typeface, mapper, isSubstituted: false, descriptor: null, spaceWidth: null);
+            }
+            default:
+            {
+                throw new InvalidOperationException($"Unexpected typeface type '{typeface.GetType()}' for a font with named glyphs.");
+            }
+        }
     }
 
     private TypefaceResolution BuildFromTypeface(IPdfTypeface typeface)
     {
         switch (typeface)
         {
-            case CffPdfTypeface cffPdfTypeface:
+            case CffPdfTypeface:
+            case Type1PdfTypeface:
             {
                 if (FontDescriptor != null && (FontDescriptor.Flags & PdfFontFlags.Symbolic) == 0 && Encoding.BaseEncoding == PdfEncoding.Unknown)
                 {
                     Encoding.UpdateEncoding(PdfEncoding.WinAnsiEncoding);
                 }
 
-                return BuildFromCffTypeface(cffPdfTypeface);
+                return BuildFromNamedGlyphTypeface(typeface);
             }
             case SfntPdfTypeface sfntPdfTypeface:
             {
@@ -232,7 +251,7 @@ public class PdfSimpleFont : PdfSingleByteFont
         }
     }
 
-    private float? ResolveSpaceWidth(CffByteCodeToGidMapper? mapper)
+    private float? ResolveSpaceWidth(GlyphNameByteCodeToGidMapper? mapper)
     {
         if (Type != PdfFontSubType.Type1 && Type != PdfFontSubType.MMType1)
         {

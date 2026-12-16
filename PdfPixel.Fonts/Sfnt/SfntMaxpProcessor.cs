@@ -4,7 +4,7 @@ using System;
 namespace PdfPixel.Fonts.Sfnt;
 
 /// <summary>
-/// Reads and writes the binary form of the SFNT "maxp" table. Reading never fails: an unknown
+/// Reads the binary form of the SFNT "maxp" table. Reading never fails: an unknown
 /// version is read as 1.0, and a field the data is too short to carry falls back to a default.
 /// <see cref="CreateDefault"/> covers the other case: synthesizing a "maxp" for a font that carries
 /// none, which every other table needs since they are all sized by its glyph count.
@@ -110,46 +110,5 @@ public class SfntMaxpProcessor
         maxp.MaxStackElements = DefaultMaxStackElements;
 
         return maxp;
-    }
-
-    /// <summary>
-    /// Writes a "maxp" table's binary content: 6 bytes for version 0.5, or 32 bytes for version 1.0
-    /// (the TrueType-only fields are expected to be set whenever <see cref="SfntMaxp.Version"/> is
-    /// 1.0; a missing field writes as 0). <paramref name="numGlyphs"/> is stated in place of
-    /// <see cref="SfntMaxp.NumGlyphs"/>.
-    /// </summary>
-    /// <param name="maxp">The table to write.</param>
-    /// <param name="numGlyphs">The number of glyphs the font is written with.</param>
-    public byte[] Write(SfntMaxp maxp, ushort numGlyphs)
-    {
-        if (maxp == null)
-        {
-            throw new ArgumentNullException(nameof(maxp));
-        }
-
-        SfntWriter writer = new();
-        writer.WriteUInt32((maxp.Version == 0.5f) ? Version05Fixed : Version10Fixed);
-        writer.WriteUInt16(numGlyphs);
-
-        if (maxp.Version == 0.5f)
-        {
-            return writer.Detach();
-        }
-
-        writer.WriteUInt16(maxp.MaxPoints.GetValueOrDefault());
-        writer.WriteUInt16(maxp.MaxContours.GetValueOrDefault());
-        writer.WriteUInt16(maxp.MaxCompositePoints.GetValueOrDefault());
-        writer.WriteUInt16(maxp.MaxCompositeContours.GetValueOrDefault());
-        writer.WriteUInt16(maxp.MaxZones.GetValueOrDefault());
-        writer.WriteUInt16(maxp.MaxTwilightPoints.GetValueOrDefault());
-        writer.WriteUInt16(maxp.MaxStorage.GetValueOrDefault());
-        writer.WriteUInt16(maxp.MaxFunctionDefs.GetValueOrDefault());
-        writer.WriteUInt16(maxp.MaxInstructionDefs.GetValueOrDefault());
-        writer.WriteUInt16(maxp.MaxStackElements.GetValueOrDefault());
-        writer.WriteUInt16(maxp.MaxSizeOfInstructions.GetValueOrDefault());
-        writer.WriteUInt16(maxp.MaxComponentElements.GetValueOrDefault());
-        writer.WriteUInt16(maxp.MaxComponentDepth.GetValueOrDefault());
-
-        return writer.Detach();
     }
 }

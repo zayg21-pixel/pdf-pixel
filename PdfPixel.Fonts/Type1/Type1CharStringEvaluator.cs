@@ -8,12 +8,9 @@ using System.Collections.Generic;
 namespace PdfPixel.Fonts.Type1;
 
 /// <summary>
-/// Evaluates a Type1 charstring into a <see cref="CffCharacter"/>: inlines <c>callsubr</c> and <c>seac</c>
-/// accent composition, resolves flex (<c>callothersubr</c> 0/1/2) into plain curves, drops hint operators
-/// (<c>hstem</c>/<c>vstem</c>/<c>vstem3</c>/<c>hstem3</c>/<c>dotsection</c>) entirely, builds the outline
-/// via <see cref="PdfPathBuilder"/>, and emits a flattened, hint-free Type2 charstring alongside the
-/// extracted width -- the same approach and output classes (<see cref="CffCharStringWriter"/>,
-/// <see cref="CffConstants"/>) that <see cref="CffCharStringEvaluator"/> uses for Type2 charstrings.
+/// Evaluates a Type1 charstring into its outline or its width: inlines <c>callsubr</c> and <c>seac</c>
+/// accent composition, resolves flex (<c>callothersubr</c> 0/1/2) into plain curves and drops hint operators
+/// (<c>hstem</c>/<c>vstem</c>/<c>vstem3</c>/<c>hstem3</c>/<c>dotsection</c>) entirely.
 /// </summary>
 internal sealed class Type1CharStringEvaluator
 {
@@ -46,32 +43,46 @@ internal sealed class Type1CharStringEvaluator
     public Type1CharStringEvaluator(ILogger<Type1CharStringEvaluator> logger) => _logger = logger;
 
     /// <summary>
-    /// Evaluates a single Type1 charstring.
+    /// Evaluates a single Type1 charstring into its outline, transformed by <paramref name="matrix"/>.
     /// </summary>
     /// <param name="charString">The raw (decrypted) Type1 charstring bytes.</param>
     /// <param name="localSubrs">The font's decrypted local subroutines, by index.</param>
     /// <param name="charStrings">This font's raw Type1 charstrings by glyph name -- used to resolve the
     /// base and accent glyphs of a <c>seac</c> accent composition.</param>
-    /// <returns>The evaluated character.</returns>
-    public CffCharacter Evaluate(
-        in ReadOnlyMemory<byte> charString,
+    /// <param name="matrix">The font matrix.</param>
+    public PdfPath EvaluatePath(
+        in ReadOnlySpan<byte> charString,
+        IReadOnlyDictionary<int, byte[]> localSubrs,
+        IReadOnlyDictionary<PdfFontString, byte[]> charStrings,
+        in PdfMatrix matrix)
+    {
+        PdfPathBuilder pathBuilder = new(matrix);
+        Type1CharStringContext context = new(localSubrs, charStrings, pathBuilder);
+        Execute(charString, context, depth: 0);
+
+        if (context.SawMoveTo)
+        {
+            pathBuilder.Close();
+        }
+
+        return pathBuilder.Detach();
+    }
+
+    /// <summary>
+    /// Evaluates a single Type1 charstring up to its width, in font design units.
+    /// </summary>
+    /// <param name="charString">The raw (decrypted) Type1 charstring bytes.</param>
+    /// <param name="localSubrs">The font's decrypted local subroutines, by index.</param>
+    /// <param name="charStrings">This font's raw Type1 charstrings by glyph name.</param>
+    public float EvaluateWidth(
+        in ReadOnlySpan<byte> charString,
         IReadOnlyDictionary<int, byte[]> localSubrs,
         IReadOnlyDictionary<PdfFontString, byte[]> charStrings)
     {
-        if (localSubrs == null)
-        {
-            throw new ArgumentNullException(nameof(localSubrs));
-        }
+        Type1CharStringContext context = new(localSubrs, charStrings, pathBuilder: null);
+        Execute(charString, context, depth: 0);
 
-        if (charStrings == null)
-        {
-            throw new ArgumentNullException(nameof(charStrings));
-        }
-
-        Type1CharStringContext context = new(localSubrs, charStrings);
-        Execute(charString.Span, context, depth: 0);
-
-        return new CffCharacter(context.Writer.ToArray(), context.Width, dict: null);
+        return context.Width;
     }
 
     private void Execute(in ReadOnlySpan<byte> data, Type1CharStringContext context, int depth)
@@ -173,7 +184,6 @@ internal sealed class Type1CharStringEvaluator
                     EmitLine(context, operands[0], operands[1]);
                 }
 
-                context.Writer.WriteOperator(operands, CffConstants.CharStringOperatorRlineto);
                 operands.Clear();
                 break;
             }
@@ -185,7 +195,6 @@ internal sealed class Type1CharStringEvaluator
                     EmitLine(context, operands[0], 0f);
                 }
 
-                context.Writer.WriteOperator(operands, CffConstants.CharStringOperatorHlineto);
                 operands.Clear();
                 break;
             }
@@ -197,7 +206,6 @@ internal sealed class Type1CharStringEvaluator
                     EmitLine(context, 0f, operands[0]);
                 }
 
-                context.Writer.WriteOperator(operands, CffConstants.CharStringOperatorVlineto);
                 operands.Clear();
                 break;
             }
@@ -209,7 +217,6 @@ internal sealed class Type1CharStringEvaluator
                     EmitCurve(context, operands[0], operands[1], operands[2], operands[3], operands[4], operands[5]);
                 }
 
-                context.Writer.WriteOperator(operands, CffConstants.CharStringOperatorRrcurveto);
                 operands.Clear();
                 break;
             }
@@ -221,7 +228,6 @@ internal sealed class Type1CharStringEvaluator
                     EmitCurve(context, 0f, operands[0], operands[1], operands[2], operands[3], 0f);
                 }
 
-                context.Writer.WriteOperator(operands, CffConstants.CharStringOperatorVhcurveto);
                 operands.Clear();
                 break;
             }
@@ -233,7 +239,6 @@ internal sealed class Type1CharStringEvaluator
                     EmitCurve(context, operands[0], 0f, operands[1], operands[2], 0f, operands[3]);
                 }
 
-                context.Writer.WriteOperator(operands, CffConstants.CharStringOperatorHvcurveto);
                 operands.Clear();
                 break;
             }
@@ -268,7 +273,6 @@ internal sealed class Type1CharStringEvaluator
                     return false;
                 }
 
-                context.Writer.WriteRawByte(CffConstants.CharStringOperatorEndchar);
                 context.Finished = true;
                 return false;
             }
@@ -406,7 +410,6 @@ internal sealed class Type1CharStringEvaluator
                     List<float> curveArgs = MergeFlexReferencePoint(context.FlexDeltas);
                     EmitCurve(context, curveArgs[0], curveArgs[1], curveArgs[2], curveArgs[3], curveArgs[4], curveArgs[5]);
                     EmitCurve(context, curveArgs[6], curveArgs[7], curveArgs[8], curveArgs[9], curveArgs[10], curveArgs[11]);
-                    context.Writer.WriteOperator(curveArgs, CffConstants.CharStringOperatorRrcurveto);
                 }
 
                 context.FlexDeltas = null;
@@ -517,6 +520,11 @@ internal sealed class Type1CharStringEvaluator
         context.Width = width;
         context.PendingOriginDeltaX = sidebearingX + context.SeacOffsetX - context.CurrentX;
         context.PendingOriginDeltaY = sidebearingY + context.SeacOffsetY - context.CurrentY;
+
+        if (context.PathBuilder == null && !context.InSeacComponent)
+        {
+            context.Finished = true;
+        }
     }
 
     private static void HandleMoveTo(Type1CharStringContext context, float dx, float dy)
@@ -534,24 +542,26 @@ internal sealed class Type1CharStringEvaluator
         context.PendingOriginDeltaY = 0f;
 
         EmitMoveTo(context, effectiveDx, effectiveDy);
-
-        context.Operands.Clear();
-        context.Operands.Add(effectiveDx);
-        context.Operands.Add(effectiveDy);
-        context.Writer.WriteOperator(context.Operands, CffConstants.CharStringOperatorRmoveto);
-        context.Operands.Clear();
     }
 
     private static void EmitMoveTo(Type1CharStringContext context, float dx, float dy)
     {
+        if (context.SawMoveTo)
+        {
+            context.PathBuilder?.Close();
+        }
+
         context.CurrentX += dx;
         context.CurrentY += dy;
+        context.PathBuilder?.MoveTo(context.CurrentX, context.CurrentY);
+        context.SawMoveTo = true;
     }
 
     private static void EmitLine(Type1CharStringContext context, float dx, float dy)
     {
         context.CurrentX += dx;
         context.CurrentY += dy;
+        context.PathBuilder?.LineTo(context.CurrentX, context.CurrentY);
     }
 
     private static void EmitCurve(Type1CharStringContext context, float dx1, float dy1, float dx2, float dy2, float dx3, float dy3)
@@ -562,6 +572,7 @@ internal sealed class Type1CharStringEvaluator
         float y2 = y1 + dy2;
         float x3 = x2 + dx3;
         float y3 = y2 + dy3;
+        context.PathBuilder?.CubicTo(x1, y1, x2, y2, x3, y3);
         context.CurrentX = x3;
         context.CurrentY = y3;
     }

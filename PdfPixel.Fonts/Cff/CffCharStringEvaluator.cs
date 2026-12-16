@@ -11,10 +11,7 @@ namespace PdfPixel.Fonts.Cff;
 /// and global Subr INDEXes), drops hint operators (<c>hstem</c>/<c>vstem</c>/<c>hstemhm</c>/
 /// <c>vstemhm</c>/<c>hintmask</c>/<c>cntrmask</c> -- tracking hint count only to skip
 /// <c>hintmask</c>/<c>cntrmask</c> mask bytes correctly), resolves a deprecated seac-style
-/// <c>endchar</c> accent composition, and extracts the width.
-/// What else it produces is the caller's choice, made by which outputs their
-/// <see cref="CffCharStringContext"/> carries: an outline, a flattened hint-free subroutine-free
-/// repacked charstring, both, or neither.
+/// <c>endchar</c> accent composition, and extracts the width and the outline.
 /// </summary>
 public class CffCharStringEvaluator
 {
@@ -29,57 +26,94 @@ public class CffCharStringEvaluator
     public CffCharStringEvaluator(ILogger<CffCharStringEvaluator> logger) => _logger = logger;
 
     /// <summary>
-    /// Returns <paramref name="character"/>'s outline, building it from the repacked charstring and
-    /// storing it on the character if it has not been built yet.
+    /// Returns the outline of glyph <paramref name="gid"/> of <paramref name="font"/>, evaluating its charstring
+    /// and storing the outline and width on its character if the outline has not been built yet.
     /// </summary>
-    /// <param name="font">The font <paramref name="character"/> belongs to, for its FontMatrix.</param>
-    /// <param name="character">The character to resolve the outline of.</param>
-    public PdfPath ResolvePath(CffFont font, CffCharacter character)
+    /// <param name="font">The font the glyph belongs to.</param>
+    /// <param name="gid">The glyph id, less than the font's character count.</param>
+    public PdfPath ResolvePath(CffFont font, int gid)
     {
         if (font == null)
         {
             throw new ArgumentNullException(nameof(font));
         }
 
-        if (character == null)
-        {
-            throw new ArgumentNullException(nameof(character));
-        }
+        CffCharacter character = font.Characters[gid];
 
         PdfPath? path = character.Path;
 
         if (path == null)
         {
             PdfPathBuilder pathBuilder = new(character.GetEffectiveMatrix(font));
-
-            if (!character.CharString.IsEmpty)
-            {
-                CffCharStringContext context = new() { PathBuilder = pathBuilder };
-                Evaluate(character.CharString, context);
-            }
+            CffCharStringContext context = CreateContext(font, character);
+            context.PathBuilder = pathBuilder;
+            Evaluate(font.CharStrings.Get(gid), context);
 
             path = pathBuilder.Detach();
             character.Path = path;
+            character.Width = context.Width;
         }
 
         return path;
     }
 
     /// <summary>
-    /// Evaluates a single charstring into <paramref name="context"/>, whose <see cref="CffCharStringContext.PathBuilder"/>
-    /// and <see cref="CffCharStringContext.Writer"/> decide what is produced. The context's per-glyph
-    /// state is reset first, so the same context evaluates one glyph after another; its font-scope
-    /// properties must already be set. The glyph's width is left in <see cref="CffCharStringContext.Width"/>.
+    /// Returns the width of glyph <paramref name="gid"/> of <paramref name="font"/> in font design units,
+    /// evaluating its charstring up to the width and storing it on its character if it has not been evaluated yet.
     /// </summary>
-    /// <param name="charString">The raw charstring bytes.</param>
-    /// <param name="context">The evaluation state and output targets.</param>
-    internal void Evaluate(in ReadOnlyMemory<byte> charString, CffCharStringContext context)
+    /// <param name="font">The font the glyph belongs to.</param>
+    /// <param name="gid">The glyph id, less than the font's character count.</param>
+    public float ResolveWidth(CffFont font, int gid)
     {
-        if (context == null)
+        if (font == null)
         {
-            throw new ArgumentNullException(nameof(context));
+            throw new ArgumentNullException(nameof(font));
         }
 
+        CffCharacter character = font.Characters[gid];
+
+        float? width = character.Width;
+
+        if (width == null)
+        {
+            CffCharStringContext context = CreateContext(font, character);
+            Evaluate(font.CharStrings.Get(gid), context);
+
+            width = context.Width;
+            character.Width = width;
+        }
+
+        return width.Value;
+    }
+
+    private static CffCharStringContext CreateContext(CffFont font, CffCharacter character)
+    {
+        CffCharStringContext context = new()
+        {
+            GlobalSubrs = font.GlobalSubrs,
+            LocalSubrs = character.LocalSubrs,
+            CharStrings = font.CharStrings,
+            NominalWidthX = character.PrivateDict?.NominalWidthX ?? 0f,
+            DefaultWidthX = character.PrivateDict?.DefaultWidthX ?? 0f
+        };
+
+        if (font.NameToGid != null)
+        {
+            context.NameToGid = font.NameToGid;
+        }
+
+        return context;
+    }
+
+    /// <summary>
+    /// Evaluates a single charstring into <paramref name="context"/>: the outline into its
+    /// <see cref="CffCharStringContext.PathBuilder"/>, or, without one, only up to the width. The glyph's
+    /// width is left in <see cref="CffCharStringContext.Width"/>.
+    /// </summary>
+    /// <param name="charString">The raw charstring bytes.</param>
+    /// <param name="context">The evaluation state and output target.</param>
+    private void Evaluate(in ReadOnlyMemory<byte> charString, CffCharStringContext context)
+    {
         context.Reset();
 
         Execute(charString.Span, context, depth: 0);
@@ -171,7 +205,6 @@ public class CffCharStringEvaluator
                     float dx = (operands.Count > 0) ? operands[0] : 0f;
                     float dy = (operands.Count > 1) ? operands[1] : 0f;
                     EmitMoveTo(context, dx, dy);
-                    context.Writer?.WriteOperator(operands, CffConstants.CharStringOperatorRmoveto);
                     operands.Clear();
                     break;
                 }
@@ -181,7 +214,6 @@ public class CffCharStringEvaluator
                     List<float> operands = context.Operands;
                     float dx = (operands.Count > 0) ? operands[0] : 0f;
                     EmitMoveTo(context, dx, 0f);
-                    context.Writer?.WriteOperator(operands, CffConstants.CharStringOperatorHmoveto);
                     operands.Clear();
                     break;
                 }
@@ -191,7 +223,6 @@ public class CffCharStringEvaluator
                     List<float> operands = context.Operands;
                     float dy = (operands.Count > 0) ? operands[0] : 0f;
                     EmitMoveTo(context, 0f, dy);
-                    context.Writer?.WriteOperator(operands, CffConstants.CharStringOperatorVmoveto);
                     operands.Clear();
                     break;
                 }
@@ -203,7 +234,6 @@ public class CffCharStringEvaluator
                         EmitLine(context, operands[index], operands[index + 1]);
                     }
 
-                    context.Writer?.WriteOperator(operands, CffConstants.CharStringOperatorRlineto);
                     operands.Clear();
                     break;
                 }
@@ -226,7 +256,6 @@ public class CffCharStringEvaluator
                         horizontal = !horizontal;
                     }
 
-                    context.Writer?.WriteOperator(operands, operatorCode);
                     operands.Clear();
                     break;
                 }
@@ -238,7 +267,6 @@ public class CffCharStringEvaluator
                         EmitCurve(context, operands[index], operands[index + 1], operands[index + 2], operands[index + 3], operands[index + 4], operands[index + 5]);
                     }
 
-                    context.Writer?.WriteOperator(operands, CffConstants.CharStringOperatorRrcurveto);
                     operands.Clear();
                     break;
                 }
@@ -256,7 +284,6 @@ public class CffCharStringEvaluator
                         EmitLine(context, operands[index], operands[index + 1]);
                     }
 
-                    context.Writer?.WriteOperator(operands, CffConstants.CharStringOperatorRcurveline);
                     operands.Clear();
                     break;
                 }
@@ -275,7 +302,6 @@ public class CffCharStringEvaluator
                         EmitCurve(context, operands[index], operands[index + 1], operands[index + 2], operands[index + 3], operands[index + 4], operands[index + 5]);
                     }
 
-                    context.Writer?.WriteOperator(operands, CffConstants.CharStringOperatorRlinecurve);
                     operands.Clear();
                     break;
                 }
@@ -296,7 +322,6 @@ public class CffCharStringEvaluator
                         dx1 = 0f;
                     }
 
-                    context.Writer?.WriteOperator(operands, CffConstants.CharStringOperatorVvcurveto);
                     operands.Clear();
                     break;
                 }
@@ -317,7 +342,6 @@ public class CffCharStringEvaluator
                         dy1 = 0f;
                     }
 
-                    context.Writer?.WriteOperator(operands, CffConstants.CharStringOperatorHhcurveto);
                     operands.Clear();
                     break;
                 }
@@ -325,7 +349,6 @@ public class CffCharStringEvaluator
                 {
                     List<float> operands = context.Operands;
                     EmitAlternatingCurves(context, operands, startVertical: true);
-                    context.Writer?.WriteOperator(operands, CffConstants.CharStringOperatorVhcurveto);
                     operands.Clear();
                     break;
                 }
@@ -333,7 +356,6 @@ public class CffCharStringEvaluator
                 {
                     List<float> operands = context.Operands;
                     EmitAlternatingCurves(context, operands, startVertical: false);
-                    context.Writer?.WriteOperator(operands, CffConstants.CharStringOperatorHvcurveto);
                     operands.Clear();
                     break;
                 }
@@ -384,7 +406,6 @@ public class CffCharStringEvaluator
                         operands.Clear();
                     }
 
-                    context.Writer?.WriteRawByte(CffConstants.CharStringOperatorEndchar);
                     context.Finished = true;
                     return false;
                 }
@@ -412,7 +433,6 @@ public class CffCharStringEvaluator
                         EmitCurve(context, operands[4], 0f, operands[5], -dy2, operands[6], 0f);
                     }
 
-                    context.Writer?.WriteEscapedOperator(operands, CffConstants.CharStringEscapedOperatorHflex);
                     operands.Clear();
                     break;
                 }
@@ -425,7 +445,6 @@ public class CffCharStringEvaluator
                         EmitCurve(context, operands[6], operands[7], operands[8], operands[9], operands[10], operands[11]);
                     }
 
-                    context.Writer?.WriteEscapedOperator(operands, CffConstants.CharStringEscapedOperatorFlex);
                     operands.Clear();
                     break;
                 }
@@ -442,7 +461,6 @@ public class CffCharStringEvaluator
                         EmitCurve(context, operands[5], 0f, operands[6], dy5, operands[8], dy6);
                     }
 
-                    context.Writer?.WriteEscapedOperator(operands, CffConstants.CharStringEscapedOperatorHflex1);
                     operands.Clear();
                     break;
                 }
@@ -470,7 +488,6 @@ public class CffCharStringEvaluator
                         EmitCurve(context, operands[6], operands[7], operands[8], operands[9], dx6, dy6);
                     }
 
-                    context.Writer?.WriteEscapedOperator(operands, CffConstants.CharStringEscapedOperatorFlex1);
                     operands.Clear();
                     break;
                 }
@@ -482,7 +499,7 @@ public class CffCharStringEvaluator
         }
     }
 
-    private void CallSubroutine(CffCharStringContext context, ReadOnlyMemory<byte>[] subrs, int bias, int depth)
+    private void CallSubroutine(CffCharStringContext context, CffLazyIndex subrs, int bias, int depth)
     {
         if (context.Operands.Count == 0)
         {
@@ -493,21 +510,19 @@ public class CffCharStringEvaluator
         int subrIndex = (int)context.Operands[context.Operands.Count - 1] + bias;
         context.Operands.RemoveAt(context.Operands.Count - 1);
 
-        if (subrIndex < 0 || subrIndex >= subrs.Length)
+        if (subrIndex < 0 || subrIndex >= subrs.Count)
         {
-            _logger.LogWarning("CFF charstring references out-of-range subroutine {SubrIndex} (of {Count}).", subrIndex, subrs.Length);
+            _logger.LogWarning("CFF charstring references out-of-range subroutine {SubrIndex} (of {Count}).", subrIndex, subrs.Count);
             return;
         }
 
-        Execute(subrs[subrIndex].Span, context, depth + 1);
+        Execute(subrs.Get(subrIndex).Span, context, depth + 1);
     }
 
     // Composes an accented character out of two plain glyphs, as the deprecated 4-argument form of
     // endchar: draws the base glyph unmodified, then the accent glyph shifted by (adx, ady). Unlike
     // Type1's seac, Type2 charstrings carry no side-bearing term to compensate for -- the shift is applied
-    // directly. Also rewrites the composite's repacked charstring: since both components are relative-delta
-    // Type2 charstrings restarting at their own local (0, 0), a corrective rmoveto bridges the base
-    // component's final replay position to (adx, ady) before the accent component's own operators run.
+    // directly: the accent component's relative deltas start from (adx, ady).
     private void ApplySeacComposition(CffCharStringContext context, float adx, float ady, float baseCode, float accentCode, int depth)
     {
         if (!TryResolveSeacComponent(context, baseCode, out ReadOnlyMemory<byte> baseCharString)
@@ -520,10 +535,6 @@ public class CffCharStringEvaluator
         context.InSeacComponent = true;
         Execute(baseCharString.Span, context, depth + 1);
 
-        context.Operands.Clear();
-        context.Operands.Add(adx - context.CurrentX);
-        context.Operands.Add(ady - context.CurrentY);
-        context.Writer?.WriteOperator(context.Operands, CffConstants.CharStringOperatorRmoveto);
         context.Operands.Clear();
         context.CurrentX = adx;
         context.CurrentY = ady;
@@ -544,13 +555,13 @@ public class CffCharStringEvaluator
         }
 
         PdfFontString glyphName = StandardEncoding[code];
-        if (glyphName.IsEmpty || !context.NameToGid.TryGetValue(glyphName, out ushort glyphId) || glyphId >= context.CharStrings.Length)
+        if (glyphName.IsEmpty || !context.NameToGid.TryGetValue(glyphName, out ushort glyphId) || glyphId >= context.CharStrings.Count)
         {
             _logger.LogWarning("CFF charstring seac-style endchar references StandardEncoding code {Code}, which could not be resolved to a glyph in this font.", code);
             return false;
         }
 
-        componentCharString = context.CharStrings[glyphId];
+        componentCharString = context.CharStrings.Get(glyphId);
         return true;
     }
 
@@ -602,6 +613,11 @@ public class CffCharStringEvaluator
         }
 
         context.GotWidth = true;
+
+        if (context.PathBuilder == null)
+        {
+            context.Finished = true;
+        }
     }
 
     private static void EmitMoveTo(CffCharStringContext context, float dx, float dy)

@@ -2,7 +2,7 @@ namespace PdfPixel.Fonts.Sfnt;
 
 /// <summary>
 /// The per-point flag bits a simple "glyf" glyph stores ahead of its coordinates, shared by everything
-/// that reads or writes that point stream.
+/// that reads that point stream.
 /// </summary>
 internal static class SfntGlyphFlags
 {
