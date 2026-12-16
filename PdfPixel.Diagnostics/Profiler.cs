@@ -300,8 +300,8 @@ public static class Profiler
     private static long ParseReportNumber(string text) => long.Parse(text.Replace(",", string.Empty));
 
     /// <summary>
-    /// Prints the methods the sampled stacks were caught in: first the ones running themselves,
-    /// then the ones that had a call in flight.
+    /// Prints the methods the sampled stacks were caught in: first the rendering methods running themselves or the
+    /// framework methods they called, then the ones that had a call in flight.
     /// </summary>
     private static void PrintCpuReport(string tracePath)
     {
@@ -329,7 +329,7 @@ public static class Profiler
 
             totalSamples++;
             frameNames.Clear();
-            bool rendersPage = false;
+            string? renderingFrameName = null;
 
             for (TraceCallStack? frame = stack; frame != null; frame = frame.Caller)
             {
@@ -340,22 +340,25 @@ public static class Profiler
                     frameNames.Add(frameName);
                 }
 
-                if (IsRenderingFrame(frame))
+                if (renderingFrameName == null && IsRenderingFrame(frame))
                 {
-                    rendersPage = true;
+                    renderingFrameName = frameName;
                 }
             }
 
             // The run has a thread draining the trace, a thread printing the log, and a pool of
             // threads parked on a wait, and every one of them is sampled as often as the thread
             // doing the work. Only the stacks that reach the renderer say anything about the page.
-            if (!rendersPage)
+            if (renderingFrameName == null)
             {
                 continue;
             }
 
             renderingSamples++;
-            Add(exclusiveSamples, frameNames[0], 1);
+
+            // The sampler stops threads at the runtime's safe points, which sit in framework methods the renderer's
+            // loops call or inline, so a sample counts for the renderer's method nearest to where it was taken.
+            Add(exclusiveSamples, renderingFrameName, 1);
 
             // A method that appears twice in one stack, through recursion, still had a single call
             // in flight for this sample.
@@ -378,7 +381,7 @@ public static class Profiler
         }
 
         Console.WriteLine($"{renderingSamples} of {totalSamples} sample(s) ran rendering code, {SampleMilliseconds:F0} ms each; native frames are reported by module.");
-        PrintSampleTable("Running in the method itself", exclusiveSamples, renderingSamples);
+        PrintSampleTable("Running in the method itself or the framework methods it called", exclusiveSamples, renderingSamples);
         PrintSampleTable("Somewhere on the stack", inclusiveSamples, renderingSamples);
     }
 
@@ -547,9 +550,9 @@ public static class Profiler
     {
         string moduleName = frame.CodeAddress.ModuleName;
 
-        return moduleName.StartsWith("PdfPixel", StringComparison.Ordinal)
-            && !moduleName.Equals(Assembly.GetEntryAssembly()?.GetName().Name, StringComparison.Ordinal)
-            && !moduleName.Equals(typeof(Profiler).Assembly.GetName().Name, StringComparison.Ordinal);
+        return moduleName.StartsWith("PdfPixel", StringComparison.OrdinalIgnoreCase)
+            && !moduleName.Equals(Assembly.GetEntryAssembly()?.GetName().Name, StringComparison.OrdinalIgnoreCase)
+            && !moduleName.Equals(typeof(Profiler).Assembly.GetName().Name, StringComparison.OrdinalIgnoreCase);
     }
 
     // The runtime's GC poll and its bulk memory move are left out of every stack, so the sample counts for
