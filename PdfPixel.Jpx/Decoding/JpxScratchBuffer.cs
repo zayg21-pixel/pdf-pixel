@@ -26,14 +26,14 @@ internal sealed class JpxScratchBuffer : IDisposable
     {
         int byteLength = length * Unsafe.SizeOf<T>();
 
-        if (_memory == null || _memory.Memory.Length < byteLength)
+        if (_memory == null || _memory.Length < byteLength)
         {
             _memory?.Dispose();
             _memory = null;
             _memory = _allocator.Rent(byteLength);
         }
 
-        return MemoryMarshal.Cast<byte, T>(_memory.Memory.Span).Slice(0, length);
+        return MemoryMarshal.Cast<byte, T>(_memory.Span).Slice(0, length);
     }
 
     /// <summary>

@@ -10,18 +10,24 @@ namespace PdfPixel.Jbig2;
 /// </summary>
 public sealed class Jbig2Bitmap : IDisposable
 {
-    private readonly Memory<byte> _data;
+    private readonly ArraySegment<byte> _data;
+    private readonly int _length;
     private readonly IJbig2Memory? _memory;
 
     /// <summary>
-    /// Initializes a bitmap over <paramref name="data"/>, which stays the caller's; its rows are
+    /// Initializes a bitmap over <paramref name="memory"/>, which stays the caller's; its rows are
     /// <see cref="GetStride"/> bytes apart.
     /// </summary>
     /// <param name="width">Width in pixels.</param>
     /// <param name="height">Height in pixels.</param>
-    /// <param name="data">The packed rows, at least the stride times the height in bytes.</param>
-    public Jbig2Bitmap(int width, int height, in Memory<byte> data)
+    /// <param name="memory">The packed rows, at least the stride times the height in bytes.</param>
+    public Jbig2Bitmap(int width, int height, IJbig2Memory memory)
     {
+        if (memory == null)
+        {
+            throw new ArgumentNullException(nameof(memory));
+        }
+
         if (width < 0)
         {
             throw new ArgumentOutOfRangeException(nameof(width));
@@ -34,15 +40,16 @@ public sealed class Jbig2Bitmap : IDisposable
 
         int length = GetStride(width) * height;
 
-        if (data.Length < length)
+        if (memory.Length < length)
         {
-            throw new ArgumentOutOfRangeException(nameof(data));
+            throw new ArgumentOutOfRangeException(nameof(memory));
         }
 
         Width = width;
         Height = height;
         Stride = GetStride(width);
-        _data = data.Slice(0, length);
+        _data = memory.Segment;
+        _length = length;
     }
 
     /// <summary>
@@ -66,9 +73,9 @@ public sealed class Jbig2Bitmap : IDisposable
         Height = height;
         Stride = GetStride(width);
 
-        int length = Stride * height;
-        _memory = allocator.Rent(length);
-        _data = _memory.Memory.Slice(0, length);
+        _memory = allocator.Rent(Stride * height);
+        _data = _memory.Segment;
+        _length = Stride * height;
         Fill(defaultPixel);
     }
 
@@ -95,7 +102,7 @@ public sealed class Jbig2Bitmap : IDisposable
     /// <summary>
     /// Gets a read-only span over the underlying packed bitmap data.
     /// </summary>
-    public ReadOnlySpan<byte> ReadOnlyData => _data.Span;
+    public ReadOnlySpan<byte> ReadOnlyData => _data.AsSpan(0, _length);
 
     /// <summary>
     /// Returns the bytes per row of a bitmap <paramref name="width"/> pixels wide.
@@ -108,7 +115,7 @@ public sealed class Jbig2Bitmap : IDisposable
     /// </summary>
     /// <param name="row">Zero-based row index.</param>
     /// <returns>Read-only span covering the row's bytes.</returns>
-    public ReadOnlySpan<byte> GetRowReadOnly(int row) => _data.Span.Slice(row * Stride, Stride);
+    public ReadOnlySpan<byte> GetRowReadOnly(int row) => _data.AsSpan(row * Stride, Stride);
 
     /// <summary>
     /// Gets the pixel value at the given coordinates.
@@ -121,20 +128,22 @@ public sealed class Jbig2Bitmap : IDisposable
     /// <summary>
     /// Returns the pixels over the bitmap's span.
     /// </summary>
-    internal Jbig2BitmapSpan GetSpan() => new(_data.Span, Width, Height, Stride);
+    internal Jbig2BitmapSpan GetSpan() => new(_data.AsSpan(0, _length), Width, Height, Stride);
 
     /// <summary>
     /// Sets every pixel to <paramref name="pixel"/> (0 or 1).
     /// </summary>
     internal void Fill(byte pixel)
     {
+        Span<byte> data = _data.AsSpan(0, _length);
+
         if (pixel != 0)
         {
-            _data.Span.Fill(0xFF);
+            data.Fill(0xFF);
         }
         else
         {
-            _data.Span.Clear();
+            data.Clear();
         }
     }
 

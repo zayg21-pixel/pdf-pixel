@@ -35,7 +35,7 @@ internal sealed class PdfMemoryBlockWriter : IDisposable
     public void WriteByte(byte value)
     {
         EnsureCapacity(_length + 1);
-        _block.Bytes[_block.Offset + _length] = value;
+        _block.Span[_length] = value;
         _length++;
     }
 
@@ -47,7 +47,7 @@ internal sealed class PdfMemoryBlockWriter : IDisposable
     {
         while (true)
         {
-            if (_length == _block.Memory.Length)
+            if (_length == _block.Length)
             {
                 int nextByte = ReadNextByte(source);
 
@@ -59,7 +59,13 @@ internal sealed class PdfMemoryBlockWriter : IDisposable
                 WriteByte((byte)nextByte);
             }
 
-            int read = source.Read(_block.Bytes, _block.Offset + _length, Math.Min(_block.Memory.Length - _length, ReadLength));
+            int count = Math.Min(_block.Length - _length, ReadLength);
+#if NETSTANDARD2_0
+            ArraySegment<byte> segment = _block.Segment;
+            int read = source.Read(segment.Array, segment.Offset + _length, count);
+#else
+            int read = source.Read(_block.Span.Slice(_length, count));
+#endif
 
             if (read == 0)
             {
@@ -102,10 +108,10 @@ internal sealed class PdfMemoryBlockWriter : IDisposable
 
     private void EnsureCapacity(int length)
     {
-        if (length > _block.Memory.Length)
+        if (length > _block.Length)
         {
-            PdfMemoryBlock larger = _memoryPool.Rent(Math.Max(length, _block.Memory.Length * 2), _category);
-            _block.Memory.Span.Slice(0, _length).CopyTo(larger.Memory.Span);
+            PdfMemoryBlock larger = _memoryPool.Rent(Math.Max(length, _block.Length * 2), _category);
+            _block.Span.Slice(0, _length).CopyTo(larger.Span);
             _block.Dispose();
             _block = larger;
         }

@@ -53,7 +53,7 @@ internal sealed class SnapClip : IDisposable
         }
         else
         {
-            Span<byte> bytes = _block.Value.Memory.Span;
+            Span<byte> bytes = _block.Value.Span;
             int runsOffset = GetRunsOffset(_rowCount);
             ReadOnlySpan<int> rowStarts = MemoryMarshal.Cast<byte, int>(bytes.Slice(0, runsOffset));
             int start = rowStarts[y - _top];
@@ -81,7 +81,7 @@ internal sealed class SnapClip : IDisposable
         where TSource : ISnapCoverageSource
     {
         using PdfMemoryBlock row = memoryPool.Rent(SnapClipRuns.GetRowLength(current.Bounds.Width), (int)PdfSnapMemoryCategory.Rasterization);
-        SnapClipBuilder builder = new(current, row.Memory, memoryPool);
+        SnapClipBuilder builder = new(current, row, memoryPool);
         source.Rasterize(ref builder);
 
         return builder.ToClip();

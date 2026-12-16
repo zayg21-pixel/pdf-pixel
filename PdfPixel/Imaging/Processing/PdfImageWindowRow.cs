@@ -70,7 +70,7 @@ internal sealed class PdfImageWindowRow : IDisposable
         PdfImageRowBits.CopyBits(
             source,
             (columnStart - sourceColumnOrigin) * _pixelBits,
-            _row.Memory.Span,
+            _row.Span,
             (columnStart - ColumnStart) * _pixelBits,
             (columnEnd - columnStart) * _pixelBits);
     }
@@ -89,12 +89,12 @@ internal sealed class PdfImageWindowRow : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
 #endif
     public void ClearColumns(int columnStart, int columnEnd)
-        => PdfImageRowBits.ClearBits(_row.Memory.Span, (columnStart - ColumnStart) * _pixelBits, (columnEnd - columnStart) * _pixelBits);
+        => PdfImageRowBits.ClearBits(_row.Span, (columnStart - ColumnStart) * _pixelBits, (columnEnd - columnStart) * _pixelBits);
 
     /// <summary>
     /// Clears every column of the window.
     /// </summary>
-    public void ClearWindow() => _row.Memory.Span.Clear();
+    public void ClearWindow() => _row.Span.Clear();
 
     /// <summary>
     /// Returns the row as written, every bit complemented when the reader inverts its samples, valid until it is written
@@ -102,7 +102,7 @@ internal sealed class PdfImageWindowRow : IDisposable
     /// </summary>
     public ReadOnlySpan<byte> Complete()
     {
-        Span<byte> row = _row.Memory.Span;
+        Span<byte> row = _row.Span;
 
         if (_invertsSamples)
         {

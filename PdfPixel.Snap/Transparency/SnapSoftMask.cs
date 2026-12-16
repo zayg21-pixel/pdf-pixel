@@ -34,7 +34,7 @@ internal sealed class SnapSoftMask : IPdfImageRowTarget, IDisposable
     /// <summary>
     /// Gets the mask value of every pixel of <see cref="Bounds"/>, row by row.
     /// </summary>
-    public Span<float> Values => MemoryMarshal.Cast<byte, float>(_block.Memory.Span);
+    public Span<float> Values => MemoryMarshal.Cast<byte, float>(_block.Span);
 
     /// <summary>
     /// Gets the mask value outside <see cref="Bounds"/>.

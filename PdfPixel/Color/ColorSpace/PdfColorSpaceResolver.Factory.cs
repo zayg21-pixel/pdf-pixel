@@ -43,10 +43,9 @@ internal partial class PdfColorSpaceResolver
         if (lookupObject != null)
         {
             using PdfMemoryBlock lookupBlock = lookupObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
-            ReadOnlyMemory<byte> lookupData = lookupBlock.Memory;
-            if (!lookupData.IsEmpty)
+            if (lookupBlock.Length > 0)
             {
-                lookupTableBytes = lookupData.ToArray();
+                lookupTableBytes = lookupBlock.Span.ToArray();
             }
             else
             {
@@ -187,7 +186,7 @@ internal partial class PdfColorSpaceResolver
         if (pdfObject.HasStream)
         {
             using PdfMemoryBlock iccData = pdfObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
-            iccProfileBytes = iccData.Memory.ToArray();
+            iccProfileBytes = iccData.Span.ToArray();
         }
 
         float[]? range = dictionary.GetArray(PdfTokens.RangeKey)?.GetFloatArray();

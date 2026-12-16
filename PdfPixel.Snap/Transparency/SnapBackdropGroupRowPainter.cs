@@ -1,6 +1,8 @@
 using PdfPixel.Color.Paint;
 using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Painting;
+using PdfPixel.Snap.Rasterization;
+using System;
 
 namespace PdfPixel.Snap.Transparency;
 
@@ -15,8 +17,7 @@ internal readonly struct SnapBackdropGroupRowPainter : ISnapRowPainter
     private readonly SnapColorConverter? _converter;
     private readonly PdfPaint _paint;
     private readonly float[] _backdropColor;
-    private readonly float _backdropAlpha;
-    private readonly PdfPaint _backdropPaint;
+    private readonly SnapElement _backdropElement;
     private readonly float[] _backdropPixel;
     private readonly bool _writesOverBackdrop;
 
@@ -35,8 +36,7 @@ internal readonly struct SnapBackdropGroupRowPainter : ISnapRowPainter
         _converter = target.GetGroupConverter(group, paint);
         _paint = paint;
         _backdropColor = backdropColor;
-        _backdropAlpha = backdropAlpha;
-        _backdropPaint = backdropPaint;
+        _backdropElement = new SnapElement(backdropPaint, backdropAlpha, keptComponents: 0);
         _backdropPixel = new float[componentCount + 1];
         _writesOverBackdrop = backdropAlpha == 1
             && SnapBlendFunctions.IsNormal(backdropPaint.BlendMode)
@@ -52,18 +52,40 @@ internal readonly struct SnapBackdropGroupRowPainter : ISnapRowPainter
     }
 
     /// <inheritdoc />
-    public void PaintRow(int y, int left, int count, in SnapRowValues coverage)
+    public void PaintRow(in SnapCoverageRow row)
     {
-        SnapRowValues mask = _surface.GetMaskRow(y, left, count);
+        SnapRowValues mask = _surface.GetMaskRow(row);
 
-        if (_writesOverBackdrop && coverage.IsOne && mask.IsOne)
+        if (_writesOverBackdrop && mask.IsOne)
         {
-            _surface.Target.ComposeGroupRowOverBackdrop(y, left, count, _group, _converter, _backdropPixel, _paint);
+            ReadOnlySpan<SnapCoverageRun> runs = row.Runs;
+
+            for (int index = 0; index < runs.Length; index++)
+            {
+                SnapCoverageRun run = runs[index];
+
+                if (run.IsFull)
+                {
+                    _surface.Target.ComposeGroupRowOverBackdrop(row.Y, run.Left, run.Count, _group, _converter, _backdropPixel, _paint);
+                }
+                else
+                {
+                    PaintBackdropAndGroup(new SnapCoverageRow(row.Y, row.Left, runs.Slice(index, 1), row.Values), mask);
+                }
+            }
         }
         else
         {
-            _surface.PaintRow(y, left, count, coverage, new SnapRowValues(_backdropColor, true), SnapRowValues.One, SnapRowValues.One, _backdropAlpha, _backdropPaint, keptComponents: 0, mask);
-            _surface.Target.ComposeGroupRow(y, left, count, _group, _converter, coverage, mask, _paint);
+            PaintBackdropAndGroup(row, mask);
         }
+    }
+
+    /// <summary>
+    /// Paints the backdrop, then composites the group over it, through the runs of <paramref name="row"/>.
+    /// </summary>
+    private void PaintBackdropAndGroup(in SnapCoverageRow row, in SnapRowValues mask)
+    {
+        _surface.PaintRow(row, new SnapRowValues(_backdropColor, true), SnapRowValues.One, SnapRowValues.One, _backdropElement, mask);
+        _surface.Target.ComposeGroupRow(row, _group, _converter, mask, _paint);
     }
 }

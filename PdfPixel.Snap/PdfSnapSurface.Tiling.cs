@@ -61,7 +61,7 @@ public sealed partial class PdfSnapSurface
         PdfIntegerRectangle layerBounds = geometry.Bounds;
         using PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(layerBounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
         using SnapLayer layer = SnapLayer.OpenElement(
-            SnapLayer.CreateResult(layerBounds, resolvedGroup, block.Memory),
+            SnapLayer.CreateResult(layerBounds, resolvedGroup, block.Segment),
             layerBounds,
             resolvedGroup,
             _state.Target,
@@ -162,7 +162,7 @@ public sealed partial class PdfSnapSurface
             .WithSpotColorants(_state.Target.SpotColorants);
         using PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(windowBounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
         using SnapLayer layer = SnapLayer.OpenElement(
-            SnapLayer.CreateResult(windowBounds, resolvedGroup, block.Memory),
+            SnapLayer.CreateResult(windowBounds, resolvedGroup, block.Segment),
             windowBounds,
             resolvedGroup,
             parent: null,

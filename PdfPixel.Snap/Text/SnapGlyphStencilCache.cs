@@ -85,7 +85,7 @@ internal sealed class SnapGlyphStencilCache
         {
             using PdfMemoryBlock working = memoryPool.Rent(SnapStencilSink.GetWorkingLength(bounds), (int)PdfSnapMemoryCategory.Rasterization);
 
-            SnapStencilSink sink = new(bounds, working.Memory);
+            SnapStencilSink sink = new(bounds, working);
             rasterizer.Rasterize(edges, PdfPathFillType.Winding, key.AreaCoverage, bounds, ref sink);
 
             return sink.ToStencil(memoryPool, (int)PdfSnapMemoryCategory.GlyphStencils);
@@ -98,7 +98,7 @@ internal sealed class SnapGlyphStencilCache
     private static SnapStencil CreateEmptyStencil(PdfMemoryPool memoryPool)
     {
         PdfMemoryBlock block = memoryPool.Rent(SnapStencil.GetLength(width: 0, height: 0, runCount: 0), (int)PdfSnapMemoryCategory.GlyphStencils);
-        block.Memory.Span.Clear();
+        block.Span.Clear();
 
         return new SnapStencil(left: 0, top: 0, width: 0, height: 0, block);
     }

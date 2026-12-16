@@ -6,6 +6,7 @@ using PdfPixel.Memory;
 using PdfPixel.Snap;
 using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Painting;
+using PdfPixel.Snap.Rasterization;
 using PdfPixel.Snap.Transparency;
 using PdfPixel.Transparency;
 using System;
@@ -22,6 +23,7 @@ public class SnapGroupCompositingTests
 {
     private const float Tolerance = 1e-5f;
     private static readonly PdfIntegerRectangle Pixel = new(0, 0, 1, 1);
+    private static readonly SnapCoverageRun[] PixelRuns = [new SnapCoverageRun(0, 1, isFull: true)];
 
     [Fact]
     public void Element_Normal_IsSourceOver()
@@ -155,7 +157,7 @@ public class SnapGroupCompositingTests
 
         PdfPaint paint = new(PdfPaintStyle.Fill);
         SnapRowValues mask = new([0.25f], false);
-        page.ComposeGroupRow(0, 0, 1, group, page.GetGroupConverter(group, paint), SnapRowValues.One, mask, paint);
+        page.ComposeGroupRow(CreatePixelRow(), group, page.GetGroupConverter(group, paint), mask, paint);
 
         AssertResult(page, [0.25f, 0.25f, 0.25f], 1, 1);
     }
@@ -165,10 +167,16 @@ public class SnapGroupCompositingTests
         SnapRowValues colors = new(color, false);
         SnapRowValues shapes = new([shape], false);
         SnapRowValues alphas = new([alpha], false);
-        SnapSourceRow row = new(0, 0, 1, colors, SnapRowValues.One, shapes, alphas, SnapRowValues.One, 1, alphaIsShape: false, keptComponents: 0);
+        PdfPaint paint = new PdfPaint(PdfPaintStyle.Fill).WithBlendMode(blendMode);
+        SnapElement element = new(paint, constantAlpha: 1, keptComponents: 0);
 
-        layer.Compose(row, blendMode);
+        layer.ComposeRow(new SnapElementRow(CreatePixelRow(), colors, shapes, alphas, SnapRowValues.One), element);
     }
+
+    /// <summary>
+    /// Returns a coverage row of the single pixel the tests composite, fully covered.
+    /// </summary>
+    private static SnapCoverageRow CreatePixelRow() => new(0, 0, PixelRuns, ReadOnlySpan<float>.Empty);
 
     /// <summary>
     /// Reads the layer's pixel, its color divided by its alpha into <paramref name="color"/>.
@@ -245,7 +253,7 @@ public class SnapGroupCompositingTests
             PdfMemoryBlock block = _memoryPool.Rent(SnapLayer.GetResultLength(Pixel, group));
             _blocks.Add(block);
 
-            SnapLayer layer = SnapLayer.OpenElement(SnapLayer.CreateResult(Pixel, group, block.Memory), Pixel, group, parent, keepsShape: true, _scratch, _cache);
+            SnapLayer layer = SnapLayer.OpenElement(SnapLayer.CreateResult(Pixel, group, block.Segment), Pixel, group, parent, keepsShape: true, _scratch, _cache);
             _layers.Add(layer);
 
             return layer;

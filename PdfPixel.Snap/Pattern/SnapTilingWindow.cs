@@ -40,11 +40,11 @@ internal sealed class SnapTilingWindow : IDisposable
 
     public SnapTilingAxis Vertical { get; }
 
-    public Span<float> Colors => MemoryMarshal.Cast<byte, float>(_colors.Memory.Span).Slice(0, _pixelCount * _componentCount);
+    public Span<float> Colors => MemoryMarshal.Cast<byte, float>(_colors.Span).Slice(0, _pixelCount * _componentCount);
 
-    public Span<float> Alphas => MemoryMarshal.Cast<byte, float>(_alphas.Memory.Span).Slice(0, _pixelCount);
+    public Span<float> Alphas => MemoryMarshal.Cast<byte, float>(_alphas.Span).Slice(0, _pixelCount);
 
-    public Span<float> Shapes => MemoryMarshal.Cast<byte, float>(_shapes.Memory.Span).Slice(0, _pixelCount);
+    public Span<float> Shapes => MemoryMarshal.Cast<byte, float>(_shapes.Span).Slice(0, _pixelCount);
 
     /// <summary>
     /// Gets the area of pattern space the window covers.

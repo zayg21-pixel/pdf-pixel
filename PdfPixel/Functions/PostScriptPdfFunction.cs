@@ -147,13 +147,12 @@ public sealed class PostScriptPdfFunction : PdfFunction
         }
 
         using PdfMemoryBlock streamBlock = functionObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
-        ReadOnlyMemory<byte> streamData = streamBlock.Memory;
-        if (streamData.Length == 0)
+        if (streamBlock.Length == 0)
         {
             return null;
         }
 
-        PostScriptEvaluator evaulator = new(streamData.Span, appendExec: true, functionObject.Document.LoggerFactory.CreateLogger<PostScriptEvaluator>());
+        PostScriptEvaluator evaulator = new(streamBlock.Span, appendExec: true, functionObject.Document.LoggerFactory.CreateLogger<PostScriptEvaluator>());
         return new PostScriptPdfFunction(evaulator, PdfRange.FromArray(domain), PdfRange.FromArray(range));
     }
 }

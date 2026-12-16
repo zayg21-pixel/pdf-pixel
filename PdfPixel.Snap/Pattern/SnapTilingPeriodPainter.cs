@@ -1,6 +1,7 @@
 using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 using PdfPixel.Snap.Painting;
+using PdfPixel.Snap.Rasterization;
 using PdfPixel.Snap.Transparency;
 using System;
 using System.Runtime.CompilerServices;
@@ -17,67 +18,69 @@ internal readonly struct SnapTilingPeriodPainter : ISnapRowPainter
     private readonly PdfSnapSurface _surface;
     private readonly SnapTilingWindow _window;
     private readonly PdfMatrix _deviceToPattern;
-    private readonly PdfPaint _paint;
+    private readonly SnapElement _element;
 
     public SnapTilingPeriodPainter(PdfSnapSurface surface, SnapTilingWindow window, in PdfMatrix deviceToPattern, PdfPaint paint)
     {
         _surface = surface;
         _window = window;
         _deviceToPattern = deviceToPattern;
-        _paint = paint;
+        _element = new SnapElement(paint, paint.Alpha, keptComponents: 0);
     }
 
     /// <inheritdoc />
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public void PaintRow(int y, int left, int count, in SnapRowValues coverage)
+    public void PaintRow(in SnapCoverageRow row)
     {
         int componentCount = _surface.ComponentCount;
+        int start = row.Start;
+        int count = row.End - start;
         Span<float> colors = _surface.GetRowColors(count);
         Span<float> objectShapes = _surface.GetRowObjectShapes(count);
         Span<float> alphas = _surface.GetRowAlphas(count);
-        PdfPoint rowStart = _deviceToPattern.MapPoint(new PdfPoint(left + 0.5f, y + 0.5f));
+        PdfPoint rowStart = _deviceToPattern.MapPoint(new PdfPoint(start + 0.5f, row.Y + 0.5f));
         var colorByteCount = (uint)(componentCount * sizeof(float));
-        ref float shape = ref MemoryMarshal.GetReference(coverage.Values);
-        int shapeStep = coverage.Step;
-        ref float color = ref MemoryMarshal.GetReference(colors);
-        ref float objectShape = ref MemoryMarshal.GetReference(objectShapes);
-        ref float alpha = ref MemoryMarshal.GetReference(alphas);
         ref float windowColors = ref MemoryMarshal.GetReference(_window.Colors);
         ref float windowShapes = ref MemoryMarshal.GetReference(_window.Shapes);
         ref float windowAlphas = ref MemoryMarshal.GetReference(_window.Alphas);
 
-        for (int index = 0; index < count; index++)
+        foreach (SnapCoverageRun run in row.Runs)
         {
-            if (shape > 0)
-            {
-                float patternX = rowStart.X + (index * _deviceToPattern.ScaleX);
-                float patternY = rowStart.Y + (index * _deviceToPattern.SkewY);
-                int windowPixel = _window.GetPixel(patternX, patternY);
+            SnapRowValues coverage = row.GetCoverage(run);
+            ref float shape = ref MemoryMarshal.GetReference(coverage.Values);
+            int shapeStep = coverage.Step;
+            int firstIndex = run.Left - start;
+            ref float color = ref Unsafe.Add(ref MemoryMarshal.GetReference(colors), firstIndex * componentCount);
+            ref float objectShape = ref Unsafe.Add(ref MemoryMarshal.GetReference(objectShapes), firstIndex);
+            ref float alpha = ref Unsafe.Add(ref MemoryMarshal.GetReference(alphas), firstIndex);
 
-                Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref color), ref Unsafe.As<float, byte>(ref Unsafe.Add(ref windowColors, windowPixel * componentCount)), colorByteCount);
-                objectShape = Unsafe.Add(ref windowShapes, windowPixel);
-                alpha = Unsafe.Add(ref windowAlphas, windowPixel);
-            }
-            else
+            for (int index = firstIndex; index < firstIndex + run.Count; index++)
             {
-                objectShape = 0;
-                alpha = 0;
-            }
+                if (shape > 0)
+                {
+                    float patternX = rowStart.X + (index * _deviceToPattern.ScaleX);
+                    float patternY = rowStart.Y + (index * _deviceToPattern.SkewY);
+                    int windowPixel = _window.GetPixel(patternX, patternY);
 
-            shape = ref Unsafe.Add(ref shape, shapeStep);
-            color = ref Unsafe.Add(ref color, componentCount);
-            objectShape = ref Unsafe.Add(ref objectShape, 1);
-            alpha = ref Unsafe.Add(ref alpha, 1);
+                    Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref color), ref Unsafe.As<float, byte>(ref Unsafe.Add(ref windowColors, windowPixel * componentCount)), colorByteCount);
+                    objectShape = Unsafe.Add(ref windowShapes, windowPixel);
+                    alpha = Unsafe.Add(ref windowAlphas, windowPixel);
+                }
+                else
+                {
+                    objectShape = 0;
+                    alpha = 0;
+                }
+
+                shape = ref Unsafe.Add(ref shape, shapeStep);
+                color = ref Unsafe.Add(ref color, componentCount);
+                objectShape = ref Unsafe.Add(ref objectShape, 1);
+                alpha = ref Unsafe.Add(ref alpha, 1);
+            }
         }
 
-        SnapRowValues colorValues = new(colors, false);
-        SnapRowValues objectShapeValues = new(objectShapes, false);
-        SnapRowValues alphaValues = new(alphas, false);
-        SnapRowValues mask = _surface.GetMaskRow(y, left, count);
-        SnapSourceRow row = new(y, left, count, colorValues, coverage, objectShapeValues, alphaValues, mask, _paint.Alpha, _paint.AlphaIsShape, keptComponents: 0);
-
-        _surface.Target.Compose(row, _paint.BlendMode);
+        _surface.PaintRow(row, new SnapRowValues(colors, false), new SnapRowValues(objectShapes, false), new SnapRowValues(alphas, false), _element);
     }
 }

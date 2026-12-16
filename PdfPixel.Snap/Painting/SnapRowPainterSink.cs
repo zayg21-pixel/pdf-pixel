@@ -4,8 +4,7 @@ using System.Runtime.CompilerServices;
 namespace PdfPixel.Snap.Painting;
 
 /// <summary>
-/// Hands each run of a coverage row to a painter: a fully covered run with coverage 1, any other run with its coverage
-/// per pixel.
+/// Hands each coverage row that has runs to a painter.
 /// </summary>
 internal readonly struct SnapRowPainterSink<TPainter> : ISnapCoverageSink
     where TPainter : ISnapRowPainter
@@ -20,9 +19,9 @@ internal readonly struct SnapRowPainterSink<TPainter> : ISnapCoverageSink
 #endif
     public void AddRow(in SnapCoverageRow row)
     {
-        foreach (SnapCoverageRun run in row.Runs)
+        if (!row.Runs.IsEmpty)
         {
-            _painter.PaintRow(row.Y, run.Left, run.Count, row.GetCoverage(run));
+            _painter.PaintRow(row);
         }
     }
 }

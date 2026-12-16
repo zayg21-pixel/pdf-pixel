@@ -1,6 +1,9 @@
 using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
+using PdfPixel.Memory;
 using PdfPixel.Snap.Painting;
+using PdfPixel.Snap.Rasterization;
+using PdfPixel.Snap.Transparency;
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -13,12 +16,11 @@ namespace PdfPixel.Snap.Shading;
 internal readonly struct SnapFunctionShadingPainter : ISnapRowPainter
 {
     private readonly PdfSnapSurface _surface;
-    private readonly Memory<byte> _gridColors;
+    private readonly PdfMemoryBlock _gridColors;
     private readonly int _width;
     private readonly int _height;
     private readonly PdfMatrix _deviceToGrid;
-    private readonly PdfPaint _paint;
-    private readonly ulong _keptComponents;
+    private readonly SnapElement _element;
 
     /// <summary>
     /// Initializes a painter of the grid of <paramref name="width"/> by <paramref name="height"/> colors held as floats
@@ -26,7 +28,7 @@ internal readonly struct SnapFunctionShadingPainter : ISnapRowPainter
     /// </summary>
     public SnapFunctionShadingPainter(
         PdfSnapSurface surface,
-        in Memory<byte> gridColors,
+        in PdfMemoryBlock gridColors,
         int width,
         int height,
         in PdfMatrix deviceToGrid,
@@ -38,37 +40,43 @@ internal readonly struct SnapFunctionShadingPainter : ISnapRowPainter
         _width = width;
         _height = height;
         _deviceToGrid = deviceToGrid;
-        _paint = paint;
-        _keptComponents = keptComponents;
+        _element = new SnapElement(paint, paint.Alpha, keptComponents);
     }
 
     /// <inheritdoc />
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public void PaintRow(int y, int left, int count, in SnapRowValues coverage)
+    public void PaintRow(in SnapCoverageRow row)
     {
         int componentCount = _surface.ComponentCount;
-        Span<float> colors = _surface.GetRowColors(count);
-        PdfPoint rowStart = _deviceToGrid.MapPoint(new PdfPoint(left + 0.5f, y + 0.5f));
-        ref float shape = ref MemoryMarshal.GetReference(coverage.Values);
-        int shapeStep = coverage.Step;
-        ref float color = ref MemoryMarshal.GetReference(colors);
+        int start = row.Start;
+        Span<float> colors = _surface.GetRowColors(row.End - start);
+        PdfPoint rowStart = _deviceToGrid.MapPoint(new PdfPoint(start + 0.5f, row.Y + 0.5f));
         ref float gridColors = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(_gridColors.Span));
 
-        for (int index = 0; index < count; index++)
+        foreach (SnapCoverageRun run in row.Runs)
         {
-            if (shape > 0)
-            {
-                PdfPoint gridPoint = new(rowStart.X + (index * _deviceToGrid.ScaleX), rowStart.Y + (index * _deviceToGrid.SkewY));
-                SampleBilinear(ref gridColors, gridPoint, componentCount, ref color);
-            }
+            SnapRowValues coverage = row.GetCoverage(run);
+            ref float shape = ref MemoryMarshal.GetReference(coverage.Values);
+            int shapeStep = coverage.Step;
+            int firstIndex = run.Left - start;
+            ref float color = ref Unsafe.Add(ref MemoryMarshal.GetReference(colors), firstIndex * componentCount);
 
-            shape = ref Unsafe.Add(ref shape, shapeStep);
-            color = ref Unsafe.Add(ref color, componentCount);
+            for (int index = firstIndex; index < firstIndex + run.Count; index++)
+            {
+                if (shape > 0)
+                {
+                    PdfPoint gridPoint = new(rowStart.X + (index * _deviceToGrid.ScaleX), rowStart.Y + (index * _deviceToGrid.SkewY));
+                    SampleBilinear(ref gridColors, gridPoint, componentCount, ref color);
+                }
+
+                shape = ref Unsafe.Add(ref shape, shapeStep);
+                color = ref Unsafe.Add(ref color, componentCount);
+            }
         }
 
-        _surface.PaintRow(y, left, count, coverage, new SnapRowValues(colors, false), SnapRowValues.One, SnapRowValues.One, _paint.Alpha, _paint, _keptComponents);
+        _surface.PaintRow(row, new SnapRowValues(colors, false), SnapRowValues.One, SnapRowValues.One, _element);
     }
 
 #if NETSTANDARD2_0

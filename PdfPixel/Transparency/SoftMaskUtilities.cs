@@ -59,7 +59,7 @@ internal static class SoftMaskUtilities
         in PdfMatrix worldToMaskForm)
     {
         using PdfMemoryBlock contentBlock = maskForm.Stream.DecodeAsMemory((int)PdfMemoryCategory.ContentStreams, expectedLength: null, sourceState.ExecutionObserver);
-        ReadOnlyMemory<byte> contentData = contentBlock.Memory;
+        ReadOnlySpan<byte> contentData = contentBlock.Span;
 
         if (contentData.IsEmpty)
         {
@@ -85,7 +85,7 @@ internal static class SoftMaskUtilities
 
         PdfCommandRecorder recorder = new();
         PdfContentStreamRenderer contentRenderer = new(renderer, maskHost);
-        PdfParseContext parseContext = new(contentData, maskHost.Document);
+        PdfParseContext parseContext = new(contentData, maskHost.Document, new PdfContentStreamCursor());
         PdfContentStreamScope contentStreamScope = new(PdfContentStreamType.SoftMask);
         recorder.Process(new BeginScopeCommand(contentStreamScope));
         contentRenderer.RenderContext(recorder, ref parseContext, maskState);

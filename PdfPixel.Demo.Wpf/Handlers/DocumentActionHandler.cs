@@ -342,7 +342,7 @@ public sealed class DocumentActionHandler
 
         using PdfMemoryBlock data = embeddedFile.Stream.DecodeAsMemory((int)PdfMemoryCategory.EmbeddedFiles);
 
-        return data.Memory.ToArray();
+        return data.Span.ToArray();
     }
 
     private static string GetFileName(PdfFileSpecification fileSpecification)

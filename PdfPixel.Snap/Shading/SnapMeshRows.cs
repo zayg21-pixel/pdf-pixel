@@ -38,7 +38,7 @@ internal sealed class SnapMeshRows : IDisposable
 #endif
     public SnapMeshRows(
         PdfVertices mesh,
-        in Memory<byte> devicePositions,
+        in Span<byte> devicePositions,
         in PdfIntegerRectangle meshBounds,
         SnapColorConverter converter,
         int componentCount,
@@ -61,12 +61,12 @@ internal sealed class SnapMeshRows : IDisposable
         _shapes = memoryPool.Rent(meshBounds.Width * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
 
         // The active triangles' storage holds every triangle's rows, by mesh order, until they are sorted by first row.
-        ref SnapMeshTriangleRows triangleRows = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapMeshTriangleRows>(_activeTriangles.Memory.Span));
-        ref SnapMeshTriangleRows orderedTriangles = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapMeshTriangleRows>(_orderedTriangles.Memory.Span));
-        ref int rowEnds = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(_rowEnds.Memory.Span));
-        ref SnapTriangle triangles = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapTriangle>(_triangles.Memory.Span));
-        ref PdfPoint positions = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, PdfPoint>(devicePositions.Span));
-        MemoryMarshal.Cast<byte, int>(_rowEnds.Memory.Span).Clear();
+        ref SnapMeshTriangleRows triangleRows = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapMeshTriangleRows>(_activeTriangles.Span));
+        ref SnapMeshTriangleRows orderedTriangles = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapMeshTriangleRows>(_orderedTriangles.Span));
+        ref int rowEnds = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(_rowEnds.Span));
+        ref SnapTriangle triangles = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapTriangle>(_triangles.Span));
+        ref PdfPoint positions = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, PdfPoint>(devicePositions));
+        MemoryMarshal.Cast<byte, int>(_rowEnds.Span).Clear();
 
         for (int triangleIndex = 0; triangleIndex < triangleCount; triangleIndex++)
         {
@@ -112,14 +112,14 @@ internal sealed class SnapMeshRows : IDisposable
     /// <paramref name="count"/> pixels.
     /// </summary>
     public ReadOnlySpan<float> GetColors(int left, int count)
-        => MemoryMarshal.Cast<byte, float>(_colors.Memory.Span).Slice((left - _meshBounds.Left) * _componentCount, count * _componentCount);
+        => MemoryMarshal.Cast<byte, float>(_colors.Span).Slice((left - _meshBounds.Left) * _componentCount, count * _componentCount);
 
     /// <summary>
     /// Gets the shapes of the current row from column <paramref name="left"/>, 1 where a triangle claims the pixel and 0
     /// elsewhere.
     /// </summary>
     public ReadOnlySpan<float> GetShapes(int left, int count)
-        => MemoryMarshal.Cast<byte, float>(_shapes.Memory.Span).Slice(left - _meshBounds.Left, count);
+        => MemoryMarshal.Cast<byte, float>(_shapes.Span).Slice(left - _meshBounds.Left, count);
 
     /// <summary>
     /// Makes row <paramref name="y"/> the current row; rows are taken top to bottom, each once or more in a row.
@@ -134,9 +134,9 @@ internal sealed class SnapMeshRows : IDisposable
             return;
         }
 
-        ref SnapMeshTriangleRows orderedTriangles = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapMeshTriangleRows>(_orderedTriangles.Memory.Span));
-        ref SnapMeshTriangleRows activeTriangles = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapMeshTriangleRows>(_activeTriangles.Memory.Span));
-        ref int rowEnds = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(_rowEnds.Memory.Span));
+        ref SnapMeshTriangleRows orderedTriangles = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapMeshTriangleRows>(_orderedTriangles.Span));
+        ref SnapMeshTriangleRows activeTriangles = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapMeshTriangleRows>(_activeTriangles.Span));
+        ref int rowEnds = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(_rowEnds.Span));
         int rowStart = (_nextRow == _meshBounds.Top) ? 0 : Unsafe.Add(ref rowEnds, _nextRow - _meshBounds.Top - 1);
 
         for (int row = _nextRow; row <= y; row++)
@@ -162,10 +162,10 @@ internal sealed class SnapMeshRows : IDisposable
         }
 
         _activeCount = keptCount;
-        _colors.Memory.Span.Clear();
-        _shapes.Memory.Span.Clear();
+        _colors.Span.Clear();
+        _shapes.Span.Clear();
 
-        ref SnapTriangle triangles = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapTriangle>(_triangles.Memory.Span));
+        ref SnapTriangle triangles = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapTriangle>(_triangles.Span));
         PdfIntegerRectangle rowBounds = new(_meshBounds.Left, y, _meshBounds.Right, y + 1);
 
         for (int index = 0; index < _activeCount; index++)
@@ -260,9 +260,9 @@ internal sealed class SnapMeshRows : IDisposable
             _mesh.ComponentCount,
             rowBounds,
             _componentCount,
-            _components.Memory,
-            _colors.Memory,
-            _shapes.Memory);
+            _components,
+            _colors,
+            _shapes);
 
         SnapRasterizer.FillTriangle(triangle, rowBounds, ref sink);
     }

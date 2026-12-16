@@ -182,7 +182,7 @@ public sealed partial class PdfSnapSurface
         PdfMatrix deviceMatrix = _state.DeviceMatrix;
         int vertexCount = mesh.Positions.Length;
         using PdfMemoryBlock positionsBlock = Scratch.MemoryPool.Rent(vertexCount * Unsafe.SizeOf<PdfPoint>(), (int)PdfSnapMemoryCategory.Shadings);
-        Span<PdfPoint> devicePositions = MemoryMarshal.Cast<byte, PdfPoint>(positionsBlock.Memory.Span);
+        Span<PdfPoint> devicePositions = MemoryMarshal.Cast<byte, PdfPoint>(positionsBlock.Span);
         float minX = float.MaxValue;
         float minY = float.MaxValue;
         float maxX = float.MinValue;
@@ -205,7 +205,7 @@ public sealed partial class PdfSnapSurface
             return;
         }
 
-        using SnapMeshRows rows = new(mesh, positionsBlock.Memory, meshBounds, converter, ComponentCount, Scratch.MemoryPool);
+        using SnapMeshRows rows = new(mesh, positionsBlock.Span, meshBounds, converter, ComponentCount, Scratch.MemoryPool);
         SnapMeshPainter painter = new(this, rows, paint, GetKeptComponents(paint, converter));
         Draw(new SnapRectangleSource(Rasterizer, meshBounds, GetDrawLimits()), painter);
     }
@@ -229,7 +229,7 @@ public sealed partial class PdfSnapSurface
         int componentCount = ComponentCount;
         using PdfMemoryBlock gridColorsBlock = Scratch.MemoryPool.Rent(width * height * componentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
 
-        Span<float> gridColors = MemoryMarshal.Cast<byte, float>(gridColorsBlock.Memory.Span);
+        Span<float> gridColors = MemoryMarshal.Cast<byte, float>(gridColorsBlock.Span);
         int gridRowLength = width * componentCount;
 
         for (int row = 0; row < height; row++)
@@ -242,7 +242,7 @@ public sealed partial class PdfSnapSurface
         PdfRectangle gridFootprint = new(0, 0, width, height);
         PdfIntegerRectangle? pixels = PdfSnapGrid.GetImagePixels(gridFootprint, placement);
 
-        SnapFunctionShadingPainter painter = new(this, gridColorsBlock.Memory, width, height, placement.Invert(), paint, GetKeptComponents(paint, converter));
+        SnapFunctionShadingPainter painter = new(this, gridColorsBlock, width, height, placement.Invert(), paint, GetKeptComponents(paint, converter));
 
         if (pixels != null)
         {

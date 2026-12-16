@@ -1,4 +1,5 @@
 using PdfPixel.Geometry;
+using PdfPixel.Memory;
 using System;
 
 namespace PdfPixel.Imaging.Processing;
@@ -8,11 +9,11 @@ namespace PdfPixel.Imaging.Processing;
 /// </summary>
 public readonly struct PdfImageTile
 {
-    private readonly ReadOnlyMemory<byte> _data;
+    private readonly ArraySegment<byte> _data;
     private readonly int _rowStride;
 
     /// <summary>
-    /// Initializes a view over <paramref name="data"/>.
+    /// Initializes a view over the bytes of <paramref name="data"/>, kept by the caller.
     /// </summary>
     /// <param name="data">The samples, the first byte holding the first row of the tile.</param>
     /// <param name="rowStride">The number of bytes from one row to the next.</param>
@@ -21,14 +22,14 @@ public readonly struct PdfImageTile
     /// <param name="bitsPerComponent">The bit depth of a component.</param>
     /// <param name="componentCount">The number of components of a sample.</param>
     public PdfImageTile(
-        in ReadOnlyMemory<byte> data,
+        in PdfMemoryBlock data,
         int rowStride,
         in PdfIntegerRectangle bounds,
         int columnOrigin,
         int bitsPerComponent,
         int componentCount)
     {
-        _data = data;
+        _data = data.Segment;
         _rowStride = rowStride;
         Bounds = bounds;
         ColumnOrigin = columnOrigin;
@@ -59,7 +60,7 @@ public readonly struct PdfImageTile
     /// <summary>
     /// Returns the bytes of the grid's sample row <paramref name="row"/>, from <see cref="ColumnOrigin"/>.
     /// </summary>
-    public ReadOnlySpan<byte> GetRow(int row) => _data.Span.Slice((row - Bounds.Top) * _rowStride, _rowStride);
+    public ReadOnlySpan<byte> GetRow(int row) => _data.AsSpan((row - Bounds.Top) * _rowStride, _rowStride);
 
     /// <summary>
     /// Returns the code of component <paramref name="component"/> at the grid's sample <paramref name="column"/> of

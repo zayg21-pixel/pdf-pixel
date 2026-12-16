@@ -26,7 +26,7 @@ public sealed class PdfMemoryBlockStream : Stream
     public override bool CanWrite => false;
 
     /// <inheritdoc />
-    public override long Length => _block.Memory.Length;
+    public override long Length => _block.Length;
 
     /// <inheritdoc />
     public override long Position
@@ -60,7 +60,7 @@ public sealed class PdfMemoryBlockStream : Stream
             return -1;
         }
 
-        byte value = _block.Memory.Span[(int)_position];
+        byte value = _block.Span[(int)_position];
         _position++;
 
         return value;
@@ -101,7 +101,7 @@ public sealed class PdfMemoryBlockStream : Stream
         }
 
         var count = (int)Math.Min(buffer.Length, Length - _position);
-        _block.Memory.Span.Slice((int)_position, count).CopyTo(buffer);
+        _block.Span.Slice((int)_position, count).CopyTo(buffer);
         _position += count;
 
         return count;

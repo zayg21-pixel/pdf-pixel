@@ -22,13 +22,20 @@ internal sealed class SnapRasterizer : IDisposable
     private readonly PdfMemoryPool _memoryPool;
     private readonly SnapEdgeList _outline;
     private PdfMemoryBlock? _working;
-    private Memory<byte> _edges;
-    private Memory<byte> _rowEnds;
-    private Memory<byte> _activeEdges;
-    private Memory<byte> _accumulation;
-    private Memory<byte> _coverage;
-    private Memory<byte> _runs;
-    private Memory<byte> _crossingPositions;
+    private int _edgesOffset;
+    private int _edgesLength;
+    private int _activeEdgesOffset;
+    private int _activeEdgesLength;
+    private int _rowEndsOffset;
+    private int _rowEndsLength;
+    private int _runsOffset;
+    private int _runsLength;
+    private int _accumulationOffset;
+    private int _accumulationLength;
+    private int _coverageOffset;
+    private int _coverageLength;
+    private int _crossingPositionsOffset;
+    private int _crossingPositionsLength;
     private int _touchedLeft;
     private int _touchedRight;
 
@@ -88,31 +95,34 @@ internal sealed class SnapRasterizer : IDisposable
             return;
         }
 
-        Memory<byte> working = GetWorkingMemory(GetWorkingLength(edges.Edges.Length, bounds.Value, areaCoverage));
-        RasterizeWithin(edges.Edges, fillType, areaCoverage, bounds.Value, working, ref sink);
+        EnsureWorkingMemory(GetWorkingLength(edges.Edges.Length, bounds.Value, areaCoverage));
+        RasterizeWithin(edges.Edges, fillType, areaCoverage, bounds.Value, ref sink);
     }
 
     /// <summary>
-    /// Returns <paramref name="length"/> bytes of the kept working memory, renting a block at least twice as large when
+    /// Keeps working memory at least <paramref name="length"/> bytes long, renting a block at least twice as large when
     /// the kept one is too small.
     /// </summary>
-    private Memory<byte> GetWorkingMemory(int length)
+    private void EnsureWorkingMemory(int length)
     {
-        if (_working == null || _working.Value.Memory.Length < length)
+        if (_working == null || _working.Value.Length < length)
         {
             int capacity = length;
 
             if (_working != null)
             {
-                capacity = Math.Max(length, _working.Value.Memory.Length * 2);
+                capacity = Math.Max(length, _working.Value.Length * 2);
                 _working.Value.Dispose();
             }
 
             _working = _memoryPool.Rent(capacity, (int)PdfSnapMemoryCategory.Rasterization);
         }
-
-        return _working.Value.Memory.Slice(0, length);
     }
+
+    /// <summary>
+    /// Returns <paramref name="length"/> bytes of the working memory from <paramref name="offset"/>.
+    /// </summary>
+    private Span<byte> GetWorkingBytes(int offset, int length) => _working.GetValueOrDefault().Segment.AsSpan(offset, length);
 
     /// <summary>
     /// Returns the pixels of <paramref name="limits"/> the edges reach, or <see langword="null"/> when there are none.
@@ -135,50 +145,43 @@ internal sealed class SnapRasterizer : IDisposable
         return bounds;
     }
 
-    private void RasterizeWithin<TSink>(in ReadOnlySpan<SnapEdge> edgeSpan, PdfPathFillType fillType, bool areaCoverage, in PdfIntegerRectangle bounds, in Memory<byte> memory, ref TSink sink)
+    private void RasterizeWithin<TSink>(in ReadOnlySpan<SnapEdge> edgeSpan, PdfPathFillType fillType, bool areaCoverage, in PdfIntegerRectangle bounds, ref TSink sink)
         where TSink : ISnapCoverageSink
     {
         int edgeCount = edgeSpan.Length;
         int width = bounds.Width;
-        int edgesLength = edgeCount * Unsafe.SizeOf<PreparedEdge>();
-        int activeEdgesLength = edgeCount * sizeof(int);
-        int rowEndsLength = (bounds.Height + 1) * sizeof(int);
-        int runsLength = width * Unsafe.SizeOf<SnapCoverageRun>();
-        int accumulationLength = 0;
-        int coverageLength = 0;
-        int crossingPositionsLength = 0;
+
+        _edgesLength = edgeCount * Unsafe.SizeOf<PreparedEdge>();
+        _activeEdgesLength = edgeCount * sizeof(int);
+        _rowEndsLength = (bounds.Height + 1) * sizeof(int);
+        _runsLength = width * Unsafe.SizeOf<SnapCoverageRun>();
+        _accumulationLength = 0;
+        _coverageLength = 0;
+        _crossingPositionsLength = 0;
 
         if (areaCoverage)
         {
-            accumulationLength = (width + 2) * sizeof(float);
-            coverageLength = width * sizeof(float);
+            _accumulationLength = (width + 2) * sizeof(float);
+            _coverageLength = width * sizeof(float);
         }
         else
         {
-            crossingPositionsLength = edgeCount * sizeof(float);
+            _crossingPositionsLength = edgeCount * sizeof(float);
         }
 
-        int offset = 0;
-
-        _edges = memory.Slice(offset, edgesLength);
-        offset += edgesLength;
-        _activeEdges = memory.Slice(offset, activeEdgesLength);
-        offset += activeEdgesLength;
-        _rowEnds = memory.Slice(offset, rowEndsLength);
-        offset += rowEndsLength;
-        _runs = memory.Slice(offset, runsLength);
-        offset += runsLength;
-        _accumulation = memory.Slice(offset, accumulationLength);
-        offset += accumulationLength;
-        _coverage = memory.Slice(offset, coverageLength);
-        offset += coverageLength;
-        _crossingPositions = memory.Slice(offset, crossingPositionsLength);
+        _edgesOffset = 0;
+        _activeEdgesOffset = _edgesOffset + _edgesLength;
+        _rowEndsOffset = _activeEdgesOffset + _activeEdgesLength;
+        _runsOffset = _rowEndsOffset + _rowEndsLength;
+        _accumulationOffset = _runsOffset + _runsLength;
+        _coverageOffset = _accumulationOffset + _accumulationLength;
+        _crossingPositionsOffset = _coverageOffset + _coverageLength;
 
         PrepareEdges(edgeSpan, bounds, areaCoverage);
 
         if (areaCoverage)
         {
-            _accumulation.Span.Clear();
+            GetWorkingBytes(_accumulationOffset, _accumulationLength).Clear();
             RasterizeArea(fillType, bounds, ref sink);
         }
         else
@@ -268,7 +271,7 @@ internal sealed class SnapRasterizer : IDisposable
 
     /// <summary>
     /// Prepares the edges that take part in a row of <paramref name="bounds"/>, grouped by their first row:
-    /// <see cref="_rowEnds"/> holds, per row from the top of <paramref name="bounds"/>, where the group of that row ends.
+    /// The row ends of the working memory hold, per row from the top of <paramref name="bounds"/>, where the group of that row ends.
     /// </summary>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
@@ -277,7 +280,7 @@ internal sealed class SnapRasterizer : IDisposable
     {
         int edgeCount = edges.Length;
         int height = bounds.Height;
-        Span<int> rowEndValues = MemoryMarshal.Cast<byte, int>(_rowEnds.Span);
+        Span<int> rowEndValues = MemoryMarshal.Cast<byte, int>(GetWorkingBytes(_rowEndsOffset, _rowEndsLength));
 
         rowEndValues.Clear();
 
@@ -285,7 +288,7 @@ internal sealed class SnapRasterizer : IDisposable
         int left = bounds.Left;
         ref SnapEdge firstEdge = ref MemoryMarshal.GetReference(edges);
         ref int rowEnds = ref MemoryMarshal.GetReference(rowEndValues);
-        ref PreparedEdge preparedEdges = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, PreparedEdge>(_edges.Span));
+        ref PreparedEdge preparedEdges = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, PreparedEdge>(GetWorkingBytes(_edgesOffset, _edgesLength)));
         ref SnapEdge edge = ref firstEdge;
 
         for (int index = 0; index < edgeCount; index++)
@@ -334,10 +337,10 @@ internal sealed class SnapRasterizer : IDisposable
         int width = bounds.Width;
         int nextEdge = 0;
         int activeCount = 0;
-        ref int rowEnds = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(_rowEnds.Span));
-        ref int activeEdges = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(_activeEdges.Span));
-        ref PreparedEdge preparedEdges = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, PreparedEdge>(_edges.Span));
-        ref float accumulation = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(_accumulation.Span));
+        ref int rowEnds = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(GetWorkingBytes(_rowEndsOffset, _rowEndsLength)));
+        ref int activeEdges = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(GetWorkingBytes(_activeEdgesOffset, _activeEdgesLength)));
+        ref PreparedEdge preparedEdges = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, PreparedEdge>(GetWorkingBytes(_edgesOffset, _edgesLength)));
+        ref float accumulation = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(GetWorkingBytes(_accumulationOffset, _accumulationLength)));
 
         for (int y = bounds.Top; y < bounds.Bottom; y++)
         {
@@ -511,9 +514,9 @@ internal sealed class SnapRasterizer : IDisposable
     private void EmitAreaRow<TSink>(int y, int left, int width, PdfPathFillType fillType, ref TSink sink)
         where TSink : ISnapCoverageSink
     {
-        Span<float> accumulationValues = MemoryMarshal.Cast<byte, float>(_accumulation.Span);
-        Span<float> coverageValues = MemoryMarshal.Cast<byte, float>(_coverage.Span);
-        Span<SnapCoverageRun> runs = MemoryMarshal.Cast<byte, SnapCoverageRun>(_runs.Span);
+        Span<float> accumulationValues = MemoryMarshal.Cast<byte, float>(GetWorkingBytes(_accumulationOffset, _accumulationLength));
+        Span<float> coverageValues = MemoryMarshal.Cast<byte, float>(GetWorkingBytes(_coverageOffset, _coverageLength));
+        Span<SnapCoverageRun> runs = MemoryMarshal.Cast<byte, SnapCoverageRun>(GetWorkingBytes(_runsOffset, _runsLength));
         int firstColumn = _touchedLeft;
         int endColumn = Math.Min(width, _touchedRight + 1);
         int runCount = 0;
@@ -573,10 +576,10 @@ internal sealed class SnapRasterizer : IDisposable
     {
         int nextEdge = 0;
         int activeCount = 0;
-        ref int rowEnds = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(_rowEnds.Span));
-        ref int activeEdges = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(_activeEdges.Span));
-        ref float crossingPositions = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(_crossingPositions.Span));
-        ref PreparedEdge preparedEdges = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, PreparedEdge>(_edges.Span));
+        ref int rowEnds = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(GetWorkingBytes(_rowEndsOffset, _rowEndsLength)));
+        ref int activeEdges = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(GetWorkingBytes(_activeEdgesOffset, _activeEdgesLength)));
+        ref float crossingPositions = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(GetWorkingBytes(_crossingPositionsOffset, _crossingPositionsLength)));
+        ref PreparedEdge preparedEdges = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, PreparedEdge>(GetWorkingBytes(_edgesOffset, _edgesLength)));
 
         for (int y = bounds.Top; y < bounds.Bottom; y++)
         {
@@ -616,12 +619,12 @@ internal sealed class SnapRasterizer : IDisposable
                     y,
                     bounds.Left,
                     bounds.Width,
-                    MemoryMarshal.Cast<byte, PreparedEdge>(_edges.Span),
-                    MemoryMarshal.Cast<byte, int>(_activeEdges.Span),
-                    MemoryMarshal.Cast<byte, float>(_crossingPositions.Span),
+                    MemoryMarshal.Cast<byte, PreparedEdge>(GetWorkingBytes(_edgesOffset, _edgesLength)),
+                    MemoryMarshal.Cast<byte, int>(GetWorkingBytes(_activeEdgesOffset, _activeEdgesLength)),
+                    MemoryMarshal.Cast<byte, float>(GetWorkingBytes(_crossingPositionsOffset, _crossingPositionsLength)),
                     keptCount,
                     fillType,
-                    MemoryMarshal.Cast<byte, SnapCoverageRun>(_runs.Span),
+                    MemoryMarshal.Cast<byte, SnapCoverageRun>(GetWorkingBytes(_runsOffset, _runsLength)),
                     ref sink);
             }
         }

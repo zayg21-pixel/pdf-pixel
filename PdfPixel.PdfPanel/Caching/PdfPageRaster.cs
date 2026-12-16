@@ -33,7 +33,7 @@ internal sealed class PdfPageRaster : IDisposable
     {
         PdfMemoryBlock block = memoryPool.Rent(width * height * PdfPageRasterExtensions.RasterBytesPerPixel, (int)category);
 
-        return new PdfPageRaster(block, PdfPageRasterExtensions.CreateOpaqueSamples(block.Memory, width, height, channelOrder));
+        return new PdfPageRaster(block, PdfPageRasterExtensions.CreateOpaqueSamples(block.Segment, width, height, channelOrder));
     }
 
     /// <inheritdoc />

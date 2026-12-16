@@ -29,8 +29,7 @@ internal sealed partial class SnapLayer : IDisposable
     private readonly PdfIntegerRectangle _backdropBounds;
     private readonly SnapScratchBuffer _scratch;
     private readonly PdfSnapCache _cache;
-    private readonly SnapRowSpans _paintedRows;
-    private readonly SnapRowSpans _elementRows;
+    private readonly SnapRowSpans _rowSpans;
 
     private SnapLayer(
         PdfImageSamples result,
@@ -60,8 +59,7 @@ internal sealed partial class SnapLayer : IDisposable
         _componentCount = group.ComponentCount;
         _pixelStride = _componentCount + 1;
         _pixels = new SnapLayerPixels(result, Bounds, _componentCount);
-        _paintedRows = new SnapRowSpans(Bounds, _scratch.MemoryPool);
-        _elementRows = new SnapRowSpans(Bounds, _scratch.MemoryPool);
+        _rowSpans = new SnapRowSpans(Bounds, _scratch.MemoryPool);
         Result = result;
 
         int pixelCount = Bounds.Width * Bounds.Height;
@@ -90,12 +88,11 @@ internal sealed partial class SnapLayer : IDisposable
 
             _groupAlpha = RentPlane(pixelCount);
             CopyInitialBackdrop();
-            _paintedRows.Add(_backdropBounds);
+            _rowSpans.AddPainted(_backdropBounds);
         }
         else
         {
-            _paintedRows.Add(painted);
-            _elementRows.Add(painted);
+            _rowSpans.Add(painted);
         }
     }
 
@@ -141,17 +138,17 @@ internal sealed partial class SnapLayer : IDisposable
     /// Gets the pixels where a child group's backdrop may not be transparent: those painted so far or, in a knockout
     /// group, those of its own initial backdrop.
     /// </summary>
-    public PdfIntegerRectangle BackdropBounds => Knockout ? _backdropBounds : _paintedRows.Bounds;
+    public PdfIntegerRectangle BackdropBounds => Knockout ? _backdropBounds : _rowSpans.PaintedBounds;
 
     /// <summary>
     /// Gets the pixels painted so far, initial backdrop included; every pixel outside is transparent.
     /// </summary>
-    public PdfIntegerRectangle PaintedBounds => _paintedRows.Bounds;
+    public PdfIntegerRectangle PaintedBounds => _rowSpans.PaintedBounds;
 
     /// <summary>
     /// Gets the pixels the layer's own elements painted.
     /// </summary>
-    public PdfIntegerRectangle ElementBounds => _elementRows.Bounds;
+    public PdfIntegerRectangle ElementBounds => _rowSpans.ElementBounds;
 
     public bool Knockout { get; }
 
@@ -193,11 +190,7 @@ internal sealed partial class SnapLayer : IDisposable
         return _cache.GetColorConverter(key);
     }
 
-    private void MarkPainted(int y, int left, int count)
-    {
-        _paintedRows.Add(y, left, left + count);
-        _elementRows.Add(y, left, left + count);
-    }
+    private void MarkPainted(int y, int left, int count) => _rowSpans.Add(y, left, left + count);
 
     /// <summary>
     /// Returns the group shapes of a run, empty when the layer does not keep its group shape.
@@ -214,6 +207,37 @@ internal sealed partial class SnapLayer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Returns the group alphas of a run, empty when the layer has no group alpha.
+    /// </summary>
+    private Span<float> GetGroupAlphas(int firstPixel, int count)
+    {
+        if (_groupAlpha == null)
+        {
+            return Span<float>.Empty;
+        }
+        else
+        {
+            return AsFloats(_groupAlpha.Value, firstPixel, count);
+        }
+    }
+
+    /// <summary>
+    /// Returns the <paramref name="count"/> values of a plane row from <paramref name="offset"/>, empty when the layer
+    /// does not keep the plane.
+    /// </summary>
+    private static Span<float> SliceRow(in Span<float> values, int offset, int count)
+    {
+        if (values.IsEmpty)
+        {
+            return values;
+        }
+        else
+        {
+            return values.Slice(offset, count);
+        }
+    }
+
     private int GetPixelIndex(int x, int y) => ((y - Bounds.Top) * Bounds.Width) + (x - Bounds.Left);
 
     /// <summary>
@@ -222,7 +246,7 @@ internal sealed partial class SnapLayer : IDisposable
     private PdfMemoryBlock RentPlane(int valueCount)
     {
         PdfMemoryBlock block = _scratch.MemoryPool.Rent(valueCount * sizeof(float), (int)PdfSnapMemoryCategory.Layers);
-        block.Memory.Span.Clear();
+        block.Span.Clear();
 
         return block;
     }
@@ -316,7 +340,7 @@ internal sealed partial class SnapLayer : IDisposable
     }
 
     private static Span<float> AsFloats(scoped in PdfMemoryBlock block, int firstValue, int valueCount)
-        => MemoryMarshal.Cast<byte, float>(block.Memory.Span).Slice(firstValue, valueCount);
+        => MemoryMarshal.Cast<byte, float>(block.Span).Slice(firstValue, valueCount);
 
     /// <summary>
     /// Returns the bounds a layer opened over <paramref name="bounds"/> covers: empty when they hold no pixel.
@@ -338,7 +362,6 @@ internal sealed partial class SnapLayer : IDisposable
     {
         _groupAlpha?.Dispose();
         _groupShape?.Dispose();
-        _paintedRows.Dispose();
-        _elementRows.Dispose();
+        _rowSpans.Dispose();
     }
 }

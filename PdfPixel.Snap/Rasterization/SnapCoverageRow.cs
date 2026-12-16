@@ -26,6 +26,24 @@ internal readonly ref struct SnapCoverageRow
     public ReadOnlySpan<SnapCoverageRun> Runs { get; }
 
     /// <summary>
+    /// Gets the column the first run starts at.
+    /// </summary>
+    public int Start => Runs[0].Left;
+
+    /// <summary>
+    /// Gets the column after the last run.
+    /// </summary>
+    public int End
+    {
+        get
+        {
+            SnapCoverageRun lastRun = Runs[Runs.Length - 1];
+
+            return lastRun.Left + lastRun.Count;
+        }
+    }
+
+    /// <summary>
     /// Gets the coverage of each pixel from column <see cref="Left"/>, read for partly covered runs only.
     /// </summary>
     public ReadOnlySpan<float> Values { get; }

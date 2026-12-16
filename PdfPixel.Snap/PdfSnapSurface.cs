@@ -261,7 +261,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     {
         SnapLayerGroup resolvedRootGroup = ResolveRootGroup(parameters, executionContext);
 
-        return SnapLayer.CreateResult(new PdfIntegerRectangle(0, 0, width, height), resolvedRootGroup, rootBlock.Memory);
+        return SnapLayer.CreateResult(new PdfIntegerRectangle(0, 0, width, height), resolvedRootGroup, rootBlock.Segment);
     }
 
     /// <summary>

@@ -137,8 +137,7 @@ public sealed class SampledPdfFunction : PdfFunction
         long sampleBits = (long)totalSamples * componentCount * bitsPerSample;
         var sampleLength = (int)Math.Min((sampleBits + 7) / 8, int.MaxValue);
         using PdfMemoryBlock rawBlock = functionObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.Resources, sampleLength);
-        ReadOnlyMemory<byte> raw = rawBlock.Memory;
-        if (raw.Length == 0)
+        if (rawBlock.Length == 0)
         {
             return null;
         }
@@ -148,7 +147,7 @@ public sealed class SampledPdfFunction : PdfFunction
             ? PdfRange.FromArray(decode)
             : rangeEntries;
 
-        UintBitReaderFixedLength bitReader = new(raw.Span, bitsPerSample);
+        UintBitReaderFixedLength bitReader = new(rawBlock.Span, bitsPerSample);
         var table = new float[totalSamples * componentCount];
         float factor = 1f / ((1UL << bitsPerSample) - 1);
 

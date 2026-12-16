@@ -46,7 +46,7 @@ public static class PdfCMapScanner
     /// through <paramref name="cmapProvider"/>, and returns a <see cref="PdfCMap"/> populated from
     /// them.
     /// </summary>
-    public static PdfCMap Scan(in ReadOnlyMemory<byte> cmapBytes, Func<PdfString, PdfCMap?> cmapProvider)
+    public static PdfCMap Scan(in ReadOnlySpan<byte> data, Func<PdfString, PdfCMap?> cmapProvider)
     {
         if (cmapProvider == null)
         {
@@ -54,7 +54,6 @@ public static class PdfCMapScanner
         }
 
         PdfCMap cmap = new();
-        ReadOnlySpan<byte> data = cmapBytes.Span;
         int position = 0;
         int lastNameStart = 0;
         int lastNameLength = 0;

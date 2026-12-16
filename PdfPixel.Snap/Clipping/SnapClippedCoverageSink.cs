@@ -1,3 +1,4 @@
+using PdfPixel.Memory;
 using PdfPixel.Snap.Rasterization;
 using System;
 
@@ -10,7 +11,7 @@ internal struct SnapClippedCoverageSink<TSink> : ISnapCoverageSink
     where TSink : ISnapCoverageSink
 {
     private readonly SnapClip _clip;
-    private readonly Memory<byte> _row;
+    private readonly PdfMemoryBlock _row;
     private TSink _sink;
 
     /// <summary>
@@ -18,7 +19,7 @@ internal struct SnapClippedCoverageSink<TSink> : ISnapCoverageSink
     /// each in <paramref name="row"/>, of <see cref="SnapClipRuns.GetRowLength"/> bytes for the width of
     /// <paramref name="clip"/>.
     /// </summary>
-    public SnapClippedCoverageSink(SnapClip clip, in Memory<byte> row, TSink sink)
+    public SnapClippedCoverageSink(SnapClip clip, in PdfMemoryBlock row, TSink sink)
     {
         _clip = clip;
         _row = row;
@@ -33,7 +34,7 @@ internal struct SnapClippedCoverageSink<TSink> : ISnapCoverageSink
     /// <inheritdoc />
     public void AddRow(in SnapCoverageRow row)
     {
-        SnapCoverageRow clippedRow = SnapClipRuns.Intersect(row, _clip.GetRow(row.Y), _row, _clip.Bounds.Width);
+        SnapCoverageRow clippedRow = SnapClipRuns.Intersect(row, _clip.GetRow(row.Y), _row.Span, _clip.Bounds.Width);
 
         if (clippedRow.Runs.Length > 0)
         {

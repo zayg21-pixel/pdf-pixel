@@ -25,11 +25,11 @@ internal static class SnapClipRuns
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public static SnapCoverageRow Intersect(in SnapCoverageRow coverage, in SnapClipRow clip, in Memory<byte> row, int width)
+    public static SnapCoverageRow Intersect(in SnapCoverageRow coverage, in SnapClipRow clip, in Span<byte> row, int width)
     {
         ReadOnlySpan<SnapCoverageRun> coverageRuns = coverage.Runs;
         ReadOnlySpan<SnapClipRun> clipRuns = clip.Runs;
-        Span<byte> rowBytes = row.Span;
+        Span<byte> rowBytes = row;
         int runsLength = width * Unsafe.SizeOf<SnapCoverageRun>();
         Span<SnapCoverageRun> runs = MemoryMarshal.Cast<byte, SnapCoverageRun>(rowBytes.Slice(0, runsLength));
         Span<float> values = MemoryMarshal.Cast<byte, float>(rowBytes.Slice(runsLength));

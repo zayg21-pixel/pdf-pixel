@@ -87,7 +87,7 @@ public sealed partial class PdfSnapSurface
         SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(transparencyGroup, _state.Target, _state.DeviceColorMapping);
         using PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(bounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
         using SnapLayer layer = SnapLayer.OpenElement(
-            SnapLayer.CreateResult(bounds, resolvedGroup, block.Memory),
+            SnapLayer.CreateResult(bounds, resolvedGroup, block.Segment),
             bounds,
             resolvedGroup,
             _state.Target,

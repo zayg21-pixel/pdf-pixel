@@ -8,8 +8,7 @@ namespace PdfPixel.Memory;
 public readonly struct PdfMemoryBlock : IDisposable
 {
     private readonly PdfMemoryArray _array;
-    private readonly int _offset;
-    private readonly int _length;
+    private readonly ArraySegment<byte> _segment;
     private readonly int _size;
     private readonly int _category;
     private readonly int _generation;
@@ -17,33 +16,32 @@ public readonly struct PdfMemoryBlock : IDisposable
     internal PdfMemoryBlock(PdfMemoryArray array, int offset, int length, int size, int category, int generation)
     {
         _array = array;
-        _offset = offset;
-        _length = length;
+        _segment = new ArraySegment<byte>(array.Bytes, offset, length);
         _size = size;
         _category = category;
         _generation = generation;
     }
 
     /// <summary>
-    /// Gets the rented bytes, as many as were asked for; undefined until written.
+    /// Gets the rented bytes in the array they are part of; undefined until written.
     /// </summary>
-    public Memory<byte> Memory => _array.Bytes.AsMemory(_offset, _length);
+    public ArraySegment<byte> Segment => _segment;
 
     /// <summary>
-    /// Gets the array the rented bytes are part of.
+    /// Gets the number of rented bytes, as many as were asked for.
     /// </summary>
-    internal byte[] Bytes => _array.Bytes;
+    public int Length => _segment.Count;
 
     /// <summary>
-    /// Gets the position of the rented bytes in <see cref="Bytes"/>.
+    /// Gets the rented bytes as a span.
     /// </summary>
-    internal int Offset => _offset;
+    public Span<byte> Span => _segment.AsSpan();
 
     /// <summary>
-    /// Returns the same block with its first <paramref name="length"/> bytes as its memory.
+    /// Returns the same block with its first <paramref name="length"/> bytes as its rented bytes.
     /// </summary>
-    internal PdfMemoryBlock WithLength(int length) => new(_array, _offset, length, _size, _category, _generation);
+    internal PdfMemoryBlock WithLength(int length) => new(_array, _segment.Offset, length, _size, _category, _generation);
 
     /// <inheritdoc />
-    public void Dispose() => _array.Pool.Release(_array, _offset, _size, _category, _generation);
+    public void Dispose() => _array.Pool.Release(_array, _segment.Offset, _size, _category, _generation);
 }

@@ -61,7 +61,7 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
 
         _memoryPool = panelDocument.Document.MemoryPool;
         _surfaceBlock = _memoryPool.Rent(surfaceWidth * surfaceHeight * PdfPageRasterExtensions.RasterBytesPerPixel, (int)PdfPanelMemoryCategory.Surfaces);
-        _surfaceSamples = PdfPageRasterExtensions.CreateRasterSamples(_surfaceBlock.Memory, surfaceWidth, surfaceHeight, channelOrder);
+        _surfaceSamples = PdfPageRasterExtensions.CreateRasterSamples(_surfaceBlock.Segment, surfaceWidth, surfaceHeight, channelOrder);
         _surface = new PdfSnapSurface(_surfaceSamples, surfaceParameters, initialContext, panelDocument.Document.LoggerFactory.CreateLogger<PdfSnapSurface>());
     }
 

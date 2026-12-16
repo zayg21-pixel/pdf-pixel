@@ -13,7 +13,7 @@ namespace PdfPixel.Snap.Rasterization;
 internal struct SnapStencilSink : ISnapCoverageSink
 {
     private readonly PdfIntegerRectangle _bounds;
-    private readonly Memory<byte> _working;
+    private readonly PdfMemoryBlock _working;
     private readonly int _valuesOffset;
     private readonly int _runsOffset;
     private int _runCount;
@@ -23,7 +23,7 @@ internal struct SnapStencilSink : ISnapCoverageSink
     /// Initializes a sink for the pixels of <paramref name="bounds"/>, relative to the whole pixel the shape's origin
     /// is placed in, collecting into <paramref name="working"/> of <see cref="GetWorkingLength"/> bytes.
     /// </summary>
-    public SnapStencilSink(in PdfIntegerRectangle bounds, in Memory<byte> working)
+    public SnapStencilSink(in PdfIntegerRectangle bounds, in PdfMemoryBlock working)
     {
         _bounds = bounds;
         _working = working;
@@ -76,7 +76,7 @@ internal struct SnapStencilSink : ISnapCoverageSink
 
         int length = SnapStencil.GetLength(_bounds.Width, _bounds.Height, _runCount);
         PdfMemoryBlock block = memoryPool.Rent(length, category);
-        _working.Slice(0, length).CopyTo(block.Memory);
+        _working.Span.Slice(0, length).CopyTo(block.Span);
 
         return new SnapStencil(_bounds.Left, _bounds.Top, _bounds.Width, _bounds.Height, block);
     }

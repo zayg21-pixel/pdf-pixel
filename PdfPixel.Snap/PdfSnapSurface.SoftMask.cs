@@ -92,9 +92,9 @@ public sealed partial class PdfSnapSurface
         PdfTransparencyGroupContext maskGroup = new(source.Group.TransparencyGroup?.ColorSpace, isolated: true, knockout: false);
         SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(maskGroup, parent: null, GetHostMapping(source.Group));
         using PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(bounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
-        block.Memory.Span.Clear();
+        block.Span.Clear();
         using SnapLayer layer = SnapLayer.OpenCanvas(
-            SnapLayer.CreateResult(bounds, resolvedGroup, block.Memory),
+            SnapLayer.CreateResult(bounds, resolvedGroup, block.Segment),
             bounds,
             resolvedGroup,
             PdfIntegerRectangle.Empty,
@@ -141,7 +141,7 @@ public sealed partial class PdfSnapSurface
         SnapResultRows rows = new(layer.Result, resultPixels);
         IPdfImageRowProcessingStep[] steps = GetMaskValueSteps(source, layer.ColorSpace);
         using PdfMemoryBlock buffer = Scratch.MemoryPool.Rent(PdfImageRowProcessingPipeline.GetBufferLength(steps, rows.RowLength), (int)PdfSnapMemoryCategory.ImageRows);
-        PdfImageRowProcessingPipeline pipeline = new(rows, steps, mask, buffer.Memory);
+        PdfImageRowProcessingPipeline pipeline = new(rows, steps, mask, buffer);
 
         pipeline.ProcessUntilRow(rows.RowCount - 1);
     }

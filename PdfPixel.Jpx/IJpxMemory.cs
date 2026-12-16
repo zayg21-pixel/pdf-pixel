@@ -8,7 +8,17 @@ namespace PdfPixel.Jpx;
 public interface IJpxMemory : IDisposable
 {
     /// <summary>
-    /// Gets the rented bytes.
+    /// Gets the rented bytes in the array they are part of.
     /// </summary>
-    Memory<byte> Memory { get; }
+    ArraySegment<byte> Segment { get; }
+
+    /// <summary>
+    /// Gets the number of rented bytes.
+    /// </summary>
+    int Length { get; }
+
+    /// <summary>
+    /// Gets the rented bytes as a span.
+    /// </summary>
+    Span<byte> Span { get; }
 }

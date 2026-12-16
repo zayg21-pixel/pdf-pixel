@@ -21,9 +21,16 @@ public sealed class JpxArrayAllocator : IJpxMemoryAllocator
 
     private sealed class ArrayMemory : IJpxMemory
     {
-        public ArrayMemory(byte[] array) => Memory = array;
+        public ArrayMemory(byte[] array) => Segment = new ArraySegment<byte>(array);
 
-        public Memory<byte> Memory { get; }
+        /// <inheritdoc />
+        public ArraySegment<byte> Segment { get; }
+
+        /// <inheritdoc />
+        public int Length => Segment.Count;
+
+        /// <inheritdoc />
+        public Span<byte> Span => Segment.AsSpan();
 
         public void Dispose()
         {

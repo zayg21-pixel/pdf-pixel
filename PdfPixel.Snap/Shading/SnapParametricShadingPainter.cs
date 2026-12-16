@@ -1,6 +1,8 @@
 using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 using PdfPixel.Snap.Painting;
+using PdfPixel.Snap.Rasterization;
+using PdfPixel.Snap.Transparency;
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -16,8 +18,7 @@ internal readonly struct SnapParametricShadingPainter : ISnapRowPainter
     private readonly SnapGradientRamp _ramp;
     private readonly SnapShadingParameter _getParameter;
     private readonly PdfMatrix _deviceToShading;
-    private readonly PdfPaint _paint;
-    private readonly ulong _keptComponents;
+    private readonly SnapElement _element;
 
     public SnapParametricShadingPainter(
         PdfSnapSurface surface,
@@ -31,52 +32,57 @@ internal readonly struct SnapParametricShadingPainter : ISnapRowPainter
         _ramp = ramp;
         _getParameter = getParameter;
         _deviceToShading = deviceToShading;
-        _paint = paint;
-        _keptComponents = keptComponents;
+        _element = new SnapElement(paint, paint.Alpha, keptComponents);
     }
 
     /// <inheritdoc />
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public void PaintRow(int y, int left, int count, in SnapRowValues coverage)
+    public void PaintRow(in SnapCoverageRow row)
     {
         int componentCount = _surface.ComponentCount;
+        int start = row.Start;
+        int count = row.End - start;
         Span<float> colors = _surface.GetRowColors(count);
-        PdfPoint rowStart = _deviceToShading.MapPoint(new PdfPoint(left + 0.5f, y + 0.5f));
-        ReadOnlySpan<float> rampColors = _ramp.Colors;
-        ref float pixelCoverage = ref MemoryMarshal.GetReference(coverage.Values);
-        int coverageStep = coverage.Step;
         Span<float> shapes = _surface.GetRowObjectShapes(count);
-        ref float shape = ref MemoryMarshal.GetReference(shapes);
-        int colorOffset = 0;
+        PdfPoint rowStart = _deviceToShading.MapPoint(new PdfPoint(start + 0.5f, row.Y + 0.5f));
+        ReadOnlySpan<float> rampColors = _ramp.Colors;
 
-        for (int index = 0; index < count; index++)
+        foreach (SnapCoverageRun run in row.Runs)
         {
-            float? parameter = null;
+            SnapRowValues coverage = row.GetCoverage(run);
+            ref float pixelCoverage = ref MemoryMarshal.GetReference(coverage.Values);
+            int coverageStep = coverage.Step;
+            int firstIndex = run.Left - start;
+            ref float shape = ref Unsafe.Add(ref MemoryMarshal.GetReference(shapes), firstIndex);
 
-            if (pixelCoverage > 0)
+            for (int index = firstIndex; index < firstIndex + run.Count; index++)
             {
-                parameter = _getParameter(new PdfPoint(rowStart.X + (index * _deviceToShading.ScaleX), rowStart.Y + (index * _deviceToShading.SkewY)));
-            }
+                float? parameter = null;
 
-            if (parameter == null)
-            {
-                shape = 0;
-            }
-            else
-            {
-                shape = 1;
-                rampColors.Slice(_ramp.GetColorOffset(parameter.Value), componentCount).CopyTo(colors.Slice(colorOffset, componentCount));
-            }
+                if (pixelCoverage > 0)
+                {
+                    parameter = _getParameter(new PdfPoint(rowStart.X + (index * _deviceToShading.ScaleX), rowStart.Y + (index * _deviceToShading.SkewY)));
+                }
 
-            pixelCoverage = ref Unsafe.Add(ref pixelCoverage, coverageStep);
-            shape = ref Unsafe.Add(ref shape, 1);
-            colorOffset += componentCount;
+                if (parameter == null)
+                {
+                    shape = 0;
+                }
+                else
+                {
+                    shape = 1;
+                    rampColors.Slice(_ramp.GetColorOffset(parameter.Value), componentCount).CopyTo(colors.Slice(index * componentCount, componentCount));
+                }
+
+                pixelCoverage = ref Unsafe.Add(ref pixelCoverage, coverageStep);
+                shape = ref Unsafe.Add(ref shape, 1);
+            }
         }
 
         SnapRowValues shapeValues = new(shapes, false);
 
-        _surface.PaintRow(y, left, count, coverage, new SnapRowValues(colors, false), shapeValues, shapeValues, _paint.Alpha, _paint, _keptComponents);
+        _surface.PaintRow(row, new SnapRowValues(colors, false), shapeValues, shapeValues, _element);
     }
 }

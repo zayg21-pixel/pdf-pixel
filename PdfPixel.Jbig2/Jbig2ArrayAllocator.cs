@@ -21,9 +21,16 @@ public sealed class Jbig2ArrayAllocator : IJbig2MemoryAllocator
 
     private sealed class ArrayMemory : IJbig2Memory
     {
-        public ArrayMemory(byte[] array) => Memory = array;
+        public ArrayMemory(byte[] array) => Segment = new ArraySegment<byte>(array);
 
-        public Memory<byte> Memory { get; }
+        /// <inheritdoc />
+        public ArraySegment<byte> Segment { get; }
+
+        /// <inheritdoc />
+        public int Length => Segment.Count;
+
+        /// <inheritdoc />
+        public Span<byte> Span => Segment.AsSpan();
 
         public void Dispose()
         {

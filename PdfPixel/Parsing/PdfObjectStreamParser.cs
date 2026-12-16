@@ -66,7 +66,7 @@ internal class PdfObjectStreamParser : IDisposable
             return null;
         }
 
-        ReadOnlySpan<byte> span = container.Decoded.Span;
+        ReadOnlySpan<byte> span = container.Decoded;
         int objectStart = container.FirstOffset + container.RelativeOffsets[objectIndex];
         if (objectStart < 0 || objectStart >= span.Length)
         {
@@ -93,7 +93,7 @@ internal class PdfObjectStreamParser : IDisposable
         }
 
         // Slice directly without copying the entire decoded buffer.
-        ReadOnlyMemory<byte> slice = container.Decoded.Slice(objectStart, length);
+        ReadOnlySpan<byte> slice = span.Slice(objectStart, length);
         PdfParseContext context = new(slice);
         // Use new PdfParser struct for value parsing (handles whitespace/comments internally).
         PdfParser parser = new(context, _pdfDocument, PdfParserMode.ObjectStream);
@@ -147,7 +147,7 @@ internal class PdfObjectStreamParser : IDisposable
     /// </summary>
     private ObjectStreamContent? ReadContainer(PdfObject containerObject, in PdfMemoryBlock decodedBlock)
     {
-        ReadOnlyMemory<byte> decoded = decodedBlock.Memory;
+        ReadOnlySpan<byte> decoded = decodedBlock.Span;
         if (decoded.IsEmpty || containerObject.Dictionary == null)
         {
             return null;
@@ -161,8 +161,8 @@ internal class PdfObjectStreamParser : IDisposable
         }
 
         // Header slice without copying.
-        ReadOnlyMemory<byte> headerMemory = decoded.Slice(0, firstOffset);
-        PdfParseContext headerContext = new(headerMemory);
+        ReadOnlySpan<byte> header = decoded.Slice(0, firstOffset);
+        PdfParseContext headerContext = new(header);
         // Unified parsing via PdfParser for header: sequence of objectNumber relativeOffset pairs.
         PdfParser headerParser = new(headerContext, _pdfDocument, PdfParserMode.ObjectStream);
 
@@ -214,7 +214,7 @@ internal class PdfObjectStreamParser : IDisposable
         /// <summary>
         /// Decoded container stream bytes.
         /// </summary>
-        public ReadOnlyMemory<byte> Decoded => _decodedBlock.Memory;
+        public ReadOnlySpan<byte> Decoded => _decodedBlock.Span;
 
         /// <summary>
         /// Byte offset of the first contained object, from the container's /First entry.

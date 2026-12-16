@@ -74,7 +74,7 @@ internal sealed class PdfImageStreamRowReader : IPdfImageRowReader
     public ReadOnlySpan<byte> ReadRow(int rowIndex)
     {
         int row = _row.RowStart + rowIndex;
-        Span<byte> sourceBytes = _sourceRow.Memory.Span;
+        Span<byte> sourceBytes = _sourceRow.Span;
 
         while (!_rowsEnded && _nextSourceRow <= row)
         {

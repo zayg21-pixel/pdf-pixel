@@ -58,7 +58,7 @@ internal sealed class PdfPageContentTiler : IDisposable
             new PdfCancellationExecutionObserver(CancellationToken.None));
 
         _tileBlock = _memoryPool.Rent(tileSize * tileSize * PdfPageRasterExtensions.RasterBytesPerPixel, (int)PdfPanelMemoryCategory.Surfaces);
-        _tileSamples = PdfPageRasterExtensions.CreateRasterSamples(_tileBlock.Memory, tileSize, tileSize, channelOrder);
+        _tileSamples = PdfPageRasterExtensions.CreateRasterSamples(_tileBlock.Segment, tileSize, tileSize, channelOrder);
         _surface = new PdfSnapSurface(_tileSamples, surfaceParameters, initialContext, panelDocument.Document.LoggerFactory.CreateLogger<PdfSnapSurface>());
     }
 

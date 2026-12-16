@@ -23,7 +23,7 @@ internal sealed class TilingPatternCellRenderer
         PdfReference patternReference = pattern.SourceReference;
 
         using PdfMemoryBlock streamBlock = pattern.SourceStream.DecodeAsMemory((int)PdfMemoryCategory.ContentStreams, expectedLength: null, sourceState.ExecutionObserver);
-        System.ReadOnlyMemory<byte> streamData = streamBlock.Memory;
+        System.ReadOnlySpan<byte> streamData = streamBlock.Span;
 
         if (streamData.IsEmpty)
         {
@@ -47,7 +47,7 @@ internal sealed class TilingPatternCellRenderer
         PdfGraphicsState cellState = new(patternHost, pattern.BoundingBox, sourceState);
         PdfRenderer cellRenderer = new(document.LoggerFactory);
         PdfContentStreamRenderer contentRenderer = new(cellRenderer, patternHost);
-        PdfParseContext parseContext = new(streamData, document);
+        PdfParseContext parseContext = new(streamData, document, new PdfContentStreamCursor());
         contentRenderer.RenderContext(recorder, ref parseContext, cellState);
 
         sourceState.RecursionGuard.Remove(patternReference.ObjectNumber);

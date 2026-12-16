@@ -241,7 +241,7 @@ public sealed partial class PdfSnapSurface
             PdfIntegerRectangle layerBounds = GetContentBounds(host.Bounds, placement, geometry.Bounds);
             using PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(layerBounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
             using SnapLayer layer = SnapLayer.OpenElement(
-                SnapLayer.CreateResult(layerBounds, resolvedGroup, block.Memory),
+                SnapLayer.CreateResult(layerBounds, resolvedGroup, block.Segment),
                 layerBounds,
                 resolvedGroup,
                 _state.Target,
@@ -492,7 +492,7 @@ public sealed partial class PdfSnapSurface
             SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(TextObjectGroup, _textObject.Parent, _state.DeviceColorMapping);
             PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(_textObject.Limits, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
             _textObject.GroupBlock = block;
-            PdfImageSamples result = SnapLayer.CreateResult(_textObject.Limits, resolvedGroup, block.Memory);
+            PdfImageSamples result = SnapLayer.CreateResult(_textObject.Limits, resolvedGroup, block.Segment);
             _textObject.Group = SnapLayer.OpenElement(
                 result,
                 _textObject.Limits,
@@ -528,10 +528,12 @@ public sealed partial class PdfSnapSurface
             SnapLayer parent = textObject.Parent;
             PdfIntegerRectangle bounds = group.ElementBounds;
             SnapColorConverter? converter = parent.GetGroupConverter(group, DefaultGroupPaint);
+            Span<SnapCoverageRun> rowRuns = stackalloc SnapCoverageRun[1];
+            rowRuns[0] = new SnapCoverageRun(bounds.Left, bounds.Width, isFull: true);
 
             for (int y = bounds.Top; y < bounds.Bottom; y++)
             {
-                parent.ComposeGroupRow(y, bounds.Left, bounds.Width, group, converter, SnapRowValues.One, SnapRowValues.One, DefaultGroupPaint);
+                parent.ComposeGroupRow(new SnapCoverageRow(y, bounds.Left, rowRuns, ReadOnlySpan<float>.Empty), group, converter, SnapRowValues.One, DefaultGroupPaint);
             }
 
             if (ReferenceEquals(_state.Target, group))

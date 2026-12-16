@@ -1,4 +1,5 @@
 using PdfPixel.Geometry;
+using PdfPixel.Memory;
 using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Rasterization;
 using System;
@@ -25,9 +26,9 @@ internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
     private readonly int _vertexComponentCount;
     private readonly PdfIntegerRectangle _meshBounds;
     private readonly int _componentCount;
-    private readonly Memory<byte> _components;
-    private readonly Memory<byte> _colors;
-    private readonly Memory<byte> _shapes;
+    private readonly PdfMemoryBlock _components;
+    private readonly PdfMemoryBlock _colors;
+    private readonly PdfMemoryBlock _shapes;
 
     /// <summary>
     /// Initializes a sink for <paramref name="triangle"/> in pixel coordinates, its vertex colors at
@@ -46,9 +47,9 @@ internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
         int vertexComponentCount,
         in PdfIntegerRectangle meshBounds,
         int componentCount,
-        in Memory<byte> components,
-        in Memory<byte> colors,
-        in Memory<byte> shapes)
+        in PdfMemoryBlock components,
+        in PdfMemoryBlock colors,
+        in PdfMemoryBlock shapes)
     {
         _converter = converter;
         _point0 = triangle.Point0;

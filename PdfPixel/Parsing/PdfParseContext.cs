@@ -13,32 +13,23 @@ internal ref struct PdfParseContext
     private int _position;
 
     /// <summary>
-    /// Construct context from a single memory block (wrapped as one chunk).
+    /// Construct context over <paramref name="data"/>.
     /// </summary>
-    /// <param name="memory">The memory block to parse.</param>
-    public PdfParseContext(in ReadOnlyMemory<byte> memory) => _data = memory.Span;
+    /// <param name="data">The data to parse.</param>
+    public PdfParseContext(in ReadOnlySpan<byte> data) => _data = data;
 
     /// <summary>
-    /// Construct a content stream context from a single memory block.
-    /// </summary>
-    /// <param name="memory">The memory block to parse.</param>
-    /// <param name="document">Document the content stream belongs to, which its values are parsed for.</param>
-    internal PdfParseContext(in ReadOnlyMemory<byte> memory, IPdfDocumentInternal document)
-    {
-        _data = memory.Span;
-        Document = document ?? throw new ArgumentNullException(nameof(document));
-        Cursor = new PdfContentStreamCursor();
-    }
-
-    /// <summary>
-    /// Construct a content stream context over <paramref name="data"/>, such as the extent of a single value of another context.
+    /// Construct a content stream context over <paramref name="data"/>: a whole content stream, which reads inline images
+    /// through <paramref name="cursor"/>, or, with no cursor, an extent such as a single value of another context.
     /// </summary>
     /// <param name="data">The data to parse.</param>
     /// <param name="document">Document the content stream belongs to, which its values are parsed for.</param>
-    internal PdfParseContext(in ReadOnlySpan<byte> data, IPdfDocumentInternal document)
+    /// <param name="cursor">The cursor of a whole content stream; <see langword="null"/> for an extent of one.</param>
+    internal PdfParseContext(in ReadOnlySpan<byte> data, IPdfDocumentInternal document, PdfContentStreamCursor? cursor)
     {
         _data = data;
         Document = document ?? throw new ArgumentNullException(nameof(document));
+        Cursor = cursor;
     }
 
     /// <summary>

@@ -105,7 +105,7 @@ internal static class PdfUtilities
             // The output pixels go back to the pool once the caller asks for the next page.
             using PdfMemoryBlock pixels = memoryPool.Rent(width * height * OutputChannelCount);
 
-            yield return (page.PageNumber, RenderPage(surfaceParameters, page, scale, width, height, pixels.Memory, deviceColorMapping, document.OptionalContentProperties.GetDefaultStates(), applyOverprint));
+            yield return (page.PageNumber, RenderPage(surfaceParameters, page, scale, width, height, pixels.Segment, deviceColorMapping, document.OptionalContentProperties.GetDefaultStates(), applyOverprint));
         }
     }
 

@@ -27,7 +27,7 @@ internal sealed class CcittImageDecoder : PdfBitmapImageDecoder
     protected override PdfMemoryBlock DecodeBitmap(PdfImageSampleInfo samples, IPdfExecutionObserver? observer)
     {
         using PdfMemoryBlock encodedBlock = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.ImageStreams, expectedLength: null, observer);
-        ReadOnlyMemory<byte> encodedData = encodedBlock.Memory;
+        ReadOnlyMemory<byte> encodedData = encodedBlock.Segment;
 
         if (encodedData.IsEmpty)
         {
@@ -46,7 +46,7 @@ internal sealed class CcittImageDecoder : PdfBitmapImageDecoder
 
         CcittRowDecoder rowDecoder = new(encodedData, size.Width, rows, blackIs1, k, endOfLine, byteAlign, endOfBlock);
         PdfMemoryBlock data = Image.Document.MemoryPool.Rent(rowStride * rows, (int)PdfMemoryCategory.WholeImages);
-        Span<byte> bitmap = data.Memory.Span;
+        Span<byte> bitmap = data.Span;
         int decodedRowCount = 0;
 
         bitmap.Clear();

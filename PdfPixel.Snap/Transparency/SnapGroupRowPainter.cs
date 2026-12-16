@@ -1,6 +1,7 @@
 using PdfPixel.Color.Paint;
 using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Painting;
+using PdfPixel.Snap.Rasterization;
 
 namespace PdfPixel.Snap.Transparency;
 
@@ -23,10 +24,6 @@ internal readonly struct SnapGroupRowPainter : ISnapRowPainter
     }
 
     /// <inheritdoc />
-    public void PaintRow(int y, int left, int count, in SnapRowValues coverage)
-    {
-        SnapRowValues mask = _surface.GetMaskRow(y, left, count);
-
-        _surface.Target.ComposeGroupRow(y, left, count, _group, _converter, coverage, mask, _paint);
-    }
+    public void PaintRow(in SnapCoverageRow row)
+        => _surface.Target.ComposeGroupRow(row, _group, _converter, _surface.GetMaskRow(row), _paint);
 }

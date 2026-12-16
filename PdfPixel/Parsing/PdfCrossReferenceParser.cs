@@ -55,14 +55,13 @@ internal sealed class PdfCrossReferenceParser
     public void ApplyCrossReferenceStream(PdfObject crossReferenceStream, Dictionary<PdfReference, PdfObjectInfo> entries)
     {
         using PdfMemoryBlock decodedBlock = crossReferenceStream.Stream.DecodeAsMemory((int)PdfMemoryCategory.FileStructure);
-        ReadOnlyMemory<byte> decoded = decodedBlock.Memory;
-        if (decoded.IsEmpty)
+        if (decodedBlock.Length == 0)
         {
             _logger.LogWarning("Cross-reference stream {Reference} decoded to nothing.", crossReferenceStream.Reference);
             return;
         }
 
-        ParseXrefStreamEntries(crossReferenceStream.Dictionary, decoded, entries);
+        ParseXrefStreamEntries(crossReferenceStream.Dictionary, decodedBlock.Span, entries);
     }
 
     /// <summary>
@@ -306,15 +305,14 @@ internal sealed class PdfCrossReferenceParser
         }
 
         using PdfMemoryBlock decodedBlock = xrefObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.FileStructure);
-        ReadOnlyMemory<byte> decoded = decodedBlock.Memory;
-        if (decoded.IsEmpty)
+        if (decodedBlock.Length == 0)
         {
             _logger.LogWarning("Decoded xref stream empty.");
             return null;
         }
 
         Dictionary<PdfReference, PdfObjectInfo> entries = [];
-        ParseXrefStreamEntries(xrefObject.Dictionary, decoded, entries);
+        ParseXrefStreamEntries(xrefObject.Dictionary, decodedBlock.Span, entries);
 
         return new PdfCrossReferenceSection(entries, new PdfTrailer(xrefObject.Dictionary));
     }
@@ -322,7 +320,7 @@ internal sealed class PdfCrossReferenceParser
     /// <summary>
     /// Reads the /W-sized entries over the /Index ranges, by default <c>[0 Size]</c> (ISO 32000-2 7.5.8.2, 7.5.8.3).
     /// </summary>
-    private void ParseXrefStreamEntries(PdfDictionary dict, in ReadOnlyMemory<byte> decoded, Dictionary<PdfReference, PdfObjectInfo> entries)
+    private void ParseXrefStreamEntries(PdfDictionary dict, in ReadOnlySpan<byte> span, Dictionary<PdfReference, PdfObjectInfo> entries)
     {
         PdfArray? wArray = dict.GetArray(PdfTokens.WKey);
         if (wArray == null || wArray.Count < 3)
@@ -376,7 +374,6 @@ internal sealed class PdfCrossReferenceParser
             return;
         }
 
-        ReadOnlySpan<byte> span = decoded.Span;
         int position = 0;
         foreach ((int start, int count) in ranges)
         {

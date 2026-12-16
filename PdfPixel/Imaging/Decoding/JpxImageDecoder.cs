@@ -479,7 +479,14 @@ internal class JpxImageDecoder : PdfTiledImageDecoder
 
         public JpxMemory(in PdfMemoryBlock block) => _block = block;
 
-        public Memory<byte> Memory => _block.Memory;
+        /// <inheritdoc />
+        public ArraySegment<byte> Segment => _block.Segment;
+
+        /// <inheritdoc />
+        public int Length => _block.Length;
+
+        /// <inheritdoc />
+        public Span<byte> Span => _block.Span;
 
         public void Dispose() => _block.Dispose();
     }

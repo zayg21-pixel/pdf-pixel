@@ -131,7 +131,7 @@ internal class PdfFormRenderer
         PdfCommandRecorder recorder = new();
 
         using PdfMemoryBlock contentBlock = formXObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.ContentStreams, expectedLength: null, graphicsState.ExecutionObserver);
-        ReadOnlyMemory<byte> content = contentBlock.Memory;
+        ReadOnlySpan<byte> content = contentBlock.Span;
         if (!content.IsEmpty)
         {
             PdfContentHost formHost = formXObject.GetFormHost(graphicsState);
@@ -152,7 +152,7 @@ internal class PdfFormRenderer
             recorder.Process(new DrawPathCommand(clipBuilder.ToPath(), new PdfPaint(PdfPaintStyle.Clip)));
 
             PdfContentStreamRenderer renderer = new(_renderer, formHost);
-            PdfParseContext parseContext = new(content, formHost.Document);
+            PdfParseContext parseContext = new(content, formHost.Document, new PdfContentStreamCursor());
 
             renderer.RenderContext(recorder, ref parseContext, localGs);
         }

@@ -16,7 +16,7 @@ internal struct SnapClipBuilder : ISnapCoverageSink
     private const int CapacityPerRow = 4;
 
     private readonly SnapClip _current;
-    private readonly Memory<byte> _row;
+    private readonly PdfMemoryBlock _row;
     private readonly PdfIntegerRectangle _limits;
     private readonly PdfMemoryPool _memoryPool;
     private readonly int _runsOffset;
@@ -37,7 +37,7 @@ internal struct SnapClipBuilder : ISnapCoverageSink
     /// of <see cref="SnapClipRuns.GetRowLength"/> bytes for the width of <paramref name="current"/>, storing the clip
     /// in a block rented from <paramref name="memoryPool"/>.
     /// </summary>
-    public SnapClipBuilder(SnapClip current, in Memory<byte> row, PdfMemoryPool memoryPool)
+    public SnapClipBuilder(SnapClip current, in PdfMemoryBlock row, PdfMemoryPool memoryPool)
     {
         _current = current;
         _row = row;
@@ -62,7 +62,7 @@ internal struct SnapClipBuilder : ISnapCoverageSink
     {
         AddRowsUntil(row.Y);
 
-        AppendRow(SnapClipRuns.Intersect(row, _current.GetRow(row.Y), _row, _limits.Width));
+        AppendRow(SnapClipRuns.Intersect(row, _current.GetRow(row.Y), _row.Span, _limits.Width));
 
         _nextY = row.Y + 1;
     }
@@ -168,8 +168,8 @@ internal struct SnapClipBuilder : ISnapCoverageSink
 
         int valuesOffset = _runsOffset + (runCapacity * Unsafe.SizeOf<SnapClipRun>());
         PdfMemoryBlock block = _memoryPool.Rent(valuesOffset + (valueCapacity * sizeof(float)), (int)PdfSnapMemoryCategory.Rasterization);
-        Span<byte> source = _block.Memory.Span;
-        Span<byte> target = block.Memory.Span;
+        Span<byte> source = _block.Span;
+        Span<byte> target = block.Span;
         int runsEnd = _runsOffset + (_runCount * Unsafe.SizeOf<SnapClipRun>());
 
         source.Slice(0, runsEnd).CopyTo(target);
@@ -182,12 +182,12 @@ internal struct SnapClipBuilder : ISnapCoverageSink
         _valueCapacity = valueCapacity;
     }
 
-    private readonly Span<int> GetRowStarts() => MemoryMarshal.Cast<byte, int>(_block.Memory.Span.Slice(0, _runsOffset));
+    private readonly Span<int> GetRowStarts() => MemoryMarshal.Cast<byte, int>(_block.Span.Slice(0, _runsOffset));
 
     private readonly Span<SnapClipRun> GetRuns()
-        => MemoryMarshal.Cast<byte, SnapClipRun>(_block.Memory.Span.Slice(_runsOffset, _runCapacity * Unsafe.SizeOf<SnapClipRun>()));
+        => MemoryMarshal.Cast<byte, SnapClipRun>(_block.Span.Slice(_runsOffset, _runCapacity * Unsafe.SizeOf<SnapClipRun>()));
 
-    private readonly Span<float> GetValues() => MemoryMarshal.Cast<byte, float>(_block.Memory.Span.Slice(_valuesOffset, _valueCapacity * sizeof(float)));
+    private readonly Span<float> GetValues() => MemoryMarshal.Cast<byte, float>(_block.Span.Slice(_valuesOffset, _valueCapacity * sizeof(float)));
 
     /// <summary>
     /// Returns the number of pixels of the partial runs of <paramref name="row"/>, each of which keeps a value.

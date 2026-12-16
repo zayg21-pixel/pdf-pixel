@@ -7,15 +7,16 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Snap.Transparency;
 
 /// <summary>
-/// The pixels painted in a layer, as one span per row from its first painted pixel to past its last, and the rectangle
-/// enclosing them; a row with nothing painted has no span.
+/// The pixels painted in a layer and those its own elements painted, each as one span per row from its first pixel to
+/// past its last, and the rectangles enclosing them; a row with nothing painted has no span.
 /// </summary>
 internal sealed class SnapRowSpans : IDisposable
 {
     private readonly int _top;
     private readonly int _rowCount;
     private readonly PdfMemoryBlock _block;
-    private PdfIntegerRectangle _bounds;
+    private PdfIntegerRectangle _paintedBounds;
+    private PdfIntegerRectangle _elementBounds;
 
     /// <summary>
     /// Initializes spans for the rows of <paramref name="layerBounds"/>, none painted, rented from
@@ -25,40 +26,38 @@ internal sealed class SnapRowSpans : IDisposable
     {
         _top = layerBounds.Top;
         _rowCount = layerBounds.Height;
-        _block = memoryPool.Rent(_rowCount * Unsafe.SizeOf<RowSpan>(), (int)PdfSnapMemoryCategory.Layers);
-        _block.Memory.Span.Clear();
-        _bounds = PdfIntegerRectangle.Empty;
+        _block = memoryPool.Rent(_rowCount * Unsafe.SizeOf<RowSpans>(), (int)PdfSnapMemoryCategory.Layers);
+        _block.Span.Clear();
+        _paintedBounds = PdfIntegerRectangle.Empty;
+        _elementBounds = PdfIntegerRectangle.Empty;
     }
 
     /// <summary>
-    /// Gets the rectangle enclosing every span.
+    /// Gets the rectangle enclosing every painted span.
     /// </summary>
-    public PdfIntegerRectangle Bounds => _bounds;
+    public PdfIntegerRectangle PaintedBounds => _paintedBounds;
 
     /// <summary>
-    /// Widens the span of row <paramref name="y"/> over the pixels from <paramref name="left"/> to before
-    /// <paramref name="right"/>.
+    /// Gets the rectangle enclosing every span the layer's own elements painted.
+    /// </summary>
+    public PdfIntegerRectangle ElementBounds => _elementBounds;
+
+    /// <summary>
+    /// Widens the painted and element spans of row <paramref name="y"/> over the pixels from <paramref name="left"/> to
+    /// before <paramref name="right"/>.
     /// </summary>
     public void Add(int y, int left, int right)
     {
-        ref RowSpan span = ref GetSpans()[y - _top];
+        ref RowSpans spans = ref GetSpans()[y - _top];
 
-        if (span.Right <= span.Left)
-        {
-            span.Left = left;
-            span.Right = right;
-        }
-        else
-        {
-            span.Left = Math.Min(span.Left, left);
-            span.Right = Math.Max(span.Right, right);
-        }
-
-        _bounds = Widen(_bounds, y, left, right);
+        Widen(ref spans.PaintedLeft, ref spans.PaintedRight, left, right);
+        Widen(ref spans.ElementLeft, ref spans.ElementRight, left, right);
+        _paintedBounds = Widen(_paintedBounds, y, left, right);
+        _elementBounds = Widen(_elementBounds, y, left, right);
     }
 
     /// <summary>
-    /// Widens the span of every row of <paramref name="region"/> over its columns.
+    /// Widens the painted and element spans of every row of <paramref name="region"/> over its columns.
     /// </summary>
     public void Add(in PdfIntegerRectangle region)
     {
@@ -69,10 +68,26 @@ internal sealed class SnapRowSpans : IDisposable
     }
 
     /// <summary>
-    /// Returns the span of row <paramref name="y"/> as a rectangle one row high, or <see cref="PdfIntegerRectangle.Empty"/>
-    /// when nothing on the row is painted.
+    /// Widens the painted span alone of every row of <paramref name="region"/> over its columns.
     /// </summary>
-    public PdfIntegerRectangle GetRow(int y)
+    public void AddPainted(in PdfIntegerRectangle region)
+    {
+        Span<RowSpans> spans = GetSpans();
+
+        for (int y = region.Top; y < region.Bottom; y++)
+        {
+            ref RowSpans rowSpans = ref spans[y - _top];
+
+            Widen(ref rowSpans.PaintedLeft, ref rowSpans.PaintedRight, region.Left, region.Right);
+            _paintedBounds = Widen(_paintedBounds, y, region.Left, region.Right);
+        }
+    }
+
+    /// <summary>
+    /// Returns the painted span of row <paramref name="y"/> as a rectangle one row high, or
+    /// <see cref="PdfIntegerRectangle.Empty"/> when nothing on the row is painted.
+    /// </summary>
+    public PdfIntegerRectangle GetPaintedRow(int y)
     {
         int row = y - _top;
 
@@ -81,19 +96,44 @@ internal sealed class SnapRowSpans : IDisposable
             return PdfIntegerRectangle.Empty;
         }
 
-        RowSpan span = GetSpans()[row];
+        RowSpans spans = GetSpans()[row];
 
-        if (span.Right <= span.Left)
+        return GetRow(spans.PaintedLeft, spans.PaintedRight, y);
+    }
+
+    /// <summary>
+    /// Returns the span the layer's own elements painted on row <paramref name="y"/> as a rectangle one row high, or
+    /// <see cref="PdfIntegerRectangle.Empty"/> when they painted nothing on the row.
+    /// </summary>
+    public PdfIntegerRectangle GetElementRow(int y)
+    {
+        int row = y - _top;
+
+        if (row < 0 || row >= _rowCount)
         {
             return PdfIntegerRectangle.Empty;
         }
-        else
-        {
-            return new PdfIntegerRectangle(span.Left, y, span.Right, y + 1);
-        }
+
+        RowSpans spans = GetSpans()[row];
+
+        return GetRow(spans.ElementLeft, spans.ElementRight, y);
     }
 
-    private Span<RowSpan> GetSpans() => MemoryMarshal.Cast<byte, RowSpan>(_block.Memory.Span).Slice(0, _rowCount);
+    private Span<RowSpans> GetSpans() => MemoryMarshal.Cast<byte, RowSpans>(_block.Span).Slice(0, _rowCount);
+
+    private static void Widen(ref int spanLeft, ref int spanRight, int left, int right)
+    {
+        if (spanRight <= spanLeft)
+        {
+            spanLeft = left;
+            spanRight = right;
+        }
+        else
+        {
+            spanLeft = Math.Min(spanLeft, left);
+            spanRight = Math.Max(spanRight, right);
+        }
+    }
 
     private static PdfIntegerRectangle Widen(in PdfIntegerRectangle bounds, int y, int left, int right)
     {
@@ -115,14 +155,29 @@ internal sealed class SnapRowSpans : IDisposable
         }
     }
 
-    /// <summary>
-    /// The painted pixels of one row, from <see cref="Left"/> to before <see cref="Right"/>; none when
-    /// <see cref="Right"/> is not past <see cref="Left"/>.
-    /// </summary>
-    private struct RowSpan
+    private static PdfIntegerRectangle GetRow(int left, int right, int y)
     {
-        public int Left;
-        public int Right;
+        if (right <= left)
+        {
+            return PdfIntegerRectangle.Empty;
+        }
+        else
+        {
+            return new PdfIntegerRectangle(left, y, right, y + 1);
+        }
+    }
+
+    /// <summary>
+    /// The spans of one row: the painted pixels from <see cref="PaintedLeft"/> to before <see cref="PaintedRight"/>, and
+    /// those the layer's own elements painted from <see cref="ElementLeft"/> to before <see cref="ElementRight"/>; a span
+    /// is empty when its right is not past its left.
+    /// </summary>
+    private struct RowSpans
+    {
+        public int PaintedLeft;
+        public int PaintedRight;
+        public int ElementLeft;
+        public int ElementRight;
     }
 
     /// <inheritdoc />

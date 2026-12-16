@@ -144,7 +144,9 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
     /// <returns>The glyph recorded in glyph space, or null when the character is undefined or recursive.</returns>
     internal PdfCommandRecorder? RecordCharacter(PdfType3CharacterInfo info, PdfRenderer renderer, PdfGraphicsState sourceState, in PdfMatrix glyphToUser)
     {
-        if (!info.IsDefined || sourceState.RecursionGuard.Contains(info.ObjectNumber))
+        PdfMemoryBlock? content = info.Content;
+
+        if (content == null || sourceState.RecursionGuard.Contains(info.ObjectNumber))
         {
             return null;
         }
@@ -154,7 +156,7 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
         IPdfContentHost sourceHost = sourceState.Host;
         PdfContentHost glyphHost = new(sourceHost.Document, Resources ?? sourceHost.Resources, null);
         PdfContentStreamRenderer contentRenderer = new(renderer, glyphHost);
-        PdfParseContext parseContext = new(info.Content, sourceHost.Document);
+        PdfParseContext parseContext = new(content.Value.Span, sourceHost.Document, new PdfContentStreamCursor());
         PdfGraphicsState charState = sourceState.CloneForType3Glyph(glyphHost, glyphToUser);
 
         PdfRectangle? glyphBounds = GetGlyphBoundingBox(info);
@@ -194,8 +196,7 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
         }
 
         PdfMemoryBlock streamBlock = charObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.Type3Glyphs);
-        ReadOnlyMemory<byte> streamData = streamBlock.Memory;
-        if (streamData.IsEmpty)
+        if (streamBlock.Length == 0)
         {
             streamBlock.Dispose();
             return PdfType3CharacterInfo.Undefined;
@@ -203,9 +204,9 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
 
         _contentBlocks.Add(streamBlock);
 
-        (PdfSize advancement, PdfRectangle? boundingBox) = ParseMetrics(new PdfParseContext(streamData, Document));
+        (PdfSize advancement, PdfRectangle? boundingBox) = ParseMetrics(new PdfParseContext(streamBlock.Span, Document, new PdfContentStreamCursor()));
 
-        return new PdfType3CharacterInfo(streamData, charObject.Reference.Value.ObjectNumber, boundingBox, advancement);
+        return new PdfType3CharacterInfo(streamBlock, charObject.Reference.Value.ObjectNumber, boundingBox, advancement);
     }
 
     private (PdfSize advancement, PdfRectangle? boundingBox) ParseMetrics(PdfParseContext parseContext)

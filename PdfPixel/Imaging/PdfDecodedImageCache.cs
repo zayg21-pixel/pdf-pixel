@@ -29,20 +29,20 @@ public sealed class PdfDecodedImageCache
     /// <see cref="ReleaseDecoded"/>; the cache owns the block from now on.
     /// </summary>
     internal void PutDecoded(PdfImage image, in PdfImageCacheKey key, in PdfMemoryBlock block)
-        => _blocks.Set(new DecodedKey(image, key), block, block.Memory.Length, acquire: true);
+        => _blocks.Set(new DecodedKey(image, key), block, block.Length, acquire: true);
 
     /// <summary>
     /// Returns the data decoded from <paramref name="image"/> kept under <paramref name="key"/>, held until
     /// <see cref="ReleaseDecoded"/>, or <see langword="null"/> when the cache no longer has it.
     /// </summary>
-    internal ReadOnlyMemory<byte>? AcquireDecoded(PdfImage image, in PdfImageCacheKey key)
+    internal PdfMemoryBlock? AcquireDecoded(PdfImage image, in PdfImageCacheKey key)
     {
         if (!_blocks.TryAcquire(new DecodedKey(image, key), out PdfMemoryBlock block))
         {
             return null;
         }
 
-        return block.Memory;
+        return block;
     }
 
     /// <summary>

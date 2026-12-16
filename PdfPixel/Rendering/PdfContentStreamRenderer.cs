@@ -46,13 +46,13 @@ internal class PdfContentStreamRenderer
     {
         using PdfMemoryBlock content = DecodePageContentStreams(pageContentStreams, observer);
 
-        if (content.Memory.IsEmpty)
+        if (content.Length == 0)
         {
             return;
         }
 
         // Create unified context that treats all streams as one continuous stream
-        PdfParseContext parseContext = new(content.Memory, _host.Document);
+        PdfParseContext parseContext = new(content.Span, _host.Document, new PdfContentStreamCursor());
 
         PdfGraphicsState state = new(_host, clipBounds, new HashSet<uint>(), observer, renderingParameters);
 

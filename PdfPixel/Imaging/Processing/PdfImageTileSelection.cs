@@ -14,7 +14,7 @@ internal sealed class PdfImageTileSelection
     private readonly PdfImage _image;
     private readonly PdfDecodedImageCache _cache;
     private readonly int _plane;
-    private readonly ReadOnlyMemory<byte>?[] _tiles;
+    private readonly PdfMemoryBlock?[] _tiles;
     private readonly PdfMemoryBlock?[] _writtenTiles;
 
     /// <summary>
@@ -35,7 +35,7 @@ internal sealed class PdfImageTileSelection
         Samples = samples;
         Grid = grid;
         RegionTiles = GetRegionTileRange(grid, region: null);
-        _tiles = new ReadOnlyMemory<byte>?[grid.TotalTiles];
+        _tiles = new PdfMemoryBlock?[grid.TotalTiles];
         _writtenTiles = new PdfMemoryBlock?[grid.TotalTiles];
     }
 
@@ -79,7 +79,7 @@ internal sealed class PdfImageTileSelection
             return true;
         }
 
-        ReadOnlyMemory<byte>? cached = _cache.AcquireDecoded(_image, GetKey(tileIndex));
+        PdfMemoryBlock? cached = _cache.AcquireDecoded(_image, GetKey(tileIndex));
 
         if (cached == null)
         {
@@ -96,7 +96,7 @@ internal sealed class PdfImageTileSelection
     /// </summary>
     public PdfImageTile? GetTile(int tileIndex)
     {
-        ReadOnlyMemory<byte>? data = _tiles[tileIndex];
+        PdfMemoryBlock? data = _tiles[tileIndex];
 
         if (data == null)
         {
@@ -121,9 +121,7 @@ internal sealed class PdfImageTileSelection
     {
         PdfIntegerRectangle bounds = Grid.GetTilePosition(tileIndex);
         int rowStride = Samples.GetRowStride(bounds.Width);
-        Memory<byte> data = RentTile(tileIndex);
-
-        return data.Span.Slice((row - bounds.Top) * rowStride, rowStride);
+        return RentTile(tileIndex).Segment.AsSpan((row - bounds.Top) * rowStride, rowStride);
     }
 
     /// <summary>
@@ -139,7 +137,7 @@ internal sealed class PdfImageTileSelection
         }
 
         _cache.PutDecoded(_image, GetKey(tileIndex), block.Value);
-        _tiles[tileIndex] = block.Value.Memory;
+        _tiles[tileIndex] = block.Value;
         _writtenTiles[tileIndex] = null;
     }
 
@@ -205,7 +203,7 @@ internal sealed class PdfImageTileSelection
         }
     }
 
-    private Memory<byte> RentTile(int tileIndex)
+    private PdfMemoryBlock RentTile(int tileIndex)
     {
         PdfMemoryBlock? block = _writtenTiles[tileIndex];
 
@@ -217,11 +215,11 @@ internal sealed class PdfImageTileSelection
             block = _image.Document.MemoryPool.Rent(length, (int)PdfMemoryCategory.ImageTiles);
 
             // Rows a truncated image never reaches stay zero.
-            block.Value.Memory.Span.Clear();
+            block.Value.Span.Clear();
             _writtenTiles[tileIndex] = block;
         }
 
-        return block.Value.Memory;
+        return block.Value;
     }
 
     /// <summary>

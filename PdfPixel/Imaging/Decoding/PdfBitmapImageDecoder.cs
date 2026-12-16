@@ -13,7 +13,7 @@ namespace PdfPixel.Imaging.Decoding;
 internal abstract class PdfBitmapImageDecoder : PdfImageDecoder
 {
     private PdfImageSampleInfo? _sampleInfo;
-    private ReadOnlyMemory<byte>? _bitmap;
+    private PdfMemoryBlock? _bitmap;
 
     protected PdfBitmapImageDecoder(PdfImage image)
         : base(image)
@@ -51,7 +51,7 @@ internal abstract class PdfBitmapImageDecoder : PdfImageDecoder
             PdfMemoryBlock bitmap = DecodeBitmap(_sampleInfo, observer);
 
             DecodedCache.PutDecoded(Image, PdfImageCacheKey.WholeImage, bitmap);
-            _bitmap = bitmap.Memory;
+            _bitmap = bitmap;
         }
 
         return new PdfImageDecodeInfo(_sampleInfo, null);
@@ -74,7 +74,7 @@ internal abstract class PdfBitmapImageDecoder : PdfImageDecoder
 
         bool complementsRows = invertsSamples != IsBitmapComplemented;
 
-        return new PdfImageBitmapRowReader(_bitmap.Value, samples.GetRowStride(samples.Size.Width), samples, complementsRows, window, memoryPool, memoryCategory);
+        return new PdfImageBitmapRowReader(_bitmap.Value.Segment, samples.GetRowStride(samples.Size.Width), samples, complementsRows, window, memoryPool, memoryCategory);
     }
 
     /// <inheritdoc />

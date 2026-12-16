@@ -36,7 +36,7 @@ public sealed class PdfCidToGidMap
     /// <summary>
     /// Creates a mapping from stream data.
     /// </summary>
-    public static PdfCidToGidMap FromStreamData(in ReadOnlyMemory<byte> streamData) => new(ParseStreamData(streamData.Span));
+    public static PdfCidToGidMap FromStreamData(in ReadOnlySpan<byte> streamData) => new(ParseStreamData(streamData));
 
     /// <summary>
     /// Creates a <see cref="PdfCidToGidMap"/> from the specified CFF font's charset, which lists the CID

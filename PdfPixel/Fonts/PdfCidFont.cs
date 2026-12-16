@@ -197,7 +197,7 @@ public class PdfCidFont : PdfFont
         {
             // Load as stream data
             using PdfMemoryBlock cidToGidData = cidToGidObj.Stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
-            return PdfCidToGidMap.FromStreamData(cidToGidData.Memory);
+            return PdfCidToGidMap.FromStreamData(cidToGidData.Span);
         }
 
         return null;

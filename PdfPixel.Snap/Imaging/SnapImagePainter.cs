@@ -3,6 +3,8 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Objects;
 using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Painting;
+using PdfPixel.Snap.Rasterization;
+using PdfPixel.Snap.Transparency;
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -23,11 +25,9 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
     private readonly PdfColor? _matte;
     private readonly PdfRange[]? _componentRanges;
     private readonly SnapColorConverter _converter;
-    private readonly PdfPaint _paint;
     private readonly float[] _paintColor;
-    private readonly float _paintAlpha;
     private readonly bool _takesPaintColor;
-    private readonly ulong _keptComponents;
+    private readonly SnapElement _element;
     private readonly float[] _colorValues;
     private readonly float[] _maskValues;
 
@@ -58,11 +58,9 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
         _matte = matte;
         _componentRanges = componentRanges;
         _converter = converter;
-        _paint = paint;
         _paintColor = paintColor;
-        _paintAlpha = paintAlpha;
         _takesPaintColor = takesPaintColor;
-        _keptComponents = keptComponents;
+        _element = new SnapElement(paint, paintAlpha, keptComponents);
         _colorValues = new float[width * colors.ChannelCount];
         _maskValues = new float[width];
     }
@@ -71,16 +69,18 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public void PaintRow(int y, int left, int count, in SnapRowValues coverage)
+    public void PaintRow(in SnapCoverageRow row)
     {
         int channelCount = _colors.ChannelCount;
+        int start = row.Start;
+        int count = row.End - start;
         Span<float> values = _colorValues.AsSpan(0, count * channelCount);
         Span<float> maskValues = _maskValues.AsSpan(0, count);
         Span<float> colors = _surface.GetRowColors(count);
         Span<float> keyShapes = _surface.GetRowObjectShapes(count);
 
-        _colors.ReadRow(y, left, values);
-        _mask?.ReadRow(y, left, maskValues);
+        _colors.ReadRow(row.Y, start, values);
+        _mask?.ReadRow(row.Y, start, maskValues);
 
         if (_hasColorKey)
         {
@@ -117,11 +117,11 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
 
         if (_mask != null)
         {
-            _surface.PaintRow(y, left, count, coverage, colorValues, shapes, shapes, _paintAlpha, _paint, _keptComponents, new SnapRowValues(maskValues, false));
+            _surface.PaintRow(row, colorValues, shapes, shapes, _element, new SnapRowValues(maskValues, false));
         }
         else
         {
-            _surface.PaintRow(y, left, count, coverage, colorValues, shapes, shapes, _paintAlpha, _paint, _keptComponents);
+            _surface.PaintRow(row, colorValues, shapes, shapes, _element);
         }
     }
 

@@ -62,42 +62,32 @@ public sealed partial class PdfSnapSurface
     internal Span<float> GetRowAlphas(int count) => Scratch.GetRowAlphas(count);
 
     /// <summary>
-    /// Composites a run of an elementary object into the current group with the soft mask in effect.
+    /// Composites a row of an elementary object into the current group with the soft mask in effect; the values are
+    /// given per pixel from the row's <see cref="SnapCoverageRow.Start"/>.
     /// </summary>
     internal void PaintRow(
-        int y,
-        int left,
-        int count,
-        in SnapRowValues coverage,
+        in SnapCoverageRow coverage,
         in SnapRowValues colors,
         in SnapRowValues shapes,
         in SnapRowValues alphas,
-        float constantAlpha,
-        PdfPaint paint,
-        ulong keptComponents)
+        in SnapElement element)
     {
-        PaintRow(y, left, count, coverage, colors, shapes, alphas, constantAlpha, paint, keptComponents, GetMaskRow(y, left, count));
+        PaintRow(coverage, colors, shapes, alphas, element, GetMaskRow(coverage));
     }
 
     /// <summary>
-    /// Composites a run of an elementary object with <paramref name="mask"/> in place of the soft mask in effect.
+    /// Composites a row of an elementary object with <paramref name="mask"/> in place of the soft mask in effect; the
+    /// values are given per pixel from the row's <see cref="SnapCoverageRow.Start"/>.
     /// </summary>
     internal void PaintRow(
-        int y,
-        int left,
-        int count,
-        in SnapRowValues coverage,
+        in SnapCoverageRow coverage,
         in SnapRowValues colors,
         in SnapRowValues shapes,
         in SnapRowValues alphas,
-        float constantAlpha,
-        PdfPaint paint,
-        ulong keptComponents,
+        in SnapElement element,
         in SnapRowValues mask)
     {
-        SnapSourceRow row = new(y, left, count, colors, coverage, shapes, alphas, mask, constantAlpha, paint.AlphaIsShape, keptComponents);
-
-        _state.Target.Compose(row, paint.BlendMode);
+        _state.Target.ComposeRow(new SnapElementRow(coverage, colors, shapes, alphas, mask), element);
     }
 
     /// <summary>
@@ -133,6 +123,17 @@ public sealed partial class PdfSnapSurface
         }
 
         return keptComponents;
+    }
+
+    /// <summary>
+    /// Returns the soft mask values over the runs of <paramref name="coverage"/>, from its
+    /// <see cref="SnapCoverageRow.Start"/>, 1 when no soft mask is in effect.
+    /// </summary>
+    internal SnapRowValues GetMaskRow(in SnapCoverageRow coverage)
+    {
+        int start = coverage.Start;
+
+        return GetMaskRow(coverage.Y, start, coverage.End - start);
     }
 
     /// <summary>
@@ -245,7 +246,7 @@ public sealed partial class PdfSnapSurface
         else
         {
             using PdfMemoryBlock clipRow = Scratch.MemoryPool.Rent(SnapClipRuns.GetRowLength(_state.Clip.Bounds.Width), (int)PdfSnapMemoryCategory.Rasterization);
-            SnapClippedCoverageSink<SnapRowPainterSink<TPainter>> clippedSink = new(_state.Clip, clipRow.Memory, rowSink);
+            SnapClippedCoverageSink<SnapRowPainterSink<TPainter>> clippedSink = new(_state.Clip, clipRow, rowSink);
             source.Rasterize(ref clippedSink);
         }
     }

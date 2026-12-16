@@ -1,4 +1,6 @@
 using PdfPixel.Color.Paint;
+using PdfPixel.Snap.Rasterization;
+using PdfPixel.Snap.Transparency;
 
 namespace PdfPixel.Snap.Painting;
 
@@ -9,20 +11,16 @@ internal readonly struct SnapSolidRowPainter : ISnapRowPainter
 {
     private readonly PdfSnapSurface _surface;
     private readonly float[] _color;
-    private readonly float _alpha;
-    private readonly PdfPaint _paint;
-    private readonly ulong _keptComponents;
+    private readonly SnapElement _element;
 
     public SnapSolidRowPainter(PdfSnapSurface surface, float[] color, float alpha, PdfPaint paint, ulong keptComponents)
     {
         _surface = surface;
         _color = color;
-        _alpha = alpha;
-        _paint = paint;
-        _keptComponents = keptComponents;
+        _element = new SnapElement(paint, alpha, keptComponents);
     }
 
     /// <inheritdoc />
-    public void PaintRow(int y, int left, int count, in SnapRowValues coverage)
-        => _surface.PaintRow(y, left, count, coverage, new SnapRowValues(_color, true), SnapRowValues.One, SnapRowValues.One, _alpha, _paint, _keptComponents);
+    public void PaintRow(in SnapCoverageRow row)
+        => _surface.PaintRow(row, new SnapRowValues(_color, true), SnapRowValues.One, SnapRowValues.One, _element);
 }

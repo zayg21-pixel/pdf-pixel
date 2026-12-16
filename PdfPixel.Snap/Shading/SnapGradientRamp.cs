@@ -33,7 +33,7 @@ internal sealed class SnapGradientRamp : IDisposable
         _colors = memoryPool.Rent(_entryCount * componentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
 
         using PdfMemoryBlock componentsBlock = memoryPool.Rent(stopComponentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
-        Span<float> components = MemoryMarshal.Cast<byte, float>(componentsBlock.Memory.Span);
+        Span<float> components = MemoryMarshal.Cast<byte, float>(componentsBlock.Span);
         Span<float> colors = Colors;
         int stopIndex = 0;
 
@@ -64,7 +64,7 @@ internal sealed class SnapGradientRamp : IDisposable
     /// <summary>
     /// Gets the converted colors of every entry, one after another.
     /// </summary>
-    public Span<float> Colors => MemoryMarshal.Cast<byte, float>(_colors.Memory.Span);
+    public Span<float> Colors => MemoryMarshal.Cast<byte, float>(_colors.Span);
 
     /// <summary>
     /// Returns where the color at <paramref name="t"/>, clamped to 0 to 1, starts in <see cref="Colors"/>.

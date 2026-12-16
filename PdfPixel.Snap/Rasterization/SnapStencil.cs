@@ -11,7 +11,6 @@ namespace PdfPixel.Snap.Rasterization;
 internal sealed class SnapStencil : IDisposable
 {
     private readonly PdfMemoryBlock _block;
-    private readonly Memory<byte> _memory;
     private readonly int _valuesOffset;
     private readonly int _runsOffset;
 
@@ -26,7 +25,6 @@ internal sealed class SnapStencil : IDisposable
         Width = width;
         Height = height;
         _block = block;
-        _memory = block.Memory;
         _valuesOffset = (height + 1) * sizeof(int);
         _runsOffset = _valuesOffset + (width * height * sizeof(float));
     }
@@ -48,7 +46,7 @@ internal sealed class SnapStencil : IDisposable
     /// <summary>
     /// Gets the bytes the stencil holds.
     /// </summary>
-    public int Size => _memory.Length;
+    public int Size => _block.Length;
 
     /// <summary>
     /// Returns the bytes a stencil of <paramref name="width"/> by <paramref name="height"/> pixels with
@@ -65,17 +63,17 @@ internal sealed class SnapStencil : IDisposable
     /// <summary>
     /// Gets each row's first run in <see cref="Runs"/>, followed by the run count.
     /// </summary>
-    public ReadOnlySpan<int> RowRunStarts => MemoryMarshal.Cast<byte, int>(_memory.Span.Slice(0, _valuesOffset));
+    public ReadOnlySpan<int> RowRunStarts => MemoryMarshal.Cast<byte, int>(_block.Segment.AsSpan(0, _valuesOffset));
 
     /// <summary>
     /// Gets the covered runs of every row, their columns counted from the stencil's first column.
     /// </summary>
-    public ReadOnlySpan<SnapCoverageRun> Runs => MemoryMarshal.Cast<byte, SnapCoverageRun>(_memory.Span.Slice(_runsOffset));
+    public ReadOnlySpan<SnapCoverageRun> Runs => MemoryMarshal.Cast<byte, SnapCoverageRun>(_block.Segment.AsSpan(_runsOffset));
 
     /// <summary>
     /// Gets the coverage of every pixel, row after row, read for partly covered runs only.
     /// </summary>
-    public ReadOnlySpan<float> Values => MemoryMarshal.Cast<byte, float>(_memory.Span.Slice(_valuesOffset, _runsOffset - _valuesOffset));
+    public ReadOnlySpan<float> Values => MemoryMarshal.Cast<byte, float>(_block.Segment.AsSpan(_valuesOffset, _runsOffset - _valuesOffset));
 
     /// <inheritdoc />
     public void Dispose() => _block.Dispose();

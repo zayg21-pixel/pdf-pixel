@@ -109,11 +109,11 @@ internal class GouraudMeshDecoder
 
         if (_readFlag)
         {
-            triangleCount = CountType4Triangles(memory.Memory.Span);
+            triangleCount = CountType4Triangles(memory.Span);
         }
         else
         {
-            triangleCount = CountType5Triangles(memory.Memory.Span);
+            triangleCount = CountType5Triangles(memory.Span);
         }
 
         if (triangleCount == 0)
@@ -122,7 +122,7 @@ internal class GouraudMeshDecoder
         }
 
         MeshTriangleWriter writer = new(triangleCount, tessellation, _colorResolver);
-        UintBitReader bitReader = new(memory.Memory.Span);
+        UintBitReader bitReader = new(memory.Span);
 
         if (_readFlag)
         {

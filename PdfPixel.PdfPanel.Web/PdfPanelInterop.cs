@@ -430,7 +430,7 @@ internal static partial class PdfPanelInterop
             {
                 using PdfMemoryBlock data = embeddedFile.Stream.DecodeAsMemory((int)PdfMemoryCategory.EmbeddedFiles);
 
-                return CreateFileResult(data.Memory.ToArray());
+                return CreateFileResult(data.Span.ToArray());
             }
         }
         catch (PdfAuthenticationException ex)

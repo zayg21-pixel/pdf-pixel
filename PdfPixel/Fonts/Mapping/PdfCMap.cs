@@ -445,13 +445,12 @@ public class PdfCMap
     private static PdfCMap? FromObject(PdfObject cmapObject, int useCMapDepth)
     {
         using PdfMemoryBlock dataBlock = cmapObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
-        ReadOnlyMemory<byte> data = dataBlock.Memory;
-        if (data.IsEmpty)
+        if (dataBlock.Length == 0)
         {
             return null;
         }
 
-        PdfCMap result = PdfCMapScanner.Scan(data, cmapObject.Document.CMapCache.GetCmap);
+        PdfCMap result = PdfCMapScanner.Scan(dataBlock.Span, cmapObject.Document.CMapCache.GetCmap);
 
         result.ApplyCMapStreamDictionary(cmapObject.Dictionary, useCMapDepth);
 

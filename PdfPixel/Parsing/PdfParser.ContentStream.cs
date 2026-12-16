@@ -137,7 +137,7 @@ internal partial struct PdfParser
             return new PdfNameValue(new PdfString(data.Slice(1).ToArray()));
         }
 
-        PdfParser parser = new(new PdfParseContext(data, document), document, PdfParserMode.ContentStream);
+        PdfParser parser = new(new PdfParseContext(data, document, cursor: null), document, PdfParserMode.ContentStream);
 
         return parser.ReadNextValue();
     }

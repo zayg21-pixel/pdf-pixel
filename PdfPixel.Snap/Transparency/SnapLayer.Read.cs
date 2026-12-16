@@ -20,7 +20,7 @@ internal sealed partial class SnapLayer
             Span<float> values = _scratch.GetGroupResults(count * _pixelStride);
 
             ReadInitialBackdrop(y, left, backdrops);
-            SnapGroupCompositing.FactorOutBackdrop(results, backdrops, AsFloats(_groupAlpha.Value, GetPixelIndex(left, y), count), values, _componentCount);
+            SnapGroupCompositing.FactorOutBackdrop(results, backdrops, GetGroupAlphas(GetPixelIndex(left, y), count), values, _componentCount);
 
             return values;
         }
@@ -69,7 +69,7 @@ internal sealed partial class SnapLayer
     /// </summary>
     private void CopyPaintedRun(int y, int left, in Span<float> values)
     {
-        PdfIntegerRectangle paintedRow = _paintedRows.GetRow(y);
+        PdfIntegerRectangle paintedRow = _rowSpans.GetPaintedRow(y);
         int start = Math.Max(left, paintedRow.Left);
         int end = Math.Min(left + (values.Length / _pixelStride), paintedRow.Right);
 

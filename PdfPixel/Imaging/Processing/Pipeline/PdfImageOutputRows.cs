@@ -59,9 +59,9 @@ public sealed class PdfImageOutputRows : IPdfImageRowTarget, IDisposable
         _keptRowCount = keptRowCount;
         _rows = memoryPool.Rent(keptRowCount * RowBytes, memoryCategory);
         _zeroRow = memoryPool.Rent(RowBytes, memoryCategory);
-        _zeroRow.Memory.Span.Clear();
+        _zeroRow.Span.Clear();
         _pipelineBuffer = memoryPool.Rent(PdfImageRowProcessingPipeline.GetBufferLength(steps, reader.RowLength), memoryCategory);
-        _pipeline = new PdfImageRowProcessingPipeline(reader, steps, this, _pipelineBuffer.Memory);
+        _pipeline = new PdfImageRowProcessingPipeline(reader, steps, this, _pipelineBuffer);
     }
 
     /// <summary>
@@ -101,7 +101,7 @@ public sealed class PdfImageOutputRows : IPdfImageRowTarget, IDisposable
     {
         if (rowIndex >= _pipeline.WrittenRowCount || rowIndex < _firstKeptRow)
         {
-            return MemoryMarshal.Cast<byte, float>(_zeroRow.Memory.Span);
+            return MemoryMarshal.Cast<byte, float>(_zeroRow.Span);
         }
 
         return MemoryMarshal.Cast<byte, float>(GetSlot(rowIndex));
@@ -118,7 +118,7 @@ public sealed class PdfImageOutputRows : IPdfImageRowTarget, IDisposable
         return GetSlot(rowIndex);
     }
 
-    private Span<byte> GetSlot(int rowIndex) => _rows.Memory.Span.Slice((rowIndex % _keptRowCount) * RowBytes, RowBytes);
+    private Span<byte> GetSlot(int rowIndex) => _rows.Span.Slice((rowIndex % _keptRowCount) * RowBytes, RowBytes);
 
     /// <inheritdoc />
     public void Dispose()

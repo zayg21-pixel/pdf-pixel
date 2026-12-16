@@ -96,7 +96,7 @@ internal class MeshDecoder
         }
 
         using PdfMemoryBlock memory = stream.DecodeAsMemory((int)PdfMemoryCategory.Resources, expectedLength: null, observer);
-        int patchCount = CountPatches(memory.Memory.Span);
+        int patchCount = CountPatches(memory.Span);
 
         if (patchCount == 0)
         {
@@ -113,7 +113,7 @@ internal class MeshDecoder
         var previousPoints = new PdfPoint[_controlPointCount];
         var cornerValues = new float[4 * _valueCount];
         var previousCornerValues = new float[4 * _valueCount];
-        UintBitReader bitReader = new(memory.Memory.Span);
+        UintBitReader bitReader = new(memory.Span);
 
         for (int patchIndex = 0; patchIndex < patchCount; patchIndex++)
         {

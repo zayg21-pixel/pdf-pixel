@@ -1,5 +1,7 @@
 using PdfPixel.Color.Paint;
 using PdfPixel.Snap.Painting;
+using PdfPixel.Snap.Rasterization;
+using PdfPixel.Snap.Transparency;
 using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Snap.Shading;
@@ -11,8 +13,7 @@ internal readonly struct SnapMeshPainter : ISnapRowPainter
 {
     private readonly PdfSnapSurface _surface;
     private readonly SnapMeshRows _rows;
-    private readonly PdfPaint _paint;
-    private readonly ulong _keptComponents;
+    private readonly SnapElement _element;
 
     /// <summary>
     /// Initializes a painter of the rows of <paramref name="rows"/>.
@@ -21,21 +22,23 @@ internal readonly struct SnapMeshPainter : ISnapRowPainter
     {
         _surface = surface;
         _rows = rows;
-        _paint = paint;
-        _keptComponents = keptComponents;
+        _element = new SnapElement(paint, paint.Alpha, keptComponents);
     }
 
     /// <inheritdoc />
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public void PaintRow(int y, int left, int count, in SnapRowValues coverage)
+    public void PaintRow(in SnapCoverageRow row)
     {
-        _rows.MoveToRow(y);
+        int start = row.Start;
+        int count = row.End - start;
 
-        SnapRowValues colors = new(_rows.GetColors(left, count), false);
-        SnapRowValues shapes = new(_rows.GetShapes(left, count), false);
+        _rows.MoveToRow(row.Y);
 
-        _surface.PaintRow(y, left, count, coverage, colors, shapes, shapes, _paint.Alpha, _paint, _keptComponents);
+        SnapRowValues colors = new(_rows.GetColors(start, count), false);
+        SnapRowValues shapes = new(_rows.GetShapes(start, count), false);
+
+        _surface.PaintRow(row, colors, shapes, shapes, _element);
     }
 }

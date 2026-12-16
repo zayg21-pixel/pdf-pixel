@@ -38,7 +38,7 @@ internal sealed class SnapEdgeList : IPdfLineSink, IDisposable
             }
             else
             {
-                return MemoryMarshal.Cast<byte, SnapEdge>(_block.Value.Memory.Span).Slice(0, _count);
+                return MemoryMarshal.Cast<byte, SnapEdge>(_block.Value.Span).Slice(0, _count);
             }
         }
     }
@@ -97,7 +97,7 @@ internal sealed class SnapEdgeList : IPdfLineSink, IDisposable
         }
 
         SnapEdge edge = new(lineStart.X, lineStart.Y, lineEnd.X, lineEnd.Y);
-        Unsafe.Add(ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapEdge>(block.Memory.Span)), _count) = edge;
+        Unsafe.Add(ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapEdge>(block.Span)), _count) = edge;
         _count++;
 
         MinX = Math.Min(MinX, Math.Min(lineStart.X, lineEnd.X));
@@ -129,7 +129,7 @@ internal sealed class SnapEdgeList : IPdfLineSink, IDisposable
 
         if (_block != null)
         {
-            _block.Value.Memory.Span.CopyTo(block.Memory.Span);
+            _block.Value.Span.CopyTo(block.Span);
             _block.Value.Dispose();
         }
 

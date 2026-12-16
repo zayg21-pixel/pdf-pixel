@@ -31,7 +31,7 @@ internal sealed class Jbig2ImageDecoder : PdfBitmapImageDecoder
     protected override PdfMemoryBlock DecodeBitmap(PdfImageSampleInfo samples, IPdfExecutionObserver? observer)
     {
         using PdfMemoryBlock imageBlock = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.ImageStreams, expectedLength: null, observer);
-        ReadOnlyMemory<byte> imageData = imageBlock.Memory;
+        ReadOnlySpan<byte> imageData = imageBlock.Span;
 
         if (imageData.IsEmpty)
         {
@@ -40,14 +40,14 @@ internal sealed class Jbig2ImageDecoder : PdfBitmapImageDecoder
 
         Jbig2SegmentCache? globalCache = ResolveGlobalsCache();
         Jbig2PageDecoder pageDecoder = new();
-        Jbig2Page page = pageDecoder.ReadPage(imageData.Span, Image.Width, Image.Height);
+        Jbig2Page page = pageDecoder.ReadPage(imageData, Image.Width, Image.Height);
         PdfMemoryBlock bitmap = Image.Document.MemoryPool.Rent(page.Stride * page.Height, (int)PdfMemoryCategory.WholeImages);
 
         try
         {
-            Jbig2Bitmap target = new(page.Width, page.Height, bitmap.Memory);
+            Jbig2Bitmap target = new(page.Width, page.Height, new Jbig2Memory(bitmap));
             Jbig2Allocator allocator = new(Image.Document.MemoryPool, (int)PdfMemoryCategory.ImageDecoding);
-            pageDecoder.Decode(page, imageData.Span, target, allocator, globalCache, new Jbig2Observer(observer));
+            pageDecoder.Decode(page, imageData, target, allocator, globalCache, new Jbig2Observer(observer));
         }
         catch
         {
@@ -72,15 +72,14 @@ internal sealed class Jbig2ImageDecoder : PdfBitmapImageDecoder
     private static Jbig2SegmentCache? DecodeGlobalsCache(PdfObject globalsObject)
     {
         using PdfMemoryBlock globalsBlock = globalsObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
-        ReadOnlyMemory<byte> globalsData = globalsBlock.Memory;
-        if (globalsData.IsEmpty)
+        if (globalsBlock.Length == 0)
         {
             return null;
         }
 
         Jbig2PageDecoder pageDecoder = new();
 
-        return pageDecoder.DecodeGlobalCache(globalsData.Span);
+        return pageDecoder.DecodeGlobalCache(globalsBlock.Span);
     }
 
     private sealed class Jbig2Observer : IJbig2ExecutionObserver
@@ -112,7 +111,14 @@ internal sealed class Jbig2ImageDecoder : PdfBitmapImageDecoder
 
         public Jbig2Memory(in PdfMemoryBlock block) => _block = block;
 
-        public Memory<byte> Memory => _block.Memory;
+        /// <inheritdoc />
+        public ArraySegment<byte> Segment => _block.Segment;
+
+        /// <inheritdoc />
+        public int Length => _block.Length;
+
+        /// <inheritdoc />
+        public Span<byte> Span => _block.Span;
 
         public void Dispose() => _block.Dispose();
     }
