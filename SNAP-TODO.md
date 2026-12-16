@@ -2,10 +2,6 @@
 
 Items are numbered per section (section.item); removing an item never renumbers the others.
 
-## 2. Color
-
-- 2.3 DeviceN attributes (Table 70): `Subtype` (DeviceN, NChannel), `Colorants`, `Process` (`ColorSpace`, `Components`), `MixingHints` (`Solidities`, `PrintingOrder`, `DotGain`). Rendering keeps the alternate space and tint transform.
-
 ## 3. Performance
 
 - 3.2 Type 3 image stencils rasterized once per quarter-pixel position.
@@ -38,7 +34,7 @@ Items are numbered per section (section.item); removing an item never renumbers 
 - 6.9 `WpfPdfPanel` does not expose its `PdfPanelContext`; `WpfPanelScriptExecutor` reads `_context` by reflection for the state log.
 - 6.10 Tiling windows are always isolated; cells with a non-Normal blend mode must be drawn in place (11.6.7 NOTE 1).
 
-## 7. Spot colorants and overprint (plan for 2026-12-09)
+## 7. Spot colorants and overprint
 
 - 7.1 `PdfCommandExecutionParameters.ApplyOverprint` is the host's choice (Acrobat's default is only for PDF/X files); the panel needs it in `PdfPageTileSettings` beside `Antialias` and a setting in the demos, and the root needs its own spot colorants for printing to separations.
 - 7.8 `SnapSpotMixer.Mix` runs its own loop over every pixel; it converts one pixel and goes through `SnapGroupCompositing.ConvertGroupColors` like the group's converter, which skips transparent pixels and reuses the previous pixel's result.

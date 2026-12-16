@@ -144,6 +144,15 @@ internal static class PdfTokens
     public static readonly PdfString XObjectKey = (PdfString)"XObject"u8;
     public static readonly PdfString ShadingKey = (PdfString)"Shading"u8;
 
+    // DeviceN Attributes Dictionary Keys
+    public static readonly PdfString ColorantsKey = (PdfString)"Colorants"u8;
+    public static readonly PdfString ProcessKey = (PdfString)"Process"u8;
+    public static readonly PdfString ComponentsKey = (PdfString)"Components"u8;
+    public static readonly PdfString MixingHintsKey = (PdfString)"MixingHints"u8;
+    public static readonly PdfString SoliditiesKey = (PdfString)"Solidities"u8;
+    public static readonly PdfString PrintingOrderKey = (PdfString)"PrintingOrder"u8;
+    public static readonly PdfString DotGainKey = (PdfString)"DotGain"u8;
+
     // XObject Dictionary Keys
     public static readonly PdfString WidthKey = (PdfString)"Width"u8;
     public static readonly PdfString HeightKey = (PdfString)"Height"u8;

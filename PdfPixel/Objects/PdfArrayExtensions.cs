@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace PdfPixel.Objects;
 
@@ -57,5 +58,27 @@ internal static class PdfArrayExtensions
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Returns the names of a <see cref="PdfArray"/> in order, skipping entries that are not names.
+    /// </summary>
+    /// <param name="array">Source PDF array.</param>
+    /// <returns>New name array (never null).</returns>
+    public static PdfString[] GetNames(this PdfArray array)
+    {
+        List<PdfString> names = [];
+
+        for (int index = 0; index < array.Count; index++)
+        {
+            PdfString? name = array.GetName(index);
+
+            if (name != null)
+            {
+                names.Add(name.Value);
+            }
+        }
+
+        return names.ToArray();
     }
 }

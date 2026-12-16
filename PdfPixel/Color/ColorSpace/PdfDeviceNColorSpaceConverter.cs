@@ -11,17 +11,32 @@ namespace PdfPixel.Color.ColorSpace;
 /// </summary>
 public sealed class PdfDeviceNColorSpaceConverter : PdfColorSpaceConverter
 {
-    internal PdfDeviceNColorSpaceConverter(PdfString?[]? names, PdfColorSpaceConverter? alternateSpace, PdfFunction? tintTransform)
+    internal PdfDeviceNColorSpaceConverter(PdfString?[]? names, PdfColorSpaceConverter? alternateSpace, PdfFunction? tintTransform, PdfDeviceNAttributes? attributes)
     {
         AlternateSpace = alternateSpace ?? PdfDeviceRgbColorSpaceConverter.Instance;
         TintTransform = tintTransform;
+        Attributes = attributes;
 
         PdfString?[] colorantNames = names ?? Array.Empty<PdfString?>();
         var colorants = new PdfNamedColorant[colorantNames.Length];
+        PdfDeviceNProcess? process = null;
+
+        if (attributes?.Subtype == PdfDeviceNSubtype.NChannel)
+        {
+            process = attributes.Process;
+        }
 
         for (int index = 0; index < colorants.Length; index++)
         {
-            colorants[index] = new PdfNamedColorant(colorantNames[index], this, index);
+            PdfString? name = colorantNames[index];
+            PdfSeparationColorSpaceConverter? separation = null;
+
+            if (name != null && attributes?.Colorants != null)
+            {
+                attributes.Colorants.TryGetValue(name.Value, out separation);
+            }
+
+            colorants[index] = new PdfNamedColorant(name, this, index, separation, process);
         }
 
         Colorants = colorants;
@@ -41,6 +56,11 @@ public sealed class PdfDeviceNColorSpaceConverter : PdfColorSpaceConverter
     /// Gets the function mapping the tints to the alternate color space (tintTransform), or <see langword="null"/> when absent.
     /// </summary>
     public PdfFunction? TintTransform { get; }
+
+    /// <summary>
+    /// Gets the additional information about the components (attributes), or <see langword="null"/> when absent.
+    /// </summary>
+    public PdfDeviceNAttributes? Attributes { get; }
 
     /// <inheritdoc />
     public override int Components => (Colorants.Count > 0) ? Colorants.Count : 1;

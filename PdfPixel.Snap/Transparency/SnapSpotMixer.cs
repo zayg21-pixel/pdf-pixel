@@ -92,34 +92,36 @@ internal sealed class SnapSpotMixer
     private float GetGrayLuminance(float gray) => Convert(_grayToProfileConnection, ref gray).Y;
 
     /// <summary>
-    /// Returns the CIE XYZ of <paramref name="colorant"/>'s alternate color at tint 1, relative to the alternate's paper.
+    /// Returns the CIE XYZ of <paramref name="colorant"/>'s alternate color at tint 1, relative to the alternate's paper:
+    /// through the Separation space showing it alone when it has one, the DeviceN space naming it otherwise.
     /// </summary>
     private static Vector4 GetSolid(PdfNamedColorant colorant, in SnapColorConverterKey key, PdfSnapCache cache)
     {
+        PdfColorSpaceConverter colorSpace;
         PdfColorSpaceConverter alternateSpace;
+        int component;
 
-        switch (colorant.ColorSpace)
+        if (colorant.Separation != null)
         {
-            case PdfSeparationColorSpaceConverter separation:
-            {
-                alternateSpace = separation.AlternateSpace;
-                break;
-            }
-            case PdfDeviceNColorSpaceConverter deviceN:
-            {
-                alternateSpace = deviceN.AlternateSpace;
-                break;
-            }
-            default:
-            {
-                throw new ArgumentException("A spot colorant is named by a Separation or DeviceN color space.", nameof(colorant));
-            }
+            colorSpace = colorant.Separation;
+            alternateSpace = colorant.Separation.AlternateSpace;
+            component = 0;
+        }
+        else if (colorant.ColorSpace is PdfDeviceNColorSpaceConverter deviceN)
+        {
+            colorSpace = deviceN;
+            alternateSpace = deviceN.AlternateSpace;
+            component = colorant.Component;
+        }
+        else
+        {
+            throw new ArgumentException("A spot colorant is named by a Separation or DeviceN color space.", nameof(colorant));
         }
 
-        SnapColorConverter toProfileConnection = GetToProfileConnection(colorant.ColorSpace, key.SourceDeviceColorMapping, key, cache);
+        SnapColorConverter toProfileConnection = GetToProfileConnection(colorSpace, key.SourceDeviceColorMapping, key, cache);
         SnapColorConverter alternateToProfileConnection = GetToProfileConnection(alternateSpace, key.SourceDeviceColorMapping, key, cache);
         var tints = new float[toProfileConnection.SourceComponentCount];
-        tints[colorant.Component] = 1;
+        tints[component] = 1;
 
         Vector4 solid = Convert(toProfileConnection, ref tints[0]) / GetProfileConnectionPaper(alternateToProfileConnection, alternateSpace);
         solid.W = 1f;

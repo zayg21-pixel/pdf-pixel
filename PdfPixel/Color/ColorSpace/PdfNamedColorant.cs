@@ -14,7 +14,11 @@ public sealed class PdfNamedColorant
     /// <param name="name">The colorant name, or <see langword="null"/> when absent.</param>
     /// <param name="colorSpace">The Separation or DeviceN space naming the colorant.</param>
     /// <param name="component">The component of <paramref name="colorSpace"/> whose tints show the colorant.</param>
-    public PdfNamedColorant(PdfString? name, PdfColorSpaceConverter colorSpace, int component)
+    /// <param name="separation">The Separation space showing the colorant alone, or <see langword="null"/>.</param>
+    /// <param name="process">
+    /// The process color space of an NChannel space whose components it may name, or <see langword="null"/>.
+    /// </param>
+    internal PdfNamedColorant(PdfString? name, PdfColorSpaceConverter colorSpace, int component, PdfSeparationColorSpaceConverter? separation, PdfDeviceNProcess? process)
     {
         Name = name;
         ColorSpace = colorSpace;
@@ -23,6 +27,23 @@ public sealed class PdfNamedColorant
         if (name != null)
         {
             Colorant = name.Value.AsEnum<PdfColorant>();
+
+            if (process != null)
+            {
+                ProcessComponent = GetProcessComponent(process, name.Value);
+            }
+        }
+
+        if (ProcessComponent != null)
+        {
+            if (process?.ColorSpace?.Components == 4)
+            {
+                Colorant = GetCmykColorant(ProcessComponent.Value);
+            }
+        }
+        else
+        {
+            Separation = separation;
         }
     }
 
@@ -32,7 +53,8 @@ public sealed class PdfNamedColorant
     public PdfString? Name { get; }
 
     /// <summary>
-    /// Gets what <see cref="Name"/> names, <see cref="PdfColorant.Other"/> when absent.
+    /// Gets what the colorant is as it affects painting: a process colorant of a CMYK color space by its name or by the
+    /// process component it names, one of the special names, <see cref="PdfColorant.Other"/> otherwise.
     /// </summary>
     public PdfColorant Colorant { get; }
 
@@ -47,7 +69,60 @@ public sealed class PdfNamedColorant
     public int Component { get; }
 
     /// <summary>
+    /// Gets the Separation space showing the colorant alone: <see cref="ColorSpace"/> itself for a Separation space, the
+    /// entry of the DeviceN space's attributes for the colorant, or <see langword="null"/> when it has none or names a
+    /// process component.
+    /// </summary>
+    public PdfSeparationColorSpaceConverter? Separation { get; }
+
+    /// <summary>
+    /// Gets the component of the process color space of an NChannel space the colorant names, its value given in the
+    /// process color space's natural form, or <see langword="null"/> when it names none.
+    /// </summary>
+    public int? ProcessComponent { get; }
+
+    /// <summary>
     /// Gets whether the colorant is a spot colorant: named, and neither a process colorant, All nor None.
     /// </summary>
-    public bool IsSpot => Colorant == PdfColorant.Other && Name != null;
+    public bool IsSpot => Colorant == PdfColorant.Other && Name != null && ProcessComponent == null;
+
+    private static int? GetProcessComponent(PdfDeviceNProcess process, in PdfString name)
+    {
+        for (int index = 0; index < process.Components.Count; index++)
+        {
+            if (process.Components[index] == name)
+            {
+                return index;
+            }
+        }
+
+        return null;
+    }
+
+    private static PdfColorant GetCmykColorant(int processComponent)
+    {
+        switch (processComponent)
+        {
+            case 0:
+            {
+                return PdfColorant.Cyan;
+            }
+            case 1:
+            {
+                return PdfColorant.Magenta;
+            }
+            case 2:
+            {
+                return PdfColorant.Yellow;
+            }
+            case 3:
+            {
+                return PdfColorant.Black;
+            }
+            default:
+            {
+                return PdfColorant.Other;
+            }
+        }
+    }
 }

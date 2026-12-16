@@ -108,7 +108,16 @@ internal partial class PdfColorSpaceResolver
 
         PdfColorSpaceConverter? alternateConverter = ResolveByValue(colorSpaceArray.GetValue(2));
         PdfFunction? tintFunction = ResolveTintFunction(colorSpaceArray, 3);
-        return new PdfDeviceNColorSpaceConverter(colorantNames, alternateConverter, tintFunction);
+
+        PdfDeviceNAttributes? attributes = null;
+        PdfDictionary? attributesDictionary = colorSpaceArray.GetDictionary(4);
+
+        if (attributesDictionary != null)
+        {
+            attributes = new PdfDeviceNAttributes(attributesDictionary, this);
+        }
+
+        return new PdfDeviceNColorSpaceConverter(colorantNames, alternateConverter, tintFunction, attributes);
     }
 
     private PdfCalibratedGrayColorSpaceConverter? CreateCalibratedGrayColorSpace(PdfValue colorSpaceValue)
