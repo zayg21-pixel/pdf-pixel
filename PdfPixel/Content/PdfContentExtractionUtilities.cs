@@ -10,21 +10,13 @@ namespace PdfPixel.Content;
 internal static class PdfContentExtractionUtilities
 {
     /// <summary>
-    /// Returns whether <paramref name="scope"/> is a content stream excluded by <paramref name="parameters"/>.
+    /// Returns whether <paramref name="scope"/> is a content stream excluded from extraction: a Type 3 glyph
+    /// description, which draws a glyph of the text it belongs to.
     /// </summary>
-    public static bool IsExcludedContentStream(PdfScope? scope, PdfContentExtractionParameters parameters)
+    public static bool IsExcludedContentStream(PdfScope? scope)
     {
-        if (scope is not PdfContentStreamScope contentStream)
-        {
-            return false;
-        }
-
-        return contentStream.StreamType switch
-        {
-            PdfContentStreamType.Type3Glyph => !parameters.IncludeType3Content,
-            PdfContentStreamType.SoftMask => !parameters.IncludeSoftMaskContent,
-            _ => false
-        };
+        return scope is PdfContentStreamScope contentStream
+            && contentStream.StreamType == PdfContentStreamType.Type3Glyph;
     }
 
     /// <summary>

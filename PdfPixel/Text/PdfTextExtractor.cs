@@ -12,8 +12,6 @@ namespace PdfPixel.Text;
 /// </summary>
 public sealed class PdfTextExtractor
 {
-    private static readonly PdfContentExtractionParameters ContentParameters = new();
-
     private readonly PdfValueList<PdfCharacter> _characters = new();
     private readonly PdfValueList<PdfCharacter> _actualTextCharacters = new();
     private readonly PdfTextChunker _chunker = new();
@@ -46,7 +44,7 @@ public sealed class PdfTextExtractor
 
     private void CollectCharacters(PdfContentNode node, in PdfMatrix matrix, PdfTextExtractionProperties properties)
     {
-        if (PdfContentExtractionUtilities.IsExcludedContentStream(node.Scope, ContentParameters))
+        if (PdfContentExtractionUtilities.IsExcludedContentStream(node.Scope))
         {
             return;
         }
@@ -135,7 +133,7 @@ public sealed class PdfTextExtractor
     /// </summary>
     private static void CollectActualTextCharacters(PdfContentNode node, in PdfMatrix matrix, PdfValueList<PdfCharacter> characters)
     {
-        if (PdfContentExtractionUtilities.IsExcludedContentStream(node.Scope, ContentParameters))
+        if (PdfContentExtractionUtilities.IsExcludedContentStream(node.Scope))
         {
             return;
         }

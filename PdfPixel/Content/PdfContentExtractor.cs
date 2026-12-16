@@ -80,7 +80,7 @@ public sealed class PdfContentExtractor
         {
             case PdfContentStreamScope:
             {
-                if (!PdfContentExtractionUtilities.IsExcludedContentStream(node.Scope, parameters))
+                if (!PdfContentExtractionUtilities.IsExcludedContentStream(node.Scope))
                 {
                     CollectEntries(node, parameters, null, null, null);
                 }
