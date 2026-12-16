@@ -1,4 +1,3 @@
-using PdfPixel.Color.Paint;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -7,7 +6,7 @@ namespace PdfPixel.Geometry.PathOperations;
 
 /// <summary>
 /// Builds the fill outline of a stroked <see cref="PdfPath"/> directly in <see cref="PdfPath"/> geometry
-/// using <see cref="PdfPaint"/> parameters.
+/// using <see cref="PdfStrokeStyle"/> parameters.
 /// </summary>
 public static partial class PdfStrokeOutlineBuilder
 {

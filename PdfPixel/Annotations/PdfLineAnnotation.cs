@@ -49,7 +49,7 @@ public class PdfLineAnnotation : PdfMarkupAnnotation
 
         HasCaption = annotationObject.Dictionary.GetBooleanOrDefault(PdfTokens.CaptionKey);
         CaptionPosition = annotationObject.Dictionary.GetNameOrDefault(PdfTokens.CaptionPositionKey).AsEnum<PdfLineCaptionPosition>();
-        CaptionOffset = PdfPoint.FromArray(annotationObject.Dictionary.GetArray(PdfTokens.CaptionOffsetKey)) ?? PdfPoint.Empty;
+        CaptionOffset = annotationObject.Dictionary.GetArray(PdfTokens.CaptionOffsetKey).GetPoint() ?? PdfPoint.Empty;
         Measure = PdfMeasure.GetMeasure(annotationObject.Dictionary, PdfTokens.MeasureKey);
         StrokeStyle = BorderStyle?.StrokeStyle ?? new PdfStrokeStyle();
     }

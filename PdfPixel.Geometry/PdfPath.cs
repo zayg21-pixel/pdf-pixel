@@ -27,6 +27,11 @@ public sealed class PdfPath
     }
 
     /// <summary>
+    /// A path with no segments, filled by the nonzero winding rule.
+    /// </summary>
+    public static PdfPath Empty { get; } = new(ReadOnlyMemory<byte>.Empty, PdfPathFillType.Winding);
+
+    /// <summary>
     /// The segments that make up this path, in drawing order.
     /// </summary>
     public PdfPathSegmentEnumerable Segments => new(_buffer.Span);

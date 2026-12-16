@@ -1,4 +1,4 @@
-using PdfPixel.Fonts.Geometry;
+using PdfPixel.Geometry;
 using System;
 
 namespace PdfPixel.Fonts.Cff;
@@ -24,10 +24,9 @@ public class CffCharacter
     }
 
     /// <summary>
-    /// Gets or sets the glyph outline, encoded in <see cref="PdfPixel.Fonts.Geometry.PdfFontPathBuilder"/>'s
-    /// format. Empty until built on demand from <see cref="CharString"/>.
+    /// Gets or sets the glyph outline. Null until built on demand from <see cref="CharString"/>.
     /// </summary>
-    public ReadOnlyMemory<byte> Path { get; set; }
+    public PdfPath? Path { get; set; }
 
     /// <summary>
     /// Gets the repacked Type2 charstring: subroutine calls inlined, hints dropped, with a leading
@@ -52,7 +51,7 @@ public class CffCharacter
     /// FontMatrix combines as identity when <see cref="Dict"/> has its own; otherwise as the ordinary
     /// CFF default.
     /// </summary>
-    public PdfFontMatrix GetEffectiveMatrix(CffFont font)
+    public PdfMatrix GetEffectiveMatrix(CffFont font)
     {
         if (font == null)
         {

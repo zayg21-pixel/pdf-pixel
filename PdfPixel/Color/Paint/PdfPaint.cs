@@ -1,6 +1,7 @@
 using System;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Commands;
+using PdfPixel.Geometry;
 using PdfPixel.Rendering;
 using PdfPixel.Transparency;
 
@@ -361,7 +362,13 @@ public sealed class PdfPaint
         bool isStroke = Style == PdfPaintStyle.Stroke;
         float? alpha = isStroke ? parameters.StrokeAlpha : parameters.FillAlpha;
         bool? overprint = isStroke ? parameters.OverprintStroke : parameters.OverprintFill;
-        PdfStrokeStyle? strokeStyle = StrokeStyle?.WithGraphicsState(parameters);
+        PdfStrokeStyle? strokeStyle = StrokeStyle;
+
+        if (strokeStyle != null)
+        {
+            strokeStyle = parameters.ApplyToStrokeStyle(strokeStyle);
+        }
+
         bool changesTransferFunction = parameters.TransferFunction != null || parameters.ShouldUnsetTransferFunction;
 
         if (alpha == null

@@ -31,7 +31,7 @@ public sealed partial class PdfSnapSurface
 
         if (paint.Style == PdfPaintStyle.Stroke)
         {
-            bounds = bounds.InflateForStroke(paint);
+            bounds = bounds.InflateForStroke(paint.RequireStrokeStyle());
         }
 
         DrawText(glyphs, matrix, paint, bounds);
@@ -145,7 +145,13 @@ public sealed partial class PdfSnapSurface
         where TSink : ISnapCoverageSink
     {
         SnapEdgeList edges = Rasterizer.StartOutline();
-        edges.AddPath(new PdfPath(key.Typeface.GetPath(key.GlyphId), PdfPathFillType.Winding), devicePlacement);
+        PdfPath? glyphPath = key.Typeface.GetPath(key.GlyphId);
+
+        if (glyphPath != null)
+        {
+            edges.AddPath(glyphPath, devicePlacement);
+        }
+
         Rasterizer.Rasterize(edges, PdfPathFillType.Winding, key.AreaCoverage, limits, ref sink);
     }
 

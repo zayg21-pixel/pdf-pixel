@@ -2,6 +2,7 @@ using PdfPixel.Annotations;
 using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
+using PdfPixel.Geometry;
 using PdfPixel.Transparency;
 using System;
 

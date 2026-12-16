@@ -1,4 +1,3 @@
-using PdfPixel.Color.Paint;
 using System.Collections.Generic;
 using System.Numerics;
 

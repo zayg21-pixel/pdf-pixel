@@ -25,7 +25,7 @@ internal static class PdfAnnotationGeometryParser
 
         for (int index = 0; index < inkList.Count; index++)
         {
-            strokes[index] = PdfPoint.ParsePoints(inkList.GetArray(index));
+            strokes[index] = inkList.GetArray(index).GetPoints();
         }
 
         return strokes;

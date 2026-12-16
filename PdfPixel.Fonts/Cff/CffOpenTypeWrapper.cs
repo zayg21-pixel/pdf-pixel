@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using PdfPixel.Fonts.Geometry;
 using PdfPixel.Fonts.Sfnt;
+using PdfPixel.Geometry;
 using System;
 using System.Collections.Generic;
 
@@ -49,7 +49,7 @@ public static class CffOpenTypeWrapper
 
         CffFont font = typeface.Fonts[0];
 
-        PdfFontMatrix fontMatrix = CffTopDict.CombineFontMatrix(font.Dict.TopDict, null);
+        PdfMatrix fontMatrix = CffTopDict.CombineFontMatrix(font.Dict.TopDict, null);
 
         var gidWidths = new float[font.Characters.Length];
         for (int glyphIndex = 0; glyphIndex < font.Characters.Length; glyphIndex++)
@@ -59,7 +59,7 @@ public static class CffOpenTypeWrapper
         }
 
         var numGlyphs = (ushort)Math.Max(1, Math.Min(ushort.MaxValue, font.Characters.Length));
-        var unitsPerEm = (ushort)Math.Max(1, Math.Min(ushort.MaxValue, Math.Round(fontMatrix.UnitsPerEm)));
+        var unitsPerEm = (ushort)Math.Max(1, Math.Min(ushort.MaxValue, Math.Round(1f / fontMatrix.ScaleX)));
         float unitsPerEmScale = unitsPerEm / (float)DefaultUnitsPerEm;
 
         SfntFont sfntFont = new()

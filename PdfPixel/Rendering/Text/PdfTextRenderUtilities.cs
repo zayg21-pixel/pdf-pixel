@@ -39,13 +39,12 @@ public static class PdfTextRenderUtilities
             }
 
             IPdfTypeface typeface = shapedGlyph.CharacterInfo.Typeface;
-            ReadOnlyMemory<byte> glyphPathData = typeface.GetPath(glyphId.Value);
-            if (glyphPathData.IsEmpty)
+            PdfPath? glyphPath = typeface.GetPath(glyphId.Value);
+            if (glyphPath == null || glyphPath.IsEmpty)
             {
                 continue;
             }
 
-            PdfPath glyphPath = new(glyphPathData, PdfPathFillType.Winding);
             PdfMatrix glyphMatrix = PdfMatrix.CreateScaleTranslation(shapedGlyph.Scale, -1f, shapedGlyph.X, shapedGlyph.Y);
             textPathBuilder.AddPath(glyphPath.Transform(glyphMatrix));
         }
@@ -84,14 +83,14 @@ public static class PdfTextRenderUtilities
                 continue;
             }
 
-            ReadOnlyMemory<byte> glyphPathData = shapedGlyph.CharacterInfo.Typeface.GetPath(glyphId.Value);
+            PdfPath? glyphPath = shapedGlyph.CharacterInfo.Typeface.GetPath(glyphId.Value);
 
-            if (glyphPathData.IsEmpty)
+            if (glyphPath == null || glyphPath.IsEmpty)
             {
                 continue;
             }
 
-            PdfRectangle glyphBounds = new PdfPath(glyphPathData, PdfPathFillType.Winding).GetBounds();
+            PdfRectangle glyphBounds = glyphPath.GetBounds();
             float scaledLeft = shapedGlyph.X + (glyphBounds.Left * shapedGlyph.Scale);
             float scaledRight = shapedGlyph.X + (glyphBounds.Right * shapedGlyph.Scale);
 

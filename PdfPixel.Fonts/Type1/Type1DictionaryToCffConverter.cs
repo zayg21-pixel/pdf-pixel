@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Fonts.Cff;
 using PdfPixel.Fonts.Encodings;
-using PdfPixel.Fonts.Geometry;
+using PdfPixel.Geometry;
 using PdfPixel.PostScript.Tokens;
 using System;
 using System.Collections.Generic;
@@ -33,7 +33,7 @@ internal static class Type1DictionaryToCffConverter
 
         GlyphCollections glyphCollections = BuildGlyphCollections(type1CharStrings.Keys);
 
-        PdfFontMatrix matrix = PdfFontMatrix.FromArray(fontMatrix) ?? PdfFontMatrix.Default;
+        PdfMatrix matrix = fontMatrix.GetMatrix() ?? PdfMatrix.CreateScale(CffTopDict.DefaultFontMatrixScale, CffTopDict.DefaultFontMatrixScale);
         Type1CharStringEvaluator evaluator = new(loggerFactory.CreateLogger<Type1CharStringEvaluator>());
 
         var characters = new CffCharacter[glyphCollections.OrderedNames.Count];

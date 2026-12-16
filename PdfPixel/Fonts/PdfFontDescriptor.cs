@@ -49,11 +49,20 @@ public class PdfFontDescriptor
         AverageWidth = metrics.AvgWidth * GlyphSpaceUnitsPerEm;
         FontWeight = metrics.Weight;
         Panose = metrics.Panose;
-        FontBoundingBox = new PdfRectangle(
-            metrics.BoundingBoxLeft * GlyphSpaceUnitsPerEm,
-            metrics.BoundingBoxBottom * GlyphSpaceUnitsPerEm,
-            metrics.BoundingBoxRight * GlyphSpaceUnitsPerEm,
-            metrics.BoundingBoxTop * GlyphSpaceUnitsPerEm);
+        PdfRectangle? boundingBox = metrics.BoundingBox;
+
+        if (boundingBox != null)
+        {
+            FontBoundingBox = new PdfRectangle(
+                boundingBox.Value.Left * GlyphSpaceUnitsPerEm,
+                boundingBox.Value.Top * GlyphSpaceUnitsPerEm,
+                boundingBox.Value.Right * GlyphSpaceUnitsPerEm,
+                boundingBox.Value.Bottom * GlyphSpaceUnitsPerEm);
+        }
+        else
+        {
+            FontBoundingBox = PdfRectangle.Empty;
+        }
     }
 
     /// <summary>
@@ -90,7 +99,7 @@ public class PdfFontDescriptor
         FontFile = PdfFontFile.GetFontFile(dictionary);
 
         // Parse FontBBox array
-        FontBoundingBox = PdfRectangle.FromArray(dictionary.GetArray(PdfTokens.FontBBoxKey)) ?? PdfRectangle.Empty;
+        FontBoundingBox = dictionary.GetArray(PdfTokens.FontBBoxKey).GetRectangle() ?? PdfRectangle.Empty;
     }
 
     /// <summary>

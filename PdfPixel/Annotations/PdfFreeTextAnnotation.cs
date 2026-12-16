@@ -32,7 +32,7 @@ public class PdfFreeTextAnnotation : PdfMarkupAnnotation
         PdfArray? calloutLineArray = dictionary.GetArray(PdfTokens.CLKey);
         if (calloutLineArray != null)
         {
-            CalloutLine = PdfPoint.ParsePoints(calloutLineArray);
+            CalloutLine = calloutLineArray.GetPoints();
         }
 
         LineEnding = dictionary.GetNameOrDefault(PdfTokens.CalloutLineEndingKey).AsEnum<PdfLineEndingStyle>();

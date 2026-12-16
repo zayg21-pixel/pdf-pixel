@@ -1,4 +1,4 @@
-namespace PdfPixel.Color.Paint;
+namespace PdfPixel.Geometry;
 
 /// <summary>
 /// Line cap style (J operator).

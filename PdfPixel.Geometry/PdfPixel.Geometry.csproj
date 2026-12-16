@@ -1,0 +1,18 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>2D geometry for .NET: points, rectangles, matrices, paths, and path operations such as stroke outlines, dashing and flattening. A standalone managed implementation with no rendering dependencies, shared by PdfPixel and PdfPixel.Fonts.</Description>
+    <PackageTags>geometry;path;matrix;stroke;bezier</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>PdfPixel.Benchmarks</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0'">
+    <PackageReference Include="Microsoft.Bcl.HashCode" Version="6.0.0" />
+  </ItemGroup>
+
+</Project>

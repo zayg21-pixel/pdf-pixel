@@ -8,13 +8,22 @@ namespace PdfPixel.Geometry.PathOperations;
 /// <summary>
 /// Vector helpers shared by the path operations.
 /// </summary>
-internal static class PdfVectorMath
+public static class PdfVectorMath
 {
+    /// <summary>
+    /// The distance below which two points are the same and a vector has no direction.
+    /// </summary>
     public const float Epsilon = 1e-4f;
 
+    /// <summary>
+    /// Whether <paramref name="a"/> and <paramref name="b"/> lie within <see cref="Epsilon"/> of each other.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool PointsEqual(Vector2 a, Vector2 b) => Vector2.DistanceSquared(a, b) <= (Epsilon * Epsilon);
 
+    /// <summary>
+    /// The unit vector from <paramref name="from"/> toward <paramref name="to"/>, or zero when they are the same point.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Vector2 Direction(Vector2 from, Vector2 to) => NormalizeOrZero(to - from);
 
@@ -26,9 +35,15 @@ internal static class PdfVectorMath
     public static Vector2 NormalizeOrZero(Vector2 delta)
         => (delta.LengthSquared() <= (Epsilon * Epsilon)) ? Vector2.Zero : Vector2.Normalize(delta);
 
+    /// <summary>
+    /// <paramref name="direction"/> turned a quarter turn counterclockwise and scaled by <paramref name="scale"/>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Vector2 LeftNormal(Vector2 direction, float scale) => new Vector2(-direction.Y, direction.X) * scale;
 
+    /// <summary>
+    /// <paramref name="point"/> moved <paramref name="halfWidth"/> to the left of <paramref name="direction"/>.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Vector2 Offset(Vector2 point, Vector2 direction, float halfWidth) => point + LeftNormal(direction, halfWidth);
 
@@ -49,9 +64,15 @@ internal static class PdfVectorMath
         return firstPoint + (firstDirection * distance);
     }
 
+    /// <summary>
+    /// The angle of <paramref name="direction"/> from the x axis, in degrees.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static float AngleDegreesOf(Vector2 direction) => MathF.Atan2(direction.Y, direction.X) * 180f / MathF.PI;
 
+    /// <summary>
+    /// The signed angle from <paramref name="a"/> to <paramref name="b"/>, in degrees: positive counterclockwise.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static float AngleDegrees(Vector2 a, Vector2 b)
     {
@@ -64,7 +85,7 @@ internal static class PdfVectorMath
     /// Twice the signed area of the polygon through the segment ends and the cubic control points: positive for a
     /// counterclockwise contour.
     /// </summary>
-    public static float GetSignedArea(List<IPdfContourSegment> segments)
+    internal static float GetSignedArea(List<IPdfContourSegment> segments)
     {
         float area = 0f;
 
@@ -93,6 +114,10 @@ internal static class PdfVectorMath
     public static Vector2 CubicMidpointTangent(Vector2 start, Vector2 control1, Vector2 control2, Vector2 end)
         => NormalizeOrZero((control2 + end - start - control1) * 0.25f);
 
+    /// <summary>
+    /// Finds the point where the line through <paramref name="p1"/> along <paramref name="d1"/> meets the line through
+    /// <paramref name="p2"/> along <paramref name="d2"/>. Returns false when the lines are parallel.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool TryIntersectLines(Vector2 p1, Vector2 d1, Vector2 p2, Vector2 d2, out Vector2 intersection)
     {

@@ -13,7 +13,7 @@ public sealed class PdfArtifactAttribute : PdfStructureAttribute
         : base(PdfStructureAttributeOwner.Artifact, revision)
     {
         Type = dictionary.GetName(PdfTokens.TypeKey)?.AsEnum<PdfArtifactType>();
-        BoundingBox = PdfRectangle.FromArray(dictionary.GetArray(PdfTokens.BBoxKey));
+        BoundingBox = dictionary.GetArray(PdfTokens.BBoxKey).GetRectangle();
         RawSubtype = dictionary.GetName(PdfTokens.SubtypeKey);
         Subtype = RawSubtype?.AsEnum<PdfArtifactSubtype>();
     }

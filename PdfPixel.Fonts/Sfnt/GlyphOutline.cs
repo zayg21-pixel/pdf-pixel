@@ -1,4 +1,4 @@
-using PdfPixel.Fonts.Geometry;
+using PdfPixel.Geometry;
 using System;
 
 namespace PdfPixel.Fonts.Sfnt;
@@ -73,7 +73,7 @@ public sealed class GlyphOutline
     /// </summary>
     /// <param name="point">The point to place.</param>
     /// <param name="transform">The transform placing it.</param>
-    public static GlyphPoint Place(in GlyphPoint point, in PdfFontMatrix transform)
+    public static GlyphPoint Place(in GlyphPoint point, in PdfMatrix transform)
     {
         if (transform.ScaleX == 1f && transform.ScaleY == 1f && transform.SkewX == 0f && transform.SkewY == 0f)
         {
@@ -97,7 +97,7 @@ public sealed class GlyphOutline
     /// <returns>
     /// Resulted <see cref="GlyphOutline"/>.
     /// </returns>
-    public GlyphOutline Merge(GlyphOutline outline, in PdfFontMatrix transform)
+    public GlyphOutline Merge(GlyphOutline outline, in PdfMatrix transform)
     {
         if (outline == null)
         {

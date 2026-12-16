@@ -1,18 +1,16 @@
-using System;
+using PdfPixel.Geometry;
 
 namespace PdfPixel.Fonts.Sfnt;
 
 /// <summary>
 /// Represents an evaluated SFNT "glyf" table: a lazily-populated, GID-indexed cache of glyph paths.
 /// A path is emitted on demand (see <see cref="SfntGlyfProcessor.ResolvePath"/>) and cached here
-/// afterward. An empty entry means either "not yet emitted" or "emitted to no outline" (e.g. space) -
-/// the two are not distinguished, so such a glyph is evaluated again on every access, which costs
-/// nothing for the glyph without outline bytes that it almost always is.
+/// afterward, a glyph without outline (e.g. space) as an empty path.
 /// Repacking does not read this cache: it walks every glyph exactly once and keeps none of them.
 /// </summary>
 public class SfntGlyf
 {
-    private ReadOnlyMemory<byte>[]? _paths;
+    private PdfPath?[]? _paths;
 
     /// <summary>
     /// Gets this font's parsed "loca" table, used to look up each glyph's byte range within "glyf"; empty until
@@ -40,13 +38,13 @@ public class SfntGlyf
     }
 
     /// <summary>
-    /// Gets the cached path for the given glyph id, empty when none has been emitted for it yet.
+    /// Gets the cached path for the given glyph id, null when none has been emitted for it yet.
     /// </summary>
-    internal ReadOnlyMemory<byte> GetPath(int gid)
+    internal PdfPath? GetPath(int gid)
     {
         if (_paths == null || (uint)gid >= (uint)_paths.Length)
         {
-            return ReadOnlyMemory<byte>.Empty;
+            return null;
         }
 
         return _paths[gid];
@@ -55,11 +53,11 @@ public class SfntGlyf
     /// <summary>
     /// Caches the emitted path for the given glyph id.
     /// </summary>
-    internal void SetPath(int gid, in ReadOnlyMemory<byte> path)
+    internal void SetPath(int gid, PdfPath path)
     {
         if (_paths == null)
         {
-            _paths = new ReadOnlyMemory<byte>[NumGlyphs];
+            _paths = new PdfPath?[NumGlyphs];
         }
 
         if ((uint)gid < (uint)_paths.Length)

@@ -5,7 +5,7 @@ namespace PdfPixel.Geometry;
 /// <summary>
 /// Validates and normalizes quarter-turn rotation angles.
 /// </summary>
-internal static class PdfRotationUtilities
+public static class PdfRotationUtilities
 {
     /// <summary>
     /// Reduces <paramref name="rotation"/> to the 0-359 range.

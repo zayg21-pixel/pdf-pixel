@@ -1,4 +1,3 @@
-using PdfPixel.Objects;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -105,30 +104,6 @@ public readonly struct PdfRectangle : IEquatable<PdfRectangle>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static PdfRectangle FromLocationAndSize(in PdfPoint location, in PdfSize size)
         => new(location.X, location.Y, location.X + size.Width, location.Y + size.Height);
-
-    /// <summary>
-    /// Creates a <see cref="PdfRectangle"/> from a PDF bounding box array.
-    /// Returns null if the array is not defined or has insufficient elements.
-    /// </summary>
-    internal static PdfRectangle? FromArray(PdfArray? array)
-    {
-        if (array == null || array.Count < 4)
-        {
-            return null;
-        }
-
-        float x0 = array.GetFloatOrDefault(0);
-        float y0 = array.GetFloatOrDefault(1);
-        float x1 = array.GetFloatOrDefault(2);
-        float y1 = array.GetFloatOrDefault(3);
-
-        float left = Math.Min(x0, x1);
-        float top = Math.Min(y0, y1);
-        float right = Math.Max(x0, x1);
-        float bottom = Math.Max(y0, y1);
-
-        return new PdfRectangle(left, top, right, bottom);
-    }
 
     /// <summary>
     /// Creates the smallest <see cref="PdfRectangle"/> containing every point in <paramref name="points"/>.

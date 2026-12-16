@@ -172,7 +172,7 @@ internal class GraphicsStateOperators : IOperatorProcessor
             return;
         }
 
-        PdfMatrix matrix = PdfMatrix.FromOperands(operands) ?? PdfMatrix.Identity;
+        PdfMatrix matrix = operands.GetMatrix() ?? PdfMatrix.Identity;
         _processor.Process(new ConcatMatrixCommand(matrix));
 
         // Update CTM in graphics state - concatenate with existing CTM

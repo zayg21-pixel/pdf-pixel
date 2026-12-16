@@ -109,6 +109,25 @@ public sealed class PdfPathBuilder
     }
 
     /// <summary>
+    /// Draws a quadratic Bézier curve from <paramref name="current"/> through one control point to an end point,
+    /// by degree-elevating it to the equivalent cubic curve the path stores.
+    /// </summary>
+    public void QuadraticTo(in PdfPoint current, in PdfPoint control, in PdfPoint end)
+    {
+        const float twoThirds = 2f / 3f;
+
+        PdfPoint control1 = new(
+            current.X + (twoThirds * (control.X - current.X)),
+            current.Y + (twoThirds * (control.Y - current.Y)));
+
+        PdfPoint control2 = new(
+            end.X + (twoThirds * (control.X - end.X)),
+            end.Y + (twoThirds * (control.Y - end.Y)));
+
+        CubicTo(control1, control2, end);
+    }
+
+    /// <summary>
     /// Closes the current subpath with a straight line back to its start.
     /// </summary>
     public void Close() => StartSegment(PdfPathSegmentType.Close, pointCount: 0);

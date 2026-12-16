@@ -20,7 +20,7 @@ public class PdfPolygonAnnotation : PdfShapeAnnotation
     internal PdfPolygonAnnotation(PdfObject annotationObject)
         : base(annotationObject, PdfAnnotationSubType.Polygon)
     {
-        Vertices = PdfPoint.ParsePoints(annotationObject.Dictionary.GetArray(PdfTokens.VerticesKey));
+        Vertices = annotationObject.Dictionary.GetArray(PdfTokens.VerticesKey).GetPoints();
         Path = PdfAnnotationGeometryParser.ParsePath(annotationObject.Dictionary.GetArray(PdfTokens.PathKey));
 
         if (Path != null)

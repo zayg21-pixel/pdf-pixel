@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Logging;
-using PdfPixel.Fonts.Geometry;
+using PdfPixel.Geometry;
 using System;
 using System.Collections.Generic;
 
@@ -247,7 +247,7 @@ public class SfntFontProcessor
     /// <param name="gid">The glyph ID to resolve.</param>
     /// <param name="stream">The stream <paramref name="font"/> was read from.</param>
     /// <param name="matrix">Transform applied to every point of the resulting path.</param>
-    public ReadOnlyMemory<byte> ResolvePath(SfntFont font, int gid, ReadOnlyFontStream stream, in PdfFontMatrix matrix)
+    public PdfPath ResolvePath(SfntFont font, int gid, ReadOnlyFontStream stream, in PdfMatrix matrix)
     {
         if (font == null)
         {
@@ -261,7 +261,7 @@ public class SfntFontProcessor
 
         if (font.Glyf == null || font.GlyfRecord == null)
         {
-            return ReadOnlyMemory<byte>.Empty;
+            return PdfPath.Empty;
         }
 
         ResolveLoca(font, font.Glyf, stream);

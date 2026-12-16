@@ -24,7 +24,7 @@ public sealed class PdfRectilinearMeasure : PdfMeasure
         Area = PdfNumberFormat.FromArray(measureDictionary.GetArray(PdfTokens.AreaFormatKey)) ?? Array.Empty<PdfNumberFormat>();
         Angle = PdfNumberFormat.FromArray(measureDictionary.GetArray(PdfTokens.AngleFormatKey));
         Slope = PdfNumberFormat.FromArray(measureDictionary.GetArray(PdfTokens.SlopeFormatKey));
-        Origin = PdfPoint.FromArray(measureDictionary.GetArray(PdfTokens.MeasureOriginKey));
+        Origin = measureDictionary.GetArray(PdfTokens.MeasureOriginKey).GetPoint();
         YToXFactor = measureDictionary.GetFloat(PdfTokens.YToXFactorKey);
     }
 

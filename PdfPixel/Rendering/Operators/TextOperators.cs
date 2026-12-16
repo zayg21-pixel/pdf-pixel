@@ -390,7 +390,7 @@ internal class TextOperators : IOperatorProcessor
             return;
         }
 
-        PdfMatrix matrix = PdfMatrix.FromOperands(operands) ?? PdfMatrix.Identity;
+        PdfMatrix matrix = operands.GetMatrix() ?? PdfMatrix.Identity;
         graphicsState.TextMatrix = matrix;
         graphicsState.TextLineMatrix = matrix;
     }

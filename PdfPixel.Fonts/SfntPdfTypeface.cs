@@ -2,8 +2,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PdfPixel.Fonts.Cff;
 using PdfPixel.Fonts.Encodings;
-using PdfPixel.Fonts.Geometry;
 using PdfPixel.Fonts.Sfnt;
+using PdfPixel.Geometry;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -144,20 +144,20 @@ public sealed class SfntPdfTypeface : IPdfTypeface
     }
 
     /// <inheritdoc/>
-    public ReadOnlyMemory<byte> GetPath(ushort gid)
+    public PdfPath? GetPath(ushort gid)
     {
+        if (!IsGidExists(gid))
+        {
+            return null;
+        }
+
         if (_cffFont != null)
         {
-            if (gid >= _cffFont.Characters.Length)
-            {
-                return ReadOnlyMemory<byte>.Empty;
-            }
-
             return PathEvaluator.ResolvePath(_cffFont, _cffFont.Characters[gid]);
         }
 
         float unitsPerEmScale = 1f / _head.UnitsPerEm;
-        PdfFontMatrix matrix = new(unitsPerEmScale, 0, 0, 0, unitsPerEmScale, 0);
+        PdfMatrix matrix = PdfMatrix.CreateScale(unitsPerEmScale, unitsPerEmScale);
 
         return _processor.ResolvePath(_font, gid, _fontStream, matrix);
     }
@@ -304,10 +304,7 @@ public sealed class SfntPdfTypeface : IPdfTypeface
             CapHeight = (os2?.SCapHeight ?? 0f) / unitsPerEm,
             XHeight = (os2?.SxHeight ?? 0f) / unitsPerEm,
             ItalicAngle = italicAngle,
-            BoundingBoxLeft = head.XMin / unitsPerEm,
-            BoundingBoxBottom = head.YMin / unitsPerEm,
-            BoundingBoxRight = head.XMax / unitsPerEm,
-            BoundingBoxTop = head.YMax / unitsPerEm,
+            BoundingBox = new PdfRectangle(head.XMin / unitsPerEm, head.YMin / unitsPerEm, head.XMax / unitsPerEm, head.YMax / unitsPerEm),
             AvgWidth = (os2?.XAvgCharWidth ?? 0f) / unitsPerEm,
             Weight = os2?.UsWeightClass ?? 400,
             Width = os2?.UsWidthClass ?? 5,

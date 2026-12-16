@@ -38,7 +38,7 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
         Document = annotationObject.Document;
         Subtype = subtype;
 
-        Rectangle = PdfRectangle.FromArray(annotationObject.Dictionary.GetArray(PdfTokens.RectKey)) ?? PdfRectangle.Empty;
+        Rectangle = annotationObject.Dictionary.GetArray(PdfTokens.RectKey).GetRectangle() ?? PdfRectangle.Empty;
         Contents = annotationObject.Dictionary.GetString(PdfTokens.ContentsKey);
         Name = annotationObject.Dictionary.GetString(PdfTokens.AnnotationNameKey);
         ModificationDate = PdfDateParser.ParsePdfDate(annotationObject.Dictionary.GetString(PdfTokens.ModificationDateKey));

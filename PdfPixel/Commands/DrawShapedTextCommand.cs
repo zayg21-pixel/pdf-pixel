@@ -25,7 +25,7 @@ public sealed class DrawShapedTextCommand : PdfCommand, IMatrixCommand, IPaintCo
 
         if (paint.Style == PdfPaintStyle.Stroke)
         {
-            Bounds = textBounds.InflateForStroke(paint);
+            Bounds = textBounds.InflateForStroke(paint.RequireStrokeStyle());
         }
         else
         {
@@ -59,7 +59,7 @@ public sealed class DrawShapedTextCommand : PdfCommand, IMatrixCommand, IPaintCo
             throw new ArgumentException("The stroke paint must have the Stroke style.", nameof(strokePaint));
         }
 
-        Bounds = PdfTextRenderUtilities.GetTextBounds(shapingResult.Span, matrix).InflateForStroke(strokePaint);
+        Bounds = PdfTextRenderUtilities.GetTextBounds(shapingResult.Span, matrix).InflateForStroke(strokePaint.RequireStrokeStyle());
     }
 
     /// <inheritdoc />

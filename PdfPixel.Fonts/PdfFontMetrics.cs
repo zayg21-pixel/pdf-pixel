@@ -1,3 +1,5 @@
+using PdfPixel.Geometry;
+
 namespace PdfPixel.Fonts;
 
 /// <summary>
@@ -54,24 +56,9 @@ public sealed class PdfFontMetrics
     public float ItalicAngle { get; set; }
 
     /// <summary>
-    /// Left edge of the font bounding box, in em-relative units.
+    /// The font bounding box, in em-relative units, or null when the font states none.
     /// </summary>
-    public float BoundingBoxLeft { get; set; }
-
-    /// <summary>
-    /// Bottom edge of the font bounding box, in em-relative units.
-    /// </summary>
-    public float BoundingBoxBottom { get; set; }
-
-    /// <summary>
-    /// Right edge of the font bounding box, in em-relative units.
-    /// </summary>
-    public float BoundingBoxRight { get; set; }
-
-    /// <summary>
-    /// Top edge of the font bounding box, in em-relative units.
-    /// </summary>
-    public float BoundingBoxTop { get; set; }
+    public PdfRectangle? BoundingBox { get; set; }
 
     /// <summary>
     /// Average glyph width, in em-relative units.

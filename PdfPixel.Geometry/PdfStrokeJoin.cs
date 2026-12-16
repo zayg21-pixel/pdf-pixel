@@ -1,4 +1,4 @@
-namespace PdfPixel.Color.Paint;
+namespace PdfPixel.Geometry;
 
 /// <summary>
 /// Line join style (j operator).

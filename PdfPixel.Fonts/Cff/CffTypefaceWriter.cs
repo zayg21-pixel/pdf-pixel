@@ -1,4 +1,4 @@
-using PdfPixel.Fonts.Geometry;
+using PdfPixel.Geometry;
 using System;
 
 namespace PdfPixel.Fonts.Cff;
@@ -102,7 +102,7 @@ public partial class CffTypefaceWriter
     // the outcome consistent regardless of which one a given consumer actually reads.
     private static void CombineFdFontMatrices(CffFont font)
     {
-        PdfFontMatrix? topFontMatrix = font.Dict.TopDict.FontMatrix;
+        PdfMatrix? topFontMatrix = font.Dict.TopDict.FontMatrix;
         if (font.FdArray.Length == 0 || !topFontMatrix.HasValue)
         {
             return;
@@ -199,12 +199,14 @@ public partial class CffTypefaceWriter
 
         if (topDict.FontMatrix.HasValue)
         {
-            PdfFontMatrix matrix = topDict.FontMatrix.Value;
+            PdfMatrix matrix = topDict.FontMatrix.Value;
 
             // Skia's CFF glyph rasterizer returns an empty path for every glyph when FontMatrix carries
             // a nonzero translation (e/f) -- Acrobat renders such glyphs at their untranslated position
             // instead, so translation is dropped here to match that observed real-world behavior.
-            foreach (float component in new PdfFontMatrix(matrix.ScaleX, matrix.SkewX, 0f, matrix.SkewY, matrix.ScaleY, 0f).ToArray())
+            float[] components = [matrix.ScaleX, matrix.SkewY, matrix.SkewX, matrix.ScaleY, 0f, 0f];
+
+            foreach (float component in components)
             {
                 writer.WriteDictNumber(component);
             }

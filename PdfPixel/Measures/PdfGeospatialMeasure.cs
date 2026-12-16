@@ -20,7 +20,7 @@ public sealed class PdfGeospatialMeasure : PdfMeasure
         PdfArray? boundsArray = measureDictionary.GetArray(PdfTokens.BoundsKey);
         if (boundsArray != null)
         {
-            Bounds = PdfPoint.ParsePoints(boundsArray);
+            Bounds = boundsArray.GetPoints();
         }
         else
         {

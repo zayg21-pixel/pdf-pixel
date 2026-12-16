@@ -70,7 +70,7 @@ public sealed class PdfShading
 
         Functions = functions.ToArray();
 
-        BoundingBox = PdfRectangle.FromArray(rawDictionary.GetArray(PdfTokens.BBoxKey));
+        BoundingBox = rawDictionary.GetArray(PdfTokens.BBoxKey).GetRectangle();
         Background = rawDictionary.GetArray(PdfTokens.BackgroundKey)?.GetFloatArray();
         AntiAlias = rawDictionary.GetBooleanOrDefault(PdfTokens.AntiAliasKey);
 
@@ -78,7 +78,7 @@ public sealed class PdfShading
         {
             case PdfShadingType.FunctionBased:
             {
-                Matrix = PdfMatrix.FromArray(rawDictionary.GetArray(PdfTokens.MatrixKey));
+                Matrix = rawDictionary.GetArray(PdfTokens.MatrixKey).GetMatrix();
                 break;
             }
             case PdfShadingType.FreeFormGouraud:

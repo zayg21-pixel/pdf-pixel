@@ -1,5 +1,4 @@
 using Microsoft.Extensions.Logging;
-using PdfPixel.Fonts.Geometry;
 using System;
 using System.Collections.Generic;
 
@@ -138,7 +137,7 @@ public class CffTopDictReader
                 {
                     if (operands.Count >= 6)
                     {
-                        result.FontMatrix = PdfFontMatrix.FromArray(operands.ToFloatArray());
+                        result.FontMatrix = operands.ToFloatArray().GetMatrix();
                     }
                     else
                     {

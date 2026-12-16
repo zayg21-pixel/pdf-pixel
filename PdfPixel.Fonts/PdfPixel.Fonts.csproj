@@ -27,6 +27,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\PdfPixel.Geometry\PdfPixel.Geometry.csproj" />
     <ProjectReference Include="..\PdfPixel.PostScript\PdfPixel.PostScript.csproj" />
   </ItemGroup>
 

@@ -20,7 +20,7 @@ public sealed class PdfViewport
     internal PdfViewport(PdfDictionary dictionary)
     {
         _dictionary = dictionary;
-        BoundingBox = PdfRectangle.FromArray(dictionary.GetArray(PdfTokens.BBoxKey));
+        BoundingBox = dictionary.GetArray(PdfTokens.BBoxKey).GetRectangle();
         Name = dictionary.GetString(PdfTokens.ViewportNameKey);
         Measure = PdfMeasure.GetMeasure(dictionary, PdfTokens.MeasureKey);
     }

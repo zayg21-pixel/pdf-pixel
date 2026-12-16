@@ -1,5 +1,5 @@
 using PdfPixel.Annotations;
-using PdfPixel.Color.Paint;
+using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Rendering.Operators;

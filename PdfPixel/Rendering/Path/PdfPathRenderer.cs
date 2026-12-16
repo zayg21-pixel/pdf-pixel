@@ -54,7 +54,7 @@ internal class PdfPathRenderer
         {
             PdfRectangle contentBounds = (operation == PdfPaintOperation.Fill)
                 ? path.GetBounds()
-                : path.GetStrokeBounds(state.StrokePaint);
+                : path.GetStrokeBounds(state.StrokePaint.RequireStrokeStyle());
 
             processor.Process(new PdfContentCommand<PdfPath>(PdfContentKind.Path, PdfMatrix.Identity, contentBounds, path));
         }

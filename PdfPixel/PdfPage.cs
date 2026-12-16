@@ -85,9 +85,9 @@ internal class PdfPage : IPdfPageInternal
         PdfDictionary pageDictionary = pageObject.Dictionary;
         MediaBox = media;
         CropBox = crop;
-        BleedBox = ResolveBoundary(PdfRectangle.FromArray(pageDictionary.GetArray(PdfTokens.BleedBoxKey)), media, crop);
-        TrimBox = ResolveBoundary(PdfRectangle.FromArray(pageDictionary.GetArray(PdfTokens.TrimBoxKey)), media, crop);
-        ArtBox = ResolveBoundary(PdfRectangle.FromArray(pageDictionary.GetArray(PdfTokens.ArtBoxKey)), media, crop);
+        BleedBox = ResolveBoundary(pageDictionary.GetArray(PdfTokens.BleedBoxKey).GetRectangle(), media, crop);
+        TrimBox = ResolveBoundary(pageDictionary.GetArray(PdfTokens.TrimBoxKey).GetRectangle(), media, crop);
+        ArtBox = ResolveBoundary(pageDictionary.GetArray(PdfTokens.ArtBoxKey).GetRectangle(), media, crop);
         Rotation = pageResources.Rotate ?? 0;
         _resources = pageResources.Resources ?? PdfResourceNode.CreateEmpty(document);
         PageLabel = pageLabel;

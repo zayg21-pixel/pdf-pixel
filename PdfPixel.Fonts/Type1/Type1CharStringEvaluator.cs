@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Fonts.Cff;
 using PdfPixel.Fonts.Encodings;
-using PdfPixel.Fonts.Geometry;
+using PdfPixel.Geometry;
 using System;
 using System.Collections.Generic;
 
@@ -11,7 +11,7 @@ namespace PdfPixel.Fonts.Type1;
 /// Evaluates a Type1 charstring into a <see cref="CffCharacter"/>: inlines <c>callsubr</c> and <c>seac</c>
 /// accent composition, resolves flex (<c>callothersubr</c> 0/1/2) into plain curves, drops hint operators
 /// (<c>hstem</c>/<c>vstem</c>/<c>vstem3</c>/<c>hstem3</c>/<c>dotsection</c>) entirely, builds the outline
-/// via <see cref="PdfFontPathBuilder"/>, and emits a flattened, hint-free Type2 charstring alongside the
+/// via <see cref="PdfPathBuilder"/>, and emits a flattened, hint-free Type2 charstring alongside the
 /// extracted width -- the same approach and output classes (<see cref="CffCharStringWriter"/>,
 /// <see cref="CffConstants"/>) that <see cref="CffCharStringEvaluator"/> uses for Type2 charstrings.
 /// </summary>

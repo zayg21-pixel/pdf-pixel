@@ -16,7 +16,7 @@ public sealed class DrawPathCommand : PdfCommand, IPathCommand, IPaintCommand
     {
         Path = path ?? throw new ArgumentNullException(nameof(path));
         Paint = paint ?? throw new ArgumentNullException(nameof(paint));
-        Bounds = (paint.Style == PdfPaintStyle.Stroke) ? path.GetStrokeBounds(paint) : path.GetBounds();
+        Bounds = (paint.Style == PdfPaintStyle.Stroke) ? path.GetStrokeBounds(paint.RequireStrokeStyle()) : path.GetBounds();
     }
 
     /// <summary>
@@ -43,7 +43,7 @@ public sealed class DrawPathCommand : PdfCommand, IPathCommand, IPaintCommand
             throw new ArgumentException("The stroke paint must have the Stroke style.", nameof(strokePaint));
         }
 
-        Bounds = path.GetStrokeBounds(strokePaint);
+        Bounds = path.GetStrokeBounds(strokePaint.RequireStrokeStyle());
     }
 
     /// <inheritdoc />

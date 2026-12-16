@@ -72,12 +72,12 @@ internal sealed class PdfPageResources
 
         if (dict.HasKey(PdfTokens.MediaBoxKey))
         {
-            MediaBoxRect = PdfRectangle.FromArray(dict.GetArray(PdfTokens.MediaBoxKey));
+            MediaBoxRect = dict.GetArray(PdfTokens.MediaBoxKey).GetRectangle();
         }
 
         if (dict.HasKey(PdfTokens.CropBoxKey))
         {
-            CropBoxRect = PdfRectangle.FromArray(dict.GetArray(PdfTokens.CropBoxKey));
+            CropBoxRect = dict.GetArray(PdfTokens.CropBoxKey).GetRectangle();
         }
 
         if (dict.HasKey(PdfTokens.RotateKey))

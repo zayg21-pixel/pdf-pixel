@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Logging;
-using PdfPixel.Fonts.Geometry;
+using PdfPixel.Geometry;
 using System;
 using System.Collections.Generic;
 
@@ -142,7 +142,7 @@ public class SfntGlyphEvaluator
                 return null;
             }
 
-            PdfFontMatrix? componentTransform = ResolveComponentTransform(component, outline, componentOutline);
+            PdfMatrix? componentTransform = ResolveComponentTransform(component, outline, componentOutline);
             if (componentTransform == null)
             {
                 continue;
@@ -161,11 +161,11 @@ public class SfntGlyphEvaluator
     /// point, so the translation lands the scaled point exactly on the one it matches. Returns null
     /// when either point number is out of range, leaving the component unplaced.
     /// </summary>
-    private PdfFontMatrix? ResolveComponentTransform(in ComponentRecord component, GlyphOutline outline, GlyphOutline componentOutline)
+    private PdfMatrix? ResolveComponentTransform(in ComponentRecord component, GlyphOutline outline, GlyphOutline componentOutline)
     {
         if (component.ArgsAreXyValues)
         {
-            return new PdfFontMatrix(component.ScaleX, component.Scale10, component.OffsetX, component.Scale01, component.ScaleY, component.OffsetY);
+            return new PdfMatrix(component.ScaleX, component.Scale10, component.OffsetX, component.Scale01, component.ScaleY, component.OffsetY);
         }
 
         if (component.CompositePointIndex >= outline.Points.Length || component.ComponentPointIndex >= componentOutline.Points.Length)
@@ -180,12 +180,12 @@ public class SfntGlyphEvaluator
             return null;
         }
 
-        PdfFontMatrix scale = new(component.ScaleX, component.Scale10, 0f, component.Scale01, component.ScaleY, 0f);
+        PdfMatrix scale = new(component.ScaleX, component.Scale10, 0f, component.Scale01, component.ScaleY, 0f);
 
         GlyphPoint compositePoint = outline.Points[component.CompositePointIndex];
         GlyphPoint scaledComponentPoint = GlyphOutline.Place(componentOutline.Points[component.ComponentPointIndex], scale);
 
-        return new PdfFontMatrix(
+        return new PdfMatrix(
             component.ScaleX,
             component.Scale10,
             compositePoint.X - scaledComponentPoint.X,

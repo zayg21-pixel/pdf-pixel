@@ -1,4 +1,3 @@
-using PdfPixel.Color.Paint;
 using PdfPixel.Geometry.PathOperations;
 using System;
 using System.Numerics;
@@ -16,33 +15,19 @@ public static class PdfPathExtensions
     private const float SquareCapReach = 1.4142135624f;
 
     /// <summary>
-    /// Computes a loose bounding rectangle for <paramref name="path"/> stroked with <paramref name="strokePaint"/>:
+    /// Computes a loose bounding rectangle for <paramref name="path"/> stroked with <paramref name="strokeStyle"/>:
     /// <see cref="PdfPath.GetBounds"/> inflated by half the line width (further inflated for miter joins,
     /// since their tips can extend past a plain half-width inflation). Used for pattern tiling, where an
     /// over-estimate is harmless but an under-estimate would drop visible tiles.
     /// </summary>
-    public static PdfRectangle GetStrokeBounds(this PdfPath path, PdfPaint strokePaint)
+    public static PdfRectangle GetStrokeBounds(this PdfPath path, PdfStrokeStyle strokeStyle)
     {
         if (path == null)
         {
             throw new ArgumentNullException(nameof(path));
         }
 
-        return path.GetBounds().InflateForStroke(strokePaint);
-    }
-
-    /// <summary>
-    /// Grows <paramref name="bounds"/> by the reach a stroke with <paramref name="strokePaint"/> adds beyond
-    /// the geometry it follows, so the result covers the stroked shape rather than its centre line.
-    /// </summary>
-    public static PdfRectangle InflateForStroke(this in PdfRectangle bounds, PdfPaint strokePaint)
-    {
-        if (strokePaint == null)
-        {
-            throw new ArgumentNullException(nameof(strokePaint));
-        }
-
-        return bounds.InflateForStroke(strokePaint.RequireStrokeStyle());
+        return path.GetBounds().InflateForStroke(strokeStyle);
     }
 
     /// <summary>

@@ -58,12 +58,12 @@ internal sealed class SnapGlyphStencilCache
 
     private static SnapStencil? Rasterize(in SnapGlyphStencilKey key, SnapRasterizer rasterizer, PdfMemoryPool memoryPool, int maximumArea)
     {
-        ReadOnlyMemory<byte> pathData = key.Typeface.GetPath(key.GlyphId);
+        PdfPath? glyphPath = key.Typeface.GetPath(key.GlyphId);
         SnapEdgeList edges = rasterizer.StartOutline();
 
-        if (!pathData.IsEmpty)
+        if (glyphPath != null)
         {
-            edges.AddPath(new PdfPath(pathData, PdfPathFillType.Winding), key.Placement);
+            edges.AddPath(glyphPath, key.Placement);
         }
 
         if (edges.Edges.Length == 0)

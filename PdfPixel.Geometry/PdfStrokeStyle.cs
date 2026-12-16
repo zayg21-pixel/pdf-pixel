@@ -1,9 +1,7 @@
-using PdfPixel.Rendering;
-
-namespace PdfPixel.Color.Paint;
+namespace PdfPixel.Geometry;
 
 /// <summary>
-/// Stroke-specific styling for a <see cref="PdfPaint"/> used as a stroking paint.
+/// Stroke-specific styling: the width, caps, joins and dashes a stroke outline is built with.
 /// Immutable; the <c>With*</c> methods return a new instance.
 /// </summary>
 public sealed class PdfStrokeStyle
@@ -86,32 +84,4 @@ public sealed class PdfStrokeStyle
     /// </summary>
     public PdfStrokeStyle WithDash(float[]? dashPattern, float dashPhase)
         => new(LineWidth, LineCap, LineJoin, MiterLimit, dashPattern, dashPhase);
-
-    /// <summary>
-    /// Returns a copy of this style with every stroke-related field present in <paramref name="parameters"/>
-    /// (from a <c>gs</c> ExtGState application) applied. Fields absent from <paramref name="parameters"/> are
-    /// left unchanged. Returns this instance unchanged when no stroke-related field is present.
-    /// </summary>
-    internal PdfStrokeStyle WithGraphicsState(PdfGraphicsStateParameters parameters)
-    {
-        if (!parameters.LineWidth.HasValue
-            && !parameters.LineCap.HasValue
-            && !parameters.LineJoin.HasValue
-            && !parameters.MiterLimit.HasValue
-            && parameters.DashPattern == null)
-        {
-            return this;
-        }
-
-        float[]? dashPattern = parameters.DashPattern ?? DashPattern;
-        float dashPhase = (parameters.DashPattern != null) ? parameters.DashPhase.GetValueOrDefault() : DashPhase;
-
-        return new PdfStrokeStyle(
-            parameters.LineWidth ?? LineWidth,
-            parameters.LineCap ?? LineCap,
-            parameters.LineJoin ?? LineJoin,
-            parameters.MiterLimit ?? MiterLimit,
-            dashPattern,
-            dashPhase);
-    }
 }

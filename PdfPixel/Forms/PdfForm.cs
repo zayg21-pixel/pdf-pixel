@@ -23,8 +23,8 @@ public sealed class PdfForm : PdfXObject
     {
         PdfDictionary dictionary = xObject.Dictionary;
         _dictionary = dictionary;
-        Matrix = PdfMatrix.FromArray(dictionary.GetArray(PdfTokens.MatrixKey)) ?? PdfMatrix.Identity;
-        BoundingBox = PdfRectangle.FromArray(dictionary.GetArray(PdfTokens.BBoxKey)) ?? PdfRectangle.Empty;
+        Matrix = dictionary.GetArray(PdfTokens.MatrixKey).GetMatrix() ?? PdfMatrix.Identity;
+        BoundingBox = dictionary.GetArray(PdfTokens.BBoxKey).GetRectangle() ?? PdfRectangle.Empty;
         TransparencyGroup = PdfTransparencyGroup.GetTransparencyGroup(dictionary, PdfTokens.GroupKey);
         PdfResourceDictionary? resources = PdfResourceDictionary.GetResourceDictionary(dictionary, PdfTokens.ResourcesKey);
         if (resources != null)

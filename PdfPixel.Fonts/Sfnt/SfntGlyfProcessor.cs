@@ -1,5 +1,5 @@
 using Microsoft.Extensions.Logging;
-using PdfPixel.Fonts.Geometry;
+using PdfPixel.Geometry;
 using System;
 using System.Collections.Generic;
 
@@ -32,28 +32,31 @@ public class SfntGlyfProcessor
     /// <param name="gid">The glyph ID to resolve.</param>
     /// <param name="source">The stream and table range to read this font's "glyf" table from.</param>
     /// <param name="matrix">Transform applied to every point of the resulting path.</param>
-    public ReadOnlyMemory<byte> ResolvePath(SfntGlyf glyf, int gid, in SfntGlyfSource source, in PdfFontMatrix matrix)
+    public PdfPath ResolvePath(SfntGlyf glyf, int gid, in SfntGlyfSource source, in PdfMatrix matrix)
     {
         if (glyf == null)
         {
             throw new ArgumentNullException(nameof(glyf));
         }
 
-        ReadOnlyMemory<byte> cachedPath = glyf.GetPath(gid);
-        if (!cachedPath.IsEmpty)
-        {
-            return cachedPath;
-        }
+        PdfPath? path = glyf.GetPath(gid);
 
-        ReadOnlyMemory<byte> glyphData = FetchRawGlyph(gid, glyf.Loca, source);
-        GlyphOutline? outline = _evaluator.Evaluate(glyphData, this, glyf.Loca, source);
-        if (outline == null)
+        if (path == null)
         {
-            return ReadOnlyMemory<byte>.Empty;
-        }
+            ReadOnlyMemory<byte> glyphData = FetchRawGlyph(gid, glyf.Loca, source);
+            GlyphOutline? outline = _evaluator.Evaluate(glyphData, this, glyf.Loca, source);
 
-        ReadOnlyMemory<byte> path = SfntGlyphPathEmitter.Emit(outline, matrix);
-        glyf.SetPath(gid, path);
+            if (outline != null)
+            {
+                path = SfntGlyphPathEmitter.Emit(outline, matrix);
+            }
+            else
+            {
+                path = PdfPath.Empty;
+            }
+
+            glyf.SetPath(gid, path);
+        }
 
         return path;
     }

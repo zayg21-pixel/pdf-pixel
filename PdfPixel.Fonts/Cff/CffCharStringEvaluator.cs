@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Fonts.Encodings;
-using PdfPixel.Fonts.Geometry;
+using PdfPixel.Geometry;
 using System;
 using System.Collections.Generic;
 
@@ -34,7 +34,7 @@ public class CffCharStringEvaluator
     /// </summary>
     /// <param name="font">The font <paramref name="character"/> belongs to, for its FontMatrix.</param>
     /// <param name="character">The character to resolve the outline of.</param>
-    public ReadOnlyMemory<byte> ResolvePath(CffFont font, CffCharacter character)
+    public PdfPath ResolvePath(CffFont font, CffCharacter character)
     {
         if (font == null)
         {
@@ -46,18 +46,23 @@ public class CffCharStringEvaluator
             throw new ArgumentNullException(nameof(character));
         }
 
-        if (!character.Path.IsEmpty || character.CharString.IsEmpty)
+        PdfPath? path = character.Path;
+
+        if (path == null)
         {
-            return character.Path;
+            PdfPathBuilder pathBuilder = new(character.GetEffectiveMatrix(font));
+
+            if (!character.CharString.IsEmpty)
+            {
+                CffCharStringContext context = new() { PathBuilder = pathBuilder };
+                Evaluate(character.CharString, context);
+            }
+
+            path = pathBuilder.Detach();
+            character.Path = path;
         }
 
-        PdfFontPathBuilder pathBuilder = new(character.GetEffectiveMatrix(font));
-        CffCharStringContext context = new() { PathBuilder = pathBuilder };
-
-        Evaluate(character.CharString, context);
-        character.Path = pathBuilder.Detach();
-
-        return character.Path;
+        return path;
     }
 
     /// <summary>

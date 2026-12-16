@@ -18,7 +18,7 @@ public sealed class PdfBead
         Reference = reference;
         Thread = PdfThread.GetThread(dictionary, PdfTokens.BeadThreadKey);
         PageReference = dictionary.GetReference(PdfTokens.BeadPageKey);
-        Rectangle = PdfRectangle.FromArray(dictionary.GetArray(PdfTokens.BeadRectangleKey));
+        Rectangle = dictionary.GetArray(PdfTokens.BeadRectangleKey).GetRectangle();
     }
 
     /// <summary>

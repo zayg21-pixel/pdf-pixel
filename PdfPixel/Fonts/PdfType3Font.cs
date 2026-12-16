@@ -44,9 +44,9 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
             Resources = new PdfResourceNode(Document, resources, null);
         }
 
-        FontMatrix = PdfMatrix.FromArray(dictionary.GetArray(PdfTokens.FontMatrixKey)) ?? PdfMatrix.CreateScale(0.001f, 0.001f);
+        FontMatrix = dictionary.GetArray(PdfTokens.FontMatrixKey).GetMatrix() ?? PdfMatrix.CreateScale(0.001f, 0.001f);
 
-        PdfRectangle? fontBoundingBox = PdfRectangle.FromArray(dictionary.GetArray(PdfTokens.FontBBoxKey));
+        PdfRectangle? fontBoundingBox = dictionary.GetArray(PdfTokens.FontBBoxKey).GetRectangle();
 
         if (fontBoundingBox != null && !fontBoundingBox.Value.IsEmpty)
         {

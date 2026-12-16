@@ -1,4 +1,4 @@
-using PdfPixel.Fonts.Geometry;
+using PdfPixel.Geometry;
 using System;
 using System.Collections.Generic;
 
@@ -18,7 +18,7 @@ internal sealed class CffCharStringContext
     /// <summary>
     /// Gets or sets the outline being built, or null to evaluate without building one.
     /// </summary>
-    public PdfFontPathBuilder? PathBuilder { get; set; }
+    public PdfPathBuilder? PathBuilder { get; set; }
 
     /// <summary>
     /// Gets or sets the repacked charstring being written, or null to evaluate without emitting one.

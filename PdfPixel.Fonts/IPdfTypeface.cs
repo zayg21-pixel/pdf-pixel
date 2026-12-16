@@ -1,4 +1,4 @@
-using PdfPixel.Fonts.Geometry;
+using PdfPixel.Geometry;
 using System;
 using System.IO;
 
@@ -36,10 +36,11 @@ public interface IPdfTypeface : IDisposable
     float? GetWidth(ushort gid);
 
     /// <summary>
-    /// Gets the outline of the given glyph id, in em-relative units (1.0 = one em), encoded in the
-    /// format <see cref="PdfFontPathBuilder"/> produces.
+    /// Gets the outline of the given glyph id, in em-relative units (1.0 = one em). Each glyph's outline is
+    /// built once and the same path returned on every call.
     /// </summary>
-    ReadOnlyMemory<byte> GetPath(ushort gid);
+    /// <returns>The outline, or <see langword="null"/> if <paramref name="gid"/> does not exist in this typeface.</returns>
+    PdfPath? GetPath(ushort gid);
 
     /// <summary>
     /// Gets the glyph id this typeface's own cmap maps the given Unicode string to, or null if none

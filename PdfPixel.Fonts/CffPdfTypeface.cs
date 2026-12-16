@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PdfPixel.Fonts.Cff;
+using PdfPixel.Geometry;
 using System;
 using System.IO;
 
@@ -104,7 +105,7 @@ public sealed class CffPdfTypeface : IPdfTypeface
     public float? GetWidth(ushort gid) => (IsGidExists(gid)) ? _font.Characters[gid].Width / Metrics.UnitsPerEm : null;
 
     /// <inheritdoc/>
-    public ReadOnlyMemory<byte> GetPath(ushort gid) => (IsGidExists(gid)) ? PathEvaluator.ResolvePath(_font, _font.Characters[gid]) : ReadOnlyMemory<byte>.Empty;
+    public PdfPath? GetPath(ushort gid) => (IsGidExists(gid)) ? PathEvaluator.ResolvePath(_font, _font.Characters[gid]) : null;
 
     /// <summary>
     /// Always returns null.
@@ -115,7 +116,7 @@ public sealed class CffPdfTypeface : IPdfTypeface
     {
         float[]? fontBBox = font.Dict.TopDict.FontBBox;
         float italicAngle = font.Dict.TopDict.ItalicAngle ?? 0f;
-        float unitsPerEm = CffTopDict.CombineFontMatrix(font.Dict.TopDict, null).UnitsPerEm;
+        float unitsPerEm = 1f / CffTopDict.CombineFontMatrix(font.Dict.TopDict, null).ScaleX;
 
         PdfFontMetrics metrics = new()
         {
@@ -127,10 +128,11 @@ public sealed class CffPdfTypeface : IPdfTypeface
 
         if (fontBBox?.Length == 4)
         {
-            metrics.BoundingBoxLeft = fontBBox[0] / unitsPerEm;
-            metrics.BoundingBoxBottom = fontBBox[1] / unitsPerEm;
-            metrics.BoundingBoxRight = fontBBox[2] / unitsPerEm;
-            metrics.BoundingBoxTop = fontBBox[3] / unitsPerEm;
+            metrics.BoundingBox = new PdfRectangle(
+                fontBBox[0] / unitsPerEm,
+                fontBBox[1] / unitsPerEm,
+                fontBBox[2] / unitsPerEm,
+                fontBBox[3] / unitsPerEm);
             metrics.Ascent = fontBBox[3] / unitsPerEm;
             metrics.Descent = fontBBox[1] / unitsPerEm;
         }

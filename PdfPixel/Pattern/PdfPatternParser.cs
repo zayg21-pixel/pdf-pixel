@@ -36,7 +36,7 @@ internal static class PdfPatternParser
         PdfDictionary dictionary = patternObject.Dictionary;
 
         PdfArray? boundingBoxArray = dictionary.GetArray(PdfTokens.BBoxKey);
-        PdfRectangle boundingBox = PdfRectangle.FromArray(boundingBoxArray) ?? PdfRectangle.Empty;
+        PdfRectangle boundingBox = boundingBoxArray.GetRectangle() ?? PdfRectangle.Empty;
 
         float xStep = dictionary.GetFloatOrDefault(PdfTokens.XStepKey);
         float yStep = dictionary.GetFloatOrDefault(PdfTokens.YStepKey);
@@ -58,7 +58,7 @@ internal static class PdfPatternParser
         };
 
         PdfArray? matrixArray = dictionary.GetArray(PdfTokens.MatrixKey);
-        PdfMatrix matrix = PdfMatrix.FromArray(matrixArray) ?? PdfMatrix.Identity;
+        PdfMatrix matrix = matrixArray.GetMatrix() ?? PdfMatrix.Identity;
 
         PdfResourceNode? resources = null;
         PdfResourceDictionary? resourceDictionary = PdfResourceDictionary.GetResourceDictionary(dictionary, PdfTokens.ResourcesKey);
@@ -84,7 +84,7 @@ internal static class PdfPatternParser
         PdfDictionary dictionary = patternObject.Dictionary;
 
         PdfArray? matrixArray = dictionary.GetArray(PdfTokens.MatrixKey);
-        PdfMatrix matrix = PdfMatrix.FromArray(matrixArray) ?? PdfMatrix.Identity;
+        PdfMatrix matrix = matrixArray.GetMatrix() ?? PdfMatrix.Identity;
 
         PdfShading? shading = PdfShading.GetShading(dictionary, PdfTokens.ShadingKey);
 

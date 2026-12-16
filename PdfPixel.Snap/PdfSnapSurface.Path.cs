@@ -39,7 +39,7 @@ public sealed partial class PdfSnapSurface
 
         if (paint.Style == PdfPaintStyle.Stroke)
         {
-            bounds = path.GetStrokeBounds(paint);
+            bounds = path.GetStrokeBounds(paint.RequireStrokeStyle());
         }
         else
         {

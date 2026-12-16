@@ -118,7 +118,7 @@ internal sealed class PdfGraphicsStateParameters
 
         // Custom transformation matrix (/Matrix, or /CTM as an alternative key name)
         PdfArray? matrixArray = dictionary.GetArray(PdfTokens.MatrixKey) ?? dictionary.GetArray(PdfTokens.CTMKey);
-        TransformMatrix = PdfMatrix.FromArray(matrixArray);
+        TransformMatrix = matrixArray.GetMatrix();
 
         // Soft Mask (/SMask)
         if (dictionary.HasKey(PdfTokens.SoftMaskKey))
@@ -339,6 +339,35 @@ internal sealed class PdfGraphicsStateParameters
         {
             graphicsState.FontSize = FontSize.Value;
         }
+    }
+
+    /// <summary>
+    /// Returns a copy of <paramref name="strokeStyle"/> with every stroke-related field present in these parameters
+    /// applied. Fields absent from these parameters are left unchanged. Returns <paramref name="strokeStyle"/> unchanged
+    /// when no stroke-related field is present.
+    /// </summary>
+    /// <param name="strokeStyle">The stroke style to apply the parameters to.</param>
+    public PdfStrokeStyle ApplyToStrokeStyle(PdfStrokeStyle strokeStyle)
+    {
+        if (!LineWidth.HasValue
+            && !LineCap.HasValue
+            && !LineJoin.HasValue
+            && !MiterLimit.HasValue
+            && DashPattern == null)
+        {
+            return strokeStyle;
+        }
+
+        float[]? dashPattern = DashPattern ?? strokeStyle.DashPattern;
+        float dashPhase = (DashPattern != null) ? DashPhase.GetValueOrDefault() : strokeStyle.DashPhase;
+
+        return new PdfStrokeStyle(
+            LineWidth ?? strokeStyle.LineWidth,
+            LineCap ?? strokeStyle.LineCap,
+            LineJoin ?? strokeStyle.LineJoin,
+            MiterLimit ?? strokeStyle.MiterLimit,
+            dashPattern,
+            dashPhase);
     }
 
     /// <summary>

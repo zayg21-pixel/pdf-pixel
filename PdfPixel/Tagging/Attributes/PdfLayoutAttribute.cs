@@ -28,7 +28,7 @@ public sealed class PdfLayoutAttribute : PdfStructureAttribute
         EndIndent = dictionary.GetFloat(PdfTokens.EndIndentKey);
         TextIndent = dictionary.GetFloat(PdfTokens.TextIndentKey);
         TextAlign = dictionary.GetName(PdfTokens.TextAlignKey)?.AsEnum<PdfStructureTextAlign>();
-        BoundingBox = PdfRectangle.FromArray(dictionary.GetArray(PdfTokens.BBoxKey));
+        BoundingBox = dictionary.GetArray(PdfTokens.BBoxKey).GetRectangle();
         Width = ReadLength(dictionary, PdfTokens.WidthKey);
         Height = ReadLength(dictionary, PdfTokens.HeightKey);
         BlockAlign = dictionary.GetName(PdfTokens.BlockAlignKey)?.AsEnum<PdfStructureBlockAlign>();

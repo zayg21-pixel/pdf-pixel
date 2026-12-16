@@ -1,4 +1,4 @@
-using PdfPixel.Fonts.Geometry;
+using PdfPixel.Geometry;
 using System;
 
 namespace PdfPixel.Fonts.Cff;
@@ -8,6 +8,11 @@ namespace PdfPixel.Fonts.Cff;
 /// </summary>
 public class CffTopDict
 {
+    /// <summary>
+    /// The scale of the default FontMatrix [0.001 0 0 0.001 0 0], which maps a 1000-unit em to one text space unit.
+    /// </summary>
+    public const float DefaultFontMatrixScale = 0.001f;
+
     /// <summary>
     /// Gets or sets the SID of the font's weight string (e.g. "Bold", "Regular").
     /// </summary>
@@ -21,7 +26,7 @@ public class CffTopDict
     /// <summary>
     /// Gets or sets the font matrix mapping character space to text space.
     /// </summary>
-    public PdfFontMatrix? FontMatrix { get; set; }
+    public PdfMatrix? FontMatrix { get; set; }
 
     /// <summary>
     /// Gets or sets the font bounding box (minX, minY, maxX, maxY). Feeds PdfFontMetrics.
@@ -92,22 +97,22 @@ public class CffTopDict
     /// missing <paramref name="topDict"/> FontMatrix combines as identity when <paramref name="fdTopDict"/>
     /// has its own; otherwise as the ordinary CFF default.
     /// </summary>
-    public static PdfFontMatrix CombineFontMatrix(CffTopDict topDict, CffTopDict? fdTopDict)
+    public static PdfMatrix CombineFontMatrix(CffTopDict topDict, CffTopDict? fdTopDict)
     {
         if (topDict == null)
         {
             throw new ArgumentNullException(nameof(topDict));
         }
 
-        PdfFontMatrix? topFontMatrix = topDict.FontMatrix;
-        PdfFontMatrix? fdFontMatrix = fdTopDict?.FontMatrix;
+        PdfMatrix? topFontMatrix = topDict.FontMatrix;
+        PdfMatrix? fdFontMatrix = fdTopDict?.FontMatrix;
 
         if (!topFontMatrix.HasValue && !fdFontMatrix.HasValue)
         {
-            return PdfFontMatrix.Default;
+            return PdfMatrix.CreateScale(DefaultFontMatrixScale, DefaultFontMatrixScale);
         }
 
-        PdfFontMatrix effectiveTopMatrix = topFontMatrix ?? PdfFontMatrix.Identity;
-        return effectiveTopMatrix.PreConcat(fdFontMatrix ?? PdfFontMatrix.Identity);
+        PdfMatrix effectiveTopMatrix = topFontMatrix ?? PdfMatrix.Identity;
+        return effectiveTopMatrix.PreConcat(fdFontMatrix ?? PdfMatrix.Identity);
     }
 }
