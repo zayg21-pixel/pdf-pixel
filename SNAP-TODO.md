@@ -5,10 +5,7 @@ Items are numbered per section (section.item); removing an item never renumbers 
 ## 2. Color
 
 - 2.3 DeviceN attributes (Table 70): `Subtype` (DeviceN, NChannel), `Colorants`, `Process` (`ColorSpace`, `Components`), `MixingHints` (`Solidities`, `PrintingOrder`, `DotGain`). Rendering keeps the alternate space and tint transform.
-- 2.4 Missing `/ColorSpace` resolved from the component count the data defines: JPX from its header, JPEG from its SOF instead of DeviceRGB, CCITT and JBIG2 as 1 component; raw images are not drawn. `RawImageDecoder` guessing DeviceGray or DeviceRGB and the resolver's `defaultComponents = 3` go away.
-- 2.6 `PdfOutlineItem.Color` and the `PdfLayoutAttribute` colors (BackgroundColor, BorderColor, Color, TextDecorationColor) expose the components as written, converted only where drawn; `PdfRgbaColor` moves to the panel; `ParseHexColor` splits into the icon parser's and the Web interop's formats.
-- 2.9 Transfer function applied only where the topmost object is fully opaque (alpha 1, Normal blend, no soft mask), the default one elsewhere.
-- 2.11 Transfer function through a lookup; 16-bit precision of the ICC TRC lookup.
+
 ## 3. Performance
 
 - 3.2 Type 3 image stencils rasterized once per quarter-pixel position.
@@ -44,5 +41,19 @@ Items are numbered per section (section.item); removing an item never renumbers 
 ## 7. Spot colorants and overprint (plan for 2026-12-09)
 
 - 7.1 `PdfCommandExecutionParameters.ApplyOverprint` is the host's choice (Acrobat's default is only for PDF/X files); the panel needs it in `PdfPageTileSettings` beside `Antialias` and a setting in the demos, and the root needs its own spot colorants for printing to separations.
-- 7.7 The transfer function is not applied to spot components (TODO in `SnapColorConverter.cs`).
 - 7.8 `SnapSpotMixer.Mix` runs its own loop over every pixel; it converts one pixel and goes through `SnapGroupCompositing.ConvertGroupColors` like the group's converter, which skips transparent pixels and reuses the previous pixel's result.
+
+## 8. Transfer function
+
+- 8.1 Transfer function applied only where the topmost object is fully opaque (alpha 1, Normal blend, no soft mask), the default one elsewhere.
+- 8.2 Transfer function through a lookup; 16-bit precision of the ICC TRC lookup.
+- 8.3 The transfer function is not applied to spot components (TODO in `SnapColorConverter.cs`).
+
+## 9. Image color space
+
+- 9.1 One fallback for an image with no `/ColorSpace`: each decoder reports the color space its data defines, the device space of its component count (1, 3 or 4) otherwise, and the image is not drawn when there is none. JPEG from its SOF (`JpegHeader.ComponentCount`) once the header is read, instead of DeviceRGB; CCITT and JBIG2 as 1 component; raw images other than masks define none. `RawImageDecoder` guessing DeviceGray or DeviceRGB, `JpegImageDecoder`'s DeviceRGB and the resolver's `defaultComponents = 3` go away; image masks are unchanged.
+- 9.2 JPX color space from the colr boxes when `/ColorSpace` is absent (7.4.9): the specification of highest precedence and best approximation, an unsupported ICC profile skipped for the next; restricted and any ICC profiles through `PdfIccColorSpaceConverter`, the enumerated baseline spaces and CMYK (12); the device space of the ordinary channel count when none is usable. `JpxHeader.ColorSpecifications` is parsed and unused.
+- 9.3 JPX `/Decode` ignored when `/ColorSpace` is absent, unless `/ImageMask` is true (7.4.9).
+- 9.4 JPX sYCC (enumerated 18) converted to RGB.
+- 9.5 JPX palettes: the pclr and cmap boxes, the image's color space as the palette's base (7.4.9; TODO in `JpxHeaderParser`).
+- 9.6 JPX vendor color spaces (method 4) fall through to the next specification.
