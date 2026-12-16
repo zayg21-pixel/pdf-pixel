@@ -23,7 +23,7 @@ public static class PdfAnnotationGraphics
     /// <summary>
     /// Paint the exterior paths of annotation icons are drawn with.
     /// </summary>
-    internal static readonly PdfPaint IconExteriorPaint = PdfAnnotationPaintFactory.CreatePaint([0f]);
+    internal static readonly PdfPaint IconExteriorPaint = PdfAnnotationPaintFactory.CreatePaint(PdfColors.GrayBlack);
 
     private static readonly Dictionary<(string Name, PdfAnnotationVisualStateKind State), PdfAnnotationIconDefinition> Icons = [];
 
@@ -245,7 +245,6 @@ public static class PdfAnnotationGraphics
             PdfPaint? fillPaint = iconPath.FillColorType switch
             {
                 PdfAnnotationIconColorType.Interior => interiorPaint,
-                PdfAnnotationIconColorType.Override => iconPath.FillPaint,
                 _ => paint
             };
 
@@ -260,7 +259,6 @@ public static class PdfAnnotationGraphics
             PdfPaint? strokeColorPaint = iconPath.StrokeColorType switch
             {
                 PdfAnnotationIconColorType.Interior => interiorPaint,
-                PdfAnnotationIconColorType.Override => iconPath.StrokePaint,
                 _ => paint
             };
 

@@ -16,37 +16,32 @@ namespace PdfPixel.Annotations.Rendering;
 internal static class PdfAnnotationPaintFactory
 {
     /// <summary>
-    /// Resolves an annotation color array to a fill paint in the device color space its component count selects.
+    /// Resolves an annotation color to a fill paint in the device color space its component count selects.
     /// </summary>
-    /// <param name="colorComponents">The color component array from the annotation.</param>
+    /// <param name="color">The color from the annotation.</param>
     /// <returns>The fill paint of the color, or null when there is no color or its component count selects no color space.</returns>
-    public static PdfPaint? ResolvePaint(float[]? colorComponents)
+    public static PdfPaint? ResolvePaint(PdfColor? color)
     {
-        if (colorComponents == null || PdfColorSpaceResolver.ResolveDeviceConverter(colorComponents.Length) == null)
+        if (color == null || color.Value.GetDeviceColorSpace() == null)
         {
             return null;
         }
 
-        return CreatePaint(colorComponents);
+        return CreatePaint(color.Value);
     }
 
     /// <summary>
     /// Creates the fill paint of a fixed color of the fallback rendering in DeviceGray, DeviceRGB or DeviceCMYK by its
     /// component count.
     /// </summary>
-    /// <param name="colorComponents">One, three or four color components.</param>
-    public static PdfPaint CreatePaint(float[] colorComponents)
+    /// <param name="color">A color of one, three or four components.</param>
+    public static PdfPaint CreatePaint(in PdfColor color)
     {
-        PdfColorSpaceConverter colorSpace = PdfColorSpaceResolver.ResolveDeviceConverter(colorComponents.Length)
-            ?? throw new ArgumentException("An annotation color has one, three or four components.", nameof(colorComponents));
+        PdfColorSpaceConverter colorSpace = color.GetDeviceColorSpace()
+            ?? throw new ArgumentException("An annotation color has one, three or four components.", nameof(color));
 
-        return new PdfPaint(PdfPaintStyle.Fill).WithSolidColor(colorSpace, new PdfColor(colorComponents));
+        return new PdfPaint(PdfPaintStyle.Fill).WithSolidColor(colorSpace, color);
     }
-
-    /// <summary>
-    /// Creates the fill paint of a fixed DeviceRGB color of the fallback rendering, with its alpha.
-    /// </summary>
-    public static PdfPaint CreatePaint(in PdfRgbaColor color) => CreatePaint([color.Red, color.Green, color.Blue]).WithAlpha(color.Alpha);
 
     /// <summary>
     /// Fill paint used for the translucent opacity layer wrapping fallback rendering (CA entry).

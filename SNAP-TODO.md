@@ -7,7 +7,6 @@ Items are numbered per section (section.item); removing an item never renumbers 
 - 2.3 DeviceN attributes (Table 70): `Subtype` (DeviceN, NChannel), `Colorants`, `Process` (`ColorSpace`, `Components`), `MixingHints` (`Solidities`, `PrintingOrder`, `DotGain`). Rendering keeps the alternate space and tint transform.
 - 2.4 Missing `/ColorSpace` resolved from the component count the data defines: JPX from its header, JPEG from its SOF instead of DeviceRGB, CCITT and JBIG2 as 1 component; raw images are not drawn. `RawImageDecoder` guessing DeviceGray or DeviceRGB and the resolver's `defaultComponents = 3` go away.
 - 2.6 `PdfOutlineItem.Color` and the `PdfLayoutAttribute` colors (BackgroundColor, BorderColor, Color, TextDecorationColor) expose the components as written, converted only where drawn; `PdfRgbaColor` moves to the panel; `ParseHexColor` splits into the icon parser's and the Web interop's formats.
-- 2.8 Black point compensation compensates toward a zero black inside the source half; its join between the source and destination halves gets a shape when a target needs it.
 - 2.9 Transfer function applied only where the topmost object is fully opaque (alpha 1, Normal blend, no soft mask), the default one elsewhere.
 - 2.11 Transfer function through a lookup; 16-bit precision of the ICC TRC lookup.
 ## 3. Performance

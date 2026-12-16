@@ -1,4 +1,5 @@
 using PdfPixel.Color;
+using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 using PdfPixel.PdfPanel.Content;
 using PdfPixel.PdfPanel.Layout;
@@ -23,17 +24,17 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
     private float _zoomStep = PdfPanelContext.DefaultZoomStep;
     private float _pageGap = PdfPanelVerticalLayout.DefaultPageGap;
     private PdfRectangle _layoutPadding = PdfPanelVerticalLayout.DefaultPadding;
-    private PdfRgbaColor _panelBackgroundColor = PdfPanelRenderer.DefaultBackgroundColor;
+    private PdfColor _panelBackgroundColor = PdfPanelRenderer.DefaultBackgroundColor;
     private float _pageCornerRadius = PdfPanelRenderer.DefaultPageCornerRadius;
     private bool _extractAllText = PdfPanelText.DefaultExtractText;
-    private PdfRgbaColor _textSelectionColor = PdfPanelText.DefaultSelectionColor;
+    private PdfPaint _textSelectionPaint = PdfPanelText.DefaultSelectionPaint;
     private bool _searchMatchCase = PdfPanelSearch.DefaultMatchCase;
     private bool _searchMatchWholeWord = PdfPanelSearch.DefaultWholeWord;
     private bool _searchMatchDiacritics = PdfPanelSearch.DefaultMatchDiacritics;
-    private PdfRgbaColor _searchMatchColor = PdfPanelSearch.DefaultMatchColor;
-    private PdfRgbaColor _searchCurrentMatchColor = PdfPanelSearch.DefaultCurrentMatchColor;
+    private PdfPaint _searchMatchPaint = PdfPanelSearch.DefaultMatchPaint;
+    private PdfPaint _searchCurrentMatchPaint = PdfPanelSearch.DefaultCurrentMatchPaint;
     private float _contentSelectionBorderThickness = PdfPanelContent.DefaultSelectionBorderThickness;
-    private PdfRgbaColor _contentSelectionBorderColor = PdfPanelContent.DefaultSelectionBorderColor;
+    private PdfPaint _contentSelectionBorderPaint = PdfPanelContent.DefaultSelectionBorderPaint;
     private bool _allowTextSelection = PdfPanelText.DefaultAllowSelection;
     private bool _allowPageContentHover = PdfPanelContent.DefaultAllowHover;
     private bool _allowImageSelection = PdfPanelContent.DefaultAllowImageSelection;
@@ -104,9 +105,9 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Background color of the panel drawn behind the pages.
+    /// Background color of the panel drawn behind the pages, in DeviceRGB components.
     /// </summary>
-    public PdfRgbaColor PanelBackgroundColor
+    public PdfColor PanelBackgroundColor
     {
         get => _panelBackgroundColor;
         set => SetProperty(ref _panelBackgroundColor, value, nameof(PanelBackgroundColor));
@@ -131,12 +132,12 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Color the selected text is highlighted with.
+    /// Paint the selected text is highlighted with.
     /// </summary>
-    public PdfRgbaColor TextSelectionColor
+    public PdfPaint TextSelectionPaint
     {
-        get => _textSelectionColor;
-        set => SetProperty(ref _textSelectionColor, value, nameof(TextSelectionColor));
+        get => _textSelectionPaint;
+        set => SetProperty(ref _textSelectionPaint, value, nameof(TextSelectionPaint));
     }
 
     /// <summary>
@@ -167,21 +168,21 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Color the search matches are highlighted with.
+    /// Paint the search matches are highlighted with.
     /// </summary>
-    public PdfRgbaColor SearchMatchColor
+    public PdfPaint SearchMatchPaint
     {
-        get => _searchMatchColor;
-        set => SetProperty(ref _searchMatchColor, value, nameof(SearchMatchColor));
+        get => _searchMatchPaint;
+        set => SetProperty(ref _searchMatchPaint, value, nameof(SearchMatchPaint));
     }
 
     /// <summary>
-    /// Color the current search match is highlighted with.
+    /// Paint the current search match is highlighted with.
     /// </summary>
-    public PdfRgbaColor SearchCurrentMatchColor
+    public PdfPaint SearchCurrentMatchPaint
     {
-        get => _searchCurrentMatchColor;
-        set => SetProperty(ref _searchCurrentMatchColor, value, nameof(SearchCurrentMatchColor));
+        get => _searchCurrentMatchPaint;
+        set => SetProperty(ref _searchCurrentMatchPaint, value, nameof(SearchCurrentMatchPaint));
     }
 
     /// <summary>
@@ -194,12 +195,12 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Color of the border drawn around the selected content.
+    /// Paint the color and alpha of the border drawn around the selected content come from.
     /// </summary>
-    public PdfRgbaColor ContentSelectionBorderColor
+    public PdfPaint ContentSelectionBorderPaint
     {
-        get => _contentSelectionBorderColor;
-        set => SetProperty(ref _contentSelectionBorderColor, value, nameof(ContentSelectionBorderColor));
+        get => _contentSelectionBorderPaint;
+        set => SetProperty(ref _contentSelectionBorderPaint, value, nameof(ContentSelectionBorderPaint));
     }
 
     /// <summary>
@@ -359,16 +360,16 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
         context.Renderer.BackgroundColor = PanelBackgroundColor;
         context.Renderer.PageCornerRadius = PageCornerRadius;
         context.Text.ExtractText = ExtractAllText;
-        context.Text.SelectionColor = TextSelectionColor;
+        context.Text.SelectionPaint = TextSelectionPaint;
         context.Text.AllowSelection = AllowTextSelection;
         context.Search.MatchCase = SearchMatchCase;
         context.Search.WholeWord = SearchMatchWholeWord;
         context.Search.MatchDiacritics = SearchMatchDiacritics;
-        context.Search.MatchColor = SearchMatchColor;
-        context.Search.CurrentMatchColor = SearchCurrentMatchColor;
+        context.Search.MatchPaint = SearchMatchPaint;
+        context.Search.CurrentMatchPaint = SearchCurrentMatchPaint;
         context.Search.ShowHighlights = ShowSearchHighlights;
         context.Content.SelectionBorderThickness = ContentSelectionBorderThickness;
-        context.Content.SelectionBorderColor = ContentSelectionBorderColor;
+        context.Content.SelectionBorderPaint = ContentSelectionBorderPaint;
         context.Content.AllowHover = AllowPageContentHover;
         context.Content.AllowImageSelection = AllowImageSelection;
         context.Thumbnails.UsePageThumbnails = UsePageThumbnails;

@@ -1,4 +1,3 @@
-using PdfPixel.Color;
 using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 
@@ -15,9 +14,7 @@ public sealed class PdfAnnotationIconPath
     internal PdfAnnotationIconPath(
         PdfPath path,
         PdfAnnotationIconColorType fillColorType,
-        PdfPaint? fillPaint,
         PdfAnnotationIconColorType strokeColorType,
-        PdfPaint? strokePaint,
         float strokeWidth,
         PdfStrokeCap strokeCap,
         PdfStrokeJoin strokeJoin,
@@ -26,9 +23,7 @@ public sealed class PdfAnnotationIconPath
     {
         Path = path;
         FillColorType = fillColorType;
-        FillPaint = fillPaint;
         StrokeColorType = strokeColorType;
-        StrokePaint = strokePaint;
         StrokeWidth = strokeWidth;
         StrokeCap = strokeCap;
         StrokeJoin = strokeJoin;
@@ -48,22 +43,10 @@ public sealed class PdfAnnotationIconPath
     public PdfAnnotationIconColorType FillColorType { get; }
 
     /// <summary>
-    /// Gets the fill paint used when <see cref="FillColorType"/> is <see cref="PdfAnnotationIconColorType.Override"/>,
-    /// otherwise null.
-    /// </summary>
-    public PdfPaint? FillPaint { get; }
-
-    /// <summary>
     /// Gets how the stroke color is sourced for this path.
     /// <see cref="PdfAnnotationIconColorType.None"/> means no stroke pass is applied.
     /// </summary>
     public PdfAnnotationIconColorType StrokeColorType { get; }
-
-    /// <summary>
-    /// Gets the paint the stroke color comes from when <see cref="StrokeColorType"/> is
-    /// <see cref="PdfAnnotationIconColorType.Override"/>, otherwise null.
-    /// </summary>
-    public PdfPaint? StrokePaint { get; }
 
     /// <summary>
     /// Gets the stroke width in icon coordinate space.

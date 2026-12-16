@@ -124,5 +124,5 @@ public abstract class PdfShapeAnnotation : PdfMarkupAnnotation
     /// <summary>
     /// Whether a border is drawn with <paramref name="strokeStyle"/>.
     /// </summary>
-    private bool HasBorder(PdfStrokeStyle strokeStyle) => strokeStyle.LineWidth > 0 && Color?.Length != 0;
+    private bool HasBorder(PdfStrokeStyle strokeStyle) => strokeStyle.LineWidth > 0 && Color?.Components.Length != 0;
 }

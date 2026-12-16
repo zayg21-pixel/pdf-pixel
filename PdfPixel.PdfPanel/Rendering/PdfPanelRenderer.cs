@@ -17,14 +17,14 @@ public sealed class PdfPanelRenderer
     internal const long DefaultImageTileCacheCapacity = 32 * 1024 * 1024;
     internal const long DefaultWholeImageCacheCapacity = 32 * 1024 * 1024;
 
-    internal static readonly PdfRgbaColor DefaultBackgroundColor = new(211f / 255f, 211f / 255f, 211f / 255f);
+    internal static readonly PdfColor DefaultBackgroundColor = new([211f / 255f, 211f / 255f, 211f / 255f]);
     internal static readonly TimeSpan DefaultScrollContentUpdateDelay = TimeSpan.Zero;
     internal static readonly TimeSpan DefaultZoomContentUpdateDelay = TimeSpan.FromMilliseconds(200);
 
     /// <summary>
-    /// Background color drawn behind the pages.
+    /// Background color drawn behind the pages, in DeviceRGB components.
     /// </summary>
-    public PdfRgbaColor BackgroundColor { get; set; } = DefaultBackgroundColor;
+    public PdfColor BackgroundColor { get; set; } = DefaultBackgroundColor;
 
     /// <summary>
     /// Corner radius for page rendering in unscaled panel space.

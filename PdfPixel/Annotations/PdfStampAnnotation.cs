@@ -1,4 +1,5 @@
 using PdfPixel.Annotations.Rendering;
+using PdfPixel.Color;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Fonts;
@@ -24,10 +25,10 @@ public class PdfStampAnnotation : PdfMarkupAnnotation
     private const float LabelHeightFraction = 0.50f;
     private const float TiltDegrees = 1.25f;
 
-    private static readonly PdfPaint ShadowPaint = PdfAnnotationPaintFactory.CreatePaint([0.8f]);
-    private static readonly PdfPaint ApprovalPaint = PdfAnnotationPaintFactory.CreatePaint([70f / 255f, 160f / 255f, 70f / 255f]);
-    private static readonly PdfPaint DepartmentalPaint = PdfAnnotationPaintFactory.CreatePaint([0f, 113f / 255f, 187f / 255f]);
-    private static readonly PdfPaint WarningPaint = PdfAnnotationPaintFactory.CreatePaint([240f / 255f, 63f / 255f, 35f / 255f]);
+    private static readonly PdfPaint ShadowPaint = PdfAnnotationPaintFactory.CreatePaint(new PdfColor([0.8f]));
+    private static readonly PdfPaint ApprovalPaint = PdfAnnotationPaintFactory.CreatePaint(new PdfColor([70f / 255f, 160f / 255f, 70f / 255f]));
+    private static readonly PdfPaint DepartmentalPaint = PdfAnnotationPaintFactory.CreatePaint(new PdfColor([0f, 113f / 255f, 187f / 255f]));
+    private static readonly PdfPaint WarningPaint = PdfAnnotationPaintFactory.CreatePaint(new PdfColor([240f / 255f, 63f / 255f, 35f / 255f]));
 
     private static readonly PdfSubstitutionInfo LabelFont = new(
         PdfStandardFontName.Times,

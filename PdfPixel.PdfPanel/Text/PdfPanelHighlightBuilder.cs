@@ -1,4 +1,3 @@
-using PdfPixel.Color;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
@@ -17,9 +16,9 @@ internal static class PdfPanelHighlightBuilder
     /// Records the characters of <paramref name="text"/> in <paramref name="range"/> as one strip per line, merging the
     /// bounding boxes of characters at the same angle whose top differs by less than
     /// <paramref name="lineMergeThreshold"/> of the strip height, each strip rotated by its characters' angle. The strips
-    /// are one path, so what is under them is multiplied by <paramref name="color"/> once where they overlap.
+    /// are one path, so what is under them is multiplied by <paramref name="paint"/> once where they overlap.
     /// </summary>
-    public static void DrawHighlight(PdfCommandRecorder recorder, PdfPageText text, in PdfPanelTextRange range, in PdfRgbaColor color, float lineMergeThreshold)
+    public static void DrawHighlight(PdfCommandRecorder recorder, PdfPageText text, in PdfPanelTextRange range, PdfPaint paint, float lineMergeThreshold)
     {
         PdfPathBuilder builder = new();
         ReadOnlySpan<PdfRectangle> boundingBoxes = text.BoundingBoxes;
@@ -55,8 +54,7 @@ internal static class PdfPanelHighlightBuilder
 
         AddStrip(builder, currentStrip.Value, currentAngle);
 
-        PdfPaint paint = new PdfPaint(PdfPaintStyle.Fill, color).WithBlendMode(PdfBlendMode.Multiply);
-        recorder.Process(new DrawPathCommand(builder.ToPath(), paint));
+        recorder.Process(new DrawPathCommand(builder.ToPath(), paint.WithBlendMode(PdfBlendMode.Multiply)));
     }
 
     /// <summary>

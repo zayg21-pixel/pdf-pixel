@@ -26,7 +26,8 @@ internal sealed class Program
     private const int OutputBitsPerComponent = 8;
 
     // The white paper the page is drawn on.
-    private static readonly PdfPaint PaperPaint = new(PdfPaintStyle.Fill, new PdfRgbaColor(1, 1, 1));
+    private static readonly PdfPaint PaperPaint = new PdfPaint(PdfPaintStyle.Fill)
+        .WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, PdfColors.RgbWhite);
 
     private static int Main(string[] args)
     {

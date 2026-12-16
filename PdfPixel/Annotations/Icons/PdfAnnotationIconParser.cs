@@ -1,6 +1,5 @@
 using PdfPixel.Annotations;
 using PdfPixel.Annotations.Rendering;
-using PdfPixel.Color;
 using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 using System;
@@ -17,15 +16,12 @@ namespace PdfPixel.Annotations.Icons;
 /// Expected format:
 /// <code>
 /// &lt;Icon width="24" height="24"&gt;
-///   &lt;path d="..." icon-color-type="interior|exterior|override"
-///         stroke="#rrggbb|none" fill="#rrggbb|none" stroke-width="1.0" /&gt;
+///   &lt;path d="..." stroke="interior|exterior|none" fill="interior|exterior|none" stroke-width="1.0" /&gt;
 /// &lt;/Icon&gt;
 /// </code>
 /// </remarks>
 internal static class PdfAnnotationIconParser
 {
-    private const string NoneValue = "none";
-
     internal static readonly char[] separator = [' ', ',', '\t'];
 
     /// <summary>
@@ -79,8 +75,8 @@ internal static class PdfAnnotationIconParser
         PdfPathFillType fillType = ParseFillType(reader.GetAttribute("fill-rule") ?? "nonzero");
         PdfPath path = PdfAnnotationSvgPathParser.Parse(pathData, fillType);
 
-        (PdfAnnotationIconColorType fillColorType, PdfPaint? fillPaint) = ParseColorValue(reader.GetAttribute("fill"));
-        (PdfAnnotationIconColorType strokeColorType, PdfPaint? strokePaint) = ParseColorValue(reader.GetAttribute("stroke"));
+        PdfAnnotationIconColorType fillColorType = ParseColorValue(reader.GetAttribute("fill"));
+        PdfAnnotationIconColorType strokeColorType = ParseColorValue(reader.GetAttribute("stroke"));
 
         float strokeWidth = ParseFloatValue(reader.GetAttribute("stroke-width") ?? "1");
         PdfStrokeCap strokeCap = ParseStrokeCap(reader.GetAttribute("stroke-linecap") ?? "butt");
@@ -88,30 +84,25 @@ internal static class PdfAnnotationIconParser
         float fillOpacity = ParseFloatValue(reader.GetAttribute("fill-opacity") ?? "1");
         float strokeOpacity = ParseFloatValue(reader.GetAttribute("stroke-opacity") ?? "1");
 
-        return new PdfAnnotationIconPath(path, fillColorType, fillPaint, strokeColorType, strokePaint, strokeWidth, strokeCap, strokeJoin, fillOpacity, strokeOpacity);
+        return new PdfAnnotationIconPath(path, fillColorType, strokeColorType, strokeWidth, strokeCap, strokeJoin, fillOpacity, strokeOpacity);
     }
 
     /// <summary>
-    /// Returns where a path's color comes from and, for a color given in the icon resource, its paint.
+    /// Returns where a path's color comes from.
     /// </summary>
-    private static (PdfAnnotationIconColorType ColorType, PdfPaint? Paint) ParseColorValue(string? value)
+    private static PdfAnnotationIconColorType ParseColorValue(string? value)
     {
-        if (value == null || value.Length == 0 || string.Equals(value, NoneValue, StringComparison.OrdinalIgnoreCase))
-        {
-            return (PdfAnnotationIconColorType.None, null);
-        }
-
         if (string.Equals(value, "interior", StringComparison.OrdinalIgnoreCase))
         {
-            return (PdfAnnotationIconColorType.Interior, null);
+            return PdfAnnotationIconColorType.Interior;
         }
 
         if (string.Equals(value, "exterior", StringComparison.OrdinalIgnoreCase))
         {
-            return (PdfAnnotationIconColorType.Exterior, null);
+            return PdfAnnotationIconColorType.Exterior;
         }
 
-        return (PdfAnnotationIconColorType.Override, PdfAnnotationPaintFactory.CreatePaint(PdfRgbaColor.ParseHexColor(value)));
+        return PdfAnnotationIconColorType.None;
     }
 
     private static PdfMatrix ParseViewBox(string value, float width, float height)

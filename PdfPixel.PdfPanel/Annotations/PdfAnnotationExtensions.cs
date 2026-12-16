@@ -2,6 +2,7 @@ using PdfPixel.Annotations;
 using PdfPixel.Annotations.Icons;
 using PdfPixel.Annotations.Rendering;
 using PdfPixel.Color;
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
@@ -16,9 +17,11 @@ internal static class PdfAnnotationExtensions
 {
     private const float BubbleSize = 16f;
 
-    private static readonly PdfPaint BubbleBorderPaint = new(PdfPaintStyle.Fill, new PdfRgbaColor(180f / 255f, 140f / 255f, 60f / 255f));
+    private static readonly PdfPaint BubbleBorderPaint = new PdfPaint(PdfPaintStyle.Fill)
+        .WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, new PdfColor([180f / 255f, 140f / 255f, 60f / 255f]));
 
-    private static readonly PdfPaint BubbleBackgroundPaint = new(PdfPaintStyle.Fill, new PdfRgbaColor(1f, 1f, 235f / 255f));
+    private static readonly PdfPaint BubbleBackgroundPaint = new PdfPaint(PdfPaintStyle.Fill)
+        .WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, new PdfColor([1f, 1f, 235f / 255f]));
 
     /// <summary>
     /// Gets whether the panel shows a bubble for the annotation: a markup annotation with content to show in a popup,

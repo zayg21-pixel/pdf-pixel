@@ -16,12 +16,12 @@ public sealed class PdfLayoutAttribute : PdfStructureAttribute
     {
         Placement = dictionary.GetName(PdfTokens.PlacementKey)?.AsEnum<PdfStructurePlacement>();
         WritingMode = dictionary.GetName(PdfTokens.WritingModeKey)?.AsEnum<PdfStructureWritingMode>();
-        BackgroundColor = ReadColor(dictionary.GetArray(PdfTokens.BackgroundColorKey));
+        BackgroundColor = PdfColor.FromArray(dictionary.GetArray(PdfTokens.BackgroundColorKey));
         BorderColor = ReadColorSides(dictionary.GetArray(PdfTokens.BorderColorKey));
         BorderStyle = ReadBorderStyleSides(dictionary, PdfTokens.LayoutBorderStyleKey);
         BorderThickness = ReadNumberSides(dictionary, PdfTokens.BorderThicknessKey);
         Padding = ReadNumberSides(dictionary, PdfTokens.PaddingKey);
-        Color = ReadColor(dictionary.GetArray(PdfTokens.LayoutColorKey));
+        Color = PdfColor.FromArray(dictionary.GetArray(PdfTokens.LayoutColorKey));
         SpaceBefore = dictionary.GetFloat(PdfTokens.SpaceBeforeKey);
         SpaceAfter = dictionary.GetFloat(PdfTokens.SpaceAfterKey);
         StartIndent = dictionary.GetFloat(PdfTokens.StartIndentKey);
@@ -38,7 +38,7 @@ public sealed class PdfLayoutAttribute : PdfStructureAttribute
         BaselineShift = dictionary.GetFloat(PdfTokens.BaselineShiftKey);
         LineHeight = ReadLength(dictionary, PdfTokens.LineHeightKey);
         TextPosition = dictionary.GetName(PdfTokens.TextPositionKey)?.AsEnum<PdfStructureTextPosition>();
-        TextDecorationColor = ReadColor(dictionary.GetArray(PdfTokens.TextDecorationColorKey));
+        TextDecorationColor = PdfColor.FromArray(dictionary.GetArray(PdfTokens.TextDecorationColorKey));
         TextDecorationThickness = dictionary.GetFloat(PdfTokens.TextDecorationThicknessKey);
         TextDecorationType = dictionary.GetName(PdfTokens.TextDecorationTypeKey)?.AsEnum<PdfStructureTextDecorationType>();
         RubyAlign = dictionary.GetName(PdfTokens.RubyAlignKey)?.AsEnum<PdfStructureRubyAlign>();
@@ -62,13 +62,13 @@ public sealed class PdfLayoutAttribute : PdfStructureAttribute
     /// <summary>
     /// Background color (BackgroundColor), or <see langword="null"/> when absent.
     /// </summary>
-    public PdfRgbaColor? BackgroundColor { get; }
+    public PdfColor? BackgroundColor { get; }
 
     /// <summary>
     /// Border color of each edge (BorderColor), or <see langword="null"/> when absent.
     /// An edge is <see langword="null"/> when it is not drawn.
     /// </summary>
-    public PdfStructureSides<PdfRgbaColor?>? BorderColor { get; }
+    public PdfStructureSides<PdfColor?>? BorderColor { get; }
 
     /// <summary>
     /// Border style of each edge (BorderStyle), or <see langword="null"/> when absent.
@@ -90,7 +90,7 @@ public sealed class PdfLayoutAttribute : PdfStructureAttribute
     /// <summary>
     /// Text color (Color), or <see langword="null"/> when absent.
     /// </summary>
-    public PdfRgbaColor? Color { get; }
+    public PdfColor? Color { get; }
 
     /// <summary>
     /// Extra space before the element (SpaceBefore), or <see langword="null"/> when absent.
@@ -176,7 +176,7 @@ public sealed class PdfLayoutAttribute : PdfStructureAttribute
     /// <summary>
     /// Text decoration color (TextDecorationColor), or <see langword="null"/> when absent.
     /// </summary>
-    public PdfRgbaColor? TextDecorationColor { get; }
+    public PdfColor? TextDecorationColor { get; }
 
     /// <summary>
     /// Text decoration line thickness (TextDecorationThickness), or <see langword="null"/> when absent.
@@ -220,25 +220,7 @@ public sealed class PdfLayoutAttribute : PdfStructureAttribute
     /// </summary>
     public IReadOnlyList<float>? ColumnWidths { get; }
 
-    private static PdfRgbaColor? ReadColor(PdfArray? components)
-    {
-        if (components == null)
-        {
-            return null;
-        }
-
-        float? red = components.GetFloat(0);
-        float? green = components.GetFloat(1);
-        float? blue = components.GetFloat(2);
-        if (red == null || green == null || blue == null)
-        {
-            return null;
-        }
-
-        return new PdfRgbaColor(red.Value, green.Value, blue.Value);
-    }
-
-    private static PdfStructureSides<PdfRgbaColor?>? ReadColorSides(PdfArray? value)
+    private static PdfStructureSides<PdfColor?>? ReadColorSides(PdfArray? value)
     {
         if (value == null)
         {
@@ -247,14 +229,14 @@ public sealed class PdfLayoutAttribute : PdfStructureAttribute
 
         if (value.GetFloat(0) != null)
         {
-            return new PdfStructureSides<PdfRgbaColor?>(ReadColor(value));
+            return new PdfStructureSides<PdfColor?>(PdfColor.FromArray(value));
         }
 
-        return new PdfStructureSides<PdfRgbaColor?>(
-            ReadColor(value.GetArray(0)),
-            ReadColor(value.GetArray(1)),
-            ReadColor(value.GetArray(2)),
-            ReadColor(value.GetArray(3)));
+        return new PdfStructureSides<PdfColor?>(
+            PdfColor.FromArray(value.GetArray(0)),
+            PdfColor.FromArray(value.GetArray(1)),
+            PdfColor.FromArray(value.GetArray(2)),
+            PdfColor.FromArray(value.GetArray(3)));
     }
 
     private static PdfStructureSides<PdfStructureBorderStyle?>? ReadBorderStyleSides(PdfDictionary dictionary, in PdfString key)

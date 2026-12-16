@@ -121,8 +121,7 @@ internal static class PdfExamples
         using PdfSnapSurface surface = new(pixels, surfaceParameters, executionContext, NullLogger<PdfSnapSurface>.Instance);
 
         // White paper under the page, so the image is opaque; the page group composites over it.
-        PdfRgbaColor paperColor = new(1f, 1f, 1f, 1f);
-        PdfPaint paperPaint = new(PdfPaintStyle.Fill, paperColor);
+        PdfPaint paperPaint = new PdfPaint(PdfPaintStyle.Fill).WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, PdfColors.RgbWhite);
         surface.DrawRectangle(new PdfRectangle(0, 0, surface.Width, surface.Height), paperPaint);
 
         // Saves the surface's drawing state before the page transform, to restore it afterwards.

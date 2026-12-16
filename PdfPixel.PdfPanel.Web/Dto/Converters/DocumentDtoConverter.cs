@@ -376,14 +376,16 @@ internal static class DocumentDtoConverter
         };
     }
 
-    private static string ToHexColor(in PdfRgbaColor color)
+    private static string ToHexColor(in PdfColor color)
     {
+        ReadOnlySpan<float> components = color.Components.Span;
+
         return string.Format(
             CultureInfo.InvariantCulture,
             "#{0:X2}{1:X2}{2:X2}",
-            ToColorByte(color.Red),
-            ToColorByte(color.Green),
-            ToColorByte(color.Blue));
+            ToColorByte(components[0]),
+            ToColorByte(components[1]),
+            ToColorByte(components[2]));
     }
 
     private static int ToColorByte(float component) => (int)Math.Round(Math.Clamp(component, 0f, 1f) * 255f);

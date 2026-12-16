@@ -1,4 +1,5 @@
 using PdfPixel.Color;
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing.Pipeline;
@@ -21,7 +22,8 @@ internal static class PdfPageRasterExtensions
     /// <summary>
     /// The white paper the samples are cleared to before a page is drawn.
     /// </summary>
-    public static readonly PdfPaint PaperPaint = new(PdfPaintStyle.Fill, new PdfRgbaColor(1, 1, 1));
+    public static readonly PdfPaint PaperPaint = new PdfPaint(PdfPaintStyle.Fill)
+        .WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, PdfColors.RgbWhite);
 
     private static readonly PdfImageChannel[] RgbaChannels = [PdfImageChannel.Component(0), PdfImageChannel.Component(1), PdfImageChannel.Component(2), PdfImageChannel.Alpha];
     private static readonly PdfImageChannel[] BgraChannels = [PdfImageChannel.Component(2), PdfImageChannel.Component(1), PdfImageChannel.Component(0), PdfImageChannel.Alpha];

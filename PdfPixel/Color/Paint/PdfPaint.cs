@@ -60,43 +60,6 @@ public sealed class PdfPaint
     {
     }
 
-    /// <summary>
-    /// Initializes a new paint for the given fill, stroke or clip role with <paramref name="color"/> in DeviceRGB and
-    /// its alpha. <see cref="StrokeStyle"/> is populated only when <paramref name="style"/> is
-    /// <see cref="PdfPaintStyle.Stroke"/>.
-    /// </summary>
-    public PdfPaint(PdfPaintStyle style, in PdfRgbaColor color)
-        : this(style, (style == PdfPaintStyle.Stroke) ? new PdfStrokeStyle() : null, color)
-    {
-    }
-
-    /// <summary>
-    /// Initializes a new stroke paint that uses <paramref name="strokeStyle"/> directly, with <paramref name="color"/>
-    /// in DeviceRGB and its alpha.
-    /// </summary>
-    public PdfPaint(PdfStrokeStyle strokeStyle, in PdfRgbaColor color)
-        : this(PdfPaintStyle.Stroke, strokeStyle ?? throw new ArgumentNullException(nameof(strokeStyle)), color)
-    {
-    }
-
-    private PdfPaint(PdfPaintStyle style, PdfStrokeStyle? strokeStyle, in PdfRgbaColor color)
-        : this(
-            style,
-            PdfDeviceRgbColorSpaceConverter.Instance,
-            new PdfColor([color.Red, color.Green, color.Blue]),
-            color.Alpha,
-            PdfRenderingIntent.RelativeColorimetric,
-            true,
-            null,
-            PdfBlendMode.Normal,
-            false,
-            PdfOverprintMode.Standard,
-            null,
-            strokeStyle,
-            false)
-    {
-    }
-
     private PdfPaint(PdfPaintStyle style, PdfStrokeStyle? strokeStyle)
         : this(
             style,

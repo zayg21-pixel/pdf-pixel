@@ -1,3 +1,4 @@
+using PdfPixel.Color;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Fonts;
@@ -17,7 +18,7 @@ internal static class PdfAnnotationTextRenderer
     private const float LineCaptionFontSize = 12f;
     private const float LineCaptionMargin = LineCaptionFontSize / 4f;
 
-    private static readonly PdfPaint LineCaptionPaint = PdfAnnotationPaintFactory.CreatePaint([0f]);
+    private static readonly PdfPaint LineCaptionPaint = PdfAnnotationPaintFactory.CreatePaint(PdfColors.GrayBlack);
 
     private static readonly PdfSubstitutionInfo LineCaptionFont = new(
         PdfStandardFontName.Helvetica,

@@ -3,6 +3,8 @@ using System.Globalization;
 using System.IO.Hashing;
 using System.Linq;
 using System.Runtime.InteropServices;
+using PdfPixel.Color.ColorSpace;
+using PdfPixel.Objects;
 
 namespace PdfPixel.Color;
 
@@ -30,6 +32,27 @@ public readonly struct PdfColor : IEquatable<PdfColor>
     /// Gets a color with no components.
     /// </summary>
     public static PdfColor Empty => new(ReadOnlyMemory<float>.Empty);
+
+    /// <summary>
+    /// Creates a <see cref="PdfColor"/> from a PDF color component array, its components as written.
+    /// Returns null if the array is not defined.
+    /// </summary>
+    internal static PdfColor? FromArray(PdfArray? array)
+    {
+        if (array == null)
+        {
+            return null;
+        }
+
+        return new PdfColor(array.GetFloatArray());
+    }
+
+    /// <summary>
+    /// Gets the device color space the component count selects: DeviceGray for one component, DeviceRGB for three,
+    /// DeviceCMYK for four.
+    /// </summary>
+    /// <returns>The device color space, or <see langword="null"/> for any other component count.</returns>
+    public PdfColorSpaceConverter? GetDeviceColorSpace() => PdfColorSpaceResolver.ResolveDeviceConverter(Components.Length);
 
     /// <inheritdoc/>
     public bool Equals(PdfColor other) => Components.Span.SequenceEqual(other.Components.Span);

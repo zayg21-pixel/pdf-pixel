@@ -1,4 +1,6 @@
 using PdfPixel.Color;
+using PdfPixel.Color.ColorSpace;
+using PdfPixel.Color.Paint;
 using PdfPixel.Encryption;
 using PdfPixel.Geometry;
 using PdfPixel.Navigation;
@@ -6,6 +8,7 @@ using PdfPixel.PdfPanel.Mvvm;
 using PdfPixel.PdfPanel.Thumbnails;
 using PdfPixel.PdfPanel.Web.Dto.Converters;
 using System;
+using System.Globalization;
 using System.Runtime.InteropServices.JavaScript;
 
 namespace PdfPixel.PdfPanel.Web;
@@ -25,14 +28,14 @@ internal static partial class PdfPanelInterop
         target.PanelBackgroundColor = ReadColor(source, "panelBackgroundColor", target.PanelBackgroundColor);
         target.PageCornerRadius = ReadFloat(source, "pageCornerRadius", target.PageCornerRadius);
         target.ExtractAllText = ReadBoolean(source, "extractAllText", target.ExtractAllText);
-        target.TextSelectionColor = ReadColor(source, "textSelectionColor", target.TextSelectionColor);
+        target.TextSelectionPaint = ReadPaint(source, "textSelectionColor", target.TextSelectionPaint);
         target.SearchMatchCase = ReadBoolean(source, "searchMatchCase", target.SearchMatchCase);
         target.SearchMatchWholeWord = ReadBoolean(source, "searchMatchWholeWord", target.SearchMatchWholeWord);
         target.SearchMatchDiacritics = ReadBoolean(source, "searchMatchDiacritics", target.SearchMatchDiacritics);
-        target.SearchMatchColor = ReadColor(source, "searchMatchColor", target.SearchMatchColor);
-        target.SearchCurrentMatchColor = ReadColor(source, "searchCurrentMatchColor", target.SearchCurrentMatchColor);
+        target.SearchMatchPaint = ReadPaint(source, "searchMatchColor", target.SearchMatchPaint);
+        target.SearchCurrentMatchPaint = ReadPaint(source, "searchCurrentMatchColor", target.SearchCurrentMatchPaint);
         target.ContentSelectionBorderThickness = ReadFloat(source, "contentSelectionBorderThickness", target.ContentSelectionBorderThickness);
-        target.ContentSelectionBorderColor = ReadColor(source, "contentSelectionBorderColor", target.ContentSelectionBorderColor);
+        target.ContentSelectionBorderPaint = ReadPaint(source, "contentSelectionBorderColor", target.ContentSelectionBorderPaint);
         target.AllowTextSelection = ReadBoolean(source, "allowTextSelection", target.AllowTextSelection);
         target.AllowPageContentHover = ReadBoolean(source, "allowPageContentHover", target.AllowPageContentHover);
         target.AllowImageSelection = ReadBoolean(source, "allowImageSelection", target.AllowImageSelection);
@@ -234,11 +237,43 @@ internal static partial class PdfPanelInterop
     private static bool ReadBoolean(JSObject source, string name, bool currentValue)
         => (source.HasProperty(name)) ? source.GetPropertyAsBoolean(name) : currentValue;
 
-    private static PdfRgbaColor ReadColor(JSObject source, string name, in PdfRgbaColor currentValue)
+    private static PdfColor ReadColor(JSObject source, string name, in PdfColor currentValue)
     {
         string? value = source.GetPropertyAsString(name);
-        return (value != null) ? PdfRgbaColor.ParseHexColor(value) : currentValue;
+        return (value != null) ? ParseHexPaint(value).Color : currentValue;
     }
+
+    private static PdfPaint ReadPaint(JSObject source, string name, PdfPaint currentValue)
+    {
+        string? value = source.GetPropertyAsString(name);
+        return (value != null) ? ParseHexPaint(value) : currentValue;
+    }
+
+    /// <summary>
+    /// Parses an HTML hex color, <c>#RRGGBB</c> or <c>#RRGGBBAA</c> with or without the leading hash, into a DeviceRGB
+    /// fill paint with its alpha, opaque when the text carries no alpha.
+    /// </summary>
+    private static PdfPaint ParseHexPaint(string value)
+    {
+        string hex = (value.Length > 0 && value[0] == '#') ? value.Substring(1) : value;
+
+        if (hex.Length != 6 && hex.Length != 8)
+        {
+            throw new FormatException($"'{value}' is not an HTML hex color.");
+        }
+
+        float red = ParseHexByte(hex, 0) / 255f;
+        float green = ParseHexByte(hex, 2) / 255f;
+        float blue = ParseHexByte(hex, 4) / 255f;
+        float alpha = (hex.Length == 8) ? ParseHexByte(hex, 6) / 255f : 1f;
+
+        return new PdfPaint(PdfPaintStyle.Fill)
+            .WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, new PdfColor([red, green, blue]))
+            .WithAlpha(alpha);
+    }
+
+    private static byte ParseHexByte(string hex, int index)
+        => byte.Parse(hex.AsSpan(index, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
 
     private static float? ReadOptionalFloat(JSObject source, string name)
         => (source.GetTypeOfProperty(name) == "number") ? (float)source.GetPropertyAsDouble(name) : null;

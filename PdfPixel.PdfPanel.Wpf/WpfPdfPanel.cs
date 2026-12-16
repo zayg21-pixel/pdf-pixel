@@ -486,13 +486,14 @@ public partial class WpfPdfPanel : FrameworkElement
 
     private void RaiseActionRequested(PdfPanelActionEventArgs e) => RaiseEvent(new WpfPdfPanelActionEventArgs(ActionRequestedEvent, e));
 
-    private static System.Windows.Media.Color ToMediaColor(in PdfPixel.Color.PdfRgbaColor color)
+    private static System.Windows.Media.Color ToMediaColor(in PdfPixel.Color.PdfColor color)
     {
-        return System.Windows.Media.Color.FromArgb(
-            ToColorByte(color.Alpha),
-            ToColorByte(color.Red),
-            ToColorByte(color.Green),
-            ToColorByte(color.Blue));
+        ReadOnlySpan<float> components = color.Components.Span;
+
+        return System.Windows.Media.Color.FromRgb(
+            ToColorByte(components[0]),
+            ToColorByte(components[1]),
+            ToColorByte(components[2]));
     }
 
     private static byte ToColorByte(float component) => (byte)Math.Round(Math.Max(0f, Math.Min(1f, component)) * 255f);

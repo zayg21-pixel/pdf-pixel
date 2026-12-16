@@ -3,6 +3,7 @@ using PdfPixel.Parsing;
 using PdfPixel.Rendering;
 using PdfPixel.Annotations.Parsing;
 using PdfPixel.Annotations.Rendering;
+using PdfPixel.Color;
 using PdfPixel.Color.Paint;
 using System;
 using System.Collections.Generic;
@@ -51,8 +52,8 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
         PdfArray? borderArray = annotationObject.Dictionary.GetArray(PdfTokens.BorderKey);
         BorderStyle = PdfAnnotationBorderParser.ParseBorderStyle(borderStyleDict, borderArray);
 
-        Color = annotationObject.Dictionary.GetArray(PdfTokens.ColorKey)?.GetFloatArray();
-        InteriorColor = annotationObject.Dictionary.GetArray(PdfTokens.InteriorColorKey)?.GetFloatArray();
+        Color = PdfColor.FromArray(annotationObject.Dictionary.GetArray(PdfTokens.ColorKey));
+        InteriorColor = PdfColor.FromArray(annotationObject.Dictionary.GetArray(PdfTokens.InteriorColorKey));
         Opacity = annotationObject.Dictionary.GetFloat(PdfTokens.StrokeAlphaKey) ?? 1.0f;
         PageReference = annotationObject.Dictionary.GetReference(PdfTokens.PageKey);
         StructuralParent = annotationObject.Dictionary.GetInteger(PdfTokens.StructParentKey);
@@ -155,14 +156,14 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
     public PdfAnnotationBorderStyle? BorderStyle { get; }
 
     /// <summary>
-    /// Gets the color array that specifies the annotation's color.
+    /// Gets the annotation's color (/C), or <see langword="null"/> when absent.
     /// </summary>
-    public float[]? Color { get; }
+    public PdfColor? Color { get; }
 
     /// <summary>
-    /// Gets the interior color array that specifies the annotation's fill color.
+    /// Gets the annotation's interior color (/IC), or <see langword="null"/> when absent.
     /// </summary>
-    public float[]? InteriorColor { get; }
+    public PdfColor? InteriorColor { get; }
 
     /// <summary>
     /// Gets the constant opacity of the annotation (CA entry), 1.0 when absent.

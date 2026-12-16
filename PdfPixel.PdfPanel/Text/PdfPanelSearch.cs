@@ -1,4 +1,6 @@
 using PdfPixel.Color;
+using PdfPixel.Color.ColorSpace;
+using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.PdfPanel.Rendering;
@@ -20,8 +22,13 @@ public sealed class PdfPanelSearch
     internal const bool DefaultMatchDiacritics = false;
     internal const bool DefaultShowHighlights = true;
 
-    internal static readonly PdfRgbaColor DefaultMatchColor = new(255f / 255f, 200f / 255f, 0f / 255f, 100f / 255f);
-    internal static readonly PdfRgbaColor DefaultCurrentMatchColor = new(255f / 255f, 120f / 255f, 0f / 255f, 140f / 255f);
+    internal static readonly PdfPaint DefaultMatchPaint = new PdfPaint(PdfPaintStyle.Fill)
+        .WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, new PdfColor([255f / 255f, 200f / 255f, 0f / 255f]))
+        .WithAlpha(100f / 255f);
+
+    internal static readonly PdfPaint DefaultCurrentMatchPaint = new PdfPaint(PdfPaintStyle.Fill)
+        .WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, new PdfColor([255f / 255f, 120f / 255f, 0f / 255f]))
+        .WithAlpha(140f / 255f);
 
     private readonly PdfPanelContext _context;
     private readonly PdfPanelText _text;
@@ -39,8 +46,8 @@ public sealed class PdfPanelSearch
     private bool _matchDiacritics;
     private string? _normalizedQuery;
     private PdfPanelSearchMatch? _drawnCurrentMatch;
-    private PdfRgbaColor _drawnMatchColor;
-    private PdfRgbaColor _drawnCurrentMatchColor;
+    private PdfPaint _drawnMatchPaint = DefaultMatchPaint;
+    private PdfPaint _drawnCurrentMatchPaint = DefaultCurrentMatchPaint;
     private float _drawnLineMergeThreshold;
     private bool _drawnShowHighlights = true;
 
@@ -81,14 +88,14 @@ public sealed class PdfPanelSearch
     public bool MatchDiacritics { get; set; } = DefaultMatchDiacritics;
 
     /// <summary>
-    /// Color the search matches are highlighted with.
+    /// Paint the search matches are highlighted with.
     /// </summary>
-    public PdfRgbaColor MatchColor { get; set; } = DefaultMatchColor;
+    public PdfPaint MatchPaint { get; set; } = DefaultMatchPaint;
 
     /// <summary>
-    /// Color the current search match is highlighted with.
+    /// Paint the current search match is highlighted with.
     /// </summary>
-    public PdfRgbaColor CurrentMatchColor { get; set; } = DefaultCurrentMatchColor;
+    public PdfPaint CurrentMatchPaint { get; set; } = DefaultCurrentMatchPaint;
 
     /// <summary>
     /// Whether the search matches are highlighted.
@@ -128,8 +135,8 @@ public sealed class PdfPanelSearch
             || WholeWord != _wholeWord
             || MatchDiacritics != _matchDiacritics;
 
-        bool appearanceChanged = !MatchColor.Equals(_drawnMatchColor)
-            || !CurrentMatchColor.Equals(_drawnCurrentMatchColor)
+        bool appearanceChanged = !ReferenceEquals(MatchPaint, _drawnMatchPaint)
+            || !ReferenceEquals(CurrentMatchPaint, _drawnCurrentMatchPaint)
             || _text.LineMergeThreshold != _drawnLineMergeThreshold
             || ShowHighlights != _drawnShowHighlights;
 
@@ -141,8 +148,8 @@ public sealed class PdfPanelSearch
         if (queryChanged || appearanceChanged)
         {
             _drawnCurrentMatch = CurrentMatch;
-            _drawnMatchColor = MatchColor;
-            _drawnCurrentMatchColor = CurrentMatchColor;
+            _drawnMatchPaint = MatchPaint;
+            _drawnCurrentMatchPaint = CurrentMatchPaint;
             _drawnLineMergeThreshold = _text.LineMergeThreshold;
             _drawnShowHighlights = ShowHighlights;
 
@@ -281,14 +288,14 @@ public sealed class PdfPanelSearch
 
         foreach (PdfPanelSearchMatch match in pageMatches)
         {
-            PdfRgbaColor color = _drawnMatchColor;
+            PdfPaint paint = _drawnMatchPaint;
 
             if (match.Range == _drawnCurrentMatch?.Range)
             {
-                color = _drawnCurrentMatchColor;
+                paint = _drawnCurrentMatchPaint;
             }
 
-            PdfPanelHighlightBuilder.DrawHighlight(recorder, text, PdfPanelText.ClampRange(text, match.Range), color, _drawnLineMergeThreshold);
+            PdfPanelHighlightBuilder.DrawHighlight(recorder, text, PdfPanelText.ClampRange(text, match.Range), paint, _drawnLineMergeThreshold);
         }
 
         return recorder;

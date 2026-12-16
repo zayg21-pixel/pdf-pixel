@@ -1,4 +1,6 @@
 using PdfPixel.Color;
+using PdfPixel.Color.ColorSpace;
+using PdfPixel.Color.Transform;
 using PdfPixel.Navigation;
 using PdfPixel.Objects;
 using System.Collections.Generic;
@@ -21,7 +23,7 @@ public sealed class PdfOutlineItemViewModel : INotifyPropertyChanged
         Title = item.Title?.DecodePdfString();
         IsBold = (item.Flags & PdfOutlineItemFlags.Bold) != 0;
         IsItalic = (item.Flags & PdfOutlineItemFlags.Italic) != 0;
-        Color = item.Color;
+        Color = ConvertToDeviceRgb(item.Color);
     }
 
     /// <inheritdoc />
@@ -43,9 +45,9 @@ public sealed class PdfOutlineItemViewModel : INotifyPropertyChanged
     public bool IsItalic { get; }
 
     /// <summary>
-    /// Color of the item's text, or <see langword="null"/> when the document defines none.
+    /// Color of the item's text in DeviceRGB components, or <see langword="null"/> when the document defines none.
     /// </summary>
-    public PdfRgbaColor? Color { get; }
+    public PdfColor? Color { get; }
 
     /// <summary>
     /// Whether the item is expanded, showing its children; initially whether the document opens it.
@@ -95,5 +97,34 @@ public sealed class PdfOutlineItemViewModel : INotifyPropertyChanged
         }
 
         return result;
+    }
+
+    private static PdfColor? ConvertToDeviceRgb(PdfColor? color)
+    {
+        if (color == null)
+        {
+            return null;
+        }
+
+        PdfColorSpaceConverter? colorSpace = color.Value.GetDeviceColorSpace();
+
+        if (colorSpace == null)
+        {
+            return null;
+        }
+
+        IPdfColorTransform transform = PdfColorTransformFactory.Create(
+            colorSpace,
+            PdfDeviceColorMapping.None,
+            PdfDeviceRgbColorSpaceConverter.Instance,
+            PdfDeviceColorMapping.None,
+            PdfRenderingIntent.RelativeColorimetric,
+            useBlackPointCompensation: true);
+
+        float[] components = color.Value.Components.ToArray();
+        var rgbComponents = new float[transform.OutputComponentCount];
+        transform.Transform(ref components[0], ref rgbComponents[0]);
+
+        return new PdfColor(rgbComponents);
     }
 }

@@ -1,4 +1,5 @@
 using PdfPixel.Color;
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
@@ -18,14 +19,15 @@ public sealed class PdfPanelContent
     internal const bool DefaultAllowHover = true;
     internal const bool DefaultAllowImageSelection = true;
 
-    internal static readonly PdfRgbaColor DefaultSelectionBorderColor = new(0f, 0f, 0f, 1f);
+    internal static readonly PdfPaint DefaultSelectionBorderPaint = new PdfPaint(PdfPaintStyle.Fill)
+        .WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, PdfColors.RgbBlack);
 
     private readonly PdfPanelDocument _panelDocument;
     private readonly PdfPanelInput _input;
     private readonly PdfPanelGraphics _graphics;
     private PdfPanelContentItem? _activeNamedContent;
     private PdfPanelImageContentItem? _drawnSelection;
-    private PdfRgbaColor _drawnBorderColor;
+    private PdfPaint? _drawnBorderPaint;
     private float _drawnBorderThickness;
     private float _drawnScale;
 
@@ -56,9 +58,9 @@ public sealed class PdfPanelContent
     public float SelectionBorderThickness { get; set; } = DefaultSelectionBorderThickness;
 
     /// <summary>
-    /// Color of the border drawn around the selected content.
+    /// Paint the color and alpha of the border drawn around the selected content come from.
     /// </summary>
-    public PdfRgbaColor SelectionBorderColor { get; set; } = DefaultSelectionBorderColor;
+    public PdfPaint SelectionBorderPaint { get; set; } = DefaultSelectionBorderPaint;
 
     /// <summary>
     /// Whether the content under the pointer is tracked.
@@ -101,7 +103,7 @@ public sealed class PdfPanelContent
         }
 
         if (SelectedImage == _drawnSelection
-            && SelectionBorderColor.Equals(_drawnBorderColor)
+            && ReferenceEquals(SelectionBorderPaint, _drawnBorderPaint)
             && SelectionBorderThickness == _drawnBorderThickness
             && scale == _drawnScale)
         {
@@ -124,7 +126,7 @@ public sealed class PdfPanelContent
         }
 
         _drawnSelection = selection;
-        _drawnBorderColor = SelectionBorderColor;
+        _drawnBorderPaint = SelectionBorderPaint;
         _drawnBorderThickness = SelectionBorderThickness;
         _drawnScale = scale;
     }
@@ -135,7 +137,12 @@ public sealed class PdfPanelContent
         PdfPathBuilder border = new();
         border.AddRect(selection.BoundingBox);
 
-        recorder.Process(new DrawPathCommand(border.ToPath(), new PdfPaint(new PdfStrokeStyle(SelectionBorderThickness / scale), SelectionBorderColor)));
+        PdfStrokeStyle strokeStyle = new(SelectionBorderThickness / scale);
+        PdfPaint strokePaint = new PdfPaint(strokeStyle)
+            .WithSolidColor(SelectionBorderPaint.ColorSpace, SelectionBorderPaint.Color)
+            .WithAlpha(SelectionBorderPaint.Alpha);
+
+        recorder.Process(new DrawPathCommand(border.ToPath(), strokePaint));
 
         return recorder;
     }

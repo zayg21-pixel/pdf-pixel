@@ -1,4 +1,6 @@
 using PdfPixel.Color;
+using PdfPixel.Color.ColorSpace;
+using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.PdfPanel.Input;
@@ -19,7 +21,9 @@ public sealed class PdfPanelText
     internal const float DefaultCharacterHitRadius = 10f;
     internal const float DefaultLineMergeThreshold = 0.5f;
 
-    internal static readonly PdfRgbaColor DefaultSelectionColor = new(50f / 255f, 100f / 255f, 220f / 255f, 80f / 255f);
+    internal static readonly PdfPaint DefaultSelectionPaint = new PdfPaint(PdfPaintStyle.Fill)
+        .WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, new PdfColor([50f / 255f, 100f / 255f, 220f / 255f]))
+        .WithAlpha(80f / 255f);
 
     private readonly PdfPanelDocument _panelDocument;
     private readonly PdfPanelInput _input;
@@ -30,7 +34,7 @@ public sealed class PdfPanelText
     private int? _anchorCharIndex;
     private int? _currentCharIndex;
     private PdfPanelTextRange? _drawnSelection;
-    private PdfRgbaColor _drawnSelectionColor;
+    private PdfPaint? _drawnSelectionPaint;
     private float _drawnLineMergeThreshold;
     private bool _isPointerOverText;
 
@@ -90,9 +94,9 @@ public sealed class PdfPanelText
     public float LineMergeThreshold { get; set; } = DefaultLineMergeThreshold;
 
     /// <summary>
-    /// Color the selected text is highlighted with.
+    /// Paint the selected text is highlighted with.
     /// </summary>
-    public PdfRgbaColor SelectionColor { get; set; } = DefaultSelectionColor;
+    public PdfPaint SelectionPaint { get; set; } = DefaultSelectionPaint;
 
     /// <summary>
     /// Whether text can be selected with the pointer.
@@ -208,7 +212,7 @@ public sealed class PdfPanelText
         PdfPanelTextRange? selection = GetSelection();
 
         if (selection == _drawnSelection
-            && SelectionColor.Equals(_drawnSelectionColor)
+            && ReferenceEquals(SelectionPaint, _drawnSelectionPaint)
             && LineMergeThreshold == _drawnLineMergeThreshold)
         {
             return;
@@ -313,7 +317,7 @@ public sealed class PdfPanelText
         }
 
         _drawnSelection = selection;
-        _drawnSelectionColor = SelectionColor;
+        _drawnSelectionPaint = SelectionPaint;
         _drawnLineMergeThreshold = LineMergeThreshold;
     }
 
@@ -327,7 +331,7 @@ public sealed class PdfPanelText
         }
 
         PdfCommandRecorder recorder = new();
-        PdfPanelHighlightBuilder.DrawHighlight(recorder, text, ClampRange(text, selection), SelectionColor, LineMergeThreshold);
+        PdfPanelHighlightBuilder.DrawHighlight(recorder, text, ClampRange(text, selection), SelectionPaint, LineMergeThreshold);
 
         return recorder;
     }

@@ -65,8 +65,7 @@ internal sealed class Program
         PdfImageChannel[] rgbaChannels = [PdfImageChannel.Component(0), PdfImageChannel.Component(1), PdfImageChannel.Component(2), PdfImageChannel.Alpha];
 
         // White paper under each page, so the images are opaque; the page group composites over it.
-        PdfRgbaColor paperColor = new(1f, 1f, 1f, 1f);
-        PdfPaint paperPaint = new(PdfPaintStyle.Fill, paperColor);
+        PdfPaint paperPaint = new PdfPaint(PdfPaintStyle.Fill).WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, PdfColors.RgbWhite);
 
         // Each PDF gets its own output subfolder, named after the source file, under pdfs/.
         string outputDirectory = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "pdfs", Path.GetFileNameWithoutExtension(pdfPath));

@@ -1,6 +1,7 @@
 using PdfPixel.Actions;
 using PdfPixel.Annotations.Parsing;
 using PdfPixel.Annotations.Rendering;
+using PdfPixel.Color;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
@@ -18,7 +19,7 @@ public class PdfLinkAnnotation : PdfAnnotation
 {
     private const float HighlightLineWidth = 1f;
 
-    private static readonly PdfPaint PushHighlightPaint = PdfAnnotationPaintFactory.CreateStrokePaint(PdfAnnotationPaintFactory.CreatePaint([0f]), HighlightLineWidth);
+    private static readonly PdfPaint PushHighlightPaint = PdfAnnotationPaintFactory.CreateStrokePaint(PdfAnnotationPaintFactory.CreatePaint(PdfColors.GrayBlack), HighlightLineWidth);
 
     private readonly PdfPath _activePath;
 

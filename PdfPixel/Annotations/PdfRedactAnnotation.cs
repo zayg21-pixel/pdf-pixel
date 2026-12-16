@@ -1,5 +1,6 @@
 using PdfPixel.Annotations.Parsing;
 using PdfPixel.Annotations.Rendering;
+using PdfPixel.Color;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Forms;
@@ -21,7 +22,7 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
 {
     private const float OverlayTextPadding = 2f;
 
-    private static readonly PdfPaint DefaultInteriorPaint = PdfAnnotationPaintFactory.CreatePaint([1f]);
+    private static readonly PdfPaint DefaultInteriorPaint = PdfAnnotationPaintFactory.CreatePaint(PdfColors.GrayWhite);
 
     private static readonly PdfTransparencyGroupContext OverlayTextGroup = new(null, isolated: false, knockout: false);
 

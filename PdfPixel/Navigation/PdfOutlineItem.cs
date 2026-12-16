@@ -25,7 +25,7 @@ public sealed class PdfOutlineItem
         Destination = destinations.Parse(dictionary, PdfTokens.DestKey);
         Action = PdfAction.GetAction(dictionary, PdfTokens.AKey);
         StructureElement = PdfStructureElement.GetStructureElement(dictionary, PdfTokens.StructureElementKey, structureTree);
-        Color = ReadColor(dictionary.GetArray(PdfTokens.ColorKey));
+        Color = PdfColor.FromArray(dictionary.GetArray(PdfTokens.ColorKey));
 
         int flags = dictionary.GetInteger(PdfTokens.OutlineFlagsKey) ?? 0;
         Flags = (PdfOutlineItemFlags)flags & (PdfOutlineItemFlags.Italic | PdfOutlineItemFlags.Bold);
@@ -72,7 +72,7 @@ public sealed class PdfOutlineItem
     /// <summary>
     /// Color of the item's text (/C), or <see langword="null"/> when absent.
     /// </summary>
-    public PdfRgbaColor? Color { get; }
+    public PdfColor? Color { get; }
 
     /// <summary>
     /// Style of the item's text (/F).
@@ -113,24 +113,5 @@ public sealed class PdfOutlineItem
         }
 
         return items;
-    }
-
-
-    private static PdfRgbaColor? ReadColor(PdfArray? components)
-    {
-        if (components == null)
-        {
-            return null;
-        }
-
-        float? red = components.GetFloat(0);
-        float? green = components.GetFloat(1);
-        float? blue = components.GetFloat(2);
-        if (red == null || green == null || blue == null)
-        {
-            return null;
-        }
-
-        return new PdfRgbaColor(red.Value, green.Value, blue.Value);
     }
 }

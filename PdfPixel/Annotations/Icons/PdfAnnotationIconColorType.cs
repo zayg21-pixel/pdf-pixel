@@ -18,10 +18,5 @@ public enum PdfAnnotationIconColorType
     /// <summary>
     /// Use the annotation's exterior (border) color.
     /// </summary>
-    Exterior,
-
-    /// <summary>
-    /// Use the color defined directly in the icon resource.
-    /// </summary>
-    Override
+    Exterior
 }

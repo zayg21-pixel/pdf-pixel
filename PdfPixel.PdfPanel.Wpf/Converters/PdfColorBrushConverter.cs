@@ -8,23 +8,24 @@ using System.Windows.Media;
 namespace PdfPixel.PdfPanel.Wpf.Converters;
 
 /// <summary>
-/// Converts a <see cref="PdfRgbaColor"/> into a frozen <see cref="SolidColorBrush"/>, or leaves the target unset when there is no color.
+/// Converts a <see cref="PdfColor"/> of DeviceRGB components into an opaque frozen <see cref="SolidColorBrush"/>, or
+/// leaves the target unset when there is no such color.
 /// </summary>
 public sealed class PdfColorBrushConverter : IValueConverter
 {
     /// <inheritdoc />
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
-        if (value is not PdfRgbaColor color)
+        if (value is not PdfColor color || color.Components.Length != 3)
         {
             return DependencyProperty.UnsetValue;
         }
 
-        System.Windows.Media.Color brushColor = System.Windows.Media.Color.FromArgb(
-            ToByte(color.Alpha),
-            ToByte(color.Red),
-            ToByte(color.Green),
-            ToByte(color.Blue));
+        ReadOnlySpan<float> components = color.Components.Span;
+        System.Windows.Media.Color brushColor = System.Windows.Media.Color.FromRgb(
+            ToByte(components[0]),
+            ToByte(components[1]),
+            ToByte(components[2]));
 
         SolidColorBrush brush = new(brushColor);
         brush.Freeze();
