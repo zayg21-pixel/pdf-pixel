@@ -181,7 +181,7 @@ internal partial class PdfColorSpaceResolver
     {
         PdfDictionary dictionary = pdfObject.Dictionary;
         int componentCount = dictionary.GetIntegerOrDefault(PdfTokens.NKey);
-        PdfColorSpaceConverter? alternateConverter = ResolveByObject(dictionary.GetObject(PdfTokens.AlternateKey), componentCount);
+        PdfColorSpaceConverter? alternateConverter = ResolveByObject(dictionary.GetObject(PdfTokens.AlternateKey));
 
         byte[]? iccProfileBytes = null;
         if (pdfObject.HasStream)

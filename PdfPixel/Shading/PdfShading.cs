@@ -44,7 +44,7 @@ public sealed class PdfShading
             ExtendEnd = extendArr.GetBooleanOrDefault(1);
         }
 
-        ColorSpace = Document.ColorSpaceResolver.Resolve(PdfColorSpaceReference.FromDictionary(rawDictionary, PdfTokens.ColorSpaceKey), defaultComponents: -1);
+        ColorSpace = Document.ColorSpaceResolver.Resolve(PdfColorSpaceReference.FromDictionary(rawDictionary, PdfTokens.ColorSpaceKey));
         List<PdfFunction> functions = [];
 
         PdfFunction? singleFunction = PdfFunctions.GetFunction(rawDictionary, PdfTokens.FunctionKey);

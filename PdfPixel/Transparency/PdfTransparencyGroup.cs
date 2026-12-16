@@ -54,7 +54,7 @@ public class PdfTransparencyGroup
         }
 
         return new PdfTransparencyGroup(
-            groupDictionary.Document.ColorSpaceResolver.Resolve(PdfColorSpaceReference.FromDictionary(groupDictionary, PdfTokens.GroupColorSpaceKey), defaultComponents: -1),
+            groupDictionary.Document.ColorSpaceResolver.Resolve(PdfColorSpaceReference.FromDictionary(groupDictionary, PdfTokens.GroupColorSpaceKey)),
             groupDictionary.GetBooleanOrDefault(PdfTokens.GroupIsolatedKey),
             groupDictionary.GetBooleanOrDefault(PdfTokens.GroupKnockoutKey));
     }

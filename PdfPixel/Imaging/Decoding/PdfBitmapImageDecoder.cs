@@ -12,16 +12,12 @@ namespace PdfPixel.Imaging.Decoding;
 /// </summary>
 internal abstract class PdfBitmapImageDecoder : PdfImageDecoder
 {
-    private readonly PdfColorSpaceConverter _colorSpaceConverter;
-
     private PdfImageSampleInfo? _sampleInfo;
     private ReadOnlyMemory<byte>? _bitmap;
 
     protected PdfBitmapImageDecoder(PdfImage image)
         : base(image)
     {
-        _colorSpaceConverter = image.ColorSpace
-            ?? PdfColorSpaceResolver.ResolveDeviceConverter(PdfColorSpaceType.DeviceGray);
     }
 
     /// <inheritdoc />
@@ -40,7 +36,9 @@ internal abstract class PdfBitmapImageDecoder : PdfImageDecoder
     {
         if (_sampleInfo == null)
         {
-            _sampleInfo = new PdfImageSampleInfo(GetSampleSize(), descaleFactor: 1, Image.BitsPerComponent, componentCount: 1, _colorSpaceConverter);
+            PdfColorSpaceConverter colorSpace = ResolveColorSpace(PdfDeviceGrayColorSpaceConverter.Instance);
+
+            _sampleInfo = new PdfImageSampleInfo(GetSampleSize(), descaleFactor: 1, Image.BitsPerComponent, componentCount: 1, colorSpace);
         }
 
         if (_bitmap == null)

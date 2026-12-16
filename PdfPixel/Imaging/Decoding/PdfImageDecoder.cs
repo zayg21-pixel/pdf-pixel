@@ -48,7 +48,7 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     public bool HasImageMask => Image.HasImageMask;
 
     /// <inheritdoc />
-    public PdfRange[]? Decode => Image.Decode;
+    public virtual PdfRange[]? Decode => Image.Decode;
 
     /// <inheritdoc />
     public bool Interpolate => Image.Interpolate;
@@ -203,6 +203,35 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
         }
 
         return _decodedStream.Value.Memory;
+    }
+
+    /// <summary>
+    /// Returns the color space of the image's samples: its /ColorSpace, DeviceGray for an image mask, otherwise
+    /// <paramref name="dataColorSpace"/>.
+    /// </summary>
+    /// <param name="dataColorSpace">
+    /// The color space the image's data defines, or the device color space of its component count, or
+    /// <see langword="null"/> when there is neither.
+    /// </param>
+    /// <exception cref="InvalidOperationException">The image has no color space.</exception>
+    protected PdfColorSpaceConverter ResolveColorSpace(PdfColorSpaceConverter? dataColorSpace)
+    {
+        if (Image.ColorSpace != null)
+        {
+            return Image.ColorSpace;
+        }
+
+        if (Image.HasImageMask)
+        {
+            return PdfDeviceGrayColorSpaceConverter.Instance;
+        }
+
+        if (dataColorSpace == null)
+        {
+            throw new InvalidOperationException($"Image has no color space (Reference={Image.Reference}).");
+        }
+
+        return dataColorSpace;
     }
 
     /// <summary>

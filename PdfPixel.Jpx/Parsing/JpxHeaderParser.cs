@@ -691,22 +691,74 @@ internal static class JpxHeaderParser
 
         JpxColorSpecification colorSpec = new()
         {
-            Method = data[0],
-            Precedence = data[1],
+            Method = (JpxColorSpecificationMethod)data[0],
+            Precedence = (sbyte)data[1],
             Approximation = data[2]
         };
 
-        if (colorSpec.IsEnumerated && data.Length >= 7)
+        switch (colorSpec.Method)
         {
-            colorSpec.EnumeratedColorSpace = ReadUInt32BE(data.Slice(3));
-        }
-        else if ((colorSpec.IsRestrictedIcc || colorSpec.IsAnyIcc) && data.Length > 3)
-        {
-            colorSpec.IccProfile = data.Slice(3).ToArray();
+            case JpxColorSpecificationMethod.Enumerated:
+            {
+                if (data.Length >= 7)
+                {
+                    colorSpec.EnumeratedColorSpace = (JpxEnumeratedColorSpace)ReadUInt32BE(data.Slice(3));
+                }
+
+                if (colorSpec.EnumeratedColorSpace == JpxEnumeratedColorSpace.CieLab && data.Length >= 35)
+                {
+                    colorSpec.LabParameters = ParseLabParameters(data.Slice(7, 28));
+                }
+
+                break;
+            }
+            case JpxColorSpecificationMethod.RestrictedIcc:
+            case JpxColorSpecificationMethod.AnyIcc:
+            {
+                if (data.Length > 3)
+                {
+                    colorSpec.IccProfile = data.Slice(3).ToArray();
+                }
+
+                break;
+            }
+            default:
+            {
+                break;
+            }
         }
 
         colorSpecifications.Add(colorSpec);
         header.HasColorSpecification = true;
+    }
+
+    /// <summary>
+    /// Parses the enumerated parameters of a CIELab color specification: six ranges and offsets, then the illuminant.
+    /// </summary>
+    private static JpxLabParameters ParseLabParameters(in ReadOnlySpan<byte> data)
+    {
+        uint illuminant = ReadUInt32BE(data.Slice(24));
+        JpxLabParameters parameters = new()
+        {
+            RangeL = ReadUInt32BE(data),
+            OffsetL = ReadUInt32BE(data.Slice(4)),
+            RangeA = ReadUInt32BE(data.Slice(8)),
+            OffsetA = ReadUInt32BE(data.Slice(12)),
+            RangeB = ReadUInt32BE(data.Slice(16)),
+            OffsetB = ReadUInt32BE(data.Slice(20))
+        };
+
+        if ((illuminant & 0xFFFF0000) == (uint)JpxIlluminant.ColorTemperature)
+        {
+            parameters.Illuminant = JpxIlluminant.ColorTemperature;
+            parameters.ColorTemperature = (ushort)(illuminant & 0xFFFF);
+        }
+        else
+        {
+            parameters.Illuminant = (JpxIlluminant)illuminant;
+        }
+
+        return parameters;
     }
 
     /// <summary>

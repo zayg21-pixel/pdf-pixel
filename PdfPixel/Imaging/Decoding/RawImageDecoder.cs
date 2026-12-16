@@ -12,8 +12,6 @@ namespace PdfPixel.Imaging.Decoding;
 /// </summary>
 internal sealed class RawImageDecoder : PdfRowImageDecoder
 {
-    private readonly PdfColorSpaceConverter _colorSpaceConverter;
-
     private PdfImageSampleInfo? _sampleInfo;
     private Stream? _dataStream;
 #if NETSTANDARD2_0
@@ -23,12 +21,6 @@ internal sealed class RawImageDecoder : PdfRowImageDecoder
     public RawImageDecoder(PdfImage image)
         : base(image)
     {
-        PdfColorSpaceType defaultColorSpace = (image.BitsPerComponent == 1)
-            ? PdfColorSpaceType.DeviceGray
-            : PdfColorSpaceType.DeviceRGB;
-
-        _colorSpaceConverter = image.ColorSpace
-            ?? PdfColorSpaceResolver.ResolveDeviceConverter(defaultColorSpace);
     }
 
     /// <inheritdoc />
@@ -36,9 +28,10 @@ internal sealed class RawImageDecoder : PdfRowImageDecoder
     {
         if (_sampleInfo == null)
         {
-            int componentCount = (Image.HasImageMask) ? 1 : _colorSpaceConverter.Components;
+            PdfColorSpaceConverter colorSpace = ResolveColorSpace(dataColorSpace: null);
+            int componentCount = (Image.HasImageMask) ? 1 : colorSpace.Components;
 
-            _sampleInfo = new PdfImageSampleInfo(new PdfIntegerSize(Image.Width, Image.Height), descaleFactor: 1, Image.BitsPerComponent, componentCount, _colorSpaceConverter);
+            _sampleInfo = new PdfImageSampleInfo(new PdfIntegerSize(Image.Width, Image.Height), descaleFactor: 1, Image.BitsPerComponent, componentCount, colorSpace);
         }
 
         return _sampleInfo;

@@ -38,7 +38,7 @@ public class PdfImage : PdfXObject
             imageXObject.Dictionary.GetIntegerOrDefault(PdfTokens.WidthKey),
             imageXObject.Dictionary.GetIntegerOrDefault(PdfTokens.HeightKey),
             imageXObject.Dictionary.GetIntegerOrDefault(PdfTokens.BitsPerComponentKey),
-            imageXObject.Document.ColorSpaceResolver.Resolve(PdfColorSpaceReference.FromDictionary(imageXObject.Dictionary, PdfTokens.ColorSpaceKey), defaultComponents: -1),
+            imageXObject.Document.ColorSpaceResolver.Resolve(PdfColorSpaceReference.FromDictionary(imageXObject.Dictionary, PdfTokens.ColorSpaceKey)),
             imageXObject.Dictionary.GetBooleanOrDefault(PdfTokens.ImageMaskKey),
             imageXObject.Dictionary.GetBooleanOrDefault(PdfTokens.InterpolateKey),
             imageXObject.Dictionary.GetArray(PdfTokens.DecodeKey),
@@ -75,7 +75,7 @@ public class PdfImage : PdfXObject
         BitsPerComponent = (bitsPerComponent == 0) ? 1 : bitsPerComponent;
         HasImageMask = hasImageMask;
 
-        // An image mask has no color space (ISO 32000-2 Table 87), and a JPEG 2000 image may leave it to its data.
+        // An image mask has no color space (ISO 32000-2 Table 87).
         if (!hasImageMask)
         {
             ColorSpace = colorSpace;
@@ -154,8 +154,8 @@ public class PdfImage : PdfXObject
     public int BitsPerComponent { get; }
 
     /// <summary>
-    /// Color space of the samples (/ColorSpace), or <see langword="null"/> for an image mask and for a JPEG 2000 image
-    /// whose data specifies it.
+    /// Color space of the samples (/ColorSpace), or <see langword="null"/> for an image mask and when absent; the
+    /// decoder then takes the color space the image's data defines.
     /// </summary>
     public PdfColorSpaceConverter? ColorSpace { get; }
 
@@ -497,7 +497,7 @@ public class PdfImage : PdfXObject
 
         if (writtenColorSpace != null)
         {
-            resolvedColorSpace = resources.ResolveColorSpace(writtenColorSpace, defaultComponents: -1);
+            resolvedColorSpace = resources.ResolveColorSpace(writtenColorSpace);
         }
 
         InlineImageKey inlineImageKey = new(context.Slice(imageStart, dataStart - imageStart), resolvedColorSpace, data);

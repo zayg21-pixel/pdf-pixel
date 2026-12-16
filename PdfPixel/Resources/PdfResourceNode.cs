@@ -239,15 +239,15 @@ public sealed class PdfResourceNode
     /// else is resolved by the document.
     /// </summary>
     /// <param name="colorSpace">The color space as written.</param>
-    /// <param name="defaultComponents">Component count to assume when no color space was written.</param>
-    public PdfColorSpaceConverter? ResolveColorSpace(in PdfColorSpaceReference colorSpace, int defaultComponents = 3)
+    /// <returns>The color space, or <see langword="null"/> when none was written.</returns>
+    public PdfColorSpaceConverter? ResolveColorSpace(in PdfColorSpaceReference colorSpace)
     {
         if (colorSpace.Reference == null && colorSpace.Value != null)
         {
-            return ResolveColorSpace(colorSpace.Value, defaultComponents);
+            return ResolveColorSpace(colorSpace.Value);
         }
 
-        return _colorSpaceResolver.Resolve(colorSpace, defaultComponents);
+        return _colorSpaceResolver.Resolve(colorSpace);
     }
 
     /// <summary>
@@ -255,8 +255,8 @@ public sealed class PdfResourceNode
     /// DeviceRGB, DeviceCMYK and Pattern always name the color space itself, and arrays are resolved by the document.
     /// </summary>
     /// <param name="value">The color space operand.</param>
-    /// <param name="defaultComponents">Component count to assume when no color space was written.</param>
-    public PdfColorSpaceConverter? ResolveColorSpace(PdfValue? value, int defaultComponents = 3)
+    /// <returns>The color space, or <see langword="null"/> when <paramref name="value"/> names none.</returns>
+    public PdfColorSpaceConverter? ResolveColorSpace(PdfValue? value)
     {
         PdfString? name = value?.AsName();
         if (name != null && !IsColorSpaceFamilyName(name.Value))
@@ -264,11 +264,11 @@ public sealed class PdfResourceNode
             PdfColorSpaceReference resource = GetColorSpace(name.Value);
             if (resource.IsPresent)
             {
-                return _colorSpaceResolver.Resolve(resource, defaultComponents);
+                return _colorSpaceResolver.Resolve(resource);
             }
         }
 
-        return _colorSpaceResolver.ResolveByValue(value, defaultComponents);
+        return _colorSpaceResolver.ResolveByValue(value);
     }
 
     /// <summary>
@@ -329,7 +329,7 @@ public sealed class PdfResourceNode
         PdfColorSpaceReference defaultColorSpace = GetColorSpace(defaultKey);
         if (defaultColorSpace.IsPresent)
         {
-            PdfColorSpaceConverter? converter = ResolveColorSpace(defaultColorSpace, -1);
+            PdfColorSpaceConverter? converter = ResolveColorSpace(defaultColorSpace);
             if (converter != null && !converter.IsDevice && converter.Components == componentCount)
             {
                 return converter;

@@ -4,6 +4,7 @@ using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
 using PdfPixel.Jpx;
 using PdfPixel.Memory;
+using PdfPixel.Objects;
 using System;
 using System.Collections.Generic;
 
@@ -28,6 +29,25 @@ internal class JpxImageDecoder : PdfTiledImageDecoder
     {
         _colorTiles = new JpxTileSource(plane: 0, image, DecodedCache);
         _alphaTiles = new JpxTileSource(plane: 1, image, DecodedCache);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The image's /Decode is ignored when it has no /ColorSpace, unless it is an image mask.
+    /// </remarks>
+    public override PdfRange[]? Decode
+    {
+        get
+        {
+            if (Image.ColorSpace == null && !Image.HasImageMask)
+            {
+                return null;
+            }
+            else
+            {
+                return Image.Decode;
+            }
+        }
     }
 
     /// <inheritdoc />
@@ -173,20 +193,153 @@ internal class JpxImageDecoder : PdfTiledImageDecoder
 
     private PdfColorSpaceConverter EnsureConverter(JpxHeader header)
     {
-        if (_resolvedConverter != null)
+        if (_resolvedConverter == null)
         {
-            return _resolvedConverter;
+            _resolvedConverter = ResolveColorSpace(GetDataColorSpace(header));
         }
 
-        PdfColorSpaceConverter? resolvedConverter = ResolveConverter(header);
-        if (resolvedConverter == null)
+        return _resolvedConverter;
+    }
+
+    /// <summary>
+    /// Returns the color space of the usable colr box specification of highest precedence and best approximation, the
+    /// first in the file among equals, otherwise the device color space of the ordinary channel count.
+    /// </summary>
+    private static PdfColorSpaceConverter? GetDataColorSpace(JpxHeader header)
+    {
+        int channelCount = GetColorComponentCount(header);
+        JpxColorSpecification? selected = null;
+        PdfColorSpaceConverter? selectedColorSpace = null;
+
+        foreach (JpxColorSpecification specification in header.ColorSpecifications)
         {
-            throw new InvalidOperationException($"Cannot determine color space for JPX image with {header.ComponentCount} components (Reference={Image.Reference}).");
+            if (selected == null || Precedes(specification, selected))
+            {
+                PdfColorSpaceConverter? colorSpace = GetSpecifiedColorSpace(specification, channelCount);
+
+                if (colorSpace != null)
+                {
+                    selected = specification;
+                    selectedColorSpace = colorSpace;
+                }
+            }
         }
 
-        _resolvedConverter = resolvedConverter;
+        if (selectedColorSpace == null)
+        {
+            return PdfColorSpaceResolver.ResolveDeviceConverter(channelCount);
+        }
 
-        return resolvedConverter;
+        return selectedColorSpace;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="specification"/> ranks above <paramref name="other"/>: a higher precedence, or the same
+    /// precedence and a better approximation.
+    /// </summary>
+    private static bool Precedes(JpxColorSpecification specification, JpxColorSpecification other)
+    {
+        if (specification.Precedence != other.Precedence)
+        {
+            return specification.Precedence > other.Precedence;
+        }
+
+        return GetApproximationRank(specification.Approximation) < GetApproximationRank(other.Approximation);
+    }
+
+    /// <summary>
+    /// Returns the rank of an approximation value, lower for a better one: 1 (accurate) to 4 (poor quality), then 0
+    /// (not specified).
+    /// </summary>
+    private static int GetApproximationRank(byte approximation)
+    {
+        if (approximation == 0)
+        {
+            return int.MaxValue;
+        }
+
+        return approximation;
+    }
+
+    /// <summary>
+    /// Returns the color space <paramref name="specification"/> gives the <paramref name="channelCount"/> ordinary
+    /// channels, or <see langword="null"/> when it is not supported or has another number of components.
+    /// </summary>
+    private static PdfColorSpaceConverter? GetSpecifiedColorSpace(JpxColorSpecification specification, int channelCount)
+    {
+        PdfColorSpaceConverter? colorSpace = null;
+
+        switch (specification.Method)
+        {
+            case JpxColorSpecificationMethod.Enumerated:
+            {
+                colorSpace = GetEnumeratedColorSpace(specification.EnumeratedColorSpace);
+                break;
+            }
+            case JpxColorSpecificationMethod.RestrictedIcc:
+            case JpxColorSpecificationMethod.AnyIcc:
+            {
+                if (specification.IccProfile != null)
+                {
+                    colorSpace = GetIccColorSpace(specification.IccProfile, channelCount);
+                }
+
+                break;
+            }
+            default:
+            {
+                break;
+            }
+        }
+
+        if (colorSpace == null || colorSpace.Components != channelCount)
+        {
+            return null;
+        }
+
+        return colorSpace;
+    }
+
+    /// <summary>
+    /// Returns the color space of a supported enumerated color space, or <see langword="null"/>.
+    /// </summary>
+    private static PdfColorSpaceConverter? GetEnumeratedColorSpace(JpxEnumeratedColorSpace enumeratedColorSpace)
+    {
+        switch (enumeratedColorSpace)
+        {
+            case JpxEnumeratedColorSpace.Cmyk:
+            {
+                return PdfDeviceCmykColorSpaceConverter.Instance;
+            }
+            case JpxEnumeratedColorSpace.StandardRgb:
+            {
+                return PdfDeviceRgbColorSpaceConverter.Instance;
+            }
+            case JpxEnumeratedColorSpace.Grayscale:
+            {
+                return PdfDeviceGrayColorSpaceConverter.Instance;
+            }
+            default:
+            {
+                return null;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Returns the ICCBased color space of <paramref name="profile"/>, or <see langword="null"/> when the profile cannot
+    /// be read or has another number of channels than <paramref name="channelCount"/>.
+    /// </summary>
+    private static PdfIccColorSpaceConverter? GetIccColorSpace(byte[] profile, int channelCount)
+    {
+        PdfIccColorSpaceConverter colorSpace = new(channelCount, alternate: null, profile, range: null, metadata: null);
+
+        if (colorSpace.Profile == null || colorSpace.Profile.ChannelsCount != channelCount)
+        {
+            return null;
+        }
+
+        return colorSpace;
     }
 
     /// <summary>
@@ -216,20 +369,6 @@ internal class JpxImageDecoder : PdfTiledImageDecoder
         }
 
         return header.ComponentCount;
-    }
-
-    private PdfColorSpaceConverter? ResolveConverter(JpxHeader header)
-    {
-        int colorComponents = GetColorComponentCount(header);
-
-        PdfColorSpaceConverter? converter = Image.ColorSpace;
-
-        if (converter != null)
-        {
-            return converter;
-        }
-
-        return PdfColorSpaceResolver.ResolveDeviceConverter(colorComponents);
     }
 
     /// <summary>

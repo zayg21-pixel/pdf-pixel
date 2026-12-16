@@ -47,9 +47,6 @@ Items are numbered per section (section.item); removing an item never renumbers 
 
 ## 9. Image color space
 
-- 9.1 One fallback for an image with no `/ColorSpace`: each decoder reports the color space its data defines, the device space of its component count (1, 3 or 4) otherwise, and the image is not drawn when there is none. JPEG from its SOF (`JpegHeader.ComponentCount`) once the header is read, instead of DeviceRGB; CCITT and JBIG2 as 1 component; raw images other than masks define none. `RawImageDecoder` guessing DeviceGray or DeviceRGB, `JpegImageDecoder`'s DeviceRGB and the resolver's `defaultComponents = 3` go away; image masks are unchanged.
-- 9.2 JPX color space from the colr boxes when `/ColorSpace` is absent (7.4.9): the specification of highest precedence and best approximation, an unsupported ICC profile skipped for the next; restricted and any ICC profiles through `PdfIccColorSpaceConverter`, the enumerated baseline spaces and CMYK (12); the device space of the ordinary channel count when none is usable. `JpxHeader.ColorSpecifications` is parsed and unused.
-- 9.3 JPX `/Decode` ignored when `/ColorSpace` is absent, unless `/ImageMask` is true (7.4.9).
 - 9.4 JPX sYCC (enumerated 18) converted to RGB.
 - 9.5 JPX palettes: the pclr and cmap boxes, the image's color space as the palette's base (7.4.9; TODO in `JpxHeaderParser`).
 - 9.6 JPX vendor color spaces (method 4) fall through to the next specification.

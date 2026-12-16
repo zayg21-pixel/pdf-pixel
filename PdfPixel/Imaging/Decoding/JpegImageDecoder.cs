@@ -13,8 +13,6 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
 {
     private const int MaxDescaleFactor = 8;
 
-    private readonly PdfColorSpaceConverter _colorSpaceConverter;
-
     private JpegHeader? _header;
     private PdfImageSampleInfo? _sampleInfo;
     private int _descaleFactor;
@@ -23,21 +21,20 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
     public JpegImageDecoder(PdfImage image)
         : base(image)
     {
-        _colorSpaceConverter = image.ColorSpace
-            ?? PdfColorSpaceResolver.ResolveDeviceConverter(PdfColorSpaceType.DeviceRGB);
     }
 
     protected override PdfImageSampleInfo SelectDecodedSamples(in PdfIntegerSize targetSize, IPdfExecutionObserver? observer)
     {
         JpegHeader header = EnsureHeader(observer);
+        PdfColorSpaceConverter colorSpace = ResolveColorSpace(PdfColorSpaceResolver.ResolveDeviceConverter(header.ComponentCount));
         PdfIntegerSize sampleSize = GetSampleSize(header);
-        int descaleFactor = SelectDescaleFactor(sampleSize, targetSize, _colorSpaceConverter, MaxDescaleFactor);
+        int descaleFactor = SelectDescaleFactor(sampleSize, targetSize, colorSpace, MaxDescaleFactor);
 
         if (_sampleInfo == null || _descaleFactor != descaleFactor)
         {
             PdfIntegerSize decodedSize = new(Descale(sampleSize.Width, descaleFactor), Descale(sampleSize.Height, descaleFactor));
 
-            _sampleInfo = new PdfImageSampleInfo(decodedSize, descaleFactor, Image.BitsPerComponent, _colorSpaceConverter.Components, _colorSpaceConverter);
+            _sampleInfo = new PdfImageSampleInfo(decodedSize, descaleFactor, Image.BitsPerComponent, colorSpace.Components, colorSpace);
             _descaleFactor = descaleFactor;
         }
 
@@ -124,24 +121,35 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
         IReadOnlyList<JpegRectangle>? regionsOfInterest,
         IPdfExecutionObserver? observer)
     {
-        int? colorTransform = (Image.DecodeParameters as PdfDctDecodeParameters)?.ColorTransform;
-
-        JpegYuvMode yuvMode = colorTransform switch
-        {
-            0 => JpegYuvMode.NoYuv,
-            1 => JpegYuvMode.ForceYuv,
-            _ => JpegYuvMode.Default
-        };
-
         JpegDecoderOptions decoderOptions = new()
         {
-            YuvMode = yuvMode,
+            YuvMode = GetYuvMode(header),
             InvertCmykColors = false,
             DescaleFactor = descaleFactor,
             RegionsOfInterest = regionsOfInterest
         };
 
         return JpegDecoderFactory.Create(header, encodedData, decoderOptions, new JpegObserver(observer));
+    }
+
+    /// <summary>
+    /// Returns the transform of the APP14 marker when <paramref name="header"/> has one, otherwise the one /ColorTransform
+    /// specifies, 1 for three components and 0 for any other count by default (ISO 32000-2 Table 13).
+    /// </summary>
+    private JpegYuvMode GetYuvMode(JpegHeader header)
+    {
+        if (header.HasAdobeApp14)
+        {
+            return JpegYuvMode.Default;
+        }
+        else if (Image.DecodeParameters is PdfDctDecodeParameters { ColorTransform: int colorTransform })
+        {
+            return (colorTransform == 0) ? JpegYuvMode.NoYuv : JpegYuvMode.ForceYuv;
+        }
+        else
+        {
+            return (header.ComponentCount == 3) ? JpegYuvMode.ForceYuv : JpegYuvMode.NoYuv;
+        }
     }
 
     private sealed class JpegObserver : IJpegExecutionObserver

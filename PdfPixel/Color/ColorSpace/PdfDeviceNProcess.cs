@@ -12,7 +12,7 @@ public sealed class PdfDeviceNProcess
 {
     internal PdfDeviceNProcess(PdfDictionary dictionary, PdfColorSpaceResolver resolver)
     {
-        ColorSpace = resolver.ResolveByObject(dictionary.GetObject(PdfTokens.ColorSpaceKey), defaultComponents: -1);
+        ColorSpace = resolver.ResolveByObject(dictionary.GetObject(PdfTokens.ColorSpaceKey));
         Components = dictionary.GetArray(PdfTokens.ComponentsKey)?.GetNames() ?? Array.Empty<PdfString>();
     }
 

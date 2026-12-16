@@ -60,7 +60,7 @@ public sealed class PdfDeviceNAttributes
 
         foreach (PdfString colorantName in dictionary.Keys)
         {
-            if (resolver.ResolveByObject(dictionary.GetObject(colorantName), defaultComponents: -1) is PdfSeparationColorSpaceConverter separation)
+            if (resolver.ResolveByObject(dictionary.GetObject(colorantName)) is PdfSeparationColorSpaceConverter separation)
             {
                 colorants[colorantName] = separation;
             }

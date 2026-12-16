@@ -18,24 +18,23 @@ internal sealed partial class PdfColorSpaceResolver
     /// <summary>
     /// Resolves the appropriate <see cref="PdfColorSpaceConverter"/> for the specified <paramref name="pdfObject"/>.
     /// </summary>
-    /// <param name="pdfObject">The PDF object representing a color space definition. Must not be <c>null</c>.</param>
-    /// <param name="defaultComponents">The default number of color components to assume if the color space type cannot be determined. Must be a
-    /// positive integer. The default is 3.</param>
-    /// <returns>A <see cref="PdfColorSpaceConverter"/> instance corresponding to the color space described by <paramref
-    /// name="pdfObject"/>.</returns>
-    public PdfColorSpaceConverter? ResolveByObject(PdfObject? pdfObject, int defaultComponents = 3)
+    /// <param name="pdfObject">The PDF object representing a color space definition.</param>
+    /// <returns>
+    /// The color space described by <paramref name="pdfObject"/>, or <see langword="null"/> when there is none.
+    /// </returns>
+    public PdfColorSpaceConverter? ResolveByObject(PdfObject? pdfObject)
     {
         if (pdfObject == null)
         {
-            return ResolveDeviceConverter(defaultComponents);
+            return null;
         }
 
         if (pdfObject.Reference != null)
         {
-            return ResolveByReference(pdfObject.Reference.Value, defaultComponents);
+            return ResolveByReference(pdfObject.Reference.Value);
         }
 
-        return ResolveByValue(pdfObject.Value, defaultComponents);
+        return ResolveByValue(pdfObject.Value);
     }
 
     /// <summary>
@@ -44,20 +43,15 @@ internal sealed partial class PdfColorSpaceResolver
     /// first time any user of it asks.
     /// </summary>
     /// <param name="colorSpaceReference">The color space as written.</param>
-    /// <param name="defaultComponents">Component count to assume when no color space was written.</param>
-    public PdfColorSpaceConverter? Resolve(in PdfColorSpaceReference colorSpaceReference, int defaultComponents = 3)
+    /// <returns>The color space, or <see langword="null"/> when none was written.</returns>
+    public PdfColorSpaceConverter? Resolve(in PdfColorSpaceReference colorSpaceReference)
     {
         if (colorSpaceReference.Reference != null)
         {
-            return ResolveByReference(colorSpaceReference.Reference.Value, defaultComponents);
+            return ResolveByReference(colorSpaceReference.Reference.Value);
         }
 
-        if (colorSpaceReference.Value != null)
-        {
-            return ResolveByValue(colorSpaceReference.Value, defaultComponents);
-        }
-
-        return ResolveDeviceConverter(defaultComponents);
+        return ResolveByValue(colorSpaceReference.Value);
     }
 
     /// <summary>
@@ -74,19 +68,19 @@ internal sealed partial class PdfColorSpaceResolver
     /// Resolve a color space converter from a generic value which may be:
     ///1) A color space family name
     ///2) A parameter array (e.g. [/ICCBased obj])
-    ///3) Null (default device fallback).
+    ///3) Null (no color space).
     /// Results are cached by indirect reference (document-level) when applicable.
     /// </summary>
-    public PdfColorSpaceConverter? ResolveByValue(PdfValue? value, int defaultComponents = 3)
+    public PdfColorSpaceConverter? ResolveByValue(PdfValue? value)
     {
         if (value == null)
         {
-            return ResolveDeviceConverter(defaultComponents);
+            return null;
         }
 
         if (!TryGetColorSpaceName(value, out PdfString familyName))
         {
-            return ResolveDeviceConverter(defaultComponents);
+            return null;
         }
 
         return ResolveByNameAndValue(familyName, value);
@@ -234,10 +228,6 @@ internal sealed partial class PdfColorSpaceResolver
         return false;
     }
 
-    private PdfColorSpaceConverter? ResolveByReference(in PdfReference reference, int defaultComponents)
-    {
-        PdfColorSpaceConverter? converter = _document.ObjectCache.GetOrCreate(reference, colorSpaceObject => ResolveByValue(colorSpaceObject.Value, -1));
-
-        return converter ?? ResolveDeviceConverter(defaultComponents);
-    }
+    private PdfColorSpaceConverter? ResolveByReference(in PdfReference reference)
+        => _document.ObjectCache.GetOrCreate(reference, colorSpaceObject => ResolveByValue(colorSpaceObject.Value));
 }
