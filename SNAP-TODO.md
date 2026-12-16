@@ -44,9 +44,3 @@ Items are numbered per section (section.item); removing an item never renumbers 
 - 8.1 Transfer function applied only where the topmost object is fully opaque (alpha 1, Normal blend, no soft mask), the default one elsewhere.
 - 8.2 Transfer function through a lookup; 16-bit precision of the ICC TRC lookup.
 - 8.3 The transfer function is not applied to spot components (TODO in `SnapColorConverter.cs`).
-
-## 9. Image color space
-
-- 9.4 JPX sYCC (enumerated 18) converted to RGB.
-- 9.5 JPX palettes: the pclr and cmap boxes, the image's color space as the palette's base (7.4.9; TODO in `JpxHeaderParser`).
-- 9.6 JPX vendor color spaces (method 4) fall through to the next specification.

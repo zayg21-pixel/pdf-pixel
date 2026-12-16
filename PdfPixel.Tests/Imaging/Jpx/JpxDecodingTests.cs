@@ -18,26 +18,19 @@ namespace PdfPixel.Tests.Imaging.Jpx;
 /// </summary>
 public class JpxDecodingTests
 {
-    // The corpus is generated with OpenJPEG's opj_compress, which cannot produce every feature
-    // a decoder has to handle. These axes are therefore uncovered, and the gap is in the corpus
-    // rather than in the code:
+    // The corpus is generated with OpenJPEG's opj_compress. The features it cannot write are made
+    // by rewriting its output, and their golden images still come from opj_decompress:
+    // baboon-poc.j2k reorders the packets of an LRCP encode, whole, by their PLT lengths and adds
+    // the POC describing the new order; baboon-coc.j2k joins three one-component CPRL encodes with
+    // different coding styles, the second and third given as COC and QCC; baboon-ppm.j2k and
+    // baboon-ppt.j2k move the packet headers of an LRCP encode into a PPM or PPT segment; and
+    // baboon-palette.jp2 wraps an encode of palette indices in a JP2 header with pclr and cmap.
     //
-    // TODO: [HIGH] Cover a COC that differs from the COD. opj_compress has no per-component
-    // coding style option, so it never writes one, and the COC segments issue12752.jp2 carries
-    // only repeat the COD's values. PdfPixel parses COC and applies none of it, so a component
-    // given its own transform, decomposition levels, code-block size or precinct sizes decodes
-    // with the main header's.
-    // TODO: [HIGH] Cover POC. opj_compress accepts -POC but writes no marker for any spec tried,
-    // though the library itself has opj_j2k_write_poc.
-    // TODO: [HIGH] Cover PPM and PPT. opj_compress has no flag for packed packet headers.
-    // TODO: [MEDIUM] Cover RGN. opj_compress -ROI produces a codestream that opj_decompress
-    // then fails to decode, so no golden image can be produced from it.
-    // TODO: [MEDIUM] Cover the pclr and cmap boxes. opj_compress writes no palette.
-    //
-    // The ITU conformance codestreams exercise all of the above and are what OpenJPEG's own test
-    // suite runs against. They are not in the openjpeg clone: tests/conformance holds the harness
-    // and the files live in the separate openjpeg-data repository. Cloning it is the single step
-    // that unblocks every entry above.
+    // TODO: [MEDIUM] Cover RGN. opj_compress -ROI writes the RGN segment but leaves the
+    // coefficients unshifted, and the region is the whole component: every nonzero coefficient
+    // then lies above the Maxshift threshold, so a decoder that ignores RGN decodes it the same.
+    // A file that tests RGN needs coefficients shifted inside a region smaller than the component.
+    // The ITU conformance codestreams, in the openjpeg-data repository, include such files.
     //
     // TODO: [MEDIUM] Cover component precisions other than 8 bits, grayscale and 4-component
     // images, and signed samples. opj_compress generates all of these from raw input via -F, so
@@ -207,6 +200,40 @@ public class JpxDecodingTests
     [InlineData("baboon-mode-segsym.j2k")]
     [InlineData("baboon-mode-all.j2k")]
     public void CodeBlockStyle_DecodesCloseToGolden(string fileName) => AssertDecodesCloseToGolden(fileName);
+
+    /// <summary>
+    /// A POC in the main header orders the packets in two progressions, RLCP over the two lowest
+    /// resolutions and CPRL over the others, in place of the COD's LRCP.
+    /// </summary>
+    [Theory(Skip = "POC is not implemented")]
+    [InlineData("baboon-poc.j2k")]
+    public void ProgressionOrderChange_DecodesCloseToGolden(string fileName) => AssertDecodesCloseToGolden(fileName);
+
+    /// <summary>
+    /// COC and QCC segments give the second and third components their own coding style: the
+    /// second three resolutions, 32x16 code-blocks and its own precincts, the third five
+    /// resolutions, 16x64 code-blocks and the irreversible 9-7 transform.
+    /// </summary>
+    [Theory(Skip = "COC is not implemented")]
+    [InlineData("baboon-coc.j2k")]
+    public void ComponentCodingStyle_DecodesCloseToGolden(string fileName)
+        => AssertDecodesCloseToGolden(fileName, LossyChannelTolerance);
+
+    /// <summary>
+    /// The packet headers are packed into a PPM segment of the main header or a PPT segment of the
+    /// tile-part header, the tile keeping only the packet bodies.
+    /// </summary>
+    [Theory(Skip = "PPM and PPT are not implemented")]
+    [InlineData("baboon-ppm.j2k")]
+    [InlineData("baboon-ppt.j2k")]
+    public void PackedPacketHeaders_DecodeCloseToGolden(string fileName) => AssertDecodesCloseToGolden(fileName);
+
+    /// <summary>
+    /// One component of palette indices, expanded to sRGB by the JP2 header's pclr and cmap boxes.
+    /// </summary>
+    [Theory(Skip = "pclr and cmap are not implemented")]
+    [InlineData("baboon-palette.jp2")]
+    public void Palette_DecodesCloseToGolden(string fileName) => AssertDecodesCloseToGolden(fileName);
 
     /// <summary>
     /// Decodes a corpus file, writes it out for inspection, and requires it to reproduce its
