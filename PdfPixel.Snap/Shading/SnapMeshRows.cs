@@ -23,6 +23,7 @@ internal sealed class SnapMeshRows : IDisposable
     private readonly PdfMemoryBlock _orderedTriangles;
     private readonly PdfMemoryBlock _rowEnds;
     private readonly PdfMemoryBlock _activeTriangles;
+    private readonly PdfMemoryBlock _components;
     private readonly PdfMemoryBlock _colors;
     private readonly PdfMemoryBlock _shapes;
     private int _nextRow;
@@ -55,6 +56,7 @@ internal sealed class SnapMeshRows : IDisposable
         _orderedTriangles = memoryPool.Rent(triangleCount * Unsafe.SizeOf<SnapMeshTriangleRows>(), (int)PdfSnapMemoryCategory.Shadings);
         _activeTriangles = memoryPool.Rent(triangleCount * Unsafe.SizeOf<SnapMeshTriangleRows>(), (int)PdfSnapMemoryCategory.Shadings);
         _rowEnds = memoryPool.Rent(rowCount * sizeof(int), (int)PdfSnapMemoryCategory.Shadings);
+        _components = memoryPool.Rent(meshBounds.Width * mesh.ComponentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
         _colors = memoryPool.Rent(meshBounds.Width * componentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
         _shapes = memoryPool.Rent(meshBounds.Width * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
 
@@ -258,6 +260,7 @@ internal sealed class SnapMeshRows : IDisposable
             _mesh.ComponentCount,
             rowBounds,
             _componentCount,
+            _components.Memory,
             _colors.Memory,
             _shapes.Memory);
 
@@ -271,6 +274,7 @@ internal sealed class SnapMeshRows : IDisposable
         _orderedTriangles.Dispose();
         _rowEnds.Dispose();
         _activeTriangles.Dispose();
+        _components.Dispose();
         _colors.Dispose();
         _shapes.Dispose();
     }

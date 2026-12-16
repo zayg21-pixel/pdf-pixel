@@ -229,18 +229,12 @@ public sealed partial class PdfSnapSurface
         int componentCount = ComponentCount;
         using PdfMemoryBlock gridColorsBlock = Scratch.MemoryPool.Rent(width * height * componentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
 
-        ref float gridColor = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(gridColorsBlock.Memory.Span));
+        Span<float> gridColors = MemoryMarshal.Cast<byte, float>(gridColorsBlock.Memory.Span);
+        int gridRowLength = width * componentCount;
 
         for (int row = 0; row < height; row++)
         {
-            ref float rowValue = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(samples.GetRow(row)));
-
-            for (int column = 0; column < width; column++)
-            {
-                converter.Convert(ref rowValue, ref gridColor);
-                rowValue = ref Unsafe.Add(ref rowValue, sourceComponentCount);
-                gridColor = ref Unsafe.Add(ref gridColor, componentCount);
-            }
+            converter.ConvertRow(MemoryMarshal.Cast<byte, float>(samples.GetRow(row)), sourceComponentCount, gridColors.Slice(row * gridRowLength, gridRowLength), width);
         }
 
         // The sampled grid is drawn like an image: the pixels whose centres it covers.

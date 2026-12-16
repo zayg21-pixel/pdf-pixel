@@ -328,13 +328,11 @@ internal static class SnapGroupCompositing
         int componentCount,
         int count)
     {
+        converter.ConvertRow(groupColors, groupComponentCount, colors, count);
+
         var colorByteCount = (uint)(componentCount * sizeof(float));
-        ref float groupColor = ref MemoryMarshal.GetReference(groupColors);
         ref float alpha = ref MemoryMarshal.GetReference(alphas);
         ref float color = ref MemoryMarshal.GetReference(colors);
-        ref float convertedGroupColor = ref groupColor;
-        ref float convertedColor = ref color;
-        var hasConvertedColor = false;
 
         for (int index = 0; index < count; index++)
         {
@@ -342,19 +340,7 @@ internal static class SnapGroupCompositing
             {
                 Unsafe.InitBlockUnaligned(ref Unsafe.As<float, byte>(ref color), 0, colorByteCount);
             }
-            else if (hasConvertedColor && SnapComponents.AreEqual(ref groupColor, ref convertedGroupColor, groupComponentCount))
-            {
-                Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref color), ref Unsafe.As<float, byte>(ref convertedColor), colorByteCount);
-            }
-            else
-            {
-                converter.Convert(ref groupColor, ref color);
-                convertedGroupColor = ref groupColor;
-                convertedColor = ref color;
-                hasConvertedColor = true;
-            }
 
-            groupColor = ref Unsafe.Add(ref groupColor, groupComponentCount);
             alpha = ref Unsafe.Add(ref alpha, 1);
             color = ref Unsafe.Add(ref color, componentCount);
         }

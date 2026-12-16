@@ -30,7 +30,6 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
     private readonly ulong _keptComponents;
     private readonly float[] _colorValues;
     private readonly float[] _maskValues;
-    private readonly float[] _unblended;
 
     /// <summary>
     /// Initializes a painter; <paramref name="colors"/> holds the image's components, followed by the color key's
@@ -66,7 +65,6 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
         _keptComponents = keptComponents;
         _colorValues = new float[width * colors.ChannelCount];
         _maskValues = new float[width];
-        _unblended = new float[imageComponentCount];
     }
 
     /// <inheritdoc />
@@ -76,7 +74,6 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
     public void PaintRow(int y, int left, int count, in SnapRowValues coverage)
     {
         int channelCount = _colors.ChannelCount;
-        int componentCount = _surface.ComponentCount;
         Span<float> values = _colorValues.AsSpan(0, count * channelCount);
         Span<float> maskValues = _maskValues.AsSpan(0, count);
         Span<float> colors = _surface.GetRowColors(count);
@@ -85,58 +82,19 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
         _colors.ReadRow(y, left, values);
         _mask?.ReadRow(y, left, maskValues);
 
-        var colorByteCount = (uint)(componentCount * sizeof(float));
-        ref float pixelCoverage = ref MemoryMarshal.GetReference(coverage.Values);
-        int coverageStep = coverage.Step;
-        ref float keyShape = ref MemoryMarshal.GetReference(keyShapes);
-        ref float value = ref MemoryMarshal.GetReference(values);
-        ref float maskValue = ref MemoryMarshal.GetReference(maskValues);
-        ref float color = ref MemoryMarshal.GetReference(colors);
-        ref float convertedValue = ref value;
-        ref float convertedColor = ref color;
-        var hasConvertedColor = false;
-        ReadOnlySpan<float> matte = default;
-
-        if (_matte != null)
+        if (_hasColorKey)
         {
-            matte = _matte.Value.Components.Span;
+            ReadKeyShapes(values, keyShapes, channelCount, count);
         }
 
-        for (int index = 0; index < count; index++)
+        if (!_takesPaintColor)
         {
-            float pixelShape = pixelCoverage;
-
-            if (_hasColorKey)
+            if (_matte != null)
             {
-                keyShape = Unsafe.Add(ref value, _imageComponentCount);
-                pixelShape *= keyShape;
+                Unblend(values, maskValues, _matte.Value.Components.Span, channelCount, count);
             }
 
-            if (pixelShape > 0 && !_takesPaintColor)
-            {
-                if (_matte != null)
-                {
-                    Unblend(ref value, maskValue, matte);
-                    _converter.Convert(ref _unblended[0], ref color);
-                }
-                else if (hasConvertedColor && SnapComponents.AreEqual(ref value, ref convertedValue, _imageComponentCount))
-                {
-                    Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref color), ref Unsafe.As<float, byte>(ref convertedColor), colorByteCount);
-                }
-                else
-                {
-                    _converter.Convert(ref value, ref color);
-                    convertedValue = ref value;
-                    convertedColor = ref color;
-                    hasConvertedColor = true;
-                }
-            }
-
-            pixelCoverage = ref Unsafe.Add(ref pixelCoverage, coverageStep);
-            keyShape = ref Unsafe.Add(ref keyShape, 1);
-            value = ref Unsafe.Add(ref value, channelCount);
-            maskValue = ref Unsafe.Add(ref maskValue, 1);
-            color = ref Unsafe.Add(ref color, componentCount);
+            _converter.ConvertRow(values, channelCount, colors, count);
         }
 
         SnapRowValues colorValues;
@@ -168,29 +126,50 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
     }
 
     /// <summary>
-    /// Recovers colors preblended with the matte (ISO 32000-2 11.6.5.2): c = m + (c' - m) / a, within the range of each
-    /// component.
+    /// Recovers, in place, the colors of <paramref name="count"/> pixels preblended with the matte (ISO 32000-2 11.6.5.2):
+    /// c = m + (c' - m) / a, within the range of each component.
     /// </summary>
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void Unblend(ref float components, float alpha, in ReadOnlySpan<float> matteComponents)
+    private void Unblend(in Span<float> values, in ReadOnlySpan<float> alphas, in ReadOnlySpan<float> matteComponents, int channelCount, int count)
     {
         if (_componentRanges == null)
         {
             return;
         }
 
-        float inverseAlpha = (alpha > 0) ? 1 / alpha : 0;
+        ref float components = ref MemoryMarshal.GetReference(values);
 
-        for (int component = 0; component < _imageComponentCount; component++)
+        for (int index = 0; index < count; index++)
         {
-            float matte = matteComponents[component];
-            float unblended = matte + ((Unsafe.Add(ref components, component) - matte) * inverseAlpha);
-            PdfRange range = _componentRanges[component];
-            _unblended[component] = Math.Max(range.Min, Math.Min(range.Max, unblended));
+            float alpha = alphas[index];
+            float inverseAlpha = (alpha > 0) ? 1 / alpha : 0;
+
+            for (int component = 0; component < _imageComponentCount; component++)
+            {
+                float matte = matteComponents[component];
+                float unblended = matte + ((Unsafe.Add(ref components, component) - matte) * inverseAlpha);
+                PdfRange range = _componentRanges[component];
+                Unsafe.Add(ref components, component) = Math.Max(range.Min, Math.Min(range.Max, unblended));
+            }
+
+            components = ref Unsafe.Add(ref components, channelCount);
+        }
+    }
+
+    /// <summary>
+    /// Writes the color key's shape, the value after the image's components, of each of <paramref name="count"/>
+    /// pixels of <paramref name="values"/> into <paramref name="keyShapes"/>.
+    /// </summary>
+    private void ReadKeyShapes(in ReadOnlySpan<float> values, in Span<float> keyShapes, int channelCount, int count)
+    {
+        ref float keyShape = ref Unsafe.Add(ref MemoryMarshal.GetReference(values), _imageComponentCount);
+
+        for (int index = 0; index < count; index++)
+        {
+            keyShapes[index] = keyShape;
+            keyShape = ref Unsafe.Add(ref keyShape, channelCount);
         }
     }
 

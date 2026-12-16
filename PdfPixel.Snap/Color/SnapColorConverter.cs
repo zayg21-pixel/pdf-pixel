@@ -4,6 +4,7 @@ using PdfPixel.Color.Transform;
 using PdfPixel.Functions;
 using PdfPixel.Objects;
 using PdfPixel.Rendering;
+using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Transparency;
 using System;
 using System.Runtime.CompilerServices;
@@ -197,6 +198,77 @@ internal sealed class SnapColorConverter
                 {
                     Unsafe.Add(ref destination, component) = spotTint;
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Converts <paramref name="count"/> colors of <see cref="SourceComponentCount"/> components, starting
+    /// <paramref name="sourceStride"/> values apart in <paramref name="source"/>, into consecutive colors of
+    /// <paramref name="destination"/>; a color equal to the one before it takes its converted color.
+    /// </summary>
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+    public void ConvertRow(in ReadOnlySpan<float> source, int sourceStride, in Span<float> destination, int count)
+    {
+        if (count <= 0)
+        {
+            return;
+        }
+
+        if (IsIdentity && !_copiesSpotColorants && _componentCount == _processComponentCount)
+        {
+            CopyRow(source, sourceStride, destination, count);
+        }
+        else
+        {
+            int sourceComponentCount = SourceComponentCount;
+            int componentCount = _componentCount;
+            ref float components = ref MemoryMarshal.GetReference(source);
+            ref float color = ref MemoryMarshal.GetReference(destination);
+            ref float convertedComponents = ref components;
+            ref float convertedColor = ref color;
+
+            Convert(ref components, ref color);
+
+            for (int index = 1; index < count; index++)
+            {
+                components = ref Unsafe.Add(ref components, sourceStride);
+                color = ref Unsafe.Add(ref color, componentCount);
+
+                if (SnapComponents.AreEqual(ref components, ref convertedComponents, sourceComponentCount))
+                {
+                    Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref color), ref Unsafe.As<float, byte>(ref convertedColor), _componentByteCount);
+                }
+                else
+                {
+                    Convert(ref components, ref color);
+                    convertedComponents = ref components;
+                    convertedColor = ref color;
+                }
+            }
+        }
+    }
+
+    private void CopyRow(in ReadOnlySpan<float> source, int sourceStride, in Span<float> destination, int count)
+    {
+        int componentCount = _componentCount;
+
+        if (sourceStride == componentCount)
+        {
+            source.Slice(0, count * componentCount).CopyTo(destination);
+        }
+        else
+        {
+            ref float components = ref MemoryMarshal.GetReference(source);
+            ref float color = ref MemoryMarshal.GetReference(destination);
+
+            for (int index = 0; index < count; index++)
+            {
+                Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref color), ref Unsafe.As<float, byte>(ref components), _processByteCount);
+                components = ref Unsafe.Add(ref components, sourceStride);
+                color = ref Unsafe.Add(ref color, componentCount);
             }
         }
     }

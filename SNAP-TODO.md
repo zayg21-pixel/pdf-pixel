@@ -24,7 +24,6 @@ Items are numbered per section (section.item); removing an item never renumbers 
 ## 7. Spot colorants and overprint
 
 - 7.1 `PdfCommandExecutionParameters.ApplyOverprint` is the host's choice (Acrobat's default is only for PDF/X files); the panel needs it in `PdfPageTileSettings` beside `Antialias` and a setting in the demos, and the root needs its own spot colorants for printing to separations.
-- 7.8 `SnapSpotMixer.Mix` runs its own loop over every pixel; it converts one pixel and goes through `SnapGroupCompositing.ConvertGroupColors` like the group's converter, which skips transparent pixels and reuses the previous pixel's result.
 
 ## 8. Transfer function
 
@@ -41,8 +40,6 @@ Items are numbered per section (section.item); removing an item never renumbers 
 
 ## 10. Performance
 
-- 10.2 Generic compositing kernels (`ComposeElement`, `ComposeGroup` and siblings) re-read `row.Count`, `ConstantAlpha` and `AlphaIsShape` per pixel, spill their flags and step streams that are constant.
-- 10.3 `SnapImagePainter.PaintRow` converts color one pixel at a time (`SnapColorConverter.Convert`), even for identity conversions; convert whole rows.
 - 10.4 Text: every run of a glyph row goes through the whole `PaintRow` → `Compose` → `MarkPainted` → `Open` → kernel chain for 3–10 pixels; measure the per-run cost.
 - 10.5 Type 1 fonts: glyph outlines straight from the Type 1 program; Snap does not need the CFF conversion (2.6% of the short analyze).
 - 10.6 `100mb.pdf` renders slower than before: 80% of its time is JPEG baseline decoding (`JpegBaselineDecoder.ProduceNextBand`).
