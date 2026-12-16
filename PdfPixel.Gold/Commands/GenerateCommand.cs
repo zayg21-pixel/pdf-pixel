@@ -3,6 +3,7 @@ using PdfPixel.Fonts.Substitution;
 using PdfPixel.Gold.Manifest;
 using PdfPixel.Gold.Utilities;
 using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Memory;
 using System.Diagnostics;
 
 namespace PdfPixel.Gold.Commands;
@@ -20,11 +21,14 @@ internal static class GenerateCommand
         Stopwatch runStopwatch = Stopwatch.StartNew();
         int failedCount = 0;
 
+        // One pool for the whole run, so the documents reuse what the ones before them rented.
+        using PdfMemoryPool memoryPool = new();
+
         foreach (GoldEntry entry in entries)
         {
             try
             {
-                Generate(paths, fontSubstitutor, workingMapping, entry);
+                Generate(paths, memoryPool, fontSubstitutor, workingMapping, entry);
             }
             catch (Exception exception)
             {
@@ -41,14 +45,14 @@ internal static class GenerateCommand
         return failedCount == 0 ? 0 : 1;
     }
 
-    private static void Generate(GoldPaths paths, PdfFontSubstitutor fontSubstitutor, PdfDeviceColorMapping workingMapping, GoldEntry entry)
+    private static void Generate(GoldPaths paths, PdfMemoryPool memoryPool, PdfFontSubstitutor fontSubstitutor, PdfDeviceColorMapping workingMapping, GoldEntry entry)
     {
         string snapshotDirectory = paths.GetSnapshotDirectory(entry.Name);
         Directory.CreateDirectory(snapshotDirectory);
 
         int pageCount = 0;
 
-        foreach ((int PageNumber, PdfImageSamples Samples) renderedPage in PdfUtilities.RenderPages(fontSubstitutor, workingMapping, paths.GetSourcePath(entry.Name), entry))
+        foreach ((int PageNumber, PdfImageSamples Samples) renderedPage in PdfUtilities.RenderPages(memoryPool, fontSubstitutor, workingMapping, paths.GetSourcePath(entry.Name), entry))
         {
             ImageUtilities.SavePng(renderedPage.Samples, Path.Combine(snapshotDirectory, $"{renderedPage.PageNumber}_source.png"));
 

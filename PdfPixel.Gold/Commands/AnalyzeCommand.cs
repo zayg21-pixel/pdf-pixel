@@ -4,6 +4,7 @@ using PdfPixel.Fonts.Substitution;
 using PdfPixel.Gold.Manifest;
 using PdfPixel.Gold.Utilities;
 using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Memory;
 using System.Diagnostics;
 
 namespace PdfPixel.Gold.Commands;
@@ -36,6 +37,9 @@ internal static class AnalyzeCommand
         List<PageStatistics> timeOutliers = new();
         List<PageStatistics> memoryOutliers = new();
 
+        // One pool for the whole run, so the documents reuse what the ones before them rented.
+        using PdfMemoryPool memoryPool = new();
+
         if (options.Profile)
         {
             Directory.CreateDirectory(paths.InspectDirectory);
@@ -62,12 +66,19 @@ internal static class AnalyzeCommand
             {
                 try
                 {
-                    renderSeconds += Analyze(paths, fontSubstitutor, workingMapping, entry, options.MeasureMemory, timeOutliers, memoryOutliers);
+                    renderSeconds += Analyze(paths, memoryPool, fontSubstitutor, workingMapping, entry, options.MeasureMemory, timeOutliers, memoryOutliers);
                 }
                 catch (Exception exception)
                 {
                     failedCount++;
                     ConsoleUtilities.Write(ConsoleColor.Magenta, $"{entry.Name,-60} FAILED {exception.Message}");
+                }
+
+                // Measured memory is charged to the document that rented it, so the pool lets go of it before the
+                // next document starts.
+                if (options.MeasureMemory)
+                {
+                    memoryPool.Trim();
                 }
             }
         }
@@ -83,6 +94,7 @@ internal static class AnalyzeCommand
     /// </summary>
     private static double Analyze(
         GoldPaths paths,
+        PdfMemoryPool memoryPool,
         PdfFontSubstitutor fontSubstitutor,
         PdfDeviceColorMapping workingMapping,
         GoldEntry entry,
@@ -101,7 +113,7 @@ internal static class AnalyzeCommand
 
         // The pages are pulled one at a time, so the clock and the memory reading cover the render of
         // a single page; the first page carries the cost of opening the document with it.
-        using IEnumerator<(int PageNumber, PdfImageSamples Samples)> renderedPages = PdfUtilities.RenderPages(fontSubstitutor, workingMapping, paths.GetSourcePath(entry.Name), entry).GetEnumerator();
+        using IEnumerator<(int PageNumber, PdfImageSamples Samples)> renderedPages = PdfUtilities.RenderPages(memoryPool, fontSubstitutor, workingMapping, paths.GetSourcePath(entry.Name), entry).GetEnumerator();
 
         while (true)
         {

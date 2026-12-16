@@ -38,3 +38,12 @@ Items are numbered per section (section.item); removing an item never renumbers 
 - 9.4 Uncolored glyph stencils in the `PdfSnapCache` glyph stencil cache: key font object + character code + 2×2 matrix + subpixel offset + the stroke paint's `StrokeStyle` when the glyph strokes with inherited values; rasterized as coverage, element alpha 1, the command's paint applying alpha, blend mode and soft mask. A glyph setting its own alpha or blend mode with `gs` is not cached (what Acrobat does with `gs` in a d1 glyph to be checked).
 - 9.5 Colored glyphs cached: a separate concept, keyed by the parts of `PdfPaint` the glyph inherits.
 - 9.6 Glyph recordings cached in the core so a show does not re-evaluate the glyph's content stream: keyed by what the recording takes from the inherited state.
+
+## 10. Performance
+
+- 10.2 Generic compositing kernels (`ComposeElement`, `ComposeGroup` and siblings) re-read `row.Count`, `ConstantAlpha` and `AlphaIsShape` per pixel, spill their flags and step streams that are constant.
+- 10.3 `SnapImagePainter.PaintRow` converts color one pixel at a time (`SnapColorConverter.Convert`), even for identity conversions; convert whole rows.
+- 10.4 Text: every run of a glyph row goes through the whole `PaintRow` → `Compose` → `MarkPainted` → `Open` → kernel chain for 3–10 pixels; measure the per-run cost.
+- 10.5 Type 1 fonts: glyph outlines straight from the Type 1 program; Snap does not need the CFF conversion (2.6% of the short analyze).
+- 10.6 `100mb.pdf` renders slower than before: 80% of its time is JPEG baseline decoding (`JpegBaselineDecoder.ProduceNextBand`).
+- 10.7 `Profiler` CPU report: the module filter is case-sensitive and drops about half the Snap samples (`pdfpixel.snap`); frames outside PdfPixel should be charged to the nearest PdfPixel caller.

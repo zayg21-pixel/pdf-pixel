@@ -3,6 +3,7 @@ using PdfPixel.Imaging.Processing.Pipeline;
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Snap.Imaging;
 
@@ -87,11 +88,15 @@ internal sealed class SnapImagePlacement : IDisposable
         }
         else
         {
+            int channelCount = ChannelCount;
+            ref float pixel = ref MemoryMarshal.GetReference(destination);
+
             for (int index = 0; index < count; index++)
             {
                 ReadOnlySpan<float> row = _rows.GetOutputRow(ClampRow(position.Y));
 
-                row.Slice(ClampColumn(position.X) * ChannelCount, ChannelCount).CopyTo(destination.Slice(index * ChannelCount, ChannelCount));
+                CopyPixel(ref Unsafe.Add(ref MemoryMarshal.GetReference(row), ClampColumn(position.X) * channelCount), ref pixel, channelCount);
+                pixel = ref Unsafe.Add(ref pixel, channelCount);
                 position += step;
             }
         }
@@ -133,11 +138,24 @@ internal sealed class SnapImagePlacement : IDisposable
         }
         else
         {
+            ref float rowStart = ref MemoryMarshal.GetReference(row);
+            ref float pixel = ref MemoryMarshal.GetReference(destination);
+
             for (int index = 0; index < count; index++)
             {
-                row.Slice(ClampColumn(column) * channelCount, channelCount).CopyTo(destination.Slice(index * channelCount, channelCount));
+                CopyPixel(ref Unsafe.Add(ref rowStart, ClampColumn(column) * channelCount), ref pixel, channelCount);
+                pixel = ref Unsafe.Add(ref pixel, channelCount);
                 column += columnStep;
             }
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void CopyPixel(ref float source, ref float destination, int channelCount)
+    {
+        for (int channel = 0; channel < channelCount; channel++)
+        {
+            Unsafe.Add(ref destination, channel) = Unsafe.Add(ref source, channel);
         }
     }
 

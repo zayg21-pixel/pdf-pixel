@@ -3,6 +3,7 @@ using PdfPixel.Fonts.Substitution;
 using PdfPixel.Gold.Manifest;
 using PdfPixel.Gold.Utilities;
 using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Memory;
 using System.Diagnostics;
 
 namespace PdfPixel.Gold.Commands;
@@ -124,9 +125,10 @@ internal static class AddCommand
 
         try
         {
+            using PdfMemoryPool memoryPool = new();
             stopwatch.Start();
 
-            foreach ((int PageNumber, PdfImageSamples Samples) renderedPage in PdfUtilities.RenderPages(fontSubstitutor, workingMapping, pdfPath, entry))
+            foreach ((int PageNumber, PdfImageSamples Samples) renderedPage in PdfUtilities.RenderPages(memoryPool, fontSubstitutor, workingMapping, pdfPath, entry))
             {
                 stopwatch.Stop();
 

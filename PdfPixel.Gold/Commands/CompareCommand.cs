@@ -3,6 +3,7 @@ using PdfPixel.Fonts.Substitution;
 using PdfPixel.Gold.Manifest;
 using PdfPixel.Gold.Utilities;
 using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Memory;
 using System.Diagnostics;
 
 namespace PdfPixel.Gold.Commands;
@@ -34,11 +35,14 @@ internal static class CompareCommand
         int differentCount = 0;
         int failedCount = 0;
 
+        // One pool for the whole run, so the documents reuse what the ones before them rented.
+        using PdfMemoryPool memoryPool = new();
+
         foreach (GoldEntry entry in entries)
         {
             try
             {
-                if (!Compare(paths, fontSubstitutor, workingMapping, entry, options.Inspect))
+                if (!Compare(paths, memoryPool, fontSubstitutor, workingMapping, entry, options.Inspect))
                 {
                     differentCount++;
                 }
@@ -59,7 +63,7 @@ internal static class CompareCommand
         return problemCount == 0 ? 0 : 1;
     }
 
-    private static bool Compare(GoldPaths paths, PdfFontSubstitutor fontSubstitutor, PdfDeviceColorMapping workingMapping, GoldEntry entry, bool inspect)
+    private static bool Compare(GoldPaths paths, PdfMemoryPool memoryPool, PdfFontSubstitutor fontSubstitutor, PdfDeviceColorMapping workingMapping, GoldEntry entry, bool inspect)
     {
         string pdfPath = paths.GetSourcePath(entry.Name);
         string snapshotDirectory = paths.GetSnapshotDirectory(entry.Name);
@@ -67,7 +71,7 @@ internal static class CompareCommand
 
         bool matched = true;
 
-        foreach ((int PageNumber, PdfImageSamples Samples) renderedPage in PdfUtilities.RenderPages(fontSubstitutor, workingMapping, pdfPath, entry))
+        foreach ((int PageNumber, PdfImageSamples Samples) renderedPage in PdfUtilities.RenderPages(memoryPool, fontSubstitutor, workingMapping, pdfPath, entry))
         {
             PdfImageSamples page = renderedPage.Samples;
             int pageNumber = renderedPage.PageNumber;

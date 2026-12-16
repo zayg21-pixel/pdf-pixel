@@ -172,7 +172,7 @@ internal sealed class SnapLayerPixels
     /// Copies the first <paramref name="patternLength"/> values of <paramref name="run"/> over the rest of it, doubling
     /// the copied part each step.
     /// </summary>
-    private static void Replicate(in Span<byte> run, int patternLength)
+    public static void Replicate(in Span<byte> run, int patternLength)
     {
         int filled = patternLength;
 

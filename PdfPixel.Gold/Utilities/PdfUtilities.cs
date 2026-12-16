@@ -29,13 +29,17 @@ internal static class PdfUtilities
     // Each output sample is one byte, as the PNG snapshots store them.
     private const int OutputBitsPerComponent = 8;
 
+    // Each output pixel holds RGB followed by alpha.
+    private const int OutputChannelCount = 4;
+
     /// <summary>
     /// Renders the pages <paramref name="entry"/> selects one at a time, or every page when it selects none, with the
     /// Snap rasterizer, as opaque 8-bit RGBA samples, with the entry's password and overprint setting. Fonts not
     /// embedded in the PDF are substituted from <paramref name="fontSubstitutor"/>, and device colors the PDF defines
-    /// no profile for convert through what <paramref name="workingMapping"/> maps them to.
+    /// no profile for convert through what <paramref name="workingMapping"/> maps them to. The document and the pages
+    /// rent from <paramref name="memoryPool"/>; a page's samples are valid until the next page is requested.
     /// </summary>
-    public static IEnumerable<(int PageNumber, PdfImageSamples Samples)> RenderPages(PdfFontSubstitutor fontSubstitutor, PdfDeviceColorMapping workingMapping, string pdfPath, GoldEntry entry)
+    public static IEnumerable<(int PageNumber, PdfImageSamples Samples)> RenderPages(PdfMemoryPool memoryPool, PdfFontSubstitutor fontSubstitutor, PdfDeviceColorMapping workingMapping, string pdfPath, GoldEntry entry)
     {
         IReadOnlyList<int> pageNumbers = entry.Pages;
         string? password = entry.Password;
@@ -46,9 +50,7 @@ internal static class PdfUtilities
             throw new FileNotFoundException($"{pdfPath} is not downloaded; run setup first.", pdfPath);
         }
 
-        // Every document gets its own memory pool, so what one document rented is let go with it rather
-        // than kept for the documents after it. PdfDocumentReader is the entry point for parsing PDF files.
-        using PdfMemoryPool memoryPool = new();
+        // PdfDocumentReader is the entry point for parsing PDF files.
         PdfDocumentReader reader = new(NullLoggerFactory.Instance, fontSubstitutor, memoryPool);
 
         // The reader parses lazily from the stream it is given, so the whole document is read into
@@ -90,22 +92,34 @@ internal static class PdfUtilities
                 pageMappings.Add(page.DeviceColorMapping, deviceColorMapping);
             }
 
-            yield return (page.PageNumber, RenderPage(surfaceParameters, page, deviceColorMapping, document.OptionalContentProperties.GetDefaultStates(), applyOverprint));
+            // CropBox is the visible page area in PDF units; scale it to get the output image size.
+            float scale = GetScale(page.CropBox);
+            int width = (int)(page.CropBox.Width * scale);
+            int height = (int)(page.CropBox.Height * scale);
+
+            if (width < 1 || height < 1)
+            {
+                throw new InvalidOperationException($"page {page.PageNumber} has an empty crop box: {page.CropBox.Width} x {page.CropBox.Height}.");
+            }
+
+            // The output pixels go back to the pool once the caller asks for the next page.
+            using PdfMemoryBlock pixels = memoryPool.Rent(width * height * OutputChannelCount);
+
+            yield return (page.PageNumber, RenderPage(surfaceParameters, page, scale, width, height, pixels.Memory, deviceColorMapping, document.OptionalContentProperties.GetDefaultStates(), applyOverprint));
         }
     }
 
-    private static PdfImageSamples RenderPage(PdfSnapSurfaceParameters surfaceParameters, IPdfPage page, PdfDeviceColorMapping deviceColorMapping, PdfOptionalContentStates optionalContentStates, bool applyOverprint)
+    private static PdfImageSamples RenderPage(
+        PdfSnapSurfaceParameters surfaceParameters,
+        IPdfPage page,
+        float scale,
+        int width,
+        int height,
+        in Memory<byte> pixels,
+        PdfDeviceColorMapping deviceColorMapping,
+        PdfOptionalContentStates optionalContentStates,
+        bool applyOverprint)
     {
-        // CropBox is the visible page area in PDF units; scale it to get the output image size.
-        float scale = GetScale(page.CropBox);
-        int width = (int)(page.CropBox.Width * scale);
-        int height = (int)(page.CropBox.Height * scale);
-
-        if (width < 1 || height < 1)
-        {
-            throw new InvalidOperationException($"page {page.PageNumber} has an empty crop box: {page.CropBox.Width} x {page.CropBox.Height}.");
-        }
-
         // Lets a long-running render be cancelled cooperatively; CancellationToken.None never cancels.
         IPdfExecutionObserver executionObserver = new PdfCancellationExecutionObserver(CancellationToken.None);
 
@@ -123,7 +137,7 @@ internal static class PdfUtilities
             PdfAnnotationStates.Empty,
             executionObserver);
 
-        return RenderWithSnap(page, scale, width, height, executionContext, executionObserver, surfaceParameters);
+        return RenderWithSnap(page, scale, width, height, pixels, executionContext, executionObserver, surfaceParameters);
     }
 
     /// <summary>
@@ -142,11 +156,20 @@ internal static class PdfUtilities
         return (float)Math.Sqrt(MaximumPixelCount / pixelCount);
     }
 
-    private static PdfImageSamples RenderWithSnap(IPdfPage page, float scale, int width, int height, PdfCommandExecutionContext executionContext, IPdfExecutionObserver executionObserver, PdfSnapSurfaceParameters surfaceParameters)
+    private static PdfImageSamples RenderWithSnap(
+        IPdfPage page,
+        float scale,
+        int width,
+        int height,
+        in Memory<byte> pixels,
+        PdfCommandExecutionContext executionContext,
+        IPdfExecutionObserver executionObserver,
+        PdfSnapSurfaceParameters surfaceParameters)
     {
-        // The surface draws premultiplied RGBA straight onto the samples, the page group over white paper.
+        // The surface draws premultiplied RGBA straight onto the samples, the page group over white paper, which
+        // covers whatever the pixels held before.
         PdfImageChannel[] channels = [PdfImageChannel.Component(0), PdfImageChannel.Component(1), PdfImageChannel.Component(2), PdfImageChannel.Alpha];
-        PdfImageSamples samples = new(width, height, PdfImageSampleFormat.Integer, OutputBitsPerComponent, channels, isPremultiplied: true);
+        PdfImageSamples samples = new(pixels, width, height, PdfImageSampleFormat.Integer, OutputBitsPerComponent, channels, isPremultiplied: true);
         PdfSnapSurface surface = new(samples, surfaceParameters, executionContext, NullLogger<PdfSnapSurface>.Instance);
         PdfPaint paper = new PdfPaint(PdfPaintStyle.Fill).WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, PdfColors.RgbWhite);
         DrawPage(surface, page, scale, paper, executionObserver);

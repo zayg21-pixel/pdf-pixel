@@ -116,6 +116,111 @@ internal static class SnapGroupCompositing
     }
 
     /// <summary>
+    /// Composites a closed group in the target's color space straight from its premultiplied result over an opaque
+    /// backdrop, <paramref name="backdrop"/> its components, with Normal, coverage and mask 1 and
+    /// <paramref name="factor"/> the constant alpha: P′ = f·Pg + (1 − f·αg)·B and α′ = 1, written without reading
+    /// <paramref name="results"/>.
+    /// </summary>
+    public static void ComposeGroupOverBackdrop(
+        in ReadOnlySpan<float> groupResults,
+        in Span<float> results,
+        in ReadOnlySpan<float> backdrop,
+        float factor,
+        int componentCount)
+    {
+        switch (componentCount)
+        {
+            case 1:
+            {
+                ComposeGroupOverBackdrop<SnapOneComponentLayout>(groupResults, results, backdrop, factor);
+                break;
+            }
+            case 3:
+            {
+                ComposeGroupOverBackdrop<SnapThreeComponentLayout>(groupResults, results, backdrop, factor);
+                break;
+            }
+            case 4:
+            {
+                ComposeGroupOverBackdrop<SnapFourComponentLayout>(groupResults, results, backdrop, factor);
+                break;
+            }
+            default:
+            {
+                ComposeGroupOverBackdropComponents(groupResults, results, backdrop, factor, componentCount);
+                break;
+            }
+        }
+    }
+
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+    private static void ComposeGroupOverBackdrop<TLayout>(
+        in ReadOnlySpan<float> groupResults,
+        in Span<float> results,
+        in ReadOnlySpan<float> backdrop,
+        float factor)
+        where TLayout : struct, ISnapComponentLayout
+    {
+        TLayout layout = default;
+        int componentCount = layout.ComponentCount;
+        int pixelStride = componentCount + 1;
+        int count = results.Length / pixelStride;
+        Vector4 backdropColor = layout.LoadColor(ref MemoryMarshal.GetReference(backdrop));
+        ref float pixel = ref MemoryMarshal.GetReference(results);
+        ref float source = ref MemoryMarshal.GetReference(groupResults);
+
+        for (int index = 0; index < count; index++)
+        {
+            float sourceAlpha = Unsafe.Add(ref source, componentCount) * factor;
+            Vector4 sourceColor = layout.LoadPixelColor(ref source) * factor;
+#if NET9_0_OR_GREATER
+            Vector4 color = Vector4.FusedMultiplyAdd(backdropColor, new Vector4(1 - sourceAlpha), sourceColor);
+#else
+            Vector4 color = (backdropColor * (1 - sourceAlpha)) + sourceColor;
+#endif
+
+            layout.StorePixel(ref pixel, color, 1f);
+
+            pixel = ref Unsafe.Add(ref pixel, pixelStride);
+            source = ref Unsafe.Add(ref source, pixelStride);
+        }
+    }
+
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+    private static void ComposeGroupOverBackdropComponents(
+        in ReadOnlySpan<float> groupResults,
+        in Span<float> results,
+        in ReadOnlySpan<float> backdrop,
+        float factor,
+        int componentCount)
+    {
+        int pixelStride = componentCount + 1;
+        int count = results.Length / pixelStride;
+        ref float pixel = ref MemoryMarshal.GetReference(results);
+        ref float source = ref MemoryMarshal.GetReference(groupResults);
+        ref float backdropComponent = ref MemoryMarshal.GetReference(backdrop);
+
+        for (int index = 0; index < count; index++)
+        {
+            float keep = 1 - (Unsafe.Add(ref source, componentCount) * factor);
+
+            for (int component = 0; component < componentCount; component++)
+            {
+                Unsafe.Add(ref pixel, component) = (Unsafe.Add(ref source, component) * factor) + (keep * Unsafe.Add(ref backdropComponent, component));
+            }
+
+            Unsafe.Add(ref pixel, componentCount) = 1f;
+
+            pixel = ref Unsafe.Add(ref pixel, pixelStride);
+            source = ref Unsafe.Add(ref source, pixelStride);
+        }
+    }
+
+    /// <summary>
     /// Splits a closed group's result into an element's color and alpha: Cs = Pg / αg and αg.
     /// </summary>
     public static void SplitGroupResult(

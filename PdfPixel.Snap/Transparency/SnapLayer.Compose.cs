@@ -5,6 +5,7 @@ using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Painting;
 using PdfPixel.Transparency;
 using System;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Snap.Transparency;
 
@@ -137,27 +138,25 @@ internal sealed partial class SnapLayer
         else
         {
             int runCount = end - start;
-            using SnapLayerRun run = _pixels.Overwrite(y, left, count);
-            Span<float> results = run.Values;
+            int right = left + count;
 
-            for (int index = 0; index < count; index++)
+            if (start > left)
             {
-                backdrop.CopyTo(results.Slice(index * _pixelStride, _pixelStride));
+                _pixels.Fill(y, left, start - left, backdrop);
             }
 
-            Span<float> runResults = results.Slice((start - left) * _pixelStride, runCount * _pixelStride);
+            if (right > end)
+            {
+                _pixels.Fill(y, end, right - end, backdrop);
+            }
+
+            using SnapLayerRun run = _pixels.Overwrite(y, start, runCount);
+            Span<float> runResults = run.Values;
             ReadOnlySpan<float> groupValues = group.ReadRow(y, start, runCount);
-            SnapRowValues shapes = SnapRowValues.One;
-
-            if (group.KeepsShape)
-            {
-                shapes = new SnapRowValues(group.ReadShapeRow(y, start, runCount), false);
-            }
 
             if (converter == null)
             {
-                SnapSourceRow row = new(y, start, runCount, SnapRowValues.One, SnapRowValues.One, shapes, SnapRowValues.One, SnapRowValues.One, paint.Alpha, paint.AlphaIsShape, keptComponents: 0);
-                SnapGroupCompositing.ComposeGroup(row, groupValues, runResults, Span<float>.Empty, Span<float>.Empty, _componentCount);
+                SnapGroupCompositing.ComposeGroupOverBackdrop(groupValues, runResults, backdrop, paint.Alpha, _componentCount);
             }
             else
             {
@@ -166,9 +165,12 @@ internal sealed partial class SnapLayer
 
                 SplitGroupRow(group, converter, groupValues, sourceColors, sourceAlphas, runCount);
 
+                backdrop.CopyTo(runResults);
+                SnapLayerPixels.Replicate(MemoryMarshal.AsBytes(runResults), _pixelStride * sizeof(float));
+
                 SnapRowValues colors = new(sourceColors, false);
                 SnapRowValues alphas = new(sourceAlphas, false);
-                SnapSourceRow row = new(y, start, runCount, colors, SnapRowValues.One, shapes, alphas, SnapRowValues.One, paint.Alpha, paint.AlphaIsShape, keptComponents: 0);
+                SnapSourceRow row = new(y, start, runCount, colors, SnapRowValues.One, SnapRowValues.One, alphas, SnapRowValues.One, paint.Alpha, paint.AlphaIsShape, keptComponents: 0);
                 SnapElementCompositing.ComposeElement(row, runResults, Span<float>.Empty, _componentCount);
             }
         }
