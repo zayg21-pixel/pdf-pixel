@@ -415,7 +415,6 @@ internal sealed class Program
                 replayStopwatch.Start();
 
                 using PdfSnapSurface surface = new(bounds.Width, bounds.Height, surfaceParameters, executionContext, loggerFactory.CreateLogger<PdfSnapSurface>());
-                surface.DrawRectangle(new PdfRectangle(0, 0, bounds.Width, bounds.Height), PaperPaint);
                 surface.Process(new ConcatMatrixCommand(PdfMatrix.CreateTranslation(-bounds.Left, -bounds.Top)));
 
                 // Scales the whole page up or down to the requested output resolution, then translates and flips it:
@@ -424,7 +423,7 @@ internal sealed class Program
                 surface.ApplyPageTransformations(page.CropBox, scale: scale, clipToBounds: false);
 
                 // The page content is composited as the page group onto the paper, the annotations over it.
-                surface.Process(page.CreatePageGroup(contentRecorder));
+                surface.Process(page.CreatePageGroup(contentRecorder, PaperPaint));
                 surface.Process(new DrawGroupCommand(annotationRecorder));
 
                 replayStopwatch.Stop();

@@ -52,24 +52,40 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Draws the content of a host: through its transparency group as one element over its own extent, within the
-    /// clip, or, with no transparency group or on a surface without pixels, straight into the target.
+    /// Draws the content of a host over its backdrop, when it has one, filling the clip: through its transparency group
+    /// as one element over its own extent, or the backdrop's, within the clip, or, with no transparency group or on a
+    /// surface without pixels, straight into the target.
     /// </summary>
     private void DrawGroup(DrawGroupCommand command, PdfPaint paint)
     {
         PdfTransparencyGroupContext? transparencyGroup = command.Group.TransparencyGroup;
         PdfPaint? tintPaint = GetHostTintPaint(command.Group, paint);
+        PdfPaint? backdropPaint = command.BackdropPaint;
         PdfMatrix placement = _state.DeviceMatrix;
 
         if (transparencyGroup == null || IsEmpty)
         {
+            if (backdropPaint != null && !IsEmpty)
+            {
+                FillBackdrop(new SnapRectangleGeometry(this, GetDrawLimits()), backdropPaint);
+            }
+
             ReplayHost(command, placement, tintPaint);
         }
         else
         {
             PrepareTextObjectDraw(paint);
 
-            PdfIntegerRectangle bounds = GetContentBounds(command.Bounds, placement, GetDrawLimits());
+            PdfIntegerRectangle bounds;
+
+            if (backdropPaint != null)
+            {
+                bounds = GetDrawLimits();
+            }
+            else
+            {
+                bounds = GetContentBounds(command.Bounds, placement, GetDrawLimits());
+            }
 
             if (bounds.Width <= 0 || bounds.Height <= 0)
             {
@@ -77,8 +93,26 @@ public sealed partial class PdfSnapSurface
             }
 
             SnapLayerGroup resolvedGroup = ResolveHostGroup(command, transparencyGroup);
-            DrawHostWithPaint(new SnapRectangleGeometry(this, bounds), paint, command, resolvedGroup, placement, tintPaint);
+            DrawHostWithPaint(new SnapRectangleGeometry(this, bounds), paint, command, resolvedGroup, placement, tintPaint, backdropPaint);
         }
+    }
+
+    /// <summary>
+    /// Fills <paramref name="geometry"/> with the color of <paramref name="backdropPaint"/>, which no tint replaces.
+    /// </summary>
+    private void FillBackdrop<TGeometry>(TGeometry geometry, PdfPaint backdropPaint)
+        where TGeometry : ISnapGeometry
+    {
+        PdfIntegerRectangle bounds = geometry.Bounds;
+
+        if (bounds.Width <= 0 || bounds.Height <= 0)
+        {
+            return;
+        }
+
+        float[] color = GetSourceColor();
+        float alpha = ConvertPaintColor(backdropPaint, color);
+        geometry.Draw(new SnapSolidRowPainter(this, color, alpha, backdropPaint, keptComponents: 0));
     }
 
     /// <summary>
@@ -144,7 +178,7 @@ public sealed partial class PdfSnapSurface
 
         if (tiling == null)
         {
-            DrawHostWithPaint(geometry, paint, patternContent, ResolveGroup(group, transparencyGroup), _state.PatternBase, tintPaint);
+            DrawHostWithPaint(geometry, paint, patternContent, ResolveGroup(group, transparencyGroup), _state.PatternBase, tintPaint, backdropPaint: null);
         }
         else if (CanTileByRepeating(tiling, _state.PatternBase.PreConcat(group.Matrix)))
         {
@@ -176,8 +210,9 @@ public sealed partial class PdfSnapSurface
     /// <summary>
     /// Draws <paramref name="geometry"/> with the content of <paramref name="host"/> as its source, in the content space
     /// its group's matrix places on <paramref name="placement"/>, composited as <paramref name="resolvedGroup"/>, its
-    /// colors replaced by <paramref name="tintPaint"/>'s when it has one: its elements straight into the target when
-    /// that composites the same, otherwise through the group's layer.
+    /// colors replaced by <paramref name="tintPaint"/>'s when it has one, over <paramref name="geometry"/> filled with
+    /// <paramref name="backdropPaint"/> when it has one: its elements straight into the target when that composites the
+    /// same, otherwise through the group's layer.
     /// </summary>
     private void DrawHostWithPaint<TGeometry>(
         TGeometry geometry,
@@ -185,11 +220,17 @@ public sealed partial class PdfSnapSurface
         IPdfGroupContent host,
         SnapLayerGroup resolvedGroup,
         in PdfMatrix placement,
-        PdfPaint? tintPaint)
+        PdfPaint? tintPaint,
+        PdfPaint? backdropPaint)
         where TGeometry : ISnapGeometry
     {
         if (ComposesAsElements(geometry, paint, host, resolvedGroup, placement))
         {
+            if (backdropPaint != null)
+            {
+                FillBackdrop(geometry, backdropPaint);
+            }
+
             Save();
             _state.GroupPaint = paint;
             ReplayHost(host, placement, tintPaint);
@@ -212,10 +253,16 @@ public sealed partial class PdfSnapSurface
             ReplayHost(host, placement, tintPaint);
             Restore();
 
-            // TODO: The page group is composited onto the root over the opaque paper the host filled it with, reading
-            // every painted pixel of the root back to composite over it. With the paper as the page group's background
-            // color, P = S + (1 − αs)·paper is written straight into the root, which is never read and never filled.
-            geometry.Draw(new SnapGroupRowPainter(this, layer, paint));
+            if (backdropPaint == null)
+            {
+                geometry.Draw(new SnapGroupRowPainter(this, layer, paint));
+            }
+            else
+            {
+                var backdropColor = new float[ComponentCount];
+                float backdropAlpha = ConvertPaintColor(backdropPaint, backdropColor);
+                geometry.Draw(new SnapBackdropGroupRowPainter(this, layer, paint, backdropColor, backdropAlpha, backdropPaint));
+            }
         }
     }
 

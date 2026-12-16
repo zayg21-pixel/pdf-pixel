@@ -196,7 +196,7 @@ public sealed partial class PdfSnapSurface
 
         PdfIntegerRectangle bounds = GetDeviceBounds(group.Matrix.MapRect(source.BoundingBox));
         SnapLayerGroup resolvedGroup = ResolveGroup(group, transparencyGroup);
-        DrawHostWithPaint(new SnapRectangleGeometry(this, bounds), DefaultGroupPaint, source, resolvedGroup, placement, tintPaint: null);
+        DrawHostWithPaint(new SnapRectangleGeometry(this, bounds), DefaultGroupPaint, source, resolvedGroup, placement, tintPaint: null, backdropPaint: null);
 
         Restore();
     }

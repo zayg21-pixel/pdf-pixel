@@ -98,9 +98,6 @@ internal sealed class Program
             // Executes each drawing command immediately onto the pixels.
             using PdfSnapSurface processor = new(pixels, surfaceParameters, executionContext, loggerFactory.CreateLogger<PdfSnapSurface>());
 
-            // Fills the whole image with the paper.
-            processor.DrawRectangle(new PdfRectangle(0, 0, width, height), paperPaint);
-
             // Save the execution context's state before applying the page transform, so it can be restored afterwards.
             processor.Process(SaveStateCommand.Instance);
 
@@ -112,8 +109,8 @@ internal sealed class Program
             PdfCommandRecorder pageContent = new();
             page.Render(pageContent, new PdfRenderingParameters(), executionObserver);
 
-            // Draws the page content as the page group, put on the paper.
-            processor.Process(page.CreatePageGroup(pageContent));
+            // Draws the page content as the page group over the paper, which fills the page.
+            processor.Process(page.CreatePageGroup(pageContent, paperPaint));
 
             // Annotations (comments, stamps, links, etc.) are drawn over the page, outside the page group.
             foreach (PdfPageAnnotation annotation in page.GetAnnotations())

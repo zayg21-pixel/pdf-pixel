@@ -2,12 +2,6 @@
 
 Items are numbered per section (section.item); removing an item never renumbers the others.
 
-## 3. Performance
-
-- 3.2 Type 3 image stencils rasterized once per quarter-pixel position.
-- 3.3 Type 3 glyph recordings cached.
-- 3.11 Paper as the page group's background color: the page group is written straight into the root, P = S + (1 − αs)·paper, so the root is never filled with paper nor read back (TODO in `DrawHostWithPaint`).
-
 ## 4. Snap architecture
 
 - 4.1 Before main: split the mega classes: `SnapRasterizer` (867 lines), `SnapLayer` (result creation and rectangle math are not layer work), `SnapBlendFunctions` (558), `PdfSnapSurface.Image` (472).
@@ -37,3 +31,10 @@ Items are numbered per section (section.item); removing an item never renumbers 
 - 8.1 Transfer function applied only where the topmost object is fully opaque (alpha 1, Normal blend, no soft mask), the default one elsewhere.
 - 8.2 Transfer function through a lookup; 16-bit precision of the ICC TRC lookup.
 - 8.3 The transfer function is not applied to spot components (TODO in `SnapColorConverter.cs`).
+
+## 9. Type 3 text command
+
+- 9.1 A Type 3 text command in place of one `DrawGroupCommand` per glyph, holding per glyph its character, its recording and whether it is uncolored, with the fill and stroke paints as `DrawShapedTextCommand` carries them.
+- 9.4 Uncolored glyph stencils in the `PdfSnapCache` glyph stencil cache: key font object + character code + 2×2 matrix + subpixel offset + the stroke paint's `StrokeStyle` when the glyph strokes with inherited values; rasterized as coverage, element alpha 1, the command's paint applying alpha, blend mode and soft mask. A glyph setting its own alpha or blend mode with `gs` is not cached (what Acrobat does with `gs` in a d1 glyph to be checked).
+- 9.5 Colored glyphs cached: a separate concept, keyed by the parts of `PdfPaint` the glyph inherits.
+- 9.6 Glyph recordings cached in the core so a show does not re-evaluate the glyph's content stream: keyed by what the recording takes from the inherited state.

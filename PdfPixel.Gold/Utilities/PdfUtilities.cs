@@ -144,18 +144,17 @@ internal static class PdfUtilities
 
     private static PdfImageSamples RenderWithSnap(IPdfPage page, float scale, int width, int height, PdfCommandExecutionContext executionContext, IPdfExecutionObserver executionObserver, PdfSnapSurfaceParameters surfaceParameters)
     {
-        // The surface draws premultiplied RGBA straight onto the samples, starting from white paper.
+        // The surface draws premultiplied RGBA straight onto the samples, the page group over white paper.
         PdfImageChannel[] channels = [PdfImageChannel.Component(0), PdfImageChannel.Component(1), PdfImageChannel.Component(2), PdfImageChannel.Alpha];
         PdfImageSamples samples = new(width, height, PdfImageSampleFormat.Integer, OutputBitsPerComponent, channels, isPremultiplied: true);
         PdfSnapSurface surface = new(samples, surfaceParameters, executionContext, NullLogger<PdfSnapSurface>.Instance);
         PdfPaint paper = new PdfPaint(PdfPaintStyle.Fill).WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, PdfColors.RgbWhite);
-        surface.DrawRectangle(new PdfRectangle(0, 0, width, height), paper);
-        DrawPage(surface, page, scale, executionObserver);
+        DrawPage(surface, page, scale, paper, executionObserver);
 
         return samples;
     }
 
-    private static void DrawPage(IPdfCommandProcessor processor, IPdfPage page, float scale, IPdfExecutionObserver executionObserver)
+    private static void DrawPage(IPdfCommandProcessor processor, IPdfPage page, float scale, PdfPaint paper, IPdfExecutionObserver executionObserver)
     {
         // Save the execution context's state before applying the page transform, so it can be restored afterwards.
         processor.Process(SaveStateCommand.Instance);
@@ -169,8 +168,8 @@ internal static class PdfUtilities
         PdfCommandRecorder pageContent = new();
         page.Render(pageContent, new PdfRenderingParameters(), executionObserver);
 
-        // Draws the page content as the page group, put on the paper.
-        processor.Process(page.CreatePageGroup(pageContent));
+        // Draws the page content as the page group over the paper, which fills the page.
+        processor.Process(page.CreatePageGroup(pageContent, paper));
 
         // Annotations (comments, stamps, links, etc.) are drawn over the page, outside the page group.
         foreach (PdfPageAnnotation annotation in page.GetAnnotations())

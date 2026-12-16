@@ -170,7 +170,7 @@ public static class PdfAnnotationGraphics
     internal static void DrawOpacityGroup(IPdfCommandProcessor processor, in PdfRectangle bounds, PdfCommandRecorder recorder, float opacity)
     {
         PdfGroup group = new(isRoot: false, PdfMatrix.Identity, resources: null, OpacityGroup, bounds, uncolored: false);
-        processor.Process(new DrawGroupCommand(recorder, group, PdfAnnotationPaintFactory.CreateOpacityLayerPaint(opacity)));
+        processor.Process(new DrawGroupCommand(recorder, group, PdfAnnotationPaintFactory.CreateOpacityLayerPaint(opacity), backdropPaint: null));
     }
 
     /// <summary>

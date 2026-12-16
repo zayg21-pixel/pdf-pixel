@@ -209,11 +209,10 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
 
         lock (page.PanelDocument.DocumentLocker)
         {
-            DrawGroupCommand pageGroup = page.PdfPage.CreatePageGroup(recording);
+            DrawGroupCommand pageGroup = page.PdfPage.CreatePageGroup(recording, PdfPageRasterExtensions.PaperPaint);
 
             _surface.Reset();
             _surface.UpdateContext(executionContext);
-            _surface.DrawRectangle(new PdfRectangle(0, 0, _surface.Width, _surface.Height), PdfPageRasterExtensions.PaperPaint);
             _surface.Process(new DrawPathCommand(renderArea, new PdfPaint(PdfPaintStyle.Clip)));
             _surface.Concat(PdfMatrix.CreateScale(renderScale, renderScale));
             _surface.Concat(page.PdfToPageMatrix);

@@ -11,6 +11,7 @@ using PdfPixel.Objects;
 using PdfPixel.Annotations;
 using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
+using PdfPixel.Color.Paint;
 
 namespace PdfPixel;
 
@@ -152,8 +153,9 @@ public interface IPdfPage : IPdfAssociatedFilesHost
     void Render(IPdfCommandProcessor processor, PdfRenderingParameters renderingParameters, IPdfExecutionObserver observer);
 
     /// <summary>
-    /// Returns the command that draws <paramref name="content"/> as the page group.
+    /// Returns the command that draws <paramref name="content"/> as the page group over the paper.
     /// </summary>
     /// <param name="content">The recording drawn as the page group.</param>
-    DrawGroupCommand CreatePageGroup(PdfCommandRecorder content);
+    /// <param name="paperPaint">The opaque paint of the paper the page group is composited onto, filling the clip.</param>
+    DrawGroupCommand CreatePageGroup(PdfCommandRecorder content, PdfPaint paperPaint);
 }

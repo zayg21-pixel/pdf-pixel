@@ -237,7 +237,7 @@ internal sealed class PdfPageContentTiler : IDisposable
     {
         lock (page.PanelDocument.DocumentLocker)
         {
-            return page.PdfPage.CreatePageGroup(content);
+            return page.PdfPage.CreatePageGroup(content, PdfPageRasterExtensions.PaperPaint);
         }
     }
 
@@ -405,7 +405,7 @@ internal sealed class PdfPageContentTiler : IDisposable
     }
 
     /// <summary>
-    /// Rasterizes the tile at <paramref name="tilePixels"/> on the tile surface cleared to paper: the page group and the
+    /// Rasterizes the tile at <paramref name="tilePixels"/> on the tile surface: the page group over the paper and the
     /// static annotations over it, in the PDF coordinates of <paramref name="page"/>, clipped to the part of the page the
     /// tile covers. Called under the document locker.
     /// </summary>
@@ -422,7 +422,6 @@ internal sealed class PdfPageContentTiler : IDisposable
         executionContext.ContentTree.Reset();
         _surface.Reset();
         _surface.UpdateContext(executionContext);
-        _surface.DrawRectangle(new PdfRectangle(0, 0, _surface.Width, _surface.Height), PdfPageRasterExtensions.PaperPaint);
 
         TransformToTile(_surface, tilePixels, pagePixels, scale);
         _surface.Concat(page.PdfToPageMatrix);

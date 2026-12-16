@@ -245,11 +245,16 @@ internal class PdfPage : IPdfPageInternal
     }
 
     /// <inheritdoc/>
-    public DrawGroupCommand CreatePageGroup(PdfCommandRecorder content)
+    public DrawGroupCommand CreatePageGroup(PdfCommandRecorder content, PdfPaint paperPaint)
     {
         if (content == null)
         {
             throw new ArgumentNullException(nameof(content));
+        }
+
+        if (paperPaint == null)
+        {
+            throw new ArgumentNullException(nameof(paperPaint));
         }
 
         PdfColorSpaceConverter? colorSpace = null;
@@ -265,7 +270,7 @@ internal class PdfPage : IPdfPageInternal
         PdfGroup pageGroup = new(isRoot: true, PdfMatrix.Identity, _resources, pageGroupContext, bounds: null, uncolored: false);
         PdfPaint paint = new(PdfPaintStyle.Fill);
 
-        return new DrawGroupCommand(content, pageGroup, paint);
+        return new DrawGroupCommand(content, pageGroup, paint, paperPaint);
     }
 
     /// <summary>

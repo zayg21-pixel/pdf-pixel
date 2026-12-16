@@ -107,7 +107,7 @@ internal class PdfFormRenderer
             PdfGroup formGroup = new(isRoot: false, formXObject.Matrix, formResources, transparencyGroup: null, formXObject.GetTransformedBounds(), uncolored: false);
             PdfCommandRecorder recording = RecordContent(formXObject, graphicsState, startsGroup: false);
 
-            processor.Process(new DrawGroupCommand(recording, formGroup, FormPaint));
+            processor.Process(new DrawGroupCommand(recording, formGroup, FormPaint, backdropPaint: null));
         }
     }
 
@@ -123,7 +123,7 @@ internal class PdfFormRenderer
         PdfCommandRecorder recording = RecordContent(formXObject, graphicsState, startsGroup: true);
         PdfPaint formPaint = PdfPaintFactory.CreateCompositionLayerPaint(graphicsState);
 
-        processor.Process(new DrawGroupCommand(recording, formGroup, formPaint));
+        processor.Process(new DrawGroupCommand(recording, formGroup, formPaint, backdropPaint: null));
     }
 
     private PdfCommandRecorder RecordContent(PdfForm formXObject, PdfGraphicsState graphicsState, bool startsGroup)

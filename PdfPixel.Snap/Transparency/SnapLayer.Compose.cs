@@ -102,6 +102,78 @@ internal sealed partial class SnapLayer
         }
     }
 
+    /// <summary>
+    /// Composites a run of a closed group into this layer with Normal, coverage and mask 1 over an opaque backdrop
+    /// painted first, <paramref name="backdrop"/> its components in <see cref="ColorSpace"/> followed by alpha 1:
+    /// P = f·Pg + (1 − f·αg)·B with f the paint's alpha, written without reading the run, its group shape and group
+    /// alpha 1.
+    /// </summary>
+    public void ComposeGroupRowOverBackdrop(
+        int y,
+        int left,
+        int count,
+        SnapLayer group,
+        SnapColorConverter? converter,
+        in ReadOnlySpan<float> backdrop,
+        PdfPaint paint)
+    {
+        int firstPixel = GetPixelIndex(left, y);
+        PdfIntegerRectangle groupRow = group._elementRows.GetRow(y);
+        int start = Math.Max(left, groupRow.Left);
+        int end = Math.Min(left + count, groupRow.Right);
+
+        MarkPainted(y, left, count);
+        GetGroupShapes(firstPixel, count).Fill(1f);
+
+        if (_groupAlpha != null)
+        {
+            AsFloats(_groupAlpha.Value, firstPixel, count).Fill(1f);
+        }
+
+        if (groupRow.IsEmpty || end <= start)
+        {
+            _pixels.Fill(y, left, count, backdrop);
+        }
+        else
+        {
+            int runCount = end - start;
+            using SnapLayerRun run = _pixels.Overwrite(y, left, count);
+            Span<float> results = run.Values;
+
+            for (int index = 0; index < count; index++)
+            {
+                backdrop.CopyTo(results.Slice(index * _pixelStride, _pixelStride));
+            }
+
+            Span<float> runResults = results.Slice((start - left) * _pixelStride, runCount * _pixelStride);
+            ReadOnlySpan<float> groupValues = group.ReadRow(y, start, runCount);
+            SnapRowValues shapes = SnapRowValues.One;
+
+            if (group.KeepsShape)
+            {
+                shapes = new SnapRowValues(group.ReadShapeRow(y, start, runCount), false);
+            }
+
+            if (converter == null)
+            {
+                SnapSourceRow row = new(y, start, runCount, SnapRowValues.One, SnapRowValues.One, shapes, SnapRowValues.One, SnapRowValues.One, paint.Alpha, paint.AlphaIsShape, keptComponents: 0);
+                SnapGroupCompositing.ComposeGroup(row, groupValues, runResults, Span<float>.Empty, Span<float>.Empty, _componentCount);
+            }
+            else
+            {
+                Span<float> sourceColors = _scratch.GetSourceColors(runCount * _componentCount);
+                Span<float> sourceAlphas = _scratch.GetSourceAlphas(runCount);
+
+                SplitGroupRow(group, converter, groupValues, sourceColors, sourceAlphas, runCount);
+
+                SnapRowValues colors = new(sourceColors, false);
+                SnapRowValues alphas = new(sourceAlphas, false);
+                SnapSourceRow row = new(y, start, runCount, colors, SnapRowValues.One, shapes, alphas, SnapRowValues.One, paint.Alpha, paint.AlphaIsShape, keptComponents: 0);
+                SnapElementCompositing.ComposeElement(row, runResults, Span<float>.Empty, _componentCount);
+            }
+        }
+    }
+
     private void ComposePremultipliedGroupRow(
         int y,
         int start,
@@ -141,26 +213,41 @@ internal sealed partial class SnapLayer
         in SnapRowValues mask,
         PdfPaint paint)
     {
-        int groupComponentCount = group._componentCount;
         Span<float> sourceColors = _scratch.GetSourceColors(runCount * _componentCount);
         Span<float> sourceAlphas = _scratch.GetSourceAlphas(runCount);
 
-        if (converter == null)
-        {
-            SnapGroupCompositing.SplitGroupResult(groupValues, sourceColors, sourceAlphas, _componentCount);
-        }
-        else
-        {
-            Span<float> groupColors = _scratch.GetGroupColors(runCount * groupComponentCount);
-            SnapGroupCompositing.SplitGroupResult(groupValues, groupColors, sourceAlphas, groupComponentCount);
-            SnapGroupCompositing.ConvertGroupColors(converter, groupColors, groupComponentCount, sourceAlphas, sourceColors, _componentCount, runCount);
-        }
+        SplitGroupRow(group, converter, groupValues, sourceColors, sourceAlphas, runCount);
 
         SnapRowValues colors = new(sourceColors, false);
         SnapRowValues alphas = new(sourceAlphas, false);
         SnapSourceRow row = new(y, start, runCount, colors, coverage, shapes, alphas, mask, paint.Alpha, paint.AlphaIsShape, keptComponents: 0);
 
         Compose(row, paint.BlendMode);
+    }
+
+    /// <summary>
+    /// Splits a run of a closed group's result into its colors, converted into <see cref="ColorSpace"/> by
+    /// <paramref name="converter"/> when it has one, and its alphas.
+    /// </summary>
+    private void SplitGroupRow(
+        SnapLayer group,
+        SnapColorConverter? converter,
+        in ReadOnlySpan<float> groupValues,
+        in Span<float> sourceColors,
+        in Span<float> sourceAlphas,
+        int runCount)
+    {
+        if (converter == null)
+        {
+            SnapGroupCompositing.SplitGroupResult(groupValues, sourceColors, sourceAlphas, _componentCount);
+        }
+        else
+        {
+            int groupComponentCount = group._componentCount;
+            Span<float> groupColors = _scratch.GetGroupColors(runCount * groupComponentCount);
+            SnapGroupCompositing.SplitGroupResult(groupValues, groupColors, sourceAlphas, groupComponentCount);
+            SnapGroupCompositing.ConvertGroupColors(converter, groupColors, groupComponentCount, sourceAlphas, sourceColors, _componentCount, runCount);
+        }
     }
 
     /// <summary>

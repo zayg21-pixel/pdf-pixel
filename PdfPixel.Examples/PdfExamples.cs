@@ -122,7 +122,6 @@ internal static class PdfExamples
 
         // White paper under the page, so the image is opaque; the page group composites over it.
         PdfPaint paperPaint = new PdfPaint(PdfPaintStyle.Fill).WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, PdfColors.RgbWhite);
-        surface.DrawRectangle(new PdfRectangle(0, 0, surface.Width, surface.Height), paperPaint);
 
         // Saves the surface's drawing state before the page transform, to restore it afterwards.
         surface.Process(SaveStateCommand.Instance);
@@ -138,8 +137,8 @@ internal static class PdfExamples
             PdfCommandRecorder pageContent = new();
             page.Render(pageContent, renderingParameters, executionObserver);
 
-            // Draws the recorded content as the page group, blended in the page's own color space.
-            surface.Process(page.CreatePageGroup(pageContent));
+            // Draws the recorded content as the page group over the paper, blended in the page's own color space.
+            surface.Process(page.CreatePageGroup(pageContent, paperPaint));
         }
         finally
         {

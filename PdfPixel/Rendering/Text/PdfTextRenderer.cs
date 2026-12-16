@@ -121,7 +121,7 @@ internal class PdfTextRenderer
                 {
                     PdfResourceNode glyphResources = type3Font.Resources ?? state.Host.Resources;
                     PdfGroup glyphGroup = new(isRoot: false, glyphMatrix, glyphResources, transparencyGroup: null, bounds: null, uncolored: !charInfo.IsColored);
-                    DrawGroupCommand glyphCommand = new(recording, glyphGroup, glyphPaint);
+                    DrawGroupCommand glyphCommand = new(recording, glyphGroup, glyphPaint, backdropPaint: null);
                     glyphCommands[i] = glyphCommand;
                     processor.Process(glyphCommand);
                 }

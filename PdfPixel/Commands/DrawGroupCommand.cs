@@ -21,11 +21,13 @@ public sealed class DrawGroupCommand : PdfCommand, IPaintCommand, IPdfGroupConte
     /// The paint the group is drawn with: a transparency group composites with its alpha, blend mode and color
     /// conversion; uncolored commands paint in its color.
     /// </param>
-    public DrawGroupCommand(PdfCommandRecorder recording, PdfGroup group, PdfPaint paint)
+    /// <param name="backdropPaint">The paint the backdrop is filled with before the group, or <see langword="null"/>.</param>
+    public DrawGroupCommand(PdfCommandRecorder recording, PdfGroup group, PdfPaint paint, PdfPaint? backdropPaint)
     {
         Recording = recording ?? throw new ArgumentNullException(nameof(recording));
         Group = group ?? throw new ArgumentNullException(nameof(group));
         Paint = paint ?? throw new ArgumentNullException(nameof(paint));
+        BackdropPaint = backdropPaint;
         Bounds = PaintBounds.GetGroupBounds(recording, group);
     }
 
@@ -34,7 +36,7 @@ public sealed class DrawGroupCommand : PdfCommand, IPaintCommand, IPdfGroupConte
     /// </summary>
     /// <param name="recording">The recorded commands.</param>
     public DrawGroupCommand(PdfCommandRecorder recording)
-        : this(recording, PdfGroup.Plain, DefaultPaint)
+        : this(recording, PdfGroup.Plain, DefaultPaint, backdropPaint: null)
     {
     }
 
@@ -46,6 +48,12 @@ public sealed class DrawGroupCommand : PdfCommand, IPaintCommand, IPdfGroupConte
 
     /// <inheritdoc />
     public PdfPaint Paint { get; }
+
+    /// <summary>
+    /// Gets the paint the backdrop is filled with, within the clip, before the group is composited over it, or
+    /// <see langword="null"/> when the group is composited over the target as it is.
+    /// </summary>
+    public PdfPaint? BackdropPaint { get; }
 
     /// <inheritdoc />
     public PdfRectangle? Bounds { get; }
