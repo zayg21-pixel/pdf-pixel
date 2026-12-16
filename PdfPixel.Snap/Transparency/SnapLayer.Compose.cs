@@ -126,7 +126,7 @@ internal sealed partial class SnapLayer
         SnapSourceRow row = new(y, start, runCount, SnapRowValues.One, coverage, shapes, SnapRowValues.One, mask, paint.Alpha, paint.AlphaIsShape, keptComponents: 0);
 
         MarkPainted(y, start, runCount);
-        SnapGroupCompositing.ComposeGroup(row, groupValues, results, groupShapes, groupAlphas, ColorSpace, _componentCount);
+        SnapGroupCompositing.ComposeGroup(row, groupValues, results, groupShapes, groupAlphas, _componentCount);
     }
 
     private void ComposeSplitGroupRow(
@@ -234,7 +234,7 @@ internal sealed partial class SnapLayer
         if ((!Knockout && SnapBlendFunctions.IsNormal(blendMode))
             || IsOpaque(row, blendMode))
         {
-            SnapElementCompositing.ComposeElement(row, results, groupShapes, ColorSpace, _componentCount);
+            SnapElementCompositing.ComposeElement(row, results, groupShapes, _componentCount);
 
             if (_groupAlpha != null)
             {

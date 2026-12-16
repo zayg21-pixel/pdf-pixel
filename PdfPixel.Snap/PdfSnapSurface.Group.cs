@@ -212,6 +212,9 @@ public sealed partial class PdfSnapSurface
             ReplayHost(host, placement, tintPaint);
             Restore();
 
+            // TODO: The page group is composited onto the root over the opaque paper the host filled it with, reading
+            // every painted pixel of the root back to composite over it. With the paper as the page group's background
+            // color, P = S + (1 − αs)·paper is written straight into the root, which is never read and never filled.
             geometry.Draw(new SnapGroupRowPainter(this, layer, paint));
         }
     }

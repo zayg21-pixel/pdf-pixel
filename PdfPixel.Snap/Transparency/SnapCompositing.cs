@@ -9,26 +9,6 @@ namespace PdfPixel.Snap.Transparency;
 internal static class SnapCompositing
 {
     /// <summary>
-    /// The number of components of an RGB color.
-    /// </summary>
-    public const int RgbComponentCount = 3;
-
-    /// <summary>
-    /// The number of components of a CMYK color.
-    /// </summary>
-    public const int CmykComponentCount = 4;
-
-    /// <summary>
-    /// The number of values of a CMYK pixel: its components, then alpha.
-    /// </summary>
-    public const int CmykPixelStride = 5;
-
-    /// <summary>
-    /// The offset of alpha in a CMYK pixel.
-    /// </summary>
-    public const int CmykAlphaOffset = 4;
-
-    /// <summary>
     /// Returns P′ = (1 − αs)·P + Cs for a premultiplied source.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

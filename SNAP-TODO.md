@@ -6,7 +6,7 @@ Items are numbered per section (section.item); removing an item never renumbers 
 
 - 3.2 Type 3 image stencils rasterized once per quarter-pixel position.
 - 3.3 Type 3 glyph recordings cached.
-- 3.10 General vectorization of compositing for RGB and CMYK; storage layout.
+- 3.11 Paper as the page group's background color: the page group is written straight into the root, P = S + (1 − αs)·paper, so the root is never filled with paper nor read back (TODO in `DrawHostWithPaint`).
 
 ## 4. Snap architecture
 
