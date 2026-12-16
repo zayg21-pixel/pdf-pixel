@@ -29,11 +29,16 @@ public readonly struct JpxDecodingParameters
     public int LevelsToSkip { get; }
 
     /// <summary>
-    /// The components that are reconstructed, by index in the codestream, in the order they are output. Components left
-    /// out are never entropy decoded, transformed or allocated. Null means every component, the one the cdef box
-    /// declares as opacity last.
+    /// The components that are reconstructed, by index in the codestream, each once, in the order they are output.
+    /// Components left out are never entropy decoded, transformed or allocated. Null means every component, the one the
+    /// cdef box declares as opacity last.
     /// </summary>
     public IReadOnlyList<int>? ComponentSelection { get; }
+
+    /// <summary>
+    /// Controls sYCC→RGB conversion of the first three components.
+    /// </summary>
+    public JpxYccMode YccMode { get; }
 
     /// <summary>
     /// Default parameters representing full-resolution decoding of the entire image.
@@ -41,12 +46,13 @@ public readonly struct JpxDecodingParameters
     public static JpxDecodingParameters Default { get; } = new(1);
 
     /// <summary>
-    /// Initializes decoding parameters with the given descale factor and component selection.
+    /// Initializes decoding parameters with the given descale factor, component selection and sYCC conversion.
     /// </summary>
     /// <param name="descaleFactor">Power-of-2 reduction factor. Must be &gt;= 1.</param>
     /// <param name="componentSelection">The components to reconstruct, in output order; null for every component.</param>
+    /// <param name="yccMode">Controls sYCC→RGB conversion of the first three components.</param>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="descaleFactor"/> is less than 1 or not a power of 2.</exception>
-    public JpxDecodingParameters(int descaleFactor, IReadOnlyList<int>? componentSelection = null)
+    public JpxDecodingParameters(int descaleFactor, IReadOnlyList<int>? componentSelection = null, JpxYccMode yccMode = JpxYccMode.Default)
     {
         if (descaleFactor < 1)
         {
@@ -61,6 +67,7 @@ public readonly struct JpxDecodingParameters
         DescaleFactor = descaleFactor;
         LevelsToSkip = JpxIntegerMath.FloorLog2(descaleFactor);
         ComponentSelection = componentSelection;
+        YccMode = yccMode;
     }
 
     /// <summary>

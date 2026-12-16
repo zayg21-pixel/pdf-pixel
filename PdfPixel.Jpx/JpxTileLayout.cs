@@ -1,3 +1,4 @@
+using PdfPixel.Jpx.Packets;
 using System;
 using System.Collections.Generic;
 
@@ -44,6 +45,7 @@ public sealed class JpxTileLayout
         }
 
         BitsPerComponent = Math.Min(16, Math.Max(1, precisionBits));
+        ConvertsYcc = ResolveYccConversion(header, _components, parameters.YccMode);
     }
 
     /// <summary>
@@ -80,4 +82,88 @@ public sealed class JpxTileLayout
     /// Gets the bit depth components are packed at: the largest precision of the selected components, at most 16.
     /// </summary>
     public int BitsPerComponent { get; }
+
+    /// <summary>
+    /// Gets whether the first three components are converted from sYCC to RGB before they are packed.
+    /// </summary>
+    public bool ConvertsYcc { get; }
+
+    /// <summary>
+    /// Whether the first three components are converted from sYCC: never unless they are the first three selected, in
+    /// order, otherwise as <paramref name="yccMode"/> asks.
+    /// </summary>
+    private static bool ResolveYccConversion(JpxHeader header, int[] components, JpxYccMode yccMode)
+    {
+        if (components.Length < 3 || components[0] != 0 || components[1] != 1 || components[2] != 2)
+        {
+            return false;
+        }
+
+        switch (yccMode)
+        {
+            case JpxYccMode.Default:
+            {
+                return IsYccData(header);
+            }
+            case JpxYccMode.NoYcc:
+            {
+                return false;
+            }
+            case JpxYccMode.ForceYcc:
+            {
+                return true;
+            }
+            default:
+            {
+                throw new ArgumentOutOfRangeException(nameof(yccMode), yccMode, "Unknown sYCC conversion mode.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether the samples of the codestream are sYCC: its colr specification of highest precedence is enumerated
+    /// color space 18, or, without colr specifications, it has three components, the first at full rate and the other
+    /// two subsampled 2:1 horizontally, and alike vertically at 1:1 or 2:1.
+    /// </summary>
+    private static bool IsYccData(JpxHeader header)
+    {
+        JpxColorSpecification? preferred = null;
+
+        foreach (JpxColorSpecification specification in header.ColorSpecifications)
+        {
+            if (preferred == null || specification.Precedes(preferred))
+            {
+                preferred = specification;
+            }
+        }
+
+        if (preferred != null)
+        {
+            return preferred.Method == JpxColorSpecificationMethod.Enumerated
+                && preferred.EnumeratedColorSpace == JpxEnumeratedColorSpace.StandardYcc;
+        }
+        else
+        {
+            // A codestream without colr box defines no color space, and ISO 32000-2 7.4.9 then reads its three
+            // components as DeviceRGB. OpenJPEG's opj_decompress and PDFium read 4:2:2 and 4:2:0 sampling as sYCC
+            // instead; read as DeviceRGB, an sYCC image shows its luma as red and its chroma differences as green and
+            // blue.
+            if (header.ComponentCount != 3)
+            {
+                return false;
+            }
+
+            JpxComponent luma = header.Components[0];
+            JpxComponent blueDifference = header.Components[1];
+            JpxComponent redDifference = header.Components[2];
+            int verticalChromaSeparation = JpxBandGeometry.GetVerticalSeparation(blueDifference);
+
+            return JpxBandGeometry.GetHorizontalSeparation(luma) == 1
+                && JpxBandGeometry.GetVerticalSeparation(luma) == 1
+                && JpxBandGeometry.GetHorizontalSeparation(blueDifference) == 2
+                && JpxBandGeometry.GetHorizontalSeparation(redDifference) == 2
+                && (verticalChromaSeparation == 1 || verticalChromaSeparation == 2)
+                && JpxBandGeometry.GetVerticalSeparation(redDifference) == verticalChromaSeparation;
+        }
+    }
 }

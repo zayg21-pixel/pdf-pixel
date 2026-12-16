@@ -54,10 +54,10 @@ public class JpxDecodingTests
     private const int BytesPerPixel = 4;
 
     /// <summary>
-    /// Per-channel difference allowed for the irreversible 9-7 transform, whose floating-point
-    /// lifting steps leave the last step or two of each sample to the implementation's rounding.
+    /// Per-channel difference allowed where decoding goes through floating-point steps, the irreversible 9-7 transform
+    /// or the sYCC to RGB conversion, which leave the last step or two of each sample to the implementation's rounding.
     /// </summary>
-    private const int IrreversibleChannelTolerance = 2;
+    private const int LossyChannelTolerance = 2;
 
     private readonly ITestOutputHelper _output;
 
@@ -180,19 +180,20 @@ public class JpxDecodingTests
     [InlineData("baboon-irreversible-layers.j2k")]
     [InlineData("baboon-irreversible-precincts.j2k")]
     public void IrreversibleTransform_DecodesCloseToGolden(string fileName)
-        => AssertDecodesCloseToGolden(fileName, IrreversibleChannelTolerance);
+        => AssertDecodesCloseToGolden(fileName, LossyChannelTolerance);
 
     /// <summary>
     /// A subsampled component covers the reference grid in steps larger than one sample, so it
     /// carries fewer samples than the image has pixels and has to be stretched back over the
     /// grid on output. The uniform case subsamples every component alike, which makes the
     /// reference grid larger than any component; the chroma case leaves the first component at
-    /// full rate and halves the other two.
+    /// full rate and halves the other two, the 4:2:0 sampling read as sYCC.
     /// </summary>
     [Theory]
-    [InlineData("baboon-subsample-uniform.j2k")]
-    [InlineData("baboon-subsample-chroma.j2k")]
-    public void SubsampledComponents_DecodeCloseToGolden(string fileName) => AssertDecodesCloseToGolden(fileName);
+    [InlineData("baboon-subsample-uniform.j2k", 0)]
+    [InlineData("baboon-subsample-chroma.j2k", LossyChannelTolerance)]
+    public void SubsampledComponents_DecodeCloseToGolden(string fileName, int maximumChannelDifference)
+        => AssertDecodesCloseToGolden(fileName, maximumChannelDifference);
 
     /// <summary>
     /// The COD code-block style bits change how the arithmetic coder is driven within a

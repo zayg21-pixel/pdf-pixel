@@ -128,8 +128,8 @@ public readonly struct JpxTileProvider
 
     /// <summary>
     /// Resolves which components are reconstructed: the parameters' selection, or every component with the cdef
-    /// opacity component last. A selection holding some but not all of the components the multiple component
-    /// transform combines is rejected (ITU-T T.800 Annex G).
+    /// opacity component last. A selection holding a component more than once, or some but not all of the components
+    /// the multiple component transform combines (ITU-T T.800 Annex G), is rejected.
     /// </summary>
     internal static int[] ResolveComponentSelection(JpxHeader header, in JpxDecodingParameters decodingParameters)
     {
@@ -150,6 +150,11 @@ public readonly struct JpxTileProvider
             if (component < 0 || component >= header.ComponentCount)
             {
                 throw new ArgumentOutOfRangeException(nameof(decodingParameters), $"Component {component} is outside the {header.ComponentCount} components of the codestream.");
+            }
+
+            if (Array.IndexOf(selection, component, 0, index) >= 0)
+            {
+                throw new ArgumentException($"Component {component} is selected more than once.", nameof(decodingParameters));
             }
 
             if (component < 3)

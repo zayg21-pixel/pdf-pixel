@@ -1,3 +1,5 @@
+using System;
+
 namespace PdfPixel.Jpx;
 
 /// <summary>
@@ -34,4 +36,37 @@ public sealed class JpxColorSpecification
     /// Gets or sets the ICC profile data (for methods 2 and 3).
     /// </summary>
     public byte[]? IccProfile { get; internal set; }
+
+    /// <summary>
+    /// Whether this specification ranks above <paramref name="other"/>: a higher precedence, or the same precedence and a
+    /// better approximation.
+    /// </summary>
+    public bool Precedes(JpxColorSpecification other)
+    {
+        if (other == null)
+        {
+            throw new ArgumentNullException(nameof(other));
+        }
+
+        if (Precedence != other.Precedence)
+        {
+            return Precedence > other.Precedence;
+        }
+
+        return GetApproximationRank(Approximation) < GetApproximationRank(other.Approximation);
+    }
+
+    /// <summary>
+    /// Returns the rank of an approximation value, lower for a better one: 1 (accurate) to 4 (poor quality), then 0
+    /// (not specified).
+    /// </summary>
+    private static int GetApproximationRank(byte approximation)
+    {
+        if (approximation == 0)
+        {
+            return int.MaxValue;
+        }
+
+        return approximation;
+    }
 }

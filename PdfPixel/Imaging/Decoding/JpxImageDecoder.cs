@@ -21,6 +21,7 @@ internal class JpxImageDecoder : PdfTiledImageDecoder
 
     private JpxHeader? _header;
     private PdfColorSpaceConverter? _resolvedConverter;
+    private JpxYccMode _yccMode;
     private int _descaleFactor;
     private bool _hasLayouts;
 
@@ -126,7 +127,7 @@ internal class JpxImageDecoder : PdfTiledImageDecoder
             return;
         }
 
-        _colorTiles.SetLayout(header, new JpxDecodingParameters(descaleFactor, GetColorComponents(header)), resolvedConverter);
+        _colorTiles.SetLayout(header, new JpxDecodingParameters(descaleFactor, GetColorComponents(header), _yccMode), resolvedConverter);
 
         if (IncludesOpacityComponent() && header.OpacityComponentIndex >= 0)
         {
@@ -191,74 +192,66 @@ internal class JpxImageDecoder : PdfTiledImageDecoder
         return header;
     }
 
+    /// <summary>
+    /// Resolves the color space of the image, the data's own being that of the usable colr box specification of highest
+    /// precedence and best approximation, the first in the file among equals, otherwise the device color space of the
+    /// ordinary channel count; and how the codestream's sYCC is converted, which the selected specification decides.
+    /// </summary>
     private PdfColorSpaceConverter EnsureConverter(JpxHeader header)
     {
         if (_resolvedConverter == null)
         {
-            _resolvedConverter = ResolveColorSpace(GetDataColorSpace(header));
+            int channelCount = GetColorComponentCount(header);
+            JpxColorSpecification? selected = null;
+            PdfColorSpaceConverter? dataColorSpace = null;
+
+            foreach (JpxColorSpecification specification in header.ColorSpecifications)
+            {
+                if (selected == null || specification.Precedes(selected))
+                {
+                    PdfColorSpaceConverter? colorSpace = GetSpecifiedColorSpace(specification, channelCount);
+
+                    if (colorSpace != null)
+                    {
+                        selected = specification;
+                        dataColorSpace = colorSpace;
+                    }
+                }
+            }
+
+            if (dataColorSpace == null)
+            {
+                dataColorSpace = PdfColorSpaceResolver.ResolveDeviceConverter(channelCount);
+            }
+
+            _yccMode = GetYccMode(header, selected);
+            _resolvedConverter = ResolveColorSpace(dataColorSpace);
         }
 
         return _resolvedConverter;
     }
 
     /// <summary>
-    /// Returns the color space of the usable colr box specification of highest precedence and best approximation, the
-    /// first in the file among equals, otherwise the device color space of the ordinary channel count.
+    /// Returns how the codestream's first three components are converted from sYCC: always when
+    /// <paramref name="selected"/> is enumerated sYCC, by the decoder's own rule when the codestream has no colr
+    /// specification, and never otherwise.
     /// </summary>
-    private static PdfColorSpaceConverter? GetDataColorSpace(JpxHeader header)
+    private static JpxYccMode GetYccMode(JpxHeader header, JpxColorSpecification? selected)
     {
-        int channelCount = GetColorComponentCount(header);
-        JpxColorSpecification? selected = null;
-        PdfColorSpaceConverter? selectedColorSpace = null;
-
-        foreach (JpxColorSpecification specification in header.ColorSpecifications)
+        if (selected != null
+            && selected.Method == JpxColorSpecificationMethod.Enumerated
+            && selected.EnumeratedColorSpace == JpxEnumeratedColorSpace.StandardYcc)
         {
-            if (selected == null || Precedes(specification, selected))
-            {
-                PdfColorSpaceConverter? colorSpace = GetSpecifiedColorSpace(specification, channelCount);
-
-                if (colorSpace != null)
-                {
-                    selected = specification;
-                    selectedColorSpace = colorSpace;
-                }
-            }
+            return JpxYccMode.ForceYcc;
         }
-
-        if (selectedColorSpace == null)
+        else if (header.ColorSpecifications.Count == 0)
         {
-            return PdfColorSpaceResolver.ResolveDeviceConverter(channelCount);
+            return JpxYccMode.Default;
         }
-
-        return selectedColorSpace;
-    }
-
-    /// <summary>
-    /// Whether <paramref name="specification"/> ranks above <paramref name="other"/>: a higher precedence, or the same
-    /// precedence and a better approximation.
-    /// </summary>
-    private static bool Precedes(JpxColorSpecification specification, JpxColorSpecification other)
-    {
-        if (specification.Precedence != other.Precedence)
+        else
         {
-            return specification.Precedence > other.Precedence;
+            return JpxYccMode.NoYcc;
         }
-
-        return GetApproximationRank(specification.Approximation) < GetApproximationRank(other.Approximation);
-    }
-
-    /// <summary>
-    /// Returns the rank of an approximation value, lower for a better one: 1 (accurate) to 4 (poor quality), then 0
-    /// (not specified).
-    /// </summary>
-    private static int GetApproximationRank(byte approximation)
-    {
-        if (approximation == 0)
-        {
-            return int.MaxValue;
-        }
-
-        return approximation;
     }
 
     /// <summary>
@@ -312,6 +305,7 @@ internal class JpxImageDecoder : PdfTiledImageDecoder
                 return PdfDeviceCmykColorSpaceConverter.Instance;
             }
             case JpxEnumeratedColorSpace.StandardRgb:
+            case JpxEnumeratedColorSpace.StandardYcc:
             {
                 return PdfDeviceRgbColorSpaceConverter.Instance;
             }

@@ -24,21 +24,21 @@ internal static class JpegColorConverterFactory
 
         if (header.ComponentCount == 3)
         {
-            bool applyYuv = options.YuvMode switch
+            bool applyYcc = options.YccMode switch
             {
-                JpegYuvMode.NoYuv => false,
-                JpegYuvMode.ForceYuv => true,
-                _ => IsYuvNeeded(header)
+                JpegYccMode.NoYcc => false,
+                JpegYccMode.ForceYcc => true,
+                _ => IsYccNeeded(header)
             };
-            return applyYuv ? new YcbCrFloatColorConverter(header, parameters) : new ColorClampConverter(parameters);
+            return applyYcc ? new YcbCrFloatColorConverter(header, parameters) : new ColorClampConverter(parameters);
         }
 
         if (header.ComponentCount == 4)
         {
-            bool applyYcck = options.YuvMode switch
+            bool applyYcck = options.YccMode switch
             {
-                JpegYuvMode.NoYuv => false,
-                JpegYuvMode.ForceYuv => !header.HasAdobeApp14 || header.AdobeColorTransform != 0,
+                JpegYccMode.NoYcc => false,
+                JpegYccMode.ForceYcc => !header.HasAdobeApp14 || header.AdobeColorTransform != 0,
                 _ => header.HasAdobeApp14 && header.AdobeColorTransform == 2
             };
 
@@ -54,7 +54,7 @@ internal static class JpegColorConverterFactory
         return new ColorClampConverter(parameters);
     }
 
-    private static bool IsYuvNeeded(JpegHeader header)
+    private static bool IsYccNeeded(JpegHeader header)
     {
         if (header.HasAdobeApp14)
         {

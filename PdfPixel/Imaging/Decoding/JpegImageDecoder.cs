@@ -123,7 +123,7 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
     {
         JpegDecoderOptions decoderOptions = new()
         {
-            YuvMode = GetYuvMode(header),
+            YccMode = GetYccMode(header),
             InvertCmykColors = false,
             DescaleFactor = descaleFactor,
             RegionsOfInterest = regionsOfInterest
@@ -136,19 +136,19 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
     /// Returns the transform of the APP14 marker when <paramref name="header"/> has one, otherwise the one /ColorTransform
     /// specifies, 1 for three components and 0 for any other count by default (ISO 32000-2 Table 13).
     /// </summary>
-    private JpegYuvMode GetYuvMode(JpegHeader header)
+    private JpegYccMode GetYccMode(JpegHeader header)
     {
         if (header.HasAdobeApp14)
         {
-            return JpegYuvMode.Default;
+            return JpegYccMode.Default;
         }
         else if (Image.DecodeParameters is PdfDctDecodeParameters { ColorTransform: int colorTransform })
         {
-            return (colorTransform == 0) ? JpegYuvMode.NoYuv : JpegYuvMode.ForceYuv;
+            return (colorTransform == 0) ? JpegYccMode.NoYcc : JpegYccMode.ForceYcc;
         }
         else
         {
-            return (header.ComponentCount == 3) ? JpegYuvMode.ForceYuv : JpegYuvMode.NoYuv;
+            return (header.ComponentCount == 3) ? JpegYccMode.ForceYcc : JpegYccMode.NoYcc;
         }
     }
 

@@ -152,9 +152,9 @@ internal sealed class TiffChunkDecoder
     private void DecodeJpeg(in ReadOnlyMemory<byte> encoded, int chunkWidth, int chunkRows, int samplesPerPixel, int rowBytes, byte[] destination)
     {
         ReadOnlyMemory<byte> jpegData = PrependJpegTables(_directory.JpegTables, encoded.Span);
-        JpegYuvMode yuvMode = (_directory.Photometric == TiffPhotometric.YCbCr) ? JpegYuvMode.ForceYuv : JpegYuvMode.NoYuv;
+        JpegYccMode yccMode = (_directory.Photometric == TiffPhotometric.YCbCr) ? JpegYccMode.ForceYcc : JpegYccMode.NoYcc;
 
-        DecodeJpegStream(jpegData, chunkWidth, chunkRows, samplesPerPixel, rowBytes, yuvMode, destination);
+        DecodeJpegStream(jpegData, chunkWidth, chunkRows, samplesPerPixel, rowBytes, yccMode, destination);
     }
 
     private void DecodeOldJpeg(in ReadOnlySpan<byte> encoded, int chunkWidth, int chunkRows, int samplesPerPixel, int rowBytes, byte[] destination)
@@ -165,7 +165,7 @@ internal sealed class TiffChunkDecoder
         }
 
         byte[] jpegData = _oldJpegStreamBuilder.Build(encoded, chunkWidth, chunkRows, samplesPerPixel);
-        int rows = DecodeJpegStream(jpegData, chunkWidth, chunkRows, samplesPerPixel, rowBytes, JpegYuvMode.NoYuv, destination);
+        int rows = DecodeJpegStream(jpegData, chunkWidth, chunkRows, samplesPerPixel, rowBytes, JpegYccMode.NoYcc, destination);
 
         if (_directory.Photometric != TiffPhotometric.YCbCr)
         {
@@ -196,7 +196,7 @@ internal sealed class TiffChunkDecoder
         int chunkRows,
         int samplesPerPixel,
         int rowBytes,
-        JpegYuvMode yuvMode,
+        JpegYccMode yccMode,
         byte[] destination)
     {
         var header = JpegHeader.Parse(jpegData.Span);
@@ -210,7 +210,7 @@ internal sealed class TiffChunkDecoder
 
         JpegDecoderOptions options = new()
         {
-            YuvMode = yuvMode,
+            YccMode = yccMode,
             InvertCmykColors = false
         };
 

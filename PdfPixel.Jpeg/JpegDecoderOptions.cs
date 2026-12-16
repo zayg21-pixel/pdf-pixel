@@ -22,7 +22,7 @@ public sealed class JpegDecoderOptions
     /// <summary>
     /// Controls YCbCr/YCCK color space detection for the decoder.
     /// </summary>
-    public JpegYuvMode YuvMode { get; set; } = JpegYuvMode.Default;
+    public JpegYccMode YccMode { get; set; } = JpegYccMode.Default;
 
     /// <summary>
     /// Power-of-two reduction (1, 2, 4 or 8) applied to the reconstructed image size. Above 1 the

@@ -171,7 +171,7 @@ public sealed class JpxTileReader
     /// <summary>
     /// Brings the samples of every selected component of <paramref name="tile"/> to unsigned codes at
     /// <see cref="JpxTileLayout.BitsPerComponent"/>, in place: a signed component is biased by half its range, and a component
-    /// whose precision differs is shifted by the difference. A component selected twice is adjusted once.
+    /// whose precision differs is shifted by the difference.
     /// </summary>
     private void AdjustSamples(JpxTile tile)
     {
@@ -180,7 +180,7 @@ public sealed class JpxTileReader
             int bias = _sampleBias[index];
             int shift = _sampleShift[index];
 
-            if ((bias == 0 && shift == 0) || IsSelectedEarlier(index))
+            if (bias == 0 && shift == 0)
             {
                 continue;
             }
@@ -204,22 +204,6 @@ public sealed class JpxTileReader
                 }
             }
         }
-    }
-
-    /// <summary>
-    /// Whether the component at <paramref name="index"/> of the selection is also selected before it.
-    /// </summary>
-    private bool IsSelectedEarlier(int index)
-    {
-        for (int earlier = 0; earlier < index; earlier++)
-        {
-            if (_components[earlier] == _components[index])
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /// <summary>
@@ -247,39 +231,60 @@ public sealed class JpxTileReader
     /// <summary>
     /// Fills <paramref name="componentRows"/> with pixel row <paramref name="row"/> of every selected component of
     /// <paramref name="tile"/>, <paramref name="width"/> samples per component, each stretched over the reference grid
-    /// through <paramref name="columnMaps"/> and the same replication along the rows.
+    /// through <paramref name="columnMaps"/> and the same replication along the rows, then converted from sYCC when
+    /// <see cref="JpxTileLayout.ConvertsYcc"/>.
     /// </summary>
     private void FillComponentRows(JpxTile tile, int row, int width, in ReadOnlySpan<int> columnMaps, in Span<int> componentRows)
     {
         for (int index = 0; index < _components.Length; index++)
         {
-            int component = _components[index];
-            JpxRectangle componentBounds = tile.GetComponentBounds(component);
-            Span<int> destination = componentRows.Slice(index * width, width);
+            FillComponentRow(tile, index, row, columnMaps.Slice(index * width, width), componentRows.Slice(index * width, width));
+        }
 
-            if (componentBounds.Width == 0 || componentBounds.Height == 0)
+        if (Layout.ConvertsYcc)
+        {
+            JpxYccConverter.ConvertRow(
+                componentRows.Slice(0, width),
+                componentRows.Slice(width, width),
+                componentRows.Slice(2 * width, width),
+                Layout.BitsPerComponent);
+        }
+    }
+
+    /// <summary>
+    /// Fills <paramref name="destination"/> with pixel row <paramref name="row"/> of the component at
+    /// <paramref name="index"/> of the selection, stretched over the reference grid through <paramref name="columnMap"/>
+    /// and the same replication along the rows.
+    /// </summary>
+    private void FillComponentRow(JpxTile tile, int index, int row, in ReadOnlySpan<int> columnMap, in Span<int> destination)
+    {
+        int component = _components[index];
+        JpxRectangle componentBounds = tile.GetComponentBounds(component);
+
+        if (componentBounds.Width == 0 || componentBounds.Height == 0)
+        {
+            destination.Clear();
+        }
+        else
+        {
+            int sourceRow = ((tile.Y + row) / _separationY[index]) - componentBounds.Y;
+            sourceRow = Math.Min(Math.Max(sourceRow, 0), componentBounds.Height - 1);
+
+            ReadOnlySpan<int> source = tile.GetComponentData(component).Slice(sourceRow * componentBounds.Width, componentBounds.Width);
+
+            if (_separationX[index] == 1 && destination.Length <= componentBounds.Width)
             {
-                destination.Clear();
+                source.Slice(0, destination.Length).CopyTo(destination);
             }
             else
             {
-                int sourceRow = ((tile.Y + row) / _separationY[index]) - componentBounds.Y;
-                sourceRow = Math.Min(Math.Max(sourceRow, 0), componentBounds.Height - 1);
+                ref int sourceStart = ref MemoryMarshal.GetReference(source);
+                ref int columnMapStart = ref MemoryMarshal.GetReference(columnMap);
+                ref int destinationStart = ref MemoryMarshal.GetReference(destination);
 
-                ReadOnlySpan<int> source = tile.GetComponentData(component).Slice(sourceRow * componentBounds.Width, componentBounds.Width);
-
-                if (_separationX[index] == 1 && width <= componentBounds.Width)
+                for (int column = 0; column < destination.Length; column++)
                 {
-                    source.Slice(0, width).CopyTo(destination);
-                }
-                else
-                {
-                    ReadOnlySpan<int> columnMap = columnMaps.Slice(index * width, width);
-
-                    for (int column = 0; column < width; column++)
-                    {
-                        destination[column] = source[columnMap[column]];
-                    }
+                    Unsafe.Add(ref destinationStart, column) = Unsafe.Add(ref sourceStart, Unsafe.Add(ref columnMapStart, column));
                 }
             }
         }
