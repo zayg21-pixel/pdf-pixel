@@ -1,3 +1,4 @@
+using PdfPixel.Color;
 using PdfPixel.Color.Paint;
 using PdfPixel.Objects;
 using PdfPixel.Snap.Color;
@@ -19,7 +20,7 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
     private readonly int _imageComponentCount;
     private readonly bool _hasColorKey;
     private readonly SnapImagePlacement? _mask;
-    private readonly float[]? _matte;
+    private readonly PdfColor? _matte;
     private readonly PdfRange[]? _componentRanges;
     private readonly SnapColorConverter _converter;
     private readonly PdfPaint _paint;
@@ -40,7 +41,7 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
         SnapImagePlacement colors,
         int imageComponentCount,
         SnapImagePlacement? mask,
-        float[]? matte,
+        PdfColor? matte,
         PdfRange[]? componentRanges,
         SnapColorConverter converter,
         PdfPaint paint,
@@ -94,6 +95,12 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
         ref float convertedValue = ref value;
         ref float convertedColor = ref color;
         var hasConvertedColor = false;
+        ReadOnlySpan<float> matte = default;
+
+        if (_matte != null)
+        {
+            matte = _matte.Value.Components.Span;
+        }
 
         for (int index = 0; index < count; index++)
         {
@@ -109,7 +116,7 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
             {
                 if (_matte != null)
                 {
-                    Unblend(ref value, maskValue);
+                    Unblend(ref value, maskValue, matte);
                     _converter.Convert(ref _unblended[0], ref color);
                 }
                 else if (hasConvertedColor && SnapComponents.AreEqual(ref value, ref convertedValue, _imageComponentCount))
@@ -169,9 +176,9 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
 #else
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void Unblend(ref float components, float alpha)
+    private void Unblend(ref float components, float alpha, in ReadOnlySpan<float> matteComponents)
     {
-        if (_matte == null || _componentRanges == null)
+        if (_componentRanges == null)
         {
             return;
         }
@@ -180,7 +187,7 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
 
         for (int component = 0; component < _imageComponentCount; component++)
         {
-            float matte = _matte[component];
+            float matte = matteComponents[component];
             float unblended = matte + ((Unsafe.Add(ref components, component) - matte) * inverseAlpha);
             PdfRange range = _componentRanges[component];
             _unblended[component] = Math.Max(range.Min, Math.Min(range.Max, unblended));

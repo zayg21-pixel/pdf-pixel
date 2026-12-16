@@ -1,3 +1,4 @@
+using PdfPixel.Color;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
 using PdfPixel.Memory;
@@ -41,7 +42,7 @@ public interface IPdfImageDecoder
     /// Gets the color the image's colors are premultiplied with by its soft mask, or <see langword="null"/> when they
     /// are not.
     /// </summary>
-    float[]? Matte { get; }
+    PdfColor? Matte { get; }
 
     /// <summary>
     /// Selects the samples <see cref="CreateRowReader"/> reads until the next selection: the smallest resolution with

@@ -57,7 +57,7 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     public int[]? ColorKeyMask => Image.ColorKeyMask;
 
     /// <inheritdoc />
-    public float[]? Matte => Image.SoftMask?.Matte;
+    public PdfColor? Matte => Image.SoftMask?.Matte;
 
     /// <summary>
     /// Logger instance for this decoder.

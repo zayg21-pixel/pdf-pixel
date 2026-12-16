@@ -120,7 +120,7 @@ public class PdfImage : PdfXObject
             }
         }
 
-        Matte = dictionary.GetArray(PdfTokens.MatteKey)?.GetFloatArray();
+        Matte = PdfColor.FromArray(dictionary.GetArray(PdfTokens.MatteKey));
         SoftMaskInData = MapSoftMaskInData(dictionary.GetIntegerOrDefault(PdfTokens.SoftMaskInDataKey));
         SoftMask = GetImage(dictionary, PdfTokens.SoftMaskKey);
         Measure = PdfMeasure.GetMeasure(dictionary, PdfTokens.MeasureKey);
@@ -197,9 +197,9 @@ public class PdfImage : PdfXObject
     public PdfRenderingIntent? RenderingIntent { get; }
 
     /// <summary>
-    /// Raw /Matte array from the image dictionary, if present.
+    /// Matte color (/Matte) from the image dictionary, if present.
     /// </summary>
-    public float[]? Matte { get; }
+    public PdfColor? Matte { get; }
 
     /// <summary>
     /// Where a JPEG 2000 image's opacity comes from (/SMaskInData). Defaults to

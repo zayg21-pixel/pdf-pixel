@@ -41,7 +41,7 @@ internal static class SoftMaskUtilities
         }
 
         PdfGroup maskGroup = new(isRoot: false, maskForm.Matrix, maskForm.GetFormHost(state).Resources, groupContext, maskForm.Matrix.MapRect(maskForm.BoundingBox), uncolored: false);
-        PdfPaint? backdropPaint = (softMask.Subtype == PdfSoftMaskSubtype.Luminosity) ? softMask.GetBackgroundPaint(state) : null;
+        PdfPaint? backdropPaint = (softMask.Subtype == PdfSoftMaskSubtype.Luminosity) ? softMask.GetBackdropPaint(state) : null;
 
         return new PdfSoftMaskSource(softMask.Subtype, recorder, maskGroup, maskForm.BoundingBox, backdropPaint, softMask.TransferFunction);
     }

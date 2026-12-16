@@ -69,19 +69,19 @@ internal static class PdfPaintFactory
         => paint.WithSolidColor(PdfDeviceGrayColorSpaceConverter.Instance, new PdfColor([gray]));
 
     /// <summary>
-    /// Creates opaque background paint of <paramref name="components"/> in <paramref name="colorSpace"/>, converted with the
+    /// Creates opaque background paint of <paramref name="color"/> in <paramref name="colorSpace"/>, converted with the
     /// color conversion of the fill paint of <paramref name="state"/>.
     /// Antialiasing is deferred to command Execute time via <see cref="Commands.Execution.PdfCommandExecutionContext"/>.
     /// </summary>
     /// <param name="state">Graphics state the background is drawn in.</param>
     /// <param name="colorSpace">Color space the background color is given in.</param>
-    /// <param name="components">Background color components.</param>
-    public static PdfPaint CreateBackgroundPaint(PdfGraphicsState state, PdfColorSpaceConverter colorSpace, float[] components)
+    /// <param name="color">Background color.</param>
+    public static PdfPaint CreateBackgroundPaint(PdfGraphicsState state, PdfColorSpaceConverter colorSpace, in PdfColor color)
     {
         PdfPaint fillPaint = state.FillPaint;
 
         return new PdfPaint(PdfPaintStyle.Fill)
             .WithColorConversion(fillPaint.RenderingIntent, fillPaint.UseBlackPointCompensation, fillPaint.TransferFunction)
-            .WithSolidColor(colorSpace, new PdfColor(components));
+            .WithSolidColor(colorSpace, color);
     }
 }

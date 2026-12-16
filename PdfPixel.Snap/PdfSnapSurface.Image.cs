@@ -1,3 +1,4 @@
+using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Icc;
 using PdfPixel.Color.Paint;
@@ -247,7 +248,7 @@ public sealed partial class PdfSnapSurface
     {
         PdfImageMaskKind maskKind = decoder.MaskKind;
         SnapImagePlacement? mask = null;
-        float[]? matte = null;
+        PdfColor? matte = null;
 
         switch (maskKind)
         {
@@ -285,7 +286,7 @@ public sealed partial class PdfSnapSurface
 
         PdfRange[]? componentRanges = null;
 
-        if (mask == null || matte?.Length != colorSteps.ComponentCount)
+        if (mask == null || matte?.Components.Length != colorSteps.ComponentCount)
         {
             matte = null;
         }

@@ -149,7 +149,7 @@ public sealed class PdfPatternContent : IPdfGroupContent
 
         if (shading.Background != null && shading.BoundingBox.HasValue)
         {
-            PdfPaint backgroundPaint = PdfPaintFactory.CreateBackgroundPaint(shadingState, colorSpace, shading.Background);
+            PdfPaint backgroundPaint = PdfPaintFactory.CreateBackgroundPaint(shadingState, colorSpace, shading.Background.Value);
 
             PdfPathBuilder rectPath = new();
             rectPath.AddRect(shading.BoundingBox.Value);

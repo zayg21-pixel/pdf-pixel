@@ -138,13 +138,13 @@ internal static class PdfImagePixelDecoder
         PdfColorSampler sampler = CreateRgbSampler(componentColorSpace, parameters);
 
         using PdfImageOutputRows colors = CreateOutputRows(colorSteps, decoder, readsAlpha: false, invertsSamples: false, samples, outputSize, observer, memoryPool);
-        (PdfImageOutputRows? mask, float[]? matte) = CreateMask(decoder, maskDecoder, decodeInfo, decode, palette, parameters, outputSize, observer, memoryPool);
+        (PdfImageOutputRows? mask, PdfColor? matte) = CreateMask(decoder, maskDecoder, decodeInfo, decode, palette, parameters, outputSize, observer, memoryPool);
 
         try
         {
             PdfRange[]? componentRanges = null;
 
-            if (mask == null || matte?.Length != colorSteps.ComponentCount)
+            if (mask == null || matte?.Components.Length != colorSteps.ComponentCount)
             {
                 matte = null;
             }
@@ -165,7 +165,7 @@ internal static class PdfImagePixelDecoder
     /// Returns the source of the image's alpha by its mask kind, when masks are applied: its soft mask with its matte,
     /// its opacity channel, premultiplied by the decoded zero unless it is indexed, or its stencil mask's coverage.
     /// </summary>
-    private static (PdfImageOutputRows? Mask, float[]? Matte) CreateMask(
+    private static (PdfImageOutputRows? Mask, PdfColor? Matte) CreateMask(
         IPdfImageDecoder decoder,
         IPdfImageDecoder? maskDecoder,
         PdfImageDecodeInfo decodeInfo,
@@ -198,7 +198,7 @@ internal static class PdfImagePixelDecoder
                 PdfImageSampleInfo alphaSamples = decodeInfo.Alpha;
                 PdfImageSourceSteps alphaSteps = PdfImageSourceSteps.ForMask(alphaSamples, PdfImageSourceSteps.GetMaskDecode(null));
                 PdfImageOutputRows alpha = CreateOutputRows(alphaSteps, decoder, readsAlpha: true, invertsSamples: false, alphaSamples, outputSize, observer, memoryPool);
-                float[]? matte = null;
+                PdfColor? matte = null;
 
                 if (maskKind == PdfImageMaskKind.PremultipliedSoftMaskInData && palette == null)
                 {
@@ -231,7 +231,7 @@ internal static class PdfImagePixelDecoder
         PdfImageSourceSteps colorSteps,
         bool hasColorKey,
         PdfImageOutputRows? mask,
-        float[]? matte,
+        PdfColor? matte,
         PdfRange[]? componentRanges,
         PdfColorSampler sampler,
         in PdfIntegerSize outputSize)
@@ -274,7 +274,7 @@ internal static class PdfImagePixelDecoder
 
                 if (matte != null && componentRanges != null)
                 {
-                    Unblend(components, matte, componentRanges, maskAlpha);
+                    Unblend(components, matte.Value.Components.Span, componentRanges, maskAlpha);
                 }
 
                 sampler.Sample(ref components[0], ref rgb[0]);
@@ -294,7 +294,7 @@ internal static class PdfImagePixelDecoder
     /// Recovers colors preblended with the matte (ISO 32000-2 11.6.5.2): c = m + (c' - m) / a, within the range of each
     /// component.
     /// </summary>
-    private static void Unblend(float[] components, float[] matte, PdfRange[] componentRanges, float alpha)
+    private static void Unblend(float[] components, in ReadOnlySpan<float> matte, PdfRange[] componentRanges, float alpha)
     {
         float inverseAlpha = (alpha > 0) ? 1 / alpha : 0;
 

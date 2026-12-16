@@ -1,3 +1,4 @@
+using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Forms;
@@ -13,11 +14,11 @@ namespace PdfPixel.Transparency;
 /// </summary>
 public class PdfSoftMask
 {
-    private PdfSoftMask(PdfSoftMaskSubtype subtype, PdfForm maskForm, float[]? backgroundColorComponents, PdfTransferFunction? transferFunction)
+    private PdfSoftMask(PdfSoftMaskSubtype subtype, PdfForm maskForm, PdfColor? backdropColor, PdfTransferFunction? transferFunction)
     {
         Subtype = subtype;
         MaskForm = maskForm;
-        BackgroundColorComponents = backgroundColorComponents;
+        BackdropColor = backdropColor;
         TransferFunction = transferFunction;
     }
 
@@ -32,9 +33,9 @@ public class PdfSoftMask
     public PdfForm MaskForm { get; }
 
     /// <summary>
-    /// Background color (BC) components.
+    /// Backdrop color (BC), in the color space of the mask group.
     /// </summary>
-    public float[]? BackgroundColorComponents { get; }
+    public PdfColor? BackdropColor { get; }
 
     /// <summary>
     /// Optional transfer function transform (TR) applied to device output before using as soft mask input.
@@ -60,25 +61,25 @@ public class PdfSoftMask
 
         PdfSoftMaskSubtype subtype = softMaskDictionary.GetNameOrDefault(PdfTokens.SoftMaskSubtypeKey).AsEnum<PdfSoftMaskSubtype>();
 
-        float[]? backgroundColorComponents = null;
-        PdfArray? backgroundColorArray = softMaskDictionary.GetArray(PdfTokens.SoftMaskBCKey);
-        if (backgroundColorArray?.Count > 0)
+        PdfColor? backdropColor = null;
+        PdfArray? backdropColorArray = softMaskDictionary.GetArray(PdfTokens.SoftMaskBCKey);
+        if (backdropColorArray?.Count > 0)
         {
-            backgroundColorComponents = backgroundColorArray.GetFloatArray();
+            backdropColor = PdfColor.FromArray(backdropColorArray);
         }
 
         PdfTransferFunction? transferFunction = PdfTransferFunction.GetTransferFunction(softMaskDictionary, PdfTokens.TransferFunctionKey);
 
-        return new PdfSoftMask(subtype, maskForm, backgroundColorComponents, transferFunction);
+        return new PdfSoftMask(subtype, maskForm, backdropColor, transferFunction);
     }
 
     /// <summary>
-    /// Returns the paint the background is drawn with: the background color in the group's color space, the initial
-    /// color of that space when the background color is absent, or black when there is no group color space.
+    /// Returns the paint the backdrop is drawn with: the backdrop color in the group's color space, the initial color
+    /// of that space when the backdrop color is absent, or black when there is no group color space.
     /// </summary>
     /// <param name="state">Graphics state the mask is applied in.</param>
-    /// <returns>Background paint.</returns>
-    internal PdfPaint GetBackgroundPaint(PdfGraphicsState state)
+    /// <returns>Backdrop paint.</returns>
+    internal PdfPaint GetBackdropPaint(PdfGraphicsState state)
     {
         if (MaskForm.TransparencyGroup == null)
         {
@@ -92,8 +93,17 @@ public class PdfSoftMask
             return new PdfPaint(PdfPaintStyle.Fill);
         }
 
-        float[] components = BackgroundColorComponents ?? converter.GetInitialComponents();
+        PdfColor color;
 
-        return PdfPaintFactory.CreateBackgroundPaint(state, converter, components);
+        if (BackdropColor != null)
+        {
+            color = BackdropColor.Value;
+        }
+        else
+        {
+            color = new PdfColor(converter.GetInitialComponents());
+        }
+
+        return PdfPaintFactory.CreateBackgroundPaint(state, converter, color);
     }
 }

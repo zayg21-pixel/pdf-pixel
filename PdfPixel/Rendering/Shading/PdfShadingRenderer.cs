@@ -78,7 +78,7 @@ internal class PdfShadingRenderer
 
         if (shading.Background != null && shading.BoundingBox.HasValue)
         {
-            PdfPaint backgroundPaint = PdfPaintFactory.CreateBackgroundPaint(state, colorSpace, shading.Background);
+            PdfPaint backgroundPaint = PdfPaintFactory.CreateBackgroundPaint(state, colorSpace, shading.Background.Value);
 
             PdfPathBuilder rectPath = new();
             rectPath.AddRect(shading.BoundingBox.Value);

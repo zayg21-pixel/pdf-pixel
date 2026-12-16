@@ -1,3 +1,4 @@
+using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Decoding;
@@ -218,7 +219,7 @@ public sealed class PdfImageSourceSteps
     /// <summary>
     /// Returns what each component's code 0 decodes to: the matte of colors premultiplied with an opacity channel.
     /// </summary>
-    public static float[] GetDecodedZero(PdfRange[] decode)
+    public static PdfColor GetDecodedZero(PdfRange[] decode)
     {
         if (decode == null)
         {
@@ -232,7 +233,7 @@ public sealed class PdfImageSourceSteps
             values[component] = decode[component].Min;
         }
 
-        return values;
+        return new PdfColor(values);
     }
 
     /// <summary>

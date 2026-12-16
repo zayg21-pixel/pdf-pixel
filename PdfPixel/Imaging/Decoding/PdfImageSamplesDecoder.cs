@@ -1,3 +1,4 @@
+using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
@@ -94,7 +95,7 @@ public sealed class PdfImageSamplesDecoder : IPdfImageDecoder
     public int[]? ColorKeyMask => null;
 
     /// <inheritdoc />
-    public float[]? Matte => null;
+    public PdfColor? Matte => null;
 
     /// <inheritdoc />
     public PdfImageDecodeInfo SelectSamples(in PdfIntegerSize targetSize, PdfRectangle? region, PdfImageCacheParameters cacheParameters, IPdfExecutionObserver? observer)

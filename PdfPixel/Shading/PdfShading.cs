@@ -1,3 +1,4 @@
+using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Functions;
 using PdfPixel.Geometry;
@@ -71,7 +72,7 @@ public sealed class PdfShading
         Functions = functions.ToArray();
 
         BoundingBox = rawDictionary.GetArray(PdfTokens.BBoxKey).GetRectangle();
-        Background = rawDictionary.GetArray(PdfTokens.BackgroundKey)?.GetFloatArray();
+        Background = PdfColor.FromArray(rawDictionary.GetArray(PdfTokens.BackgroundKey));
         AntiAlias = rawDictionary.GetBooleanOrDefault(PdfTokens.AntiAliasKey);
 
         switch (ShadingType)
@@ -192,7 +193,7 @@ public sealed class PdfShading
     /// <summary>
     /// Shading background color (/Background), if defined.
     /// </summary>
-    public float[]? Background { get; }
+    public PdfColor? Background { get; }
 
     /// <summary>
     /// Gets the optional bbox (/BBox) for this shading, if defined.
