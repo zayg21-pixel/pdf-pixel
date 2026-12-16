@@ -189,9 +189,7 @@ public class JpxDecodingTests
     /// reference grid larger than any component; the chroma case leaves the first component at
     /// full rate and halves the other two.
     /// </summary>
-    [Theory(Skip = "Needs component subsampling: every grid below the tile derives from the "
-        + "tile-component bounds tcx0 = ceil(tx0 / XRsiz), and the samples have to be stretched "
-        + "back over the reference grid on output. See the TODO in JpxBandGeometry.")]
+    [Theory]
     [InlineData("baboon-subsample-uniform.j2k")]
     [InlineData("baboon-subsample-chroma.j2k")]
     public void SubsampledComponents_DecodeCloseToGolden(string fileName) => AssertDecodesCloseToGolden(fileName);

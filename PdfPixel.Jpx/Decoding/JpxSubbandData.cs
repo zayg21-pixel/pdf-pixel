@@ -115,7 +115,7 @@ internal sealed class JpxSubbandData
     /// <summary>
     /// Lays the subbands out in <paramref name="samples"/> for a component of the given size.
     /// </summary>
-    /// <param name="tileBounds">Bounds of the component's tile on the reference grid.</param>
+    /// <param name="tileBounds">Bounds of the tile on the component's own sample grid.</param>
     /// <param name="samples">Component sample buffer, zeroed, of at least the reconstructed size.</param>
     /// <param name="levelsToSkip">
     /// Finest decomposition levels the transform will not reconstruct. Their subbands hold the

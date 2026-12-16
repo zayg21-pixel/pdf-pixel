@@ -1,4 +1,5 @@
 using PdfPixel.Jpx.Decoding;
+using PdfPixel.Jpx.Packets;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -18,6 +19,8 @@ public sealed class JpxTileReader
     private readonly int[] _components;
     private readonly int[] _sampleBias;
     private readonly int[] _sampleShift;
+    private readonly int[] _separationX;
+    private readonly int[] _separationY;
 
     /// <summary>
     /// Initializes a reader of the codestream that follows <paramref name="header"/>.
@@ -51,6 +54,8 @@ public sealed class JpxTileReader
 
         _sampleBias = new int[componentCount];
         _sampleShift = new int[componentCount];
+        _separationX = new int[componentCount];
+        _separationY = new int[componentCount];
 
         for (int index = 0; index < componentCount; index++)
         {
@@ -58,6 +63,8 @@ public sealed class JpxTileReader
 
             _sampleBias[index] = (componentInfo.IsSigned) ? 1 << (componentInfo.PrecisionBits - 1) : 0;
             _sampleShift[index] = Layout.BitsPerComponent - componentInfo.PrecisionBits;
+            _separationX[index] = JpxBandGeometry.GetHorizontalSeparation(componentInfo);
+            _separationY[index] = JpxBandGeometry.GetVerticalSeparation(componentInfo);
         }
     }
 
@@ -112,6 +119,8 @@ public sealed class JpxTileReader
 
         using JpxTile tile = _tileProvider.CreateTile();
         using JpxScratchBuffer packedRowSamples = new(_allocator);
+        using JpxScratchBuffer componentRowSamples = new(_allocator);
+        using JpxScratchBuffer columnMapSamples = new(_allocator);
 
         _tileProvider.DecodeTile(tileIndex, tile, observer);
 
@@ -123,28 +132,34 @@ public sealed class JpxTileReader
             return;
         }
 
-        AdjustSamples(tile, tile.Width * height);
+        AdjustSamples(tile);
+
+        Span<int> componentRows = componentRowSamples.Get<int>(width * _components.Length);
+        Span<int> columnMaps = columnMapSamples.Get<int>(width * _components.Length);
+
+        MapColumns(tile, width, columnMaps);
 
         for (int row = 0; row < height; row++)
         {
             Span<byte> rowBytes = destination.Slice(row * rowStride, rowStride);
-            int sampleRowOffset = row * tile.Width;
+
+            FillComponentRows(tile, row, width, columnMaps, componentRows);
 
             switch (Layout.BitsPerComponent)
             {
                 case 8:
                 {
-                    WriteByteRow(tile, rowBytes, sampleRowOffset, sampleOffset, width);
+                    WriteByteRow(componentRows, rowBytes, sampleOffset, width);
                     break;
                 }
                 case 16:
                 {
-                    WriteWordRow(tile, rowBytes, sampleRowOffset, sampleOffset, width);
+                    WriteWordRow(componentRows, rowBytes, sampleOffset, width);
                     break;
                 }
                 default:
                 {
-                    WritePackedRow(tile, packedRowSamples, rowBytes, sampleRowOffset, sampleOffset, width);
+                    WritePackedRow(componentRows, packedRowSamples, rowBytes, sampleOffset, width);
                     break;
                 }
             }
@@ -154,11 +169,11 @@ public sealed class JpxTileReader
     }
 
     /// <summary>
-    /// Brings the first <paramref name="sampleCount"/> samples of every selected component of <paramref name="tile"/> to unsigned codes at
+    /// Brings the samples of every selected component of <paramref name="tile"/> to unsigned codes at
     /// <see cref="JpxTileLayout.BitsPerComponent"/>, in place: a signed component is biased by half its range, and a component
     /// whose precision differs is shifted by the difference. A component selected twice is adjusted once.
     /// </summary>
-    private void AdjustSamples(JpxTile tile, int sampleCount)
+    private void AdjustSamples(JpxTile tile)
     {
         for (int index = 0; index < _components.Length; index++)
         {
@@ -170,7 +185,7 @@ public sealed class JpxTileReader
                 continue;
             }
 
-            Span<int> plane = tile.GetComponentData(_components[index]).Slice(0, sampleCount);
+            Span<int> plane = tile.GetComponentData(_components[index]);
 
             if (shift >= 0)
             {
@@ -208,10 +223,73 @@ public sealed class JpxTileReader
     }
 
     /// <summary>
+    /// Maps each of the first <paramref name="width"/> pixel columns of <paramref name="tile"/> to the sample column of every
+    /// selected component that covers it, <paramref name="width"/> entries per component: sample j of a component sits at
+    /// reference grid column j * XRsiz (ITU-T T.800 B.2) and is replicated up to the next one, clamped to the tile's own samples.
+    /// </summary>
+    private void MapColumns(JpxTile tile, int width, in Span<int> columnMaps)
+    {
+        for (int index = 0; index < _components.Length; index++)
+        {
+            JpxRectangle componentBounds = tile.GetComponentBounds(_components[index]);
+            Span<int> columnMap = columnMaps.Slice(index * width, width);
+            int lastColumn = Math.Max(componentBounds.Width - 1, 0);
+
+            for (int column = 0; column < width; column++)
+            {
+                int sourceColumn = ((tile.X + column) / _separationX[index]) - componentBounds.X;
+
+                columnMap[column] = Math.Min(Math.Max(sourceColumn, 0), lastColumn);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Fills <paramref name="componentRows"/> with pixel row <paramref name="row"/> of every selected component of
+    /// <paramref name="tile"/>, <paramref name="width"/> samples per component, each stretched over the reference grid
+    /// through <paramref name="columnMaps"/> and the same replication along the rows.
+    /// </summary>
+    private void FillComponentRows(JpxTile tile, int row, int width, in ReadOnlySpan<int> columnMaps, in Span<int> componentRows)
+    {
+        for (int index = 0; index < _components.Length; index++)
+        {
+            int component = _components[index];
+            JpxRectangle componentBounds = tile.GetComponentBounds(component);
+            Span<int> destination = componentRows.Slice(index * width, width);
+
+            if (componentBounds.Width == 0 || componentBounds.Height == 0)
+            {
+                destination.Clear();
+            }
+            else
+            {
+                int sourceRow = ((tile.Y + row) / _separationY[index]) - componentBounds.Y;
+                sourceRow = Math.Min(Math.Max(sourceRow, 0), componentBounds.Height - 1);
+
+                ReadOnlySpan<int> source = tile.GetComponentData(component).Slice(sourceRow * componentBounds.Width, componentBounds.Width);
+
+                if (_separationX[index] == 1 && width <= componentBounds.Width)
+                {
+                    source.Slice(0, width).CopyTo(destination);
+                }
+                else
+                {
+                    ReadOnlySpan<int> columnMap = columnMaps.Slice(index * width, width);
+
+                    for (int column = 0; column < width; column++)
+                    {
+                        destination[column] = source[columnMap[column]];
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// Writes <paramref name="width"/> samples of a tile row at 8 bits per component, from sample column
     /// <paramref name="sampleOffset"/> of <paramref name="row"/>.
     /// </summary>
-    private void WriteByteRow(JpxTile tile, in Span<byte> row, int sampleRowOffset, int sampleOffset, int width)
+    private void WriteByteRow(in ReadOnlySpan<int> componentRows, in Span<byte> row, int sampleOffset, int width)
     {
         int componentCount = _components.Length;
         Span<byte> samples = row.Slice(sampleOffset * componentCount, width * componentCount);
@@ -219,7 +297,7 @@ public sealed class JpxTileReader
 
         for (int index = 0; index < componentCount; index++)
         {
-            ReadOnlySpan<int> plane = tile.GetComponentData(_components[index]).Slice(sampleRowOffset, width);
+            ReadOnlySpan<int> plane = componentRows.Slice(index * width, width);
             ref int firstValue = ref MemoryMarshal.GetReference(plane);
 
             for (int column = 0; column < width; column++)
@@ -233,7 +311,7 @@ public sealed class JpxTileReader
     /// Writes <paramref name="width"/> samples of a tile row at 16 bits per component, most significant byte first,
     /// from sample column <paramref name="sampleOffset"/> of <paramref name="row"/>.
     /// </summary>
-    private void WriteWordRow(JpxTile tile, in Span<byte> row, int sampleRowOffset, int sampleOffset, int width)
+    private void WriteWordRow(in ReadOnlySpan<int> componentRows, in Span<byte> row, int sampleOffset, int width)
     {
         int componentCount = _components.Length;
         Span<byte> samples = row.Slice(sampleOffset * componentCount * 2, width * componentCount * 2);
@@ -241,7 +319,7 @@ public sealed class JpxTileReader
 
         for (int index = 0; index < componentCount; index++)
         {
-            ReadOnlySpan<int> plane = tile.GetComponentData(_components[index]).Slice(sampleRowOffset, width);
+            ReadOnlySpan<int> plane = componentRows.Slice(index * width, width);
             ref int firstValue = ref MemoryMarshal.GetReference(plane);
 
             for (int column = 0; column < width; column++)
@@ -260,14 +338,14 @@ public sealed class JpxTileReader
     /// bit first, from sample column <paramref name="sampleOffset"/> of <paramref name="row"/>. The bits of the first
     /// and last bytes outside the samples are kept.
     /// </summary>
-    private void WritePackedRow(JpxTile tile, JpxScratchBuffer interleavedSamples, in Span<byte> row, int sampleRowOffset, int sampleOffset, int width)
+    private void WritePackedRow(in ReadOnlySpan<int> componentRows, JpxScratchBuffer interleavedSamples, in Span<byte> row, int sampleOffset, int width)
     {
         int componentCount = _components.Length;
         Span<int> interleaved = interleavedSamples.Get<int>(width * componentCount);
 
         for (int index = 0; index < componentCount; index++)
         {
-            ReadOnlySpan<int> plane = tile.GetComponentData(_components[index]).Slice(sampleRowOffset, width);
+            ReadOnlySpan<int> plane = componentRows.Slice(index * width, width);
 
             for (int column = 0; column < width; column++)
             {

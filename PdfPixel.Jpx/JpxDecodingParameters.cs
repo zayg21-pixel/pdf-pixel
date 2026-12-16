@@ -59,7 +59,7 @@ public readonly struct JpxDecodingParameters
         }
 
         DescaleFactor = descaleFactor;
-        LevelsToSkip = Log2(descaleFactor);
+        LevelsToSkip = JpxIntegerMath.FloorLog2(descaleFactor);
         ComponentSelection = componentSelection;
     }
 
@@ -75,19 +75,6 @@ public readonly struct JpxDecodingParameters
             return fullDimension;
         }
 
-        return Math.Max(1, (fullDimension + DescaleFactor - 1) / DescaleFactor);
-    }
-
-    private static int Log2(int value)
-    {
-        int result = 0;
-
-        while (value > 1)
-        {
-            value >>= 1;
-            result++;
-        }
-
-        return result;
+        return Math.Max(1, JpxIntegerMath.CeilDivide(fullDimension, DescaleFactor));
     }
 }

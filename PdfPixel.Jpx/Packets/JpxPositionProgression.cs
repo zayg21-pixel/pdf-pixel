@@ -3,8 +3,8 @@ using System;
 namespace PdfPixel.Jpx.Packets;
 
 /// <summary>
-/// Packet enumeration for the progression orders that scan the reference grid by position
-/// before resolution, per ITU-T T.800 B.12.1.4 and B.12.1.5.
+/// Packet enumeration for the progression orders that scan the reference grid by position,
+/// per ITU-T T.800 B.12.1.3 to B.12.1.5.
 /// </summary>
 /// <remarks>
 /// These orders cannot be enumerated by stepping precinct indices. A precinct index means a
@@ -83,10 +83,10 @@ internal static class JpxPositionProgression
         long scaleX = (long)GetHorizontalSeparation(header, component) << levels;
         long scaleY = (long)GetVerticalSeparation(header, component) << levels;
 
-        long resolutionX0 = CeilDivide(tileBounds.X, scaleX);
-        long resolutionY0 = CeilDivide(tileBounds.Y, scaleY);
-        long resolutionX1 = CeilDivide(tileBounds.Right, scaleX);
-        long resolutionY1 = CeilDivide(tileBounds.Bottom, scaleY);
+        long resolutionX0 = JpxIntegerMath.CeilDivide(tileBounds.X, scaleX);
+        long resolutionY0 = JpxIntegerMath.CeilDivide(tileBounds.Y, scaleY);
+        long resolutionX1 = JpxIntegerMath.CeilDivide(tileBounds.Right, scaleX);
+        long resolutionY1 = JpxIntegerMath.CeilDivide(tileBounds.Bottom, scaleY);
 
         // A resolution the tile contributes no samples to has no packets at any position.
         if (resolutionX0 == resolutionX1 || resolutionY0 == resolutionY1)
@@ -102,8 +102,8 @@ internal static class JpxPositionProgression
             return false;
         }
 
-        precinctX = (int)(FloorShift(CeilDivide(positionX, scaleX), exponentX) - FloorShift(resolutionX0, exponentX));
-        precinctY = (int)(FloorShift(CeilDivide(positionY, scaleY), exponentY) - FloorShift(resolutionY0, exponentY));
+        precinctX = (int)((JpxIntegerMath.CeilDivide(positionX, scaleX) >> exponentX) - (resolutionX0 >> exponentX));
+        precinctY = (int)((JpxIntegerMath.CeilDivide(positionY, scaleY) >> exponentY) - (resolutionY0 >> exponentY));
 
         return true;
     }
@@ -153,12 +153,8 @@ internal static class JpxPositionProgression
     }
 
     private static int GetHorizontalSeparation(JpxHeader header, int component)
-        => (component < header.Components.Length) ? Math.Max((int)header.Components[component].HorizontalSeparation, 1) : 1;
+        => (component < header.Components.Length) ? JpxBandGeometry.GetHorizontalSeparation(header.Components[component]) : 1;
 
     private static int GetVerticalSeparation(JpxHeader header, int component)
-        => (component < header.Components.Length) ? Math.Max((int)header.Components[component].VerticalSeparation, 1) : 1;
-
-    private static long CeilDivide(long value, long divisor) => (value + divisor - 1) / divisor;
-
-    private static long FloorShift(long value, int shift) => value >> shift;
+        => (component < header.Components.Length) ? JpxBandGeometry.GetVerticalSeparation(header.Components[component]) : 1;
 }

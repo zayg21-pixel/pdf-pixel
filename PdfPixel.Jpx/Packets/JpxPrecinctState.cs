@@ -1,6 +1,5 @@
 using PdfPixel.Jpx.Decoding;
 using System;
-using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Jpx.Packets;
 
@@ -132,7 +131,7 @@ internal sealed class JpxPrecinctState
         int subbandIndex,
         int precinctX,
         int precinctY,
-        in JpxRectangle tileBounds,
+        in JpxRectangle tileComponentBounds,
         JpxCodingStyle codingStyle)
     {
         int decompositionLevels = codingStyle.DecompositionLevels;
@@ -142,10 +141,10 @@ internal sealed class JpxPrecinctState
         int bandOffsetX = JpxBandGeometry.GetBandOffsetX(resolution, subbandType);
         int bandOffsetY = JpxBandGeometry.GetBandOffsetY(resolution, subbandType);
 
-        int bandX0 = JpxBandGeometry.GetBandCoordinate(tileBounds.X, bandLevel, bandOffsetX);
-        int bandY0 = JpxBandGeometry.GetBandCoordinate(tileBounds.Y, bandLevel, bandOffsetY);
-        int bandX1 = JpxBandGeometry.GetBandCoordinate(tileBounds.Right, bandLevel, bandOffsetX);
-        int bandY1 = JpxBandGeometry.GetBandCoordinate(tileBounds.Bottom, bandLevel, bandOffsetY);
+        int bandX0 = JpxBandGeometry.GetBandCoordinate(tileComponentBounds.X, bandLevel, bandOffsetX);
+        int bandY0 = JpxBandGeometry.GetBandCoordinate(tileComponentBounds.Y, bandLevel, bandOffsetY);
+        int bandX1 = JpxBandGeometry.GetBandCoordinate(tileComponentBounds.Right, bandLevel, bandOffsetX);
+        int bandY1 = JpxBandGeometry.GetBandCoordinate(tileComponentBounds.Bottom, bandLevel, bandOffsetY);
 
         // Precincts partition the resolution grid; for resolutions above the lowest, one step of
         // that partition covers two subband samples, so its size halves in subband coordinates.
@@ -155,8 +154,8 @@ internal sealed class JpxPrecinctState
 
         // The precinct grid is anchored at the subband origin, so the first precinct starts at
         // the partition cell containing bandX0 rather than at bandX0 itself.
-        int firstPrecinctX = FloorToMultiple(bandX0, subbandPrecinctWidth);
-        int firstPrecinctY = FloorToMultiple(bandY0, subbandPrecinctHeight);
+        int firstPrecinctX = JpxIntegerMath.FloorToMultiple(bandX0, subbandPrecinctWidth);
+        int firstPrecinctY = JpxIntegerMath.FloorToMultiple(bandY0, subbandPrecinctHeight);
 
         int precinctStartX = firstPrecinctX + (precinctX * subbandPrecinctWidth);
         int precinctStartY = firstPrecinctY + (precinctY * subbandPrecinctHeight);
@@ -184,10 +183,10 @@ internal sealed class JpxPrecinctState
         {
             // The code-block partition is anchored at the subband origin too, so the leading
             // block of a precinct that does not start on a cell boundary is a partial one.
-            codeBlockStartX = FloorDivide(intersectionX0, codeBlockWidth);
-            codeBlockStartY = FloorDivide(intersectionY0, codeBlockHeight);
-            codeBlocksX = FloorDivide(intersectionX1 - 1, codeBlockWidth) - codeBlockStartX + 1;
-            codeBlocksY = FloorDivide(intersectionY1 - 1, codeBlockHeight) - codeBlockStartY + 1;
+            codeBlockStartX = JpxIntegerMath.FloorDivide(intersectionX0, codeBlockWidth);
+            codeBlockStartY = JpxIntegerMath.FloorDivide(intersectionY0, codeBlockHeight);
+            codeBlocksX = JpxIntegerMath.FloorDivide(intersectionX1 - 1, codeBlockWidth) - codeBlockStartX + 1;
+            codeBlocksY = JpxIntegerMath.FloorDivide(intersectionY1 - 1, codeBlockHeight) - codeBlockStartY + 1;
         }
 
         return new JpxPrecinctState(
@@ -206,21 +205,5 @@ internal sealed class JpxPrecinctState
             intersectionY0,
             intersectionX1,
             intersectionY1);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int FloorToMultiple(int value, int multiple) => FloorDivide(value, multiple) * multiple;
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int FloorDivide(int value, int divisor)
-    {
-        int quotient = value / divisor;
-
-        if (value < 0 && quotient * divisor != value)
-        {
-            quotient--;
-        }
-
-        return quotient;
     }
 }

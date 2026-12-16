@@ -5,7 +5,7 @@ namespace PdfPixel.Jpx.Packets;
 
 /// <summary>
 /// Packet parser for Resolution-Position-Component-Layer progression order.
-/// Outer loop: resolutions, then precincts, then components, then layers.
+/// Outer loop: resolutions, then reference grid position, then components, then layers.
 /// </summary>
 internal sealed class JpxRpclPacketParser : IJpxPacketParser
 {
@@ -30,16 +30,11 @@ internal sealed class JpxRpclPacketParser : IJpxPacketParser
 
         JpxRectangle tileBounds = JpxPacketEnumerationHelper.CalculateTileBounds(_header, tileHeader);
 
-        // Count total packets
-        int totalPackets = 0;
-        for (int resolution = 0; resolution <= resolutions; resolution++)
-        {
-            (int precinctsX, int precinctsY) = JpxPrecinctHelper.ComputePrecinctGrid(
-                tileBounds, resolution, _header.CodingStyle);
-            totalPackets += layers * components * precinctsX * precinctsY;
-        }
+        int totalPackets = JpxPacketEnumerationHelper.CountPackets(_header, _header.CodingStyle, tileBounds);
 
-        if (totalPackets == 0)
+        (int stepX, int stepY) = JpxPositionProgression.ComputeStep(_header, 0, components - 1);
+
+        if (totalPackets == 0 || stepX == 0 || stepY == 0)
         {
             return Array.Empty<JpxCodeBlock>();
         }
@@ -47,18 +42,21 @@ internal sealed class JpxRpclPacketParser : IJpxPacketParser
         var packets = new JpxPacket[totalPackets];
         int index = 0;
 
-        // Fill coordinates in RPCL order: resolutions, precincts, components, layers
+        // Fill coordinates in RPCL order: resolutions, positions, components, layers
         for (int resolution = 0; resolution <= resolutions; resolution++)
         {
-            (int precinctsX, int precinctsY) = JpxPrecinctHelper.ComputePrecinctGrid(
-                tileBounds, resolution, _header.CodingStyle);
-
-            for (int py = 0; py < precinctsY; py++)
+            for (int y = tileBounds.Y; y < tileBounds.Bottom; y += stepY - (y % stepY))
             {
-                for (int px = 0; px < precinctsX; px++)
+                for (int x = tileBounds.X; x < tileBounds.Right; x += stepX - (x % stepX))
                 {
                     for (int component = 0; component < components; component++)
                     {
+                        if (!JpxPositionProgression.TryGetPrecinctAt(
+                            _header, tileBounds, component, resolution, x, y, out int precinctX, out int precinctY))
+                        {
+                            continue;
+                        }
+
                         for (int layer = 0; layer < layers; layer++)
                         {
                             packets[index++] = new JpxPacket
@@ -66,13 +64,18 @@ internal sealed class JpxRpclPacketParser : IJpxPacketParser
                                 Layer = layer,
                                 Resolution = resolution,
                                 Component = component,
-                                PrecinctX = px,
-                                PrecinctY = py
+                                PrecinctX = precinctX,
+                                PrecinctY = precinctY
                             };
                         }
                     }
                 }
             }
+        }
+
+        if (index != packets.Length)
+        {
+            Array.Resize(ref packets, index);
         }
 
         JpxPacketCodeBlockParser codeBlockParser = new(_header, tileHeader);

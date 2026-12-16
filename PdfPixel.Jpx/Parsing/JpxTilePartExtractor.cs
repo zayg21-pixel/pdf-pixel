@@ -41,8 +41,8 @@ internal sealed class JpxTilePartExtractor
             throw new ArgumentNullException(nameof(header));
         }
 
-        var tilesHorizontal = (int)Math.Ceiling((double)header.Width / header.TileWidth);
-        var tilesVertical = (int)Math.Ceiling((double)header.Height / header.TileHeight);
+        var tilesHorizontal = (int)JpxIntegerMath.CeilDivide(header.Width, header.TileWidth);
+        var tilesVertical = (int)JpxIntegerMath.CeilDivide(header.Height, header.TileHeight);
         int totalTiles = tilesHorizontal * tilesVertical;
 
         // Store lightweight slice indices instead of copying byte arrays during scan.

@@ -11,16 +11,17 @@ namespace PdfPixel.Jpx.Packets;
 internal sealed class JpxPacketHeaderParser
 {
     private readonly JpxHeader _header;
-    private readonly JpxRectangle _tileBounds;
 
-    // Pre-computed flat array of all precinct states, indexed via resolution/subband offsets
+    // Per component: the tile's bounds on the component's own sample grid (ITU-T T.800 B.3)
+    private readonly JpxRectangle[] _tileComponentBounds;
+
+    // Pre-computed flat array of all precinct states, indexed via component/resolution/subband offsets
     private readonly JpxPrecinctState[] _precinctStates;
 
-    // Per (resolution, subbandIndex) pair: base offset into _precinctStates, and precinct grid dimensions
+    // Per (component, resolution, subbandIndex): base offset into _precinctStates, and precinct grid dimensions
     private readonly JpxSubbandLayout[] _subbandLayouts;
 
-    // Strides for component and total subbands
-    private readonly int _componentCount;
+    // Subband layouts per component
     private readonly int _totalSubbands; // 1 + 3 * decompositionLevels
 
     // Every distinct code-block created while parsing this tile's packets, in creation order.
@@ -42,38 +43,44 @@ internal sealed class JpxPacketHeaderParser
             throw new InvalidOperationException("Coding style is not defined.");
         }
 
-        _tileBounds = JpxPacketEnumerationHelper.CalculateTileBounds(header, tileHeader);
-        _componentCount = header.ComponentCount;
+        JpxRectangle tileBounds = JpxPacketEnumerationHelper.CalculateTileBounds(header, tileHeader);
+        int componentCount = header.ComponentCount;
 
         int decompositionLevels = header.CodingStyle.DecompositionLevels;
         int resolutionCount = decompositionLevels + 1;
 
         // Total subband slots: resolution 0 has 1 subband, resolutions 1..N each have 3
         _totalSubbands = 1 + (3 * decompositionLevels);
-        _subbandLayouts = new JpxSubbandLayout[_totalSubbands];
+        _subbandLayouts = new JpxSubbandLayout[componentCount * _totalSubbands];
+        _tileComponentBounds = new JpxRectangle[componentCount];
 
         // Compute layouts and total precinct count
         int totalPrecincts = 0;
 
-        for (int resolution = 0; resolution < resolutionCount; resolution++)
+        for (int component = 0; component < componentCount; component++)
         {
-            int subbandCount = (resolution == 0) ? 1 : 3;
+            JpxRectangle tileComponentBounds = JpxBandGeometry.GetTileComponentBounds(tileBounds, header.Components[component]);
+            _tileComponentBounds[component] = tileComponentBounds;
 
-            for (int subbandIndex = 0; subbandIndex < subbandCount; subbandIndex++)
+            for (int resolution = 0; resolution < resolutionCount; resolution++)
             {
-                int layoutIndex = GetSubbandLayoutIndex(resolution, subbandIndex);
+                int subbandCount = (resolution == 0) ? 1 : 3;
 
-                (int precinctsX, int precinctsY) = ComputePrecinctGrid(resolution, _tileBounds, header.CodingStyle);
-
-                _subbandLayouts[layoutIndex] = new JpxSubbandLayout
+                for (int subbandIndex = 0; subbandIndex < subbandCount; subbandIndex++)
                 {
-                    BaseOffset = totalPrecincts,
-                    PrecinctsX = precinctsX,
-                    PrecinctsY = precinctsY,
-                    PrecinctStride = precinctsX * precinctsY
-                };
+                    int layoutIndex = GetSubbandLayoutIndex(component, resolution, subbandIndex);
 
-                totalPrecincts += _componentCount * precinctsX * precinctsY;
+                    (int precinctsX, int precinctsY) = ComputePrecinctGrid(resolution, tileComponentBounds, header.CodingStyle);
+
+                    _subbandLayouts[layoutIndex] = new JpxSubbandLayout
+                    {
+                        BaseOffset = totalPrecincts,
+                        PrecinctsX = precinctsX,
+                        PrecinctsY = precinctsY
+                    };
+
+                    totalPrecincts += precinctsX * precinctsY;
+                }
             }
         }
 
@@ -283,7 +290,7 @@ internal sealed class JpxPacketHeaderParser
             ref JpxCodeBlockSegment segment = ref codeBlock.SegmentAt(segmentIndex);
             segment.NewPasses = Math.Min(segment.MaximumPasses - segment.Passes, remainingPasses);
 
-            int lengthBitsCount = codeBlock.Lblock + FloorLog2(segment.NewPasses);
+            int lengthBitsCount = codeBlock.Lblock + JpxIntegerMath.FloorLog2(segment.NewPasses);
             segment.NewLength = (lengthBitsCount > 0) ? (int)bitReader.ReadBits(lengthBitsCount) : 0;
 
             remainingPasses -= segment.NewPasses;
@@ -295,23 +302,6 @@ internal sealed class JpxPacketHeaderParser
             }
         }
         while (remainingPasses > 0);
-    }
-
-    /// <summary>
-    /// Floor of the base-2 logarithm, for the extra length bits a multi-pass segment carries.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int FloorLog2(int value)
-    {
-        int result = 0;
-
-        while (value > 1)
-        {
-            value >>= 1;
-            result++;
-        }
-
-        return result;
     }
 
     /// <summary>
@@ -365,9 +355,9 @@ internal sealed class JpxPacketHeaderParser
             throw new InvalidOperationException("Coding style is not defined.");
         }
 
-        int layoutIndex = GetSubbandLayoutIndex(resolution, subbandIndex);
+        int layoutIndex = GetSubbandLayoutIndex(component, resolution, subbandIndex);
         ref JpxSubbandLayout layout = ref _subbandLayouts[layoutIndex];
-        int flatIndex = layout.BaseOffset + (component * layout.PrecinctStride) + (precinctY * layout.PrecinctsX) + precinctX;
+        int flatIndex = layout.BaseOffset + (precinctY * layout.PrecinctsX) + precinctX;
 
         JpxPrecinctState state = _precinctStates[flatIndex];
         if (state != null)
@@ -375,20 +365,21 @@ internal sealed class JpxPacketHeaderParser
             return state;
         }
 
-        state = JpxPrecinctState.Create(resolution, subbandIndex, precinctX, precinctY, _tileBounds, _header.CodingStyle);
+        state = JpxPrecinctState.Create(resolution, subbandIndex, precinctX, precinctY, _tileComponentBounds[component], _header.CodingStyle);
         _precinctStates[flatIndex] = state;
         return state;
     }
 
     /// <summary>
-    /// Computes the linear index into <see cref="_subbandLayouts"/> for a given (resolution, subbandIndex) pair.
-    /// Resolution 0 occupies index 0; resolution r > 0 occupies indices 1 + (r-1)*3 + subbandIndex.
+    /// Computes the linear index into <see cref="_subbandLayouts"/> for a given (component, resolution, subbandIndex).
+    /// Within a component, resolution 0 occupies index 0; resolution r > 0 occupies indices 1 + (r-1)*3 + subbandIndex.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int GetSubbandLayoutIndex(int resolution, int subbandIndex) => (resolution == 0) ? 0 : 1 + ((resolution - 1) * 3) + subbandIndex;
+    private int GetSubbandLayoutIndex(int component, int resolution, int subbandIndex)
+        => (component * _totalSubbands) + ((resolution == 0) ? 0 : 1 + ((resolution - 1) * 3) + subbandIndex);
 
     /// <summary>
-    /// Computes the precinct grid dimensions for a resolution level from the tile's bounds.
+    /// Computes the precinct grid dimensions for a resolution level from the tile-component's bounds.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static (int precinctsX, int precinctsY) ComputePrecinctGrid(

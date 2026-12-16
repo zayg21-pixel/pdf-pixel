@@ -48,8 +48,8 @@ public readonly struct JpxTileProvider
         ComponentSelection = ResolveComponentSelection(header, _decodingParameters);
         _tileDecoder = new JpxTileDecoder(header, packetParser, ComponentSelection, allocator);
 
-        TilesHorizontal = (int)Math.Ceiling((double)header.Width / header.TileWidth);
-        TilesVertical = (int)Math.Ceiling((double)header.Height / header.TileHeight);
+        TilesHorizontal = (int)JpxIntegerMath.CeilDivide(header.Width, header.TileWidth);
+        TilesVertical = (int)JpxIntegerMath.CeilDivide(header.Height, header.TileHeight);
         TotalTiles = TilesHorizontal * TilesVertical;
 
         _extractedTiles = tileContentExtractor.ExtractTileContents(header, codestream);
@@ -114,15 +114,10 @@ public readonly struct JpxTileProvider
             TilesVertical = TilesVertical
         };
 
-        int tileStartX = tileHeader.TileX * (int)_header.TileWidth;
-        int tileStartY = tileHeader.TileY * (int)_header.TileHeight;
-        int fullW = Math.Min((int)_header.TileWidth, (int)_header.Width - tileStartX);
-        int fullH = Math.Min((int)_header.TileHeight, (int)_header.Height - tileStartY);
-        int reducedW = _decodingParameters.ReduceDimension(fullW);
-        int reducedH = _decodingParameters.ReduceDimension(fullH);
+        JpxRectangle tileBounds = JpxPacketEnumerationHelper.CalculateTileBounds(_header, tileHeader);
 
         // Reset zeroes the component data, which is the whole content of an absent tile
-        destination.Reset(tileHeader, reducedW, reducedH);
+        destination.Reset(tileHeader, tileBounds, _decodingParameters);
     }
 
     /// <summary>

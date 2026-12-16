@@ -1,4 +1,5 @@
 using PdfPixel.Jpx.Decoding;
+using System;
 using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Jpx.Packets;
@@ -15,22 +16,42 @@ namespace PdfPixel.Jpx.Packets;
 /// </remarks>
 internal static class JpxBandGeometry
 {
-    // TODO: [HIGH] Take the component's subsampling into account. Per ITU-T T.800 B.5 every grid
-    // below the tile is derived from the tile-component bounds, tcx0 = ceil(tx0 / XRsiz), but
-    // these helpers are handed reference-grid coordinates directly and so compute the geometry of
-    // a component with XRsiz or YRsiz above 1 as though it were sampled at the full rate. That
-    // gives its subbands the wrong bounds and its samples decode to noise. Fixing it means
-    // threading the component through here, through JpxPrecinctState and JpxPacketHeaderParser,
-    // sizing each component's tile buffer to its own sample count, and stretching the samples
-    // back over the reference grid in JpxTileReader.
-    // Covered by the failing baboon-subsample-uniform and baboon-subsample-chroma corpus files.
+    /// <summary>
+    /// Returns the bounds of <paramref name="component"/> within the tile at <paramref name="tileBounds"/>,
+    /// on the component's own sample grid, per ITU-T T.800 B.3: tcx0 = ceil(tx0 / XRsiz), and so on.
+    /// </summary>
+    public static JpxRectangle GetTileComponentBounds(in JpxRectangle tileBounds, JpxComponent component)
+    {
+        int separationX = GetHorizontalSeparation(component);
+        int separationY = GetVerticalSeparation(component);
+        int x0 = JpxIntegerMath.CeilDivide(tileBounds.X, separationX);
+        int y0 = JpxIntegerMath.CeilDivide(tileBounds.Y, separationY);
+
+        return new JpxRectangle(
+            x0,
+            y0,
+            JpxIntegerMath.CeilDivide(tileBounds.Right, separationX) - x0,
+            JpxIntegerMath.CeilDivide(tileBounds.Bottom, separationY) - y0);
+    }
 
     /// <summary>
-    /// Returns the start of the resolution grid containing the reference-grid coordinate
+    /// Returns the horizontal separation of <paramref name="component"/> (XRsiz), at least 1.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static int GetHorizontalSeparation(JpxComponent component) => Math.Max((int)component.HorizontalSeparation, 1);
+
+    /// <summary>
+    /// Returns the vertical separation of <paramref name="component"/> (YRsiz), at least 1.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static int GetVerticalSeparation(JpxComponent component) => Math.Max((int)component.VerticalSeparation, 1);
+
+    /// <summary>
+    /// Returns the start of the resolution grid containing the tile-component coordinate
     /// <paramref name="tileCoordinate"/> reduced by <paramref name="levels"/> decomposition levels.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static int GetResolutionCoordinate(int tileCoordinate, int levels) => CeilShift(tileCoordinate, levels);
+    public static int GetResolutionCoordinate(int tileCoordinate, int levels) => JpxIntegerMath.CeilShift(tileCoordinate, levels);
 
     /// <summary>
     /// Returns the horizontal band offset of a subband: 1 for the bands that carry the
@@ -58,9 +79,9 @@ internal static class JpxBandGeometry
         => (resolution == 0) ? decompositionLevels : (decompositionLevels - resolution + 1);
 
     /// <summary>
-    /// Maps a reference-grid coordinate onto a subband's own coordinate grid.
+    /// Maps a tile-component coordinate onto a subband's own coordinate grid.
     /// </summary>
-    /// <param name="tileCoordinate">Reference-grid coordinate of the tile edge.</param>
+    /// <param name="tileCoordinate">Tile-component coordinate of the tile edge.</param>
     /// <param name="bandLevel">Decomposition level of the subband, from <see cref="GetBandLevel"/>.</param>
     /// <param name="bandOffset">Band offset along this axis, 0 or 1.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -73,28 +94,6 @@ internal static class JpxBandGeometry
 
         // tbx = ceil((tileCoordinate - 2^(bandLevel-1) * bandOffset) / 2^bandLevel)
         int shifted = tileCoordinate - (bandOffset << (bandLevel - 1));
-        return CeilShift(shifted, bandLevel);
-    }
-
-    /// <summary>
-    /// Divides by 2^<paramref name="shift"/>, rounding towards positive infinity.
-    /// Handles the negative numerator produced by a band offset at the reference-grid origin.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int CeilShift(int value, int shift)
-    {
-        if (shift <= 0)
-        {
-            return value;
-        }
-
-        int divisor = 1 << shift;
-
-        if (value >= 0)
-        {
-            return (value + divisor - 1) >> shift;
-        }
-
-        return -((-value) >> shift);
+        return JpxIntegerMath.CeilShift(shifted, bandLevel);
     }
 }

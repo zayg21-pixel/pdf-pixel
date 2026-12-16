@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Jpx.Packets;
 
@@ -71,18 +70,18 @@ internal static class JpxPrecinctHelper
     /// <summary>
     /// Computes the number of precincts for a given tile and resolution level.
     /// </summary>
-    /// <param name="tileBounds">Bounds of the tile on the reference grid.</param>
+    /// <param name="tileComponentBounds">Bounds of the tile on the component's own sample grid.</param>
     /// <param name="resolutionLevel">The resolution level (0 = full resolution).</param>
     /// <param name="codingStyle">Coding style parameters from the main header.</param>
     /// <param name="componentCodingStyle">Component-specific coding style overrides (optional).</param>
     /// <returns>Tuple containing number of precincts horizontally and vertically.</returns>
     public static (int precinctsX, int precinctsY) ComputePrecinctGrid(
-        in JpxRectangle tileBounds,
+        in JpxRectangle tileComponentBounds,
         int resolutionLevel,
         JpxCodingStyle codingStyle,
         JpxComponentCodingStyle? componentCodingStyle = null)
     {
-        if (tileBounds.Width <= 0 || tileBounds.Height <= 0)
+        if (tileComponentBounds.Width <= 0 || tileComponentBounds.Height <= 0)
         {
             return (0, 0);
         }
@@ -92,22 +91,19 @@ internal static class JpxPrecinctHelper
         // Precincts partition the resolution grid from its origin, so the count spans every
         // partition cell the tile touches rather than the tile's own width.
         int levels = codingStyle.DecompositionLevels - resolutionLevel;
-        int resolutionX0 = JpxBandGeometry.GetResolutionCoordinate(tileBounds.X, levels);
-        int resolutionY0 = JpxBandGeometry.GetResolutionCoordinate(tileBounds.Y, levels);
-        int resolutionX1 = JpxBandGeometry.GetResolutionCoordinate(tileBounds.Right, levels);
-        int resolutionY1 = JpxBandGeometry.GetResolutionCoordinate(tileBounds.Bottom, levels);
+        int resolutionX0 = JpxBandGeometry.GetResolutionCoordinate(tileComponentBounds.X, levels);
+        int resolutionY0 = JpxBandGeometry.GetResolutionCoordinate(tileComponentBounds.Y, levels);
+        int resolutionX1 = JpxBandGeometry.GetResolutionCoordinate(tileComponentBounds.Right, levels);
+        int resolutionY1 = JpxBandGeometry.GetResolutionCoordinate(tileComponentBounds.Bottom, levels);
 
         if (resolutionX1 <= resolutionX0 || resolutionY1 <= resolutionY0)
         {
             return (0, 0);
         }
 
-        int precinctsX = CeilDivide(resolutionX1, precinctWidth) - (resolutionX0 / precinctWidth);
-        int precinctsY = CeilDivide(resolutionY1, precinctHeight) - (resolutionY0 / precinctHeight);
+        int precinctsX = JpxIntegerMath.CeilDivide(resolutionX1, precinctWidth) - (resolutionX0 / precinctWidth);
+        int precinctsY = JpxIntegerMath.CeilDivide(resolutionY1, precinctHeight) - (resolutionY0 / precinctHeight);
 
         return (Math.Max(precinctsX, 1), Math.Max(precinctsY, 1));
     }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int CeilDivide(int value, int divisor) => (value + divisor - 1) / divisor;
 }

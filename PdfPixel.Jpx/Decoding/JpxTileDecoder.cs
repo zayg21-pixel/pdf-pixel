@@ -84,12 +84,8 @@ internal sealed class JpxTileDecoder
         // there, so the tile's position matters and not only its size.
         JpxRectangle tileBounds = JpxPacketEnumerationHelper.CalculateTileBounds(_header, tileHeader);
 
-        // Compute reduced tile dimensions (identity when levelsToSkip == 0)
-        int reducedWidth = decodingParameters.ReduceDimension(tileBounds.Width);
-        int reducedHeight = decodingParameters.ReduceDimension(tileBounds.Height);
-
         // Target the output tile at the reduced dimensions
-        destination.Reset(tileHeader, reducedWidth, reducedHeight);
+        destination.Reset(tileHeader, tileBounds, decodingParameters);
 
         // Stage 1: Parse packets according to progression order. Each code-block is
         // returned once, carrying the data accumulated across every layer it appears in.
@@ -108,7 +104,8 @@ internal sealed class JpxTileDecoder
         for (int index = 0; index < _componentSelection.Count; index++)
         {
             int component = _componentSelection[index];
-            _subbands.Reset(tileBounds, destination.GetComponentBuffer(component), levelsToSkip);
+            JpxRectangle tileComponentBounds = JpxBandGeometry.GetTileComponentBounds(tileBounds, _header.Components[component]);
+            _subbands.Reset(tileComponentBounds, destination.GetComponentBuffer(component), levelsToSkip);
 
             // Stages 2-3: Entropy decode each of this component's code-blocks and place
             // its coefficients into the subband it belongs to.

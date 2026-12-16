@@ -30,14 +30,7 @@ internal sealed class JpxPcrlPacketParser : IJpxPacketParser
 
         JpxRectangle tileBounds = JpxPacketEnumerationHelper.CalculateTileBounds(_header, tileHeader);
 
-        int totalPackets = 0;
-
-        for (int resolution = 0; resolution <= resolutions; resolution++)
-        {
-            (int precinctsX, int precinctsY) = JpxPrecinctHelper.ComputePrecinctGrid(
-                tileBounds, resolution, _header.CodingStyle);
-            totalPackets += layers * components * precinctsX * precinctsY;
-        }
+        int totalPackets = JpxPacketEnumerationHelper.CountPackets(_header, _header.CodingStyle, tileBounds);
 
         (int stepX, int stepY) = JpxPositionProgression.ComputeStep(_header, 0, components - 1);
 

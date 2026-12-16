@@ -55,10 +55,23 @@ internal sealed class JpxInverseMct
             return;
         }
 
+        // Components of differing sizes break ITU-T T.800 G.2 and are left untransformed.
+        JpxRectangle bounds0 = tile.GetComponentBounds(0);
+        JpxRectangle bounds1 = tile.GetComponentBounds(1);
+        JpxRectangle bounds2 = tile.GetComponentBounds(2);
+
+        if (bounds1.Width != bounds0.Width
+            || bounds1.Height != bounds0.Height
+            || bounds2.Width != bounds0.Width
+            || bounds2.Height != bounds0.Height)
+        {
+            return;
+        }
+
         Span<int> comp0 = tile.GetComponentData(0);
         Span<int> comp1 = tile.GetComponentData(1);
         Span<int> comp2 = tile.GetComponentData(2);
-        int pixelCount = tile.SampleCount;
+        int pixelCount = comp0.Length;
 
         if (_isReversible)
         {

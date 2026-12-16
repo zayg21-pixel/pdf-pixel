@@ -30,14 +30,7 @@ internal sealed class JpxRlcpPacketParser : IJpxPacketParser
 
         JpxRectangle tileBounds = JpxPacketEnumerationHelper.CalculateTileBounds(_header, tileHeader);
 
-        // Count total packets
-        int totalPackets = 0;
-        for (int resolution = 0; resolution <= resolutions; resolution++)
-        {
-            (int precinctsX, int precinctsY) = JpxPrecinctHelper.ComputePrecinctGrid(
-                tileBounds, resolution, _header.CodingStyle);
-            totalPackets += layers * components * precinctsX * precinctsY;
-        }
+        int totalPackets = JpxPacketEnumerationHelper.CountPackets(_header, _header.CodingStyle, tileBounds);
 
         if (totalPackets == 0)
         {
@@ -50,13 +43,14 @@ internal sealed class JpxRlcpPacketParser : IJpxPacketParser
         // Fill coordinates in RLCP order: resolutions, layers, components, precincts
         for (int resolution = 0; resolution <= resolutions; resolution++)
         {
-            (int precinctsX, int precinctsY) = JpxPrecinctHelper.ComputePrecinctGrid(
-                tileBounds, resolution, _header.CodingStyle);
-
             for (int layer = 0; layer < layers; layer++)
             {
                 for (int component = 0; component < components; component++)
                 {
+                    JpxRectangle tileComponentBounds = JpxBandGeometry.GetTileComponentBounds(tileBounds, _header.Components[component]);
+                    (int precinctsX, int precinctsY) = JpxPrecinctHelper.ComputePrecinctGrid(
+                        tileComponentBounds, resolution, _header.CodingStyle);
+
                     for (int py = 0; py < precinctsY; py++)
                     {
                         for (int px = 0; px < precinctsX; px++)
