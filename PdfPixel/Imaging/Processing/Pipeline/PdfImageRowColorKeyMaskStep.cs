@@ -7,7 +7,8 @@ namespace PdfPixel.Imaging.Processing.Pipeline;
 
 /// <summary>
 /// Appends an alpha channel to packed samples, at their bit depth: zero where every component lies within
-/// its color key range, the maximum code elsewhere.
+/// its color key range, the maximum code elsewhere. The components are multiplied by it: those of the pixels it masks
+/// out become zero.
 /// </summary>
 public sealed class PdfImageRowColorKeyMaskStep : IPdfImageRowProcessingStep
 {
@@ -102,17 +103,16 @@ public sealed class PdfImageRowColorKeyMaskStep : IPdfImageRowProcessingStep
 
         for (int x = 0; x < _width; x++)
         {
-            var isKeyed = true;
+            for (int component = 0; component < _componentCount; component++)
+            {
+                _codes[component] = reader.Read();
+            }
+
+            bool isKeyed = IsKeyed();
 
             for (int component = 0; component < _componentCount; component++)
             {
-                uint code = reader.Read();
-                writer.WriteBits(_bitsPerComponent, code);
-
-                if (code < _ranges[component * 2] || code > _ranges[(component * 2) + 1])
-                {
-                    isKeyed = false;
-                }
+                writer.WriteBits(_bitsPerComponent, isKeyed ? 0u : _codes[component]);
             }
 
             writer.WriteBits(_bitsPerComponent, isKeyed ? 0u : _maximumCode);
@@ -132,27 +132,39 @@ public sealed class PdfImageRowColorKeyMaskStep : IPdfImageRowProcessingStep
         for (int x = _width - 1; x >= 0; x--)
         {
             int inputIndex = x * _componentCount;
-            var isKeyed = true;
 
             for (int component = 0; component < _componentCount; component++)
             {
-                uint code = PdfPackedSamples.Read(ref row, inputIndex + component, _bitsPerComponent);
-                _codes[component] = code;
-
-                if (code < _ranges[component * 2] || code > _ranges[(component * 2) + 1])
-                {
-                    isKeyed = false;
-                }
+                _codes[component] = PdfPackedSamples.Read(ref row, inputIndex + component, _bitsPerComponent);
             }
 
+            bool isKeyed = IsKeyed();
             int outputIndex = x * outputStride;
 
             for (int component = 0; component < _componentCount; component++)
             {
-                PdfPackedSamples.Write(ref row, outputIndex + component, _bitsPerComponent, _codes[component]);
+                PdfPackedSamples.Write(ref row, outputIndex + component, _bitsPerComponent, isKeyed ? 0u : _codes[component]);
             }
 
             PdfPackedSamples.Write(ref row, outputIndex + _componentCount, _bitsPerComponent, isKeyed ? 0u : _maximumCode);
         }
+    }
+
+    /// <summary>
+    /// Returns whether every code of the pixel last read lies within its color key range.
+    /// </summary>
+    private bool IsKeyed()
+    {
+        for (int component = 0; component < _componentCount; component++)
+        {
+            uint code = _codes[component];
+
+            if (code < _ranges[component * 2] || code > _ranges[(component * 2) + 1])
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

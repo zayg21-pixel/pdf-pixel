@@ -1,5 +1,6 @@
 using PdfPixel.Objects;
 using System;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -11,9 +12,10 @@ namespace PdfPixel.Imaging.Processing.Pipeline;
 /// </summary>
 public sealed class PdfImageRowDecodeStep : IPdfImageRowProcessingStep
 {
-    private readonly float[] _minimum;
-    private readonly float[] _scale;
-    private readonly int _channelCount;
+    // The minimum and the scale of every channel, repeated over a whole number of pixels as long as a whole number of
+    // vectors; channels after the components map onto themselves.
+    private readonly float[] _minimumPattern;
+    private readonly float[] _scalePattern;
 
     /// <summary>
     /// Initializes a step mapping components onto <paramref name="decode"/>.
@@ -32,14 +34,24 @@ public sealed class PdfImageRowDecodeStep : IPdfImageRowProcessingStep
             throw new ArgumentOutOfRangeException(nameof(channelCount), "A pixel holds fewer channels than decode ranges.");
         }
 
-        _channelCount = channelCount;
-        _minimum = new float[decode.Length];
-        _scale = new float[decode.Length];
+        int patternLength = channelCount * Vector<float>.Count;
+        _minimumPattern = new float[patternLength];
+        _scalePattern = new float[patternLength];
 
-        for (int component = 0; component < decode.Length; component++)
+        for (int index = 0; index < patternLength; index++)
         {
-            _minimum[component] = decode[component].Min;
-            _scale[component] = decode[component].Max - decode[component].Min;
+            int channel = index % channelCount;
+
+            if (channel < decode.Length)
+            {
+                _minimumPattern[index] = decode[channel].Min;
+                _scalePattern[index] = decode[channel].Max - decode[channel].Min;
+            }
+            else
+            {
+                _minimumPattern[index] = 0f;
+                _scalePattern[index] = 1f;
+            }
         }
     }
 
@@ -61,27 +73,41 @@ public sealed class PdfImageRowDecodeStep : IPdfImageRowProcessingStep
     public void Process(ReadOnlySpan<byte> input, Span<byte> output)
     {
         ReadOnlySpan<float> samples = MemoryMarshal.Cast<byte, float>(input);
-        int componentCount = _minimum.Length;
-        int width = samples.Length / _channelCount;
+        int sampleCount = samples.Length;
+        int patternLength = _minimumPattern.Length;
         ref float sample = ref MemoryMarshal.GetReference(samples);
         ref float destination = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(output));
-        ref float minimum = ref _minimum[0];
-        ref float scale = ref _scale[0];
+        ref float minimum = ref _minimumPattern[0];
+        ref float scale = ref _scalePattern[0];
+        int index = 0;
 
-        for (int x = 0; x < width; x++)
+        if (Vector.IsHardwareAccelerated)
         {
-            for (int component = 0; component < componentCount; component++)
-            {
-                Unsafe.Add(ref destination, component) = Unsafe.Add(ref minimum, component) + (Unsafe.Add(ref sample, component) * Unsafe.Add(ref scale, component));
-            }
+            int vectorLength = Vector<float>.Count;
 
-            for (int channel = componentCount; channel < _channelCount; channel++)
+            for (; index + patternLength <= sampleCount; index += patternLength)
             {
-                Unsafe.Add(ref destination, channel) = Unsafe.Add(ref sample, channel);
-            }
+                for (int offset = 0; offset < patternLength; offset += vectorLength)
+                {
+                    Vector<float> samplesVector = Unsafe.ReadUnaligned<Vector<float>>(ref Unsafe.As<float, byte>(ref Unsafe.Add(ref sample, index + offset)));
+                    Vector<float> minimumVector = Unsafe.ReadUnaligned<Vector<float>>(ref Unsafe.As<float, byte>(ref Unsafe.Add(ref minimum, offset)));
+                    Vector<float> scaleVector = Unsafe.ReadUnaligned<Vector<float>>(ref Unsafe.As<float, byte>(ref Unsafe.Add(ref scale, offset)));
 
-            sample = ref Unsafe.Add(ref sample, _channelCount);
-            destination = ref Unsafe.Add(ref destination, _channelCount);
+                    Unsafe.WriteUnaligned(ref Unsafe.As<float, byte>(ref Unsafe.Add(ref destination, index + offset)), minimumVector + (samplesVector * scaleVector));
+                }
+            }
+        }
+
+        for (int offset = 0; index < sampleCount; index++)
+        {
+            Unsafe.Add(ref destination, index) = Unsafe.Add(ref minimum, offset) + (Unsafe.Add(ref sample, index) * Unsafe.Add(ref scale, offset));
+
+            offset++;
+
+            if (offset == patternLength)
+            {
+                offset = 0;
+            }
         }
     }
 }

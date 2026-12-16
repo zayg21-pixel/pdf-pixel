@@ -52,25 +52,45 @@ public sealed class PdfPalette
     /// Returns the color <paramref name="index"/> selects, in <see cref="BaseColorSpace"/>, rounding it to the nearest
     /// integer with 0.5 rounded up. An index outside 0 to <see cref="HighestIndex"/> selects the nearest valid color.
     /// </summary>
-    public PdfColor GetColor(float index) => GetColor((int)Math.Floor(index + 0.5f));
+    public PdfColor GetColor(float index) => GetColor(GetIndex(index));
+
+    /// <summary>
+    /// Returns the index <paramref name="index"/> selects: rounded to the nearest integer with 0.5 rounded up, and an
+    /// index outside 0 to <see cref="HighestIndex"/> taken as the nearest valid one.
+    /// </summary>
+    public int GetIndex(float index) => Math.Max(0, Math.Min(HighestIndex, (int)Math.Floor(index + 0.5f)));
+
+    /// <summary>
+    /// Returns the lookup byte of base component <paramref name="component"/> of the color at
+    /// <paramref name="index"/>, zero where the lookup string ends before it.
+    /// </summary>
+    public byte GetLookupValue(int index, int component)
+    {
+        int lookupIndex = (index * _componentCount) + component;
+
+        return (lookupIndex < Lookup.Length) ? Lookup[lookupIndex] : (byte)0;
+    }
 
     private float[] CreateColors()
     {
         PdfRange[]? componentRanges = BaseColorSpace.ComponentRanges;
         var colors = new float[(HighestIndex + 1) * _componentCount];
 
-        for (int colorIndex = 0; colorIndex < colors.Length; colorIndex++)
+        for (int index = 0; index <= HighestIndex; index++)
         {
-            byte lookupValue = (colorIndex < Lookup.Length) ? Lookup[colorIndex] : (byte)0;
-            float normalizedValue = lookupValue / MaximumLookupValue;
+            for (int component = 0; component < _componentCount; component++)
+            {
+                float normalizedValue = GetLookupValue(index, component) / MaximumLookupValue;
+                int colorIndex = (index * _componentCount) + component;
 
-            if (componentRanges != null)
-            {
-                colors[colorIndex] = componentRanges[colorIndex % _componentCount].Denormalize(normalizedValue);
-            }
-            else
-            {
-                colors[colorIndex] = normalizedValue;
+                if (componentRanges != null)
+                {
+                    colors[colorIndex] = componentRanges[component].Denormalize(normalizedValue);
+                }
+                else
+                {
+                    colors[colorIndex] = normalizedValue;
+                }
             }
         }
 

@@ -6,19 +6,17 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Imaging.Processing.Pipeline;
 
 /// <summary>
-/// Resizes samples onto a destination grid, giving float samples: every destination sample of a component is the
-/// mean of that component's source samples in its footprint along each axis.
-/// Along an axis that shrinks the footprint is the source samples whose centers lie in the destination sample's cell,
-/// along one that grows the sample under its center. Packed integer samples are summed as codes and divided by the
-/// largest code, giving values in the range 0 to 1; float samples are averaged as they are.
+/// Resizes packed integer samples onto a destination grid, giving float samples: every destination sample of a
+/// component is the mean of that component's source codes in its footprint along each axis, divided by the largest
+/// code, in the range 0 to 1. Along an axis that shrinks the footprint is the source samples whose centers lie in the
+/// destination sample's cell, along one that grows the sample under its center.
 /// </summary>
 public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
 {
     private const int ByteBitsPerComponent = 8;
-    private const int FloatBitsPerComponent = sizeof(float) * 8;
+    private const int MaximumBitsPerComponent = 16;
 
     private readonly int _components;
-    private readonly PdfImageSampleFormat _format;
     private readonly int _bitsPerComponent;
     private readonly int _destinationWidth;
     private readonly int _destinationHeight;
@@ -26,10 +24,10 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
     private readonly int _sourceHeight;
     private readonly int[] _columnStarts;
     private readonly int[] _columnEnds;
-    private readonly double[] _columnScales;
+    private readonly float[] _columnScales;
     private readonly int[] _rowStarts;
     private readonly int[] _rowEnds;
-    private readonly double[] _sums;
+    private readonly long[] _sums;
 
     private int _nextDestinationRow;
 
@@ -37,13 +35,11 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
     /// Initializes a step resizing source samples onto destination samples.
     /// </summary>
     /// <param name="components">Number of components in each pixel.</param>
-    /// <param name="format">How the source samples are stored.</param>
-    /// <param name="bitsPerComponent">Bit depth of each source sample: 1 to 16 for integer samples, 32 for floats.</param>
+    /// <param name="bitsPerComponent">Bit depth of each source sample, 1 to 16.</param>
     /// <param name="horizontal">How destination columns map onto source columns.</param>
     /// <param name="vertical">How destination rows map onto source rows.</param>
     public PdfImageRowResizeStep(
         int components,
-        PdfImageSampleFormat format,
         int bitsPerComponent,
         in PdfImageRowAxisMapping horizontal,
         in PdfImageRowAxisMapping vertical)
@@ -53,31 +49,25 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
             throw new ArgumentOutOfRangeException(nameof(components), "Component count must be positive.");
         }
 
-        if (format == PdfImageSampleFormat.Integer && (bitsPerComponent < 1 || bitsPerComponent > 16))
+        if (bitsPerComponent < 1 || bitsPerComponent > MaximumBitsPerComponent)
         {
-            throw new ArgumentOutOfRangeException(nameof(bitsPerComponent), "Integer samples must have 1 to 16 bits per component.");
-        }
-
-        if (format == PdfImageSampleFormat.Float && bitsPerComponent != FloatBitsPerComponent)
-        {
-            throw new ArgumentOutOfRangeException(nameof(bitsPerComponent), "Float samples must have 32 bits per component.");
+            throw new ArgumentOutOfRangeException(nameof(bitsPerComponent), "Samples must have 1 to 16 bits per component.");
         }
 
         int destinationWidth = horizontal.DestinationCount;
         int destinationHeight = vertical.DestinationCount;
-        double largestValue = (format == PdfImageSampleFormat.Integer) ? (1L << bitsPerComponent) - 1 : 1;
+        float largestCode = (1 << bitsPerComponent) - 1;
 
         _components = components;
-        _format = format;
         _bitsPerComponent = bitsPerComponent;
         _destinationWidth = destinationWidth;
         _destinationHeight = destinationHeight;
         _columnStarts = new int[destinationWidth];
         _columnEnds = new int[destinationWidth];
-        _columnScales = new double[destinationWidth];
+        _columnScales = new float[destinationWidth];
         _rowStarts = new int[destinationHeight];
         _rowEnds = new int[destinationHeight];
-        _sums = new double[destinationWidth * components];
+        _sums = new long[destinationWidth * components];
 
         int columnStart = horizontal.SourceCount;
         int columnEnd = 0;
@@ -87,7 +77,7 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
             PdfImageRowSampleRange footprint = horizontal.GetFootprint(destinationColumn);
             _columnStarts[destinationColumn] = footprint.Start;
             _columnEnds[destinationColumn] = footprint.End;
-            _columnScales[destinationColumn] = 1 / (footprint.Count * largestValue);
+            _columnScales[destinationColumn] = 1 / (footprint.Count * largestCode);
             columnStart = Math.Min(columnStart, footprint.Start);
             columnEnd = Math.Max(columnEnd, footprint.End);
         }
@@ -220,11 +210,7 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
     /// </summary>
     private void AccumulateRow(ref byte row)
     {
-        if (_format == PdfImageSampleFormat.Float)
-        {
-            AccumulateFloats(ref Unsafe.As<byte, float>(ref row));
-        }
-        else if (_bitsPerComponent == 1 && _components == 1)
+        if (_bitsPerComponent == 1 && _components == 1)
         {
             AccumulateBits(ref row);
         }
@@ -243,37 +229,9 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
 #else
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void AccumulateFloats(ref float row)
-    {
-        int components = _components;
-        ref double sum = ref _sums[0];
-        ref int columnStart = ref _columnStarts[0];
-        ref int columnEnd = ref _columnEnds[0];
-
-        for (int column = 0; column < _destinationWidth; column++)
-        {
-            int sampleEnd = Unsafe.Add(ref columnEnd, column);
-
-            for (int sample = Unsafe.Add(ref columnStart, column); sample < sampleEnd; sample += components)
-            {
-                for (int component = 0; component < components; component++)
-                {
-                    Unsafe.Add(ref sum, component) += Unsafe.Add(ref row, sample + component);
-                }
-            }
-
-            sum = ref Unsafe.Add(ref sum, components);
-        }
-    }
-
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-#endif
     private void AccumulateBits(ref byte row)
     {
-        ref double sum = ref _sums[0];
+        ref long sum = ref _sums[0];
         ref int columnStart = ref _columnStarts[0];
         ref int columnEnd = ref _columnEnds[0];
 
@@ -291,7 +249,7 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
     private void AccumulateBytes(ref byte row)
     {
         int components = _components;
-        ref double sum = ref _sums[0];
+        ref long sum = ref _sums[0];
         ref int columnStart = ref _columnStarts[0];
         ref int columnEnd = ref _columnEnds[0];
 
@@ -320,7 +278,7 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
     {
         int components = _components;
         int bitsPerComponent = _bitsPerComponent;
-        ref double sum = ref _sums[0];
+        ref long sum = ref _sums[0];
         ref int columnStart = ref _columnStarts[0];
         ref int columnEnd = ref _columnEnds[0];
 
@@ -352,18 +310,18 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
     private void WriteAverages(in Span<float> destination, int rowCount)
     {
         int components = _components;
-        double rowScale = 1.0 / rowCount;
-        ref double sum = ref _sums[0];
-        ref double columnScale = ref _columnScales[0];
+        float rowScale = 1f / rowCount;
+        ref long sum = ref _sums[0];
+        ref float columnScale = ref _columnScales[0];
         ref float value = ref MemoryMarshal.GetReference(destination);
 
         for (int column = 0; column < _destinationWidth; column++)
         {
-            double scale = Unsafe.Add(ref columnScale, column) * rowScale;
+            float scale = Unsafe.Add(ref columnScale, column) * rowScale;
 
             for (int component = 0; component < components; component++)
             {
-                Unsafe.Add(ref value, component) = (float)(Unsafe.Add(ref sum, component) * scale);
+                Unsafe.Add(ref value, component) = Unsafe.Add(ref sum, component) * scale;
             }
 
             sum = ref Unsafe.Add(ref sum, components);

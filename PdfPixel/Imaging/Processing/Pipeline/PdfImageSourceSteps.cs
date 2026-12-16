@@ -1,5 +1,4 @@
 using PdfPixel.Color.ColorSpace;
-using PdfPixel.Color.Transform;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Decoding;
 using PdfPixel.Memory;
@@ -11,11 +10,13 @@ namespace PdfPixel.Imaging.Processing.Pipeline;
 
 /// <summary>
 /// The row-processing steps of one image source, its colors, its mask or its stencil, around the resize to a
-/// destination size: unpack, Decode, color key and palette lookup, and the rows they produce.
+/// destination size: color key and palette lookup on the codes, the resize to floats, and Decode, and the rows they
+/// produce.
 /// </summary>
 public sealed class PdfImageSourceSteps
 {
     private const int FloatBitsPerComponent = sizeof(float) * 8;
+    private const int LookupBitsPerComponent = 8;
 
     private readonly PdfImageSampleInfo _samples;
     private readonly PdfRange[]? _decode;
@@ -36,6 +37,7 @@ public sealed class PdfImageSourceSteps
         _palette = palette;
         ComponentCount = componentCount;
         Interpolation = interpolation;
+        CodeBitsPerComponent = (palette != null) ? LookupBitsPerComponent : samples.BitsPerComponent;
     }
 
     /// <summary>
@@ -54,15 +56,10 @@ public sealed class PdfImageSourceSteps
     public int ChannelCount => ComponentCount + ((_colorKey != null) ? 1 : 0);
 
     /// <summary>
-    /// Gets whether the source, without palette or color key, is resized by averaging its packed codes before
-    /// Decode.
+    /// Gets the bits per component of the codes the resize reads: the palette's lookup values for an indexed image,
+    /// otherwise the source's samples.
     /// </summary>
-    public bool AveragesCodes => _palette == null && _colorKey == null;
-
-    /// <summary>
-    /// Gets the bits per component of the source's samples.
-    /// </summary>
-    public int BitsPerComponent => _samples.BitsPerComponent;
+    public int CodeBitsPerComponent { get; }
 
     /// <summary>
     /// Returns the steps of an image's colors: <paramref name="decode"/> applied to its codes, or to the palette's indices
@@ -285,8 +282,8 @@ public sealed class PdfImageSourceSteps
     }
 
     /// <summary>
-    /// Returns the steps resizing to the destination by <see cref="Interpolation"/>, on packed codes or on floats after a
-    /// palette or color key, and the source window they read.
+    /// Returns the steps resizing the packed codes to the destination by <see cref="Interpolation"/>, giving floats, and
+    /// the source window they read.
     /// </summary>
     private (IPdfImageRowProcessingStep[] Steps, PdfIntegerRectangle Window) CreateResize(
         IPdfImageDecoder decoder,
@@ -360,14 +357,7 @@ public sealed class PdfImageSourceSteps
             int top = vertical.GetNearestSource(0);
             PdfIntegerRectangle window = new(left, top, left + horizontal.DestinationCount, top + vertical.DestinationCount);
 
-            if (AveragesCodes)
-            {
-                return ([new PdfImageRowUnpackStep(window.Width, ChannelCount, BitsPerComponent)], window);
-            }
-            else
-            {
-                return ([], window);
-            }
+            return ([new PdfImageRowUnpackStep(window.Width, ChannelCount, CodeBitsPerComponent)], window);
         }
         else
         {
@@ -391,14 +381,7 @@ public sealed class PdfImageSourceSteps
         PdfIntegerRectangle window = new(columns.InputRange.Start, rows.InputRange.Start, columns.InputRange.End, rows.InputRange.End);
         PdfImageRowInterpolationStep resampling = new(ChannelCount, columns, rows);
 
-        if (AveragesCodes)
-        {
-            return ([new PdfImageRowUnpackStep(window.Width, ChannelCount, BitsPerComponent), resampling], window);
-        }
-        else
-        {
-            return ([resampling], window);
-        }
+        return ([new PdfImageRowUnpackStep(window.Width, ChannelCount, CodeBitsPerComponent), resampling], window);
     }
 
     /// <summary>
@@ -434,33 +417,40 @@ public sealed class PdfImageSourceSteps
     }
 
     private PdfImageRowResizeStep CreateBoxResize(in PdfImageRowAxisMapping horizontal, in PdfImageRowAxisMapping vertical)
-    {
-        if (AveragesCodes)
-        {
-            return new PdfImageRowResizeStep(ChannelCount, PdfImageSampleFormat.Integer, BitsPerComponent, horizontal, vertical);
-        }
-        else
-        {
-            return new PdfImageRowResizeStep(ChannelCount, PdfImageSampleFormat.Float, FloatBitsPerComponent, horizontal, vertical);
-        }
-    }
+        => new(ChannelCount, CodeBitsPerComponent, horizontal, vertical);
 
+    /// <summary>
+    /// Returns the steps of rows of <paramref name="width"/> samples: the color key and the palette lookup on the codes,
+    /// <paramref name="resizeSteps"/> from the codes to floats, the color key's alpha divided out, then Decode, or the
+    /// ranges of the palette's base color space.
+    /// </summary>
     private IPdfImageRowProcessingStep[] CreateSteps(int width, IPdfImageRowProcessingStep[] resizeSteps)
     {
         List<IPdfImageRowProcessingStep> steps = [];
+        bool hasColorKey = _colorKey != null;
+        PdfRange[]? decode = _decode;
 
-        if (AveragesCodes)
+        if (_colorKey != null)
         {
-            steps.AddRange(resizeSteps);
-
-            if (_decode != null && !IsUnitDecode(_decode))
-            {
-                steps.Add(new PdfImageRowDecodeStep(_decode, ChannelCount));
-            }
+            steps.Add(new PdfImageRowColorKeyMaskStep(width, _samples.ComponentCount, _samples.BitsPerComponent, _colorKey));
         }
-        else
+
+        if (_palette != null && _decode != null)
         {
-            AddUnpackedSteps(steps, width, resizeSteps);
+            steps.Add(new PdfImageRowLookupStep(_palette, _decode[0], width, _samples.BitsPerComponent, hasColorKey));
+            decode = GetComponentRanges(_palette.BaseColorSpace, ComponentCount);
+        }
+
+        steps.AddRange(resizeSteps);
+
+        if (hasColorKey)
+        {
+            steps.Add(new PdfImageRowUnpremultiplyStep(ComponentCount, PdfImageSampleFormat.Float, FloatBitsPerComponent));
+        }
+
+        if (decode != null && !IsUnitDecode(decode))
+        {
+            steps.Add(new PdfImageRowDecodeStep(decode, ChannelCount));
         }
 
         return steps.ToArray();
@@ -480,56 +470,5 @@ public sealed class PdfImageSourceSteps
         }
 
         return true;
-    }
-
-    /// <summary>
-    /// Adds the color key on raw codes, unpack and Decode or the palette lookup, and premultiplies by the key around
-    /// the resize.
-    /// </summary>
-    private void AddUnpackedSteps(List<IPdfImageRowProcessingStep> steps, int width, IPdfImageRowProcessingStep[] resizeSteps)
-    {
-        int bitsPerComponent = _samples.BitsPerComponent;
-        int componentCount = _samples.ComponentCount;
-        bool hasColorKey = _colorKey != null;
-
-        if (_colorKey != null)
-        {
-            steps.Add(new PdfImageRowColorKeyMaskStep(width, componentCount, bitsPerComponent, _colorKey));
-        }
-
-        if (_palette != null && _decode != null)
-        {
-            steps.Add(new PdfImageRowLookupStep(CreatePaletteSampler(_palette, _decode), width, bitsPerComponent, ComponentCount, hasColorKey));
-        }
-        else
-        {
-            steps.Add(new PdfImageRowUnpackStep(width, ChannelCount, bitsPerComponent));
-
-            if (_decode != null && !IsUnitDecode(_decode))
-            {
-                steps.Add(new PdfImageRowDecodeStep(_decode, ChannelCount));
-            }
-        }
-
-        if (hasColorKey)
-        {
-            steps.Add(new PdfImageRowPremultiplyStep(ComponentCount, PdfImageSampleFormat.Float, FloatBitsPerComponent));
-        }
-
-        steps.AddRange(resizeSteps);
-
-        if (hasColorKey)
-        {
-            steps.Add(new PdfImageRowUnpremultiplyStep(ComponentCount, PdfImageSampleFormat.Float, FloatBitsPerComponent));
-        }
-    }
-
-    private static PdfColorSampler CreatePaletteSampler(PdfPalette palette, PdfRange[] decode)
-    {
-        int baseComponentCount = palette.BaseColorSpace.Components;
-        PdfChainedColorTransform baseIdentity = new(new ChainedColorTransform(), baseComponentCount, baseComponentCount);
-        IPdfColorTransform[] transforms = [new PdfDecodeColorTransform(decode), new PdfPaletteColorTransform(palette, baseIdentity)];
-
-        return new PdfColorSampler(transforms);
     }
 }

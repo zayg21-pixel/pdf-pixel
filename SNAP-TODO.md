@@ -6,12 +6,6 @@ Items are numbered per section (section.item); removing an item never renumbers 
 
 - 3.2 Type 3 image stencils rasterized once per quarter-pixel position.
 - 3.3 Type 3 glyph recordings cached.
-- 3.4 Knockout groups: pixels of an opaque Normal element composited as source over.
-- 3.5 Group shape plane only for layers with a knockout ancestor.
-- 3.6 Cache mask recordings.
-- 3.7 Shading cache per execution context.
-- 3.8 Cache source work repeated per tile (tiling period cells, shading grids).
-- 3.9 `PdfImageRowResizeStep`: integer sums for codes, float sums for floats, instead of `double` for every format.
 - 3.10 General vectorization of compositing for RGB and CMYK; storage layout.
 
 ## 4. Snap architecture

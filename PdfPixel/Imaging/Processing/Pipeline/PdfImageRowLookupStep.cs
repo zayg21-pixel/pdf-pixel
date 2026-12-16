@@ -1,4 +1,5 @@
-using PdfPixel.Color.Transform;
+using PdfPixel.Color.ColorSpace;
+using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using System;
 using System.Runtime.CompilerServices;
@@ -7,37 +8,40 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Imaging.Processing.Pipeline;
 
 /// <summary>
-/// Converts packed single-component samples of 1 to 16 bits to float colors through a table holding
-/// the <see cref="PdfColorSampler"/> result of every code. An alpha channel following the component, at the
-/// same bit depth, becomes a float in the range 0 to 1.
+/// Converts packed palette indices of 1 to 16 bits to the palette's 8-bit lookup values, one per base component. An
+/// alpha channel following the index, at the same bit depth, becomes an 8-bit alpha, and the lookup values are
+/// multiplied by it.
 /// </summary>
 public sealed class PdfImageRowLookupStep : IPdfImageRowProcessingStep
 {
     private const int MaximumBitsPerComponent = 16;
+    private const int BitsPerByte = 8;
+    private const uint ByteRounding = 128;
 
     private readonly int _width;
     private readonly int _bitsPerComponent;
     private readonly bool _isPowerOfTwoDepth;
-    private readonly int _outputComponentCount;
+    private readonly int _componentCount;
     private readonly bool _hasAlpha;
+    private readonly int _pixelStride;
+    private readonly bool _widens;
     private readonly int _requiredInputBits;
-    private readonly float _alphaScale;
-    private readonly float[] _colors;
-    private readonly int _outputSampleCount;
+    private readonly byte[] _lookupValues;
+    private readonly byte[]? _alphaValues;
 
     /// <summary>
     /// Initializes a step converting rows of <paramref name="width"/> pixels.
     /// </summary>
-    /// <param name="sampler">Sampler each code's color is taken from, reading one component in the range 0 to 1.</param>
+    /// <param name="palette">The palette the lookup values are taken from.</param>
+    /// <param name="indexDecode">The range each index code is decoded onto before it selects a color.</param>
     /// <param name="width">Number of pixels in each row.</param>
     /// <param name="bitsPerComponent">Bit depth of each sample, 1 to 16.</param>
-    /// <param name="outputComponentCount">Number of color components the sampler produces.</param>
-    /// <param name="hasAlpha">Whether an alpha channel follows the component of each pixel.</param>
-    public PdfImageRowLookupStep(PdfColorSampler sampler, int width, int bitsPerComponent, int outputComponentCount, bool hasAlpha)
+    /// <param name="hasAlpha">Whether an alpha channel follows the index of each pixel.</param>
+    public PdfImageRowLookupStep(PdfPalette palette, in PdfRange indexDecode, int width, int bitsPerComponent, bool hasAlpha)
     {
-        if (sampler == null)
+        if (palette == null)
         {
-            throw new ArgumentNullException(nameof(sampler));
+            throw new ArgumentNullException(nameof(palette));
         }
 
         if (width <= 0)
@@ -50,38 +54,45 @@ public sealed class PdfImageRowLookupStep : IPdfImageRowProcessingStep
             throw new ArgumentOutOfRangeException(nameof(bitsPerComponent), "Bits per component must be 1 to 16.");
         }
 
-        if (outputComponentCount <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(outputComponentCount), "Output component count must be positive.");
-        }
+        int componentCount = palette.BaseColorSpace.Components;
+        int samplesPerPixel = hasAlpha ? 2 : 1;
 
         _width = width;
         _bitsPerComponent = bitsPerComponent;
         _isPowerOfTwoDepth = (bitsPerComponent & (bitsPerComponent - 1)) == 0;
-        _outputComponentCount = outputComponentCount;
+        _componentCount = componentCount;
         _hasAlpha = hasAlpha;
-        _requiredInputBits = width * (hasAlpha ? 2 : 1) * bitsPerComponent;
+        _pixelStride = componentCount + (hasAlpha ? 1 : 0);
+        _widens = _pixelStride * BitsPerByte >= samplesPerPixel * bitsPerComponent;
+        _requiredInputBits = width * samplesPerPixel * bitsPerComponent;
 
         int codeCount = 1 << bitsPerComponent;
         float maximumCode = codeCount - 1;
-        _alphaScale = 1f / maximumCode;
-        _colors = new float[codeCount * outputComponentCount];
-
-        var component = new float[1];
-        var color = new float[Math.Max(outputComponentCount, sampler.OutputComponentCount)];
+        _lookupValues = new byte[codeCount * componentCount];
 
         for (int code = 0; code < codeCount; code++)
         {
-            component[0] = code / maximumCode;
-            sampler.Sample(ref component[0], ref color[0]);
-            color.AsSpan(0, outputComponentCount).CopyTo(_colors.AsSpan(code * outputComponentCount, outputComponentCount));
+            int index = palette.GetIndex(indexDecode.Denormalize(code / maximumCode));
+
+            for (int component = 0; component < componentCount; component++)
+            {
+                _lookupValues[(code * componentCount) + component] = palette.GetLookupValue(index, component);
+            }
         }
 
-        _outputSampleCount = width * (outputComponentCount + (hasAlpha ? 1 : 0));
+        if (hasAlpha)
+        {
+            _alphaValues = new byte[codeCount];
+
+            for (int code = 0; code < codeCount; code++)
+            {
+                _alphaValues[code] = (byte)Math.Round(code * byte.MaxValue / maximumCode, MidpointRounding.AwayFromZero);
+            }
+        }
     }
 
     /// <inheritdoc />
-    public int GetOutputLength(int inputLength) => _outputSampleCount * sizeof(float);
+    public int GetOutputLength(int inputLength) => _width * _pixelStride;
 
     /// <inheritdoc />
     public PdfImageOutputRow GetOutputRow(int inputRowIndex) => new(inputRowIndex, hasNextRow: false);
@@ -102,112 +113,109 @@ public sealed class PdfImageRowLookupStep : IPdfImageRowProcessingStep
             throw new ArgumentException("The input row holds fewer samples than the step converts.", nameof(input));
         }
 
-        Span<float> destination = MemoryMarshal.Cast<byte, float>(output);
+        bool isInPlace = Unsafe.AreSame(ref MemoryMarshal.GetReference(input), ref MemoryMarshal.GetReference(output));
 
-        if (!_isPowerOfTwoDepth || Unsafe.AreSame(ref MemoryMarshal.GetReference(input), ref MemoryMarshal.GetReference(output)))
+        if (isInPlace || !_isPowerOfTwoDepth)
         {
-            LookupFromEnd(input, destination);
-        }
-        else if (_hasAlpha)
-        {
-            LookupWithAlpha(input, destination);
+            LookupByPixel(ref MemoryMarshal.GetReference(input), ref MemoryMarshal.GetReference(output));
         }
         else
         {
-            LookupOpaque(input, destination);
+            LookupSequentially(input, output);
         }
     }
 
     /// <summary>
-    /// Looks the pixels up from the last to the first, each pixel's codes read before its floats are written, so that
-    /// the floats, wider than the codes, never reach a code still to be read in the row they share; also reads the
-    /// depths the fixed-length reader does not.
+    /// Looks the pixels up one by one, each pixel's codes read before its lookup values are written: from the last to
+    /// the first when the values are at least as wide as the codes, otherwise from the first to the last, so that the
+    /// values never reach a code still to be read in the row they share; also reads the depths the fixed-length reader
+    /// does not.
     /// </summary>
 #if NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
 #else
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void LookupFromEnd(in ReadOnlySpan<byte> input, in Span<float> destination)
+    private void LookupByPixel(ref byte source, ref byte destination)
     {
-        ref byte sourceReference = ref MemoryMarshal.GetReference(input);
-        ref float colorsReference = ref _colors[0];
         int samplesPerPixel = _hasAlpha ? 2 : 1;
-        int pixelStride = _outputComponentCount + (_hasAlpha ? 1 : 0);
-        ref float pixel = ref Unsafe.Add(ref MemoryMarshal.GetReference(destination), (_width - 1) * pixelStride);
+        int x = 0;
+        int step = 1;
 
-        for (int x = _width - 1; x >= 0; x--)
+        if (_widens)
+        {
+            x = _width - 1;
+            step = -1;
+        }
+
+        for (int count = 0; count < _width; count++, x += step)
         {
             int sampleIndex = x * samplesPerPixel;
-            uint code = PdfPackedSamples.Read(ref sourceReference, sampleIndex, _bitsPerComponent);
-            float alpha = 0;
+            uint code = PdfPackedSamples.Read(ref source, sampleIndex, _bitsPerComponent);
+            uint alphaCode = 0;
 
             if (_hasAlpha)
             {
-                alpha = PdfPackedSamples.Read(ref sourceReference, sampleIndex + 1, _bitsPerComponent) * _alphaScale;
+                alphaCode = PdfPackedSamples.Read(ref source, sampleIndex + 1, _bitsPerComponent);
             }
 
-            ref float color = ref Unsafe.Add(ref colorsReference, (int)code * _outputComponentCount);
-
-            for (int component = 0; component < _outputComponentCount; component++)
-            {
-                Unsafe.Add(ref pixel, component) = Unsafe.Add(ref color, component);
-            }
-
-            if (_hasAlpha)
-            {
-                Unsafe.Add(ref pixel, _outputComponentCount) = alpha;
-            }
-
-            pixel = ref Unsafe.Add(ref pixel, -pixelStride);
+            WritePixel(ref Unsafe.Add(ref destination, x * _pixelStride), code, alphaCode);
         }
     }
 
+    /// <summary>
+    /// Looks the pixels up from the first to the last, reading <paramref name="input"/> sequentially into a separate
+    /// <paramref name="output"/>.
+    /// </summary>
 #if NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
 #else
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void LookupOpaque(in ReadOnlySpan<byte> input, in Span<float> destination)
+    private void LookupSequentially(in ReadOnlySpan<byte> input, in Span<byte> output)
     {
         UintBitReaderFixedLength reader = new(input, _bitsPerComponent);
-        ref float colorsReference = ref _colors[0];
-        ref float destinationReference = ref MemoryMarshal.GetReference(destination);
-        int destinationIndex = 0;
+        ref byte destination = ref MemoryMarshal.GetReference(output);
 
         for (int x = 0; x < _width; x++)
         {
-            int colorStart = (int)reader.Read() * _outputComponentCount;
+            uint code = reader.Read();
+            uint alphaCode = 0;
 
-            for (int component = 0; component < _outputComponentCount; component++)
+            if (_hasAlpha)
             {
-                Unsafe.Add(ref destinationReference, destinationIndex++) = Unsafe.Add(ref colorsReference, colorStart + component);
+                alphaCode = reader.Read();
             }
+
+            WritePixel(ref destination, code, alphaCode);
+            destination = ref Unsafe.Add(ref destination, _pixelStride);
         }
     }
 
-#if NETSTANDARD2_0
+    /// <summary>
+    /// Writes the lookup values of <paramref name="code"/> at <paramref name="pixel"/>, followed, when the step has
+    /// alpha, by the 8-bit alpha of <paramref name="alphaCode"/> the values are multiplied by.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-#endif
-    private void LookupWithAlpha(in ReadOnlySpan<byte> input, in Span<float> destination)
+    private void WritePixel(ref byte pixel, uint code, uint alphaCode)
     {
-        UintBitReaderFixedLength reader = new(input, _bitsPerComponent);
-        ref float colorsReference = ref _colors[0];
-        ref float destinationReference = ref MemoryMarshal.GetReference(destination);
-        int destinationIndex = 0;
+        ref byte values = ref Unsafe.Add(ref _lookupValues[0], (int)code * _componentCount);
 
-        for (int x = 0; x < _width; x++)
+        if (_alphaValues == null)
         {
-            int colorStart = (int)reader.Read() * _outputComponentCount;
+            Unsafe.CopyBlockUnaligned(ref pixel, ref values, (uint)_componentCount);
+        }
+        else
+        {
+            uint alpha = _alphaValues[alphaCode];
 
-            for (int component = 0; component < _outputComponentCount; component++)
+            for (int component = 0; component < _componentCount; component++)
             {
-                Unsafe.Add(ref destinationReference, destinationIndex++) = Unsafe.Add(ref colorsReference, colorStart + component);
+                uint product = (Unsafe.Add(ref values, component) * alpha) + ByteRounding;
+                Unsafe.Add(ref pixel, component) = (byte)((product + (product >> BitsPerByte)) >> BitsPerByte);
             }
 
-            Unsafe.Add(ref destinationReference, destinationIndex++) = reader.Read() * _alphaScale;
+            Unsafe.Add(ref pixel, _componentCount) = (byte)alpha;
         }
     }
 }

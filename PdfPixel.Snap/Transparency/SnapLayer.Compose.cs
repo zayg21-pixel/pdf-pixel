@@ -231,7 +231,8 @@ internal sealed partial class SnapLayer
     {
         int count = row.Count;
 
-        if (!Knockout && SnapBlendFunctions.IsNormal(blendMode))
+        if ((!Knockout && SnapBlendFunctions.IsNormal(blendMode))
+            || IsOpaque(row, blendMode))
         {
             SnapElementCompositing.ComposeElement(row, results, groupShapes, ColorSpace, _componentCount);
 
@@ -252,13 +253,12 @@ internal sealed partial class SnapLayer
     }
 
     /// <summary>
-    /// Returns whether <paramref name="row"/> replaces the pixels it composites into: Normal into a non-knockout layer,
-    /// with coverage, alpha, mask and constant alpha 1.
+    /// Returns whether <paramref name="row"/> replaces the pixels it composites into: Normal, with coverage, alpha, mask
+    /// and constant alpha 1.
     /// </summary>
     private bool IsOpaque(in SnapSourceRow row, PdfBlendMode blendMode)
     {
-        return !Knockout
-            && SnapBlendFunctions.IsNormal(blendMode)
+        return SnapBlendFunctions.IsNormal(blendMode)
             && row.ConstantAlpha == 1f
             && row.Coverage.IsOne
             && row.Alpha.IsOne
