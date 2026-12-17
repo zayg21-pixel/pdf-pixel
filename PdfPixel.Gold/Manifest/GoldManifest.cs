@@ -19,6 +19,8 @@ internal sealed class GoldManifest
         WriteIndented = true,
     };
 
+    private static readonly GoldJsonContext JsonContext = new(SerializerOptions);
+
     /// <summary>
     /// Registered PDFs, sorted by file name.
     /// </summary>
@@ -30,7 +32,7 @@ internal sealed class GoldManifest
     public static GoldManifest Load(string path)
     {
         using FileStream input = File.OpenRead(path);
-        GoldManifest? manifest = JsonSerializer.Deserialize<GoldManifest>(input, SerializerOptions);
+        GoldManifest? manifest = JsonSerializer.Deserialize(input, JsonContext.GoldManifest);
 
         if (manifest == null)
         {
@@ -47,7 +49,7 @@ internal sealed class GoldManifest
     {
         Files.Sort(static (left, right) => StringComparer.OrdinalIgnoreCase.Compare(left.Name, right.Name));
 
-        File.WriteAllText(path, JsonSerializer.Serialize(this, SerializerOptions) + Environment.NewLine);
+        File.WriteAllText(path, JsonSerializer.Serialize(this, JsonContext.GoldManifest) + Environment.NewLine);
     }
 
     // A short run leaves out the PDFs registered as full-run members; an explicit filter overrides

@@ -84,11 +84,6 @@ public sealed class PdfClockCache<TKey, TValue>
         {
             ref Slot slot = ref _slots[slotIndex];
             slot.AcquireCount--;
-
-            if (slot.AcquireCount <= 0)
-            {
-                Drop(slotIndex);
-            }
         }
     }
 
