@@ -161,7 +161,7 @@ public sealed partial class PdfSnapSurface
 
         if (source.TransferFunction != null)
         {
-            return new IPdfImageRowProcessingStep[] { valueStep, new SnapTransferRowStep(source.TransferFunction.Functions[GrayTransferFunctionIndex]) };
+            return new IPdfImageRowProcessingStep[] { valueStep, new SnapTransferRowStep(source.TransferFunction) };
         }
         else
         {
@@ -209,12 +209,7 @@ public sealed partial class PdfSnapSurface
 
         if (source.TransferFunction != null)
         {
-            ReadOnlySpan<float> transferred = source.TransferFunction.Functions[GrayTransferFunctionIndex].Evaluate(value);
-
-            if (!transferred.IsEmpty)
-            {
-                value = transferred[0];
-            }
+            value = source.TransferFunction.TransferGray(value);
         }
 
         return Math.Max(0, Math.Min(1, value));

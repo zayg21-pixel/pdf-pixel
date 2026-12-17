@@ -1,5 +1,5 @@
-using PdfPixel.Functions;
 using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Rendering;
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -7,13 +7,13 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Snap.Transparency;
 
 /// <summary>
-/// Passes each float value through a transfer function, clamped to 0 to 1; a function giving no output keeps the value.
+/// Passes each float value through the gray function of a transfer function, clamped to 0 to 1.
 /// </summary>
 internal sealed class SnapTransferRowStep : IPdfImageRowProcessingStep
 {
-    private readonly PdfFunction _function;
+    private readonly PdfTransferFunction _transferFunction;
 
-    public SnapTransferRowStep(PdfFunction function) => _function = function ?? throw new ArgumentNullException(nameof(function));
+    public SnapTransferRowStep(PdfTransferFunction transferFunction) => _transferFunction = transferFunction;
 
     /// <inheritdoc />
     public int GetOutputLength(int inputLength) => inputLength;
@@ -37,15 +37,7 @@ internal sealed class SnapTransferRowStep : IPdfImageRowProcessingStep
         // TODO: evaluate the function through a lookup, the way the ICC TRC is, instead of once per value.
         for (int index = 0; index < values.Length; index++)
         {
-            float value = source;
-            ReadOnlySpan<float> transferred = _function.Evaluate(value);
-
-            if (!transferred.IsEmpty)
-            {
-                value = transferred[0];
-            }
-
-            result = Math.Max(0, Math.Min(1, value));
+            result = Math.Max(0, Math.Min(1, _transferFunction.TransferGray(source)));
             source = ref Unsafe.Add(ref source, 1);
             result = ref Unsafe.Add(ref result, 1);
         }

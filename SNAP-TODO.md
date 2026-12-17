@@ -29,7 +29,6 @@ Items are numbered per section (section.item); removing an item never renumbers 
 
 - 8.1 Transfer function applied only where the topmost object is fully opaque (alpha 1, Normal blend, no soft mask), the default one elsewhere.
 - 8.2 Transfer function through a lookup; 16-bit precision of the ICC TRC lookup.
-- 8.3 The transfer function is not applied to spot components (TODO in `SnapColorConverter.cs`).
 
 ## 9. Type 3 text command
 

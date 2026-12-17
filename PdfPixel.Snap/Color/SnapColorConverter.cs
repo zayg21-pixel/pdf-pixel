@@ -1,8 +1,6 @@
 using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Transform;
-using PdfPixel.Functions;
-using PdfPixel.Objects;
 using PdfPixel.Rendering;
 using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Transparency;
@@ -18,20 +16,17 @@ namespace PdfPixel.Snap.Color;
 /// </summary>
 internal sealed class SnapColorConverter
 {
-    private const int GrayFunctionIndex = 3;
-
-    private static readonly PdfRange ComplementRange = new(1f, 0f);
-
     private readonly uint _processByteCount;
     private readonly uint _componentByteCount;
     private readonly int _processComponentCount;
     private readonly int _componentCount;
     private readonly int _sourceProcessComponentCount;
-    private readonly PdfColorSampler _sampler;
+    private readonly IPdfColorTransform _colorTransform;
     private readonly SnapSpotMixer? _spotMixer;
     private readonly IPdfColorTransform? _deviceCmykTransform;
     private readonly PdfColorantComponent[]? _colorantComponents;
     private readonly PdfPalette? _palette;
+    private readonly PdfTransferFunction? _transferFunction;
     private readonly bool _copiesSpotColorants;
     private readonly bool _paintsAllSpotColorants;
     private readonly float _unpaintedProcessValue;
@@ -46,12 +41,13 @@ internal sealed class SnapColorConverter
         _processComponentCount = targetComponentCount;
         _componentCount = targetComponentCount + key.TargetSpotColorants.Count;
         _spotMixer = spotMixer;
+        _transferFunction = key.TransferFunction;
         _copiesSpotColorants = key.SourceSpotColorants.Count > 0 && !key.MixesSpotColorants;
         IsIdentity = key.TransferFunction == null
             && spotMixer == null
             && ReferenceEquals(key.SourceColorSpace, key.TargetColorSpace);
 
-        IPdfColorTransform colorTransform = PdfColorTransformFactory.Create(
+        _colorTransform = PdfColorTransformFactory.Create(
             key.SourceColorSpace,
             key.SourceDeviceColorMapping,
             key.TargetColorSpace,
@@ -59,22 +55,13 @@ internal sealed class SnapColorConverter
             key.RenderingIntent,
             key.UseBlackPointCompensation);
 
-        if (key.TransferFunction == null)
-        {
-            _sampler = new PdfColorSampler([colorTransform]);
-        }
-        else
-        {
-            _sampler = new PdfColorSampler(CreateTransferTransforms(colorTransform, key.TransferFunction, key.TargetColorSpace.GetBlendingColorModel()));
-        }
-
         if (IsIdentity)
         {
             _sourceProcessComponentCount = targetComponentCount;
         }
         else
         {
-            _sourceProcessComponentCount = _sampler.InputComponentCount;
+            _sourceProcessComponentCount = _colorTransform.InputComponentCount;
         }
 
         SourceComponentCount = _sourceProcessComponentCount + key.SourceSpotColorants.Count;
@@ -183,7 +170,7 @@ internal sealed class SnapColorConverter
             }
             else
             {
-                _sampler.Sample(ref components, ref destination);
+                _colorTransform.Transform(ref components, ref destination);
             }
 
             if (_copiesSpotColorants)
@@ -199,6 +186,11 @@ internal sealed class SnapColorConverter
                     Unsafe.Add(ref destination, component) = spotTint;
                 }
             }
+        }
+
+        if (_transferFunction != null)
+        {
+            ApplyTransferFunction(_transferFunction, ref destination);
         }
     }
 
@@ -282,7 +274,6 @@ internal sealed class SnapColorConverter
         Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref targetSpots), ref Unsafe.As<float, byte>(ref sourceSpots), spotByteCount);
     }
 
-    // TODO: The transfer function is not applied to colorants written directly into spot components.
     private void WriteColorants(PdfColorantComponent[] colorantComponents, ref float components, ref float destination)
     {
         Unsafe.InitBlockUnaligned(ref Unsafe.As<float, byte>(ref destination), 0, _componentByteCount);
@@ -307,6 +298,15 @@ internal sealed class SnapColorConverter
             {
                 Unsafe.Add(ref destination, colorantComponent.TargetComponent) = baseComponents[colorantComponent.SourceComponent];
             }
+        }
+    }
+
+    private void ApplyTransferFunction(PdfTransferFunction transferFunction, ref float destination)
+    {
+        for (int component = 0; component < _componentCount; component++)
+        {
+            ref float value = ref Unsafe.Add(ref destination, component);
+            value = transferFunction.Transfer(_processComponentCount, component, value);
         }
     }
 
@@ -344,38 +344,5 @@ internal sealed class SnapColorConverter
         }
 
         return bits;
-    }
-
-    private static IPdfColorTransform[] CreateTransferTransforms(IPdfColorTransform colorTransform, PdfTransferFunction transferFunction, SnapBlendingColorModel colorModel)
-    {
-        PdfFunction[] functions = transferFunction.Functions;
-
-        switch (colorModel)
-        {
-            case SnapBlendingColorModel.Gray:
-            {
-                PdfTransferFunctionColorTransform grayTransform = new([functions[GrayFunctionIndex]], 1);
-
-                return new IPdfColorTransform[] { colorTransform, grayTransform };
-            }
-            case SnapBlendingColorModel.Rgb:
-            {
-                PdfTransferFunctionColorTransform rgbTransform = new(functions, 3);
-
-                return new IPdfColorTransform[] { colorTransform, rgbTransform };
-            }
-            case SnapBlendingColorModel.Cmyk:
-            {
-                PdfRange[] complement = [ComplementRange, ComplementRange, ComplementRange, ComplementRange];
-                PdfDecodeColorTransform complementTransform = new(complement);
-                PdfTransferFunctionColorTransform cmykTransform = new(functions, 4);
-
-                return new IPdfColorTransform[] { colorTransform, complementTransform, cmykTransform, complementTransform };
-            }
-            default:
-            {
-                throw new NotSupportedException($"No transfer function applies to the {colorModel} color model.");
-            }
-        }
     }
 }

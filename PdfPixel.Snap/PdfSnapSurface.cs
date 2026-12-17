@@ -29,9 +29,6 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     // Pixels by which bounds are widened before skipping what lies outside the draw limits.
     private const float DrawLimitsMargin = 2;
 
-    // Index of the gray function among a transfer function's four.
-    private const int GrayTransferFunctionIndex = 3; // TODO: [HIGH] duplicated shall be on transfer function itself
-
     // The paint a group is composited with when the PDF gives it none: Normal, opaque, the default color conversion.
     private static readonly PdfPaint DefaultGroupPaint = new(PdfPaintStyle.Fill);
 
