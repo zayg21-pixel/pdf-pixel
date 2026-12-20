@@ -4,24 +4,23 @@ using PdfPixel.Memory;
 namespace PdfPixel.PdfPanel.Rendering;
 
 /// <summary>
-/// One square tile of a page on the tile grid of a scale and tile size: its rasterized content, the host's target the
-/// content is shown on with the page's overlay drawn over it, and the settings it was rasterized with, empty until it is
-/// rasterized.
+/// One tile of a page on the tile grid of a scale and tile size, covering the part of its grid cell on the page: its
+/// rasterized content, the host's target the content is shown on with the page's overlay drawn over it, both of the
+/// tile's own size, and the settings it was rasterized with, empty until it is rasterized.
 /// </summary>
 internal sealed class PdfPageTile
 {
     /// <summary>
     /// Initializes an empty tile at <paramref name="gridPoint"/> of the tile grid of <paramref name="scale"/> and
-    /// <paramref name="tileSize"/>.
+    /// <paramref name="tileSize"/>, covering <paramref name="pixels"/> of the page.
     /// </summary>
-    public PdfPageTile(float scale, int tileSize, in PdfIntegerPoint gridPoint)
+    public PdfPageTile(float scale, int tileSize, in PdfIntegerPoint gridPoint, in PdfIntegerRectangle pixels)
     {
         Scale = scale;
         TileSize = tileSize;
         GridPoint = gridPoint;
-
-        float tileContentSize = tileSize / scale;
-        Destination = PdfRectangle.FromLocationAndSize(gridPoint.X * tileContentSize, gridPoint.Y * tileContentSize, tileContentSize, tileContentSize);
+        Pixels = pixels;
+        Destination = PdfPageContentTiler.GetContentRectangle(pixels, scale);
     }
 
     /// <summary>
@@ -30,7 +29,7 @@ internal sealed class PdfPageTile
     public float Scale { get; }
 
     /// <summary>
-    /// Gets the edge length of the tile in device pixels.
+    /// Gets the edge length of the cells of the tile's grid in device pixels.
     /// </summary>
     public int TileSize { get; }
 
@@ -40,7 +39,12 @@ internal sealed class PdfPageTile
     public PdfIntegerPoint GridPoint { get; }
 
     /// <summary>
-    /// Gets the part of the page the whole tile covers, in content coordinates; it reaches past the page at its edges.
+    /// Gets the device pixels of the page the tile covers, its content and target the same size.
+    /// </summary>
+    public PdfIntegerRectangle Pixels { get; }
+
+    /// <summary>
+    /// Gets the part of the page the tile covers, in content coordinates.
     /// </summary>
     public PdfRectangle Destination { get; }
 

@@ -43,14 +43,22 @@ internal sealed class PdfPageTiles
     public PdfAnnotationStates? DynamicStates { get; set; }
 
     /// <summary>
-    /// Makes <paramref name="grid"/> of the tile grid of <paramref name="scale"/> and <paramref name="tileSize"/> the
-    /// current one, with an empty tile for each of its grid points the page holds no tile for,
-    /// <paramref name="visibleRegion"/>, in content coordinates, the part of the page in view, <paramref name="rotation"/>
-    /// the rotation the page is shown at and <paramref name="settings"/> the settings the tiles are drawn with. Removes
-    /// the tiles of the current grid outside it, the empty tiles of earlier grids and the tiles of earlier grids replaced.
+    /// Makes <paramref name="grid"/> of the tile grid of <paramref name="scale"/> and <paramref name="tileSize"/> over the
+    /// page pixels <paramref name="pagePixels"/> the current one, with an empty tile for each of its grid points the page
+    /// holds no tile for, <paramref name="visibleRegion"/>, in content coordinates, the part of the page in view,
+    /// <paramref name="rotation"/> the rotation the page is shown at and <paramref name="settings"/> the settings the
+    /// tiles are drawn with. Removes the tiles of the current grid outside it, the empty tiles of earlier grids and the
+    /// tiles of earlier grids replaced.
     /// </summary>
     /// <returns>The rasterized tiles removed.</returns>
-    public List<PdfPageTile> Update(float scale, int tileSize, in PdfIntegerRectangle grid, in PdfRectangle visibleRegion, int rotation, PdfPageTileSettings settings)
+    public List<PdfPageTile> Update(
+        float scale,
+        int tileSize,
+        in PdfIntegerRectangle grid,
+        in PdfIntegerRectangle pagePixels,
+        in PdfRectangle visibleRegion,
+        int rotation,
+        PdfPageTileSettings settings)
     {
         Settings = settings;
         Rotation = rotation;
@@ -80,7 +88,7 @@ internal sealed class PdfPageTiles
 
                 if (FindTile(scale, tileSize, gridPoint) == null)
                 {
-                    _tiles.Add(new PdfPageTile(scale, tileSize, gridPoint));
+                    _tiles.Add(new PdfPageTile(scale, tileSize, gridPoint, PdfPageContentTiler.GetTilePixels(gridPoint, tileSize, pagePixels)));
                 }
             }
         }

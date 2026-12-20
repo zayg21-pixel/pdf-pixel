@@ -111,7 +111,7 @@ internal sealed class PdfPageContentTiler : IDisposable
 
         PdfIntegerRectangle pagePixels = GetPagePixels(page.Page, scale);
         PdfIntegerRectangle passPixels = PdfIntegerRectangle.Intersect(GetPassPixels(page.GridPoints), pagePixels);
-        PdfIntegerRectangle tilePixels = GetTilePixels(gridPoint, TileSize);
+        PdfIntegerRectangle tilePixels = GetTilePixels(gridPoint, TileSize, pagePixels);
         PdfRectangle visibleRegion = new(
             passPixels.Left - tilePixels.Left,
             passPixels.Top - tilePixels.Top,
@@ -128,7 +128,7 @@ internal sealed class PdfPageContentTiler : IDisposable
 
             try
             {
-                DrawTile(executionContext, page.Page, pageGroup, annotations, scale, tilePixels, pagePixels);
+                DrawTile(executionContext, page.Page, pageGroup, annotations, scale, tilePixels);
             }
             catch (OperationCanceledException)
             {
@@ -140,8 +140,8 @@ internal sealed class PdfPageContentTiler : IDisposable
                 return null;
             }
 
-            PdfPageRaster raster = PdfPageRaster.Rent(_memoryPool, TileSize, TileSize, ChannelOrder, PdfPanelMemoryCategory.Tiles);
-            _tileSamples.CopyRegion(new PdfIntegerRectangle(0, 0, TileSize, TileSize), raster.Samples);
+            PdfPageRaster raster = PdfPageRaster.Rent(_memoryPool, tilePixels.Width, tilePixels.Height, ChannelOrder, PdfPanelMemoryCategory.Tiles);
+            _tileSamples.CopyRegion(new PdfIntegerRectangle(0, 0, tilePixels.Width, tilePixels.Height), raster.Samples);
 
             return raster;
         }
@@ -266,32 +266,40 @@ internal sealed class PdfPageContentTiler : IDisposable
 
     /// <summary>
     /// Places the content space of a page at <paramref name="scale"/> on <paramref name="surface"/>, which holds the tile
-    /// at <paramref name="tilePixels"/>, clipped to the part of the page pixels <paramref name="pagePixels"/> the tile
-    /// covers.
+    /// at <paramref name="tilePixels"/>, clipped to them.
     /// </summary>
-    public static void TransformToTile(PdfSnapSurface surface, in PdfIntegerRectangle tilePixels, in PdfIntegerRectangle pagePixels, float scale)
+    public static void TransformToTile(PdfSnapSurface surface, in PdfIntegerRectangle tilePixels, float scale)
     {
-        PdfIntegerRectangle coveredPixels = PdfIntegerRectangle.Intersect(tilePixels, pagePixels);
-        PdfPathBuilder coveredArea = new();
-        coveredArea.AddRect(new PdfRectangle(coveredPixels.Left, coveredPixels.Top, coveredPixels.Right, coveredPixels.Bottom));
+        PdfPathBuilder tileArea = new();
+        tileArea.AddRect(new PdfRectangle(tilePixels.Left, tilePixels.Top, tilePixels.Right, tilePixels.Bottom));
 
         surface.Process(new ConcatMatrixCommand(PdfMatrix.CreateTranslation(-tilePixels.Left, -tilePixels.Top)));
-        surface.Process(new DrawPathCommand(coveredArea.ToPath(), new PdfPaint(PdfPaintStyle.Clip)));
+        surface.Process(new DrawPathCommand(tileArea.ToPath(), new PdfPaint(PdfPaintStyle.Clip)));
         surface.Process(new ConcatMatrixCommand(PdfMatrix.CreateScale(scale, scale)));
     }
 
     /// <summary>
     /// Returns the pixels of the tile at <paramref name="gridPoint"/> of a grid of tiles of <paramref name="tileSize"/>
-    /// pixels.
+    /// pixels over the page pixels <paramref name="pagePixels"/>: the part of its grid cell on the page, a full
+    /// <paramref name="tileSize"/> square inside the page and narrower or shorter at its right and bottom edges.
     /// </summary>
-    public static PdfIntegerRectangle GetTilePixels(in PdfIntegerPoint gridPoint, int tileSize)
+    public static PdfIntegerRectangle GetTilePixels(in PdfIntegerPoint gridPoint, int tileSize, in PdfIntegerRectangle pagePixels)
     {
-        return new(
+        PdfIntegerRectangle cellPixels = new(
             gridPoint.X * tileSize,
             gridPoint.Y * tileSize,
             (gridPoint.X + 1) * tileSize,
             (gridPoint.Y + 1) * tileSize);
+
+        return PdfIntegerRectangle.Intersect(cellPixels, pagePixels);
     }
+
+    /// <summary>
+    /// Returns the part of the page the pixels <paramref name="pixels"/> at <paramref name="scale"/> cover, in content
+    /// coordinates.
+    /// </summary>
+    public static PdfRectangle GetContentRectangle(in PdfIntegerRectangle pixels, float scale)
+        => new(pixels.Left / scale, pixels.Top / scale, pixels.Right / scale, pixels.Bottom / scale);
 
     /// <summary>
     /// Returns the pixels of <paramref name="page"/> at <paramref name="scale"/> that the panel draws: its origin lies on
@@ -307,9 +315,9 @@ internal sealed class PdfPageContentTiler : IDisposable
     }
 
     /// <summary>
-    /// Draws the tile at <paramref name="tilePixels"/> on the tile surface: the page group over the paper and the
-    /// static annotations over it, in the PDF coordinates of <paramref name="page"/>, clipped to the part of the page the
-    /// tile covers. Called under the document locker.
+    /// Draws the tile at <paramref name="tilePixels"/> on the tile surface, from its top-left corner: the page group over
+    /// the paper and the static annotations over it, in the PDF coordinates of <paramref name="page"/>, clipped to the
+    /// tile. Called under the document locker.
     /// </summary>
     private void DrawTile(
         PdfCommandExecutionContext executionContext,
@@ -317,15 +325,14 @@ internal sealed class PdfPageContentTiler : IDisposable
         DrawGroupCommand pageGroup,
         PdfCommandRecorder? annotations,
         float scale,
-        in PdfIntegerRectangle tilePixels,
-        in PdfIntegerRectangle pagePixels)
+        in PdfIntegerRectangle tilePixels)
     {
         executionContext.ContentScopes.Reset();
         executionContext.ContentTree.Reset();
         _surface.Reset();
         _surface.UpdateContext(executionContext);
 
-        TransformToTile(_surface, tilePixels, pagePixels, scale);
+        TransformToTile(_surface, tilePixels, scale);
         _surface.Concat(page.PdfToPageMatrix);
         _surface.Process(pageGroup);
 

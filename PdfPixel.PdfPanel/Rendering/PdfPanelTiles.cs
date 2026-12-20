@@ -99,7 +99,8 @@ public sealed class PdfPanelTiles : IDisposable
             }
 
             PdfIntegerRectangle grid = PdfPageContentTiler.GetTileGrid(page.Page, page.VisibleRegion, scale, tileSize);
-            ReleaseTiles(page.PageNumber, pageTiles.Update(scale, tileSize, grid, page.VisibleRegion, page.Rotation, settings));
+            PdfIntegerRectangle pagePixels = PdfPageContentTiler.GetPagePixels(page.Page, scale);
+            ReleaseTiles(page.PageNumber, pageTiles.Update(scale, tileSize, grid, pagePixels, page.VisibleRegion, page.Rotation, settings));
 
             List<PdfIntegerPoint> gridPoints = [];
 
@@ -322,7 +323,7 @@ public sealed class PdfPanelTiles : IDisposable
 
             if (rasterTarget == null)
             {
-                rasterTarget = _targetFactory.Rent(tiles.TileSize, tiles.TileSize);
+                rasterTarget = _targetFactory.Rent(pageTile.Pixels.Width, pageTile.Pixels.Height);
             }
 
             if (content == null)
@@ -407,22 +408,18 @@ public sealed class PdfPanelTiles : IDisposable
 
             if (annotations != null || graphics != null)
             {
-                PdfImageSamples samples = PdfPageRasterExtensions.CreateRasterSamples(pixels, tile.TileSize, tile.TileSize, _context.Renderer.TileChannelOrder);
+                PdfImageSamples samples = PdfPageRasterExtensions.CreateRasterSamples(pixels, tile.Pixels.Width, tile.Pixels.Height, _context.Renderer.TileChannelOrder);
                 PdfCommandExecutionContext executionContext = PdfPageContentTiler.CreateExecutionContext(
                     page,
                     settings,
                     pageTiles.DynamicStates,
-                    new PdfRectangle(0, 0, tile.TileSize, tile.TileSize),
+                    new PdfRectangle(0, 0, tile.Pixels.Width, tile.Pixels.Height),
                     DrawObserver);
 
                 lock (_panelDocument.DocumentLocker)
                 {
                     using PdfSnapSurface surface = new(samples, _panelDocument.Scheduler.SurfaceParameters, executionContext, _surfaceLogger);
-                    PdfPageContentTiler.TransformToTile(
-                        surface,
-                        PdfPageContentTiler.GetTilePixels(tile.GridPoint, tile.TileSize),
-                        PdfPageContentTiler.GetPagePixels(page, tile.Scale),
-                        tile.Scale);
+                    PdfPageContentTiler.TransformToTile(surface, tile.Pixels, tile.Scale);
 
                     if (annotations != null)
                     {

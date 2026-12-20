@@ -486,11 +486,12 @@ public sealed class PdfPanelContext : IDisposable
         }
 
         PdfPageTileSettings previousSettings = new(requestPage.Settings.Antialias, requestPage.Settings.OptionalContentStates, previousStates);
-        float tileContentSize = Renderer.TileSize / Scale;
+        PdfIntegerRectangle pagePixels = PdfPageContentTiler.GetPagePixels(requestPage.Page, Scale);
 
         foreach (PdfIntegerPoint gridPoint in requestPage.GridPoints)
         {
-            PdfRectangle tile = PdfRectangle.FromLocationAndSize(gridPoint.X * tileContentSize, gridPoint.Y * tileContentSize, tileContentSize, tileContentSize);
+            PdfIntegerRectangle tilePixels = PdfPageContentTiler.GetTilePixels(gridPoint, Renderer.TileSize, pagePixels);
+            PdfRectangle tile = PdfPageContentTiler.GetContentRectangle(tilePixels, Scale);
 
             if (previousSettings.IsOutOfDate(tile, requestPage.Settings, requestPage.Page))
             {
