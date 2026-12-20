@@ -279,34 +279,4 @@ public sealed class SampledPdfFunction : PdfFunction
 
         return _output;
     }
-
-    /// <summary>
-    /// For sampled functions, return sample grid coordinates for the requested dimension mapped to the domain.
-    /// </summary>
-    public override float[] GetSamplingPoints(int dimension, float domainStart, float domainEnd, int fallbackSamplesCount)
-    {
-        if (dimension < 0 || dimension >= Dimensions)
-        {
-            return base.GetSamplingPoints(dimension, domainStart, domainEnd, fallbackSamplesCount);
-        }
-
-        int size = _sizes[dimension];
-        PdfRange domainRange = Domain[dimension];
-
-        var points = new float[size];
-        if (size == 1)
-        {
-            points[0] = domainRange.Min;
-            return points;
-        }
-
-        PdfRange encodeRange = _encodeRanges[dimension];
-        for (int i = 0; i < size; i++)
-        {
-            float t = encodeRange.Normalize(i);
-            points[i] = domainRange.Denormalize(t);
-        }
-
-        return points;
-    }
 }

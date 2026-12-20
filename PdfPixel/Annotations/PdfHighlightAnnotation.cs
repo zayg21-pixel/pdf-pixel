@@ -32,7 +32,7 @@ public class PdfHighlightAnnotation : PdfTextMarkupAnnotation
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfPoint[][] quads = Quadrilaterals;
+        PdfQuadrilateral[] quads = Quadrilaterals;
         if (quads.Length == 0)
         {
             return false;

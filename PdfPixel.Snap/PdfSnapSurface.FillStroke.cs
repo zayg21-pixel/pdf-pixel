@@ -115,7 +115,7 @@ public sealed partial class PdfSnapSurface
             _state.SetSoftMask(null);
         }
 
-        new SnapRectangleGeometry(this, bounds).Draw(new SnapGroupRowPainter(this, layer, groupPaint));
+        new SnapRectangleGeometry(this, bounds).Draw(new SnapGroupRowPainter(this, layer, groupPaint), GetDrawLimits());
         Restore();
     }
 

@@ -13,7 +13,7 @@ public sealed class PdfPanelRenderer
 {
     internal const float DefaultPageCornerRadius = 0f;
     internal const bool DefaultAntialias = true;
-    internal const int DefaultTileSize = 512; // TODO: [HIGH] experiment with tile size
+    internal const int DefaultTileSize = 512;
     internal const PdfPanelTileChannelOrder DefaultTileChannelOrder = PdfPanelTileChannelOrder.Rgba;
     internal const long DefaultImageTileCacheCapacity = 32 * 1024 * 1024;
     internal const long DefaultWholeImageCacheCapacity = 32 * 1024 * 1024;

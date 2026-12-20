@@ -1,5 +1,6 @@
 using PdfPixel.Geometry;
 using PdfPixel.Memory;
+using PdfPixel.Objects;
 using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Rasterization;
 using System;
@@ -10,58 +11,65 @@ namespace PdfPixel.Snap.Shading;
 
 /// <summary>
 /// Gathers the Gouraud-interpolated colors of one mesh triangle at the centers of the pixels it touches, for them to be
-/// painted once afterwards.
+/// painted once afterwards: its vertex colors interpolated and converted, or its vertex parameters interpolated and
+/// looked up in the shading's ramp.
 /// </summary>
 internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
 {
     private readonly SnapColorConverter _converter;
+    private readonly SnapGradientRamp? _ramp;
+    private readonly PdfRange _parameterRange;
+    private readonly float _filterWidth;
     private readonly PdfPoint _point0;
     private readonly PdfPoint _point1;
     private readonly PdfPoint _point2;
     private readonly float _inverseArea;
-    private readonly float[] _vertexColors;
-    private readonly int _color0Offset;
-    private readonly int _color1Offset;
-    private readonly int _color2Offset;
-    private readonly int _vertexComponentCount;
-    private readonly PdfIntegerRectangle _meshBounds;
+    private readonly int _vertex0Offset;
+    private readonly int _vertex1Offset;
+    private readonly int _vertex2Offset;
+    private readonly int _valueCount;
+    private readonly int _boundsLeft;
     private readonly int _componentCount;
     private readonly PdfMemoryBlock _components;
     private readonly PdfMemoryBlock _colors;
     private readonly PdfMemoryBlock _shapes;
+    private readonly SnapMeshVertices _vertices;
 
     /// <summary>
-    /// Initializes a sink for <paramref name="triangle"/> in pixel coordinates, its vertex colors at
-    /// <paramref name="color0Offset"/>, <paramref name="color1Offset"/> and <paramref name="color2Offset"/> of
-    /// <paramref name="vertexColors"/>, interpolating a run into the floats of <paramref name="components"/>, gathering
-    /// into the floats of <paramref name="colors"/> and setting the float shapes of <paramref name="shapes"/> to 1, one per
-    /// pixel of <paramref name="meshBounds"/>.
+    /// Initializes a sink for triangle <paramref name="triangleIndex"/> of <paramref name="vertices"/>, prepared as
+    /// <paramref name="triangle"/>, whose values go through <paramref name="ramp"/> filtered over
+    /// <paramref name="filterWidth"/> of the parameter when it has one, otherwise through
+    /// <paramref name="converter"/>; it interpolates a run into the floats of <paramref name="components"/> and
+    /// gathers into the floats of <paramref name="colors"/> and <paramref name="shapes"/>, one per pixel of the row
+    /// from column <paramref name="boundsLeft"/>.
     /// </summary>
     public SnapMeshTriangleSink(
-        SnapColorConverter converter,
+        SnapMeshVertices vertices,
+        int triangleIndex,
         in SnapTriangle triangle,
-        float[] vertexColors,
-        int color0Offset,
-        int color1Offset,
-        int color2Offset,
-        int vertexComponentCount,
-        in PdfIntegerRectangle meshBounds,
+        SnapColorConverter converter,
+        SnapGradientRamp? ramp,
+        float filterWidth,
+        int boundsLeft,
         int componentCount,
         in PdfMemoryBlock components,
         in PdfMemoryBlock colors,
         in PdfMemoryBlock shapes)
     {
+        _vertices = vertices;
         _converter = converter;
+        _ramp = ramp;
+        _parameterRange = vertices.ParameterRange.GetValueOrDefault();
+        _filterWidth = filterWidth;
         _point0 = triangle.Point0;
         _point1 = triangle.Point1;
         _point2 = triangle.Point2;
         _inverseArea = triangle.InverseDoubleArea;
-        _vertexColors = vertexColors;
-        _color0Offset = color0Offset;
-        _color1Offset = color1Offset;
-        _color2Offset = color2Offset;
-        _vertexComponentCount = vertexComponentCount;
-        _meshBounds = meshBounds;
+        _valueCount = vertices.ValueCount;
+        _vertex0Offset = vertices.GetVertex(triangleIndex, 0) * _valueCount;
+        _vertex1Offset = vertices.GetVertex(triangleIndex, 1) * _valueCount;
+        _vertex2Offset = vertices.GetVertex(triangleIndex, 2) * _valueCount;
+        _boundsLeft = boundsLeft;
         _componentCount = componentCount;
         _components = components;
         _colors = colors;
@@ -74,20 +82,18 @@ internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
 #endif
     public void AddRow(in SnapCoverageRow row)
     {
-        int y = row.Y;
-        ref float vertexColors = ref MemoryMarshal.GetReference(_vertexColors.AsSpan());
-        ref float color0 = ref Unsafe.Add(ref vertexColors, _color0Offset);
-        ref float color1 = ref Unsafe.Add(ref vertexColors, _color1Offset);
-        ref float color2 = ref Unsafe.Add(ref vertexColors, _color2Offset);
+        ref float vertexValues = ref MemoryMarshal.GetReference(_vertices.Values);
+        ref float values0 = ref Unsafe.Add(ref vertexValues, _vertex0Offset);
+        ref float values1 = ref Unsafe.Add(ref vertexValues, _vertex1Offset);
+        ref float values2 = ref Unsafe.Add(ref vertexValues, _vertex2Offset);
         Span<float> runComponents = MemoryMarshal.Cast<byte, float>(_components.Span);
-        float centerY = y + 0.5f;
-        int rowStart = (y - _meshBounds.Top) * _meshBounds.Width;
-        ref float rowShape = ref Unsafe.Add(ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(_shapes.Span)), rowStart);
-        Span<float> rowColors = MemoryMarshal.Cast<byte, float>(_colors.Span).Slice(rowStart * _componentCount);
+        Span<float> rowColors = MemoryMarshal.Cast<byte, float>(_colors.Span);
+        ref float rowShape = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(_shapes.Span));
+        float centerY = row.Y + 0.5f;
 
         foreach (SnapCoverageRun run in row.Runs)
         {
-            int column = run.Left - _meshBounds.Left;
+            int column = run.Left - _boundsLeft;
             ref float shape = ref Unsafe.Add(ref rowShape, column);
             ref float components = ref MemoryMarshal.GetReference(runComponents);
 
@@ -95,7 +101,7 @@ internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
             {
                 float centerX = run.Left + index + 0.5f;
 
-                // A center outside the triangle, in a pixel it only touches, takes the color of the nearest edge.
+                // A center outside the triangle, in a pixel it only touches, takes the values of the nearest edge.
                 float weight1 = Math.Max(0, (((centerX - _point0.X) * (_point2.Y - _point0.Y)) - ((_point2.X - _point0.X) * (centerY - _point0.Y))) * _inverseArea);
                 float weight2 = Math.Max(0, (((_point1.X - _point0.X) * (centerY - _point0.Y)) - ((centerX - _point0.X) * (_point1.Y - _point0.Y))) * _inverseArea);
                 float weight0 = Math.Max(0, 1 - weight1 - weight2);
@@ -105,19 +111,30 @@ internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
                 weight1 *= inverseWeightSum;
                 weight2 *= inverseWeightSum;
 
-                for (int component = 0; component < _vertexComponentCount; component++)
+                for (int value = 0; value < _valueCount; value++)
                 {
-                    Unsafe.Add(ref components, component) = (weight0 * Unsafe.Add(ref color0, component))
-                        + (weight1 * Unsafe.Add(ref color1, component))
-                        + (weight2 * Unsafe.Add(ref color2, component));
+                    Unsafe.Add(ref components, value) = (weight0 * Unsafe.Add(ref values0, value))
+                        + (weight1 * Unsafe.Add(ref values1, value))
+                        + (weight2 * Unsafe.Add(ref values2, value));
+                }
+
+                if (_ramp != null)
+                {
+                    _ramp.CopyColor(_parameterRange.Normalize(components), _filterWidth, rowColors.Slice((column + index) * _componentCount, _componentCount));
+                }
+                else
+                {
+                    components = ref Unsafe.Add(ref components, _valueCount);
                 }
 
                 shape = 1f;
                 shape = ref Unsafe.Add(ref shape, 1);
-                components = ref Unsafe.Add(ref components, _vertexComponentCount);
             }
 
-            _converter.ConvertRow(runComponents, _vertexComponentCount, rowColors.Slice(column * _componentCount, run.Count * _componentCount), run.Count);
+            if (_ramp == null)
+            {
+                _converter.ConvertRow(runComponents, _valueCount, rowColors.Slice(column * _componentCount, run.Count * _componentCount), run.Count);
+            }
         }
     }
 }

@@ -121,7 +121,7 @@ public sealed partial class PdfSnapSurface
             case PdfCommandKind.DrawShading:
             {
                 var shadingCommand = (DrawShadingCommand)command;
-                DrawShading(shadingCommand.Content, ApplyGroupPaint(shadingCommand.Paint));
+                DrawShading(shadingCommand, ApplyGroupPaint(shadingCommand.Paint));
                 break;
             }
             case PdfCommandKind.DrawAnnotation:

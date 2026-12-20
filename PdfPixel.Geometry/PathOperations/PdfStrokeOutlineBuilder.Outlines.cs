@@ -22,7 +22,7 @@ public static partial class PdfStrokeOutlineBuilder
             }
             else
             {
-                AddOpenOutline(result, contour.Segments, amount, DeviceOffsetTolerance, InflateStyle);
+                AddOpenOutline(result, contour.Segments, amount, InflateOffsetTolerance, InflateStyle);
             }
         }
 
@@ -87,7 +87,7 @@ public static partial class PdfStrokeOutlineBuilder
             return;
         }
 
-        PdfStrokeRailBuilder rail = new(result, halfWidth, DeviceOffsetTolerance, PdfStrokeJoin.Round, InflateStyle.MiterLimit);
+        PdfStrokeRailBuilder rail = new(result, halfWidth, InflateOffsetTolerance, PdfStrokeJoin.Round, InflateStyle.MiterLimit);
         rail.EmitChain(segments, reversed: PdfVectorMath.GetSignedArea(segments) > 0);
         rail.CloseJoinToStart();
         result.Close();

@@ -84,9 +84,10 @@ public static class PdfPathExtensions
 
     /// <summary>
     /// Whether <paramref name="point"/> lies inside <paramref name="path"/> filled with its <see cref="PdfPath.FillType"/>,
-    /// an open subpath closed for filling as usual.
+    /// an open subpath closed for filling as usual, curves flattened within <paramref name="flatteningTolerance"/>, in
+    /// the path's own units.
     /// </summary>
-    public static bool Contains(this PdfPath path, in PdfPoint point)
+    public static bool Contains(this PdfPath path, in PdfPoint point, float flatteningTolerance)
     {
         if (path == null)
         {
@@ -97,7 +98,7 @@ public static class PdfPathExtensions
 
         if (path.GetBounds().Contains(point))
         {
-            winding = PdfPathWinding.GetWinding(path, PdfPoint.AsVector2(point));
+            winding = PdfPathWinding.GetWinding(path, PdfPoint.AsVector2(point), flatteningTolerance);
         }
 
         if (path.FillType == PdfPathFillType.EvenOdd)
@@ -128,9 +129,9 @@ public static class PdfPathExtensions
     }
 
     /// <summary>
-    /// Adds a closed contour for each of <paramref name="quadrilaterals"/>, four points each in drawing order.
+    /// Adds a closed contour for each of <paramref name="quadrilaterals"/>, through its corners in order.
     /// </summary>
-    public static void AddQuadrilaterals(this PdfPathBuilder path, PdfPoint[][] quadrilaterals)
+    public static void AddQuadrilaterals(this PdfPathBuilder path, PdfQuadrilateral[] quadrilaterals)
     {
         if (path == null)
         {
@@ -142,12 +143,12 @@ public static class PdfPathExtensions
             throw new ArgumentNullException(nameof(quadrilaterals));
         }
 
-        foreach (PdfPoint[] quadrilateral in quadrilaterals)
+        foreach (PdfQuadrilateral quadrilateral in quadrilaterals)
         {
-            path.MoveTo(quadrilateral[0]);
-            path.LineTo(quadrilateral[1]);
-            path.LineTo(quadrilateral[2]);
-            path.LineTo(quadrilateral[3]);
+            path.MoveTo(quadrilateral.First);
+            path.LineTo(quadrilateral.Second);
+            path.LineTo(quadrilateral.Third);
+            path.LineTo(quadrilateral.Fourth);
             path.Close();
         }
     }

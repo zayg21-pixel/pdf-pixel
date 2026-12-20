@@ -62,12 +62,12 @@ internal static class PdfPanelHighlightBuilder
     /// </summary>
     private static void AddStrip(PdfPathBuilder builder, in PdfRectangle strip, float angle)
     {
-        PdfMatrix rotation = PdfMatrix.CreateRotation(angle);
+        PdfQuadrilateral corners = PdfMatrix.CreateRotation(angle).MapQuadrilateral(strip);
 
-        builder.MoveTo(rotation.MapPoint(new PdfPoint(strip.Left, strip.Top)));
-        builder.LineTo(rotation.MapPoint(new PdfPoint(strip.Right, strip.Top)));
-        builder.LineTo(rotation.MapPoint(new PdfPoint(strip.Right, strip.Bottom)));
-        builder.LineTo(rotation.MapPoint(new PdfPoint(strip.Left, strip.Bottom)));
+        builder.MoveTo(corners.First);
+        builder.LineTo(corners.Second);
+        builder.LineTo(corners.Third);
+        builder.LineTo(corners.Fourth);
         builder.Close();
     }
 }

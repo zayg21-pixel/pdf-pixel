@@ -102,8 +102,8 @@ internal class GraphicsStateOperators : IOperatorProcessor
             }
             case PdfOperator.Flatness:
             {
-                // Set flatness tolerance
-                ProcessSetFlatnessTolerance(graphicsState);
+                // The flatness tolerance is not used: curves are flattened within the rasterizer's own tolerance.
+                _operandStack.RemoveLast(1);
                 break;
             }
             default:
@@ -331,24 +331,6 @@ internal class GraphicsStateOperators : IOperatorProcessor
         {
             _processor.Process(new ConcatMatrixCommand(parameters.TransformMatrix.Value));
         }
-    }
-
-    private void ProcessSetFlatnessTolerance(PdfGraphicsState graphicsState)
-    {
-        ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.RemoveLast(1);
-        if (operands.Length == 0)
-        {
-            return;
-        }
-
-        float? flatness = operands[0].AsFloat();
-        if (flatness == null)
-        {
-            _logger.LogWarning("Skipping 'i' operator: non-numeric flatness tolerance operand.");
-            return;
-        }
-
-        graphicsState.FlatnessTolerance = flatness.Value;
     }
 
     public static float[]? GetDashPattern(float[] pattern)

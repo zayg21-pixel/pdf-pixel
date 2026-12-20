@@ -52,7 +52,7 @@ public sealed partial class PdfSnapSurface
     private void DrawTiledLayer<TGeometry>(
         TGeometry geometry,
         PdfPaint paint,
-        PdfPatternContent pattern,
+        PdfTilingPatternContent pattern,
         PdfTiling tiling,
         SnapLayerGroup resolvedGroup,
         PdfPaint? tintPaint)
@@ -73,14 +73,14 @@ public sealed partial class PdfSnapSurface
         DrawTiledRecording(pattern, tiling, tintPaint);
         Restore();
 
-        geometry.Draw(new SnapGroupRowPainter(this, layer, paint));
+        geometry.Draw(new SnapGroupRowPainter(this, layer, paint), GetDrawLimits());
     }
 
     /// <summary>
     /// Draws the cell of <paramref name="pattern"/> at every grid position reaching the draw limits (ISO 32000-2 8.7.3),
     /// in the content space its group's matrix places on the pattern base.
     /// </summary>
-    private void DrawTiledRecording(PdfPatternContent pattern, PdfTiling tiling, PdfPaint? tintPaint)
+    private void DrawTiledRecording(PdfTilingPatternContent pattern, PdfTiling tiling, PdfPaint? tintPaint)
     {
         PdfIntegerRectangle limits = GetDrawLimits();
         int savesAfterOwnSave = BeginHost(pattern.Group, _state.PatternBase, tintPaint);
@@ -121,7 +121,7 @@ public sealed partial class PdfSnapSurface
     /// Draws <paramref name="geometry"/> with the pattern by repeating its window, rasterized once over the painted
     /// area.
     /// </summary>
-    private void DrawTilingPeriods<TGeometry>(TGeometry geometry, PdfPaint paint, PdfPatternContent pattern, PdfTiling tiling, PdfPaint? tintPaint)
+    private void DrawTilingPeriods<TGeometry>(TGeometry geometry, PdfPaint paint, PdfTilingPatternContent pattern, PdfTiling tiling, PdfPaint? tintPaint)
         where TGeometry : ISnapGeometry
     {
         PdfIntegerRectangle bounds = geometry.Bounds;
@@ -134,7 +134,7 @@ public sealed partial class PdfSnapSurface
         using SnapTilingWindow window = new(horizontal, vertical, ComponentCount, Scratch);
 
         RasterizeWindow(pattern, tiling, tintPaint, window);
-        geometry.Draw(new SnapTilingPeriodPainter(this, window, deviceToPattern, paint));
+        geometry.Draw(new SnapTilingPeriodPainter(this, window, deviceToPattern, paint), GetDrawLimits());
     }
 
     /// <summary>
@@ -143,7 +143,7 @@ public sealed partial class PdfSnapSurface
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void RasterizeWindow(PdfPatternContent pattern, PdfTiling tiling, PdfPaint? tintPaint, SnapTilingWindow window)
+    private void RasterizeWindow(PdfTilingPatternContent pattern, PdfTiling tiling, PdfPaint? tintPaint, SnapTilingWindow window)
     {
         int width = window.Horizontal.Size;
         int height = window.Vertical.Size;

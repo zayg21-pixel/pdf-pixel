@@ -2,93 +2,23 @@ using PdfPixel.Color;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
-using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
 using PdfPixel.Shading;
 using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Rasterization;
 using PdfPixel.Snap.Shading;
+using PdfPixel.Snap.Transparency;
 using System;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 
 namespace PdfPixel.Snap;
 
 public sealed partial class PdfSnapSurface
 {
     /// <summary>
-    /// Paints <paramref name="gradient"/> wherever the current clip allows.
+    /// Paints a shading wherever the clip allows (ISO 32000-2 8.7.4.5): the sh operator, with no background.
     /// </summary>
-    /// <param name="gradient">The gradient, in current user space.</param>
-    /// <param name="paint">The paint the gradient's colors are converted and composited with.</param>
-    public void DrawAxialGradient(PdfAxialGradient gradient, PdfPaint paint)
-    {
-        if (gradient == null)
-        {
-            throw new ArgumentNullException(nameof(gradient));
-        }
-
-        if (paint == null)
-        {
-            throw new ArgumentNullException(nameof(paint));
-        }
-
-        PrepareTextObjectDraw(paint);
-        PaintAxialGradient(gradient, paint, bounds: null);
-    }
-
-    /// <summary>
-    /// Paints <paramref name="gradient"/> wherever the current clip allows.
-    /// </summary>
-    /// <param name="gradient">The gradient, in current user space.</param>
-    /// <param name="paint">The paint the gradient's colors are converted and composited with.</param>
-    public void DrawRadialGradient(PdfRadialGradient gradient, PdfPaint paint)
-    {
-        if (gradient == null)
-        {
-            throw new ArgumentNullException(nameof(gradient));
-        }
-
-        if (paint == null)
-        {
-            throw new ArgumentNullException(nameof(paint));
-        }
-
-        PrepareTextObjectDraw(paint);
-        PaintRadialGradient(gradient, paint, bounds: null);
-    }
-
-    /// <summary>
-    /// Paints the Gouraud-shaded triangles of <paramref name="vertices"/>.
-    /// </summary>
-    /// <param name="vertices">The triangles, in current user space.</param>
-    /// <param name="paint">The paint the vertex colors are converted and composited with.</param>
-    public void DrawVertices(PdfVertices vertices, PdfPaint paint)
-    {
-        if (vertices == null)
-        {
-            throw new ArgumentNullException(nameof(vertices));
-        }
-
-        if (paint == null)
-        {
-            throw new ArgumentNullException(nameof(paint));
-        }
-
-        PrepareTextObjectDraw(paint);
-
-        if (!paint.ColorSpace.PaintsNothing)
-        {
-            PaintVertices(vertices, paint);
-        }
-    }
-
-    /// <summary>
-    /// Draws a shading evaluated per pixel from its definition (ISO 32000-2 8.7.4.5); shadings are never antialiased:
-    /// mesh triangles paint the pixels they touch, function grids and the BBox (Table 77) paint by pixel centers.
-    /// </summary>
-    private void DrawShading(PdfShadingContent content, PdfPaint paint)
+    private void DrawShading(DrawShadingCommand command, PdfPaint paint)
     {
         if (IsEmpty)
         {
@@ -97,162 +27,247 @@ public sealed partial class PdfSnapSurface
 
         PrepareTextObjectDraw(paint);
 
-        if (paint.ColorSpace.PaintsNothing)
+        PdfShadingSource source = command.Source;
+        PdfIntegerRectangle limits = GetDrawLimits();
+
+        if (source.Bounds != null)
+        {
+            PdfRectangle deviceBounds = _state.DeviceMatrix.MapRect(source.Bounds.Value);
+            limits = PdfIntegerRectangle.Intersect(limits, PdfSnapGrid.GetTouchedPixels(deviceBounds));
+        }
+
+        if (limits.Width > 0 && limits.Height > 0)
+        {
+            DrawShadingSource(new SnapRectangleGeometry(this, limits), source, _state.DeviceMatrix, background: null, paint);
+        }
+    }
+
+    /// <summary>
+    /// Draws <paramref name="geometry"/> with the shading of <paramref name="pattern"/> as its source, placed in the
+    /// content space of the host painting it (ISO 32000-2 8.7.4).
+    /// </summary>
+    private void DrawShadingPatternWithPaint<TGeometry>(TGeometry geometry, PdfPaint paint, PdfShadingPatternContent pattern)
+        where TGeometry : ISnapGeometry
+    {
+        DrawShadingSource(geometry, pattern.Source, _state.PatternBase.PreConcat(pattern.Matrix), pattern.Background, paint);
+    }
+
+    /// <summary>
+    /// Draws <paramref name="geometry"/> with <paramref name="source"/>, placed on the device by
+    /// <paramref name="shadingToDevice"/>, over <paramref name="background"/> when it has one, its colors converted
+    /// and composited with <paramref name="paint"/> in the shading's color space.
+    /// </summary>
+    private void DrawShadingSource<TGeometry>(
+        TGeometry geometry,
+        PdfShadingSource source,
+        in PdfMatrix shadingToDevice,
+        PdfColor? background,
+        PdfPaint paint)
+        where TGeometry : ISnapGeometry
+    {
+        PdfIntegerRectangle bounds = GetShadingBounds(geometry, source, shadingToDevice, background);
+
+        if (source.ColorSpace.PaintsNothing)
         {
             // Painting in the color space has no effect (ISO 32000-2 8.6.6.4).
         }
-        else if (content.Axial != null)
+        else if (bounds.Width > 0 && bounds.Height > 0)
         {
-            PaintAxialGradient(content.Axial, paint, content.GetBounds());
-        }
-        else if (content.Radial != null)
-        {
-            PaintRadialGradient(content.Radial, paint, content.GetBounds());
-        }
-        else if (content.Mesh != null)
-        {
-            PaintVertices(content.Mesh, paint);
-        }
-        else if (content.Function != null)
-        {
-            PaintFunctionShading(content.Function, _state.Target.GetConverter(paint, _state.DeviceColorMapping), paint);
+            PaintShadingSource(geometry, bounds, source, shadingToDevice, background, paint.WithColorSpace(source.ColorSpace));
         }
     }
 
     /// <summary>
-    /// Paints an axial gradient within <paramref name="bounds"/>, or wherever the clip allows when it has none.
+    /// Returns the pixels of <paramref name="geometry"/> within the draw limits that <paramref name="source"/>, placed
+    /// on the device by <paramref name="shadingToDevice"/>, can paint: those its bounding box touches when it has a
+    /// background, otherwise those its bounds touch, all of them when it has neither.
     /// </summary>
-    private void PaintAxialGradient(PdfAxialGradient axial, PdfPaint paint, PdfRectangle? bounds)
+    private PdfIntegerRectangle GetShadingBounds<TGeometry>(TGeometry geometry, PdfShadingSource source, in PdfMatrix shadingToDevice, PdfColor? background)
+        where TGeometry : ISnapGeometry
     {
-        float deviceLength = SnapShadingGeometry.GetAxialDeviceLength(axial, _state.DeviceMatrix);
-        SnapColorConverter converter = _state.Target.GetConverter(paint, _state.DeviceColorMapping);
-        using SnapGradientRamp ramp = new(axial.Colors, axial.ComponentCount, axial.Positions, deviceLength, converter, ComponentCount, Scratch.MemoryPool);
+        PdfIntegerRectangle bounds = PdfIntegerRectangle.Intersect(GetDrawLimits(), geometry.Bounds);
+        PdfRectangle? paintedArea = source.Bounds;
 
-        PaintParametricShading(ramp, paint, bounds, (in PdfPoint point) => SnapShadingGeometry.GetAxialParameter(axial, point));
+        if (background != null)
+        {
+            paintedArea = source.BoundingBox;
+        }
+
+        if (paintedArea != null)
+        {
+            PdfRectangle deviceArea = shadingToDevice.MapRect(paintedArea.Value);
+            bounds = PdfIntegerRectangle.Intersect(bounds, PdfSnapGrid.GetTouchedPixels(deviceArea));
+        }
+
+        return bounds;
     }
 
     /// <summary>
-    /// Paints a radial gradient within <paramref name="bounds"/>, or wherever the clip allows when it has none.
+    /// Paints <paramref name="geometry"/> within <paramref name="bounds"/> with <paramref name="source"/>, its colors
+    /// converted and composited with <paramref name="shadingPaint"/>.
     /// </summary>
-    private void PaintRadialGradient(PdfRadialGradient radial, PdfPaint paint, PdfRectangle? bounds)
+    private void PaintShadingSource<TGeometry>(
+        TGeometry geometry,
+        in PdfIntegerRectangle bounds,
+        PdfShadingSource source,
+        in PdfMatrix shadingToDevice,
+        PdfColor? background,
+        PdfPaint shadingPaint)
+        where TGeometry : ISnapGeometry
     {
-        float deviceLength = SnapShadingGeometry.GetRadialDeviceLength(radial, _state.DeviceMatrix);
-        SnapColorConverter converter = _state.Target.GetConverter(paint, _state.DeviceColorMapping);
-        using SnapGradientRamp ramp = new(radial.Colors, radial.ComponentCount, radial.Positions, deviceLength, converter, ComponentCount, Scratch.MemoryPool);
+        SnapColorConverter converter = _state.Target.GetConverter(shadingPaint, _state.DeviceColorMapping);
+        SnapElement element = new(shadingPaint, shadingPaint.Alpha, GetKeptComponents(shadingPaint, converter));
+        SnapShadingBox? box = null;
+        float[]? backgroundColor = null;
 
-        PaintParametricShading(ramp, paint, bounds, (in PdfPoint point) => SnapShadingGeometry.GetRadialParameter(radial, point));
-    }
-
-    private void PaintParametricShading(SnapGradientRamp ramp, PdfPaint paint, PdfRectangle? bounds, SnapShadingParameter getParameter)
-    {
-        ulong keptComponents = GetKeptComponents(paint, _state.Target.GetConverter(paint, _state.DeviceColorMapping));
-        SnapParametricShadingPainter painter = new(this, ramp, getParameter, _state.DeviceMatrix.Invert(), paint, keptComponents);
-
-        if (bounds != null)
+        if (source.BoundingBox != null)
         {
-            PdfPathBuilder builder = new();
-            builder.AddRect(bounds.Value);
-
-            DrawShape(builder.ToPath(), snapsRectangle: !IsType3GlyphContent(), areaCoverage: false, painter);
+            box = new SnapShadingBox(source.BoundingBox.Value, shadingToDevice);
         }
-        else
+
+        if (background != null)
         {
-            PdfIntegerRectangle limits = GetDrawLimits();
-            Draw(new SnapRectangleSource(Rasterizer, limits, limits), painter);
+            backgroundColor = ConvertShadingColor(background.Value, converter);
+        }
+
+        SnapShadingDraw<TGeometry> draw = new(this, geometry, bounds, box, backgroundColor, element);
+
+        if (source.Axial != null && source.Function != null)
+        {
+            PdfMatrix deviceToShading = shadingToDevice.Invert();
+            float deviceLength = SnapShadingGeometry.GetAxialDeviceLength(source.Axial, shadingToDevice);
+            float filterWidth = SnapShadingGeometry.GetAxialFilterWidth(source.Axial, deviceToShading);
+            using SnapGradientRamp ramp = new(source.Function, source.Axial.Domain, deviceLength, source.AntiAlias, filterWidth, converter, ComponentCount, Scratch.MemoryPool);
+            SnapAxialParameter parameter = new(source.Axial);
+
+            draw.Paint(new SnapParametricSampler<SnapAxialParameter>(parameter, ramp, deviceToShading, filtersPerPixel: false, ComponentCount));
+        }
+        else if (source.Radial != null && source.Function != null)
+        {
+            float deviceLength = SnapShadingGeometry.GetRadialDeviceLength(source.Radial, shadingToDevice);
+            using SnapGradientRamp ramp = new(source.Function, source.Radial.Domain, deviceLength, source.AntiAlias, filterWidth: null, converter, ComponentCount, Scratch.MemoryPool);
+            SnapRadialParameter parameter = new(source.Radial);
+
+            draw.Paint(new SnapParametricSampler<SnapRadialParameter>(parameter, ramp, shadingToDevice.Invert(), filtersPerPixel: source.AntiAlias, ComponentCount));
+        }
+        else if (source.FunctionDomain != null && source.Function != null)
+        {
+            PdfMatrix deviceToDomain = shadingToDevice.PreConcat(source.FunctionDomain.Matrix).Invert();
+            int componentsLength = SnapFunctionSampler.GetComponentsLength(source.Function, converter, bounds.Width);
+            using PdfMemoryBlock components = Scratch.MemoryPool.Rent(componentsLength * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
+
+            draw.Paint(new SnapFunctionSampler(source.Function, source.FunctionDomain.Domain, deviceToDomain, converter, source.AntiAlias, ComponentCount, components));
+        }
+        else if (source.Triangles != null)
+        {
+            using SnapMeshVertices vertices = SnapMeshVertices.FromTriangles(source.Triangles, shadingToDevice, Scratch.MemoryPool);
+            DrawMesh(draw, vertices, source, converter);
+        }
+        else if (source.Patches != null)
+        {
+            using SnapMeshVertices vertices = SnapPatchTessellator.Tessellate(source.Patches, shadingToDevice, source.ColorSpace.ComponentRanges, Scratch.MemoryPool);
+            DrawMesh(draw, vertices, source, converter);
         }
     }
 
     /// <summary>
-    /// Paints a mesh of Gouraud-shaded triangles: each claims the pixels it touches, and the gathered colors are painted
-    /// once per pixel, so shared edges show no seam.
+    /// Paints the triangles of <paramref name="vertices"/>: each claims the pixels it touches, and the gathered colors
+    /// are painted once per pixel, so shared edges show no seam.
     /// </summary>
-#if !NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-    private void PaintVertices(PdfVertices mesh, PdfPaint paint)
+    private void DrawMesh<TGeometry>(in SnapShadingDraw<TGeometry> draw, SnapMeshVertices vertices, PdfShadingSource source, SnapColorConverter converter)
+        where TGeometry : ISnapGeometry
     {
-        int triangleCount = (mesh.Indices != null) ? mesh.Indices.Length / 3 : mesh.Positions.Length / 3;
+        PdfIntegerRectangle meshBounds = PdfIntegerRectangle.Empty;
+        PdfRectangle? vertexBounds = vertices.GetBounds();
 
-        if (triangleCount == 0)
+        if (vertexBounds != null)
         {
-            return;
+            PdfIntegerRectangle touched = PdfIntegerRectangle.Intersect(PdfSnapGrid.GetTouchedPixels(vertexBounds.Value), draw.Bounds);
+
+            if (touched.Width > 0 && touched.Height > 0)
+            {
+                meshBounds = touched;
+            }
         }
 
-        SnapColorConverter converter = _state.Target.GetConverter(paint, _state.DeviceColorMapping);
-        PdfMatrix deviceMatrix = _state.DeviceMatrix;
-        int vertexCount = mesh.Positions.Length;
-        using PdfMemoryBlock positionsBlock = Scratch.MemoryPool.Rent(vertexCount * Unsafe.SizeOf<PdfPoint>(), (int)PdfSnapMemoryCategory.Shadings);
-        Span<PdfPoint> devicePositions = MemoryMarshal.Cast<byte, PdfPoint>(positionsBlock.Span);
-        float minX = float.MaxValue;
-        float minY = float.MaxValue;
-        float maxX = float.MinValue;
-        float maxY = float.MinValue;
+        SnapGradientRamp? ramp = null;
 
-        for (int index = 0; index < devicePositions.Length; index++)
+        if (vertices.ParameterRange != null && source.Function != null)
         {
-            PdfPoint position = deviceMatrix.MapPoint(mesh.Positions[index]);
-            devicePositions[index] = position;
-            minX = Math.Min(minX, position.X);
-            minY = Math.Min(minY, position.Y);
-            maxX = Math.Max(maxX, position.X);
-            maxY = Math.Max(maxY, position.Y);
+            ramp = new SnapGradientRamp(
+                source.Function,
+                vertices.ParameterRange.Value,
+                vertices.GetParameterDeviceLength(),
+                source.AntiAlias,
+                filterWidth: null,
+                converter,
+                ComponentCount,
+                Scratch.MemoryPool);
         }
 
-        PdfIntegerRectangle meshBounds = PdfIntegerRectangle.Intersect(PdfSnapGrid.GetTouchedPixels(new PdfRectangle(minX, minY, maxX, maxY)), GetDrawLimits());
-
-        if (meshBounds.Width <= 0 || meshBounds.Height <= 0)
+        try
         {
-            return;
+            using SnapMeshRows rows = new(vertices, meshBounds, converter, ramp, source.AntiAlias, ComponentCount, Scratch.MemoryPool);
+            draw.Paint(new SnapMeshSampler(rows, ComponentCount));
         }
-
-        using SnapMeshRows rows = new(mesh, positionsBlock.Span, meshBounds, converter, ComponentCount, Scratch.MemoryPool);
-        SnapMeshPainter painter = new(this, rows, paint, GetKeptComponents(paint, converter));
-        Draw(new SnapRectangleSource(Rasterizer, meshBounds, GetDrawLimits()), painter);
+        finally
+        {
+            ramp?.Dispose();
+        }
     }
 
-#if !NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-    private void PaintFunctionShading(PdfShadingImage image, SnapColorConverter converter, PdfPaint paint)
+    /// <summary>
+    /// Returns <paramref name="color"/>, in the shading's color space, converted to the target's.
+    /// </summary>
+    private float[] ConvertShadingColor(in PdfColor color, SnapColorConverter converter)
     {
-        PdfImageSamples samples = image.Samples;
+        ReadOnlySpan<float> components = color.Components.Span;
+        var source = new float[Math.Max(1, Math.Max(components.Length, converter.SourceComponentCount))];
+        var converted = new float[ComponentCount];
 
-        if (samples.Format != PdfImageSampleFormat.Float)
+        components.CopyTo(source);
+        converter.Convert(ref source[0], ref converted[0]);
+
+        return converted;
+    }
+
+    /// <summary>
+    /// The geometry, bounding box, background and element of one shading draw, painted with a sampler.
+    /// </summary>
+    private readonly struct SnapShadingDraw<TGeometry>
+        where TGeometry : ISnapGeometry
+    {
+        private readonly PdfSnapSurface _surface;
+        private readonly TGeometry _geometry;
+        private readonly SnapShadingBox? _box;
+        private readonly float[]? _background;
+        private readonly SnapElement _element;
+
+        public SnapShadingDraw(
+            PdfSnapSurface surface,
+            TGeometry geometry,
+            in PdfIntegerRectangle bounds,
+            SnapShadingBox? box,
+            float[]? background,
+            in SnapElement element)
         {
-            ReportUnsupported(PdfCommandKind.DrawShading);
-            return;
+            _surface = surface;
+            _geometry = geometry;
+            Bounds = bounds;
+            _box = box;
+            _background = background;
+            _element = element;
         }
 
-        int width = samples.Width;
-        int height = samples.Height;
-        int sourceComponentCount = samples.Channels.Count;
-        int componentCount = ComponentCount;
-        using PdfMemoryBlock gridColorsBlock = Scratch.MemoryPool.Rent(width * height * componentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
+        /// <summary>
+        /// Gets the pixels the shading can paint.
+        /// </summary>
+        public PdfIntegerRectangle Bounds { get; }
 
-        Span<float> gridColors = MemoryMarshal.Cast<byte, float>(gridColorsBlock.Span);
-        int gridRowLength = width * componentCount;
-
-        for (int row = 0; row < height; row++)
+        public void Paint<TSampler>(TSampler sampler)
+            where TSampler : ISnapShadingSampler
         {
-            converter.ConvertRow(MemoryMarshal.Cast<byte, float>(samples.GetRow(row)), sourceComponentCount, gridColors.Slice(row * gridRowLength, gridRowLength), width);
-        }
-
-        // The sampled grid is drawn like an image: the pixels whose centres it covers.
-        PdfMatrix placement = _state.DeviceMatrix.PreConcat(image.Matrix);
-        PdfRectangle gridFootprint = new(0, 0, width, height);
-        PdfIntegerRectangle? pixels = PdfSnapGrid.GetImagePixels(gridFootprint, placement);
-
-        SnapFunctionShadingPainter painter = new(this, gridColorsBlock, width, height, placement.Invert(), paint, GetKeptComponents(paint, converter));
-
-        if (pixels != null)
-        {
-            Draw(new SnapRectangleSource(Rasterizer, pixels.Value, GetDrawLimits()), painter);
-        }
-        else
-        {
-            SnapEdgeList edges = Rasterizer.StartOutline();
-            PdfSnapGrid.AddImageFootprint(edges, gridFootprint, placement);
-            Draw(new SnapOutlineSource(Rasterizer, edges, PdfPathFillType.Winding, areaCoverage: false, GetDrawLimits()), painter);
+            _geometry.Draw(new SnapShadingPainter<TSampler>(_surface, sampler, Bounds, _box, _background, _element), Bounds);
         }
     }
 }

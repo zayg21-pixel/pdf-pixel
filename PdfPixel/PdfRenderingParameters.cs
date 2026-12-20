@@ -7,16 +7,6 @@ namespace PdfPixel;
 public class PdfRenderingParameters
 {
     /// <summary>
-    /// Default number of samples for Postscript and Exponential functions when the point count is unknown.
-    /// </summary>
-    public int DefaultFunctionSamples { get; set; } = 64;
-
-    /// <summary>
-    /// Maximum number of tessellation vertices for mesh-based shadings.
-    /// </summary>
-    public int MaxTessellationVertices { get; set; } = 32;
-
-    /// <summary>
     /// When false, paths are neither rendered nor extracted.
     /// </summary>
     public bool ProcessPaths { get; set; } = true;

@@ -38,6 +38,27 @@ internal static class SnapShadingGeometry
     }
 
     /// <summary>
+    /// Returns the range of t every pixel spans, the same across the shading: the change of t across one pixel along
+    /// each device axis, mapped to shading space by <paramref name="deviceToShading"/>, summed; 0 when the axis has no
+    /// length.
+    /// </summary>
+    public static float GetAxialFilterWidth(PdfAxialGradient gradient, in PdfMatrix deviceToShading)
+    {
+        Vector2 axis = new(gradient.End.X - gradient.Start.X, gradient.End.Y - gradient.Start.Y);
+        float lengthSquared = axis.LengthSquared();
+
+        if (lengthSquared <= DegenerateTolerance)
+        {
+            return 0;
+        }
+
+        float columnChange = Vector2.Dot(new Vector2(deviceToShading.ScaleX, deviceToShading.SkewY), axis);
+        float rowChange = Vector2.Dot(new Vector2(deviceToShading.SkewX, deviceToShading.ScaleY), axis);
+
+        return (MathF.Abs(columnChange) + MathF.Abs(rowChange)) / lengthSquared;
+    }
+
+    /// <summary>
     /// Returns how many device pixels t runs across from 0 to 1.
     /// </summary>
     public static float GetAxialDeviceLength(PdfAxialGradient gradient, in PdfMatrix deviceMatrix)

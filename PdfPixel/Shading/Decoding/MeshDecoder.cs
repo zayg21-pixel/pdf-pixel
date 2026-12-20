@@ -3,7 +3,6 @@ using PdfPixel.Geometry;
 using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
-using PdfPixel.Shading.Builder;
 using PdfPixel.Streams;
 using PdfPixel.Text;
 using System;
@@ -18,6 +17,26 @@ namespace PdfPixel.Shading.Decoding;
 /// </summary>
 internal class MeshDecoder
 {
+    private const int CoonsTermCount = 8;
+    private const int SharedEdgePointCount = 4;
+    private const int BoundaryPointCount = 12;
+
+    // Matrix index 4·i + j of each control point p_ij, in the order the stream gives them: p00 p01 p02 p03 p13 p23 p33
+    // p32 p31 p30 p20 p10, then for Type 7 p11 p12 p22 p21 (ISO 32000-2 8.7.4.5.7 and 8.7.4.5.8).
+    private static readonly int[] StreamOrder = [0, 1, 2, 3, 7, 11, 15, 14, 13, 12, 8, 4, 5, 6, 10, 9];
+
+    // Matrix index of each internal point of a Coons patch (p11, p12, p21, p22), then of the boundary points its
+    // formula weighs by CoonsWeights (ISO 32000-2 8.7.4.5.8).
+    private static readonly int[] CoonsTerms =
+    [
+        5, 0, 1, 4, 3, 12, 13, 7, 15,
+        6, 3, 2, 7, 0, 15, 14, 4, 12,
+        9, 12, 13, 8, 15, 0, 1, 11, 3,
+        10, 15, 14, 11, 12, 3, 2, 8, 0
+    ];
+
+    private static readonly float[] CoonsWeights = [-4, 6, 6, -2, -2, 3, 3, -1];
+
     private readonly PdfShading _shading;
     private readonly MeshColorResolver _colorResolver;
     private readonly int _bitsPerFlag;
@@ -79,14 +98,13 @@ internal class MeshDecoder
     }
 
     /// <summary>
-    /// Decodes the mesh patches from the shading stream and tessellates each as it is read into vertices for all of
-    /// them, with up to <paramref name="tessellation"/> subdivisions per patch axis.
+    /// Decodes the mesh patches from the shading stream, each as a tensor-product patch.
     /// </summary>
-    /// <returns>The vertices of every patch, or <see langword="null"/> when the stream holds none.</returns>
+    /// <returns>The patches, or <see langword="null"/> when the stream holds none.</returns>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public PdfVertices? Decode(int tessellation, IPdfExecutionObserver? observer)
+    public PdfPatchMesh? Decode(IPdfExecutionObserver? observer)
     {
         PdfObjectStream? stream = _shading.Stream;
 
@@ -103,16 +121,8 @@ internal class MeshDecoder
             return null;
         }
 
-        int patchTessellation = MeshEvaluator.GetPatchTessellation(tessellation, patchCount);
-        int vertexCountPerAxis = patchTessellation + 1;
-        int componentCount = _colorResolver.ComponentCount;
-        var positions = new PdfPoint[patchCount * vertexCountPerAxis * vertexCountPerAxis];
-        var colors = new float[positions.Length * componentCount];
-        var indices = new ushort[patchCount * patchTessellation * patchTessellation * 6];
-        var points = new PdfPoint[_controlPointCount];
-        var previousPoints = new PdfPoint[_controlPointCount];
-        var cornerValues = new float[4 * _valueCount];
-        var previousCornerValues = new float[4 * _valueCount];
+        var controlPoints = new PdfPoint[patchCount * PdfPatchMesh.ControlPointCount];
+        var cornerValues = new float[patchCount * PdfPatchMesh.CornerCount * _valueCount];
         UintBitReader bitReader = new(memory.Span);
 
         for (int patchIndex = 0; patchIndex < patchCount; patchIndex++)
@@ -124,19 +134,39 @@ internal class MeshDecoder
                 throw new InvalidDataException("Nonzero flag with no previous patch.");
             }
 
-            DecodePatch(ref bitReader, flag, points, cornerValues, previousPoints, previousCornerValues);
-            MeshEvaluator.TessellatePatch(positions, colors, indices, patchIndex, patchTessellation, points, cornerValues, _colorResolver, observer);
+            DecodePatch(ref bitReader, flag, controlPoints, cornerValues, patchIndex);
 
-            PdfPoint[] decodedPoints = points;
-            points = previousPoints;
-            previousPoints = decodedPoints;
+            if (_controlPointCount < PdfPatchMesh.ControlPointCount)
+            {
+                SetCoonsInternalPoints(controlPoints, patchIndex * PdfPatchMesh.ControlPointCount);
+            }
 
-            float[] decodedCornerValues = cornerValues;
-            cornerValues = previousCornerValues;
-            previousCornerValues = decodedCornerValues;
+            observer?.Notify();
         }
 
-        return new PdfVertices(positions, colors, componentCount, indices);
+        return new PdfPatchMesh(controlPoints, cornerValues, _valueCount, _colorResolver.ParameterRange);
+    }
+
+    /// <summary>
+    /// Sets the internal control points p11, p12, p21 and p22 of a Coons patch from its boundary curves (ISO 32000-2
+    /// 8.7.4.5.8).
+    /// </summary>
+    private static void SetCoonsInternalPoints(PdfPoint[] controlPoints, int firstPoint)
+    {
+        for (int pointIndex = 0; pointIndex < CoonsTerms.Length; pointIndex += CoonsTermCount + 1)
+        {
+            float x = 0;
+            float y = 0;
+
+            for (int term = 0; term < CoonsTermCount; term++)
+            {
+                PdfPoint point = controlPoints[firstPoint + CoonsTerms[pointIndex + 1 + term]];
+                x += CoonsWeights[term] * point.X;
+                y += CoonsWeights[term] * point.Y;
+            }
+
+            controlPoints[firstPoint + CoonsTerms[pointIndex]] = new PdfPoint(x / 9, y / 9);
+        }
     }
 
     /// <summary>
@@ -187,77 +217,48 @@ internal class MeshDecoder
     }
 
     /// <summary>
-    /// Decodes the patch record after its flag into <paramref name="points"/> and <paramref name="cornerValues"/>, taking
-    /// the edge it shares from the previous patch's <paramref name="previousPoints"/> and
-    /// <paramref name="previousCornerValues"/>.
+    /// Decodes the record of patch <paramref name="patchIndex"/>, after its flag, into its control points, by matrix
+    /// index, and its corner values; with a nonzero flag, the edge it shares comes from the previous patch (ISO 32000-2
+    /// 8.7.4.5.7).
     /// </summary>
 #if NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
 #else
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void DecodePatch(
-        ref UintBitReader bitReader,
-        byte flag,
-        PdfPoint[] points,
-        float[] cornerValues,
-        PdfPoint[] previousPoints,
-        float[] previousCornerValues)
+    private void DecodePatch(ref UintBitReader bitReader, byte flag, PdfPoint[] controlPoints, float[] cornerValues, int patchIndex)
     {
-        if (flag == 0)
+        int firstPoint = patchIndex * PdfPatchMesh.ControlPointCount;
+        int firstCorner = patchIndex * PdfPatchMesh.CornerCount;
+        int firstReadPoint = 0;
+        int firstReadCorner = 0;
+
+        if (flag != 0)
         {
-            for (int i = 0; i < _controlPointCount; i++)
+            // The shared edge starts at stream point 3·flag of the previous patch, and its first corner at corner flag.
+            int previousPoint = firstPoint - PdfPatchMesh.ControlPointCount;
+            int previousCorner = firstCorner - PdfPatchMesh.CornerCount;
+
+            for (int streamIndex = 0; streamIndex < SharedEdgePointCount; streamIndex++)
             {
-                points[i] = MeshReader.ReadPoint(ref bitReader, _bitsPerCoordinate, _xmin, _ymin, _xScale, _yScale);
+                int previousStreamIndex = (((SharedEdgePointCount - 1) * flag) + streamIndex) % BoundaryPointCount;
+                controlPoints[firstPoint + StreamOrder[streamIndex]] = controlPoints[previousPoint + StreamOrder[previousStreamIndex]];
             }
 
-            for (int c = 0; c < 4; c++)
-            {
-                ReadVertexValues(ref bitReader, GetCorner(cornerValues, c));
-            }
+            GetCorner(cornerValues, previousCorner + flag).CopyTo(GetCorner(cornerValues, firstCorner));
+            GetCorner(cornerValues, previousCorner + ((flag + 1) % PdfPatchMesh.CornerCount)).CopyTo(GetCorner(cornerValues, firstCorner + 1));
+            firstReadPoint = SharedEdgePointCount;
+            firstReadCorner = 2;
         }
-        else
-        {
-            for (int i = 4; i < _controlPointCount; i++)
-            {
-                points[i] = MeshReader.ReadPoint(ref bitReader, _bitsPerCoordinate, _xmin, _ymin, _xScale, _yScale);
-            }
 
-            ReadVertexValues(ref bitReader, GetCorner(cornerValues, 2));
-            ReadVertexValues(ref bitReader, GetCorner(cornerValues, 3));
-            switch (flag)
-            {
-                case 1:
-                    {
-                        points[0] = previousPoints[3];
-                        points[1] = previousPoints[4];
-                        points[2] = previousPoints[5];
-                        points[3] = previousPoints[6];
-                        GetCorner(previousCornerValues, 1).CopyTo(GetCorner(cornerValues, 0));
-                        GetCorner(previousCornerValues, 2).CopyTo(GetCorner(cornerValues, 1));
-                        break;
-                    }
-                case 2:
-                    {
-                        points[0] = previousPoints[6];
-                        points[1] = previousPoints[7];
-                        points[2] = previousPoints[8];
-                        points[3] = previousPoints[9];
-                        GetCorner(previousCornerValues, 2).CopyTo(GetCorner(cornerValues, 0));
-                        GetCorner(previousCornerValues, 3).CopyTo(GetCorner(cornerValues, 1));
-                        break;
-                    }
-                case 3:
-                    {
-                        points[0] = previousPoints[9];
-                        points[1] = previousPoints[10];
-                        points[2] = previousPoints[11];
-                        points[3] = previousPoints[0];
-                        GetCorner(previousCornerValues, 3).CopyTo(GetCorner(cornerValues, 0));
-                        GetCorner(previousCornerValues, 0).CopyTo(GetCorner(cornerValues, 1));
-                        break;
-                    }
-            }
+        for (int streamIndex = firstReadPoint; streamIndex < _controlPointCount; streamIndex++)
+        {
+            controlPoints[firstPoint + StreamOrder[streamIndex]] = MeshReader.ReadPoint(ref bitReader, _bitsPerCoordinate, _xmin, _ymin, _xScale, _yScale);
+        }
+
+        for (int corner = firstReadCorner; corner < PdfPatchMesh.CornerCount; corner++)
+        {
+            ReadVertexValues(ref bitReader, GetCorner(cornerValues, firstCorner + corner));
         }
 
         // PDF spec: Each patch record must be padded to the next byte boundary.

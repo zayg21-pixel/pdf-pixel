@@ -55,12 +55,14 @@ public sealed class PostScriptPdfFunction : PdfFunction
     /// <inheritdoc />
     public override ReadOnlySpan<float> Evaluate(float value)
     {
-        // Delegate to multi-value overload for consistency
-        return Evaluate(new float[] { value });
+        Span<float> values = stackalloc float[1];
+        values[0] = value;
+
+        return Evaluate(values);
     }
 
     /// <inheritdoc />
-    public override ReadOnlySpan<float> Evaluate(ReadOnlySpan<float> values)
+    public override ReadOnlySpan<float> Evaluate(scoped ReadOnlySpan<float> values)
     {
         if (values.IsEmpty)
         {

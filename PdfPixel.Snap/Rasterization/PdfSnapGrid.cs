@@ -18,6 +18,18 @@ public static class PdfSnapGrid
     /// </summary>
     internal const int GlyphSubpixelSteps = 4;
 
+    /// <summary>
+    /// The largest distance, in device pixels, a flattened curve, a stroke's offset curve or a subdivided shading patch
+    /// may stray from the true one, in place of the flatness tolerance a content stream sets (ISO 32000-2 10.7.2).
+    /// </summary>
+    internal const float FlatnessTolerance = 0.1f;
+
+    /// <summary>
+    /// The largest error, as a fraction of each color component's range, of the colors a shading interpolates in place
+    /// of its own (ISO 32000-2 10.7.3, the smoothness tolerance a content stream sets, which is not used).
+    /// </summary>
+    internal const float SmoothnessTolerance = 1f / 256;
+
     // Distance in device pixels within which coordinates computed in float count as the same, so that a
     // rectangle placed exactly on a pixel boundary does not gain a pixel from rounding error.
     private const float CoordinateTolerance = 1f / 1024;
@@ -144,11 +156,7 @@ public static class PdfSnapGrid
     internal static void AddImageOutline(SnapEdgeList edges, in PdfRectangle footprint, in PdfMatrix deviceMatrix)
     {
         edges.Clear();
-        edges.AddQuadrilateral(
-            deviceMatrix.MapPoint(new PdfPoint(footprint.Left, footprint.Top)),
-            deviceMatrix.MapPoint(new PdfPoint(footprint.Right, footprint.Top)),
-            deviceMatrix.MapPoint(new PdfPoint(footprint.Right, footprint.Bottom)),
-            deviceMatrix.MapPoint(new PdfPoint(footprint.Left, footprint.Bottom)));
+        edges.AddQuadrilateral(deviceMatrix.MapQuadrilateral(footprint));
     }
 
     /// <summary>
@@ -303,11 +311,12 @@ public static class PdfSnapGrid
 
     private static PdfRectangle? MapAxisAligned(in PdfRectangle rectangle, in PdfMatrix deviceMatrix)
     {
-        PdfRectangle bounds = deviceMatrix.MapRect(rectangle);
-        bool isAxisAligned = IsBoundsCorner(deviceMatrix.MapPoint(new PdfPoint(rectangle.Left, rectangle.Top)), bounds)
-            && IsBoundsCorner(deviceMatrix.MapPoint(new PdfPoint(rectangle.Right, rectangle.Top)), bounds)
-            && IsBoundsCorner(deviceMatrix.MapPoint(new PdfPoint(rectangle.Right, rectangle.Bottom)), bounds)
-            && IsBoundsCorner(deviceMatrix.MapPoint(new PdfPoint(rectangle.Left, rectangle.Bottom)), bounds);
+        PdfQuadrilateral corners = deviceMatrix.MapQuadrilateral(rectangle);
+        PdfRectangle bounds = corners.Bounds;
+        bool isAxisAligned = IsBoundsCorner(corners.First, bounds)
+            && IsBoundsCorner(corners.Second, bounds)
+            && IsBoundsCorner(corners.Third, bounds)
+            && IsBoundsCorner(corners.Fourth, bounds);
 
         if (isAxisAligned)
         {

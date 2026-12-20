@@ -35,7 +35,7 @@ public class PdfLinkAnnotation : PdfAnnotation
         Action = PdfAction.GetAction(annotationObject.Dictionary, PdfTokens.AKey);
 
         HighlightMode = annotationObject.Dictionary.GetNameOrDefault(PdfTokens.HighlightModeKey).AsEnum<PdfLinkHighlightMode>();
-        PdfPoint[][] quadPoints = PdfAnnotationGeometryParser.ParseQuadrilaterals(annotationObject.Dictionary.GetArray(PdfTokens.QuadPointsKey));
+        PdfQuadrilateral[] quadPoints = PdfAnnotationGeometryParser.ParseQuadrilaterals(annotationObject.Dictionary.GetArray(PdfTokens.QuadPointsKey));
 
         if (AreWithinRectangle(Rectangle, quadPoints))
         {
@@ -47,15 +47,13 @@ public class PdfLinkAnnotation : PdfAnnotation
         }
         else
         {
-            PdfPoint[] rectangleCorners =
-            [
-                new(Rectangle.Right, Rectangle.Top),
-                new(Rectangle.Left, Rectangle.Top),
-                new(Rectangle.Left, Rectangle.Bottom),
-                new(Rectangle.Right, Rectangle.Bottom)
-            ];
+            PdfQuadrilateral rectangleCorners = new(
+                new PdfPoint(Rectangle.Right, Rectangle.Top),
+                new PdfPoint(Rectangle.Left, Rectangle.Top),
+                new PdfPoint(Rectangle.Left, Rectangle.Bottom),
+                new PdfPoint(Rectangle.Right, Rectangle.Bottom));
 
-            Quadrilaterals = new PdfPoint[][] { rectangleCorners };
+            Quadrilaterals = new PdfQuadrilateral[] { rectangleCorners };
             _activePath = PdfAnnotationGeometry.CreateRectanglePath(Rectangle, BorderStyle);
         }
     }
@@ -65,14 +63,14 @@ public class PdfLinkAnnotation : PdfAnnotation
         => base.SupportedStates | PdfAnnotationVisualStateKind.Normal | PdfAnnotationVisualStateKind.Down;
 
     /// <inheritdoc/>
-    public override PdfPoint ContentStart => Quadrilaterals[0][2];
+    public override PdfPoint ContentStart => Quadrilaterals[0].Third;
 
     /// <summary>
-    /// Gets the quadrilaterals the link is active in, each as four points, e.g. one per line of a link
-    /// spanning two lines of text. A single quadrilateral of the rectangle when the link has none, or when any of
-    /// them lies outside <see cref="PdfAnnotation.Rectangle"/>.
+    /// Gets the quadrilaterals the link is active in, e.g. one per line of a link spanning two lines of text. A
+    /// single quadrilateral of the rectangle when the link has none, or when any of them lies outside
+    /// <see cref="PdfAnnotation.Rectangle"/>.
     /// </summary>
-    public PdfPoint[][] Quadrilaterals { get; }
+    public PdfQuadrilateral[] Quadrilaterals { get; }
 
     /// <summary>
     /// Gets the destination (/Dest) shown when the annotation is activated, resolved by this document's
@@ -156,10 +154,10 @@ public class PdfLinkAnnotation : PdfAnnotation
         {
             PdfPathBuilder underlinePath = new();
 
-            foreach (PdfPoint[] quadrilateral in Quadrilaterals)
+            foreach (PdfQuadrilateral quadrilateral in Quadrilaterals)
             {
-                underlinePath.MoveTo(quadrilateral[0]);
-                underlinePath.LineTo(quadrilateral[1]);
+                underlinePath.MoveTo(quadrilateral.First);
+                underlinePath.LineTo(quadrilateral.Second);
             }
 
             borderPath = underlinePath.ToPath();
@@ -209,7 +207,7 @@ public class PdfLinkAnnotation : PdfAnnotation
         float lineInset = borderWidth + (HighlightLineWidth / 2);
         PdfPathBuilder pushPath = new();
 
-        foreach (PdfPoint[] quadrilateral in Quadrilaterals)
+        foreach (PdfQuadrilateral quadrilateral in Quadrilaterals)
         {
             PdfAnnotationGeometry.AddInsetLeftTopEdges(pushPath, quadrilateral, lineInset, borderWidth);
         }
@@ -221,18 +219,16 @@ public class PdfLinkAnnotation : PdfAnnotation
     /// Whether <paramref name="quadrilaterals"/> define the active area: there is at least one and every one lies
     /// within <paramref name="rectangle"/>.
     /// </summary>
-    private static bool AreWithinRectangle(in PdfRectangle rectangle, PdfPoint[][] quadrilaterals)
+    private static bool AreWithinRectangle(in PdfRectangle rectangle, PdfQuadrilateral[] quadrilaterals)
     {
         if (quadrilaterals.Length == 0)
         {
             return false;
         }
 
-        foreach (PdfPoint[] quadrilateral in quadrilaterals)
+        foreach (PdfQuadrilateral quadrilateral in quadrilaterals)
         {
-            PdfRectangle? bounds = PdfRectangle.FromPoints(quadrilateral);
-
-            if (bounds == null || !rectangle.Contains(bounds.Value))
+            if (!rectangle.Contains(quadrilateral.Bounds))
             {
                 return false;
             }

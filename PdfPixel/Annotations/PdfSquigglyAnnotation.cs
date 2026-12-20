@@ -29,7 +29,7 @@ public class PdfSquigglyAnnotation : PdfTextMarkupAnnotation
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfPoint[][] quads = Quadrilaterals;
+        PdfQuadrilateral[] quads = Quadrilaterals;
         if (quads.Length == 0)
         {
             return false;
@@ -41,7 +41,7 @@ public class PdfSquigglyAnnotation : PdfTextMarkupAnnotation
         {
             PdfPaint paint = PdfAnnotationPaintFactory.CreateStrokePaint(linePaint);
 
-            foreach (PdfPoint[] quad in quads)
+            foreach (PdfQuadrilateral quad in quads)
             {
                 (PdfMatrix lineMatrix, float halfLength, float height) = GetBaselineFrame(quad);
 

@@ -29,7 +29,7 @@ public class PdfStrikeOutAnnotation : PdfTextMarkupAnnotation
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfPoint[][] quads = Quadrilaterals;
+        PdfQuadrilateral[] quads = Quadrilaterals;
         if (quads.Length == 0)
         {
             return false;
@@ -41,12 +41,12 @@ public class PdfStrikeOutAnnotation : PdfTextMarkupAnnotation
         {
             PdfPaint paint = PdfAnnotationPaintFactory.CreateStrokePaint(linePaint);
 
-            foreach (PdfPoint[] quad in quads)
+            foreach (PdfQuadrilateral quad in quads)
             {
-                float startX = (quad[0].X + quad[3].X) / 2;
-                float startY = (quad[0].Y + quad[3].Y) / 2;
-                float endX = (quad[1].X + quad[2].X) / 2;
-                float endY = (quad[1].Y + quad[2].Y) / 2;
+                float startX = (quad.First.X + quad.Fourth.X) / 2;
+                float startY = (quad.First.Y + quad.Fourth.Y) / 2;
+                float endX = (quad.Second.X + quad.Third.X) / 2;
+                float endY = (quad.Second.Y + quad.Third.Y) / 2;
 
                 PdfPathBuilder linePath = new();
                 linePath.MoveTo(startX, startY);

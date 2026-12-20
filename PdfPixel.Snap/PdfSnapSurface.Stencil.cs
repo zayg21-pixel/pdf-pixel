@@ -79,7 +79,7 @@ public sealed partial class PdfSnapSurface
 
         SnapImagePlacement coverage = CreatePlacement(decoder, readsAlpha: false, invertsSamples: paintsOnZero, samples, stencilSteps, area);
 
-        return new SnapPlacedStencil(coverage, area.Footprint, GetDrawLimits(), Rasterizer);
+        return new SnapPlacedStencil(coverage, area.Footprint, Rasterizer);
     }
 
     private readonly struct SnapImageStencilGeometry : ISnapGeometry
@@ -101,10 +101,32 @@ public sealed partial class PdfSnapSurface
         public PdfIntegerRectangle? WholePixels => null;
 
         /// <inheritdoc />
-        public void Draw<TPainter>(TPainter painter)
+        public void Draw<TPainter>(TPainter painter, in PdfIntegerRectangle limits)
             where TPainter : ISnapRowPainter
         {
-            _surface.Draw(_stencil, painter);
+            _surface.Draw(new SnapImageStencilSource(_stencil, limits), painter);
+        }
+    }
+
+    /// <summary>
+    /// The coverage of a stencil mask within limits.
+    /// </summary>
+    private readonly struct SnapImageStencilSource : ISnapCoverageSource
+    {
+        private readonly SnapImageStencil _stencil;
+        private readonly PdfIntegerRectangle _limits;
+
+        public SnapImageStencilSource(SnapImageStencil stencil, in PdfIntegerRectangle limits)
+        {
+            _stencil = stencil;
+            _limits = limits;
+        }
+
+        /// <inheritdoc />
+        public void Rasterize<TSink>(ref TSink sink)
+            where TSink : ISnapCoverageSink
+        {
+            _stencil.Rasterize(_limits, ref sink);
         }
     }
 }

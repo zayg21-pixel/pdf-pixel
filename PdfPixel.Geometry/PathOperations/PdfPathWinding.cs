@@ -7,17 +7,14 @@ namespace PdfPixel.Geometry.PathOperations;
 /// </summary>
 internal static class PdfPathWinding
 {
-    // Largest distance, in the path's own units, a flattened curve may stray from the true curve.
-    private const float FlatteningTolerance = 0.01f;
-
     /// <summary>
     /// The winding number of <paramref name="path"/> around <paramref name="point"/>, curves flattened within
-    /// <see cref="FlatteningTolerance"/> and an open subpath closed back to its start.
+    /// <paramref name="flatteningTolerance"/>, in the path's own units, and an open subpath closed back to its start.
     /// </summary>
-    public static int GetWinding(PdfPath path, Vector2 point)
+    public static int GetWinding(PdfPath path, Vector2 point, float flatteningTolerance)
     {
         WindingSink sink = new(point);
-        PdfPathFlattener.Flatten(path, PdfMatrix.Identity, FlatteningTolerance, ref sink);
+        PdfPathFlattener.Flatten(path, PdfMatrix.Identity, flatteningTolerance, ref sink);
 
         return sink.Winding;
     }

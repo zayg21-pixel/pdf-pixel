@@ -197,17 +197,21 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
             return rect;
         }
 
-        PdfPoint topLeft = MapPoint(new PdfPoint(rect.Left, rect.Top));
-        PdfPoint topRight = MapPoint(new PdfPoint(rect.Right, rect.Top));
-        PdfPoint bottomLeft = MapPoint(new PdfPoint(rect.Left, rect.Bottom));
-        PdfPoint bottomRight = MapPoint(new PdfPoint(rect.Right, rect.Bottom));
+        return MapQuadrilateral(rect).Bounds;
+    }
 
-        float left = Math.Min(Math.Min(topLeft.X, topRight.X), Math.Min(bottomLeft.X, bottomRight.X));
-        float top = Math.Min(Math.Min(topLeft.Y, topRight.Y), Math.Min(bottomLeft.Y, bottomRight.Y));
-        float right = Math.Max(Math.Max(topLeft.X, topRight.X), Math.Max(bottomLeft.X, bottomRight.X));
-        float bottom = Math.Max(Math.Max(topLeft.Y, topRight.Y), Math.Max(bottomLeft.Y, bottomRight.Y));
-
-        return new PdfRectangle(left, top, right, bottom);
+    /// <summary>
+    /// Transforms the corners of <paramref name="rect"/> by this matrix, in order from its left top corner through
+    /// its right top, right bottom and left bottom corners.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public PdfQuadrilateral MapQuadrilateral(in PdfRectangle rect)
+    {
+        return new(
+            MapPoint(new PdfPoint(rect.Left, rect.Top)),
+            MapPoint(new PdfPoint(rect.Right, rect.Top)),
+            MapPoint(new PdfPoint(rect.Right, rect.Bottom)),
+            MapPoint(new PdfPoint(rect.Left, rect.Bottom)));
     }
 
     /// <summary>

@@ -59,10 +59,10 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
     }
 
     /// <summary>
-    /// Gets the quadrilaterals of the content intended to be removed (QuadPoints entry), each as four points. Empty when
+    /// Gets the quadrilaterals of the content intended to be removed (QuadPoints entry). Empty when
     /// <see cref="PdfAnnotation.Rectangle"/> is the region.
     /// </summary>
-    public PdfPoint[][] Quadrilaterals { get; }
+    public PdfQuadrilateral[] Quadrilaterals { get; }
 
     /// <summary>
     /// Gets the overlay appearance drawn over the region once it is redacted (RO entry), or null when absent. It takes
@@ -115,7 +115,7 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
     /// <summary>
     /// Gets the top-left point of the first quadrilateral, or the upper-left corner of the rectangle when there are none.
     /// </summary>
-    public override PdfPoint ContentStart => (Quadrilaterals.Length > 0) ? Quadrilaterals[0][2] : base.ContentStart;
+    public override PdfPoint ContentStart => (Quadrilaterals.Length > 0) ? Quadrilaterals[0].Third : base.ContentStart;
 
     /// <summary>
     /// Gets the region grown by <paramref name="tolerance"/>.
@@ -186,14 +186,9 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
 
         if (Quadrilaterals.Length > 0)
         {
-            foreach (PdfPoint[] quadrilateral in Quadrilaterals)
+            foreach (PdfQuadrilateral quadrilateral in Quadrilaterals)
             {
-                PdfRectangle? quadrilateralBounds = PdfRectangle.FromPoints(quadrilateral);
-
-                if (quadrilateralBounds != null)
-                {
-                    DrawOverlayText(processor, renderer, state, text, quadrilateralBounds.Value);
-                }
+                DrawOverlayText(processor, renderer, state, text, quadrilateral.Bounds);
             }
         }
         else
@@ -238,7 +233,7 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
         }
 
         PdfGroup cellGroup = new(isRoot: false, PdfMatrix.Identity, resources: null, OverlayTextGroup, bounds: null, uncolored: false);
-        PdfPatternContent content = PdfPatternContent.FromTiling(cellRecorder, cellGroup, cellBox, cellBox.Width, cellBox.Height);
+        PdfTilingPatternContent content = PdfTilingPatternContent.FromTiling(cellRecorder, cellGroup, cellBox, cellBox.Width, cellBox.Height);
 
         PdfPathBuilder boxPath = new();
         boxPath.AddRect(textBox);

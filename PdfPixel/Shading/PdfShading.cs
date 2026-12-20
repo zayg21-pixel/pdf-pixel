@@ -18,7 +18,7 @@ namespace PdfPixel.Shading;
 /// </summary>
 public sealed class PdfShading
 {
-    private PdfShadingContent? _content;
+    private PdfShadingSource? _source;
 
     private PdfShading(PdfObject pdfObject)
     {
@@ -134,20 +134,17 @@ public sealed class PdfShading
     }
 
     /// <summary>
-    /// Returns the rendering primitives for this shading, built on the first call.
+    /// Returns the source this shading is drawn from, decoded on the first call.
     /// </summary>
-    /// <param name="parameters">Rendering parameters the shading is built with.</param>
     /// <param name="observer">Execution observer for progress and cancellation.</param>
-    /// <returns>Shading content.</returns>
-    internal PdfShadingContent GetContent(PdfRenderingParameters parameters, IPdfExecutionObserver? observer)
+    internal PdfShadingSource GetSource(IPdfExecutionObserver? observer)
     {
-        if (_content == null)
+        if (_source == null)
         {
-            PdfShadingBuilder builder = new(Document.LoggerFactory);
-            _content = builder.Build(this, ColorSpace ?? PdfDeviceRgbColorSpaceConverter.Instance, parameters, observer);
+            _source = PdfShadingBuilder.Build(this, ColorSpace ?? PdfDeviceRgbColorSpaceConverter.Instance, observer);
         }
 
-        return _content;
+        return _source;
     }
 
     /// <summary>

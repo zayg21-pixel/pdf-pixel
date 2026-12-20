@@ -75,9 +75,9 @@ internal sealed class PdfOverprintCollector
         {
             UsesOverprint |= paint.Overprint;
 
-            if (paint.PatternContent != null)
+            if (paint.PatternContent is PdfTilingPatternContent tilingContent)
             {
-                AddGroupContent(paint.PatternContent.Recording, paint.PatternContent.Group);
+                AddGroupContent(tilingContent.Recording, tilingContent.Group);
             }
         }
     }

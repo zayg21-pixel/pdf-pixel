@@ -19,8 +19,10 @@ internal interface ISnapGeometry
     PdfIntegerRectangle? WholePixels { get; }
 
     /// <summary>
-    /// Draws the shape, handing each row to <paramref name="painter"/>.
+    /// Draws the shape within <paramref name="limits"/>, handing each row to <paramref name="painter"/>.
     /// </summary>
-    void Draw<TPainter>(TPainter painter)
+    /// <param name="painter">Painter each row of the shape is handed to.</param>
+    /// <param name="limits">Pixels the shape is drawn within, inside the draw limits.</param>
+    void Draw<TPainter>(TPainter painter, in PdfIntegerRectangle limits)
         where TPainter : ISnapRowPainter;
 }

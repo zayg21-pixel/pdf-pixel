@@ -1,11 +1,8 @@
 using System;
 using Microsoft.Extensions.Logging;
-using PdfPixel.Color.Paint;
-using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Commands;
 using PdfPixel.Shading;
-using PdfPixel.Transparency;
 
 namespace PdfPixel.Rendering.Shading;
 
@@ -22,7 +19,7 @@ internal class PdfShadingRenderer
     public PdfShadingRenderer(ILoggerFactory loggerFactory) => _logger = loggerFactory.CreateLogger<PdfShadingRenderer>();
 
     /// <summary>
-    /// Draw a shading fill described by a parsed shading model.
+    /// Paints a shading wherever the clip allows (the sh operator, ISO 32000-2 8.7.4.2).
     /// </summary>
     public void DrawShading(IPdfCommandProcessor processor, PdfShading shading, PdfGraphicsState state)
     {
@@ -33,7 +30,7 @@ internal class PdfShadingRenderer
 
         if (shading == null)
         {
-            throw new ArgumentNullException(nameof(processor));
+            throw new ArgumentNullException(nameof(shading));
         }
 
         if (state == null)
@@ -57,36 +54,7 @@ internal class PdfShadingRenderer
             return;
         }
 
-        PdfColorSpaceConverter colorSpace = shading.ColorSpace ?? PdfDeviceRgbColorSpaceConverter.Instance;
-        PdfShadingContent content = shading.GetContent(state.RenderingParameters, state.ExecutionObserver);
-
-        DrawShadingCore(processor, shading, colorSpace, state, content);
-    }
-
-    /// <summary>
-    /// Core shading dispatch logic.
-    /// Clips to bounding box, draws background, and emits a lazy shading command.
-    /// </summary>
-    private static void DrawShadingCore(IPdfCommandProcessor processor, PdfShading shading, PdfColorSpaceConverter colorSpace, PdfGraphicsState state, PdfShadingContent content)
-    {
-        if (shading.BoundingBox.HasValue)
-        {
-            PdfPathBuilder clipBuilder = new();
-            clipBuilder.AddRect(shading.BoundingBox.Value);
-            processor.Process(new DrawPathCommand(clipBuilder.ToPath(), new PdfPaint(PdfPaintStyle.Clip)));
-        }
-
-        if (shading.Background != null && shading.BoundingBox.HasValue)
-        {
-            PdfPaint backgroundPaint = PdfPaintFactory.CreateBackgroundPaint(state, colorSpace, shading.Background.Value);
-
-            PdfPathBuilder rectPath = new();
-            rectPath.AddRect(shading.BoundingBox.Value);
-
-            processor.Process(new DrawPathCommand(rectPath.ToPath(), backgroundPaint));
-        }
-
-        PdfColorSpaceConverter contentColorSpace = PdfShadingContent.GetColorSpace(colorSpace);
-        processor.Process(new DrawShadingCommand(content, state.FillPaint.WithColorSpace(contentColorSpace), shading.BoundingBox));
+        PdfShadingSource source = shading.GetSource(state.ExecutionObserver);
+        processor.Process(new DrawShadingCommand(source, state.FillPaint.WithColorSpace(source.ColorSpace)));
     }
 }

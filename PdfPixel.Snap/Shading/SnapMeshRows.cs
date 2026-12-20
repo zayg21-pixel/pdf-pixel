@@ -15,9 +15,11 @@ namespace PdfPixel.Snap.Shading;
 /// </summary>
 internal sealed class SnapMeshRows : IDisposable
 {
-    private readonly PdfVertices _mesh;
+    private readonly SnapMeshVertices _mesh;
     private readonly PdfIntegerRectangle _meshBounds;
     private readonly SnapColorConverter _converter;
+    private readonly SnapGradientRamp? _ramp;
+    private readonly bool _antiAlias;
     private readonly int _componentCount;
     private readonly PdfMemoryBlock _triangles;
     private readonly PdfMemoryBlock _orderedTriangles;
@@ -30,33 +32,37 @@ internal sealed class SnapMeshRows : IDisposable
     private int _activeCount;
 
     /// <summary>
-    /// Initializes the rows of <paramref name="mesh"/> within <paramref name="meshBounds"/>, its positions mapped to
-    /// device space in <paramref name="devicePositions"/>, with buffers rented from <paramref name="memoryPool"/>.
+    /// Initializes the rows of <paramref name="mesh"/> within <paramref name="meshBounds"/>, its values converted by
+    /// <paramref name="converter"/>, or looked up in <paramref name="ramp"/> when it has one, filtered when
+    /// <paramref name="antiAlias"/> is set, with buffers rented from <paramref name="memoryPool"/>.
     /// </summary>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
     public SnapMeshRows(
-        PdfVertices mesh,
-        in Span<byte> devicePositions,
+        SnapMeshVertices mesh,
         in PdfIntegerRectangle meshBounds,
         SnapColorConverter converter,
+        SnapGradientRamp? ramp,
+        bool antiAlias,
         int componentCount,
         PdfMemoryPool memoryPool)
     {
         _mesh = mesh;
         _meshBounds = meshBounds;
         _converter = converter;
+        _ramp = ramp;
+        _antiAlias = antiAlias;
         _componentCount = componentCount;
         _nextRow = meshBounds.Top;
 
-        int triangleCount = (mesh.Indices != null) ? mesh.Indices.Length / 3 : mesh.Positions.Length / 3;
+        int triangleCount = mesh.TriangleCount;
         int rowCount = meshBounds.Height;
         _triangles = memoryPool.Rent(triangleCount * Unsafe.SizeOf<SnapTriangle>(), (int)PdfSnapMemoryCategory.Shadings);
         _orderedTriangles = memoryPool.Rent(triangleCount * Unsafe.SizeOf<SnapMeshTriangleRows>(), (int)PdfSnapMemoryCategory.Shadings);
         _activeTriangles = memoryPool.Rent(triangleCount * Unsafe.SizeOf<SnapMeshTriangleRows>(), (int)PdfSnapMemoryCategory.Shadings);
         _rowEnds = memoryPool.Rent(rowCount * sizeof(int), (int)PdfSnapMemoryCategory.Shadings);
-        _components = memoryPool.Rent(meshBounds.Width * mesh.ComponentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
+        _components = memoryPool.Rent(meshBounds.Width * Math.Max(mesh.ValueCount, converter.SourceComponentCount) * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
         _colors = memoryPool.Rent(meshBounds.Width * componentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
         _shapes = memoryPool.Rent(meshBounds.Width * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
 
@@ -65,16 +71,16 @@ internal sealed class SnapMeshRows : IDisposable
         ref SnapMeshTriangleRows orderedTriangles = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapMeshTriangleRows>(_orderedTriangles.Span));
         ref int rowEnds = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, int>(_rowEnds.Span));
         ref SnapTriangle triangles = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, SnapTriangle>(_triangles.Span));
-        ref PdfPoint positions = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, PdfPoint>(devicePositions));
+        ReadOnlySpan<PdfPoint> positions = mesh.Positions;
         MemoryMarshal.Cast<byte, int>(_rowEnds.Span).Clear();
 
         for (int triangleIndex = 0; triangleIndex < triangleCount; triangleIndex++)
         {
             ref SnapTriangle triangle = ref Unsafe.Add(ref triangles, triangleIndex);
             triangle = new SnapTriangle(
-                Unsafe.Add(ref positions, GetVertex(triangleIndex, 0)),
-                Unsafe.Add(ref positions, GetVertex(triangleIndex, 1)),
-                Unsafe.Add(ref positions, GetVertex(triangleIndex, 2)));
+                positions[mesh.GetVertex(triangleIndex, 0)],
+                positions[mesh.GetVertex(triangleIndex, 1)],
+                positions[mesh.GetVertex(triangleIndex, 2)]);
 
             SnapMeshTriangleRows rows = GetTriangleRows(triangle, triangleIndex);
             Unsafe.Add(ref triangleRows, triangleIndex) = rows;
@@ -106,6 +112,11 @@ internal sealed class SnapMeshRows : IDisposable
             }
         }
     }
+
+    /// <summary>
+    /// Gets the pixels the rows cover.
+    /// </summary>
+    public PdfIntegerRectangle Bounds => _meshBounds;
 
     /// <summary>
     /// Gets the colors of the current row from column <paramref name="left"/>, one color for each of
@@ -208,21 +219,6 @@ internal sealed class SnapMeshRows : IDisposable
         _activeCount += count;
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private int GetVertex(int triangle, int corner)
-    {
-        int index = (triangle * 3) + corner;
-
-        if (_mesh.Indices != null)
-        {
-            return _mesh.Indices[index];
-        }
-        else
-        {
-            return index;
-        }
-    }
-
     /// <summary>
     /// Returns the rows within the mesh bounds in which the triangle may claim pixels, none when it claims none.
     /// </summary>
@@ -250,15 +246,21 @@ internal sealed class SnapMeshRows : IDisposable
 #endif
     private void ShadeTriangle(in SnapTriangle triangle, int triangleIndex, in PdfIntegerRectangle rowBounds)
     {
+        float filterWidth = 0;
+
+        if (_ramp != null && _antiAlias)
+        {
+            filterWidth = _mesh.GetParameterFootprint(triangleIndex) * Math.Abs(_mesh.ParameterRange.GetValueOrDefault().InverseRange);
+        }
+
         SnapMeshTriangleSink sink = new(
-            _converter,
+            _mesh,
+            triangleIndex,
             triangle,
-            _mesh.Colors,
-            GetVertex(triangleIndex, 0) * _mesh.ComponentCount,
-            GetVertex(triangleIndex, 1) * _mesh.ComponentCount,
-            GetVertex(triangleIndex, 2) * _mesh.ComponentCount,
-            _mesh.ComponentCount,
-            rowBounds,
+            _converter,
+            _ramp,
+            filterWidth,
+            rowBounds.Left,
             _componentCount,
             _components,
             _colors,

@@ -48,7 +48,7 @@ public sealed partial class PdfSnapSurface
         }
 
         PrepareTextObjectDraw(DefaultGroupPaint);
-        new SnapRectangleGeometry(this, bounds).Draw(new SnapGroupRowPainter(this, source._root, DefaultGroupPaint));
+        new SnapRectangleGeometry(this, bounds).Draw(new SnapGroupRowPainter(this, source._root, DefaultGroupPaint), GetDrawLimits());
     }
 
     /// <summary>
@@ -112,7 +112,7 @@ public sealed partial class PdfSnapSurface
 
         float[] color = GetSourceColor();
         float alpha = ConvertPaintColor(backdropPaint, color);
-        geometry.Draw(new SnapSolidRowPainter(this, color, alpha, backdropPaint, keptComponents: 0));
+        geometry.Draw(new SnapSolidRowPainter(this, color, alpha, backdropPaint, keptComponents: 0), GetDrawLimits());
     }
 
     /// <summary>
@@ -149,26 +149,30 @@ public sealed partial class PdfSnapSurface
         {
             float[] color = GetSourceColor();
             float alpha = ResolveColor(paint, color);
-            geometry.Draw(new SnapSolidRowPainter(this, color, alpha, paint, GetColorKeptComponents(paint)));
+            geometry.Draw(new SnapSolidRowPainter(this, color, alpha, paint, GetColorKeptComponents(paint)), GetDrawLimits());
         }
-        else
+        else if (patternContent is PdfShadingPatternContent shadingContent)
         {
-            DrawPatternWithPaint(geometry, paint, colorPaint, patternContent);
+            DrawShadingPatternWithPaint(geometry, colorPaint, shadingContent);
+        }
+        else if (patternContent is PdfTilingPatternContent tilingContent)
+        {
+            DrawTilingPatternWithPaint(geometry, paint, colorPaint, tilingContent);
         }
     }
 
     /// <summary>
     /// Draws <paramref name="geometry"/> with <paramref name="patternContent"/> as its source, placed in the content
-    /// space of the host painting it (ISO 32000-2 8.7.2); an uncolored pattern takes the color of
+    /// space of the host painting it (ISO 32000-2 8.7.3); an uncolored pattern takes the color of
     /// <paramref name="colorPaint"/> in its underlying color space.
     /// </summary>
-    private void DrawPatternWithPaint<TGeometry>(TGeometry geometry, PdfPaint paint, PdfPaint colorPaint, PdfPatternContent patternContent)
+    private void DrawTilingPatternWithPaint<TGeometry>(TGeometry geometry, PdfPaint paint, PdfPaint colorPaint, PdfTilingPatternContent patternContent)
         where TGeometry : ISnapGeometry
     {
         PdfGroup group = patternContent.Group;
         PdfTransparencyGroupContext transparencyGroup = group.TransparencyGroup
             ?? throw new InvalidOperationException("Pattern content has no transparency group.");
-        PdfTiling? tiling = patternContent.Tiling;
+        PdfTiling tiling = patternContent.Tiling;
         PdfPaint? tintPaint = null;
 
         if (group.Uncolored)
@@ -176,11 +180,7 @@ public sealed partial class PdfSnapSurface
             tintPaint = GetUncoloredPatternTint(colorPaint);
         }
 
-        if (tiling == null)
-        {
-            DrawHostWithPaint(geometry, paint, patternContent, ResolveGroup(group, transparencyGroup), _state.PatternBase, tintPaint, backdropPaint: null);
-        }
-        else if (CanTileByRepeating(tiling, _state.PatternBase.PreConcat(group.Matrix)))
+        if (CanTileByRepeating(tiling, _state.PatternBase.PreConcat(group.Matrix)))
         {
             DrawTilingPeriods(geometry, paint, patternContent, tiling, tintPaint);
         }
@@ -255,13 +255,13 @@ public sealed partial class PdfSnapSurface
 
             if (backdropPaint == null)
             {
-                geometry.Draw(new SnapGroupRowPainter(this, layer, paint));
+                geometry.Draw(new SnapGroupRowPainter(this, layer, paint), GetDrawLimits());
             }
             else
             {
                 var backdropColor = new float[ComponentCount];
                 float backdropAlpha = ConvertPaintColor(backdropPaint, backdropColor);
-                geometry.Draw(new SnapBackdropGroupRowPainter(this, layer, paint, backdropColor, backdropAlpha, backdropPaint));
+                geometry.Draw(new SnapBackdropGroupRowPainter(this, layer, paint, backdropColor, backdropAlpha, backdropPaint), GetDrawLimits());
             }
         }
     }
@@ -598,10 +598,10 @@ public sealed partial class PdfSnapSurface
         public PdfIntegerRectangle? WholePixels => _pixels;
 
         /// <inheritdoc />
-        public void Draw<TPainter>(TPainter painter)
+        public void Draw<TPainter>(TPainter painter, in PdfIntegerRectangle limits)
             where TPainter : ISnapRowPainter
         {
-            _surface.Draw(new SnapRectangleSource(_surface.Rasterizer, _pixels, _surface.GetDrawLimits()), painter);
+            _surface.Draw(new SnapRectangleSource(_surface.Rasterizer, _pixels, limits), painter);
         }
     }
 }

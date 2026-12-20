@@ -1,4 +1,5 @@
 using PdfPixel.Geometry;
+using PdfPixel.Objects;
 using PdfPixel.Shading;
 using PdfPixel.Snap.Shading;
 using Xunit;
@@ -62,8 +63,8 @@ public class SnapShadingTests
     }
 
     private static PdfAxialGradient CreateAxial(bool extendStart, bool extendEnd)
-        => new(new PdfPoint(0, 0), new PdfPoint(10, 0), [0f, 1f], 1, [0f, 1f], extendStart, extendEnd);
+        => new(new PdfPoint(0, 0), new PdfPoint(10, 0), new PdfRange(0f, 1f), extendStart, extendEnd);
 
     private static PdfRadialGradient CreateRadial(in PdfPoint center0, float radius0, in PdfPoint center1, float radius1, bool extendStart, bool extendEnd)
-        => new(center0, radius0, center1, radius1, [0f, 1f], 1, [0f, 1f], extendStart, extendEnd);
+        => new(center0, radius0, center1, radius1, new PdfRange(0f, 1f), extendStart, extendEnd);
 }

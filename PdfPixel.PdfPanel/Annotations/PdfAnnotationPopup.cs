@@ -14,6 +14,9 @@ public class PdfAnnotationPopup
     // Distance in device pixels the hover area reaches beyond what is drawn.
     private const float HoverTolerance = 3f;
 
+    // Distance in device pixels a curve of the hover area may stray from the true curve when hit-testing.
+    private const float HoverFlatteningTolerance = 0.25f;
+
     private readonly PdfPanelDocument _panelDocument;
 
     /// <summary>
@@ -70,9 +73,10 @@ public class PdfAnnotationPopup
         PdfAnnotation annotation = PageAnnotation.Content;
         PdfPoint annotationPoint = ToAnnotationPoint(pdfPoint, scale, referenceScale);
         float displayScale = (annotation.IsNoZoom()) ? referenceScale : scale;
-        float tolerance = HoverTolerance / (displayScale * PageAnnotation.Page.UserUnit);
+        float annotationScale = displayScale * PageAnnotation.Page.UserUnit;
+        float tolerance = HoverTolerance / annotationScale;
 
-        return PageAnnotation.GetHoverPath(tolerance).Contains(annotationPoint);
+        return PageAnnotation.GetHoverPath(tolerance).Contains(annotationPoint, HoverFlatteningTolerance / annotationScale);
     }
 
     /// <summary>

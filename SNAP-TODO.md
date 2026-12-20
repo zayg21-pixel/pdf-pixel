@@ -5,7 +5,6 @@ Items are numbered per section (section.item); removing an item never renumbers 
 ## 4. Snap architecture
 
 - 4.1 Before main: split the mega classes: `SnapRasterizer` (867 lines), `SnapLayer` (result creation and rectangle math are not layer work), `SnapBlendFunctions` (558), `PdfSnapSurface.Image` (472).
-- 4.2 Sources behind one interface; shading pattern as a shading source without a group layer.
 - 4.4 Page group as the surface's root.
 - 4.5 Surface owns its root space, output conversion (in `ToImageSamples`) and converter cache.
 - 4.6 `PdfSnapGrid` tolerance from float precision; reason for `CoordinateLimit`.
@@ -24,6 +23,7 @@ Items are numbered per section (section.item); removing an item never renumbers 
 ## 7. Spot colorants and overprint
 
 - 7.1 `PdfCommandExecutionParameters.ApplyOverprint` is the host's choice (Acrobat's default is only for PDF/X files); the panel needs it in `PdfPageTileSettings` beside `Antialias` and a setting in the demos, and the root needs its own spot colorants for printing to separations.
+- 7.2 Drop `PdfOverprintCollector`.
 
 ## 8. Transfer function
 
@@ -36,4 +36,3 @@ Items are numbered per section (section.item); removing an item never renumbers 
 - 9.4 Uncolored glyph stencils in the `PdfSnapCache` glyph stencil cache: key font object + character code + 2×2 matrix + subpixel offset + the stroke paint's `StrokeStyle` when the glyph strokes with inherited values; rasterized as coverage, element alpha 1, the command's paint applying alpha, blend mode and soft mask. A glyph setting its own alpha or blend mode with `gs` is not cached (what Acrobat does with `gs` in a d1 glyph to be checked).
 - 9.5 Colored glyphs cached: a separate concept, keyed by the parts of `PdfPaint` the glyph inherits.
 - 9.6 Glyph recordings cached in the core so a show does not re-evaluate the glyph's content stream: keyed by what the recording takes from the inherited state.
-

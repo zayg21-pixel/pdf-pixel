@@ -154,7 +154,7 @@ public sealed partial class PdfSnapSurface
     {
         (float penWidth, PdfMatrix penMatrix) = GetStrokePen(strokeStyle.LineWidth);
 
-        return PdfStrokeOutlineBuilder.BuildOutline(path, strokeStyle.WithLineWidth(penWidth), penMatrix, _state.DeviceMatrix);
+        return PdfStrokeOutlineBuilder.BuildOutline(path, strokeStyle.WithLineWidth(penWidth), penMatrix, _state.DeviceMatrix, PdfSnapGrid.FlatnessTolerance);
     }
 
     /// <summary>
@@ -215,16 +215,16 @@ public sealed partial class PdfSnapSurface
         public PdfIntegerRectangle? WholePixels { get; }
 
         /// <inheritdoc />
-        public void Draw<TPainter>(TPainter painter)
+        public void Draw<TPainter>(TPainter painter, in PdfIntegerRectangle limits)
             where TPainter : ISnapRowPainter
         {
             if (WholePixels != null)
             {
-                _surface.Draw(new SnapRectangleSource(_surface.Rasterizer, WholePixels.Value, _surface.GetDrawLimits()), painter);
+                _surface.Draw(new SnapRectangleSource(_surface.Rasterizer, WholePixels.Value, limits), painter);
             }
             else
             {
-                _surface.DrawShape(_outline, snapsRectangle: false, _surface._executionContext.Parameters.Antialias, painter);
+                _surface.DrawShape(_outline, snapsRectangle: false, _surface._executionContext.Parameters.Antialias, limits, painter);
             }
         }
     }

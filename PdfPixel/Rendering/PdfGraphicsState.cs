@@ -85,12 +85,6 @@ public class PdfGraphicsState
     public PdfPattern? FillPattern { get; set; }
 
     /// <summary>
-    /// Flatness tolerance (i operator). Controls curve flattening accuracy for path rendering.
-    /// Default is 1.0 per PDF specification.
-    /// </summary>
-    public float FlatnessTolerance { get; set; } = 1.0f;
-
-    /// <summary>
     /// Active soft mask (SMask entry in ExtGState) or null when none.
     /// </summary>
     public PdfSoftMaskSource? SoftMask { get; set; }
@@ -223,7 +217,6 @@ public class PdfGraphicsState
         FillPaint = source.FillPaint;
         StrokePattern = source.StrokePattern;
         FillPattern = source.FillPattern;
-        FlatnessTolerance = source.FlatnessTolerance;
         SoftMask = source.SoftMask;
         Knockout = source.Knockout;
         CurrentFont = source.CurrentFont;

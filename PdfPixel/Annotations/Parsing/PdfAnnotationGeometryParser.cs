@@ -36,22 +36,22 @@ internal static class PdfAnnotationGeometryParser
     /// </summary>
     /// <param name="quadPointsArray">The QuadPoints array, or null.</param>
     /// <returns>The parsed quadrilaterals, or an empty array if the array is null or its length is not a multiple of 8.</returns>
-    public static PdfPoint[][] ParseQuadrilaterals(PdfArray? quadPointsArray)
+    public static PdfQuadrilateral[] ParseQuadrilaterals(PdfArray? quadPointsArray)
     {
         if (quadPointsArray == null)
         {
-            return Array.Empty<PdfPoint[]>();
+            return Array.Empty<PdfQuadrilateral>();
         }
 
         float[] quadPoints = quadPointsArray.GetFloatArray();
 
         if (quadPoints.Length < 8 || quadPoints.Length % 8 != 0)
         {
-            return Array.Empty<PdfPoint[]>();
+            return Array.Empty<PdfQuadrilateral>();
         }
 
         int quadCount = quadPoints.Length / 8;
-        var quads = new PdfPoint[quadCount][];
+        var quads = new PdfQuadrilateral[quadCount];
 
         for (int index = 0; index < quadCount; index++)
         {
@@ -62,13 +62,11 @@ internal static class PdfAnnotationGeometryParser
             // writer, stores them as top-left, top-right, bottom-left, bottom-right instead. Following the spec
             // would put underlines and strikeouts on the wrong edge in almost every real file, so the points are
             // read in the order writers actually use: the first two points below form the bottom edge.
-            quads[index] =
-            [
+            quads[index] = new PdfQuadrilateral(
                 new PdfPoint(quadPoints[offset + 6], quadPoints[offset + 7]),
                 new PdfPoint(quadPoints[offset + 4], quadPoints[offset + 5]),
                 new PdfPoint(quadPoints[offset + 0], quadPoints[offset + 1]),
-                new PdfPoint(quadPoints[offset + 2], quadPoints[offset + 3])
-            ];
+                new PdfPoint(quadPoints[offset + 2], quadPoints[offset + 3]));
         }
 
         return quads;

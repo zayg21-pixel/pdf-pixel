@@ -13,9 +13,6 @@ namespace PdfPixel.Snap.Rasterization;
 /// </summary>
 internal sealed class SnapEdgeList : IPdfLineSink, IDisposable
 {
-    // Largest distance, in device pixels, a flattened curve may stray from the true curve (ISO 32000-2 10.7.2).
-    private const float FlatteningTolerance = 0.1f;
-
     private const int MinimumCapacity = 64;
 
     private readonly PdfMemoryPool _memoryPool;
@@ -69,7 +66,7 @@ internal sealed class SnapEdgeList : IPdfLineSink, IDisposable
     public void AddPath(PdfPath path, in PdfMatrix deviceMatrix)
     {
         var sink = this;
-        PdfPathFlattener.Flatten(path, deviceMatrix, FlatteningTolerance, ref sink);
+        PdfPathFlattener.Flatten(path, deviceMatrix, PdfSnapGrid.FlatnessTolerance, ref sink);
     }
 
     /// <inheritdoc />
@@ -107,14 +104,14 @@ internal sealed class SnapEdgeList : IPdfLineSink, IDisposable
     }
 
     /// <summary>
-    /// Adds the closed quadrilateral through the four corners in order.
+    /// Adds the closed outline of <paramref name="quadrilateral"/>.
     /// </summary>
-    public void AddQuadrilateral(in PdfPoint first, in PdfPoint second, in PdfPoint third, in PdfPoint fourth)
+    public void AddQuadrilateral(in PdfQuadrilateral quadrilateral)
     {
-        AddLine(first, second);
-        AddLine(second, third);
-        AddLine(third, fourth);
-        AddLine(fourth, first);
+        AddLine(quadrilateral.First, quadrilateral.Second);
+        AddLine(quadrilateral.Second, quadrilateral.Third);
+        AddLine(quadrilateral.Third, quadrilateral.Fourth);
+        AddLine(quadrilateral.Fourth, quadrilateral.First);
     }
 
     private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);

@@ -102,11 +102,10 @@ public sealed partial class PdfSnapSurface
     /// Places each glyph's stencil where <see cref="PdfSnapGrid.GetGlyphPlacement"/> puts it; a glyph too large for a
     /// stencil is rasterized there.
     /// </summary>
-    private void DrawGlyphStencils<TSink>(in ReadOnlyMemory<ShapedGlyph> glyphs, in PdfMatrix matrix, ref TSink sink)
+    private void DrawGlyphStencils<TSink>(in ReadOnlyMemory<ShapedGlyph> glyphs, in PdfMatrix matrix, in PdfIntegerRectangle limits, ref TSink sink)
         where TSink : ISnapCoverageSink
     {
         PdfMatrix textToDevice = _state.DeviceMatrix.PreConcat(matrix);
-        PdfIntegerRectangle limits = GetDrawLimits();
         bool areaCoverage = _executionContext.Parameters.Antialias;
         SnapGlyphStencilCache glyphStencils = _cache.GlyphStencils;
 
@@ -155,7 +154,7 @@ public sealed partial class PdfSnapSurface
         Rasterizer.Rasterize(edges, PdfPathFillType.Winding, key.AreaCoverage, limits, ref sink);
     }
 
-    private readonly struct SnapGlyphGeometry : ISnapGeometry, ISnapCoverageSource
+    private readonly struct SnapGlyphGeometry : ISnapGeometry
     {
         private readonly PdfSnapSurface _surface;
         private readonly ReadOnlyMemory<ShapedGlyph> _glyphs;
@@ -176,17 +175,36 @@ public sealed partial class PdfSnapSurface
         public PdfIntegerRectangle? WholePixels => null;
 
         /// <inheritdoc />
-        public void Draw<TPainter>(TPainter painter)
+        public void Draw<TPainter>(TPainter painter, in PdfIntegerRectangle limits)
             where TPainter : ISnapRowPainter
         {
-            _surface.Draw(this, painter);
+            _surface.Draw(new SnapGlyphSource(_surface, _glyphs, _matrix, limits), painter);
+        }
+    }
+
+    /// <summary>
+    /// The coverage of glyphs within limits.
+    /// </summary>
+    private readonly struct SnapGlyphSource : ISnapCoverageSource
+    {
+        private readonly PdfSnapSurface _surface;
+        private readonly ReadOnlyMemory<ShapedGlyph> _glyphs;
+        private readonly PdfMatrix _matrix;
+        private readonly PdfIntegerRectangle _limits;
+
+        public SnapGlyphSource(PdfSnapSurface surface, in ReadOnlyMemory<ShapedGlyph> glyphs, in PdfMatrix matrix, in PdfIntegerRectangle limits)
+        {
+            _surface = surface;
+            _glyphs = glyphs;
+            _matrix = matrix;
+            _limits = limits;
         }
 
         /// <inheritdoc />
         public void Rasterize<TSink>(ref TSink sink)
             where TSink : ISnapCoverageSink
         {
-            _surface.DrawGlyphStencils(_glyphs, _matrix, ref sink);
+            _surface.DrawGlyphStencils(_glyphs, _matrix, _limits, ref sink);
         }
     }
 }

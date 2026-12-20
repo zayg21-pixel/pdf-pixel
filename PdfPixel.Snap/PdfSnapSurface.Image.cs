@@ -155,7 +155,7 @@ public sealed partial class PdfSnapSurface
         }
         else
         {
-            geometry.Draw(painter);
+            geometry.Draw(painter, GetDrawLimits());
         }
     }
 
@@ -171,7 +171,7 @@ public sealed partial class PdfSnapSurface
             return;
         }
 
-        new SnapImageStencilGeometry(this, shape, bounds).Draw(painter);
+        new SnapImageStencilGeometry(this, shape, bounds).Draw(painter, GetDrawLimits());
     }
 
     /// <summary>
@@ -466,18 +466,18 @@ public sealed partial class PdfSnapSurface
         public PdfIntegerRectangle? WholePixels => _footprint.Pixels;
 
         /// <inheritdoc />
-        public void Draw<TPainter>(TPainter painter)
+        public void Draw<TPainter>(TPainter painter, in PdfIntegerRectangle limits)
             where TPainter : ISnapRowPainter
         {
             if (_footprint.Pixels != null)
             {
-                _surface.Draw(new SnapRectangleSource(_surface.Rasterizer, _footprint.Pixels.Value, _surface.GetDrawLimits()), painter);
+                _surface.Draw(new SnapRectangleSource(_surface.Rasterizer, _footprint.Pixels.Value, limits), painter);
             }
             else
             {
                 SnapEdgeList edges = _surface.Rasterizer.StartOutline();
                 _footprint.AddOutline(edges);
-                _surface.Draw(new SnapOutlineSource(_surface.Rasterizer, edges, PdfPathFillType.Winding, _footprint.AreaCoverage, _surface.GetDrawLimits()), painter);
+                _surface.Draw(new SnapOutlineSource(_surface.Rasterizer, edges, PdfPathFillType.Winding, _footprint.AreaCoverage, limits), painter);
             }
         }
     }

@@ -30,7 +30,7 @@ public class PdfUnderlineAnnotation : PdfTextMarkupAnnotation
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfPoint[][] quads = Quadrilaterals;
+        PdfQuadrilateral[] quads = Quadrilaterals;
         if (quads.Length == 0)
         {
             return false;
@@ -42,7 +42,7 @@ public class PdfUnderlineAnnotation : PdfTextMarkupAnnotation
         {
             PdfPaint paint = PdfAnnotationPaintFactory.CreateStrokePaint(linePaint);
 
-            foreach (PdfPoint[] quad in quads)
+            foreach (PdfQuadrilateral quad in quads)
             {
                 const float baselineOffset = 1.3f;
 

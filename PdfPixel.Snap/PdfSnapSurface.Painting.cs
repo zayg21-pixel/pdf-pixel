@@ -207,7 +207,7 @@ public sealed partial class PdfSnapSurface
         return paint.Alpha;
     }
 
-    private void DrawShape<TPainter>(PdfPath outline, bool snapsRectangle, bool areaCoverage, TPainter painter)
+    private void DrawShape<TPainter>(PdfPath outline, bool snapsRectangle, bool areaCoverage, in PdfIntegerRectangle limits, TPainter painter)
         where TPainter : ISnapRowPainter
     {
         PdfMatrix deviceMatrix = _state.DeviceMatrix;
@@ -220,13 +220,13 @@ public sealed partial class PdfSnapSurface
 
         if (pixels != null)
         {
-            Draw(new SnapRectangleSource(Rasterizer, pixels.Value, GetDrawLimits()), painter);
+            Draw(new SnapRectangleSource(Rasterizer, pixels.Value, limits), painter);
         }
         else
         {
             SnapEdgeList edges = Rasterizer.StartOutline();
             edges.AddPath(outline, deviceMatrix);
-            Draw(new SnapOutlineSource(Rasterizer, edges, outline.FillType, areaCoverage, GetDrawLimits()), painter);
+            Draw(new SnapOutlineSource(Rasterizer, edges, outline.FillType, areaCoverage, limits), painter);
         }
     }
 

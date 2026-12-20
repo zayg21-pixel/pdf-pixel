@@ -10,9 +10,9 @@ namespace PdfPixel.Geometry.PathOperations;
 /// </summary>
 public static partial class PdfStrokeOutlineBuilder
 {
-    // Maximum deviation of an emitted offset curve from the true offset, in device units, measured at
+    // Maximum deviation of an inflated path's offset curve from the true offset, in the path's own units, measured at
     // the segment midpoint.
-    private const float DeviceOffsetTolerance = 0.1f;
+    private const float InflateOffsetTolerance = 0.1f;
 
     // A dash pattern that would cut a sub-path into more pieces than this leaves it solid instead.
     private const int MaxDashPieces = 10000;
@@ -22,10 +22,11 @@ public static partial class PdfStrokeOutlineBuilder
     /// <summary>
     /// Builds the fill outline of <paramref name="source"/> stroked with the pen <paramref name="penMatrix"/>
     /// shapes: the circle of the line width in <paramref name="style"/> put through that matrix. The outline
-    /// and the dash pattern are both in the space <paramref name="source"/> is given in, and the curve
-    /// flattening tolerance is measured in the device space <paramref name="deviceMatrix"/> maps into.
+    /// and the dash pattern are both in the space <paramref name="source"/> is given in; offset curves stray at most
+    /// <paramref name="deviceTolerance"/> from the true offset in the device space <paramref name="deviceMatrix"/>
+    /// maps into.
     /// </summary>
-    public static PdfPath BuildOutline(PdfPath source, PdfStrokeStyle style, in PdfMatrix penMatrix, in PdfMatrix deviceMatrix)
+    public static PdfPath BuildOutline(PdfPath source, PdfStrokeStyle style, in PdfMatrix penMatrix, in PdfMatrix deviceMatrix, float deviceTolerance)
     {
         if (source == null)
         {
@@ -43,7 +44,7 @@ public static partial class PdfStrokeOutlineBuilder
             halfWidth = 0.5f;
         }
 
-        float offsetTolerance = GetOffsetTolerance(penMatrix.PostConcat(deviceMatrix));
+        float offsetTolerance = GetOffsetTolerance(penMatrix.PostConcat(deviceMatrix), deviceTolerance);
 
         // The offsetting runs in pen space, where the pen is a circle; the builder carries points back.
         PdfMatrix toPenSpace = penMatrix.Invert();
@@ -95,11 +96,11 @@ public static partial class PdfStrokeOutlineBuilder
     }
 
     /// <summary>
-    /// <see cref="DeviceOffsetTolerance"/> expressed in the space <paramref name="toDevice"/> maps from,
+    /// <paramref name="deviceTolerance"/> expressed in the space <paramref name="toDevice"/> maps from,
     /// taking the magnification from the axis that magnifies most. A matrix that maps everything onto a
     /// point, or off the scale a float can hold, leaves the tolerance as it stands.
     /// </summary>
-    private static float GetOffsetTolerance(in PdfMatrix toDevice)
+    private static float GetOffsetTolerance(in PdfMatrix toDevice, float deviceTolerance)
     {
         Vector2 xAxis = new(toDevice.ScaleX, toDevice.SkewY);
         Vector2 yAxis = new(toDevice.SkewX, toDevice.ScaleY);
@@ -107,10 +108,10 @@ public static partial class PdfStrokeOutlineBuilder
         float magnification = MathF.Max(xAxis.Length(), yAxis.Length());
         if (magnification <= 0f || float.IsInfinity(magnification))
         {
-            return DeviceOffsetTolerance;
+            return deviceTolerance;
         }
 
-        return DeviceOffsetTolerance / magnification;
+        return deviceTolerance / magnification;
     }
 
     /// <summary>

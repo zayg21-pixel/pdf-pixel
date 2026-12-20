@@ -53,6 +53,11 @@ internal static class PdfPaintFactory
         {
             return null;
         }
+        else if (pattern is PdfShadingPattern shadingPattern && shadingPattern.ExtGState != null)
+        {
+            // The pattern's graphics state is in effect while its shading is painted (ISO 32000-2, Table 75).
+            return paint.WithGraphicsState(shadingPattern.ExtGState).WithPatternContent(content);
+        }
         else
         {
             return paint.WithPatternContent(content);

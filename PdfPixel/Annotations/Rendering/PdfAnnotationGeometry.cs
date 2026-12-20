@@ -273,18 +273,18 @@ internal static class PdfAnnotationGeometry
     /// right, each moved <paramref name="edgeInset"/> inward, running from <paramref name="endInset"/> inside the
     /// bottom edge to <paramref name="endInset"/> inside the right edge.
     /// </summary>
-    public static void AddInsetLeftTopEdges(PdfPathBuilder builder, PdfPoint[] quadrilateral, float edgeInset, float endInset)
+    public static void AddInsetLeftTopEdges(PdfPathBuilder builder, in PdfQuadrilateral quadrilateral, float edgeInset, float endInset)
     {
-        Vector2 cornerSum = PdfPoint.AsVector2(quadrilateral[0])
-            + PdfPoint.AsVector2(quadrilateral[1])
-            + PdfPoint.AsVector2(quadrilateral[2])
-            + PdfPoint.AsVector2(quadrilateral[3]);
+        Vector2 cornerSum = PdfPoint.AsVector2(quadrilateral.First)
+            + PdfPoint.AsVector2(quadrilateral.Second)
+            + PdfPoint.AsVector2(quadrilateral.Third)
+            + PdfPoint.AsVector2(quadrilateral.Fourth);
         Vector2 center = cornerSum / 4f;
 
-        (Vector2 Point, Vector2 Direction) bottom = InsetEdge(quadrilateral[0], quadrilateral[1], center, endInset);
-        (Vector2 Point, Vector2 Direction) left = InsetEdge(quadrilateral[1], quadrilateral[2], center, edgeInset);
-        (Vector2 Point, Vector2 Direction) top = InsetEdge(quadrilateral[2], quadrilateral[3], center, edgeInset);
-        (Vector2 Point, Vector2 Direction) right = InsetEdge(quadrilateral[3], quadrilateral[0], center, endInset);
+        (Vector2 Point, Vector2 Direction) bottom = InsetEdge(quadrilateral.First, quadrilateral.Second, center, endInset);
+        (Vector2 Point, Vector2 Direction) left = InsetEdge(quadrilateral.Second, quadrilateral.Third, center, edgeInset);
+        (Vector2 Point, Vector2 Direction) top = InsetEdge(quadrilateral.Third, quadrilateral.Fourth, center, edgeInset);
+        (Vector2 Point, Vector2 Direction) right = InsetEdge(quadrilateral.Fourth, quadrilateral.First, center, endInset);
 
         builder.MoveTo(PdfPoint.AsPdfPoint(PdfVectorMath.IntersectLines(left.Point, left.Direction, bottom.Point, bottom.Direction)));
         builder.LineTo(PdfPoint.AsPdfPoint(PdfVectorMath.IntersectLines(left.Point, left.Direction, top.Point, top.Direction)));

@@ -1,4 +1,6 @@
 using PdfPixel.Memory;
+using PdfPixel.Objects;
+using PdfPixel.Shading;
 using PdfPixel.Snap.Color;
 using System;
 using System.Runtime.CompilerServices;
@@ -7,76 +9,155 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Snap.Shading;
 
 /// <summary>
-/// An axial or radial shading's colors along t from 0 to 1, interpolated in the shading's color space and then
-/// converted, one entry per device pixel t runs across.
+/// The converted colors of a shading function of one input along a parameter from 0 to 1, evaluated at the device
+/// resolution the parameter runs across: one entry per device pixel, or several per pixel when the function is
+/// filtered, with the running sums of the entries the filter averages.
 /// </summary>
 internal sealed class SnapGradientRamp : IDisposable
 {
-    public const int MaximumEntryCount = 1024;
+    public const int MaximumEntryCount = 16384;
 
-    private const int MinimumEntryCount = 2;
+    private const int FilteredEntriesPerPixel = 4;
 
     private readonly PdfMemoryBlock _colors;
+    private readonly PdfMemoryBlock? _sums;
     private readonly int _componentCount;
     private readonly int _entryCount;
+    private readonly float _lastEntry;
+    private readonly float _halfSpanScale;
 
     /// <summary>
-    /// Initializes a ramp whose colors are rented from <paramref name="memoryPool"/>.
+    /// Initializes a ramp of <paramref name="function"/> over <paramref name="domain"/>, which the parameter runs
+    /// across in <paramref name="deviceLength"/> device pixels, filtered when <paramref name="antiAlias"/> is set, its
+    /// buffers rented from <paramref name="memoryPool"/>. <paramref name="filterWidth"/> is the range of t every pixel
+    /// spans when it is the same across the shading: the entries are then filtered over it once, and
+    /// <see cref="CopyColor"/> takes a width of 0; null when the width varies per pixel.
     /// </summary>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public SnapGradientRamp(float[] stopColors, int stopComponentCount, float[] stopPositions, float deviceLength, SnapColorConverter converter, int componentCount, PdfMemoryPool memoryPool)
+    public SnapGradientRamp(
+        PdfShadingFunction function,
+        in PdfRange domain,
+        float deviceLength,
+        bool antiAlias,
+        float? filterWidth,
+        SnapColorConverter converter,
+        int componentCount,
+        PdfMemoryPool memoryPool)
     {
+        int entriesPerPixel = antiAlias ? FilteredEntriesPerPixel : 1;
+        float intervalCount = MathF.Min(MaximumEntryCount - 1, MathF.Ceiling(deviceLength * entriesPerPixel));
+
         _componentCount = componentCount;
-        _entryCount = (int)Math.Max(MinimumEntryCount, Math.Min(MaximumEntryCount, Math.Ceiling(deviceLength) + 1));
+        _entryCount = Math.Max(1, (int)intervalCount) + 1;
+        _lastEntry = _entryCount - 1;
+        _halfSpanScale = _lastEntry / 2;
         _colors = memoryPool.Rent(_entryCount * componentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
 
-        using PdfMemoryBlock componentsBlock = memoryPool.Rent(stopComponentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
+        int sourceComponentCount = Math.Max(function.ComponentCount, converter.SourceComponentCount);
+        using PdfMemoryBlock componentsBlock = memoryPool.Rent(Math.Max(1, sourceComponentCount) * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
         Span<float> components = MemoryMarshal.Cast<byte, float>(componentsBlock.Span);
-        Span<float> colors = Colors;
-        int stopIndex = 0;
+        Span<float> colors = MemoryMarshal.Cast<byte, float>(_colors.Span);
+
+        components.Clear();
 
         for (int entry = 0; entry < _entryCount; entry++)
         {
-            float t = entry / (float)(_entryCount - 1);
-
-            while (stopIndex < stopPositions.Length - 2 && t > stopPositions[stopIndex + 1])
-            {
-                stopIndex++;
-            }
-
-            int nextIndex = Math.Min(stopIndex + 1, stopPositions.Length - 1);
-            float span = stopPositions[nextIndex] - stopPositions[stopIndex];
-            float weight = (span > 0) ? Math.Max(0, Math.Min(1, (t - stopPositions[stopIndex]) / span)) : 0;
-            ReadOnlySpan<float> start = stopColors.AsSpan(stopIndex * stopComponentCount, stopComponentCount);
-            ReadOnlySpan<float> end = stopColors.AsSpan(nextIndex * stopComponentCount, stopComponentCount);
-
-            for (int component = 0; component < components.Length; component++)
-            {
-                components[component] = start[component] + ((end[component] - start[component]) * weight);
-            }
-
+            function.Evaluate(domain.Denormalize(entry / (float)(_entryCount - 1)), components);
             converter.Convert(ref components[0], ref colors[entry * componentCount]);
+        }
+
+        if (antiAlias)
+        {
+            PdfMemoryBlock sumsBlock = memoryPool.Rent((_entryCount + 1) * componentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
+            Span<float> sums = MemoryMarshal.Cast<byte, float>(sumsBlock.Span);
+
+            sums.Slice(0, componentCount).Clear();
+
+            for (int index = 0; index < _entryCount * componentCount; index++)
+            {
+                sums[index + componentCount] = sums[index] + colors[index];
+            }
+
+            if (filterWidth == null)
+            {
+                _sums = sumsBlock;
+            }
+            else
+            {
+                FilterEntries(sums, colors, filterWidth.Value * _halfSpanScale);
+                sumsBlock.Dispose();
+            }
         }
     }
 
     /// <summary>
-    /// Gets the converted colors of every entry, one after another.
+    /// Writes the color at <paramref name="t"/>, clamped to 0 to 1, averaged over the <paramref name="width"/> of t a
+    /// pixel spans when the ramp is filtered.
     /// </summary>
-    public Span<float> Colors => MemoryMarshal.Cast<byte, float>(_colors.Span);
+#if NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#else
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+#endif
+    public void CopyColor(float t, float width, in Span<float> destination)
+    {
+        float position = MathF.Max(0, MathF.Min(1, t)) * _lastEntry;
+        float halfSpan = width * _halfSpanScale;
+
+        if (_sums != null && halfSpan >= 0.5f)
+        {
+            int lastEntry = _entryCount - 1;
+            var first = (int)MathF.Max(0, MathF.Min(lastEntry, MathF.Round(position - halfSpan)));
+            var last = (int)MathF.Max(0, MathF.Min(lastEntry, MathF.Round(position + halfSpan)));
+            ReadOnlySpan<float> sums = MemoryMarshal.Cast<byte, float>(_sums.Value.Span);
+            float inverseCount = 1f / (last - first + 1);
+
+            for (int component = 0; component < _componentCount; component++)
+            {
+                float sum = sums[((last + 1) * _componentCount) + component] - sums[(first * _componentCount) + component];
+                destination[component] = sum * inverseCount;
+            }
+        }
+        else
+        {
+            var entry = (int)(position + 0.5f);
+            MemoryMarshal.Cast<byte, float>(_colors.Span).Slice(entry * _componentCount, _componentCount).CopyTo(destination);
+        }
+    }
 
     /// <summary>
-    /// Returns where the color at <paramref name="t"/>, clamped to 0 to 1, starts in <see cref="Colors"/>.
+    /// Replaces each entry of <paramref name="colors"/> by the average of the entries within
+    /// <paramref name="halfSpan"/> of it, read from their running <paramref name="sums"/>.
     /// </summary>
-    public int GetColorOffset(float t)
+    private void FilterEntries(in ReadOnlySpan<float> sums, in Span<float> colors, float halfSpan)
     {
-        float clamped = Math.Max(0, Math.Min(1, t));
-        var entry = (int)((clamped * (_entryCount - 1)) + 0.5f);
+        if (halfSpan < 0.5f)
+        {
+            return;
+        }
 
-        return entry * _componentCount;
+        int lastEntry = _entryCount - 1;
+
+        for (int entry = 0; entry < _entryCount; entry++)
+        {
+            var first = (int)MathF.Max(0, MathF.Min(lastEntry, MathF.Round(entry - halfSpan)));
+            var last = (int)MathF.Max(0, MathF.Min(lastEntry, MathF.Round(entry + halfSpan)));
+            float inverseCount = 1f / (last - first + 1);
+
+            for (int component = 0; component < _componentCount; component++)
+            {
+                float sum = sums[((last + 1) * _componentCount) + component] - sums[(first * _componentCount) + component];
+                colors[(entry * _componentCount) + component] = sum * inverseCount;
+            }
+        }
     }
 
     /// <inheritdoc />
-    public void Dispose() => _colors.Dispose();
+    public void Dispose()
+    {
+        _colors.Dispose();
+        _sums?.Dispose();
+    }
 }

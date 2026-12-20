@@ -26,12 +26,12 @@ public abstract class PdfTextMarkupAnnotation : PdfMarkupAnnotation
     /// <summary>
     /// Gets the starting point for bubble placement, using the third point of the first highlight quadrilateral.
     /// </summary>
-    public override PdfPoint ContentStart => (Quadrilaterals.Length > 0 && Quadrilaterals[0].Length == 4) ? Quadrilaterals[0][2] : base.ContentStart;
+    public override PdfPoint ContentStart => (Quadrilaterals.Length > 0) ? Quadrilaterals[0].Third : base.ContentStart;
 
     /// <summary>
-    /// Gets the collection of quadrilaterals, each represented as an array of four points in two-dimensional space.
+    /// Gets the quadrilaterals the annotation marks.
     /// </summary>
-    public PdfPoint[][] Quadrilaterals { get; }
+    public PdfQuadrilateral[] Quadrilaterals { get; }
 
     /// <summary>
     /// Gets the bounds of <see cref="Quadrilaterals"/> grown by half the width of the lines marked on them, or
@@ -85,11 +85,11 @@ public abstract class PdfTextMarkupAnnotation : PdfMarkupAnnotation
     /// x axis along the edge from its midpoint and the y axis to the edge's left, half the edge length, and the
     /// height of the quadrilateral, positive when its top lies on the positive y side.
     /// </summary>
-    private protected static (PdfMatrix Matrix, float HalfLength, float Height) GetBaselineFrame(PdfPoint[] quad)
+    private protected static (PdfMatrix Matrix, float HalfLength, float Height) GetBaselineFrame(in PdfQuadrilateral quad)
     {
-        PdfMatrix lineMatrix = PdfAnnotationGeometry.CreateLineMatrix(quad[1], quad[0]);
-        float halfLength = PdfPoint.Distance(quad[1], quad[0]) / 2f;
-        float height = lineMatrix.Invert().MapPoint(quad[2]).Y;
+        PdfMatrix lineMatrix = PdfAnnotationGeometry.CreateLineMatrix(quad.Second, quad.First);
+        float halfLength = PdfPoint.Distance(quad.Second, quad.First) / 2f;
+        float height = lineMatrix.Invert().MapPoint(quad.Third).Y;
 
         return (lineMatrix, halfLength, height);
     }
