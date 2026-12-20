@@ -18,7 +18,7 @@ namespace PdfPixel.PdfPanel.Scheduling;
 
 /// <summary>
 /// Work item that records a page's content and annotation commands into the page's cache entry and rasterizes the
-/// tiles the request asks for, handing them to the tile callback together.
+/// tiles the request asks for, handing each one to the tile callback as soon as it is rasterized.
 /// </summary>
 internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
 {
@@ -32,7 +32,7 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
     private readonly PdfSnapSurfaceParameters _surfaceParameters;
     private readonly ContentUpdateRequest _request;
     private readonly ContentUpdatePage _requestPage;
-    private readonly Action<IReadOnlyList<PdfPageRasterizedTile>> _onTilesRasterized;
+    private readonly Action<PdfPageRasterizedTiles> _onTilesRasterized;
     private readonly Action<int> _onPageTextExtracted;
     private readonly Action<int> _onAnnotationsLoaded;
     private readonly IPdfCancellableExecutionObserver? _parseObserver;
@@ -53,7 +53,7 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
         PdfContentExtractionParameters contentExtractionParameters,
         PdfSnapSurfaceParameters surfaceParameters,
         ContentUpdateRequest request,
-        Action<IReadOnlyList<PdfPageRasterizedTile>> onTilesRasterized,
+        Action<PdfPageRasterizedTiles> onTilesRasterized,
         Action<int> onPageTextExtracted,
         Action<int> onAnnotationsLoaded)
     {
@@ -126,7 +126,7 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
                 settings = settings.WithAnnotationStates(pageAnnotations.CreateStaticStates(_request.Scale, _request.ReferenceScale, _requestPage.Rotation));
             }
 
-            await _tiler.UpdateTilesAsync(_requestPage, _request, settings, contentObserver, _onTilesRasterized).ConfigureAwait(false);
+            await RasterizeTilesAsync(_tiler, settings, contentObserver).ConfigureAwait(false);
         }
 
         if (annotationsLoaded && _requestPage.Page.CacheEntry.Annotations?.Count > 0)
@@ -142,6 +142,67 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
             await contentObserver.YieldAsync().ConfigureAwait(false);
 
             ExtractContent(extractsWords: needsWords, extractsContentItems: needsContentItems, contentObserver);
+        }
+    }
+
+    /// <summary>
+    /// Rasterizes the tiles at the grid points of the request page with <paramref name="tiler"/> and
+    /// <paramref name="settings"/>, in their order, from the content and annotation recordings of its cache entry, until
+    /// <paramref name="contentObserver"/> is cancelled, then hands the tiles rasterized to the tiles callback together.
+    /// </summary>
+    private async ValueTask RasterizeTilesAsync(PdfPageContentTiler tiler, PdfPageTileSettings settings, IPdfCancellableExecutionObserver contentObserver)
+    {
+        if (_requestPage.GridPoints.Count == 0)
+        {
+            return;
+        }
+
+        PdfPageCacheEntry cacheEntry = _requestPage.Page.CacheEntry;
+        PdfCommandRecorder? content;
+        PdfCommandRecorder? annotations;
+
+        using (LockedContent<PdfCommandRecorder> lockedContent = cacheEntry.Content.ContentCommandRecording.GetContent())
+        {
+            content = lockedContent.Content;
+        }
+
+        using (LockedContent<PdfCommandRecorder> lockedAnnotations = cacheEntry.AnnotationContent.ContentCommandRecording.GetContent())
+        {
+            annotations = lockedAnnotations.Content;
+        }
+
+        if (content == null)
+        {
+            return;
+        }
+
+        List<PdfPageRasterizedTile> tiles = [];
+
+        try
+        {
+            DrawGroupCommand pageGroup = PdfPageContentTiler.CreatePageGroup(_requestPage.Page, content);
+
+            foreach (PdfIntegerPoint gridPoint in _requestPage.GridPoints)
+            {
+                PdfPageRaster? raster = tiler.RasterizeTile(_requestPage, _request.Scale, settings, pageGroup, annotations, gridPoint, contentObserver);
+
+                if (raster == null)
+                {
+                    return;
+                }
+
+                tiles.Add(new PdfPageRasterizedTile(gridPoint, raster));
+
+                await contentObserver.YieldAsync().ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            _onTilesRasterized(new PdfPageRasterizedTiles(_requestPage.Page.PageNumber, _request.Scale, _request.TileSize, settings, tiles));
         }
     }
 

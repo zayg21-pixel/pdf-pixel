@@ -1,4 +1,5 @@
 using PdfPixel.Geometry;
+using PdfPixel.Memory;
 
 namespace PdfPixel.PdfPanel.Rendering;
 
@@ -57,7 +58,7 @@ internal sealed class PdfPageTile
     /// Gets the rasterized pixels of the tile, without the overlay, in the layout of <see cref="Target"/>, or
     /// <see langword="null"/> while it is empty.
     /// </summary>
-    public byte[]? Content { get; private set; }
+    public PdfMemoryBlock? Content { get; private set; }
 
     /// <summary>
     /// Gets the settings the tile was rasterized with, or <see langword="null"/> while it is empty.
@@ -84,7 +85,7 @@ internal sealed class PdfPageTile
     /// Records that the tile was rasterized into <paramref name="content"/> with <paramref name="settings"/>, to be
     /// shown on <paramref name="target"/>.
     /// </summary>
-    public void SetRasterized(IPdfPanelRasterTarget target, byte[] content, PdfPageTileSettings settings)
+    public void SetRasterized(IPdfPanelRasterTarget target, in PdfMemoryBlock content, PdfPageTileSettings settings)
     {
         Target = target;
         Content = content;

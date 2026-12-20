@@ -5,7 +5,8 @@ namespace PdfPixel.Memory;
 
 /// <summary>
 /// Memory kept for reuse across every category it is rented for, with the bytes each category holds counted. The pool
-/// keeps what it allocates until it is trimmed.
+/// keeps what it allocates until it is trimmed. A block up to a segment long is a piece of an array of one segment; a
+/// longer block takes consecutive segments of an array of several, which serves no other blocks.
 /// </summary>
 public sealed partial class PdfMemoryPool : IDisposable
 {
@@ -181,7 +182,8 @@ public sealed partial class PdfMemoryPool : IDisposable
 
     /// <summary>
     /// Takes a piece of 2^<paramref name="order"/> bytes: the smallest free piece large enough, which is in a partly used
-    /// segment unless only whole free segments are left, else a new array of one segment; what is split off stays free.
+    /// segment unless only whole free segments are left, all of arrays of one segment, else a new array of one segment;
+    /// what is split off stays free.
     /// </summary>
     private PdfMemoryBlock RentPiece(int order, int length, int category)
     {
@@ -243,26 +245,19 @@ public sealed partial class PdfMemoryPool : IDisposable
 
     /// <summary>
     /// Takes the <paramref name="segmentCount"/> free segments from <paramref name="firstSegment"/> of
-    /// <paramref name="array"/> for one block.
+    /// <paramref name="array"/>, an array of several segments, for one block.
     /// </summary>
     private void TakeSegments(PdfMemoryArray array, int firstSegment, int segmentCount)
     {
         for (int index = firstSegment; index < firstSegment + segmentCount; index++)
         {
-            PdfMemorySegment segment = array.Segments[index];
-            int? entry = _freeLists.Find(segment, segment.Start, SegmentOrder);
-
-            if (entry != null)
-            {
-                _freeLists.Remove(entry.Value);
-            }
-
-            segment.UsedBytes = SegmentLength;
+            array.Segments[index].UsedBytes = SegmentLength;
         }
     }
 
     /// <summary>
-    /// Removes the free whole segments of <paramref name="array"/>, which the pool is dropping, from the free lists.
+    /// Removes the free whole segment of <paramref name="array"/>, which the pool is dropping, from the free lists, where
+    /// only the segments of arrays of one segment are.
     /// </summary>
     private void ForgetFreeSegments(PdfMemoryArray array)
     {
@@ -277,18 +272,22 @@ public sealed partial class PdfMemoryPool : IDisposable
         }
     }
 
-    private void ReleaseSegments(PdfMemoryArray array, int firstSegment, int segmentCount)
+    /// <summary>
+    /// Frees the <paramref name="segmentCount"/> segments from <paramref name="firstSegment"/> of
+    /// <paramref name="array"/>, an array of several segments, which stay out of the free lists: only blocks longer than
+    /// a segment are rented from such an array.
+    /// </summary>
+    private static void ReleaseSegments(PdfMemoryArray array, int firstSegment, int segmentCount)
     {
         for (int index = firstSegment; index < firstSegment + segmentCount; index++)
         {
-            PdfMemorySegment segment = array.Segments[index];
-            segment.UsedBytes = 0;
-            _freeLists.Add(segment, segment.Start, SegmentOrder);
+            array.Segments[index].UsedBytes = 0;
         }
     }
 
     /// <summary>
-    /// Takes the first run of <paramref name="segmentCount"/> free consecutive segments, else a new array of that many.
+    /// Takes the first run of <paramref name="segmentCount"/> free consecutive segments, at least two, in an array of
+    /// several segments, else a new array of that many.
     /// </summary>
     private PdfMemoryBlock RentSegments(int segmentCount, int length, int category)
     {

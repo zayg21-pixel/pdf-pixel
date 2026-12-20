@@ -23,5 +23,10 @@ public enum PdfPanelMemoryCategory
     /// <summary>
     /// Rasterized thumbnails on their way to the panel, until they are written into their targets.
     /// </summary>
-    Thumbnails = 66
+    Thumbnails = 66,
+
+    /// <summary>
+    /// The content of the panel's tiles, kept as long as the tiles are.
+    /// </summary>
+    TileContent = 67
 }

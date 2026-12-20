@@ -45,9 +45,10 @@ public sealed class PdfPanelDocument : IDisposable
     }
 
     /// <summary>
-    /// Raised when tiles of a page were rasterized together; the handler reads the tiles during the call only.
+    /// Raised when a pass rasterizing the tiles a request asks for of a page ended; the handler reads the tiles during
+    /// the call only.
     /// </summary>
-    internal event Action<IReadOnlyList<PdfPageRasterizedTile>>? TilesRasterized;
+    internal event Action<PdfPageRasterizedTiles>? TilesRasterized;
 
     /// <summary>
     /// Raised when a page's characters have been extracted, by text extraction or by rendering.
@@ -168,24 +169,23 @@ public sealed class PdfPanelDocument : IDisposable
     /// Raises <see cref="TilesRasterized"/> for <paramref name="tiles"/> on the synchronization context, then releases
     /// their rasters.
     /// </summary>
-    internal void NotifyTilesRasterized(IReadOnlyList<PdfPageRasterizedTile> tiles) => Post(() => RaiseTilesRasterized(tiles));
+    internal void NotifyTilesRasterized(PdfPageRasterizedTiles tiles) => Post(() => RaiseTilesRasterized(tiles));
 
-    private void RaiseTilesRasterized(IReadOnlyList<PdfPageRasterizedTile> tiles)
+    private void RaiseTilesRasterized(PdfPageRasterizedTiles tiles)
     {
-        List<PdfPageRaster> rasters = [];
-
         try
         {
             TilesRasterized?.Invoke(tiles);
         }
         finally
         {
-            foreach (PdfPageRasterizedTile tile in tiles)
+            lock (DocumentLocker)
             {
-                rasters.Add(tile.Raster);
+                foreach (PdfPageRasterizedTile tile in tiles.Tiles)
+                {
+                    tile.Raster.Dispose();
+                }
             }
-
-            ReleaseRasters(rasters);
         }
     }
 
@@ -215,30 +215,19 @@ public sealed class PdfPanelDocument : IDisposable
         {
             if (thumbnail.Raster != null)
             {
-                ReleaseRasters([thumbnail.Raster]);
+                ReleaseRaster(thumbnail.Raster);
             }
         }
     }
 
     /// <summary>
-    /// Hands <paramref name="rasters"/>, read by the panel, back to the worker, which returns them to the memory pool;
-    /// once the document is disposed, returns them at once under <see cref="DocumentLocker"/>.
+    /// Returns <paramref name="raster"/>, read by the panel, to the memory pool under <see cref="DocumentLocker"/>.
     /// </summary>
-    private void ReleaseRasters(List<PdfPageRaster> rasters)
+    private void ReleaseRaster(PdfPageRaster raster)
     {
         lock (DocumentLocker)
         {
-            if (_disposed)
-            {
-                foreach (PdfPageRaster raster in rasters)
-                {
-                    raster.Dispose();
-                }
-            }
-            else
-            {
-                Scheduler.ReleaseRasters(rasters);
-            }
+            raster.Dispose();
         }
     }
 

@@ -20,16 +20,15 @@ using System.Threading.Tasks;
 namespace PdfPixel.PdfPanel.Rendering;
 
 /// <summary>
-/// Rasterizes page content and annotation commands with Snap into the tiles a content request asks for.
+/// Rasterizes page content and annotation commands with Snap into the tiles a content request asks for, one tile at a
+/// time under the document locker, which the tiler is disposed under too.
 /// </summary>
 internal sealed class PdfPageContentTiler : IDisposable
 {
-    private readonly object _locker = new();
     private readonly PdfMemoryPool _memoryPool;
     private readonly PdfMemoryBlock _tileBlock;
     private readonly PdfImageSamples _tileSamples;
     private readonly PdfSnapSurface _surface;
-    private bool _rasterizing;
     private bool _disposed;
 
     /// <summary>
@@ -73,31 +72,26 @@ internal sealed class PdfPageContentTiler : IDisposable
     public PdfPanelTileChannelOrder ChannelOrder { get; }
 
     /// <summary>
-    /// Rasterizes the tiles at the grid points of <paramref name="page"/> from the content and annotation recordings
-    /// of its cache entry, the annotations drawn over the page group, until <paramref name="observer"/>
-    /// is cancelled, and hands the tiles rasterized to <paramref name="onTilesRasterized"/> at once, which owns them
-    /// from then on.
+    /// Rasterizes the tile at <paramref name="gridPoint"/> of <paramref name="page"/> at <paramref name="scale"/> with
+    /// <paramref name="settings"/>: <paramref name="pageGroup"/> over the paper and <paramref name="annotations"/> over
+    /// it, onto a raster rented from the document's memory pool, which the caller owns.
     /// </summary>
-    /// <param name="page">The page of the request the tiles are rasterized for.</param>
-    /// <param name="request">The request the tiles are rasterized for.</param>
-    /// <param name="settings">The settings the tiles are rasterized with.</param>
-    /// <param name="observer">The observer that cancels the rasterization.</param>
-    /// <param name="onTilesRasterized">Receives the tiles rasterized, when there are any.</param>
-    public async ValueTask UpdateTilesAsync(
+    /// <returns>
+    /// The raster, or <see langword="null"/> when <paramref name="observer"/> cancelled the rasterization or the tiler
+    /// is disposed.
+    /// </returns>
+    public PdfPageRaster? RasterizeTile(
         ContentUpdatePage page,
-        ContentUpdateRequest request,
+        float scale,
         PdfPageTileSettings settings,
-        IPdfCancellableExecutionObserver observer,
-        Action<IReadOnlyList<PdfPageRasterizedTile>> onTilesRasterized)
+        DrawGroupCommand pageGroup,
+        PdfCommandRecorder? annotations,
+        in PdfIntegerPoint gridPoint,
+        IPdfCancellableExecutionObserver observer)
     {
         if (page == null)
         {
             throw new ArgumentNullException(nameof(page));
-        }
-
-        if (request == null)
-        {
-            throw new ArgumentNullException(nameof(request));
         }
 
         if (settings == null)
@@ -105,83 +99,51 @@ internal sealed class PdfPageContentTiler : IDisposable
             throw new ArgumentNullException(nameof(settings));
         }
 
+        if (pageGroup == null)
+        {
+            throw new ArgumentNullException(nameof(pageGroup));
+        }
+
         if (observer == null)
         {
             throw new ArgumentNullException(nameof(observer));
         }
 
-        if (onTilesRasterized == null)
-        {
-            throw new ArgumentNullException(nameof(onTilesRasterized));
-        }
+        PdfIntegerRectangle pagePixels = GetPagePixels(page.Page, scale);
+        PdfIntegerRectangle passPixels = PdfIntegerRectangle.Intersect(GetPassPixels(page.GridPoints), pagePixels);
+        PdfIntegerRectangle tilePixels = GetTilePixels(gridPoint, TileSize);
+        PdfRectangle visibleRegion = new(
+            passPixels.Left - tilePixels.Left,
+            passPixels.Top - tilePixels.Top,
+            passPixels.Right - tilePixels.Left,
+            passPixels.Bottom - tilePixels.Top);
+        PdfCommandExecutionContext executionContext = CreateExecutionContext(page.Page, settings, settings.AnnotationStates, visibleRegion, observer);
 
-        if (page.GridPoints.Count == 0)
+        lock (page.Page.PanelDocument.DocumentLocker)
         {
-            return;
-        }
-
-        PdfPageCacheEntry cacheEntry = page.Page.CacheEntry;
-        PdfCommandRecorder? content;
-        PdfCommandRecorder? annotations;
-
-        using (LockedContent<PdfCommandRecorder> lockedContent = cacheEntry.Content.ContentCommandRecording.GetContent())
-        {
-            content = lockedContent.Content;
-        }
-
-        using (LockedContent<PdfCommandRecorder> lockedAnnotations = cacheEntry.AnnotationContent.ContentCommandRecording.GetContent())
-        {
-            annotations = lockedAnnotations.Content;
-        }
-
-        if (content == null)
-        {
-            return;
-        }
-
-        lock (_locker)
-        {
-            if (_disposed)
+            if (_disposed || observer.IsCancelled)
             {
-                return;
+                return null;
             }
 
-            _rasterizing = true;
-        }
-
-        List<PdfPageRasterizedTile> rasterizedTiles = [];
-
-        try
-        {
-            DrawGroupCommand pageGroup = CreatePageGroup(page.Page, content);
-
-            await RasterizeTilesAsync(pageGroup, annotations, page, request, settings, observer, rasterizedTiles).ConfigureAwait(false);
-        }
-        finally
-        {
-            lock (page.Page.PanelDocument.DocumentLocker)
+            try
             {
-                page.Page.PanelDocument.Document.ImageCache.Tiles.Trim(request.ImageTileCacheCapacity);
+                DrawTile(executionContext, page.Page, pageGroup, annotations, scale, tilePixels, pagePixels);
+            }
+            catch (OperationCanceledException)
+            {
+                return null;
             }
 
-            if (rasterizedTiles.Count > 0)
+            if (observer.IsCancelled)
             {
-                onTilesRasterized(rasterizedTiles);
+                return null;
             }
 
-            lock (page.Page.PanelDocument.DocumentLocker)
-            {
-                lock (_locker)
-                {
-                    _rasterizing = false;
+            PdfPageRaster raster = PdfPageRaster.Rent(_memoryPool, TileSize, TileSize, ChannelOrder, PdfPanelMemoryCategory.Tiles);
+            _tileSamples.CopyRegion(new PdfIntegerRectangle(0, 0, TileSize, TileSize), raster.Samples);
 
-                    if (_disposed)
-                    {
-                        _surface.Dispose();
-                        _tileBlock.Dispose();
-                    }
-                }
-            }
+            return raster;
         }
     }
 
@@ -233,76 +195,16 @@ internal sealed class PdfPageContentTiler : IDisposable
     /// <summary>
     /// Returns the command that draws <paramref name="content"/> as the page group of <paramref name="page"/>.
     /// </summary>
-    private static DrawGroupCommand CreatePageGroup(PdfPanelPage page, PdfCommandRecorder content)
+    public static DrawGroupCommand CreatePageGroup(PdfPanelPage page, PdfCommandRecorder content)
     {
+        if (page == null)
+        {
+            throw new ArgumentNullException(nameof(page));
+        }
+
         lock (page.PanelDocument.DocumentLocker)
         {
             return page.PdfPage.CreatePageGroup(content, PdfPageRasterExtensions.PaperPaint);
-        }
-    }
-
-    /// <summary>
-    /// Rasterizes the tiles at the grid points of <paramref name="page"/>, in their order, into
-    /// <paramref name="rasterizedTiles"/>, until <paramref name="observer"/> is cancelled.
-    /// </summary>
-    private async ValueTask RasterizeTilesAsync(
-        DrawGroupCommand pageGroup,
-        PdfCommandRecorder? annotations,
-        ContentUpdatePage page,
-        ContentUpdateRequest request,
-        PdfPageTileSettings settings,
-        IPdfCancellableExecutionObserver observer,
-        List<PdfPageRasterizedTile> rasterizedTiles)
-    {
-        PdfIntegerRectangle pagePixels = GetPagePixels(page.Page, request.Scale);
-        PdfIntegerRectangle passPixels = PdfIntegerRectangle.Intersect(GetPassPixels(page.GridPoints), pagePixels);
-
-        foreach (PdfIntegerPoint gridPoint in page.GridPoints)
-        {
-            if (observer.IsCancelled)
-            {
-                return;
-            }
-
-            PdfIntegerRectangle tilePixels = GetTilePixels(gridPoint, TileSize);
-            PdfRectangle visibleRegion = new(
-                passPixels.Left - tilePixels.Left,
-                passPixels.Top - tilePixels.Top,
-                passPixels.Right - tilePixels.Left,
-                passPixels.Bottom - tilePixels.Top);
-            PdfCommandExecutionContext executionContext = CreateExecutionContext(page.Page, settings, settings.AnnotationStates, visibleRegion, observer);
-
-            try
-            {
-                lock (page.Page.PanelDocument.DocumentLocker)
-                {
-                    RasterizeTile(executionContext, page.Page, pageGroup, annotations, request.Scale, tilePixels, pagePixels);
-                }
-
-                if (!observer.IsCancelled)
-                {
-                    PdfPageRaster raster;
-
-                    lock (page.Page.PanelDocument.DocumentLocker)
-                    {
-                        raster = PdfPageRaster.Rent(_memoryPool, TileSize, TileSize, ChannelOrder, PdfPanelMemoryCategory.Tiles);
-                    }
-
-                    _tileSamples.CopyRegion(new PdfIntegerRectangle(0, 0, TileSize, TileSize), raster.Samples);
-                    rasterizedTiles.Add(new PdfPageRasterizedTile(
-                        page.Page.PageNumber,
-                        request.Scale,
-                        gridPoint,
-                        settings,
-                        raster));
-                }
-
-                await observer.YieldAsync().ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
         }
     }
 
@@ -405,11 +307,11 @@ internal sealed class PdfPageContentTiler : IDisposable
     }
 
     /// <summary>
-    /// Rasterizes the tile at <paramref name="tilePixels"/> on the tile surface: the page group over the paper and the
+    /// Draws the tile at <paramref name="tilePixels"/> on the tile surface: the page group over the paper and the
     /// static annotations over it, in the PDF coordinates of <paramref name="page"/>, clipped to the part of the page the
     /// tile covers. Called under the document locker.
     /// </summary>
-    private void RasterizeTile(
+    private void DrawTile(
         PdfCommandExecutionContext executionContext,
         PdfPanelPage page,
         DrawGroupCommand pageGroup,
@@ -445,15 +347,8 @@ internal sealed class PdfPageContentTiler : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
-        lock (_locker)
-        {
-            _disposed = true;
-
-            if (!_rasterizing)
-            {
-                _surface.Dispose();
-                _tileBlock.Dispose();
-            }
-        }
+        _disposed = true;
+        _surface.Dispose();
+        _tileBlock.Dispose();
     }
 }

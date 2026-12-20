@@ -4,8 +4,6 @@ using PdfPixel.PdfPanel.Rendering;
 using PdfPixel.Snap;
 using PdfPixel.Text;
 using System;
-using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.Threading;
 
 namespace PdfPixel.PdfPanel.Scheduling;
@@ -23,7 +21,6 @@ internal sealed partial class PdfPanelScheduler : IDisposable
     private readonly PdfTextExtractor _textExtractor = new();
     private readonly PdfTextExtractionProperties _textExtractionProperties = new();
     private readonly PdfSnapSurfaceParameters _surfaceParameters;
-    private readonly ConcurrentQueue<PdfPageRaster> _releasedRasters = [];
     private PdfPageContentTiler? _tiler;
     private CancellationTokenSource? _idleTrimCancellation;
     private long _wholeImageCacheCapacity = PdfPanelRenderer.DefaultWholeImageCacheCapacity;
@@ -56,19 +53,6 @@ internal sealed partial class PdfPanelScheduler : IDisposable
     {
         _panelDocument.NotifyExtractedContentCleared(contentTypes);
         EnqueueNextTextExtraction();
-    }
-
-    /// <summary>
-    /// Requests returning <paramref name="rasters"/>, read by the panel, to the document's memory pool on the worker.
-    /// </summary>
-    public void ReleaseRasters(IEnumerable<PdfPageRaster> rasters)
-    {
-        foreach (PdfPageRaster raster in rasters)
-        {
-            _releasedRasters.Enqueue(raster);
-        }
-
-        Enqueue(new PdfPageRasterReleaseWorkItem(_panelDocument, _releasedRasters));
     }
 
     /// <summary>
@@ -106,7 +90,6 @@ internal sealed partial class PdfPanelScheduler : IDisposable
 
         lock (_panelDocument.DocumentLocker)
         {
-            PdfPageRasterReleaseWorkItem.ReturnRasters(_releasedRasters);
             _tiler?.Dispose();
             _thumbnailRasterizer?.Dispose();
         }
