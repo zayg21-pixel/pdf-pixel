@@ -184,7 +184,7 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
 
             foreach (PdfIntegerPoint gridPoint in _requestPage.GridPoints)
             {
-                PdfPageRaster? raster = tiler.RasterizeTile(_requestPage, _request.Scale, settings, pageGroup, annotations, gridPoint, contentObserver);
+                PdfPageRaster? raster = tiler.RasterizeTile(_requestPage, _request.Scale, settings, _request.ImageCacheParameters, pageGroup, annotations, gridPoint, contentObserver);
 
                 if (raster == null)
                 {

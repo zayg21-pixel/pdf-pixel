@@ -71,8 +71,8 @@ internal class JpxImageDecoder : PdfTiledImageDecoder
             throw new InvalidOperationException($"JPX image has no color components (Reference={Image.Reference}).");
         }
 
-        colorTiles.Select(region);
-        alphaTiles?.Select(region);
+        colorTiles.Select(region, cacheParameters.TileCacheCapacity);
+        alphaTiles?.Select(region, cacheParameters.TileCacheCapacity);
 
         return new PdfImageDecodeInfo(colorTiles.Samples, alphaTiles?.Samples);
     }

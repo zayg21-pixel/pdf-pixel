@@ -3,22 +3,19 @@ using System;
 namespace PdfPixel.Imaging;
 
 /// <summary>
-/// When the decoded data of the images drawn or decoded is dropped from the document's <see cref="PdfImageCache"/>.
+/// How the decoded data of the images drawn or decoded is kept in the document's <see cref="PdfImageCache"/>.
 /// </summary>
 public sealed class PdfImageCacheParameters : IEquatable<PdfImageCacheParameters>, ICloneable
 {
     /// <summary>
-    /// When the decoded data is dropped. Defaults to <see cref="PdfImageCacheMode.Automatic"/>.
-    /// </summary>
-    public PdfImageCacheMode Mode { get; set; } = PdfImageCacheMode.Automatic;
-
-    /// <summary>
-    /// The bytes of decoded image tiles kept after a draw or decode in <see cref="PdfImageCacheMode.Automatic"/> mode.
+    /// The bytes of decoded image tiles <see cref="PdfImageCache.Tiles"/> keeps: a tile decoded that does not fit drops
+    /// the tiles used longest ago first, and the tile decoded last is kept even when it alone exceeds them.
     /// </summary>
     public long TileCacheCapacity { get; set; } = 32 * 1024 * 1024;
 
     /// <summary>
-    /// The bytes of images decoded whole kept after a draw or decode in <see cref="PdfImageCacheMode.Automatic"/> mode.
+    /// The bytes of images decoded whole <see cref="PdfImageCache.WholeImages"/> keeps: an image decoded that does not
+    /// fit drops the images used longest ago first, and the image decoded last is kept even when it alone exceeds them.
     /// </summary>
     public long WholeImageCacheCapacity { get; set; } = 32 * 1024 * 1024;
 
@@ -47,8 +44,7 @@ public sealed class PdfImageCacheParameters : IEquatable<PdfImageCacheParameters
             return true;
         }
 
-        return Mode == other.Mode
-            && TileCacheCapacity == other.TileCacheCapacity
+        return TileCacheCapacity == other.TileCacheCapacity
             && WholeImageCacheCapacity == other.WholeImageCacheCapacity
             && TileSize == other.TileSize
             && RowStreamingThreshold == other.RowStreamingThreshold;
@@ -58,14 +54,13 @@ public sealed class PdfImageCacheParameters : IEquatable<PdfImageCacheParameters
     public override bool Equals(object? obj) => Equals(obj as PdfImageCacheParameters);
 
     /// <inheritdoc />
-    public override int GetHashCode() => HashCode.Combine(Mode, TileCacheCapacity, WholeImageCacheCapacity, TileSize, RowStreamingThreshold);
+    public override int GetHashCode() => HashCode.Combine(TileCacheCapacity, WholeImageCacheCapacity, TileSize, RowStreamingThreshold);
 
     /// <inheritdoc/>
     public PdfImageCacheParameters Clone()
     {
         return new()
         {
-            Mode = Mode,
             TileCacheCapacity = TileCacheCapacity,
             WholeImageCacheCapacity = WholeImageCacheCapacity,
             TileSize = TileSize,

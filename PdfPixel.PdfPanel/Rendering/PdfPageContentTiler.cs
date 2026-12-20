@@ -74,7 +74,8 @@ internal sealed class PdfPageContentTiler : IDisposable
     /// <summary>
     /// Rasterizes the tile at <paramref name="gridPoint"/> of <paramref name="page"/> at <paramref name="scale"/> with
     /// <paramref name="settings"/>: <paramref name="pageGroup"/> over the paper and <paramref name="annotations"/> over
-    /// it, onto a raster rented from the document's memory pool, which the caller owns.
+    /// it, its images' decoded data kept with <paramref name="imageCacheParameters"/>, onto a raster rented from the
+    /// document's memory pool, which the caller owns.
     /// </summary>
     /// <returns>
     /// The raster, or <see langword="null"/> when <paramref name="observer"/> cancelled the rasterization or the tiler
@@ -84,6 +85,7 @@ internal sealed class PdfPageContentTiler : IDisposable
         ContentUpdatePage page,
         float scale,
         PdfPageTileSettings settings,
+        PdfImageCacheParameters imageCacheParameters,
         DrawGroupCommand pageGroup,
         PdfCommandRecorder? annotations,
         in PdfIntegerPoint gridPoint,
@@ -97,6 +99,11 @@ internal sealed class PdfPageContentTiler : IDisposable
         if (settings == null)
         {
             throw new ArgumentNullException(nameof(settings));
+        }
+
+        if (imageCacheParameters == null)
+        {
+            throw new ArgumentNullException(nameof(imageCacheParameters));
         }
 
         if (pageGroup == null)
@@ -117,7 +124,7 @@ internal sealed class PdfPageContentTiler : IDisposable
             passPixels.Top - tilePixels.Top,
             passPixels.Right - tilePixels.Left,
             passPixels.Bottom - tilePixels.Top);
-        PdfCommandExecutionContext executionContext = CreateExecutionContext(page.Page, settings, settings.AnnotationStates, visibleRegion, observer);
+        PdfCommandExecutionContext executionContext = CreateExecutionContext(page.Page, settings, settings.AnnotationStates, imageCacheParameters, visibleRegion, observer);
 
         lock (page.Page.PanelDocument.DocumentLocker)
         {
@@ -232,17 +239,18 @@ internal sealed class PdfPageContentTiler : IDisposable
 
     /// <summary>
     /// Creates the execution context a tile of <paramref name="page"/> is drawn with in <paramref name="settings"/>, its
-    /// visible region <paramref name="visibleRegion"/> in the device space of the tile; annotations are drawn in
-    /// <paramref name="annotationStates"/>, or in their default state without them.
+    /// visible region <paramref name="visibleRegion"/> in the device space of the tile, its images' decoded data kept with
+    /// <paramref name="imageCacheParameters"/>; annotations are drawn in <paramref name="annotationStates"/>, or in their
+    /// default state without them.
     /// </summary>
     public static PdfCommandExecutionContext CreateExecutionContext(
         PdfPanelPage page,
         PdfPageTileSettings settings,
         PdfAnnotationStates? annotationStates,
+        PdfImageCacheParameters imageCacheParameters,
         in PdfRectangle visibleRegion,
         IPdfExecutionObserver observer)
     {
-        PdfImageCacheParameters imageCacheParameters = new() { Mode = PdfImageCacheMode.Manual };
         PdfCommandExecutionParameters executionParameters = new()
         {
             Antialias = settings.Antialias,

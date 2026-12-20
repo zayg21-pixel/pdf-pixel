@@ -1,3 +1,4 @@
+using PdfPixel.Imaging;
 using PdfPixel.OptionalContent;
 using PdfPixel.PdfPanel.Rendering;
 
@@ -17,8 +18,7 @@ internal sealed class ContentUpdateRequest
         int tileSize,
         PdfPanelTileChannelOrder tileChannelOrder,
         bool antialias,
-        long imageTileCacheCapacity,
-        long wholeImageCacheCapacity,
+        PdfImageCacheParameters imageCacheParameters,
         PdfOptionalContentStates optionalContentStates,
         ContentUpdatePage[] pages)
     {
@@ -27,8 +27,7 @@ internal sealed class ContentUpdateRequest
         TileSize = tileSize;
         TileChannelOrder = tileChannelOrder;
         Antialias = antialias;
-        ImageTileCacheCapacity = imageTileCacheCapacity;
-        WholeImageCacheCapacity = wholeImageCacheCapacity;
+        ImageCacheParameters = imageCacheParameters;
         OptionalContentStates = optionalContentStates;
         Pages = pages;
     }
@@ -59,14 +58,9 @@ internal sealed class ContentUpdateRequest
     public bool Antialias { get; }
 
     /// <summary>
-    /// Bytes of decoded image tiles the document keeps after a page's tiles are rasterized.
+    /// How the decoded data of the images the tiles draw is kept.
     /// </summary>
-    public long ImageTileCacheCapacity { get; }
-
-    /// <summary>
-    /// Bytes of images decoded whole the document keeps after the pages the request no longer holds are evicted.
-    /// </summary>
-    public long WholeImageCacheCapacity { get; }
+    public PdfImageCacheParameters ImageCacheParameters { get; }
 
     /// <summary>
     /// ON/OFF state of the optional content groups the content is rendered with.

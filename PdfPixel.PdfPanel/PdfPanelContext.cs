@@ -443,8 +443,7 @@ public sealed class PdfPanelContext : IDisposable
             Renderer.TileSize,
             Renderer.TileChannelOrder,
             Renderer.Antialias,
-            Renderer.ImageTileCacheCapacity,
-            Renderer.WholeImageCacheCapacity,
+            Renderer.CreateImageCacheParameters(),
             optionalContentStates,
             requestPages);
         Tiles.SetRequested(requestPages);
@@ -512,8 +511,8 @@ public sealed class PdfPanelContext : IDisposable
             && request.TileSize == Renderer.TileSize
             && request.TileChannelOrder == Renderer.TileChannelOrder
             && request.Antialias == Renderer.Antialias
-            && request.ImageTileCacheCapacity == Renderer.ImageTileCacheCapacity
-            && request.WholeImageCacheCapacity == Renderer.WholeImageCacheCapacity
+            && request.ImageCacheParameters.TileCacheCapacity == Renderer.ImageTileCacheCapacity
+            && request.ImageCacheParameters.WholeImageCacheCapacity == Renderer.WholeImageCacheCapacity
             && request.OptionalContentStates == optionalContentStates;
     }
 

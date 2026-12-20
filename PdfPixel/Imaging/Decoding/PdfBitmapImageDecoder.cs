@@ -50,7 +50,7 @@ internal abstract class PdfBitmapImageDecoder : PdfImageDecoder
         {
             PdfMemoryBlock bitmap = DecodeBitmap(_sampleInfo, observer);
 
-            DecodedCache.PutDecoded(Image, PdfImageCacheKey.WholeImage, bitmap);
+            DecodedCache.PutDecoded(Image, PdfImageCacheKey.WholeImage, bitmap, cacheParameters.WholeImageCacheCapacity);
             _bitmap = bitmap;
         }
 
@@ -86,9 +86,6 @@ internal abstract class PdfBitmapImageDecoder : PdfImageDecoder
             _bitmap = null;
         }
     }
-
-    /// <inheritdoc />
-    protected sealed override long GetCacheCapacity(PdfImageCacheParameters cacheParameters) => cacheParameters.WholeImageCacheCapacity;
 
     /// <summary>
     /// Returns the number of samples per axis.

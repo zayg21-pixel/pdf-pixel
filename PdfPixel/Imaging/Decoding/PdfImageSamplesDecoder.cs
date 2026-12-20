@@ -148,7 +148,7 @@ public sealed class PdfImageSamplesDecoder : IPdfImageDecoder
     }
 
     /// <inheritdoc />
-    public void ReleaseSamples(PdfImageCacheParameters cacheParameters)
+    public void ReleaseSamples()
     {
     }
 

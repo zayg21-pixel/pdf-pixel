@@ -23,7 +23,6 @@ internal sealed partial class PdfPanelScheduler : IDisposable
     private readonly PdfSnapSurfaceParameters _surfaceParameters;
     private PdfPageContentTiler? _tiler;
     private CancellationTokenSource? _idleTrimCancellation;
-    private long _wholeImageCacheCapacity = PdfPanelRenderer.DefaultWholeImageCacheCapacity;
 
     /// <summary>
     /// Initializes the scheduler for <paramref name="panelDocument"/>.
@@ -47,7 +46,7 @@ internal sealed partial class PdfPanelScheduler : IDisposable
     public void ClearExtractedContent() => EnqueueClear(CachedContentType.Words);
 
     private void EnqueueClear(CachedContentType contentTypes)
-        => Enqueue(new PdfPageClearCacheWorkItem(_panelDocument, _panelDocument.Pages, contentTypes, _wholeImageCacheCapacity, OnExtractedContentCleared));
+        => Enqueue(new PdfPageClearCacheWorkItem(_panelDocument, _panelDocument.Pages, contentTypes, OnExtractedContentCleared));
 
     private void OnExtractedContentCleared(CachedContentType contentTypes)
     {

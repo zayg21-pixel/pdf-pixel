@@ -56,7 +56,6 @@ internal sealed partial class PdfPanelScheduler
             }
         }
 
-        _wholeImageCacheCapacity = request.WholeImageCacheCapacity;
         EvictContentCache();
 
         foreach (ContentUpdatePage page in request.Pages)
@@ -125,8 +124,7 @@ internal sealed partial class PdfPanelScheduler
             Enqueue(new PdfPageClearCacheWorkItem(
                 _panelDocument,
                 evictedPages,
-                CachedContentType.Content | CachedContentType.WholeImages,
-                _wholeImageCacheCapacity,
+                CachedContentType.Content,
                 null));
         }
     }

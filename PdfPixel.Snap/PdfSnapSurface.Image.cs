@@ -133,10 +133,8 @@ public sealed partial class PdfSnapSurface
         }
         finally
         {
-            PdfCommandExecutionParameters parameters = _executionContext.Parameters;
-
-            decoder.ReleaseSamples(parameters.ImageCacheParameters);
-            maskDecoder?.ReleaseSamples(parameters.ImageCacheParameters);
+            decoder.ReleaseSamples();
+            maskDecoder?.ReleaseSamples();
         }
     }
 

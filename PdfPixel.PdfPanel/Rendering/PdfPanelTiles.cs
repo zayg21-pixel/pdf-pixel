@@ -413,6 +413,7 @@ public sealed class PdfPanelTiles : IDisposable
                     page,
                     settings,
                     pageTiles.DynamicStates,
+                    _context.Renderer.CreateImageCacheParameters(),
                     new PdfRectangle(0, 0, tile.Pixels.Width, tile.Pixels.Height),
                     DrawObserver);
 

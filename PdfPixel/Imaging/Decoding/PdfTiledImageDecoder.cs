@@ -37,9 +37,6 @@ internal abstract class PdfTiledImageDecoder : PdfImageDecoder
         return new PdfImageTileRowReader(this, readsAlpha, invertsSamples, samples, GetTileGrid(readsAlpha), window, observer, memoryPool, memoryCategory);
     }
 
-    /// <inheritdoc />
-    protected override long GetCacheCapacity(PdfImageCacheParameters cacheParameters) => cacheParameters.TileCacheCapacity;
-
     /// <summary>
     /// Returns the tile grid over the selected samples, of the alpha when <paramref name="readsAlpha"/> is set.
     /// </summary>

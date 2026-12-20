@@ -75,9 +75,7 @@ public interface IPdfImageDecoder
         int memoryCategory);
 
     /// <summary>
-    /// Releases the selected samples; in <see cref="PdfImageCacheMode.Automatic"/> mode, then trims the cache the
-    /// image's decoded data is kept in to its capacity.
+    /// Releases the selected samples.
     /// </summary>
-    /// <param name="cacheParameters">When the decoded data of the image is dropped.</param>
-    void ReleaseSamples(PdfImageCacheParameters cacheParameters);
+    void ReleaseSamples();
 }

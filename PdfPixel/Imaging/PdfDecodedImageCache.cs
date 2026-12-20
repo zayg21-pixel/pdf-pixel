@@ -6,8 +6,9 @@ using System.Runtime.CompilerServices;
 namespace PdfPixel.Imaging;
 
 /// <summary>
-/// Decoded image data a document shares between decoders, in one category of its memory pool. Each piece of data lives
-/// while a decoder holds it and is dropped when the last hold ends.
+/// Decoded image data a document shares between decoders, in one category of its memory pool. Data that does not fit
+/// the capacity it is put with drops the data used longest ago first; data a decoder holds is kept, and so is the data
+/// put last, even when it alone exceeds the capacity.
 /// </summary>
 public sealed class PdfDecodedImageCache
 {
@@ -18,18 +19,15 @@ public sealed class PdfDecodedImageCache
     }
 
     /// <summary>
-    /// Drops the data used longest ago until the data kept fits <paramref name="capacity"/> bytes; data a decoder holds
-    /// is kept.
-    /// </summary>
-    /// <param name="capacity">The bytes of decoded image data to keep at most.</param>
-    public void Trim(long capacity) => _blocks.Trim(capacity);
-
-    /// <summary>
     /// Keeps <paramref name="block"/>, decoded from <paramref name="image"/>, under <paramref name="key"/>, held until
-    /// <see cref="ReleaseDecoded"/>; the cache owns the block from now on.
+    /// <see cref="ReleaseDecoded"/>, first dropping the data used longest ago that keeps it from fitting
+    /// <paramref name="capacity"/> bytes; the cache owns the block from now on.
     /// </summary>
-    internal void PutDecoded(PdfImage image, in PdfImageCacheKey key, in PdfMemoryBlock block)
-        => _blocks.Set(new DecodedKey(image, key), block, block.Length, acquire: true);
+    internal void PutDecoded(PdfImage image, in PdfImageCacheKey key, in PdfMemoryBlock block, long capacity)
+    {
+        _blocks.Trim(capacity - block.Length);
+        _blocks.Set(new DecodedKey(image, key), block, block.Length, acquire: true);
+    }
 
     /// <summary>
     /// Returns the data decoded from <paramref name="image"/> kept under <paramref name="key"/>, held until

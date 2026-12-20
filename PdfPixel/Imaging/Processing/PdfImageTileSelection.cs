@@ -16,6 +16,7 @@ internal sealed class PdfImageTileSelection
     private readonly int _plane;
     private readonly PdfMemoryBlock?[] _tiles;
     private readonly PdfMemoryBlock?[] _writtenTiles;
+    private long _cacheCapacity;
 
     /// <summary>
     /// Initializes the selection of the tiles of <paramref name="samples"/> on <paramref name="grid"/>, of
@@ -56,10 +57,12 @@ internal sealed class PdfImageTileSelection
 
     /// <summary>
     /// Selects the tiles that <paramref name="region"/> of the unit square reaches, rounded outward, dropping every
-    /// tile outside it.
+    /// tile outside it; the tiles decoded from now on are put into the cache with <paramref name="cacheCapacity"/>.
     /// </summary>
-    public void Select(PdfRectangle? region)
+    public void Select(PdfRectangle? region, long cacheCapacity)
     {
+        _cacheCapacity = cacheCapacity;
+
         PdfIntegerRectangle regionTiles = GetRegionTileRange(Grid, region);
 
         if (RegionTiles != regionTiles)
@@ -136,7 +139,7 @@ internal sealed class PdfImageTileSelection
             throw new InvalidOperationException("The tile was not written.");
         }
 
-        _cache.PutDecoded(_image, GetKey(tileIndex), block.Value);
+        _cache.PutDecoded(_image, GetKey(tileIndex), block.Value, _cacheCapacity);
         _tiles[tileIndex] = block.Value;
         _writtenTiles[tileIndex] = null;
     }

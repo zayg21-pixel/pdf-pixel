@@ -1,4 +1,5 @@
 using PdfPixel.Color;
+using PdfPixel.Imaging;
 using PdfPixel.Snap;
 using System;
 
@@ -60,13 +61,12 @@ public sealed class PdfPanelRenderer
     public TimeSpan ZoomContentUpdateDelay { get; set; } = DefaultZoomContentUpdateDelay;
 
     /// <summary>
-    /// Bytes of decoded image tiles the document keeps after a page's tiles or a thumbnail are rasterized.
+    /// Bytes of decoded image tiles the document keeps while pages and thumbnails are rasterized.
     /// </summary>
     public long ImageTileCacheCapacity { get; set; } = DefaultImageTileCacheCapacity;
 
     /// <summary>
-    /// Bytes of images decoded whole the document keeps after pages leave the panel's pages or a thumbnail is
-    /// rasterized.
+    /// Bytes of images decoded whole the document keeps while pages and thumbnails are rasterized.
     /// </summary>
     public long WholeImageCacheCapacity { get; set; } = DefaultWholeImageCacheCapacity;
 
@@ -86,5 +86,18 @@ public sealed class PdfPanelRenderer
     /// only draws: it must not reset the surface, change its context or read its pixels.
     /// </summary>
     public Action<PdfSnapSurface, PdfPanelFrame>? OnPanelRendered { get; set; }
+
+    /// <summary>
+    /// Returns the image cache parameters of <see cref="ImageTileCacheCapacity"/> and
+    /// <see cref="WholeImageCacheCapacity"/>.
+    /// </summary>
+    internal PdfImageCacheParameters CreateImageCacheParameters()
+    {
+        return new()
+        {
+            TileCacheCapacity = ImageTileCacheCapacity,
+            WholeImageCacheCapacity = WholeImageCacheCapacity
+        };
+    }
 }
 

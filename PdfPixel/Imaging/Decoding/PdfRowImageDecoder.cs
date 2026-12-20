@@ -86,7 +86,7 @@ internal abstract class PdfRowImageDecoder : PdfTiledImageDecoder
                 _tiles = new PdfImageTileSelection(Image, DecodedCache, plane: 0, samples, new PdfTileInfo(size, tileSize));
             }
 
-            _tiles.Select(region);
+            _tiles.Select(region, cacheParameters.TileCacheCapacity);
         }
 
         return new PdfImageDecodeInfo(samples, null);

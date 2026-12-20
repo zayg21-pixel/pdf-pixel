@@ -142,22 +142,12 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     }
 
     /// <inheritdoc />
-    public void ReleaseSamples(PdfImageCacheParameters cacheParameters)
+    public void ReleaseSamples()
     {
-        if (cacheParameters == null)
-        {
-            throw new ArgumentNullException(nameof(cacheParameters));
-        }
-
         DropSamples();
         _selection = null;
         _decodedStream?.Dispose();
         _decodedStream = null;
-
-        if (cacheParameters.Mode == PdfImageCacheMode.Automatic)
-        {
-            DecodedCache.Trim(GetCacheCapacity(cacheParameters));
-        }
     }
 
     /// <summary>
@@ -184,13 +174,6 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     protected virtual void DropSamples()
     {
     }
-
-    /// <summary>
-    /// Returns the bytes of decoded data <see cref="DecodedCache"/> keeps in <see cref="PdfImageCacheMode.Automatic"/>
-    /// mode.
-    /// </summary>
-    /// <param name="cacheParameters">When the decoded data of the image is dropped.</param>
-    protected abstract long GetCacheCapacity(PdfImageCacheParameters cacheParameters);
 
     /// <summary>
     /// Returns the image's decoded stream, rented from the memory pool until <see cref="ReleaseSamples"/>.
