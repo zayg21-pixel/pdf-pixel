@@ -67,7 +67,7 @@ public sealed partial class PdfSnapSurface
             }
             case PdfCommandKind.BeginTextObject:
             {
-                BeginTextObject(((BeginTextObjectCommand)command).Knockout);
+                BeginTextObject(((BeginTextObjectCommand)command).KnockoutGroup);
                 break;
             }
             case PdfCommandKind.ClearSoftMask:
@@ -198,13 +198,13 @@ public sealed partial class PdfSnapSurface
     {
         PdfPaint? groupPaint = _state.GroupPaint;
 
-        if (groupPaint == null || (groupPaint.Alpha == 1 && SnapBlendFunctions.IsNormal(groupPaint.BlendMode)))
+        if (groupPaint == null || groupPaint.IsOpaqueNormal)
         {
             return paint;
         }
         else
         {
-            PdfBlendMode blendMode = (SnapBlendFunctions.IsNormal(paint.BlendMode)) ? groupPaint.BlendMode : paint.BlendMode;
+            PdfBlendMode blendMode = (paint.BlendMode.IsNormal()) ? groupPaint.BlendMode : paint.BlendMode;
 
             return paint.WithAlpha(paint.Alpha * groupPaint.Alpha).WithBlendMode(blendMode);
         }

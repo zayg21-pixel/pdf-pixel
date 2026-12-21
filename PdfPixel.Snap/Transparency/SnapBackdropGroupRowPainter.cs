@@ -2,6 +2,7 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Rasterization;
+using PdfPixel.Transparency;
 using System;
 
 namespace PdfPixel.Snap.Transparency;
@@ -39,8 +40,8 @@ internal readonly struct SnapBackdropGroupRowPainter : ISnapRowPainter
         _backdropElement = new SnapElement(backdropPaint, backdropAlpha, keptComponents: 0);
         _backdropPixel = new float[componentCount + 1];
         _writesOverBackdrop = backdropAlpha == 1
-            && SnapBlendFunctions.IsNormal(backdropPaint.BlendMode)
-            && SnapBlendFunctions.IsNormal(paint.BlendMode)
+            && backdropPaint.BlendMode.IsNormal()
+            && paint.BlendMode.IsNormal()
             && !target.Knockout;
 
         for (int component = 0; component < componentCount; component++)

@@ -80,8 +80,6 @@ public sealed partial class PdfSnapSurface
         }
         else if (bounds == null || !IsOutsideDrawLimits(bounds.Value))
         {
-            PrepareTextObjectDraw(paint);
-
             PdfPath outline = GetDrawingOutline(path, paint);
 
             DrawOutline(outline, snapsRectangle: !IsType3GlyphContent(), paint);

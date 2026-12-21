@@ -92,7 +92,8 @@ internal class PdfContentStreamRenderer
         Stack<PdfGraphicsState> graphicsStack = [];
         PdfValueList<PdfContentStreamValue> operandStack = new();
         PdfPathBuilder currentPath = new();
-        PdfOperatorProcessor operatorProcessor = new(_renderer, _host, processor, operandStack, graphicsStack, currentPath);
+        PdfTextObjectBuffer textObjects = new(processor);
+        PdfOperatorProcessor operatorProcessor = new(_renderer, _host, textObjects, operandStack, graphicsStack, currentPath);
         PdfParser parser = new(parseContext, _host.Document, PdfParserMode.ContentStream);
 
         while (parser.TryReadContentStreamValue(out PdfContentStreamValue value))
@@ -109,6 +110,8 @@ internal class PdfContentStreamRenderer
 
             graphicsState.ExecutionObserver?.Notify();
         }
+
+        textObjects.Finish();
     }
 
     private void ProcessOperator(PdfOperatorProcessor operatorProcessor, PdfOperator contentOperator, PdfParseContext parseContext, ref PdfGraphicsState graphicsState)

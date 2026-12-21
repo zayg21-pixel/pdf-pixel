@@ -16,7 +16,7 @@ internal class PdfOperatorProcessor
 {
     private readonly PdfRenderer _renderer;
     private readonly IPdfContentHost _host;
-    private readonly IPdfCommandProcessor _processor;
+    private readonly PdfTextObjectBuffer _processor;
     private readonly PdfValueList<PdfContentStreamValue> _operandStack;
     private readonly Stack<PdfGraphicsState> _graphicsStack;
     private readonly PdfPathBuilder _currentPath;
@@ -32,7 +32,7 @@ internal class PdfOperatorProcessor
     public PdfOperatorProcessor(
         PdfRenderer renderer,
         IPdfContentHost host,
-        IPdfCommandProcessor processor,
+        PdfTextObjectBuffer processor,
         PdfValueList<PdfContentStreamValue> operandStack,
         Stack<PdfGraphicsState> graphicsStack,
         PdfPathBuilder currentPath)

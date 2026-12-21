@@ -25,8 +25,6 @@ public sealed partial class PdfSnapSurface
             return;
         }
 
-        PrepareTextObjectDraw(paint);
-
         PdfShadingSource source = command.Source;
         PdfIntegerRectangle limits = GetDrawLimits();
 

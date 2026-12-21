@@ -30,26 +30,6 @@ internal static class SnapBlendFunctions
     }
 
     /// <summary>
-    /// Returns whether <paramref name="blendMode"/> acts as Normal, B(Cb, Cs) = Cs.
-    /// </summary>
-    public static bool IsNormal(PdfBlendMode blendMode)
-    {
-        switch (blendMode)
-        {
-            case PdfBlendMode.Unknown:
-            case PdfBlendMode.Normal:
-            case PdfBlendMode.Compatible:
-            {
-                return true;
-            }
-            default:
-            {
-                return false;
-            }
-        }
-    }
-
-    /// <summary>
     /// Writes B(Cb, Cs) to <paramref name="results"/> for every pixel of a row whose shape is above zero; the
     /// <paramref name="componentCount"/> components past those of <paramref name="colorSpace"/> are spot colorants.
     /// </summary>

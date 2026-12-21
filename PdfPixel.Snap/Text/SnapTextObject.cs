@@ -11,20 +11,13 @@ namespace PdfPixel.Snap.Text;
 /// </summary>
 internal sealed class SnapTextObject : IDisposable
 {
-    public SnapTextObject(SnapLayer parent, in PdfIntegerRectangle limits, int saveCount, bool knockout)
+    public SnapTextObject(SnapLayer parent, int saveCount)
     {
         Parent = parent;
-        Limits = limits;
         SaveCount = saveCount;
-        Knockout = knockout;
     }
 
     public SnapLayer Parent { get; }
-
-    /// <summary>
-    /// Gets the draw limits when the text object began.
-    /// </summary>
-    public PdfIntegerRectangle Limits { get; }
 
     /// <summary>
     /// Gets the number of saves when the text object began.
@@ -32,12 +25,7 @@ internal sealed class SnapTextObject : IDisposable
     public int SaveCount { get; }
 
     /// <summary>
-    /// Gets whether the text object's glyphs knock each other out.
-    /// </summary>
-    public bool Knockout { get; }
-
-    /// <summary>
-    /// Gets or sets the knockout group, <see langword="null"/> until one is open.
+    /// Gets or sets the knockout group, <see langword="null"/> when the text object has none.
     /// </summary>
     public SnapLayer? Group { get; set; }
 

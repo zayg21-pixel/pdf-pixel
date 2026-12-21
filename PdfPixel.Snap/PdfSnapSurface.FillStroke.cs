@@ -23,7 +23,7 @@ public sealed partial class PdfSnapSurface
     {
         if (fillPaint.Overprint && strokePaint.Overprint && fillPaint.Alpha == strokePaint.Alpha)
         {
-            if (_state.SoftMask == null && fillPaint.Alpha == 1 && SnapBlendFunctions.IsNormal(fillPaint.BlendMode))
+            if (_state.SoftMask == null && fillPaint.IsOpaqueNormal)
             {
                 element.Draw(this, fillPaint);
                 element.Draw(this, strokePaint);
@@ -37,8 +37,7 @@ public sealed partial class PdfSnapSurface
             }
         }
         else if (_state.SoftMask == null
-            && strokePaint.Alpha == 1
-            && SnapBlendFunctions.IsNormal(strokePaint.BlendMode)
+            && strokePaint.IsOpaqueNormal
             && !strokePaint.Overprint
             && strokePaint.PatternContent == null)
         {
@@ -69,8 +68,6 @@ public sealed partial class PdfSnapSurface
         {
             return;
         }
-
-        PrepareTextObjectDraw(groupPaint);
 
         PdfIntegerRectangle bounds = GetDrawLimits();
 

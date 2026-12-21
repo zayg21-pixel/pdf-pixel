@@ -53,8 +53,6 @@ public sealed partial class PdfSnapSurface
         }
         else if (textBounds == null || !IsOutsideDrawLimits(textBounds.Value))
         {
-            PrepareTextObjectDraw(paint);
-
             if (paint.Style == PdfPaintStyle.Stroke)
             {
                 PdfPath textPath = PdfTextRenderUtilities.GetTextPath(glyphs.Span, matrix);

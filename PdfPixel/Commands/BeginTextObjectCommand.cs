@@ -5,26 +5,39 @@ namespace PdfPixel.Commands;
 /// </summary>
 public sealed class BeginTextObjectCommand : PdfCommand
 {
-    private BeginTextObjectCommand(bool knockout) => Knockout = knockout;
+    /// <summary>
+    /// Initializes the command beginning a text object composited as <paramref name="knockoutGroup"/>.
+    /// </summary>
+    /// <param name="knockoutGroup">
+    /// The knockout group the text object is composited as, or <see langword="null"/> when its elements composite
+    /// directly.
+    /// </param>
+    public BeginTextObjectCommand(PdfTextKnockoutGroup? knockoutGroup) => KnockoutGroup = knockoutGroup;
 
     /// <summary>
-    /// Gets the command beginning a text object whose glyphs knock out the ones before them.
+    /// Gets the command beginning a text object whose elements composite directly.
     /// </summary>
-    public static BeginTextObjectCommand KnockoutInstance { get; } = new(knockout: true);
+    public static BeginTextObjectCommand Instance { get; } = new(knockoutGroup: null);
 
     /// <summary>
-    /// Gets the command beginning a text object whose glyphs composite with one another.
+    /// Gets the knockout group the text object is composited as (ISO 32000-2 9.3.8), or <see langword="null"/> when its
+    /// elements composite directly: text knockout is off, or no element would composite differently in the group.
     /// </summary>
-    public static BeginTextObjectCommand Instance { get; } = new(knockout: false);
-
-    /// <summary>
-    /// Gets the text knockout parameter (TK) in effect at the beginning of the text object.
-    /// </summary>
-    public bool Knockout { get; }
+    public PdfTextKnockoutGroup? KnockoutGroup { get; }
 
     /// <inheritdoc />
     public override PdfCommandKind Kind => PdfCommandKind.BeginTextObject;
 
     /// <inheritdoc />
-    public override string ToString() => $"{nameof(BeginTextObjectCommand)}{(Knockout ? " knockout" : string.Empty)}";
+    public override string ToString()
+    {
+        if (KnockoutGroup == null)
+        {
+            return nameof(BeginTextObjectCommand);
+        }
+        else
+        {
+            return $"{nameof(BeginTextObjectCommand)} {KnockoutGroup}";
+        }
+    }
 }

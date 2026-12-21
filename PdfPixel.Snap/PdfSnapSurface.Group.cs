@@ -47,7 +47,6 @@ public sealed partial class PdfSnapSurface
             return;
         }
 
-        PrepareTextObjectDraw(DefaultGroupPaint);
         new SnapRectangleGeometry(this, bounds).Draw(new SnapGroupRowPainter(this, source._root, DefaultGroupPaint), GetDrawLimits());
     }
 
@@ -74,8 +73,6 @@ public sealed partial class PdfSnapSurface
         }
         else
         {
-            PrepareTextObjectDraw(paint);
-
             PdfIntegerRectangle bounds;
 
             if (backdropPaint != null)
@@ -381,7 +378,7 @@ public sealed partial class PdfSnapSurface
     /// </summary>
     private static bool ComposesAsElementPaint(PdfPaint elementPaint, bool isolated, PdfPaint paint)
     {
-        return SnapBlendFunctions.IsNormal(elementPaint.BlendMode)
+        return elementPaint.BlendMode.IsNormal()
             && (!elementPaint.Overprint || !isolated)
             && elementPaint.AlphaIsShape == paint.AlphaIsShape;
     }
@@ -396,8 +393,7 @@ public sealed partial class PdfSnapSurface
         return !resolvedGroup.Isolated
             && !resolvedGroup.Knockout
             && !_state.Target.Knockout
-            && SnapBlendFunctions.IsNormal(paint.BlendMode)
-            && paint.Alpha == 1
+            && paint.IsOpaqueNormal
             && (_state.Clip == null || _state.Clip.IsRectangle);
     }
 
@@ -487,10 +483,10 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Begins a text object, closing one left open without the clip its glyphs gathered; a knockout group opens only
-    /// with its first draw that needs one.
+    /// Begins a text object, closing one left open without the clip its glyphs gathered, and opens its knockout group
+    /// (ISO 32000-2 9.3.8), when it has one, over the area it paints.
     /// </summary>
-    private void BeginTextObject(bool knockout)
+    private void BeginTextObject(PdfTextKnockoutGroup? knockoutGroup)
     {
         if (_textObject != null)
         {
@@ -499,37 +495,37 @@ public sealed partial class PdfSnapSurface
 
         CloseTextObject();
 
-        _textObject = new SnapTextObject(_state.Target, GetDrawLimits(), _savedStates.Count, knockout);
+        _textObject = new SnapTextObject(_state.Target, _savedStates.Count);
+
+        if (knockoutGroup != null && !IsEmpty)
+        {
+            PdfIntegerRectangle bounds = GetContentBounds(knockoutGroup.Bounds, _state.DeviceMatrix, GetDrawLimits());
+
+            if (bounds.Width > 0 && bounds.Height > 0)
+            {
+                OpenTextObjectGroup(_textObject, bounds);
+            }
+        }
     }
 
     /// <summary>
-    /// Opens the text object's knockout group (ISO 32000-2 9.3.8) for the first draw that is not opaque Normal, which
-    /// would composite the same without it.
+    /// Opens the knockout group of <paramref name="textObject"/> over <paramref name="bounds"/> and makes it the target.
     /// </summary>
-    private void PrepareTextObjectDraw(PdfPaint paint)
+    private void OpenTextObjectGroup(SnapTextObject textObject, in PdfIntegerRectangle bounds)
     {
-        if (_textObject != null
-            && _textObject.Knockout
-            && _textObject.Group == null
-            && ReferenceEquals(_state.Target, _textObject.Parent)
-            && (paint.Alpha < 1 || !SnapBlendFunctions.IsNormal(paint.BlendMode)))
-        {
-            // TODO: Draws before the one opening the group are already composited into the parent, so they are not
-            // knocked out by the draws after it.
-            SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(TextObjectGroup, _textObject.Parent, _state.DeviceColorMapping);
-            PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(_textObject.Limits, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
-            _textObject.GroupBlock = block;
-            PdfImageSamples result = SnapLayer.CreateResult(_textObject.Limits, resolvedGroup, block.Segment);
-            _textObject.Group = SnapLayer.OpenElement(
-                result,
-                _textObject.Limits,
-                resolvedGroup,
-                _textObject.Parent,
-                keepsShape: _textObject.Parent.ReadsGroupShape,
-                Scratch,
-                _cache);
-            _state.Target = _textObject.Group;
-        }
+        SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(TextObjectGroup, textObject.Parent, _state.DeviceColorMapping);
+        PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(bounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
+        textObject.GroupBlock = block;
+        PdfImageSamples result = SnapLayer.CreateResult(bounds, resolvedGroup, block.Segment);
+        textObject.Group = SnapLayer.OpenElement(
+            result,
+            bounds,
+            resolvedGroup,
+            textObject.Parent,
+            keepsShape: textObject.Parent.ReadsGroupShape,
+            Scratch,
+            _cache);
+        _state.Target = textObject.Group;
     }
 
     /// <summary>

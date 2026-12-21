@@ -95,8 +95,6 @@ public sealed partial class PdfSnapSurface
             return;
         }
 
-        PrepareTextObjectDraw(paint);
-
         PdfMatrix unitToDevice = _state.DeviceMatrix.PreConcat(imageMatrix);
         PdfRectangle footprint = ImageFootprint;
         PdfIntegerRectangle bounds = PdfIntegerRectangle.Intersect(PdfSnapGrid.RoundOut(unitToDevice.MapRect(footprint)), GetDrawLimits());

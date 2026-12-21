@@ -151,6 +151,11 @@ public sealed class PdfPaint
     public bool IsPattern => PatternContent != null;
 
     /// <summary>
+    /// Gets whether the paint composites as opaque Normal: alpha 1 and a blend mode acting as Normal.
+    /// </summary>
+    public bool IsOpaqueNormal => Alpha == 1 && BlendMode.IsNormal();
+
+    /// <summary>
     /// Returns <see cref="StrokeStyle"/>, guaranteed non-null because <see cref="Style"/> is
     /// <see cref="PdfPaintStyle.Stroke"/>. Throws if called on a fill paint.
     /// </summary>

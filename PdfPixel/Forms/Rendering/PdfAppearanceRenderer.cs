@@ -184,7 +184,7 @@ internal static class PdfAppearanceRenderer
         PdfValueList<PdfContentStreamValue> operandStack = new();
         GraphicsStateOperators graphicsStateOperators = new(renderer, host, processor, operandStack, new Stack<PdfGraphicsState>());
         ColorOperators colorOperators = new(operandStack, host);
-        TextOperators textOperators = new(renderer, host, processor, operandStack);
+        TextOperators textOperators = new(renderer, host, new PdfTextObjectBuffer(processor), operandStack);
 
         PdfParseContext parseContext = new(defaultAppearance.Value.Span, document, new PdfContentStreamCursor());
         PdfParser parser = new(parseContext, document, PdfParserMode.ContentStream);

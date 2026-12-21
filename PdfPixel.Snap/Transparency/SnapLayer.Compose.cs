@@ -26,7 +26,7 @@ internal sealed partial class SnapLayer
         Span<float> rowGroupAlphas = GetGroupAlphas(firstPixel, rowCount);
 
         // Opaque where fully covered: the element then replaces the pixels it composites into.
-        bool opaque = SnapBlendFunctions.IsNormal(element.BlendMode)
+        bool opaque = element.BlendMode.IsNormal()
             && element.ConstantAlpha == 1f
             && row.Alpha.IsOne
             && row.Mask.IsOne;
@@ -133,7 +133,7 @@ internal sealed partial class SnapLayer
         SnapRowValues runCoverage = coverage.Slice(offset, runCount);
         SnapRowValues runMask = mask.Slice(offset, runCount);
 
-        if (converter == null && !Knockout && SnapBlendFunctions.IsNormal(paint.BlendMode))
+        if (converter == null && !Knockout && paint.BlendMode.IsNormal())
         {
             ComposePremultipliedGroupRow(y, start, runCount, groupValues, shapes, runCoverage, runMask, paint);
         }
@@ -377,7 +377,7 @@ internal sealed partial class SnapLayer
         in Span<float> groupShapes,
         in Span<float> groupAlphas)
     {
-        if ((!Knockout && SnapBlendFunctions.IsNormal(blendMode))
+        if ((!Knockout && blendMode.IsNormal())
             || opaque)
         {
             SnapElementCompositing.ComposeElement(row, results, groupShapes, _componentCount);
@@ -404,7 +404,7 @@ internal sealed partial class SnapLayer
     /// </summary>
     private bool IsOpaque(in SnapSourceRow row, PdfBlendMode blendMode)
     {
-        return SnapBlendFunctions.IsNormal(blendMode)
+        return blendMode.IsNormal()
             && row.ConstantAlpha == 1f
             && row.Coverage.IsOne
             && row.Alpha.IsOne
@@ -450,7 +450,7 @@ internal sealed partial class SnapLayer
 
     private SnapRowValues GetSourceTerms(in SnapSourceRow row, PdfBlendMode blendMode, in ReadOnlySpan<float> backdrops)
     {
-        if (SnapBlendFunctions.IsNormal(blendMode))
+        if (blendMode.IsNormal())
         {
             return row.Color;
         }

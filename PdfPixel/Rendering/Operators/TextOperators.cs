@@ -19,11 +19,11 @@ internal class TextOperators : IOperatorProcessor
 
     private readonly PdfRenderer _renderer;
     private readonly IPdfContentHost _host;
-    private readonly IPdfCommandProcessor _processor;
+    private readonly PdfTextObjectBuffer _processor;
     private readonly PdfValueList<PdfContentStreamValue> _operandStack;
     private readonly ILogger<TextOperators> _logger;
 
-    public TextOperators(PdfRenderer renderer, IPdfContentHost host, IPdfCommandProcessor processor, PdfValueList<PdfContentStreamValue> operandStack)
+    public TextOperators(PdfRenderer renderer, IPdfContentHost host, PdfTextObjectBuffer processor, PdfValueList<PdfContentStreamValue> operandStack)
     {
         _renderer = renderer;
         _host = host;
@@ -135,14 +135,7 @@ internal class TextOperators : IOperatorProcessor
         graphicsState.TextMatrix = PdfMatrix.Identity;
         graphicsState.TextLineMatrix = PdfMatrix.Identity;
 
-        if (graphicsState.Knockout)
-        {
-            _processor.Process(BeginTextObjectCommand.KnockoutInstance);
-        }
-        else
-        {
-            _processor.Process(BeginTextObjectCommand.Instance);
-        }
+        _processor.BeginTextObject(graphicsState.Knockout, hasSoftMask: graphicsState.SoftMask != null);
     }
 
     private void ProcessEndText(PdfGraphicsState graphicsState)
@@ -150,7 +143,7 @@ internal class TextOperators : IOperatorProcessor
         graphicsState.TextMatrix = PdfMatrix.Identity;
         graphicsState.TextLineMatrix = PdfMatrix.Identity;
 
-        _processor.Process(EndTextObjectCommand.Instance);
+        _processor.EndTextObject();
     }
 
     private void ProcessSetFont(PdfParseContext context, PdfGraphicsState graphicsState)
