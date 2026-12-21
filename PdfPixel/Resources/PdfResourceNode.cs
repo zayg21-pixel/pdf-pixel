@@ -113,11 +113,13 @@ public sealed class PdfResourceNode
     /// <summary>
     /// Get a shading by resource name. Returns null if not found.
     /// </summary>
-    public PdfShading? GetShading(in PdfString shadingName)
+    /// <param name="shadingName">Resource name of the shading.</param>
+    /// <param name="observer">Execution observer for progress and cancellation while the shading is decoded.</param>
+    public PdfShading? GetShading(in PdfString shadingName, IPdfExecutionObserver? observer)
     {
         for (var node = this; node != null; node = node._parent)
         {
-            PdfShading? shading = node._resources.GetShading(shadingName);
+            PdfShading? shading = node._resources.GetShading(shadingName, observer);
             if (shading != null)
             {
                 return shading;
@@ -201,11 +203,16 @@ public sealed class PdfResourceNode
     /// <summary>
     /// Get a pattern by resource name. Returns null if not found or unsupported.
     /// </summary>
-    public PdfPattern? GetPattern(in PdfString patternName)
+    /// <param name="patternName">Resource name of the pattern.</param>
+    /// <param name="state">
+    /// Graphics state the pattern is selected in, supplying the recursion guard, the execution observer and the
+    /// rendering parameters while the pattern is read the first time.
+    /// </param>
+    public PdfPattern? GetPattern(in PdfString patternName, PdfGraphicsState state)
     {
         for (var node = this; node != null; node = node._parent)
         {
-            PdfPattern? pattern = node._resources.GetPattern(patternName);
+            PdfPattern? pattern = node._resources.GetPattern(patternName, state);
             if (pattern != null)
             {
                 return pattern;
@@ -235,57 +242,28 @@ public sealed class PdfResourceNode
     }
 
     /// <summary>
-    /// Resolves a color space as written. A /ColorSpace resource name is looked up in these resources; anything
-    /// else is resolved by the document.
-    /// </summary>
-    /// <param name="colorSpace">The color space as written.</param>
-    /// <returns>The color space, or <see langword="null"/> when none was written.</returns>
-    public PdfColorSpaceConverter? ResolveColorSpace(in PdfColorSpaceReference colorSpace)
-    {
-        if (colorSpace.Reference == null && colorSpace.Value != null)
-        {
-            return ResolveColorSpace(colorSpace.Value);
-        }
-
-        return _colorSpaceResolver.Resolve(colorSpace);
-    }
-
-    /// <summary>
     /// Resolves a color space operand. A /ColorSpace resource name is looked up in these resources; DeviceGray,
     /// DeviceRGB, DeviceCMYK and Pattern always name the color space itself, and arrays are resolved by the document.
     /// </summary>
     /// <param name="value">The color space operand.</param>
+    /// <param name="allowsPattern">
+    /// Whether a Pattern color space is resolved: only where a color space is selected for painting; anywhere else it
+    /// is logged and resolved as absent.
+    /// </param>
     /// <returns>The color space, or <see langword="null"/> when <paramref name="value"/> names none.</returns>
-    public PdfColorSpaceConverter? ResolveColorSpace(PdfValue? value)
+    public PdfColorSpaceConverter? ResolveColorSpace(PdfValue? value, bool allowsPattern = false)
     {
         PdfString? name = value?.AsName();
         if (name != null && !IsColorSpaceFamilyName(name.Value))
         {
-            PdfColorSpaceReference resource = GetColorSpace(name.Value);
-            if (resource.IsPresent)
+            PdfColorSpaceConverter? resource = GetColorSpace(name.Value);
+            if (resource != null)
             {
-                return _colorSpaceResolver.Resolve(resource);
+                return ExcludePattern(resource, allowsPattern);
             }
         }
 
-        return _colorSpaceResolver.ResolveByValue(value);
-    }
-
-    /// <summary>
-    /// Get the color space a /ColorSpace resource name refers to, as written. Not present if not found.
-    /// </summary>
-    public PdfColorSpaceReference GetColorSpace(in PdfString colorSpaceName)
-    {
-        for (var node = this; node != null; node = node._parent)
-        {
-            PdfColorSpaceReference colorSpace = node._resources.GetColorSpace(colorSpaceName);
-            if (colorSpace.IsPresent)
-            {
-                return colorSpace;
-            }
-        }
-
-        return default;
+        return _colorSpaceResolver.ResolveByValue(value, allowsPattern);
     }
 
     /// <summary>
@@ -326,17 +304,43 @@ public sealed class PdfResourceNode
 
     private PdfColorSpaceConverter? ResolveDeviceColorSpace(in PdfString defaultKey, int componentCount)
     {
-        PdfColorSpaceReference defaultColorSpace = GetColorSpace(defaultKey);
-        if (defaultColorSpace.IsPresent)
+        PdfColorSpaceConverter? converter = ExcludePattern(GetColorSpace(defaultKey), allowsPattern: false);
+        if (converter != null && !converter.IsDevice && converter.Components == componentCount)
         {
-            PdfColorSpaceConverter? converter = ResolveColorSpace(defaultColorSpace);
-            if (converter != null && !converter.IsDevice && converter.Components == componentCount)
+            return converter;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Returns the color space a /ColorSpace resource name refers to, a Pattern color space included, or
+    /// <see langword="null"/> when no resources declare it.
+    /// </summary>
+    private PdfColorSpaceConverter? GetColorSpace(in PdfString colorSpaceName)
+    {
+        for (var node = this; node != null; node = node._parent)
+        {
+            PdfColorSpaceConverter? colorSpace = node._resources.GetColorSpace(colorSpaceName);
+            if (colorSpace != null)
             {
-                return converter;
+                return colorSpace;
             }
         }
 
         return null;
+    }
+
+    private PdfColorSpaceConverter? ExcludePattern(PdfColorSpaceConverter? colorSpace, bool allowsPattern)
+    {
+        if (!allowsPattern && colorSpace is PdfPatternColorSpaceConverter)
+        {
+            _logger.LogWarning("A Pattern color space resource is used where colors are given by components; it is ignored.");
+
+            return null;
+        }
+
+        return colorSpace;
     }
 
     private static bool IsColorSpaceFamilyName(in PdfString name)

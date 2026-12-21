@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Resources;
@@ -12,17 +13,27 @@ namespace PdfPixel.Color.ColorSpace;
 internal sealed partial class PdfColorSpaceResolver
 {
     private readonly IPdfDocumentInternal _document;
+    private readonly ILogger<PdfColorSpaceResolver> _logger;
 
-    public PdfColorSpaceResolver(IPdfDocumentInternal document) => _document = document;
+    public PdfColorSpaceResolver(IPdfDocumentInternal document)
+    {
+        _document = document;
+        _logger = document.LoggerFactory.CreateLogger<PdfColorSpaceResolver>();
+    }
 
     /// <summary>
     /// Resolves the appropriate <see cref="PdfColorSpaceConverter"/> for the specified <paramref name="pdfObject"/>.
     /// </summary>
     /// <param name="pdfObject">The PDF object representing a color space definition.</param>
+    /// <param name="allowsPattern">
+    /// Whether a Pattern color space is resolved: only where a color space is selected for painting; anywhere else
+    /// (images, shadings, groups, the base or alternate of another color space) colors are given by components, which a
+    /// Pattern color space has none of, so it is logged and resolved as absent.
+    /// </param>
     /// <returns>
     /// The color space described by <paramref name="pdfObject"/>, or <see langword="null"/> when there is none.
     /// </returns>
-    public PdfColorSpaceConverter? ResolveByObject(PdfObject? pdfObject)
+    public PdfColorSpaceConverter? ResolveByObject(PdfObject? pdfObject, bool allowsPattern = false)
     {
         if (pdfObject == null)
         {
@@ -31,10 +42,10 @@ internal sealed partial class PdfColorSpaceResolver
 
         if (pdfObject.Reference != null)
         {
-            return ResolveByReference(pdfObject.Reference.Value);
+            return ExcludePattern(ResolveByReference(pdfObject.Reference.Value), allowsPattern);
         }
 
-        return ResolveByValue(pdfObject.Value);
+        return ResolveByValue(pdfObject.Value, allowsPattern);
     }
 
     /// <summary>
@@ -43,15 +54,18 @@ internal sealed partial class PdfColorSpaceResolver
     /// first time any user of it asks.
     /// </summary>
     /// <param name="colorSpaceReference">The color space as written.</param>
+    /// <param name="allowsPattern">
+    /// Whether a Pattern color space is resolved, as for <see cref="ResolveByObject(PdfObject?, bool)"/>.
+    /// </param>
     /// <returns>The color space, or <see langword="null"/> when none was written.</returns>
-    public PdfColorSpaceConverter? Resolve(in PdfColorSpaceReference colorSpaceReference)
+    public PdfColorSpaceConverter? Resolve(in PdfColorSpaceReference colorSpaceReference, bool allowsPattern = false)
     {
         if (colorSpaceReference.Reference != null)
         {
-            return ResolveByReference(colorSpaceReference.Reference.Value);
+            return ExcludePattern(ResolveByReference(colorSpaceReference.Reference.Value), allowsPattern);
         }
 
-        return ResolveByValue(colorSpaceReference.Value);
+        return ResolveByValue(colorSpaceReference.Value, allowsPattern);
     }
 
     /// <summary>
@@ -71,7 +85,11 @@ internal sealed partial class PdfColorSpaceResolver
     ///3) Null (no color space).
     /// Results are cached by indirect reference (document-level) when applicable.
     /// </summary>
-    public PdfColorSpaceConverter? ResolveByValue(PdfValue? value)
+    /// <param name="value">The color space value.</param>
+    /// <param name="allowsPattern">
+    /// Whether a Pattern color space is resolved, as for <see cref="ResolveByObject(PdfObject?, bool)"/>.
+    /// </param>
+    public PdfColorSpaceConverter? ResolveByValue(PdfValue? value, bool allowsPattern = false)
     {
         if (value == null)
         {
@@ -80,6 +98,13 @@ internal sealed partial class PdfColorSpaceResolver
 
         if (!TryGetColorSpaceName(value, out PdfString familyName))
         {
+            return null;
+        }
+
+        if (!allowsPattern && familyName.AsEnum<PdfColorSpaceType>() == PdfColorSpaceType.Pattern)
+        {
+            LogPatternExcluded();
+
             return null;
         }
 
@@ -228,6 +253,25 @@ internal sealed partial class PdfColorSpaceResolver
         return false;
     }
 
+    /// <summary>
+    /// Resolves the color space held by <paramref name="reference"/>, a Pattern color space included, so that the cache
+    /// keeps it for the users that allow it.
+    /// </summary>
     private PdfColorSpaceConverter? ResolveByReference(in PdfReference reference)
-        => _document.ObjectCache.GetOrCreate(reference, colorSpaceObject => ResolveByValue(colorSpaceObject.Value));
+        => _document.ObjectCache.GetOrCreate(reference, colorSpaceObject => ResolveByValue(colorSpaceObject.Value, allowsPattern: true));
+
+    private PdfColorSpaceConverter? ExcludePattern(PdfColorSpaceConverter? colorSpace, bool allowsPattern)
+    {
+        if (!allowsPattern && colorSpace is PdfPatternColorSpaceConverter)
+        {
+            LogPatternExcluded();
+
+            return null;
+        }
+
+        return colorSpace;
+    }
+
+    private void LogPatternExcluded()
+        => _logger.LogWarning("A Pattern color space is used where colors are given by components; it is ignored.");
 }

@@ -145,7 +145,7 @@ public sealed partial class PdfSnapSurface
 
         if (painter == null)
         {
-            // The image's color space paints nothing.
+            // The image's color space paints nothing, or the tint in effect gives no color.
         }
         else if (decoder.MaskKind == PdfImageMaskKind.Mask && maskDecoder != null)
         {
@@ -174,7 +174,8 @@ public sealed partial class PdfSnapSurface
 
     /// <summary>
     /// Returns the painter of a color image, its soft mask or opacity channel as mask (ISO 32000-2 11.6.4.3) and color
-    /// key as shape (11.6.4.2), or <see langword="null"/> when its color space paints nothing (8.6.6.4).
+    /// key as shape (11.6.4.2), or <see langword="null"/> when its color space paints nothing (8.6.6.4) or the tint in
+    /// effect gives no color.
     /// </summary>
     private SnapImagePainter? CreateImagePainter(IPdfImageDecoder decoder, IPdfImageDecoder? maskDecoder, PdfPaint paint, in SnapImageArea area)
     {
@@ -189,7 +190,9 @@ public sealed partial class PdfSnapSurface
             paintedColorSpace = _state.Host.TintPaint.ColorSpace;
         }
 
-        if (paintedColorSpace.PaintsNothing)
+        // Under a tint the image is painted in the tint's color, which a tint in the Pattern color space does not give.
+        if (IsNoneColorSpace(paintedColorSpace)
+            || (_state.Host.TintPaint != null && !HasConvertibleColor(_state.Host.TintPaint)))
         {
             return null;
         }
@@ -293,11 +296,12 @@ public sealed partial class PdfSnapSurface
 
         SnapColorConverter converter = GetTargetConverter(imagePaint);
         float[] paintColor = GetGroupColor();
-        float paintAlpha = ResolveColor(paint, paintColor);
+        float paintAlpha = paint.Alpha;
         ulong keptComponents;
 
         if (_state.Host.TintPaint != null)
         {
+            paintAlpha = ResolveColor(paint, paintColor);
             keptComponents = GetColorKeptComponents(paint);
         }
         else

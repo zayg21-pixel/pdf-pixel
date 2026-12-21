@@ -11,7 +11,7 @@ internal static partial class PdfShadingBuilder
     /// is degenerate.
     /// </summary>
     /// <param name="shading">Parsed shading model.</param>
-    public static PdfFunctionDomain? BuildFunctionDomain(PdfShading shading)
+    public static PdfFunctionDomain? BuildFunctionDomain(PdfShadingDictionary shading)
     {
         if (shading.Functions.Length == 0)
         {

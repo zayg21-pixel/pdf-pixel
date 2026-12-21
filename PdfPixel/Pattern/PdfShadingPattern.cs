@@ -1,18 +1,12 @@
-using Microsoft.Extensions.Logging;
-using PdfPixel.Color.ColorSpace;
-using PdfPixel.Color.Paint;
-using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Rendering;
 using PdfPixel.Shading;
-using PdfPixel.Transparency;
 
 namespace PdfPixel.Pattern;
 
 /// <summary>
-/// Represents a shading pattern (/PatternType 2) in a PDF document.
-/// Provides access to the referenced shading and optional extended graphics state.
-/// Caches the base shader for performance.
+/// A shading pattern (ISO 32000-2 8.7.4): its shading, placed by the pattern matrix, and the graphics state in effect
+/// while it is painted.
 /// </summary>
 public sealed class PdfShadingPattern : PdfPattern
 {
@@ -42,4 +36,7 @@ public sealed class PdfShadingPattern : PdfPattern
     /// <see langword="null"/> when the pattern declares no /ExtGState.
     /// </summary>
     internal PdfGraphicsStateParameters? ExtGState { get; }
+
+    /// <inheritdoc />
+    public override string ToString() => $"shading pattern {Shading.ShadingType}";
 }

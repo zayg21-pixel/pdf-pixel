@@ -165,7 +165,7 @@ internal class MiscellaneousOperators : IOperatorProcessor
             return;
         }
 
-        PdfShading? shading = _host.Resources.GetShading(shadingName.Value);
+        PdfShading? shading = _host.Resources.GetShading(shadingName.Value, graphicsState.ExecutionObserver);
 
         if (shading == null)
         {

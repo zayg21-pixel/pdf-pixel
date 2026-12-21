@@ -12,7 +12,7 @@ internal static partial class PdfShadingBuilder
     /// Builds the geometry of an axial (Type 2) shading, or null when its coordinates or function are missing.
     /// </summary>
     /// <param name="shading">Parsed shading model.</param>
-    public static PdfAxialGradient? BuildAxialGradient(PdfShading shading)
+    public static PdfAxialGradient? BuildAxialGradient(PdfShadingDictionary shading)
     {
         if (shading.Coordinates?.Length != AxialCoordinateCount || shading.Functions.Length == 0)
         {
@@ -29,7 +29,7 @@ internal static partial class PdfShadingBuilder
     /// Builds the geometry of a radial (Type 3) shading, or null when its coordinates or function are missing.
     /// </summary>
     /// <param name="shading">Parsed shading model.</param>
-    public static PdfRadialGradient? BuildRadialGradient(PdfShading shading)
+    public static PdfRadialGradient? BuildRadialGradient(PdfShadingDictionary shading)
     {
         if (shading.Coordinates?.Length != RadialCoordinateCount || shading.Functions.Length == 0)
         {
@@ -52,7 +52,7 @@ internal static partial class PdfShadingBuilder
     /// <summary>
     /// Returns the function input range t from 0 to 1 maps to: Domain, [0 1] by default.
     /// </summary>
-    private static PdfRange GetParameterDomain(PdfShading shading)
+    private static PdfRange GetParameterDomain(PdfShadingDictionary shading)
     {
         if (shading.Domain?.Length >= 1)
         {

@@ -77,41 +77,19 @@ internal class PdfPathRenderer
         {
             case PdfPaintOperation.Stroke:
             {
-                DrawPathWith(processor, path, fillPaint: null, PdfPaintFactory.ResolvePaint(state.StrokePaint, state.StrokePattern, state));
+                processor.Process(new DrawPathCommand(path, state.StrokePaint));
                 break;
             }
             case PdfPaintOperation.Fill:
             {
-                DrawPathWith(processor, path, PdfPaintFactory.ResolvePaint(state.FillPaint, state.FillPattern, state), strokePaint: null);
+                processor.Process(new DrawPathCommand(path, state.FillPaint));
                 break;
             }
             case PdfPaintOperation.FillAndStroke:
             {
-                PdfPaint? fillPaint = PdfPaintFactory.ResolvePaint(state.FillPaint, state.FillPattern, state);
-                PdfPaint? strokePaint = PdfPaintFactory.ResolvePaint(state.StrokePaint, state.StrokePattern, state);
-                DrawPathWith(processor, path, fillPaint, strokePaint);
+                processor.Process(new DrawPathCommand(path, state.FillPaint, state.StrokePaint));
                 break;
             }
-        }
-    }
-
-    /// <summary>
-    /// Draws <paramref name="path"/> filled, stroked, or filled and stroked as one object, by the paints that paint
-    /// anything.
-    /// </summary>
-    private static void DrawPathWith(IPdfCommandProcessor processor, PdfPath path, PdfPaint? fillPaint, PdfPaint? strokePaint)
-    {
-        if (fillPaint != null && strokePaint != null)
-        {
-            processor.Process(new DrawPathCommand(path, fillPaint, strokePaint));
-        }
-        else if (fillPaint != null)
-        {
-            processor.Process(new DrawPathCommand(path, fillPaint));
-        }
-        else if (strokePaint != null)
-        {
-            processor.Process(new DrawPathCommand(path, strokePaint));
         }
     }
 }

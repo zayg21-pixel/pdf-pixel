@@ -39,7 +39,7 @@ public sealed partial class PdfSnapSurface
         else if (_state.SoftMask == null
             && strokePaint.IsOpaqueNormal
             && !strokePaint.Overprint
-            && strokePaint.PatternContent == null)
+            && strokePaint.Pattern == null)
         {
             element.Draw(this, fillPaint);
             element.Draw(this, strokePaint);

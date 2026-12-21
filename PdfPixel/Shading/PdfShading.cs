@@ -1,234 +1,122 @@
 using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
-using PdfPixel.Functions;
 using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Shading.Builder;
-using PdfPixel.Streams;
-using System;
-using System.Collections.Generic;
 
 namespace PdfPixel.Shading;
 
 /// <summary>
-/// Parsed shading model extracted from a shading dictionary (PDF spec 8.7 Shadings).
-/// Provides strongly-typed access to common keys for axial (type 2) and radial (type 3) shadings
-/// and simple function based color interpolation.
+/// A shading (ISO 32000-2 8.7.4.5): its color space, color function, background, bounding box and whether its function
+/// is filtered, with the geometry of its type as its content. Colors stay as the shading gives them, in its color
+/// space: an Indexed one keeps its indices.
 /// </summary>
 public sealed class PdfShading
 {
-    private PdfShadingSource? _source;
-
-    private PdfShading(PdfObject pdfObject)
+    internal PdfShading(
+        PdfShadingType shadingType,
+        PdfColorSpaceConverter colorSpace,
+        PdfShadingFunction? function,
+        PdfColor? background,
+        PdfRectangle? boundingBox,
+        bool antiAlias,
+        PdfShadingContent content)
     {
-        PdfDictionary rawDictionary = pdfObject.Dictionary;
-        Document = pdfObject.Document;
-        SourceReference = pdfObject.Reference;
-
-        if (rawDictionary == null)
-        {
-            ShadingType = PdfShadingType.Unknown;
-            Functions = Array.Empty<PdfFunction>();
-            return;
-        }
-
-        ShadingType = (PdfShadingType)rawDictionary.GetIntegerOrDefault(PdfTokens.ShadingTypeKey);
-        Coordinates = rawDictionary.GetArray(PdfTokens.CoordsKey)?.GetFloatArray();
-        float[]? domainArray = rawDictionary.GetArray(PdfTokens.DomainKey)?.GetFloatArray();
-        Domain = (domainArray != null) ? PdfRange.FromArray(domainArray) : null;
-
-        PdfArray? extendArr = rawDictionary.GetArray(PdfTokens.ExtendKey);
-        if (extendArr?.Count >= 2)
-        {
-            ExtendStart = extendArr.GetBooleanOrDefault(0);
-            ExtendEnd = extendArr.GetBooleanOrDefault(1);
-        }
-
-        ColorSpace = Document.ColorSpaceResolver.Resolve(PdfColorSpaceReference.FromDictionary(rawDictionary, PdfTokens.ColorSpaceKey));
-        List<PdfFunction> functions = [];
-
-        PdfFunction? singleFunction = PdfFunctions.GetFunction(rawDictionary, PdfTokens.FunctionKey);
-        if (singleFunction != null)
-        {
-            functions.Add(singleFunction);
-        }
-        else
-        {
-            PdfArray? functionArray = rawDictionary.GetArray(PdfTokens.FunctionKey);
-            if (functionArray != null)
-            {
-                for (int index = 0; index < functionArray.Count; index++)
-                {
-                    PdfFunction? function = PdfFunctions.GetFunction(functionArray, index);
-                    if (function != null)
-                    {
-                        functions.Add(function);
-                    }
-                }
-            }
-        }
-
-        Functions = functions.ToArray();
-
-        BoundingBox = rawDictionary.GetArray(PdfTokens.BBoxKey).GetRectangle();
-        Background = PdfColor.FromArray(rawDictionary.GetArray(PdfTokens.BackgroundKey));
-        AntiAlias = rawDictionary.GetBooleanOrDefault(PdfTokens.AntiAliasKey);
-
-        switch (ShadingType)
-        {
-            case PdfShadingType.FunctionBased:
-            {
-                Matrix = rawDictionary.GetArray(PdfTokens.MatrixKey).GetMatrix();
-                break;
-            }
-            case PdfShadingType.FreeFormGouraud:
-            case PdfShadingType.LatticeFormGouraud:
-            case PdfShadingType.CoonsPatchMesh:
-            case PdfShadingType.TensorProductPatchMesh:
-            {
-                Stream = pdfObject.Stream;
-                BitsPerCoordinate = rawDictionary.GetInteger(PdfTokens.BitsPerCoordinateKey);
-                BitsPerComponent = rawDictionary.GetInteger(PdfTokens.BitsPerComponentKey);
-                BitsPerFlag = rawDictionary.GetInteger(PdfTokens.BitsPerFlagKey);
-                float[]? decodeArray = rawDictionary.GetArray(PdfTokens.DecodeKey)?.GetFloatArray();
-                Decode = (decodeArray != null) ? PdfRange.FromArray(decodeArray) : null;
-                VerticesPerRow = rawDictionary.GetInteger(PdfTokens.VerticesPerRowKey);
-                break;
-            }
-        }
+        ShadingType = shadingType;
+        ColorSpace = colorSpace;
+        Function = function;
+        Background = background;
+        BoundingBox = boundingBox;
+        AntiAlias = antiAlias;
+        Content = content;
+        Bounds = GetBounds();
     }
 
     /// <summary>
-    /// Document the shading belongs to.
-    /// </summary>
-    internal IPdfDocumentInternal Document { get; }
-
-    /// <summary>
-    /// Source object reference, or <see langword="null"/> when it is a direct object.
-    /// </summary>
-    public PdfReference? SourceReference { get; }
-
-    /// <summary>
-    /// Returns the shading held by <paramref name="key"/> of <paramref name="dictionary"/>, using the document's cache if available.
-    /// </summary>
-    /// <param name="dictionary">Dictionary holding the shading entry.</param>
-    /// <param name="key">Key of the shading entry.</param>
-    /// <returns>PdfShading instance, or <see langword="null"/> when absent.</returns>
-    internal static PdfShading? GetShading(PdfDictionary dictionary, in PdfString key)
-        => dictionary.Document.ObjectCache.GetOrCreate(dictionary, key, FromObject);
-
-    /// <summary>
-    /// Creates a <see cref="PdfShading"/> from a PDF shading object.
-    /// </summary>
-    /// <param name="pdfObject">PDF shading object.</param>
-    /// <returns>Newly parsed PdfShading instance.</returns>
-    private static PdfShading FromObject(PdfObject pdfObject)
-    {
-        if (pdfObject == null)
-        {
-            throw new ArgumentNullException(nameof(pdfObject));
-        }
-
-        return new PdfShading(pdfObject);
-    }
-
-    /// <summary>
-    /// Returns the source this shading is drawn from, decoded on the first call.
-    /// </summary>
-    /// <param name="observer">Execution observer for progress and cancellation.</param>
-    internal PdfShadingSource GetSource(IPdfExecutionObserver? observer)
-    {
-        if (_source == null)
-        {
-            _source = PdfShadingBuilder.Build(this, ColorSpace ?? PdfDeviceRgbColorSpaceConverter.Instance, observer);
-        }
-
-        return _source;
-    }
-
-    /// <summary>
-    /// Gets the self-contained stream source for mesh shading types (4-7). Null for non-mesh shadings.
-    /// </summary>
-    public PdfObjectStream? Stream { get; }
-
-    /// <summary>
-    /// Shading type (1 - 7 types).
+    /// Gets the type of the shading.
     /// </summary>
     public PdfShadingType ShadingType { get; }
 
     /// <summary>
-    /// Coordinates array (/Coords). Axial: [x0 y0 x1 y1]. Radial: [x0 y0 r0 x1 y1 r1], type 2, 3 specific.
+    /// Gets the color space (ColorSpace) the shading's colors, its function outputs and its background are given in.
     /// </summary>
-    public float[]? Coordinates { get; }
+    public PdfColorSpaceConverter ColorSpace { get; }
 
     /// <summary>
-    /// Domain (/Domain) defining parameter range for function evaluation (Type 1 - 3 specific).
+    /// Gets the color function, or <see langword="null"/> for a mesh whose corners carry their colors.
     /// </summary>
-    public PdfRange[]? Domain { get; }
+    public PdfShadingFunction? Function { get; }
 
     /// <summary>
-    /// Start extension flag (/Extend[0]), type 2, 3 specific.
-    /// </summary>
-    public bool ExtendStart { get; }
-
-    /// <summary>
-    /// End extension flag (/Extend[1]), type 2, 3 specific.
-    /// </summary>
-    public bool ExtendEnd { get; }
-
-    /// <summary>
-    /// Color space (/ColorSpace), or <see langword="null"/> when absent.
-    /// </summary>
-    public PdfColorSpaceConverter? ColorSpace { get; }
-
-    /// <summary>
-    /// List of resolved PdfFunction(s) for function-based color evaluation.
-    /// </summary>
-    public PdfFunction[] Functions { get; }
-
-    /// <summary>
-    /// Shading background color (/Background), if defined.
+    /// Gets the color (Background) a shading pattern paints within the bounding box where the shading paints nothing,
+    /// in <see cref="ColorSpace"/>, or <see langword="null"/> when it declares none; the sh operator ignores it.
     /// </summary>
     public PdfColor? Background { get; }
 
     /// <summary>
-    /// Gets the optional bbox (/BBox) for this shading, if defined.
+    /// Gets the bounding box (BBox) the shading is painted within, in shading space, or <see langword="null"/> when it
+    /// declares none.
     /// </summary>
     public PdfRectangle? BoundingBox { get; }
 
     /// <summary>
-    /// Gets the option to enable anti-aliasing (/AntiAlias) when rendering the shading.
+    /// Gets whether the color function is filtered (AntiAlias).
     /// </summary>
     public bool AntiAlias { get; }
 
     /// <summary>
-    /// Bits per coordinate value (/BitsPerCoordinate), mesh shading types 4-7.
+    /// Gets the geometry of the shading's type.
     /// </summary>
-    public int? BitsPerCoordinate { get; }
+    public PdfShadingContent Content { get; }
 
     /// <summary>
-    /// Bits per color component (/BitsPerComponent), mesh shading types 4-7.
+    /// Gets the area the shading can paint in shading space: its content's bounds within its bounding box, or
+    /// <see langword="null"/> when it can paint everywhere it is drawn through.
     /// </summary>
-    public int? BitsPerComponent { get; }
+    public PdfRectangle? Bounds { get; }
+
+    private PdfRectangle? GetBounds()
+    {
+        PdfRectangle? bounds = BoundingBox;
+
+        if (Content.Bounds != null)
+        {
+            bounds = (bounds != null) ? PdfRectangle.Intersect(bounds.Value, Content.Bounds.Value) : Content.Bounds;
+        }
+
+        return bounds;
+    }
 
     /// <summary>
-    /// Bits per flag (/BitsPerFlag), mesh shading types 4-7.
+    /// Returns the shading held by <paramref name="key"/> of <paramref name="dictionary"/>, decoded when it is first
+    /// read and cached with the object.
     /// </summary>
-    public int? BitsPerFlag { get; }
+    /// <param name="dictionary">Dictionary holding the shading entry.</param>
+    /// <param name="key">Key of the shading entry.</param>
+    /// <param name="observer">Execution observer for progress and cancellation while the shading is decoded.</param>
+    /// <returns>The shading, or <see langword="null"/> when it is absent or defines no geometry.</returns>
+    internal static PdfShading? GetShading(PdfDictionary dictionary, in PdfString key, IPdfExecutionObserver? observer)
+        => dictionary.Document.ObjectCache.GetOrCreate(dictionary, key, shadingObject => FromObject(shadingObject, observer));
 
     /// <summary>
-    /// Decode (/Decode), mesh shading types 4-7.
+    /// Returns the color space of the shading held by <paramref name="key"/> of <paramref name="dictionary"/>, read
+    /// without decoding the shading, or <see langword="null"/> when the shading or its color space is absent.
     /// </summary>
-    public PdfRange[]? Decode { get; }
+    /// <param name="dictionary">Dictionary holding the shading entry.</param>
+    /// <param name="key">Key of the shading entry.</param>
+    internal static PdfColorSpaceConverter? GetColorSpace(PdfDictionary dictionary, in PdfString key)
+    {
+        PdfDictionary? shadingDictionary = dictionary.GetObject(key)?.Dictionary;
 
-    /// <summary>
-    /// Vertices per row (/VerticesPerRow), lattice-form Gouraud type 5 only.
-    /// </summary>
-    public int? VerticesPerRow { get; }
+        if (shadingDictionary == null)
+        {
+            return null;
+        }
 
-    /// <summary>
-    /// Shading matrix (/Matrix), function-based shading type 1.
-    /// </summary>
-    public PdfMatrix? Matrix { get; }
+        return PdfShadingDictionary.ReadColorSpace(shadingDictionary);
+    }
+
+    private static PdfShading? FromObject(PdfObject shadingObject, IPdfExecutionObserver? observer)
+        => PdfShadingBuilder.Build(new PdfShadingDictionary(shadingObject), observer);
 }

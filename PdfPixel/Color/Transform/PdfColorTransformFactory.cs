@@ -169,7 +169,7 @@ public static class PdfColorTransformFactory
             case PdfSeparationColorSpaceConverter separation:
             {
                 if (separation.Colorants[0].Colorant == PdfColorant.All
-                    || separation.PaintsNothing
+                    || separation.IsNone
                     || GetProcessColorantMapping(separation, targetIsDeviceCmyk) != null)
                 {
                     return null;
@@ -185,7 +185,7 @@ public static class PdfColorTransformFactory
             }
             case PdfDeviceNColorSpaceConverter deviceN:
             {
-                if (deviceN.PaintsNothing || GetProcessColorantMapping(deviceN, targetIsDeviceCmyk) != null)
+                if (deviceN.IsAllNone || GetProcessColorantMapping(deviceN, targetIsDeviceCmyk) != null)
                 {
                     return null;
                 }

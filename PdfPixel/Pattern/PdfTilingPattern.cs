@@ -1,72 +1,43 @@
-using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
-using PdfPixel.Objects;
-using PdfPixel.Rendering;
-using PdfPixel.Resources;
-using PdfPixel.Streams;
-using PdfPixel.Transparency;
 
 namespace PdfPixel.Pattern;
 
 /// <summary>
-/// Represents a parsed tiling (/PatternType 1) pattern.
+/// A tiling pattern (ISO 32000-2 8.7.3): its recorded cell, the group the cell is drawn through, and how the cell
+/// repeats.
 /// </summary>
-public sealed class PdfTilingPattern : PdfPattern
+public sealed class PdfTilingPattern : PdfPattern, IPdfGroupContent
 {
     internal PdfTilingPattern(
-        in PdfReference sourceReference,
-        PdfObjectStream sourceStream,
-        PdfResourceNode? resources,
-        in PdfRectangle boundingBox,
-        float xStep,
-        float yStep,
+        PdfCommandRecorder recording,
+        PdfGroup group,
+        PdfTiling tiling,
         PdfTilingPaintType? paintType,
         PdfTilingType? tilingType,
         in PdfMatrix matrix)
         : base(matrix, PdfPatternType.Tiling)
     {
-        SourceReference = sourceReference;
-        SourceStream = sourceStream;
-        Resources = resources;
-        BoundingBox = boundingBox;
-        XStep = xStep;
-        YStep = yStep;
+        Recording = recording;
+        Group = group;
+        Tiling = tiling;
         PaintType = paintType;
         TilingType = tilingType;
     }
 
-    /// <summary>
-    /// Reference of the pattern stream object, under which the recorded cell is cached. A tiling pattern
-    /// is a stream, so it is always an indirect object.
-    /// </summary>
-    public PdfReference SourceReference { get; }
+    /// <inheritdoc />
+    public PdfCommandRecorder Recording { get; }
+
+    /// <inheritdoc />
+    public PdfGroup Group { get; }
+
+    /// <inheritdoc />
+    public PdfRectangle? Bounds => null;
 
     /// <summary>
-    /// The pattern's content stream, holding the operators that paint one cell.
+    /// Gets how the cell repeats: its bounding box and the spacing between cells.
     /// </summary>
-    public PdfObjectStream SourceStream { get; }
-
-    /// <summary>
-    /// The pattern's own /Resources, which the cell's content stream resolves its names against, or
-    /// null when the pattern declares none.
-    /// </summary>
-    internal PdfResourceNode? Resources { get; }
-
-    /// <summary>
-    /// Gets the bounding box of the pattern cell.
-    /// </summary>
-    public PdfRectangle BoundingBox { get; }
-
-    /// <summary>
-    /// Gets the horizontal spacing between pattern cells.
-    /// </summary>
-    public float XStep { get; }
-
-    /// <summary>
-    /// Gets the vertical spacing between pattern cells.
-    /// </summary>
-    public float YStep { get; }
+    public PdfTiling Tiling { get; }
 
     /// <summary>
     /// Gets the paint type (colored or uncolored), or null when /PaintType is absent or not a defined value.
@@ -78,8 +49,6 @@ public sealed class PdfTilingPattern : PdfPattern
     /// </summary>
     public PdfTilingType? TilingType { get; }
 
-    /// <summary>
-    /// The recorded cell, or null until one has been recorded.
-    /// </summary>
-    internal PdfCommandRecorder? CellRecording { get; set; }
+    /// <inheritdoc />
+    public override string ToString() => $"tiling pattern {Group}";
 }

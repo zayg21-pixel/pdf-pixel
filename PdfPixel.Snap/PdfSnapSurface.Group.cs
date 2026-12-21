@@ -4,6 +4,7 @@ using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
+using PdfPixel.Pattern;
 using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Rasterization;
@@ -164,40 +165,44 @@ public sealed partial class PdfSnapSurface
         where TGeometry : ISnapGeometry
     {
         PdfPaint colorPaint = GetColorPaint(paint);
-        PdfPatternContent? patternContent = colorPaint.PatternContent;
+        PdfPattern? pattern = colorPaint.Pattern;
 
-        if (patternContent == null && colorPaint.ColorSpace.PaintsNothing)
+        if (pattern == null && !HasConvertibleColor(colorPaint))
+        {
+            // A Pattern color space without a pattern has nothing to paint with (ISO 32000-2, Table 73).
+        }
+        else if (pattern == null && IsNoneColorSpace(colorPaint.ColorSpace))
         {
             // Painting in the color space has no effect (ISO 32000-2 8.6.6.4).
         }
-        else if (patternContent == null)
+        else if (pattern == null)
         {
             float[] color = GetSourceColor();
             float alpha = ResolveColor(paint, color);
             geometry.Draw(new SnapSolidRowPainter(this, color, alpha, paint, GetColorKeptComponents(paint)), GetDrawLimits());
         }
-        else if (patternContent is PdfShadingPatternContent shadingContent)
+        else if (pattern is PdfShadingPattern shadingPattern)
         {
-            DrawShadingPatternWithPaint(geometry, colorPaint, shadingContent);
+            DrawShadingPatternWithPaint(geometry, colorPaint, shadingPattern);
         }
-        else if (patternContent is PdfTilingPatternContent tilingContent)
+        else if (pattern is PdfTilingPattern tilingPattern)
         {
-            DrawTilingPatternWithPaint(geometry, paint, colorPaint, tilingContent);
+            DrawTilingPatternWithPaint(geometry, paint, colorPaint, tilingPattern);
         }
     }
 
     /// <summary>
-    /// Draws <paramref name="geometry"/> with <paramref name="patternContent"/> as its source, placed in the content
-    /// space of the host painting it (ISO 32000-2 8.7.3); an uncolored pattern takes the color of
+    /// Draws <paramref name="geometry"/> with <paramref name="pattern"/> as its source, placed in the content space of
+    /// the host painting it (ISO 32000-2 8.7.3); an uncolored pattern takes the color of
     /// <paramref name="colorPaint"/> in its underlying color space.
     /// </summary>
-    private void DrawTilingPatternWithPaint<TGeometry>(TGeometry geometry, PdfPaint paint, PdfPaint colorPaint, PdfTilingPatternContent patternContent)
+    private void DrawTilingPatternWithPaint<TGeometry>(TGeometry geometry, PdfPaint paint, PdfPaint colorPaint, PdfTilingPattern pattern)
         where TGeometry : ISnapGeometry
     {
-        PdfGroup group = patternContent.Group;
+        PdfGroup group = pattern.Group;
         PdfTransparencyGroupContext transparencyGroup = group.TransparencyGroup
             ?? throw new InvalidOperationException("Pattern content has no transparency group.");
-        PdfTiling tiling = patternContent.Tiling;
+        PdfTiling tiling = pattern.Tiling;
         PdfPaint? tintPaint = null;
 
         if (group.Uncolored)
@@ -205,13 +210,13 @@ public sealed partial class PdfSnapSurface
             tintPaint = GetUncoloredPatternTint(colorPaint);
         }
 
-        if (CanTileByRepeating(patternContent, _state.Host.PatternBase.PreConcat(group.Matrix)))
+        if (CanTileByRepeating(pattern, _state.Host.PatternBase.PreConcat(group.Matrix)))
         {
-            DrawTilingPeriods(geometry, paint, patternContent, tiling, tintPaint);
+            DrawTilingPeriods(geometry, paint, pattern, tiling, tintPaint);
         }
         else
         {
-            DrawTiledLayer(geometry, paint, patternContent, tiling, ResolveGroup(group, transparencyGroup), tintPaint);
+            DrawTiledLayer(geometry, paint, pattern, tiling, ResolveGroup(group, transparencyGroup), tintPaint);
         }
     }
 

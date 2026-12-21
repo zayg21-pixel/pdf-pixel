@@ -7,7 +7,7 @@ namespace PdfPixel.Shading;
 /// The geometry of a radial (Type 3) shading (ISO 32000-2 8.7.4.5.4): the two circles its color varies between, the
 /// function input range t maps to and whether it extends beyond its circles.
 /// </summary>
-public sealed class PdfRadialGradient
+public sealed class PdfRadialGradient : PdfShadingContent
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="PdfRadialGradient"/> class.
@@ -27,6 +27,7 @@ public sealed class PdfRadialGradient
         in PdfRange domain,
         bool extendStart,
         bool extendEnd)
+        : base(bounds: null)
     {
         Center0 = center0;
         Radius0 = radius0;

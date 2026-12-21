@@ -7,7 +7,7 @@ namespace PdfPixel.Shading;
 /// The patches of a Coons or tensor-product patch mesh (Type 6 and Type 7, ISO 32000-2 8.7.4.5.7 and 8.7.4.5.8), in
 /// the order they are painted, each as a tensor-product patch.
 /// </summary>
-public sealed class PdfPatchMesh
+public sealed class PdfPatchMesh : PdfShadingContent
 {
     /// <summary>
     /// The number of control points of each patch.
@@ -38,6 +38,7 @@ public sealed class PdfPatchMesh
     /// The range of the function input t (Decode), or <see langword="null"/> when the shading has no function.
     /// </param>
     public PdfPatchMesh(PdfPoint[] controlPoints, float[] cornerValues, int valueCount, PdfRange? parameterRange)
+        : base(PdfRectangle.FromPoints(controlPoints))
     {
         ControlPoints = controlPoints;
         CornerValues = cornerValues;

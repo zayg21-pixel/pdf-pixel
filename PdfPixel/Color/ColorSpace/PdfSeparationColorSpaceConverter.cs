@@ -14,8 +14,15 @@ public sealed class PdfSeparationColorSpaceConverter : PdfColorSpaceConverter
     {
         AlternateSpace = alternateSpace ?? PdfDeviceGrayColorSpaceConverter.Instance;
         TintTransform = tintTransform;
-        Colorants = new PdfNamedColorant[] { new(name, this, 0, separation: this, process: null) };
+        PdfNamedColorant colorant = new(name, this, 0, separation: this, process: null);
+        Colorants = new PdfNamedColorant[] { colorant };
+        IsNone = colorant.Colorant == PdfColorant.None;
     }
+
+    /// <summary>
+    /// Gets whether the space is for the None colorant, so that painting in it marks nothing (ISO 32000-2 8.6.6.4).
+    /// </summary>
+    public bool IsNone { get; }
 
     /// <summary>
     /// Gets the alternate color space (alternateSpace), or DeviceGray when absent.

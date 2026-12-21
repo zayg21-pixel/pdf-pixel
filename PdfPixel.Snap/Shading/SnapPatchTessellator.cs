@@ -1,3 +1,4 @@
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Memory;
 using PdfPixel.Objects;
@@ -21,15 +22,25 @@ internal static class SnapPatchTessellator
     /// within <see cref="PdfSnapGrid.FlatnessTolerance"/> of its tensor-product surface and whose colors stay within
     /// <see cref="PdfSnapGrid.SmoothnessTolerance"/> of the values interpolated bilinearly between its corners
     /// (ISO 32000-2 8.7.4.5.7 and 8.7.4.5.8); <paramref name="componentRanges"/> holds the range of each color
-    /// component, null when each spans 0 to 1.
+    /// component, null when each spans 0 to 1. The corner colors are looked up in <paramref name="palette"/> when the
+    /// mesh gives them in an Indexed color space, <paramref name="componentRanges"/> then those of its base.
     /// </summary>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public static SnapMeshVertices Tessellate(PdfPatchMesh mesh, in PdfMatrix shadingToDevice, PdfRange[]? componentRanges, PdfMemoryPool memoryPool)
+    public static SnapMeshVertices Tessellate(PdfPatchMesh mesh, in PdfMatrix shadingToDevice, PdfRange[]? componentRanges, PdfPalette? palette, PdfMemoryPool memoryPool)
     {
         int patchCount = mesh.PatchCount;
-        int valueCount = mesh.ValueCount;
+        int meshValueCount = mesh.ValueCount;
+        int valueCount = meshValueCount;
+
+        if (palette != null)
+        {
+            valueCount = palette.BaseColorSpace.Components;
+        }
+
+        using PdfMemoryBlock paletteCornersBlock = memoryPool.Rent(PdfPatchMesh.CornerCount * valueCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
+        Span<float> paletteCorners = MemoryMarshal.Cast<byte, float>(paletteCornersBlock.Span).Slice(0, PdfPatchMesh.CornerCount * valueCount);
         using PdfMemoryBlock gridsBlock = memoryPool.Rent(patchCount * Unsafe.SizeOf<SnapPatchGrid>(), (int)PdfSnapMemoryCategory.Shadings);
         using PdfMemoryBlock tolerancesBlock = memoryPool.Rent(valueCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
         using PdfMemoryBlock surfacesBlock = memoryPool.Rent(patchCount * Unsafe.SizeOf<SnapPatchSurface>(), (int)PdfSnapMemoryCategory.Shadings);
@@ -47,7 +58,14 @@ internal static class SnapPatchTessellator
         for (int patch = 0; patch < patchCount; patch++)
         {
             ReadOnlySpan<PdfPoint> controlPoints = mesh.ControlPoints.AsSpan(patch * PdfPatchMesh.ControlPointCount, PdfPatchMesh.ControlPointCount);
-            ReadOnlySpan<float> cornerValues = mesh.CornerValues.AsSpan(patch * PdfPatchMesh.CornerCount * valueCount, PdfPatchMesh.CornerCount * valueCount);
+            ReadOnlySpan<float> cornerValues = mesh.CornerValues.AsSpan(patch * PdfPatchMesh.CornerCount * meshValueCount, PdfPatchMesh.CornerCount * meshValueCount);
+
+            if (palette != null)
+            {
+                SnapMeshPalette.LookUp(cornerValues, palette, paletteCorners);
+                cornerValues = paletteCorners;
+            }
+
             Span<Vector4> valueCorners = patchCorners.Slice(patch * valueCount, valueCount);
             surfaces[patch] = new SnapPatchSurface(controlPoints, shadingToDevice);
             SetValueCorners(cornerValues, valueCorners);

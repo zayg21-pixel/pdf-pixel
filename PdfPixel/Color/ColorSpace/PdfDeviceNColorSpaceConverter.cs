@@ -19,6 +19,7 @@ public sealed class PdfDeviceNColorSpaceConverter : PdfColorSpaceConverter
 
         PdfString?[] colorantNames = names ?? Array.Empty<PdfString?>();
         var colorants = new PdfNamedColorant[colorantNames.Length];
+        bool isAllNone = colorants.Length > 0;
         PdfDeviceNProcess? process = null;
 
         if (attributes?.Subtype == PdfDeviceNSubtype.NChannel)
@@ -37,10 +38,17 @@ public sealed class PdfDeviceNColorSpaceConverter : PdfColorSpaceConverter
             }
 
             colorants[index] = new PdfNamedColorant(name, this, index, separation, process);
+            isAllNone &= colorants[index].Colorant == PdfColorant.None;
         }
 
         Colorants = colorants;
+        IsAllNone = isAllNone;
     }
+
+    /// <summary>
+    /// Gets whether every colorant of the space is None, so that painting in it marks nothing (ISO 32000-2 8.6.6.5).
+    /// </summary>
+    public bool IsAllNone { get; }
 
     /// <summary>
     /// Gets the colorants this space's components are tints of (names), one per component.

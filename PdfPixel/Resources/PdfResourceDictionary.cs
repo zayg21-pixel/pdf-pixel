@@ -29,6 +29,7 @@ internal sealed class PdfResourceDictionary
     private readonly Dictionary<PdfString, PdfGraphicsStateParameters?> _graphicsStateParametersByName = [];
     private readonly Dictionary<PdfString, PdfXObject?> _xObjectsByName = [];
     private readonly Dictionary<PdfString, PdfShading?> _shadingsByName = [];
+    private readonly Dictionary<PdfString, PdfColorSpaceConverter?> _colorSpacesByName = [];
     private readonly Dictionary<PdfString, PdfOptionalContentMembership?> _optionalContentByName = [];
     private readonly Dictionary<PdfString, PdfDictionary?> _propertiesByName = [];
     private readonly Dictionary<PdfString, List<PdfFileSpecification>?> _associatedFilesByName = [];
@@ -81,11 +82,22 @@ internal sealed class PdfResourceDictionary
         => owner.Document.ObjectCache.GetOrCreate(owner, key, FromObject);
 
     /// <summary>
-    /// Get the color space a /ColorSpace resource name (including /DefaultGray, /DefaultRGB and /DefaultCMYK) refers to,
-    /// as written. Not present if not found.
+    /// Get (and cache) the color space a /ColorSpace resource name (including /DefaultGray, /DefaultRGB and
+    /// /DefaultCMYK) refers to, a Pattern color space included. Returns null if not found or not a color space.
+    /// Checks the document-level color space cache by indirect reference before resolving the object.
     /// </summary>
-    public PdfColorSpaceReference GetColorSpace(in PdfString colorSpaceName)
-        => PdfColorSpaceReference.FromDictionary(_colorSpaceDictionary, colorSpaceName);
+    public PdfColorSpaceConverter? GetColorSpace(in PdfString colorSpaceName)
+    {
+        if (_colorSpacesByName.TryGetValue(colorSpaceName, out PdfColorSpaceConverter? cachedColorSpace))
+        {
+            return cachedColorSpace;
+        }
+
+        PdfColorSpaceConverter? colorSpace = _document.ColorSpaceResolver.ResolveByObject(_colorSpaceDictionary?.GetObject(colorSpaceName), allowsPattern: true);
+        _colorSpacesByName[colorSpaceName] = colorSpace;
+
+        return colorSpace;
+    }
 
     /// <summary>
     /// Gets the spaces naming spot colorants these resources declare themselves: the /ColorSpace entries, then the
@@ -140,7 +152,9 @@ internal sealed class PdfResourceDictionary
     /// Get (and cache) a shading by resource name from the /Shading dictionary. Returns null if not found.
     /// Checks the document-level shading cache by indirect reference before resolving the object.
     /// </summary>
-    public PdfShading? GetShading(in PdfString shadingName)
+    /// <param name="shadingName">Resource name of the shading.</param>
+    /// <param name="observer">Execution observer for progress and cancellation while the shading is decoded.</param>
+    public PdfShading? GetShading(in PdfString shadingName, IPdfExecutionObserver? observer)
     {
         if (_shadingsByName.TryGetValue(shadingName, out PdfShading? cachedShading))
         {
@@ -152,7 +166,7 @@ internal sealed class PdfResourceDictionary
             return null;
         }
 
-        PdfShading? shading = PdfShading.GetShading(_shadingDictionary, shadingName);
+        PdfShading? shading = PdfShading.GetShading(_shadingDictionary, shadingName, observer);
         _shadingsByName[shadingName] = shading;
 
         return shading;
@@ -234,16 +248,19 @@ internal sealed class PdfResourceDictionary
     /// Get (and cache) a pattern by resource name from /Pattern dictionary. Returns null if not found or unsupported.
     /// Checks document-level pattern cache first when indirect reference is present.
     /// </summary>
-    public PdfPattern? GetPattern(in PdfString patternName)
+    /// <param name="patternName">Resource name of the pattern.</param>
+    /// <param name="state">
+    /// Graphics state the pattern is selected in, supplying the recursion guard, the execution observer and the
+    /// rendering parameters while the pattern is read the first time.
+    /// </param>
+    public PdfPattern? GetPattern(in PdfString patternName, PdfGraphicsState state)
     {
         if (_patternsByName.TryGetValue(patternName, out PdfPattern? cachedPattern))
         {
             return cachedPattern;
         }
 
-        // we're capturing host here for external graphics state of pattern, even though it's now "page level" content, in practice it's just to have consistent API
-        // we it's doubtful that pattern would need something from host besides render time
-        PdfPattern? pattern = _document.ObjectCache.GetOrCreate(_patternDictionary, patternName, PdfPatternParser.ParsePattern);
+        PdfPattern? pattern = _document.ObjectCache.GetOrCreate(_patternDictionary, patternName, patternObject => PdfPatternParser.ParsePattern(patternObject, state));
         _patternsByName[patternName] = pattern;
 
         return pattern;
@@ -302,14 +319,13 @@ internal sealed class PdfResourceDictionary
 
     private List<PdfColorSpaceConverter> CollectSpotColorSpaces()
     {
-        PdfResourceNode resources = new(_document, this, null);
         List<PdfColorSpaceConverter> spotColorSpaces = [];
 
         if (_colorSpaceDictionary != null)
         {
             foreach (PdfString name in _colorSpaceDictionary.Keys)
             {
-                AddSpotColorSpace(spotColorSpaces, resources.ResolveColorSpace(GetColorSpace(name)));
+                AddSpotColorSpace(spotColorSpaces, GetColorSpace(name));
             }
         }
 
@@ -328,11 +344,7 @@ internal sealed class PdfResourceDictionary
         {
             foreach (PdfString name in _shadingDictionary.Keys)
             {
-                PdfShading? shading = GetShading(name);
-                if (shading != null)
-                {
-                    AddSpotColorSpace(spotColorSpaces, shading.ColorSpace);
-                }
+                AddSpotColorSpace(spotColorSpaces, PdfShading.GetColorSpace(_shadingDictionary, name));
             }
         }
 
@@ -340,10 +352,7 @@ internal sealed class PdfResourceDictionary
         {
             foreach (PdfString name in _patternDictionary.Keys)
             {
-                if (GetPattern(name) is PdfShadingPattern shadingPattern)
-                {
-                    AddSpotColorSpace(spotColorSpaces, shadingPattern.Shading.ColorSpace);
-                }
+                AddSpotColorSpace(spotColorSpaces, PdfPatternParser.GetShadingColorSpace(_patternDictionary, name));
             }
         }
 
@@ -369,10 +378,7 @@ internal sealed class PdfResourceDictionary
         {
             foreach (PdfString name in _patternDictionary.Keys)
             {
-                if (GetPattern(name) is PdfTilingPattern tilingPattern)
-                {
-                    AddNestedResources(nestedResources, tilingPattern.Resources);
-                }
+                AddNestedResources(nestedResources, PdfPatternParser.GetTilingResources(_patternDictionary, name));
             }
         }
 

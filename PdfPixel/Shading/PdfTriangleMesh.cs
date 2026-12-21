@@ -7,7 +7,7 @@ namespace PdfPixel.Shading;
 /// The triangles of a free-form or lattice-form Gouraud-shaded triangle mesh (Type 4 and Type 5, ISO 32000-2 8.7.4.5.5
 /// and 8.7.4.5.6), in the order they are painted.
 /// </summary>
-public sealed class PdfTriangleMesh
+public sealed class PdfTriangleMesh : PdfShadingContent
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="PdfTriangleMesh"/> class.
@@ -24,6 +24,7 @@ public sealed class PdfTriangleMesh
     /// The range of the function input t (Decode), or <see langword="null"/> when the shading has no function.
     /// </param>
     public PdfTriangleMesh(PdfPoint[] positions, float[] values, int valueCount, PdfRange? parameterRange)
+        : base(PdfRectangle.FromPoints(positions))
     {
         Positions = positions;
         Values = values;

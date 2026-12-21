@@ -54,7 +54,6 @@ internal class PdfShadingRenderer
             return;
         }
 
-        PdfShadingSource source = shading.GetSource(state.ExecutionObserver);
-        processor.Process(new DrawShadingCommand(source, state.FillPaint.WithColorSpace(source.ColorSpace)));
+        processor.Process(new DrawShadingCommand(shading, state.FillPaint.WithColorSpace(shading.ColorSpace)));
     }
 }

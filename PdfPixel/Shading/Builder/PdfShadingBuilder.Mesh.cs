@@ -10,7 +10,7 @@ internal static partial class PdfShadingBuilder
     /// <param name="shading">Parsed shading model.</param>
     /// <param name="colorResolver">Resolver of the vertex values.</param>
     /// <param name="observer">Execution observer for long-running operations.</param>
-    public static PdfTriangleMesh? BuildTriangleMesh(PdfShading shading, MeshColorResolver colorResolver, IPdfExecutionObserver? observer)
+    public static PdfTriangleMesh? BuildTriangleMesh(PdfShadingDictionary shading, MeshColorResolver colorResolver, IPdfExecutionObserver? observer)
     {
         GouraudMeshDecoder decoder = new(shading, colorResolver);
 
@@ -24,7 +24,7 @@ internal static partial class PdfShadingBuilder
     /// <param name="shading">Parsed shading model.</param>
     /// <param name="colorResolver">Resolver of the corner values.</param>
     /// <param name="observer">Execution observer for long-running operations.</param>
-    public static PdfPatchMesh? BuildPatchMesh(PdfShading shading, MeshColorResolver colorResolver, IPdfExecutionObserver? observer)
+    public static PdfPatchMesh? BuildPatchMesh(PdfShadingDictionary shading, MeshColorResolver colorResolver, IPdfExecutionObserver? observer)
     {
         MeshDecoder decoder = new(shading, colorResolver);
 

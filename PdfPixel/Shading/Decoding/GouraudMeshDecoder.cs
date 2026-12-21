@@ -17,7 +17,7 @@ namespace PdfPixel.Shading.Decoding;
 /// </summary>
 internal class GouraudMeshDecoder
 {
-    private readonly PdfShading _shading;
+    private readonly PdfShadingDictionary _shading;
     private readonly MeshColorResolver _colorResolver;
     private readonly int _bitsPerFlag;
     private readonly int _bitsPerCoordinate;
@@ -33,7 +33,7 @@ internal class GouraudMeshDecoder
     private readonly int _valueCount;
     private readonly int _verticesPerRow;
 
-    public GouraudMeshDecoder(PdfShading shading, MeshColorResolver colorResolver)
+    public GouraudMeshDecoder(PdfShadingDictionary shading, MeshColorResolver colorResolver)
     {
         if (shading.ShadingType != PdfShadingType.FreeFormGouraud && shading.ShadingType != PdfShadingType.LatticeFormGouraud)
         {

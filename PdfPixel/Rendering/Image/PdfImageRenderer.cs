@@ -59,18 +59,12 @@ internal class PdfImageRenderer
             return;
         }
 
-        PdfPattern? pattern = (pdfImage.HasImageMask) ? state.FillPattern : null;
-        PdfPaint? paint = PdfPaintFactory.ResolvePaint(CreateImagePaint(pdfImage, state), pattern, state);
-
-        if (paint != null)
-        {
-            processor.Process(new DrawImageCommand(pdfImage, paint));
-        }
+        processor.Process(new DrawImageCommand(pdfImage, CreateImagePaint(pdfImage, state)));
     }
 
     /// <summary>
     /// Returns the paint <paramref name="image"/> is drawn with: the fill paint unchanged for a stencil mask, otherwise
-    /// the fill paint with the image's rendering intent.
+    /// the fill paint without its pattern, which only a stencil mask paints with, and with the image's rendering intent.
     /// </summary>
     private static PdfPaint CreateImagePaint(PdfImage image, PdfGraphicsState state)
     {
@@ -81,8 +75,9 @@ internal class PdfImageRenderer
             return fillPaint;
         }
 
-        PdfRenderingIntent renderingIntent = image.RenderingIntent ?? fillPaint.RenderingIntent;
+        PdfPaint imagePaint = fillPaint.WithSolidColor(fillPaint.ColorSpace, fillPaint.Color);
+        PdfRenderingIntent renderingIntent = image.RenderingIntent ?? imagePaint.RenderingIntent;
 
-        return fillPaint.WithRenderingIntent(renderingIntent);
+        return imagePaint.WithRenderingIntent(renderingIntent);
     }
 }

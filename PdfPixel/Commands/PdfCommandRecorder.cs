@@ -1,5 +1,6 @@
 using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
+using PdfPixel.Pattern;
 using PdfPixel.Transparency;
 using System;
 using System.Collections.Generic;
@@ -281,9 +282,9 @@ public sealed class PdfCommandRecorder : IPdfCommandProcessor
                 features |= PdfRecordingFeatures.Transparency;
             }
 
-            if (paint.PatternContent is PdfTilingPatternContent tilingContent)
+            if (paint.Pattern is PdfTilingPattern tilingPattern)
             {
-                features |= GetContentFeatures(tilingContent.Recording, tilingContent.Group, passesTransparency: false);
+                features |= GetContentFeatures(tilingPattern.Recording, tilingPattern.Group, passesTransparency: false);
             }
         }
 

@@ -10,7 +10,7 @@ using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Rendering;
 using PdfPixel.Resources;
-using PdfPixel.Transparency;
+using System;
 
 namespace PdfPixel.Annotations;
 
@@ -23,8 +23,6 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
     private const float OverlayTextPadding = 2f;
 
     private static readonly PdfPaint DefaultInteriorPaint = PdfAnnotationPaintFactory.CreatePaint(PdfColors.GrayWhite);
-
-    private static readonly PdfTransparencyGroupContext OverlayTextGroup = new(null, isolated: false, knockout: false);
 
     private readonly PdfPath _regionPath;
 
@@ -232,14 +230,39 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
             return;
         }
 
-        PdfGroup cellGroup = new(isRoot: false, PdfMatrix.Identity, resources: null, OverlayTextGroup, bounds: null, uncolored: false);
-        PdfTilingPatternContent content = PdfTilingPatternContent.FromTiling(cellRecorder, cellGroup, cellBox, cellBox.Width, cellBox.Height);
+        float cellWidth = cellBox.Width;
+        float cellHeight = cellBox.Height;
+        int firstColumn = (int)MathF.Floor((textBox.Left - cellBox.Right) / cellWidth) + 1;
+        int lastColumn = (int)MathF.Ceiling((textBox.Right - cellBox.Left) / cellWidth) - 1;
+        int firstRow = (int)MathF.Floor((textBox.Top - cellBox.Bottom) / cellHeight) + 1;
+        int lastRow = (int)MathF.Ceiling((textBox.Bottom - cellBox.Top) / cellHeight) - 1;
 
-        PdfPathBuilder boxPath = new();
-        boxPath.AddRect(textBox);
+        processor.Process(SaveStateCommand.Instance);
+        processor.Process(new DrawPathCommand(CreateRectanglePath(textBox), new PdfPaint(PdfPaintStyle.Clip)));
 
-        PdfPaint overlayPaint = new PdfPaint(PdfPaintStyle.Fill).WithPatternContent(content);
-        processor.Process(new DrawPathCommand(boxPath.ToPath(), overlayPaint));
+        for (int row = firstRow; row <= lastRow; row++)
+        {
+            for (int column = firstColumn; column <= lastColumn; column++)
+            {
+                PdfMatrix cellMatrix = PdfMatrix.CreateTranslation(column * cellWidth, row * cellHeight);
+
+                processor.Process(SaveStateCommand.Instance);
+                processor.Process(new DrawPathCommand(CreateRectanglePath(cellMatrix.MapRect(cellBox)), new PdfPaint(PdfPaintStyle.Clip)));
+                processor.Process(new ConcatMatrixCommand(cellMatrix));
+                cellRecorder.Replay(processor);
+                processor.Process(RestoreStateCommand.Instance);
+            }
+        }
+
+        processor.Process(RestoreStateCommand.Instance);
+    }
+
+    private static PdfPath CreateRectanglePath(in PdfRectangle rectangle)
+    {
+        PdfPathBuilder pathBuilder = new();
+        pathBuilder.AddRect(rectangle);
+
+        return pathBuilder.ToPath();
     }
 
     /// <summary>

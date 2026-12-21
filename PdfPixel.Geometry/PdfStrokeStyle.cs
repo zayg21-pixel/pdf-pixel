@@ -1,10 +1,12 @@
+using System;
+
 namespace PdfPixel.Geometry;
 
 /// <summary>
 /// Stroke-specific styling: the width, caps, joins and dashes a stroke outline is built with.
-/// Immutable; the <c>With*</c> methods return a new instance.
+/// Immutable; the <c>With*</c> methods return a new instance. Two styles are equal when all their values are; an empty dash pattern equals none (a solid line).
 /// </summary>
-public sealed class PdfStrokeStyle
+public sealed class PdfStrokeStyle : IEquatable<PdfStrokeStyle>
 {
     /// <summary>
     /// Initializes a new stroke style.
@@ -84,4 +86,40 @@ public sealed class PdfStrokeStyle
     /// </summary>
     public PdfStrokeStyle WithDash(float[]? dashPattern, float dashPhase)
         => new(LineWidth, LineCap, LineJoin, MiterLimit, dashPattern, dashPhase);
+
+    /// <inheritdoc />
+    public bool Equals(PdfStrokeStyle? other)
+    {
+        return other != null
+            && LineWidth == other.LineWidth
+            && LineCap == other.LineCap
+            && LineJoin == other.LineJoin
+            && MiterLimit == other.MiterLimit
+            && DashPhase == other.DashPhase
+            && DashPattern.AsSpan().SequenceEqual(other.DashPattern.AsSpan());
+    }
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => Equals(obj as PdfStrokeStyle);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        HashCode hash = new();
+        hash.Add(LineWidth);
+        hash.Add(LineCap);
+        hash.Add(LineJoin);
+        hash.Add(MiterLimit);
+        hash.Add(DashPhase);
+
+        if (DashPattern != null)
+        {
+            foreach (float dash in DashPattern)
+            {
+                hash.Add(dash);
+            }
+        }
+
+        return hash.ToHashCode();
+    }
 }

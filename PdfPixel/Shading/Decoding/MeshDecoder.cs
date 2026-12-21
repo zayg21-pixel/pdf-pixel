@@ -37,7 +37,7 @@ internal class MeshDecoder
 
     private static readonly float[] CoonsWeights = [-4, 6, 6, -2, -2, 3, 3, -1];
 
-    private readonly PdfShading _shading;
+    private readonly PdfShadingDictionary _shading;
     private readonly MeshColorResolver _colorResolver;
     private readonly int _bitsPerFlag;
     private readonly int _bitsPerCoordinate;
@@ -54,7 +54,7 @@ internal class MeshDecoder
     private readonly float[] _decodedComponents;
     private readonly int _valueCount;
 
-    public MeshDecoder(PdfShading shading, MeshColorResolver colorResolver)
+    public MeshDecoder(PdfShadingDictionary shading, MeshColorResolver colorResolver)
     {
         if (shading.ShadingType != PdfShadingType.CoonsPatchMesh &&  shading.ShadingType != PdfShadingType.TensorProductPatchMesh)
         {

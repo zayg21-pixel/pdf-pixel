@@ -75,16 +75,6 @@ public class PdfGraphicsState
     public PdfPaint FillPaint { get; set; }
 
     /// <summary>
-    /// Pattern the stroking color selects (SCN with a pattern name), or <see langword="null"/>.
-    /// </summary>
-    public PdfPattern? StrokePattern { get; set; }
-
-    /// <summary>
-    /// Pattern the non-stroking color selects (scn with a pattern name), or <see langword="null"/>.
-    /// </summary>
-    public PdfPattern? FillPattern { get; set; }
-
-    /// <summary>
     /// Active soft mask (SMask entry in ExtGState) or null when none.
     /// </summary>
     public PdfSoftMaskSource? SoftMask { get; set; }
@@ -215,8 +205,6 @@ public class PdfGraphicsState
     {
         StrokePaint = source.StrokePaint;
         FillPaint = source.FillPaint;
-        StrokePattern = source.StrokePattern;
-        FillPattern = source.FillPattern;
         SoftMask = source.SoftMask;
         Knockout = source.Knockout;
         CurrentFont = source.CurrentFont;

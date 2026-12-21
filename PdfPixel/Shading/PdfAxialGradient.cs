@@ -7,7 +7,7 @@ namespace PdfPixel.Shading;
 /// The geometry of an axial (Type 2) shading (ISO 32000-2 8.7.4.5.3): the axis its color varies along, the function
 /// input range t maps to and whether it extends beyond its ends.
 /// </summary>
-public sealed class PdfAxialGradient
+public sealed class PdfAxialGradient : PdfShadingContent
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="PdfAxialGradient"/> class.
@@ -18,6 +18,7 @@ public sealed class PdfAxialGradient
     /// <param name="extendStart">Whether the shading extends beyond its start point.</param>
     /// <param name="extendEnd">Whether the shading extends beyond its end point.</param>
     public PdfAxialGradient(in PdfPoint start, in PdfPoint end, in PdfRange domain, bool extendStart, bool extendEnd)
+        : base(bounds: null)
     {
         Start = start;
         End = end;

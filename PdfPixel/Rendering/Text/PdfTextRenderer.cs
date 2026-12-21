@@ -98,7 +98,6 @@ internal class PdfTextRenderer
             && state.TextRenderingMode != PdfTextRenderingMode.Invisible
             && state.TextRenderingMode != PdfTextRenderingMode.Clip)
         {
-            PdfPaint? uncoloredPaint = PdfPaintFactory.ResolvePaint(state.FillPaint, state.FillPattern, state);
             int drawnCount = 0;
 
             for (int i = 0; i < glyphsSpan.Length; i++)
@@ -131,7 +130,7 @@ internal class PdfTextRenderer
                     }
                 }
 
-                processor.Process(new DrawType3TextCommand(fullTextMatrix, drawnGlyphs, uncoloredPaint));
+                processor.Process(new DrawType3TextCommand(fullTextMatrix, drawnGlyphs, state.FillPaint));
             }
         }
 
@@ -237,19 +236,19 @@ internal class PdfTextRenderer
                 case PdfTextRenderingMode.Fill:
                 case PdfTextRenderingMode.FillAndClip:
                 {
-                    DrawTextFill(processor, shapingResult, state);
+                    processor.Process(new DrawShapedTextCommand(PdfTextRenderUtilities.GetFullTextMatrix(state), shapingResult.ToArray(), state.FillPaint));
                     break;
                 }
                 case PdfTextRenderingMode.Stroke:
                 case PdfTextRenderingMode.StrokeAndClip:
                 {
-                    DrawTextStroke(processor, shapingResult, state);
+                    processor.Process(new DrawShapedTextCommand(PdfTextRenderUtilities.GetFullTextMatrix(state), shapingResult.ToArray(), state.StrokePaint));
                     break;
                 }
                 case PdfTextRenderingMode.FillAndStroke:
                 case PdfTextRenderingMode.FillAndStrokeAndClip:
                 {
-                    DrawTextFillAndStroke(processor, shapingResult, state);
+                    processor.Process(new DrawShapedTextCommand(PdfTextRenderUtilities.GetFullTextMatrix(state), shapingResult.ToArray(), state.FillPaint, state.StrokePaint));
                     break;
                 }
             }
@@ -293,49 +292,6 @@ internal class PdfTextRenderer
 
             PdfMatrix textMatrix = PdfTextRenderUtilities.GetFullTextMatrix(state);
             EmitTextCharacters(processor, textMatrix, characters);
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void DrawTextFill(IPdfCommandProcessor processor, in ReadOnlySpan<ShapedGlyph> shapingResult, PdfGraphicsState state)
-        => EmitText(processor, shapingResult, PdfPaintFactory.ResolvePaint(state.FillPaint, state.FillPattern, state), strokePaint: null, state);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void DrawTextStroke(IPdfCommandProcessor processor, in ReadOnlySpan<ShapedGlyph> shapingResult, PdfGraphicsState state)
-        => EmitText(processor, shapingResult, fillPaint: null, PdfPaintFactory.ResolvePaint(state.StrokePaint, state.StrokePattern, state), state);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void DrawTextFillAndStroke(IPdfCommandProcessor processor, in ReadOnlySpan<ShapedGlyph> shapingResult, PdfGraphicsState state)
-    {
-        PdfPaint? fillPaint = PdfPaintFactory.ResolvePaint(state.FillPaint, state.FillPattern, state);
-        PdfPaint? strokePaint = PdfPaintFactory.ResolvePaint(state.StrokePaint, state.StrokePattern, state);
-        EmitText(processor, shapingResult, fillPaint, strokePaint, state);
-    }
-
-    /// <summary>
-    /// Draws the glyphs filled, stroked, or filled and stroked as one object, by the paints that paint anything.
-    /// </summary>
-    private static void EmitText(IPdfCommandProcessor processor, in ReadOnlySpan<ShapedGlyph> shapingResult, PdfPaint? fillPaint, PdfPaint? strokePaint, PdfGraphicsState state)
-    {
-        if (fillPaint == null && strokePaint == null)
-        {
-            return;
-        }
-
-        PdfMatrix textMatrix = PdfTextRenderUtilities.GetFullTextMatrix(state);
-        ShapedGlyph[] glyphs = shapingResult.ToArray();
-
-        if (fillPaint != null && strokePaint != null)
-        {
-            processor.Process(new DrawShapedTextCommand(textMatrix, glyphs, fillPaint, strokePaint));
-        }
-        else if (fillPaint != null)
-        {
-            processor.Process(new DrawShapedTextCommand(textMatrix, glyphs, fillPaint));
-        }
-        else if (strokePaint != null)
-        {
-            processor.Process(new DrawShapedTextCommand(textMatrix, glyphs, strokePaint));
         }
     }
 

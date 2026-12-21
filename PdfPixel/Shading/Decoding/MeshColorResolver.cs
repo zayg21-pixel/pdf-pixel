@@ -1,4 +1,3 @@
-using PdfPixel.Color.ColorSpace;
 using PdfPixel.Objects;
 using System;
 using System.Runtime.CompilerServices;
@@ -7,21 +6,17 @@ namespace PdfPixel.Shading.Decoding;
 
 /// <summary>
 /// Resolves the values of a mesh shading's vertices (types 4 to 7): the function input t when the shading has a
-/// function, otherwise its color components, through the palette of an Indexed color space.
+/// function, otherwise its color components.
 /// </summary>
 internal sealed class MeshColorResolver
 {
-    private readonly PdfPalette? _palette;
-
     /// <summary>
     /// Initializes a resolver for the given shading.
     /// </summary>
     /// <param name="shading">Parsed shading model.</param>
-    /// <param name="palette">Palette the shading's color values index into, or null when its color space is not Indexed.</param>
     /// <param name="componentCount">Number of color components of every resolved vertex.</param>
-    public MeshColorResolver(PdfShading shading, PdfPalette? palette, int componentCount)
+    public MeshColorResolver(PdfShadingDictionary shading, int componentCount)
     {
-        _palette = palette;
         ComponentCount = componentCount;
         IsParametric = shading.Functions.Length > 0;
 
@@ -75,22 +70,7 @@ internal sealed class MeshColorResolver
     public void ResolveVertexValues(in ReadOnlySpan<float> components, in Span<float> destination)
     {
         destination.Clear();
-
-        if (_palette != null && !IsParametric)
-        {
-            ReadOnlySpan<float> paletteComponents = _palette.GetColor((components.Length > 0) ? components[0] : 0f).Components.Span;
-            CopyComponents(paletteComponents, destination);
-        }
-        else
-        {
-            CopyComponents(components, destination);
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void CopyComponents(in ReadOnlySpan<float> source, in Span<float> destination)
-    {
-        int count = Math.Min(source.Length, destination.Length);
-        source.Slice(0, count).CopyTo(destination);
+        int count = Math.Min(components.Length, destination.Length);
+        components.Slice(0, count).CopyTo(destination);
     }
 }

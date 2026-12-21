@@ -1,3 +1,4 @@
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Memory;
 using PdfPixel.Objects;
@@ -23,7 +24,8 @@ internal sealed class SnapMeshVertices : IDisposable
 
     /// <summary>
     /// Creates the vertices of a mesh: <paramref name="meshValues"/> a triangle mesh's own vertex values,
-    /// <paramref name="patchValues"/> and <paramref name="indices"/> those a patch mesh is subdivided into.
+    /// <paramref name="patchValues"/> the values rented for the triangles a patch mesh is subdivided into, with their
+    /// <paramref name="indices"/>, or for the colors a triangle mesh's indices select.
     /// </summary>
     public SnapMeshVertices(
         in PdfMemoryBlock positions,
@@ -180,19 +182,32 @@ internal sealed class SnapMeshVertices : IDisposable
     }
 
     /// <summary>
-    /// Returns the triangles of <paramref name="mesh"/> placed on the device by <paramref name="shadingToDevice"/>.
+    /// Returns the triangles of <paramref name="mesh"/> placed on the device by <paramref name="shadingToDevice"/>, their
+    /// colors looked up in <paramref name="palette"/> when the mesh gives them in an Indexed color space.
     /// </summary>
-    public static SnapMeshVertices FromTriangles(PdfTriangleMesh mesh, in PdfMatrix shadingToDevice, PdfMemoryPool memoryPool)
+    public static SnapMeshVertices FromTriangles(PdfTriangleMesh mesh, in PdfMatrix shadingToDevice, PdfPalette? palette, PdfMemoryPool memoryPool)
     {
-        PdfMemoryBlock positionsBlock = memoryPool.Rent(mesh.Positions.Length * Unsafe.SizeOf<PdfPoint>(), (int)PdfSnapMemoryCategory.Shadings);
+        int vertexCount = mesh.Positions.Length;
+        PdfMemoryBlock positionsBlock = memoryPool.Rent(vertexCount * Unsafe.SizeOf<PdfPoint>(), (int)PdfSnapMemoryCategory.Shadings);
         Span<PdfPoint> positions = MemoryMarshal.Cast<byte, PdfPoint>(positionsBlock.Span);
 
-        for (int vertex = 0; vertex < mesh.Positions.Length; vertex++)
+        for (int vertex = 0; vertex < vertexCount; vertex++)
         {
             positions[vertex] = shadingToDevice.MapPoint(mesh.Positions[vertex]);
         }
 
-        return new SnapMeshVertices(positionsBlock, mesh.Values, patchValues: null, indices: null, mesh.Positions.Length / 3, mesh.ValueCount, mesh.ParameterRange);
+        if (palette == null)
+        {
+            return new SnapMeshVertices(positionsBlock, mesh.Values, patchValues: null, indices: null, vertexCount / 3, mesh.ValueCount, mesh.ParameterRange);
+        }
+        else
+        {
+            int componentCount = palette.BaseColorSpace.Components;
+            PdfMemoryBlock valuesBlock = memoryPool.Rent(vertexCount * componentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
+            SnapMeshPalette.LookUp(mesh.Values.AsSpan(0, vertexCount), palette, MemoryMarshal.Cast<byte, float>(valuesBlock.Span));
+
+            return new SnapMeshVertices(positionsBlock, meshValues: null, valuesBlock, indices: null, vertexCount / 3, componentCount, mesh.ParameterRange);
+        }
     }
 
     /// <inheritdoc />
