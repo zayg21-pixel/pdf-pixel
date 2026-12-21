@@ -15,7 +15,6 @@ using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Imaging;
 using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Rasterization;
-using PdfPixel.Snap.Transparency;
 using System;
 using System.Collections.Generic;
 

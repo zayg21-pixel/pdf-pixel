@@ -15,8 +15,6 @@ Items are numbered per section (section.item); removing an item never renumbers 
   - Check `SnapLayer.Compose` (482: source rows and group rows) and `PdfSnapSurface.Type3` (407: raster and stencil paths).
 - 4.3 Compositing kernels write each formula twice, a vector `<TLayout>` body and a scalar `…Components` loop, behind the same component-count switch (`SnapGroupCompositing`, `SnapElementCompositing`, `SnapKnockoutCompositing`, `SnapBlendFunctions`): one body per formula.
 - 4.4 `SnapType3RasterCache` and `SnapType3StencilCache` differ only in the value type (`SnapGlyphStencilCache` wraps the same `PdfClockCache`): one cache.
-- 4.5 `SnapShadingDraw` carries the same fields as `SnapShadingPainter` only to hand them on.
-- 4.6 The nothing-to-paint checks (None color space, Pattern without a pattern) repeat in the group, shading and image paths.
 
 ## 6. Other
 

@@ -89,15 +89,20 @@ public sealed class PdfClockCache<TKey, TValue>
 
     /// <summary>
     /// Keeps <paramref name="value"/>, holding <paramref name="size"/> bytes, under <paramref name="key"/>, marked used
-    /// and, when <paramref name="acquire"/> is set, acquired until <see cref="Release"/>; a value kept under the key
-    /// before is disposed and its acquisitions carry over. The cache owns the value from now on.
+    /// and, when <paramref name="acquire"/> is set, acquired until <see cref="Release"/>, first dropping the values used
+    /// longest ago that keep it from fitting <paramref name="capacity"/> bytes; it is kept even when it alone exceeds the
+    /// capacity. A value kept under the key before is disposed and its acquisitions carry over. The cache owns the value
+    /// from now on.
     /// </summary>
     /// <param name="key">The key.</param>
     /// <param name="value">The value.</param>
     /// <param name="size">The bytes the value holds.</param>
+    /// <param name="capacity">The bytes to keep at most, the value included.</param>
     /// <param name="acquire">Whether the value is acquired.</param>
-    public void Set(TKey key, TValue value, long size, bool acquire)
+    public void Set(TKey key, TValue value, long size, long capacity, bool acquire)
     {
+        Trim(capacity - size);
+
         int acquireCount = acquire ? 1 : 0;
 
         if (_slotIndices.TryGetValue(key, out int slotIndex))
@@ -121,8 +126,7 @@ public sealed class PdfClockCache<TKey, TValue>
     /// Drops values, the ones used longest ago first, until those kept hold at most <paramref name="capacity"/> bytes or
     /// only acquired ones are left.
     /// </summary>
-    /// <param name="capacity">The bytes to keep at most.</param>
-    public void Trim(long capacity)
+    private void Trim(long capacity)
     {
         int visitsLeft = 2 * _slotCount;
 

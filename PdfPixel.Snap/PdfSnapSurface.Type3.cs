@@ -81,9 +81,7 @@ public sealed partial class PdfSnapSurface
         // One pixel around for hairlines and shapes or images grown to a pixel.
         PdfIntegerRectangle rasterBounds = contentBounds.Inflate(1);
         PdfIntegerRectangle deviceBounds = rasterBounds.Offset(glyphPlacement.OriginX, glyphPlacement.OriginY);
-        SnapType3RasterCache rasters = _cache.Type3Rasters;
-
-        if ((long)rasterBounds.Width * rasterBounds.Height > rasters.MaximumArea
+        if ((long)rasterBounds.Width * rasterBounds.Height > _cache.MaximumGlyphStencilArea
             || PdfIntegerRectangle.Intersect(deviceBounds, target.Bounds) != deviceBounds)
         {
             return false;
@@ -98,9 +96,7 @@ public sealed partial class PdfSnapSurface
             target.SpotColorants);
         SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(Type3RasterGroup, target, _state.Host.DeviceColorMapping);
         PdfIntegerRectangle drawBounds = PdfIntegerRectangle.Intersect(deviceBounds, GetDrawLimits());
-        SnapType3Raster? raster = rasters.Get(key);
-
-        if (raster == null)
+        if (!_cache.Type3Rasters.TryGetValue(key, out SnapType3Raster? raster) || raster == null)
         {
             PdfMatrix devicePlacement = PdfMatrix.CreateTranslation(glyphPlacement.OriginX, glyphPlacement.OriginY).PreConcat(glyphPlacement.SubpixelPlacement);
             PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(deviceBounds, resolvedGroup), (int)PdfSnapMemoryCategory.GlyphStencils);
@@ -128,7 +124,8 @@ public sealed partial class PdfSnapSurface
                 DrawType3RasterLayer(layer, drawBounds);
             }
 
-            rasters.Add(key, new SnapType3Raster(rasterBounds, painted.Offset(-glyphPlacement.OriginX, -glyphPlacement.OriginY), block));
+            SnapType3Raster rasterized = new(rasterBounds, painted.Offset(-glyphPlacement.OriginX, -glyphPlacement.OriginY), block);
+            _cache.Type3Rasters.Set(key, rasterized, rasterized.Size, _cache.GlyphStencilCapacity, acquire: false);
         }
         else
         {
@@ -193,16 +190,13 @@ public sealed partial class PdfSnapSurface
         PdfMatrix glyphToDevice = placement.PreConcat(glyph.Group.Matrix);
         SnapGlyphPlacement glyphPlacement = PdfSnapGrid.GetGlyphPlacement(glyphToDevice, new PdfPoint(glyphToDevice.TranslateX, glyphToDevice.TranslateY));
         SnapType3StencilKey key = new(glyph.Recording, glyphPlacement.SubpixelPlacement, _executionContext.Parameters.Antialias);
-        SnapType3StencilCache stencils = _cache.Type3Stencils;
-        SnapStencil? stencil = stencils.Get(key);
-
-        if (stencil == null)
+        if (!_cache.Type3Stencils.TryGetValue(key, out SnapStencil? stencil))
         {
-            stencil = RasterizeType3Stencil(glyph, key, glyphBounds.Value, stencils.MaximumArea);
+            stencil = RasterizeType3Stencil(glyph, key, glyphBounds.Value, _cache.MaximumGlyphStencilArea);
 
             if (stencil != null)
             {
-                stencils.Add(key, stencil);
+                _cache.Type3Stencils.Set(key, stencil, stencil.Size, _cache.GlyphStencilCapacity, acquire: false);
             }
         }
 

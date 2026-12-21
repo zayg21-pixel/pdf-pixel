@@ -24,10 +24,7 @@ public sealed class PdfDecodedImageCache
     /// <paramref name="capacity"/> bytes; the cache owns the block from now on.
     /// </summary>
     internal void PutDecoded(PdfImage image, in PdfImageCacheKey key, in PdfMemoryBlock block, long capacity)
-    {
-        _blocks.Trim(capacity - block.Length);
-        _blocks.Set(new DecodedKey(image, key), block, block.Length, acquire: true);
-    }
+        => _blocks.Set(new DecodedKey(image, key), block, block.Length, capacity, acquire: true);
 
     /// <summary>
     /// Returns the data decoded from <paramref name="image"/> kept under <paramref name="key"/>, held until

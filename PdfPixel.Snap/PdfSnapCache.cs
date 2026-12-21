@@ -1,7 +1,9 @@
 using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
+using PdfPixel.Memory;
 using PdfPixel.Snap.Color;
+using PdfPixel.Snap.Rasterization;
 using PdfPixel.Snap.Text;
 using PdfPixel.Snap.Transparency;
 using System.Collections.Generic;
@@ -40,8 +42,6 @@ public sealed class PdfSnapCache
         GlyphStencilCapacity = glyphStencilCapacity;
         MaximumGlyphStencilArea = maximumGlyphStencilArea;
         GlyphStencils = new SnapGlyphStencilCache(glyphStencilCapacity, maximumGlyphStencilArea);
-        Type3Stencils = new SnapType3StencilCache(glyphStencilCapacity, maximumGlyphStencilArea);
-        Type3Rasters = new SnapType3RasterCache(glyphStencilCapacity, maximumGlyphStencilArea);
     }
 
     /// <summary>
@@ -63,12 +63,12 @@ public sealed class PdfSnapCache
     /// <summary>
     /// Gets the stencils of uncolored Type 3 glyphs.
     /// </summary>
-    internal SnapType3StencilCache Type3Stencils { get; }
+    internal PdfClockCache<SnapType3StencilKey, SnapStencil> Type3Stencils { get; } = new();
 
     /// <summary>
     /// Gets the rasters of colored Type 3 glyphs.
     /// </summary>
-    internal SnapType3RasterCache Type3Rasters { get; }
+    internal PdfClockCache<SnapType3RasterKey, SnapType3Raster> Type3Rasters { get; } = new();
 
     /// <summary>
     /// Returns the converter <paramref name="key"/> identifies, creating it on first use, with the mixer of the source's

@@ -44,8 +44,7 @@ internal sealed class SnapGlyphStencilCache
 
         if (stencil != null)
         {
-            _stencils.Trim(_capacity - stencil.Size);
-            _stencils.Set(key, stencil, stencil.Size, acquire: false);
+            _stencils.Set(key, stencil, stencil.Size, _capacity, acquire: false);
         }
 
         return stencil;
