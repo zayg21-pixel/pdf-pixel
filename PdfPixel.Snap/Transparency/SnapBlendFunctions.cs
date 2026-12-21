@@ -1,4 +1,5 @@
 using PdfPixel.Color.ColorSpace;
+using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Painting;
 using PdfPixel.Transparency;
 using System;

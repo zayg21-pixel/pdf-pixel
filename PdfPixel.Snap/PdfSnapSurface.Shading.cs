@@ -67,11 +67,7 @@ public sealed partial class PdfSnapSurface
     {
         PdfIntegerRectangle bounds = GetShadingBounds(geometry, shading, shadingToDevice, background);
 
-        if (IsNoneColorSpace(shading.ColorSpace))
-        {
-            // Painting in the color space has no effect (ISO 32000-2 8.6.6.4).
-        }
-        else if (bounds.HasArea)
+        if (bounds.HasArea && !shading.ColorSpace.MarksNothing())
         {
             PaintShading(geometry, bounds, shading, shadingToDevice, background, paint);
         }
@@ -149,7 +145,7 @@ public sealed partial class PdfSnapSurface
             backgroundColor = ConvertShadingColor(background.Value, backgroundConverter);
         }
 
-        SnapShadingDraw<TGeometry> draw = new(this, geometry, bounds, box, backgroundColor, element);
+        SnapShadingDraw<TGeometry> draw = new(geometry, new SnapShadingArea(this, bounds, box, backgroundColor, element));
         PdfShadingFunction? function = shading.Function;
 
         if (shading.Content is PdfAxialGradient axial && function != null)
@@ -202,7 +198,7 @@ public sealed partial class PdfSnapSurface
 
         if (vertexBounds != null)
         {
-            PdfIntegerRectangle touched = PdfIntegerRectangle.Intersect(PdfSnapGrid.GetTouchedPixels(vertexBounds.Value), draw.Bounds);
+            PdfIntegerRectangle touched = PdfIntegerRectangle.Intersect(PdfSnapGrid.GetTouchedPixels(vertexBounds.Value), draw.Area.Bounds);
 
             if (touched.HasArea)
             {
@@ -252,42 +248,25 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// The geometry, bounding box, background and element of one shading draw, painted with a sampler.
+    /// One shading draw: its geometry and area, painted with a sampler.
     /// </summary>
     private readonly struct SnapShadingDraw<TGeometry>
         where TGeometry : ISnapGeometry
     {
-        private readonly PdfSnapSurface _surface;
         private readonly TGeometry _geometry;
-        private readonly SnapShadingBox? _box;
-        private readonly float[]? _background;
-        private readonly SnapElement _element;
 
-        public SnapShadingDraw(
-            PdfSnapSurface surface,
-            TGeometry geometry,
-            in PdfIntegerRectangle bounds,
-            SnapShadingBox? box,
-            float[]? background,
-            in SnapElement element)
+        public SnapShadingDraw(TGeometry geometry, in SnapShadingArea area)
         {
-            _surface = surface;
             _geometry = geometry;
-            Bounds = bounds;
-            _box = box;
-            _background = background;
-            _element = element;
+            Area = area;
         }
 
-        /// <summary>
-        /// Gets the pixels the shading can paint.
-        /// </summary>
-        public PdfIntegerRectangle Bounds { get; }
+        public SnapShadingArea Area { get; }
 
         public void Paint<TSampler>(TSampler sampler)
             where TSampler : ISnapShadingSampler
         {
-            _geometry.Draw(new SnapShadingPainter<TSampler>(_surface, sampler, Bounds, _box, _background, _element), Bounds);
+            _geometry.Draw(new SnapShadingPainter<TSampler>(Area, sampler), Area.Bounds);
         }
     }
 }

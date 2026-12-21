@@ -1,10 +1,11 @@
 using PdfPixel.Color.ColorSpace;
+using PdfPixel.Snap.Transparency;
 using System;
 
-namespace PdfPixel.Snap.Transparency;
+namespace PdfPixel.Snap.Color;
 
 /// <summary>
-/// Compositing properties of a color space used as a blending color space (ISO 32000-2 11.3.4).
+/// What painting and compositing in a color space does.
 /// </summary>
 internal static class SnapColorSpaceExtensions
 {
@@ -53,6 +54,23 @@ internal static class SnapColorSpaceExtensions
                 return 1 - Math.Min(1, coverage);
             }
         }
+    }
+
+    /// <summary>
+    /// Returns whether painting in <paramref name="colorSpace"/> marks nothing, as it paints the None colorant only
+    /// (ISO 32000-2 8.6.6.4, 8.6.6.5).
+    /// </summary>
+    public static bool MarksNothing(this PdfColorSpaceConverter colorSpace)
+    {
+        PdfColorSpaceConverter paintedColorSpace = colorSpace;
+
+        if (colorSpace is PdfIndexedColorSpaceConverter indexedColorSpace)
+        {
+            paintedColorSpace = indexedColorSpace.BaseColorSpace;
+        }
+
+        return paintedColorSpace is PdfSeparationColorSpaceConverter { IsNone: true }
+            || paintedColorSpace is PdfDeviceNColorSpaceConverter { IsAllNone: true };
     }
 
     /// <summary>

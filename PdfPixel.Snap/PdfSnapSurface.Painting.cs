@@ -219,30 +219,11 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Returns whether the color of <paramref name="colorPaint"/> can be converted: not in the Pattern color space,
-    /// whose colors are patterns, not components; a paint there paints with its pattern, and without one paints nothing
-    /// (ISO 32000-2, Table 73).
+    /// Returns whether the color of <paramref name="colorPaint"/>, a paint without a pattern, marks nothing: in the
+    /// Pattern color space (ISO 32000-2, Table 73) or a None color space.
     /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool HasConvertibleColor(PdfPaint colorPaint) => !(colorPaint.ColorSpace is PdfPatternColorSpaceConverter);
-
-    /// <summary>
-    /// Returns whether <paramref name="colorSpace"/> paints the None colorant only, so that painting in it marks nothing
-    /// (ISO 32000-2 8.6.6.4, 8.6.6.5): a Separation space for None, a DeviceN space whose colorants are all None, or an
-    /// Indexed space whose values are colors of one of these.
-    /// </summary>
-    private static bool IsNoneColorSpace(PdfColorSpaceConverter colorSpace)
-    {
-        PdfColorSpaceConverter paintedColorSpace = colorSpace;
-
-        if (colorSpace is PdfIndexedColorSpaceConverter indexedColorSpace)
-        {
-            paintedColorSpace = indexedColorSpace.BaseColorSpace;
-        }
-
-        return paintedColorSpace is PdfSeparationColorSpaceConverter { IsNone: true }
-            || paintedColorSpace is PdfDeviceNColorSpaceConverter { IsAllNone: true };
-    }
+    private static bool PaintsNothing(PdfPaint colorPaint)
+        => colorPaint.ColorSpace is PdfPatternColorSpaceConverter || colorPaint.ColorSpace.MarksNothing();
 
     /// <summary>
     /// Writes the color of <paramref name="paint"/> in the target's color space and returns its alpha.

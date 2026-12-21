@@ -15,6 +15,7 @@ using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Imaging;
 using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Rasterization;
+using PdfPixel.Snap.Transparency;
 using System;
 using System.Collections.Generic;
 
@@ -184,16 +185,14 @@ public sealed partial class PdfSnapSurface
         PdfImageDecodeInfo decodeInfo = SelectImageSamples(decoder, area);
         PdfImageSampleInfo samples = decodeInfo.Samples;
 
-        PdfColorSpaceConverter paintedColorSpace = samples.ColorSpace;
+        bool paintsNothing = samples.ColorSpace.MarksNothing();
 
         if (_state.Host.TintPaint != null)
         {
-            paintedColorSpace = _state.Host.TintPaint.ColorSpace;
+            paintsNothing = PaintsNothing(_state.Host.TintPaint);
         }
 
-        // Under a tint the image is painted in the tint's color, which a tint in the Pattern color space does not give.
-        if (IsNoneColorSpace(paintedColorSpace)
-            || (_state.Host.TintPaint != null && !HasConvertibleColor(_state.Host.TintPaint)))
+        if (paintsNothing)
         {
             return null;
         }

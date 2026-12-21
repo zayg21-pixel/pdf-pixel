@@ -106,15 +106,7 @@ public sealed partial class PdfSnapSurface
         PdfPaint colorPaint = GetColorPaint(paint);
         PdfPattern? pattern = colorPaint.Pattern;
 
-        if (pattern == null && !HasConvertibleColor(colorPaint))
-        {
-            // A Pattern color space without a pattern has nothing to paint with (ISO 32000-2, Table 73).
-        }
-        else if (pattern == null && IsNoneColorSpace(colorPaint.ColorSpace))
-        {
-            // Painting in the color space has no effect (ISO 32000-2 8.6.6.4).
-        }
-        else if (pattern == null)
+        if (pattern == null && !PaintsNothing(colorPaint))
         {
             float[] color = GetSourceColor();
             float alpha = ResolveColor(paint, color);
