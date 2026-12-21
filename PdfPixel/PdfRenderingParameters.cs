@@ -36,20 +36,4 @@ public class PdfRenderingParameters
     /// content group and content scopes are resolved against the document structure tree.
     /// </summary>
     public bool ExtractContent { get; set; } = true;
-
-    /// <summary>
-    /// Returns a copy of these parameters with every content group, rendering and content extraction switched on.
-    /// </summary>
-    internal PdfRenderingParameters ForType3Rendering()
-    {
-        var parameters = (PdfRenderingParameters)MemberwiseClone();
-        parameters.ProcessPaths = true;
-        parameters.ProcessImages = true;
-        parameters.ProcessShadings = true;
-        parameters.ProcessText = true;
-        parameters.RenderContent = true;
-        parameters.ExtractContent = true;
-
-        return parameters;
-    }
 }

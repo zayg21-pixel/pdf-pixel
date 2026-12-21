@@ -154,7 +154,7 @@ public class PdfGraphicsState
     /// <returns>The graphics state the glyph description starts in.</returns>
     internal PdfGraphicsState CloneForType3Glyph(PdfResourceNode glyphResources, in PdfRectangle glyphClipBounds)
     {
-        PdfGraphicsState glyphState = Copy(glyphResources, RenderingParameters.ForType3Rendering());
+        PdfGraphicsState glyphState = Copy(glyphResources, RenderingParameters);
 
         // The CTM is the one parameter a glyph description does not inherit (ISO 32000-2 9.6.4): it starts at the
         // identity in glyph space, and the glyph's group carries the font matrix and the text rendering matrix that

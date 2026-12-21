@@ -124,7 +124,7 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
     /// </summary>
     internal PdfRectangle? GetGlyphBoundingBox(PdfType3CharacterInfo info)
     {
-        PdfRectangle? boundingBox = info.Metrics.BoundingBox;
+        PdfRectangle? boundingBox = info.Description.BoundingBox;
 
         if (boundingBox != null && boundingBox.Value.Width > 0 && boundingBox.Value.Height > 0)
         {
@@ -186,7 +186,7 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
         PdfGraphicsState charState = sourceState.CloneForType3Glyph(glyphResources, glyphClipBounds);
 
         if (_lastRecordings.TryGetValue(info, out PdfType3GlyphRecording? lastRecording)
-            && lastRecording.Matches(charState, info.IsColored))
+            && lastRecording.Matches(charState))
         {
             return lastRecording.Recording;
         }
@@ -196,7 +196,7 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
         PdfContentStreamRenderer contentRenderer = new(renderer, glyphHost);
         PdfParseContext parseContext = new(content.Value.Span, Document);
         PdfCommandRecorder recorder = new();
-        _lastRecordings[info] = new PdfType3GlyphRecording(recorder, charState);
+        _lastRecordings[info] = new PdfType3GlyphRecording(recorder, charState, info.Description);
 
         PdfContentStreamScope contentStreamScope = new(PdfContentStreamType.Type3Glyph);
         recorder.Process(new BeginScopeCommand(contentStreamScope));
@@ -236,9 +236,9 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
 
         _contentBlocks.Add(streamBlock);
 
-        var metrics = PdfType3GlyphMetrics.Parse(streamBlock.Span, Document);
+        var description = PdfType3GlyphDescription.Parse(streamBlock.Span, Document);
 
-        return new PdfType3CharacterInfo(streamBlock, charObject.Reference.Value.ObjectNumber, metrics);
+        return new PdfType3CharacterInfo(streamBlock, charObject.Reference.Value.ObjectNumber, description);
     }
 
     /// <summary>

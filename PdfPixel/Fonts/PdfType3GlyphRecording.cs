@@ -19,10 +19,12 @@ internal sealed class PdfType3GlyphRecording
     private readonly bool _knockout;
     private readonly PdfRectangle _clipBounds;
     private readonly PdfResourceNode _resources;
+    private readonly PdfType3GlyphDescription _description;
 
-    public PdfType3GlyphRecording(PdfCommandRecorder recording, PdfGraphicsState glyphState)
+    public PdfType3GlyphRecording(PdfCommandRecorder recording, PdfGraphicsState glyphState, in PdfType3GlyphDescription description)
     {
         Recording = recording;
+        _description = description;
         _fillPaint = glyphState.FillPaint;
         _strokePaint = glyphState.StrokePaint;
         _textState = glyphState.TextState;
@@ -42,18 +44,21 @@ internal sealed class PdfType3GlyphRecording
     /// Returns whether the glyph description, started in <paramref name="glyphState"/>, records the same as
     /// <see cref="Recording"/>: a colored glyph with the same paints, an uncolored one with the same stroke style, alpha,
     /// alpha source and blend mode (ISO 32000-2 8.6.8); the text state, soft mask presence and knockout only when the
-    /// glyph shows text; the same clip bounds and resources.
+    /// glyph shows text; the clip bounds only when it paints a shading or shows text; the resources only when it names
+    /// one.
     /// </summary>
-    public bool Matches(PdfGraphicsState glyphState, bool isColored)
+    public bool Matches(PdfGraphicsState glyphState)
     {
         // The glyph description is the same content stream every time, so text it showed once it shows again; one that
         // showed none never reads the text state, which positioning operators alone change without painting. An inherited
         // soft mask is applied where the glyph is drawn, not recorded; only text objects inside the glyph read whether one
-        // is set, as they read knockout. A soft mask the glyph sets itself is its own content.
+        // is set, as they read knockout. A soft mask the glyph sets itself is its own content. The clip bounds place a
+        // shading and the clip of the Type 3 glyphs the glyph shows; the clip itself is applied where the glyph is drawn.
         bool showsText = (Recording.Features & PdfRecordingFeatures.Text) != 0;
+        bool readsClipBounds = showsText || _description.PaintsShading;
         bool samePaints;
 
-        if (isColored)
+        if (_description.BoundingBox == null)
         {
             samePaints = _fillPaint.Equals(glyphState.FillPaint)
                 && _strokePaint.Equals(glyphState.StrokePaint);
@@ -67,8 +72,8 @@ internal sealed class PdfType3GlyphRecording
 
         return samePaints
             && (!showsText || HasSameTextObjects(glyphState))
-            && _clipBounds == glyphState.ClipBounds
-            && ReferenceEquals(_resources, glyphState.InheritedResources);
+            && (!readsClipBounds || _clipBounds == glyphState.ClipBounds)
+            && (!_description.UsesResources || ReferenceEquals(_resources, glyphState.InheritedResources));
     }
 
     private bool HasSameTextObjects(PdfGraphicsState glyphState)
