@@ -32,6 +32,9 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     // The paint a group is composited with when the PDF gives it none: Normal, opaque, the default color conversion.
     private static readonly PdfPaint DefaultGroupPaint = new(PdfPaintStyle.Fill);
 
+    // The opaque color the content of an uncolored Type 3 glyph is drawn in when its coverage is rasterized.
+    private static readonly PdfPaint Type3StencilTintPaint = new(PdfPaintStyle.Fill);
+
     // The group of a text object under text knockout (ISO 32000-2 9.3.8).
     private static readonly PdfTransparencyGroupContext TextObjectGroup = new(null, isolated: false, knockout: true);
 
