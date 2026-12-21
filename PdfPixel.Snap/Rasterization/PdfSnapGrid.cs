@@ -30,9 +30,14 @@ public static class PdfSnapGrid
     /// </summary>
     internal const float SmoothnessTolerance = 1f / 256;
 
-    // Distance in device pixels within which coordinates computed in float count as the same, so that a
+    // Least distance in device pixels within which coordinates computed in float count as the same, so that a
     // rectangle placed exactly on a pixel boundary does not gain a pixel from rounding error.
     private const float CoordinateTolerance = 1f / 1024;
+
+    // Error of a device coordinate computed in float, relative to the magnitude of the terms it sums: a few roundings
+    // of 2^-24 each, from composing the matrix and mapping through it. Terms far larger than the coordinate, a page
+    // pixel far from the origin less the offset of the tile holding it, raise the tolerance above the least one.
+    private const float RelativeMappingError = 4f / (1 << 24);
 
     // Bound on pixel coordinates, far outside any surface, so that huge or infinite geometry stays an int.
     private const double CoordinateLimit = 1 << 24;
@@ -97,11 +102,12 @@ public static class PdfSnapGrid
     /// </summary>
     internal static PdfIntegerRectangle? GetRectanglePixels(in PdfRectangle rectangle, in PdfMatrix deviceMatrix)
     {
-        PdfRectangle? deviceRectangle = MapAxisAligned(rectangle, deviceMatrix);
+        PdfSize tolerance = GetTolerance(GetTermMagnitudes(rectangle, deviceMatrix));
+        PdfRectangle? deviceRectangle = MapAxisAligned(rectangle, deviceMatrix, tolerance);
 
         if (deviceRectangle != null)
         {
-            return GetCenteredPixels(deviceRectangle.Value);
+            return GetCenteredPixels(deviceRectangle.Value, tolerance);
         }
         else
         {
@@ -115,11 +121,12 @@ public static class PdfSnapGrid
     /// </summary>
     internal static PdfIntegerRectangle? GetImagePixels(in PdfRectangle footprint, in PdfMatrix deviceMatrix)
     {
-        PdfRectangle? deviceRectangle = MapAxisAligned(footprint, deviceMatrix);
+        PdfSize tolerance = GetTolerance(GetTermMagnitudes(footprint, deviceMatrix));
+        PdfRectangle? deviceRectangle = MapAxisAligned(footprint, deviceMatrix, tolerance);
 
         if (deviceRectangle != null)
         {
-            return GetCenteredPixels(deviceRectangle.Value);
+            return GetCenteredPixels(deviceRectangle.Value, tolerance);
         }
         else
         {
@@ -129,10 +136,14 @@ public static class PdfSnapGrid
 
     /// <summary>
     /// Returns whether the unit square <paramref name="unitToDevice"/> maps keeps its axes along the device's, neither
-    /// skewed nor turned by a quarter, within the grid's coordinate tolerance.
+    /// skewed nor turned by a quarter, within the float error of its scale.
     /// </summary>
     internal static bool IsUnturned(in PdfMatrix unitToDevice)
-        => Math.Abs(unitToDevice.SkewX) <= CoordinateTolerance && Math.Abs(unitToDevice.SkewY) <= CoordinateTolerance;
+    {
+        float tolerance = GetTolerance(Math.Abs(unitToDevice.ScaleX) + Math.Abs(unitToDevice.ScaleY));
+
+        return Math.Abs(unitToDevice.SkewX) <= tolerance && Math.Abs(unitToDevice.SkewY) <= tolerance;
+    }
 
     /// <summary>
     /// Replaces the content of <paramref name="edges"/> with the device outline of an image footprint, at least one
@@ -309,14 +320,49 @@ public static class PdfSnapGrid
         }
     }
 
-    private static PdfRectangle? MapAxisAligned(in PdfRectangle rectangle, in PdfMatrix deviceMatrix)
+    /// <summary>
+    /// Returns, per device axis, the largest magnitude of the terms <paramref name="deviceMatrix"/> sums when it maps a
+    /// point of <paramref name="rectangle"/>: the farthest corner mapped through the magnitudes of the matrix's entries.
+    /// </summary>
+    private static PdfSize GetTermMagnitudes(in PdfRectangle rectangle, in PdfMatrix deviceMatrix)
+    {
+        PdfMatrix magnitudes = new(
+            Math.Abs(deviceMatrix.ScaleX),
+            Math.Abs(deviceMatrix.SkewX),
+            Math.Abs(deviceMatrix.TranslateX),
+            Math.Abs(deviceMatrix.SkewY),
+            Math.Abs(deviceMatrix.ScaleY),
+            Math.Abs(deviceMatrix.TranslateY));
+        PdfPoint farthestCorner = new(
+            Math.Max(Math.Abs(rectangle.Left), Math.Abs(rectangle.Right)),
+            Math.Max(Math.Abs(rectangle.Top), Math.Abs(rectangle.Bottom)));
+
+        PdfPoint mappedCorner = magnitudes.MapPoint(farthestCorner);
+
+        return new PdfSize(mappedCorner.X, mappedCorner.Y);
+    }
+
+    /// <summary>
+    /// Returns, per device axis, the tolerance of device coordinates computed in float from terms of
+    /// <paramref name="termMagnitudes"/> together.
+    /// </summary>
+    private static PdfSize GetTolerance(in PdfSize termMagnitudes)
+        => new(GetTolerance(termMagnitudes.Width), GetTolerance(termMagnitudes.Height));
+
+    /// <summary>
+    /// Returns the tolerance of a device coordinate computed in float from terms of <paramref name="termMagnitude"/>
+    /// together, never below the least coordinate tolerance.
+    /// </summary>
+    private static float GetTolerance(float termMagnitude) => Math.Max(CoordinateTolerance, termMagnitude * RelativeMappingError);
+
+    private static PdfRectangle? MapAxisAligned(in PdfRectangle rectangle, in PdfMatrix deviceMatrix, in PdfSize tolerance)
     {
         PdfQuadrilateral corners = deviceMatrix.MapQuadrilateral(rectangle);
         PdfRectangle bounds = corners.Bounds;
-        bool isAxisAligned = IsBoundsCorner(corners.First, bounds)
-            && IsBoundsCorner(corners.Second, bounds)
-            && IsBoundsCorner(corners.Third, bounds)
-            && IsBoundsCorner(corners.Fourth, bounds);
+        bool isAxisAligned = IsBoundsCorner(corners.First, bounds, tolerance)
+            && IsBoundsCorner(corners.Second, bounds, tolerance)
+            && IsBoundsCorner(corners.Third, bounds, tolerance)
+            && IsBoundsCorner(corners.Fourth, bounds, tolerance);
 
         if (isAxisAligned)
         {
@@ -332,12 +378,12 @@ public static class PdfSnapGrid
     // pixel can paint nothing. Writers draw rules and table borders as a 1x1 image stretched to a hairline, which
     // other viewers show at every zoom; by the spec they would come and go as the zoom changes. An image therefore
     // paints at least one pixel per axis: the one holding its middle.
-    private static PdfIntegerRectangle GetCenteredPixels(in PdfRectangle bounds)
+    private static PdfIntegerRectangle GetCenteredPixels(in PdfRectangle bounds, in PdfSize tolerance)
     {
-        int left = ToIndex(Math.Ceiling(bounds.Left - 0.5 - CoordinateTolerance));
-        int top = ToIndex(Math.Ceiling(bounds.Top - 0.5 - CoordinateTolerance));
-        int right = ToIndex(Math.Ceiling(bounds.Right - 0.5 - CoordinateTolerance));
-        int bottom = ToIndex(Math.Ceiling(bounds.Bottom - 0.5 - CoordinateTolerance));
+        int left = ToIndex(Math.Ceiling(bounds.Left - 0.5 - tolerance.Width));
+        int top = ToIndex(Math.Ceiling(bounds.Top - 0.5 - tolerance.Height));
+        int right = ToIndex(Math.Ceiling(bounds.Right - 0.5 - tolerance.Width));
+        int bottom = ToIndex(Math.Ceiling(bounds.Bottom - 0.5 - tolerance.Height));
 
         if (right <= left)
         {
@@ -354,12 +400,12 @@ public static class PdfSnapGrid
         return new PdfIntegerRectangle(left, top, right, bottom);
     }
 
-    private static bool IsBoundsCorner(in PdfPoint point, in PdfRectangle bounds)
+    private static bool IsBoundsCorner(in PdfPoint point, in PdfRectangle bounds, in PdfSize tolerance)
     {
-        bool onVerticalSide = Math.Abs(point.X - bounds.Left) <= CoordinateTolerance
-            || Math.Abs(point.X - bounds.Right) <= CoordinateTolerance;
-        bool onHorizontalSide = Math.Abs(point.Y - bounds.Top) <= CoordinateTolerance
-            || Math.Abs(point.Y - bounds.Bottom) <= CoordinateTolerance;
+        bool onVerticalSide = Math.Abs(point.X - bounds.Left) <= tolerance.Width
+            || Math.Abs(point.X - bounds.Right) <= tolerance.Width;
+        bool onHorizontalSide = Math.Abs(point.Y - bounds.Top) <= tolerance.Height
+            || Math.Abs(point.Y - bounds.Bottom) <= tolerance.Height;
 
         return onVerticalSide && onHorizontalSide;
     }
