@@ -63,7 +63,7 @@ public sealed class FontProvider : IDisposable
 
         SfntPdfTypeface? characterTypeface = (!string.IsNullOrEmpty(unicode)) ? ResolveByCharacter(substitutionInfo, unicode) : null;
 
-        return characterTypeface ?? GetSubstitutorFallbackTypeface();
+        return characterTypeface ?? GetSubstitutorFallbackTypeface(substitutionInfo);
     }
 
     /// <summary>
@@ -108,16 +108,24 @@ public sealed class FontProvider : IDisposable
     }
 
     /// <summary>
-    /// Returns the font source's own last-resort typeface.
+    /// Returns the font source's own last-resort typeface, or, when the source has none, the embedded Standard 14
+    /// Helvetica in the style <paramref name="substitutionInfo"/> asks for.
     /// </summary>
-    private SfntPdfTypeface GetSubstitutorFallbackTypeface()
+    private SfntPdfTypeface GetSubstitutorFallbackTypeface(in PdfSubstitutionInfo substitutionInfo)
     {
         if (_fallback == null)
         {
             _fallback = _substitutor.GetFallbackTypeface();
         }
 
-        return _fallback;
+        if (_fallback != null)
+        {
+            return _fallback;
+        }
+        else
+        {
+            return GetStandard14Fallback(substitutionInfo);
+        }
     }
 
     /// <summary>

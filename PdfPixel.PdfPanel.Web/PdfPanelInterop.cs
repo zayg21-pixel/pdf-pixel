@@ -42,7 +42,7 @@ internal static partial class PdfPanelInterop
 
     private static readonly object DocumentLocker = new();
 
-    // TODO: The browser has no system fonts, so the fallback family cannot load; fonts to substitute are still to be supplied.
+    // TODO [MEDIUM]: The browser has no system fonts; fonts to substitute are still to be supplied.
     private static readonly PdfDocumentReader DocumentReader = new(LoggerFactory, new PdfFontSubstitutor([], "Helvetica", LoggerFactory), MemoryPool);
 
     private static bool _isInitialized;

@@ -29,6 +29,6 @@ public interface IFontSubstitutor
     /// Loads the source's own last-resort typeface, used when no family and no character lookup
     /// produced a match.
     /// </summary>
-    /// <returns>A newly constructed typeface; never <see langword="null"/>.</returns>
-    SfntPdfTypeface GetFallbackTypeface();
+    /// <returns>A newly constructed typeface, or <see langword="null"/> when the source has none.</returns>
+    SfntPdfTypeface? GetFallbackTypeface();
 }

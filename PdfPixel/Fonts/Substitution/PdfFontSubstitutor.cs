@@ -104,11 +104,11 @@ public sealed class PdfFontSubstitutor : IFontSubstitutor
     }
 
     /// <inheritdoc />
-    public SfntPdfTypeface GetFallbackTypeface()
+    public SfntPdfTypeface? GetFallbackTypeface()
     {
         PdfSubstitutionInfo fallbackInfo = new(_fallbackFamily, PdfSubstitutionInfo.NormalWeight, PdfSubstitutionInfo.NormalWidth, italicAngle: 0f);
 
-        return ResolveByFamilyName(fallbackInfo) ?? throw new InvalidOperationException($"The fallback family {_fallbackFamily} is not among the fonts found.");
+        return ResolveByFamilyName(fallbackInfo);
     }
 
     /// <summary>
