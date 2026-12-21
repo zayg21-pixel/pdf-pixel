@@ -12,7 +12,10 @@ public sealed class PdfType3CharacterInfo
     /// <summary>
     /// Gets a singleton instance representing an undefined character (no character procedure/description available).
     /// </summary>
-    public static PdfType3CharacterInfo Undefined { get; } = new(content: null, 0, new PdfType3GlyphDescription(PdfSize.Empty, boundingBox: null, usesResources: false, paintsShading: false));
+    public static PdfType3CharacterInfo Undefined { get; } = new(
+        content: null,
+        0,
+        new PdfType3GlyphDescription(PdfSize.Empty, boundingBox: null, usesResources: false, paintsShading: false, strokes: false));
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PdfType3CharacterInfo"/> class.

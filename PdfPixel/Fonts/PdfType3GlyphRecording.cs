@@ -42,10 +42,10 @@ internal sealed class PdfType3GlyphRecording
 
     /// <summary>
     /// Returns whether the glyph description, started in <paramref name="glyphState"/>, records the same as
-    /// <see cref="Recording"/>: a colored glyph with the same paints, an uncolored one with the same stroke style, alpha,
-    /// alpha source and blend mode (ISO 32000-2 8.6.8); the text state, soft mask presence and knockout only when the
-    /// glyph shows text; the clip bounds only when it paints a shading or shows text; the resources only when it names
-    /// one.
+    /// <see cref="Recording"/>: a colored glyph with the same paints, an uncolored one with the same alpha, alpha source and
+    /// blend mode, and stroke style (ISO 32000-2 8.6.8); the stroke paint only when the glyph strokes or shows text; the
+    /// text state, soft mask presence and knockout only when it shows text; the clip bounds only when it paints a shading
+    /// or shows text; the resources only when it names one.
     /// </summary>
     public bool Matches(PdfGraphicsState glyphState)
     {
@@ -56,18 +56,18 @@ internal sealed class PdfType3GlyphRecording
         // shading and the clip of the Type 3 glyphs the glyph shows; the clip itself is applied where the glyph is drawn.
         bool showsText = (Recording.Features & PdfRecordingFeatures.Text) != 0;
         bool readsClipBounds = showsText || _description.PaintsShading;
+        bool readsStrokePaint = showsText || _description.Strokes;
         bool samePaints;
 
         if (_description.BoundingBox == null)
         {
             samePaints = _fillPaint.Equals(glyphState.FillPaint)
-                && _strokePaint.Equals(glyphState.StrokePaint);
+                && (!readsStrokePaint || _strokePaint.Equals(glyphState.StrokePaint));
         }
         else
         {
             samePaints = HasSameCompositing(_fillPaint, glyphState.FillPaint)
-                && HasSameCompositing(_strokePaint, glyphState.StrokePaint)
-                && Equals(_strokePaint.StrokeStyle, glyphState.StrokePaint.StrokeStyle);
+                && (!readsStrokePaint || HasSameStroking(glyphState.StrokePaint));
         }
 
         return samePaints
@@ -81,6 +81,12 @@ internal sealed class PdfType3GlyphRecording
         return _textState.Equals(glyphState.TextState)
             && _hasSoftMask == (glyphState.SoftMask != null)
             && _knockout == glyphState.Knockout;
+    }
+
+    private bool HasSameStroking(PdfPaint strokePaint)
+    {
+        return HasSameCompositing(_strokePaint, strokePaint)
+            && Equals(_strokePaint.StrokeStyle, strokePaint.StrokeStyle);
     }
 
     private static bool HasSameCompositing(PdfPaint recordedPaint, PdfPaint paint)

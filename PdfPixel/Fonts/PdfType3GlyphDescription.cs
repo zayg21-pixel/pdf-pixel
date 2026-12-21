@@ -8,19 +8,20 @@ namespace PdfPixel.Fonts;
 
 /// <summary>
 /// What a Type 3 glyph description declares and uses: the metrics of its d0 or d1 operator (ISO 32000-2 9.6.5),
-/// whether it names resources and whether it paints a shading.
+/// whether it names resources, whether it paints a shading and whether it strokes.
 /// </summary>
 public readonly struct PdfType3GlyphDescription
 {
     /// <summary>
     /// Initializes a new description from a glyph's advancement, optional bounding box and what it uses.
     /// </summary>
-    public PdfType3GlyphDescription(in PdfSize advancement, PdfRectangle? boundingBox, bool usesResources, bool paintsShading)
+    public PdfType3GlyphDescription(in PdfSize advancement, PdfRectangle? boundingBox, bool usesResources, bool paintsShading, bool strokes)
     {
         Advancement = advancement;
         BoundingBox = boundingBox;
         UsesResources = usesResources;
         PaintsShading = paintsShading;
+        Strokes = strokes;
     }
 
     /// <summary>
@@ -45,8 +46,14 @@ public readonly struct PdfType3GlyphDescription
     public bool PaintsShading { get; }
 
     /// <summary>
+    /// Gets a value indicating whether the glyph description strokes a path, or invokes an XObject, which may be a form
+    /// that strokes.
+    /// </summary>
+    public bool Strokes { get; }
+
+    /// <summary>
     /// Reads the description of a glyph: the metrics of its first d0 or d1 operator, and over all its operators whether it
-    /// names a resource or paints a shading.
+    /// names a resource, paints a shading or strokes.
     /// </summary>
     internal static PdfType3GlyphDescription Parse(in ReadOnlySpan<byte> content, IPdfDocumentInternal document)
     {
@@ -58,6 +65,7 @@ public readonly struct PdfType3GlyphDescription
         var hasMetrics = false;
         var usesResources = false;
         var paintsShading = false;
+        var strokes = false;
 
         while (parser.TryReadContentStreamValue(out PdfContentStreamValue value))
         {
@@ -119,6 +127,21 @@ public readonly struct PdfType3GlyphDescription
                     break;
                 }
                 case PdfOperator.InvokeXObject:
+                {
+                    usesResources = true;
+                    strokes = true;
+                    break;
+                }
+                case PdfOperator.Stroke:
+                case PdfOperator.CloseAndStroke:
+                case PdfOperator.FillAndStroke:
+                case PdfOperator.FillAndStrokeEvenOdd:
+                case PdfOperator.CloseFillAndStroke:
+                case PdfOperator.CloseFillAndStrokeEvenOdd:
+                {
+                    strokes = true;
+                    break;
+                }
                 case PdfOperator.TextFont:
                 case PdfOperator.GraphicsStateParameters:
                 {
@@ -150,7 +173,7 @@ public readonly struct PdfType3GlyphDescription
             operandStack.Clear();
         }
 
-        return new PdfType3GlyphDescription(advancement, boundingBox, usesResources, paintsShading);
+        return new PdfType3GlyphDescription(advancement, boundingBox, usesResources, paintsShading, strokes);
     }
 
     /// <summary>
