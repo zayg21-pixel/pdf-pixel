@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 namespace PdfPixel.PdfPanel.Scheduling;
 
 /// <summary>
-/// Work item that waits for an idle delay, then trims the document's memory pool under the document lock.
+/// Work item that waits for an idle delay, then trims the document's memory pool.
 /// </summary>
 internal sealed class PdfMemoryPoolTrimWorkItem : IWorkItem
 {
@@ -31,10 +31,6 @@ internal sealed class PdfMemoryPoolTrimWorkItem : IWorkItem
     public async ValueTask ProcessAsync()
     {
         await Task.Delay(_idleDelay, _cancellationToken).ConfigureAwait(false);
-
-        lock (_panelDocument.DocumentLocker)
-        {
-            _panelDocument.Document.MemoryPool.Trim();
-        }
+        _panelDocument.Document.MemoryPool.Trim();
     }
 }

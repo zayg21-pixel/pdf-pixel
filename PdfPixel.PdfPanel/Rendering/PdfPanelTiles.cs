@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Annotations;
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Commands;
 using PdfPixel.Commands.Execution;
 using PdfPixel.Geometry;
@@ -33,6 +34,8 @@ public sealed class PdfPanelTiles : IDisposable
     private readonly PdfPanelGraphics _graphics;
     private readonly IPdfPanelRasterTargetFactory _targetFactory;
     private readonly ILogger<PdfSnapSurface> _surfaceLogger;
+    private readonly PdfSnapCache _snapCache = new();
+    private readonly PdfSnapSurfaceParameters _surfaceParameters;
     private readonly Dictionary<int, PdfPageTiles> _pages = [];
     private readonly HashSet<int> _changedPageNumbers = [];
 
@@ -43,6 +46,7 @@ public sealed class PdfPanelTiles : IDisposable
         _targetFactory = targetFactory ?? throw new ArgumentNullException(nameof(targetFactory));
         _panelDocument = context.Document;
         _surfaceLogger = _panelDocument.Document.LoggerFactory.CreateLogger<PdfSnapSurface>();
+        _surfaceParameters = new PdfSnapSurfaceParameters(PdfDeviceRgbColorSpaceConverter.Instance, _panelDocument.Document.MemoryPool, _snapCache);
         _panelDocument.TilesRasterized += OnTilesRasterized;
     }
 
@@ -241,19 +245,16 @@ public sealed class PdfPanelTiles : IDisposable
 
     private void ReturnTiles(List<PdfPageTile> tiles)
     {
-        lock (_panelDocument.DocumentLocker)
+        foreach (PdfPageTile tile in tiles)
         {
-            foreach (PdfPageTile tile in tiles)
+            if (tile.Target != null)
             {
-                if (tile.Target != null)
-                {
-                    _targetFactory.Release(tile.Target);
-                }
+                _targetFactory.Release(tile.Target);
+            }
 
-                if (tile.Content != null)
-                {
-                    tile.Content.Value.Dispose();
-                }
+            if (tile.Content != null)
+            {
+                tile.Content.Value.Dispose();
             }
         }
     }
@@ -328,10 +329,7 @@ public sealed class PdfPanelTiles : IDisposable
 
             if (content == null)
             {
-                lock (_panelDocument.DocumentLocker)
-                {
-                    content = _panelDocument.Document.MemoryPool.Rent(tile.Samples.RowBytes * tile.Samples.Height, (int)PdfPanelMemoryCategory.TileContent);
-                }
+                content = _panelDocument.Document.MemoryPool.Rent(tile.Samples.RowBytes * tile.Samples.Height, (int)PdfPanelMemoryCategory.TileContent);
             }
 
             CopyRows(tile.Samples, content.Value);
@@ -417,23 +415,26 @@ public sealed class PdfPanelTiles : IDisposable
                     new PdfRectangle(0, 0, tile.Pixels.Width, tile.Pixels.Height),
                     DrawObserver);
 
-                lock (_panelDocument.DocumentLocker)
-                {
-                    using PdfSnapSurface surface = new(samples, _panelDocument.Scheduler.SurfaceParameters, executionContext, _surfaceLogger);
-                    PdfPageContentTiler.TransformToTile(surface, tile.Pixels, tile.Scale);
+                using PdfSnapSurface surface = new(samples, _surfaceParameters, executionContext, _surfaceLogger);
+                PdfPageContentTiler.TransformToTile(surface, tile.Pixels, tile.Scale);
 
-                    if (annotations != null)
+                if (annotations != null)
+                {
+                    // TODO: [MEDIUM] inspect the annotation recording once and draw it without the document locker when it holds
+                    // nothing that reads the document (images, text, shadings with lazily read data): almost always it is
+                    // plain graphics
+                    lock (_panelDocument.DocumentLocker)
                     {
                         surface.Save();
                         surface.Concat(page.PdfToPageMatrix);
                         surface.Process(new DrawGroupCommand(annotations));
                         surface.Restore();
                     }
+                }
 
-                    if (graphics != null)
-                    {
-                        surface.Process(new DrawGroupCommand(graphics));
-                    }
+                if (graphics != null)
+                {
+                    surface.Process(new DrawGroupCommand(graphics));
                 }
             }
         }
@@ -482,5 +483,6 @@ public sealed class PdfPanelTiles : IDisposable
         }
 
         _pages.Clear();
+        _snapCache.Clear();
     }
 }

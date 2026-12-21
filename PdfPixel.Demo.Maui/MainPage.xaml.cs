@@ -24,7 +24,7 @@ public partial class MainPage : ContentPage
         InitializeComponent();
 
         _loggerFactory = loggerFactory;
-        PdfMemoryPool memoryPool = new();
+        PdfMemoryPool memoryPool = new(isThreadSafe: true);
         _reader = new PdfDocumentReader(loggerFactory, PdfFontSubstitutorFactory.Create(loggerFactory), memoryPool);
 
         PdfPanelConfiguration configuration = new()

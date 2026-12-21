@@ -33,6 +33,17 @@ public sealed class PdfPanelDocument : IDisposable
     {
         Document = document ?? throw new ArgumentNullException(nameof(document));
         DocumentLocker = documentLocker ?? throw new ArgumentNullException(nameof(documentLocker));
+
+        if (processingQueue == null)
+        {
+            throw new ArgumentNullException(nameof(processingQueue));
+        }
+
+        if (processingQueue.IsConcurrent && !document.MemoryPool.IsThreadSafe)
+        {
+            throw new ArgumentException("A concurrent processing queue needs a thread-safe memory pool.", nameof(document));
+        }
+
         SynchronizationContext = synchronizationContext;
         _pages = new PdfPanelPage[document.Pages.Count];
 
@@ -77,8 +88,7 @@ public sealed class PdfPanelDocument : IDisposable
     public IPdfDocument Document { get; }
 
     /// <summary>
-    /// Synchronizes access to <see cref="Document"/> and its memory pool; given by the owner of both, and shared by every
-    /// document sharing that pool.
+    /// Synchronizes access to <see cref="Document"/>; given by its owner.
     /// </summary>
     public object DocumentLocker { get; }
 
@@ -179,12 +189,9 @@ public sealed class PdfPanelDocument : IDisposable
         }
         finally
         {
-            lock (DocumentLocker)
+            foreach (PdfPageRasterizedTile tile in tiles.Tiles)
             {
-                foreach (PdfPageRasterizedTile tile in tiles.Tiles)
-                {
-                    tile.Raster.Dispose();
-                }
+                tile.Raster.Dispose();
             }
         }
     }
@@ -213,21 +220,7 @@ public sealed class PdfPanelDocument : IDisposable
         }
         finally
         {
-            if (thumbnail.Raster != null)
-            {
-                ReleaseRaster(thumbnail.Raster);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Returns <paramref name="raster"/>, read by the panel, to the memory pool under <see cref="DocumentLocker"/>.
-    /// </summary>
-    private void ReleaseRaster(PdfPageRaster raster)
-    {
-        lock (DocumentLocker)
-        {
-            raster.Dispose();
+            thumbnail.Raster?.Dispose();
         }
     }
 
@@ -251,21 +244,25 @@ public sealed class PdfPanelDocument : IDisposable
     /// <summary>
     /// Generates <see cref="PdfPanelDocument"/> from PDF document.
     /// </summary>
-    /// <param name="document">PDF document.</param>
-    /// <param name="documentLocker">Synchronizes access to <paramref name="document"/> and its memory pool.</param>
+    /// <param name="document">PDF document, whose memory pool is thread-safe.</param>
+    /// <param name="documentLocker">Synchronizes access to <paramref name="document"/>.</param>
     /// <param name="loggerFactory">Logger factory instance.</param>
     /// <param name="synchronizationContext">
     /// Synchronization context page content notifications are posted to, or <see langword="null"/> to raise them on the decoding thread.
     /// </param>
     /// <returns><see cref="PdfPanelDocument"/>.</returns>
     public static PdfPanelDocument FromDocument(IPdfDocument document, object documentLocker, ILoggerFactory loggerFactory, SynchronizationContext? synchronizationContext)
-        => FromDocument(document, documentLocker, new SequentialWorkQueue(loggerFactory.CreateLogger<SequentialWorkQueue>()), new PdfNonYieldingObserverFactory(), synchronizationContext);
+    {
+        SequentialWorkQueue processingQueue = new(loggerFactory.CreateLogger<SequentialWorkQueue>(), isConcurrent: true);
+
+        return FromDocument(document, documentLocker, processingQueue, new PdfNonYieldingObserverFactory(), synchronizationContext);
+    }
 
     /// <summary>
     /// Generates <see cref="PdfPanelDocument"/> from PDF document.
     /// </summary>
-    /// <param name="document">PDF document.</param>
-    /// <param name="documentLocker">Synchronizes access to <paramref name="document"/> and its memory pool.</param>
+    /// <param name="document">PDF document, whose memory pool is thread-safe when <paramref name="processingQueue"/> is concurrent.</param>
+    /// <param name="documentLocker">Synchronizes access to <paramref name="document"/>.</param>
     /// <param name="processingQueue">Queue the page content is decoded on.</param>
     /// <param name="observerFactory">Factory of the execution observers the page content is decoded with.</param>
     /// <param name="synchronizationContext">

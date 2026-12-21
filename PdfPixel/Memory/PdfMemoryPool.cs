@@ -1,12 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace PdfPixel.Memory;
 
 /// <summary>
 /// Memory kept for reuse across every category it is rented for, with the bytes each category holds counted. The pool
 /// keeps what it allocates until it is trimmed. A block up to a segment long is a piece of an array of one segment; a
-/// longer block takes consecutive segments of an array of several, which serves no other blocks.
+/// longer block takes consecutive segments of an array of several, which serves no other blocks. A pool that is not
+/// thread-safe is used by one thread at a time, the caller synchronizes.
 /// </summary>
 public sealed partial class PdfMemoryPool : IDisposable
 {
@@ -29,6 +31,7 @@ public sealed partial class PdfMemoryPool : IDisposable
     private readonly long[] _categorySizes;
     private readonly PdfMemoryArray _emptyArray;
     private readonly PdfMemoryFreeLists _freeLists;
+    private readonly object _gate = new();
     private long _heldBytes;
     private long _rentedBytes;
     private long _allocatedBytes;
@@ -37,8 +40,9 @@ public sealed partial class PdfMemoryPool : IDisposable
     /// <summary>
     /// Initializes an empty pool with the default categories, segments and initial capacity.
     /// </summary>
-    public PdfMemoryPool()
-        : this(DefaultCategoryCount, DefaultSegmentLength, DefaultSmallestBlockLength, DefaultInitialCapacity)
+    /// <param name="isThreadSafe">Whether the pool can be used by several threads at once.</param>
+    public PdfMemoryPool(bool isThreadSafe = false)
+        : this(DefaultCategoryCount, DefaultSegmentLength, DefaultSmallestBlockLength, DefaultInitialCapacity, isThreadSafe)
     {
     }
 
@@ -51,7 +55,8 @@ public sealed partial class PdfMemoryPool : IDisposable
     /// </param>
     /// <param name="smallestBlockLength">The fewest bytes a block holds, a power of two up to the segment length.</param>
     /// <param name="initialCapacity">The most bytes <see cref="Trim()"/> keeps.</param>
-    public PdfMemoryPool(int categoryCount, int segmentLength, int smallestBlockLength, long initialCapacity)
+    /// <param name="isThreadSafe">Whether the pool can be used by several threads at once.</param>
+    public PdfMemoryPool(int categoryCount, int segmentLength, int smallestBlockLength, long initialCapacity, bool isThreadSafe = false)
     {
         if (categoryCount <= 0)
         {
@@ -80,7 +85,13 @@ public sealed partial class PdfMemoryPool : IDisposable
         _freeLists = new PdfMemoryFreeLists(SmallestOrder, SegmentOrder);
         _emptyArray = new PdfMemoryArray(this, segmentCount: 0);
         _initialCapacity = initialCapacity;
+        IsThreadSafe = isThreadSafe;
     }
+
+    /// <summary>
+    /// Gets whether the pool can be used by several threads at once.
+    /// </summary>
+    public bool IsThreadSafe { get; }
 
     /// <summary>
     /// Gets the bytes held now by each category's blocks, indexed by category.
@@ -116,20 +127,31 @@ public sealed partial class PdfMemoryPool : IDisposable
             return new PdfMemoryBlock(_emptyArray, offset: 0, length: 0, size: 0, category, generation: 0);
         }
 
-        if (_isDisposed)
-        {
-            throw new ObjectDisposedException(nameof(PdfMemoryPool));
-        }
+        var lockTaken = false;
 
-        if (length > SegmentLength)
+        try
         {
-            var segmentCount = (int)(((long)length + SegmentLength - 1) / SegmentLength);
+            EnterLock(ref lockTaken);
 
-            return RentSegments(segmentCount, length, category);
+            if (_isDisposed)
+            {
+                throw new ObjectDisposedException(nameof(PdfMemoryPool));
+            }
+
+            if (length > SegmentLength)
+            {
+                var segmentCount = (int)(((long)length + SegmentLength - 1) / SegmentLength);
+
+                return RentSegments(segmentCount, length, category);
+            }
+            else
+            {
+                return RentPiece(GetPieceOrder(length), length, category);
+            }
         }
-        else
+        finally
         {
-            return RentPiece(GetPieceOrder(length), length, category);
+            ExitLock(lockTaken);
         }
     }
 
@@ -138,15 +160,26 @@ public sealed partial class PdfMemoryPool : IDisposable
     /// </summary>
     public PdfMemoryPoolStatistics GetStatistics()
     {
-        return new(
-            _heldBytes,
-            _rentedBytes,
-            _peakRentedBytes,
-            _arrays.Count,
-            _allocatedBytes,
-            _droppedBytes,
-            _trimCount,
-            (long[])_categorySizes.Clone());
+        var lockTaken = false;
+
+        try
+        {
+            EnterLock(ref lockTaken);
+
+            return new PdfMemoryPoolStatistics(
+                _heldBytes,
+                _rentedBytes,
+                _peakRentedBytes,
+                _arrays.Count,
+                _allocatedBytes,
+                _droppedBytes,
+                _trimCount,
+                (long[])_categorySizes.Clone());
+        }
+        finally
+        {
+            ExitLock(lockTaken);
+        }
     }
 
     /// <summary>
@@ -159,24 +192,57 @@ public sealed partial class PdfMemoryPool : IDisposable
             return;
         }
 
-        if (!array.AdvanceGeneration(offset, generation))
+        var lockTaken = false;
+
+        try
         {
-            return;
+            EnterLock(ref lockTaken);
+
+            if (!array.AdvanceGeneration(offset, generation))
+            {
+                return;
+            }
+
+            _categorySizes[category] -= size;
+            _rentedBytes -= size;
+
+            if (!_isDisposed)
+            {
+                if (size > SegmentLength)
+                {
+                    ReleaseSegments(array, offset / SegmentLength, size / SegmentLength);
+                }
+                else
+                {
+                    FreePiece(array.Segments[offset / SegmentLength], offset, GetPowerOfTwoOrder(size));
+                }
+            }
         }
-
-        _categorySizes[category] -= size;
-        _rentedBytes -= size;
-
-        if (!_isDisposed)
+        finally
         {
-            if (size > SegmentLength)
-            {
-                ReleaseSegments(array, offset / SegmentLength, size / SegmentLength);
-            }
-            else
-            {
-                FreePiece(array.Segments[offset / SegmentLength], offset, GetPowerOfTwoOrder(size));
-            }
+            ExitLock(lockTaken);
+        }
+    }
+
+    /// <summary>
+    /// Takes the pool's lock when the pool is thread-safe, setting <paramref name="lockTaken"/> once it is held.
+    /// </summary>
+    private void EnterLock(ref bool lockTaken)
+    {
+        if (IsThreadSafe)
+        {
+            Monitor.Enter(_gate, ref lockTaken);
+        }
+    }
+
+    /// <summary>
+    /// Lets go of the pool's lock when <paramref name="lockTaken"/>.
+    /// </summary>
+    private void ExitLock(bool lockTaken)
+    {
+        if (lockTaken)
+        {
+            Monitor.Exit(_gate);
         }
     }
 
@@ -373,14 +439,24 @@ public sealed partial class PdfMemoryPool : IDisposable
     /// </summary>
     public void Dispose()
     {
-        _isDisposed = true;
+        var lockTaken = false;
 
-        foreach (PdfMemoryArray array in _arrays)
+        try
         {
-            ForgetFreeSegments(array);
-        }
+            EnterLock(ref lockTaken);
+            _isDisposed = true;
 
-        _arrays.Clear();
-        _heldBytes = 0;
+            foreach (PdfMemoryArray array in _arrays)
+            {
+                ForgetFreeSegments(array);
+            }
+
+            _arrays.Clear();
+            _heldBytes = 0;
+        }
+        finally
+        {
+            ExitLock(lockTaken);
+        }
     }
 }

@@ -16,13 +16,18 @@ public sealed class SequentialWorkQueue : IWorkQueue
     private readonly ILogger<SequentialWorkQueue> _logger;
 
     /// <summary>
-    /// Initialises the queue and starts the processing loop.
+    /// Initialises the queue and starts the processing loop, whose items run on threads other than the one that
+    /// enqueues them when <paramref name="isConcurrent"/>.
     /// </summary>
-    public SequentialWorkQueue(ILogger<SequentialWorkQueue> logger)
+    public SequentialWorkQueue(ILogger<SequentialWorkQueue> logger, bool isConcurrent)
     {
         _logger = logger;
+        IsConcurrent = isConcurrent;
         ProcessingLoop();
     }
+
+    /// <inheritdoc />
+    public bool IsConcurrent { get; }
 
     /// <inheritdoc />
     public void Enqueue(IWorkItem item)

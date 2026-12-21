@@ -37,9 +37,19 @@ public sealed partial class PdfMemoryPool
             throw new ArgumentOutOfRangeException(nameof(capacity));
         }
 
-        DropUnusedArrays(capacity);
-        _peakRentedBytes = _rentedBytes;
-        _trimCount++;
+        var lockTaken = false;
+
+        try
+        {
+            EnterLock(ref lockTaken);
+            DropUnusedArrays(capacity);
+            _peakRentedBytes = _rentedBytes;
+            _trimCount++;
+        }
+        finally
+        {
+            ExitLock(lockTaken);
+        }
     }
 
     /// <summary>

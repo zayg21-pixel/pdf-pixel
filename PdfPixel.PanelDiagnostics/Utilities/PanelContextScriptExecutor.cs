@@ -19,7 +19,7 @@ internal sealed class PanelContextScriptExecutor : PanelScriptExecutor
     private const int DefaultPanelHeight = 960;
 
     private readonly ILoggerFactory _loggerFactory;
-    private readonly PdfMemoryPool _memoryPool = new();
+    private readonly PdfMemoryPool _memoryPool = new(isThreadSafe: true);
     private readonly object _documentLocker = new();
     private readonly PdfDocumentReader _reader;
     private readonly PanelSynchronizationContext _synchronizationContext;

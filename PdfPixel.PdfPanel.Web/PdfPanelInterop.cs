@@ -238,7 +238,7 @@ internal static partial class PdfPanelInterop
             resources.Document = PdfPanelDocument.FromDocument(
                 loadedDocument,
                 DocumentLocker,
-                new SequentialWorkQueue(LoggerFactory.CreateLogger<SequentialWorkQueue>()),
+                new SequentialWorkQueue(LoggerFactory.CreateLogger<SequentialWorkQueue>(), isConcurrent: false),
                 new PdfYieldingObserverFactory(resources.YieldInterval),
                 SynchronizationContext.Current);
 

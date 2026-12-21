@@ -9,6 +9,11 @@ namespace PdfPixel.PdfPanel.Scheduling;
 public interface IWorkQueue : IDisposable
 {
     /// <summary>
+    /// Gets whether items run on threads other than the one that enqueues them.
+    /// </summary>
+    bool IsConcurrent { get; }
+
+    /// <summary>
     /// Adds <paramref name="item"/> to the processing queue.
     /// </summary>
     void Enqueue(IWorkItem item);

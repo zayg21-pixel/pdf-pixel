@@ -18,7 +18,7 @@ internal sealed class PanelOpenDocument : IDisposable
     /// <summary>
     /// Reads the PDF at <paramref name="path"/> with <paramref name="reader"/> and opens it in a new panel context whose
     /// notifications are posted to <paramref name="synchronizationContext"/>; <paramref name="documentLocker"/>
-    /// synchronizes access to the document and the reader's memory pool. With <paramref name="placeholders"/>, the
+    /// synchronizes access to the document. With <paramref name="placeholders"/>, the
     /// thumbnails of the visible pages are requested after every render, saved as PNG files into
     /// <paramref name="thumbnailDirectory"/> when it is given.
     /// </summary>

@@ -38,7 +38,7 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
     private const string EmptyTabTitle = "New tab";
 
     private readonly PdfFontSubstitutor _fontSubstitutor;
-    private readonly PdfMemoryPool _memoryPool = new();
+    private readonly PdfMemoryPool _memoryPool = new(isThreadSafe: true);
     private readonly object _documentLocker = new();
     private readonly PdfDocumentReader _reader;
     private readonly ObservableLoggerFactory _loggerFactory;
