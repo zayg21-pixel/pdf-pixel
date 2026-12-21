@@ -13,6 +13,7 @@ public sealed class PdfPanelRenderer
 {
     internal const float DefaultPageCornerRadius = 0f;
     internal const bool DefaultAntialias = true;
+    internal const bool DefaultApplyOverprint = true;
     internal const int DefaultTileSize = 512;
     internal const PdfPanelTileChannelOrder DefaultTileChannelOrder = PdfPanelTileChannelOrder.Rgba;
     internal const long DefaultImageTileCacheCapacity = 32 * 1024 * 1024;
@@ -37,6 +38,11 @@ public sealed class PdfPanelRenderer
     /// If true - antialiasing is enabled for page content.
     /// </summary>
     public bool Antialias { get; set; } = DefaultAntialias;
+
+    /// <summary>
+    /// If true - page content is drawn with overprint and spot colorants, as a press would print it.
+    /// </summary>
+    public bool ApplyOverprint { get; set; } = DefaultApplyOverprint;
 
     /// <summary>
     /// Edge length of a single content tile in device pixels.

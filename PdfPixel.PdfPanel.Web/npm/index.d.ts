@@ -62,6 +62,8 @@ export interface PdfPixelConfiguration {
     /** With 'none', no thumbnail is drawn in place of a page, even when it exists. */
     thumbnailPlaceholderMode?: PdfPixelThumbnailPlaceholderMode;
     antialias?: boolean;
+    /** Draw page content with overprint and spot colorants, as a press would print it. */
+    applyOverprint?: boolean;
     /** Edge length of a single content tile, in device pixels. */
     tileSize?: number;
     /** Time in milliseconds a scrolled view waits before the content of the pages that stayed visible is decoded again; a page that comes into view is decoded at once. */

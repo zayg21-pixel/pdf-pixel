@@ -18,6 +18,7 @@ internal sealed class ContentUpdateRequest
         int tileSize,
         PdfPanelTileChannelOrder tileChannelOrder,
         bool antialias,
+        bool applyOverprint,
         PdfImageCacheParameters imageCacheParameters,
         PdfOptionalContentStates optionalContentStates,
         ContentUpdatePage[] pages)
@@ -27,6 +28,7 @@ internal sealed class ContentUpdateRequest
         TileSize = tileSize;
         TileChannelOrder = tileChannelOrder;
         Antialias = antialias;
+        ApplyOverprint = applyOverprint;
         ImageCacheParameters = imageCacheParameters;
         OptionalContentStates = optionalContentStates;
         Pages = pages;
@@ -56,6 +58,11 @@ internal sealed class ContentUpdateRequest
     /// Whether the tiles are rasterized with antialiasing.
     /// </summary>
     public bool Antialias { get; }
+
+    /// <summary>
+    /// Whether the tiles are rasterized with overprint and spot colorants.
+    /// </summary>
+    public bool ApplyOverprint { get; }
 
     /// <summary>
     /// How the decoded data of the images the tiles draw is kept.

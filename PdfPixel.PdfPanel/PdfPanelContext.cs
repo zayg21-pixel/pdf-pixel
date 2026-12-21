@@ -400,7 +400,7 @@ public sealed class PdfPanelContext : IDisposable
         for (int pageIndex = 0; pageIndex < pages.Length; pageIndex++)
         {
             PdfAnnotationStates? annotationStates = PdfPanelAnnotations.CreateStaticStates(pages[pageIndex], Scale, ReferenceScale);
-            pageSettings[pageIndex] = new PdfPageTileSettings(Renderer.Antialias, optionalContentStates, annotationStates);
+            pageSettings[pageIndex] = new PdfPageTileSettings(Renderer.Antialias, Renderer.ApplyOverprint, optionalContentStates, annotationStates);
         }
 
         ContentUpdatePage[] requestPages = Tiles.Update(pages, pageSettings, Scale, Renderer.TileSize);
@@ -443,6 +443,7 @@ public sealed class PdfPanelContext : IDisposable
             Renderer.TileSize,
             Renderer.TileChannelOrder,
             Renderer.Antialias,
+            Renderer.ApplyOverprint,
             Renderer.CreateImageCacheParameters(),
             optionalContentStates,
             requestPages);
@@ -484,7 +485,7 @@ public sealed class PdfPanelContext : IDisposable
             previousStates = pageAnnotations.CreateStaticStates(Scale, ReferenceScale, previousPage.Rotation);
         }
 
-        PdfPageTileSettings previousSettings = new(requestPage.Settings.Antialias, requestPage.Settings.OptionalContentStates, previousStates);
+        PdfPageTileSettings previousSettings = new(requestPage.Settings.Antialias, requestPage.Settings.ApplyOverprint, requestPage.Settings.OptionalContentStates, previousStates);
         PdfIntegerRectangle pagePixels = PdfPageContentTiler.GetPagePixels(requestPage.Page, Scale);
 
         foreach (PdfIntegerPoint gridPoint in requestPage.GridPoints)
@@ -503,7 +504,7 @@ public sealed class PdfPanelContext : IDisposable
 
     /// <summary>
     /// Returns whether <paramref name="request"/> was built with the current scale, tile size, tile channel order,
-    /// antialiasing, image cache capacities and <paramref name="optionalContentStates"/>.
+    /// antialiasing, overprint, image cache capacities and <paramref name="optionalContentStates"/>.
     /// </summary>
     private bool HasSettings(ContentUpdateRequest request, PdfOptionalContentStates optionalContentStates)
     {
@@ -511,6 +512,7 @@ public sealed class PdfPanelContext : IDisposable
             && request.TileSize == Renderer.TileSize
             && request.TileChannelOrder == Renderer.TileChannelOrder
             && request.Antialias == Renderer.Antialias
+            && request.ApplyOverprint == Renderer.ApplyOverprint
             && request.ImageCacheParameters.TileCacheCapacity == Renderer.ImageTileCacheCapacity
             && request.ImageCacheParameters.WholeImageCacheCapacity == Renderer.WholeImageCacheCapacity
             && request.OptionalContentStates == optionalContentStates;

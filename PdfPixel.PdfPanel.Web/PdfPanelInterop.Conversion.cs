@@ -43,6 +43,7 @@ internal static partial class PdfPanelInterop
         target.UsePageThumbnails = ReadBoolean(source, "usePageThumbnails", target.UsePageThumbnails);
         target.ThumbnailPlaceholderMode = ReadThumbnailPlaceholderMode(source, "thumbnailPlaceholderMode", target.ThumbnailPlaceholderMode);
         target.Antialias = ReadBoolean(source, "antialias", target.Antialias);
+        target.ApplyOverprint = ReadBoolean(source, "applyOverprint", target.ApplyOverprint);
         target.TileSize = ReadInt32(source, "tileSize", target.TileSize);
         target.ScrollContentUpdateDelay = ReadMilliseconds(source, "scrollContentUpdateDelay", target.ScrollContentUpdateDelay);
         target.ZoomContentUpdateDelay = ReadMilliseconds(source, "zoomContentUpdateDelay", target.ZoomContentUpdateDelay);

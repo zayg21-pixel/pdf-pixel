@@ -43,6 +43,7 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
     private PdfIntegerSize _thumbnailRenderMaximumSize = PdfPanelThumbnails.DefaultRenderMaximumSize;
     private PdfPanelThumbnailPlaceholderMode _thumbnailPlaceholderMode = DefaultThumbnailPlaceholderMode;
     private bool _antialias = PdfPanelRenderer.DefaultAntialias;
+    private bool _applyOverprint = PdfPanelRenderer.DefaultApplyOverprint;
     private int _tileSize = PdfPanelRenderer.DefaultTileSize;
     private TimeSpan _scrollContentUpdateDelay = PdfPanelRenderer.DefaultScrollContentUpdateDelay;
     private TimeSpan _zoomContentUpdateDelay = PdfPanelRenderer.DefaultZoomContentUpdateDelay;
@@ -277,6 +278,15 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// Whether page content is drawn with overprint and spot colorants, as a press would print it.
+    /// </summary>
+    public bool ApplyOverprint
+    {
+        get => _applyOverprint;
+        set => SetProperty(ref _applyOverprint, value, nameof(ApplyOverprint));
+    }
+
+    /// <summary>
     /// Edge length of a single content tile, in device pixels.
     /// </summary>
     public int TileSize
@@ -375,6 +385,7 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
         context.Thumbnails.UsePageThumbnails = UsePageThumbnails;
         context.Thumbnails.RenderMaximumSize = ThumbnailRenderMaximumSize;
         context.Renderer.Antialias = Antialias;
+        context.Renderer.ApplyOverprint = ApplyOverprint;
         context.Renderer.TileSize = TileSize;
         context.Renderer.ScrollContentUpdateDelay = ScrollContentUpdateDelay;
         context.Renderer.ZoomContentUpdateDelay = ZoomContentUpdateDelay;
