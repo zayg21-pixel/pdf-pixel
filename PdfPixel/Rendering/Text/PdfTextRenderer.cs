@@ -64,13 +64,15 @@ internal class PdfTextRenderer
 
         ProcessGlyphs(processor, glyphs, state, font);
 
-        if (state.CurrentFont != null && state.CurrentFont.WritingMode == Fonts.Mapping.CMapWritingMode.Vertical)
+        PdfTextState textState = state.TextState;
+
+        if (textState.Font != null && textState.Font.WritingMode == Fonts.Mapping.CMapWritingMode.Vertical)
         {
-            return new PdfSize(0, -PdfTextRenderUtilities.GetTextHeight(glyphs) * state.FontSize);
+            return new PdfSize(0, -PdfTextRenderUtilities.GetTextHeight(glyphs) * textState.FontSize);
         }
         else
         {
-            float fullHorizontalScale = state.FontSize * state.HorizontalScaling / 100f;
+            float fullHorizontalScale = textState.FontSize * textState.HorizontalScaling / 100f;
             return new PdfSize(PdfTextRenderUtilities.GetTextWidth(glyphs) * fullHorizontalScale, 0);
         }
     }
@@ -95,8 +97,8 @@ internal class PdfTextRenderer
         PdfMatrix fullTextMatrix = PdfTextRenderUtilities.GetFullTextMatrix(state, inverse: false);
 
         if (state.RenderingParameters.RenderContent
-            && state.TextRenderingMode != PdfTextRenderingMode.Invisible
-            && state.TextRenderingMode != PdfTextRenderingMode.Clip)
+            && state.TextState.RenderingMode != PdfTextRenderingMode.Invisible
+            && state.TextState.RenderingMode != PdfTextRenderingMode.Clip)
         {
             int drawnCount = 0;
 
@@ -231,7 +233,7 @@ internal class PdfTextRenderer
     {
         if (state.RenderingParameters.RenderContent)
         {
-            switch (state.TextRenderingMode)
+            switch (state.TextState.RenderingMode)
             {
                 case PdfTextRenderingMode.Fill:
                 case PdfTextRenderingMode.FillAndClip:
@@ -254,7 +256,7 @@ internal class PdfTextRenderer
             }
         }
 
-        switch (state.TextRenderingMode)
+        switch (state.TextState.RenderingMode)
         {
             case PdfTextRenderingMode.FillAndClip:
             case PdfTextRenderingMode.StrokeAndClip:

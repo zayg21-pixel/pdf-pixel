@@ -83,7 +83,7 @@ public static class ShapedGlyphBuilder
 
         buffer.Clear();
 
-        PdfFont? font = state.CurrentFont;
+        PdfFont? font = state.TextState.Font;
         if (font == null)
         {
             return;
@@ -152,7 +152,7 @@ public static class ShapedGlyphBuilder
 
         buffer.Clear();
 
-        PdfFont? font = state.CurrentFont;
+        PdfFont? font = state.TextState.Font;
         if (font == null)
         {
             return;
@@ -220,8 +220,8 @@ public static class ShapedGlyphBuilder
             // Word spacing applies to the single-byte character code 32, never to a byte 32 that is
             // part of a multi-byte code.
             bool isSpace = info.CharacterCode.Length == 1 && info.CharacterCode.Value == 0x20;
-            float spacing = state.CharacterSpacing + (isSpace ? state.WordSpacing : 0f);
-            float advance = spacing / state.FontSize;
+            float spacing = state.TextState.CharacterSpacing + (isSpace ? state.TextState.WordSpacing : 0f);
+            float advance = spacing / state.TextState.FontSize;
 
             float xCursor = x + info.Offset.X;
             float rightEdge = xCursor + info.OriginalWidth;

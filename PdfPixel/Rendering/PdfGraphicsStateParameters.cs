@@ -318,12 +318,12 @@ internal sealed class PdfGraphicsStateParameters
 
         if (Font != null)
         {
-            graphicsState.CurrentFont = Font;
+            graphicsState.TextState = graphicsState.TextState.WithFont(Font, graphicsState.TextState.FontSize);
         }
 
         if (FontSize.HasValue)
         {
-            graphicsState.FontSize = FontSize.Value;
+            graphicsState.TextState = graphicsState.TextState.WithFontSize(FontSize.Value);
         }
     }
 

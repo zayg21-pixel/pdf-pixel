@@ -48,11 +48,8 @@ internal static class PdfAppearanceRenderer
         IPdfDocumentInternal document = page.Document;
         PdfResourceNode resources = document.InteractiveForm?.DefaultResources ?? document.ContentHost.Resources;
         PdfContentHost host = new(document, resources, structuralParents: null);
-        PdfGraphicsState state = new(host, page.MediaBox, new HashSet<uint>(), observer, renderingParameters)
-        {
-            CurrentFont = document.FontProvider.GetNamedFont(DefaultFontName),
-            FontSize = DefaultFontSize
-        };
+        PdfGraphicsState state = new(host, page.MediaBox, new HashSet<uint>(), observer, renderingParameters);
+        state.TextState = state.TextState.WithFont(document.FontProvider.GetNamedFont(DefaultFontName), DefaultFontSize);
 
         if (defaultAppearance != null)
         {
@@ -134,8 +131,8 @@ internal static class PdfAppearanceRenderer
         ResolveAutoSize(state);
 
         PdfNamedFont font = GetNamedFont(state);
-        float fontSize = state.FontSize;
-        float horizontalScale = fontSize * state.HorizontalScaling / 100f;
+        float fontSize = state.TextState.FontSize;
+        float horizontalScale = fontSize * state.TextState.HorizontalScaling / 100f;
         PdfFontMetrics metrics = GetMetrics(state, font);
         float lineHeight = GetLineHeight(state, metrics);
 
@@ -206,9 +203,9 @@ internal static class PdfAppearanceRenderer
                     || colorOperators.ProcessOperator(op, parseContext, ref state)
                     || textOperators.ProcessOperator(op, parseContext, ref state);
 
-                if (handled && fontName != null && state.CurrentFont == null)
+                if (handled && fontName != null && state.TextState.Font == null)
                 {
-                    state.CurrentFont = document.FontProvider.GetNamedFont(fontName.Value);
+                    state.TextState = state.TextState.WithFont(document.FontProvider.GetNamedFont(fontName.Value), state.TextState.FontSize);
                 }
             }
 
@@ -229,9 +226,9 @@ internal static class PdfAppearanceRenderer
 
     private static void ResolveAutoSize(PdfGraphicsState state)
     {
-        if (state.FontSize == 0)
+        if (state.TextState.FontSize == 0)
         {
-            state.FontSize = DefaultFontSize;
+            state.TextState = state.TextState.WithFontSize(DefaultFontSize);
         }
     }
 
@@ -239,12 +236,12 @@ internal static class PdfAppearanceRenderer
 
     private static PdfNamedFont GetNamedFont(PdfGraphicsState state)
     {
-        if (state.CurrentFont is PdfNamedFont namedFont)
+        if (state.TextState.Font is PdfNamedFont namedFont)
         {
             return namedFont;
         }
 
-        PdfString baseFont = state.CurrentFont?.BaseFont ?? DefaultFontName;
+        PdfString baseFont = state.TextState.Font?.BaseFont ?? DefaultFontName;
         return state.Host.Document.FontProvider.GetNamedFont(baseFont);
     }
 
@@ -260,7 +257,7 @@ internal static class PdfAppearanceRenderer
     }
 
     private static float GetLineHeight(PdfGraphicsState state, PdfFontMetrics metrics)
-        => (state.Leading > 0) ? state.Leading : (metrics.Ascent - metrics.Descent) * state.FontSize;
+        => (state.TextState.Leading > 0) ? state.TextState.Leading : (metrics.Ascent - metrics.Descent) * state.TextState.FontSize;
 
     private static void AddWrappedLines(
         string paragraph,

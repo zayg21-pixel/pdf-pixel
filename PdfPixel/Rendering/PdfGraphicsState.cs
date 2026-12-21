@@ -2,7 +2,6 @@ using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
-using PdfPixel.Fonts;
 using PdfPixel.Geometry;
 using PdfPixel.Pattern;
 using PdfPixel.Rendering.Text;
@@ -89,48 +88,10 @@ public class PdfGraphicsState
     /// </summary>
     public bool Knockout { get; set; } = true;
 
-    // --------------------------------------------------------------------------------------
-    // Text state (see PDF 2.0 spec 9 Text) - tracked between BT/ET
-    // --------------------------------------------------------------------------------------
     /// <summary>
-    /// Current font resource name from Tf operator or external graphics state.
+    /// Text state parameters (Tf, Tc, Tw, Tz, TL, Ts, Tr).
     /// </summary>
-    public PdfFont? CurrentFont { get; set; }
-
-    /// <summary>
-    /// Font size (Tf operator). Default 1.
-    /// </summary>
-    public float FontSize { get; set; } = 1f;
-
-    /// <summary>
-    /// Character spacing (Tc). Default 0.
-    /// </summary>
-    public float CharacterSpacing { get; set; }
-
-    /// <summary>
-    /// Word spacing (Tw). Default 0.
-    /// </summary>
-    public float WordSpacing { get; set; }
-
-    /// <summary>
-    /// Horizontal scaling (Tz). Stored as percentage (100 = 100%). Default 100.
-    /// </summary>
-    public float HorizontalScaling { get; set; } = 100f;
-
-    /// <summary>
-    /// Text leading (TL). Default 0.
-    /// </summary>
-    public float Leading { get; set; }
-
-    /// <summary>
-    /// Text rise (Ts). Default 0.
-    /// </summary>
-    public float Rise { get; set; }
-
-    /// <summary>
-    /// Text rendering mode (Tr). Default Fill.
-    /// </summary>
-    public PdfTextRenderingMode TextRenderingMode { get; set; } = PdfTextRenderingMode.Fill;
+    public PdfTextState TextState { get; set; } = PdfTextState.Initial;
 
     /// <summary>
     /// Current text matrix (Tm).
@@ -207,14 +168,7 @@ public class PdfGraphicsState
         FillPaint = source.FillPaint;
         SoftMask = source.SoftMask;
         Knockout = source.Knockout;
-        CurrentFont = source.CurrentFont;
-        FontSize = source.FontSize;
-        CharacterSpacing = source.CharacterSpacing;
-        WordSpacing = source.WordSpacing;
-        HorizontalScaling = source.HorizontalScaling;
-        Leading = source.Leading;
-        Rise = source.Rise;
-        TextRenderingMode = source.TextRenderingMode;
+        TextState = source.TextState;
         TextMatrix = source.TextMatrix;
         TextLineMatrix = source.TextLineMatrix;
         CTM = source.CTM;

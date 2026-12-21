@@ -137,16 +137,17 @@ public static class PdfTextRenderUtilities
     internal static PdfMatrix GetFullTextMatrix(PdfGraphicsState state, bool inverse = true)
     {
         PdfMatrix textMatrix = state.TextMatrix;
+        PdfTextState textState = state.TextState;
 
-        if (state.Rise != 0)
+        if (textState.Rise != 0)
         {
-            textMatrix = PdfMatrix.Concat(textMatrix, PdfMatrix.CreateTranslation(0, state.Rise));
+            textMatrix = PdfMatrix.Concat(textMatrix, PdfMatrix.CreateTranslation(0, textState.Rise));
         }
 
         // Apply font size, horizontal scaling, and vertical flip
-        float fullHorizontalScale = state.FontSize * state.HorizontalScaling / 100f;
+        float fullHorizontalScale = textState.FontSize * textState.HorizontalScaling / 100f;
         int verticalFlip = inverse ? -1 : 1;
-        PdfMatrix fontScalingMatrix = PdfMatrix.CreateScale(fullHorizontalScale, state.FontSize * verticalFlip);
+        PdfMatrix fontScalingMatrix = PdfMatrix.CreateScale(fullHorizontalScale, textState.FontSize * verticalFlip);
         return PdfMatrix.Concat(textMatrix, fontScalingMatrix);
     }
 }

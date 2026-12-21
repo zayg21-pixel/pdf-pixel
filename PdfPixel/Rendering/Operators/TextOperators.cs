@@ -1,6 +1,7 @@
 using System;
 using Microsoft.Extensions.Logging;
 using PdfPixel.Commands;
+using PdfPixel.Fonts;
 using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
@@ -162,8 +163,7 @@ internal class TextOperators : IOperatorProcessor
             return;
         }
 
-        graphicsState.CurrentFont = _host.Resources.GetFont(fontName.Value);
-        graphicsState.FontSize = fontSize.Value;
+        graphicsState.TextState = graphicsState.TextState.WithFont(_host.Resources.GetFont(fontName.Value), fontSize.Value);
     }
 
     private void ProcessSetCharacterSpacing(PdfGraphicsState graphicsState)
@@ -181,7 +181,7 @@ internal class TextOperators : IOperatorProcessor
             return;
         }
 
-        graphicsState.CharacterSpacing = characterSpacing.Value;
+        graphicsState.TextState = graphicsState.TextState.WithCharacterSpacing(characterSpacing.Value);
     }
 
     private void ProcessSetWordSpacing(PdfGraphicsState graphicsState)
@@ -199,7 +199,7 @@ internal class TextOperators : IOperatorProcessor
             return;
         }
 
-        graphicsState.WordSpacing = wordSpacing.Value;
+        graphicsState.TextState = graphicsState.TextState.WithWordSpacing(wordSpacing.Value);
     }
 
     private void ProcessSetHorizontalScaling(PdfGraphicsState graphicsState)
@@ -217,7 +217,7 @@ internal class TextOperators : IOperatorProcessor
             return;
         }
 
-        graphicsState.HorizontalScaling = horizontalScaling.Value;
+        graphicsState.TextState = graphicsState.TextState.WithHorizontalScaling(horizontalScaling.Value);
     }
 
     private void ProcessSetTextLeading(PdfGraphicsState graphicsState)
@@ -235,7 +235,7 @@ internal class TextOperators : IOperatorProcessor
             return;
         }
 
-        graphicsState.Leading = leading.Value;
+        graphicsState.TextState = graphicsState.TextState.WithLeading(leading.Value);
     }
 
     private void ProcessSetTextRise(PdfGraphicsState graphicsState)
@@ -253,7 +253,7 @@ internal class TextOperators : IOperatorProcessor
             return;
         }
 
-        graphicsState.Rise = rise.Value;
+        graphicsState.TextState = graphicsState.TextState.WithRise(rise.Value);
     }
 
     private void ProcessSetTextRenderingMode(PdfGraphicsState graphicsState)
@@ -273,11 +273,11 @@ internal class TextOperators : IOperatorProcessor
 
         if (mode >= 0 && mode <= 7)
         {
-            graphicsState.TextRenderingMode = (PdfTextRenderingMode)mode.Value;
+            graphicsState.TextState = graphicsState.TextState.WithRenderingMode((PdfTextRenderingMode)mode.Value);
         }
         else
         {
-            graphicsState.TextRenderingMode = PdfTextRenderingMode.Fill;
+            graphicsState.TextState = graphicsState.TextState.WithRenderingMode(PdfTextRenderingMode.Fill);
         }
     }
 
@@ -320,7 +320,7 @@ internal class TextOperators : IOperatorProcessor
             return;
         }
 
-        graphicsState.Leading = -ty.Value;
+        graphicsState.TextState = graphicsState.TextState.WithLeading(-ty.Value);
         PdfMatrix translation = PdfMatrix.CreateTranslation(tx.Value, ty.Value);
         graphicsState.TextLineMatrix = translation.PostConcat(graphicsState.TextLineMatrix);
         graphicsState.TextMatrix = graphicsState.TextLineMatrix;
@@ -370,7 +370,7 @@ internal class TextOperators : IOperatorProcessor
 
     private void ProcessNextLine(PdfGraphicsState graphicsState)
     {
-        PdfMatrix translation = PdfMatrix.CreateTranslation(0, -graphicsState.Leading);
+        PdfMatrix translation = PdfMatrix.CreateTranslation(0, -graphicsState.TextState.Leading);
         graphicsState.TextLineMatrix = translation.PostConcat(graphicsState.TextLineMatrix);
         graphicsState.TextMatrix = graphicsState.TextLineMatrix;
     }
@@ -407,8 +407,7 @@ internal class TextOperators : IOperatorProcessor
             return;
         }
 
-        graphicsState.WordSpacing = wordSpacing.Value;
-        graphicsState.CharacterSpacing = characterSpacing.Value;
+        graphicsState.TextState = graphicsState.TextState.WithSpacing(wordSpacing.Value, characterSpacing.Value);
 
         PdfValue? text = operands[2].GetPdfValue(context);
         if (text == null)
@@ -422,13 +421,14 @@ internal class TextOperators : IOperatorProcessor
 
     private void ProcessSequence(PdfGraphicsState graphicsState, PdfValueList<ShapedGlyph> glyphs)
     {
-        if (graphicsState.CurrentFont == null)
+        PdfFont? font = graphicsState.TextState.Font;
+        if (font == null)
         {
             _logger.LogWarning("Skipping text show operator: no current font is set.");
             return;
         }
 
-        PdfSize advancement = _renderer.DrawTextSequence(_processor, glyphs.Items, graphicsState, graphicsState.CurrentFont);
+        PdfSize advancement = _renderer.DrawTextSequence(_processor, glyphs.Items, graphicsState, font);
         PdfMatrix advanceMatrix = PdfMatrix.CreateTranslation(advancement.Width, advancement.Height);
         graphicsState.TextMatrix = PdfMatrix.Concat(graphicsState.TextMatrix, advanceMatrix);
     }
