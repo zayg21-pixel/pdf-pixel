@@ -134,23 +134,14 @@ internal sealed class PdfGraphicsStateParameters
             }
         }
 
-        // Transfer Function (/TR2 takes priority over /TR); the unset name (/Identity for TR,
-        // /Default for TR2) clears any inherited transfer function.
+        // Transfer Function (/TR2 takes priority over /TR).
         if (dictionary.HasKey(PdfTokens.TransferFunction2Key))
         {
-            TransferFunction = PdfTransferFunction.GetTransferFunction(dictionary, PdfTokens.TransferFunction2Key);
-            if (TransferFunction == null && dictionary.GetName(PdfTokens.TransferFunction2Key) == PdfTokens.DefaultValue)
-            {
-                ShouldUnsetTransferFunction = true;
-            }
+            TransferFunction = PdfTransferFunction.GetTransferFunction2(dictionary);
         }
-        else if (dictionary.HasKey(PdfTokens.TransferFunctionKey))
+        else
         {
             TransferFunction = PdfTransferFunction.GetTransferFunction(dictionary, PdfTokens.TransferFunctionKey);
-            if (TransferFunction == null && dictionary.GetName(PdfTokens.TransferFunctionKey) == PdfTokens.IdentityKey)
-            {
-                ShouldUnsetTransferFunction = true;
-            }
         }
 
         Knockout = dictionary.GetBoolean(PdfTokens.KnockoutKey);           // Knockout (/TK)
@@ -287,14 +278,9 @@ internal sealed class PdfGraphicsStateParameters
     public bool? AlphaIsShape { get; }
 
     /// <summary>
-    /// Optional transfer function (TR or TR2) parsed from ExtGState.
+    /// Optional transfer function (TR or TR2) parsed from ExtGState; an identity one replaces the inherited one.
     /// </summary>
     public PdfTransferFunction? TransferFunction { get; }
-
-    /// <summary>
-    /// True when TR was explicitly set to /Identity, or TR2 to /Default, meaning any inherited transfer function must be cleared.
-    /// </summary>
-    public bool ShouldUnsetTransferFunction { get; }
 
     /// <summary>
     /// The graphics state parameters of the ExtGState dictionary held by <paramref name="key"/> of

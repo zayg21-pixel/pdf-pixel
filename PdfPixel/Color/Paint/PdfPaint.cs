@@ -374,8 +374,6 @@ public sealed class PdfPaint
             strokeStyle = parameters.ApplyToStrokeStyle(strokeStyle);
         }
 
-        bool changesTransferFunction = parameters.TransferFunction != null || parameters.ShouldUnsetTransferFunction;
-
         if (alpha == null
             && parameters.AlphaIsShape == null
             && overprint == null
@@ -383,7 +381,7 @@ public sealed class PdfPaint
             && parameters.BlendMode == null
             && parameters.PdfRenderingIntent == null
             && parameters.UseBlackPtComp == null
-            && !changesTransferFunction
+            && parameters.TransferFunction == null
             && ReferenceEquals(strokeStyle, StrokeStyle))
         {
             return this;
@@ -396,7 +394,7 @@ public sealed class PdfPaint
         }
 
         PdfTransferFunction? transferFunction = TransferFunction;
-        if (changesTransferFunction)
+        if (parameters.TransferFunction != null)
         {
             transferFunction = parameters.TransferFunction;
         }

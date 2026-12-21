@@ -159,7 +159,7 @@ public sealed partial class PdfSnapSurface
             valueStep = new SnapAlphaRowStep(colorSpace.Components);
         }
 
-        if (source.TransferFunction != null)
+        if (source.TransferFunction != null && !source.TransferFunction.IsIdentity)
         {
             return new IPdfImageRowProcessingStep[] { valueStep, new SnapTransferRowStep(source.TransferFunction) };
         }
@@ -207,7 +207,7 @@ public sealed partial class PdfSnapSurface
             ? alpha * colorSpace.GetLuminosity(color)
             : alpha;
 
-        if (source.TransferFunction != null)
+        if (source.TransferFunction != null && !source.TransferFunction.IsIdentity)
         {
             value = source.TransferFunction.TransferGray(value);
         }

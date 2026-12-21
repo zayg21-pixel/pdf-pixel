@@ -172,13 +172,21 @@ public sealed partial class PdfSnapSurface
 
     /// <summary>
     /// Returns the converter of <paramref name="paint"/> into the target, its device colors interpreted in the host's
-    /// mapping, with the paint's transfer function when transfer functions are applied.
+    /// mapping, with the paint's transfer function when transfer functions are applied and it changes a value.
     /// </summary>
     private SnapColorConverter GetTargetConverter(PdfPaint paint)
     {
         PdfTransferFunction? transferFunction = null;
 
-        if (_executionContext.Parameters.ApplyTransferFunction)
+        // Deliberate deviation from the spec. ISO 32000-2 (11.7.5.2) applies the transfer function once to the final
+        // color, only where the topmost object is fully opaque (alpha 1, Normal blend, no soft mask, also in every
+        // ancestor group), and the page's default elsewhere, so an object at alpha 0.99 loses its curve entirely.
+        // Acrobat in the browser applies it to each object's color as it is painted, before compositing, transparent
+        // and soft-masked objects included, and the desktop Acrobat does not apply it at all; the color is adjusted
+        // the way its curve says, then composited like any other color (PdfPixel.Tests/Snap/SnapTransferFunctionTest.pdf).
+        if (_executionContext.Parameters.ApplyTransferFunction
+            && paint.TransferFunction != null
+            && !paint.TransferFunction.IsIdentity)
         {
             transferFunction = paint.TransferFunction;
         }

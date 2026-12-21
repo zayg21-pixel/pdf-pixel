@@ -1,5 +1,6 @@
 using PdfPixel.Functions;
 using PdfPixel.Objects;
+using PdfPixel.Parsing;
 using System;
 
 namespace PdfPixel.Rendering;
@@ -18,7 +19,21 @@ public sealed class PdfTransferFunction
 
     private readonly PdfFunction[] _functions;
 
-    private PdfTransferFunction(PdfFunction[] functions) => _functions = functions;
+    private PdfTransferFunction(PdfFunction[] functions)
+    {
+        _functions = functions;
+        IsIdentity = true;
+
+        foreach (PdfFunction function in functions)
+        {
+            IsIdentity &= function is IdentityPdfFunction;
+        }
+    }
+
+    /// <summary>
+    /// Gets whether every component keeps its value.
+    /// </summary>
+    public bool IsIdentity { get; }
 
     /// <summary>
     /// Returns the additive gray <paramref name="value"/> through the gray function; a function giving no output
@@ -75,13 +90,35 @@ public sealed class PdfTransferFunction
 
     /// <summary>
     /// Returns the transfer function held by <paramref name="key"/> of <paramref name="dictionary"/>: a single
-    /// function, which applies to every component, or an array of four functions.
+    /// function, which applies to every component, an array of four functions, or the name Identity, each function of
+    /// the array also the name Identity.
     /// </summary>
     /// <param name="dictionary">Dictionary holding the TR entry.</param>
     /// <param name="key">Key of the TR entry.</param>
     /// <returns>The transfer function, or null for absent or invalid input.</returns>
     internal static PdfTransferFunction? GetTransferFunction(PdfDictionary dictionary, in PdfString key)
         => dictionary.Document.ObjectCache.GetOrCreate(dictionary, key, FromObject);
+
+    /// <summary>
+    /// Returns the transfer function held by the TR2 entry of <paramref name="dictionary"/>: a value TR takes, or the
+    /// name Default, the transfer function in effect at the start of the page, which is the identity.
+    /// </summary>
+    /// <param name="dictionary">Dictionary holding the TR2 entry.</param>
+    /// <returns>The transfer function, or null for absent or invalid input.</returns>
+    internal static PdfTransferFunction? GetTransferFunction2(PdfDictionary dictionary)
+        => dictionary.Document.ObjectCache.GetOrCreate(dictionary, PdfTokens.TransferFunction2Key, FromObjectOrDefault);
+
+    private static PdfTransferFunction? FromObjectOrDefault(PdfObject functionObject)
+    {
+        if (functionObject.Value.AsName() == PdfTokens.DefaultValue)
+        {
+            return CreateIdentity();
+        }
+        else
+        {
+            return FromObject(functionObject);
+        }
+    }
 
     private static PdfTransferFunction? FromObject(PdfObject functionObject)
     {
@@ -91,11 +128,24 @@ public sealed class PdfTransferFunction
         {
             return FromArray(value.AsArray());
         }
+        else if (IsIdentityName(value.AsName()))
+        {
+            return CreateIdentity();
+        }
         else
         {
             return FromFunction(PdfFunctions.FromObject(functionObject));
         }
     }
+
+    private static PdfTransferFunction CreateIdentity()
+    {
+        IdentityPdfFunction identity = new();
+
+        return new PdfTransferFunction([identity, identity, identity, identity]);
+    }
+
+    private static bool IsIdentityName(PdfString? name) => name == PdfTokens.IdentityKey;
 
     private static PdfTransferFunction? FromArray(PdfArray? array)
     {
@@ -108,7 +158,16 @@ public sealed class PdfTransferFunction
 
         for (int index = 0; index < FunctionCount; index++)
         {
-            PdfFunction? function = PdfFunctions.GetFunction(array, index);
+            PdfFunction? function;
+
+            if (IsIdentityName(array.GetName(index)))
+            {
+                function = new IdentityPdfFunction();
+            }
+            else
+            {
+                function = PdfFunctions.GetFunction(array, index);
+            }
 
             if (function == null)
             {

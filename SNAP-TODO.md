@@ -10,11 +10,6 @@ Items are numbered per section (section.item); removing an item never renumbers 
 
 - 6.8 MAUI on raster targets, then back into `PdfPixel.slnx` (does not build now; `PdfPixel.Demo.Maui` and `PdfPixel.PdfPanel.Maui` are out of the solution and CI).
 
-## 8. Transfer function
-
-- 8.1 Transfer function applied only where the topmost object is fully opaque (alpha 1, Normal blend, no soft mask), the default one elsewhere.
-- 8.2 Transfer function through a lookup; 16-bit precision of the ICC TRC lookup.
-
 ## 9. Type 3 text command
 
 - 9.4 Uncolored glyph stencils in the `PdfSnapCache` glyph stencil cache: key font object + character code + 2×2 matrix + subpixel offset + the stroke paint's `StrokeStyle` when the glyph strokes with inherited values; rasterized as coverage, element alpha 1, the command's paint applying alpha, blend mode and soft mask. A glyph setting its own alpha or blend mode with `gs` is not cached (what Acrobat does with `gs` in a d1 glyph to be checked).
