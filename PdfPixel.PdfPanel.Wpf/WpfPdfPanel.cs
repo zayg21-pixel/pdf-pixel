@@ -73,6 +73,11 @@ public partial class WpfPdfPanel : FrameworkElement
         remove => RemoveHandler(ActionRequestedEvent, value);
     }
 
+    /// <summary>
+    /// Gets the panel context of the document shown, or <see langword="null"/> when none is shown.
+    /// </summary>
+    public PdfPanelContext? Context => _context;
+
     /// <inheritdoc />
     protected override int VisualChildrenCount => children.Count;
 

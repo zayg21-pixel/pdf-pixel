@@ -9,9 +9,7 @@ Items are numbered per section (section.item); removing an item never renumbers 
 ## 6. Other
 
 - 6.6 Fonts to substitute in the browser (Web panel), which has no system fonts.
-- 6.8 MAUI on raster targets, then back into `PdfPixel.slnx` (does not build now; `PdfPixel.Demo.Maui` and `PdfPixel.PdfPanel.Maui` are out of the solution and CI).
-- 6.9 `WpfPdfPanel` does not expose its `PdfPanelContext`; `WpfPanelScriptExecutor` reads `_context` by reflection for the state log.
-## 7. Spot colorants and overprint
+- 6.8 MAUI on raster targets, then back into `PdfPixel.slnx` (does not build now; `PdfPixel.Demo.Maui` and `PdfPixel.PdfPanel.Maui` are out of the solution and CI).## 7. Spot colorants and overprint
 
 - 7.1 `PdfCommandExecutionParameters.ApplyOverprint` is the host's choice (Acrobat's default is only for PDF/X files); the panel needs it in `PdfPageTileSettings` beside `Antialias` and a setting in the demos, and the root needs its own spot colorants for printing to separations.
 ## 8. Transfer function

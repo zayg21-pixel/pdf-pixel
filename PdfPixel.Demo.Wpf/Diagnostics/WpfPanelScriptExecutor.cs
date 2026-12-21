@@ -8,7 +8,6 @@ using PdfPixel.PdfPanel.Wpf;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
@@ -38,16 +37,7 @@ internal sealed class WpfPanelScriptExecutor : PanelScriptExecutor
     protected override PdfMemoryPool MemoryPool => _viewModel.SelectedTab.MemoryPool;
 
     /// <inheritdoc />
-    protected override PdfPanelContext Context
-    {
-        get
-        {
-            // TODO: temporary read of the panel's context, which the WPF panel does not expose, for the panel state log.
-            FieldInfo contextField = typeof(WpfPdfPanel).GetField("_context", BindingFlags.NonPublic | BindingFlags.Instance);
-
-            return contextField?.GetValue(FindVisiblePanel(_window)) as PdfPanelContext;
-        }
-    }
+    protected override PdfPanelContext Context => FindVisiblePanel(_window).Context;
 
     /// <summary>
     /// Replays the script at <paramref name="scriptPath"/> against <paramref name="pdfPath"/> in the selected tab of
