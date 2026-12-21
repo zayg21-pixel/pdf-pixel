@@ -41,10 +41,13 @@ internal sealed class PdfType3GlyphRecording
     /// <summary>
     /// Returns whether the glyph description, started in <paramref name="glyphState"/>, records the same as
     /// <see cref="Recording"/>: a colored glyph with the same paints, an uncolored one with the same stroke style, alpha,
-    /// alpha source and blend mode (ISO 32000-2 8.6.8).
+    /// alpha source and blend mode (ISO 32000-2 8.6.8); the text state only when the glyph shows text.
     /// </summary>
     public bool Matches(PdfGraphicsState glyphState, bool isColored)
     {
+        // The glyph description is the same content stream every time, so text it showed once it shows again; one that
+        // showed none never reads the text state, which positioning operators alone change without painting.
+        bool showsText = (Recording.Features & PdfRecordingFeatures.Text) != 0;
         bool samePaints;
 
         if (isColored)
@@ -60,7 +63,7 @@ internal sealed class PdfType3GlyphRecording
         }
 
         return samePaints
-            && _textState.Equals(glyphState.TextState)
+            && (!showsText || _textState.Equals(glyphState.TextState))
             && ReferenceEquals(_softMask, glyphState.SoftMask)
             && _knockout == glyphState.Knockout
             && _clipBounds == glyphState.ClipBounds

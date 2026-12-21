@@ -29,5 +29,12 @@ public enum PdfRecordingFeatures
     /// A soft mask set, or a paint with an alpha below 1 or a blend mode other than Normal: of Type 3 glyphs and of
     /// nested groups without a transparency group, the content too.
     /// </summary>
-    Transparency = 1 << 2
+    Transparency = 1 << 2,
+
+    /// <summary>
+    /// Text shown, Type 3 text included, of nested groups too: the content that inherits the text state of the stream
+    /// drawing it; tiling pattern cells, soft masks and annotation appearances, which start from their own graphics
+    /// state, excluded.
+    /// </summary>
+    Text = 1 << 3
 }

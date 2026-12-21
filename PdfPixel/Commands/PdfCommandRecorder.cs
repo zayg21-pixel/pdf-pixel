@@ -217,11 +217,12 @@ public sealed class PdfCommandRecorder : IPdfCommandProcessor
             case DrawGroupCommand group:
             {
                 return GetPaintFeatures(group.Paint)
-                    | GetContentFeatures(group.Recording, group.Group, passesTransparency: group.Group.TransparencyGroup == null);
+                    | GetContentFeatures(group.Recording, group.Group, passesTransparency: group.Group.TransparencyGroup == null)
+                    | (group.Recording.Features & PdfRecordingFeatures.Text);
             }
             case DrawType3TextCommand type3Text:
             {
-                PdfRecordingFeatures features = GetPaintFeatures(type3Text.Paint);
+                PdfRecordingFeatures features = PdfRecordingFeatures.Text | GetPaintFeatures(type3Text.Paint);
 
                 foreach (PdfType3Glyph glyph in type3Text.Glyphs)
                 {
@@ -243,7 +244,8 @@ public sealed class PdfCommandRecorder : IPdfCommandProcessor
             }
             case DrawShapedTextCommand text:
             {
-                return GetPaintFeatures(text.Paint)
+                return PdfRecordingFeatures.Text
+                    | GetPaintFeatures(text.Paint)
                     | GetPaintFeatures(text.StrokePaint);
             }
             case IPaintCommand paintCommand:
