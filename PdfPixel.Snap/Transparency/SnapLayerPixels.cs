@@ -1,6 +1,7 @@
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing.Pipeline;
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace PdfPixel.Snap.Transparency;
@@ -165,6 +166,7 @@ internal sealed class SnapLayerPixels
         _writeConverter.Convert(MemoryMarshal.AsBytes(values), GetSampleRun(rowIndex, firstPixel, values.Length / _pixelStride));
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private Span<byte> GetSampleRun(int rowIndex, int firstPixel, int count)
         => _samples.GetRow(rowIndex).Slice(firstPixel * _samplePixelBytes, count * _samplePixelBytes);
 
@@ -184,6 +186,7 @@ internal sealed class SnapLayerPixels
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Span<float> GetValues(ref float[] values, int length)
     {
         if (values.Length < length)

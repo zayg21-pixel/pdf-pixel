@@ -14,6 +14,7 @@ public readonly struct PdfIntegerRectangle : IEquatable<PdfIntegerRectangle>
     /// <summary>
     /// Initializes a new <see cref="PdfIntegerRectangle"/> from its edges.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public PdfIntegerRectangle(int left, int top, int right, int bottom)
     {
         Left = left;
@@ -45,12 +46,20 @@ public readonly struct PdfIntegerRectangle : IEquatable<PdfIntegerRectangle>
     /// <summary>
     /// Distance between <see cref="Left"/> and <see cref="Right"/>.
     /// </summary>
-    public int Width => Right - Left;
+    public int Width
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Right - Left;
+    }
 
     /// <summary>
     /// Distance between <see cref="Top"/> and <see cref="Bottom"/>.
     /// </summary>
-    public int Height => Bottom - Top;
+    public int Height
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Bottom - Top;
+    }
 
     /// <summary>
     /// The empty rectangle, with all edges at 0.
@@ -60,12 +69,20 @@ public readonly struct PdfIntegerRectangle : IEquatable<PdfIntegerRectangle>
     /// <summary>
     /// Whether this rectangle equals <see cref="Empty"/>.
     /// </summary>
-    public bool IsEmpty => this == Empty;
+    public bool IsEmpty
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => this == Empty;
+    }
 
     /// <summary>
     /// Whether both <see cref="Width"/> and <see cref="Height"/> are positive.
     /// </summary>
-    public bool HasArea => Width > 0 && Height > 0;
+    public bool HasArea
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Width > 0 && Height > 0;
+    }
 
     /// <summary>
     /// Returns the overlapping region of <paramref name="a"/> and <paramref name="b"/>, or <see cref="Empty"/> when they do not overlap.
@@ -88,6 +105,7 @@ public readonly struct PdfIntegerRectangle : IEquatable<PdfIntegerRectangle>
     /// <summary>
     /// Returns this rectangle moved by <paramref name="x"/> and <paramref name="y"/>.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public PdfIntegerRectangle Offset(int x, int y) => new(Left + x, Top + y, Right + x, Bottom + y);
 
     /// <summary>
@@ -107,6 +125,7 @@ public readonly struct PdfIntegerRectangle : IEquatable<PdfIntegerRectangle>
     /// <summary>
     /// Returns a <see cref="PdfRectangle"/> with the same edges.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public PdfRectangle ToRectangle() => new(Left, Top, Right, Bottom);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -114,10 +133,12 @@ public readonly struct PdfIntegerRectangle : IEquatable<PdfIntegerRectangle>
         => a.Left <= b.Right && a.Right >= b.Left && a.Top <= b.Bottom && a.Bottom >= b.Top;
 
     /// <inheritdoc/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Equals(PdfIntegerRectangle other)
         => Left == other.Left && Top == other.Top && Right == other.Right && Bottom == other.Bottom;
 
     /// <inheritdoc/>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public override bool Equals(object? obj) => obj is PdfIntegerRectangle other && Equals(other);
 
     /// <inheritdoc/>
@@ -126,11 +147,13 @@ public readonly struct PdfIntegerRectangle : IEquatable<PdfIntegerRectangle>
     /// <summary>
     /// Determines whether two rectangles have the same edges.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool operator ==(in PdfIntegerRectangle left, in PdfIntegerRectangle right) => left.Equals(right);
 
     /// <summary>
     /// Determines whether two rectangles have different edges.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool operator !=(in PdfIntegerRectangle left, in PdfIntegerRectangle right) => !left.Equals(right);
 
     /// <inheritdoc/>

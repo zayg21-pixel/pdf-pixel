@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace PdfPixel.Geometry;
@@ -12,6 +13,7 @@ public readonly struct PdfQuadrilateral
     /// <summary>
     /// Initializes a new <see cref="PdfQuadrilateral"/> from its corners in order around it.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public PdfQuadrilateral(in PdfPoint first, in PdfPoint second, in PdfPoint third, in PdfPoint fourth)
     {
         First = first;
@@ -45,6 +47,7 @@ public readonly struct PdfQuadrilateral
     /// </summary>
     public PdfRectangle Bounds
     {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get
         {
             float left = Math.Min(Math.Min(First.X, Second.X), Math.Min(Third.X, Fourth.X));

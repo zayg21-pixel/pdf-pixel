@@ -10,6 +10,7 @@ namespace PdfPixel.Snap.Transparency;
 /// </summary>
 internal readonly ref struct SnapSourceRow
 {
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public SnapSourceRow(
         int y,
         int left,

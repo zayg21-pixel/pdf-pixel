@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Geometry;
 
@@ -13,6 +14,7 @@ public readonly ref struct PdfPathSegment
     // RCS1231 disabled: points is stored into a field and returned to the caller. An "in" parameter's
     // dereferenced value cannot be returned past the current call, so this must stay a by-value parameter.
 #pragma warning disable RCS1231
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public PdfPathSegment(PdfPathSegmentType type, ReadOnlySpan<PdfPoint> points)
 #pragma warning restore RCS1231
     {

@@ -117,7 +117,7 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
 
         if (_mask != null)
         {
-            _surface.PaintRow(row, colorValues, shapes, shapes, _element, new SnapRowValues(maskValues, false));
+            _surface.Target.ComposeRow(row, colorValues, shapes, shapes, new SnapRowValues(maskValues, false), _element);
         }
         else
         {

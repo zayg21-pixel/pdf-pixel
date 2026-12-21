@@ -16,6 +16,7 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
     /// <summary>
     /// Initializes a new <see cref="PdfMatrix"/> from its 6 operands.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public PdfMatrix(float scaleX, float skewX, float translateX, float skewY, float scaleY, float translateY)
     {
         ScaleX = scaleX;
@@ -66,6 +67,7 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
     /// </summary>
     public bool IsIdentity
     {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get
         {
             return ScaleX == 1f
@@ -80,16 +82,25 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
     /// <summary>
     /// Whether this matrix has no skew, i.e. it only scales and translates.
     /// </summary>
-    public bool IsAxisAligned => SkewX == 0 && SkewY == 0;
+    public bool IsAxisAligned
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => SkewX == 0 && SkewY == 0;
+    }
 
     /// <summary>
     /// Determinant of the linear part: the factor by which this matrix scales areas, negative when it mirrors.
     /// </summary>
-    public float Determinant => (ScaleX * ScaleY) - (SkewX * SkewY);
+    public float Determinant
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => (ScaleX * ScaleY) - (SkewX * SkewY);
+    }
 
     /// <summary>
     /// Returns the length one unit along each axis of the source space has after this matrix maps it.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public PdfSize GetAxisLengths()
     {
         float xAxisLength = MathF.Sqrt((ScaleX * ScaleX) + (SkewY * SkewY));
@@ -267,11 +278,13 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
     /// <summary>
     /// Determines whether two matrices have the same operands.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool operator ==(in PdfMatrix left, in PdfMatrix right) => left.Equals(right);
 
     /// <summary>
     /// Determines whether two matrices have different operands.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool operator !=(in PdfMatrix left, in PdfMatrix right) => !left.Equals(right);
 
     /// <inheritdoc/>

@@ -9,19 +9,29 @@ using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Rasterization;
 using PdfPixel.Snap.Transparency;
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace PdfPixel.Snap;
 
 public sealed partial class PdfSnapSurface
 {
-    internal SnapLayer Target => _state.Target;
+    internal SnapLayer Target
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _state.Target;
+    }
 
-    internal int ComponentCount => _state.Target.ComponentCount;
+    internal int ComponentCount
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _state.Target.ComponentCount;
+    }
 
     /// <summary>
     /// Gets the pixels drawing can reach: the current group within the current clip.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private PdfIntegerRectangle GetDrawLimits()
     {
         return (_state.Clip != null)
@@ -29,11 +39,13 @@ public sealed partial class PdfSnapSurface
             : _state.Target.Bounds;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal Span<float> GetRowColors(int count) => Scratch.GetRowColors(count * ComponentCount);
 
     /// <summary>
     /// Returns the buffer an element's color is written to, at least <see cref="ComponentCount"/> long.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private float[] GetSourceColor()
     {
         if (_sourceColor.Length < ComponentCount)
@@ -48,6 +60,7 @@ public sealed partial class PdfSnapSurface
     /// Returns the buffer the color of a paint taken by an image is written to, at least <see cref="ComponentCount"/>
     /// long.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private float[] GetGroupColor()
     {
         if (_groupColor.Length < ComponentCount)
@@ -58,14 +71,17 @@ public sealed partial class PdfSnapSurface
         return _groupColor;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal Span<float> GetRowObjectShapes(int count) => Scratch.GetRowObjectShapes(count);
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal Span<float> GetRowAlphas(int count) => Scratch.GetRowAlphas(count);
 
     /// <summary>
     /// Composites a row of an elementary object into the current group with the soft mask in effect; the values are
     /// given per pixel from the row's <see cref="SnapCoverageRow.Start"/>.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void PaintRow(
         in SnapCoverageRow coverage,
         in SnapRowValues colors,
@@ -73,28 +89,14 @@ public sealed partial class PdfSnapSurface
         in SnapRowValues alphas,
         in SnapElement element)
     {
-        PaintRow(coverage, colors, shapes, alphas, element, GetMaskRow(coverage));
-    }
-
-    /// <summary>
-    /// Composites a row of an elementary object with <paramref name="mask"/> in place of the soft mask in effect; the
-    /// values are given per pixel from the row's <see cref="SnapCoverageRow.Start"/>.
-    /// </summary>
-    internal void PaintRow(
-        in SnapCoverageRow coverage,
-        in SnapRowValues colors,
-        in SnapRowValues shapes,
-        in SnapRowValues alphas,
-        in SnapElement element,
-        in SnapRowValues mask)
-    {
-        _state.Target.ComposeRow(new SnapElementRow(coverage, colors, shapes, alphas, mask), element);
+        _state.Target.ComposeRow(coverage, colors, shapes, alphas, GetMaskRow(coverage), element);
     }
 
     /// <summary>
     /// Returns the target components an element painted in colors converted by <paramref name="converter"/> leaves to
     /// the backdrop (ISO 32000-2 11.7.4): when overprint is applied, those its colorants do not name.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private ulong GetKeptComponents(PdfPaint paint, SnapColorConverter converter)
     {
         if (_executionContext.Parameters.ApplyOverprint && paint.Overprint)
@@ -130,6 +132,7 @@ public sealed partial class PdfSnapSurface
     /// Returns the soft mask values over the runs of <paramref name="coverage"/>, from its
     /// <see cref="SnapCoverageRow.Start"/>, 1 when no soft mask is in effect.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal SnapRowValues GetMaskRow(in SnapCoverageRow coverage)
     {
         int start = coverage.Start;
@@ -140,6 +143,7 @@ public sealed partial class PdfSnapSurface
     /// <summary>
     /// Returns the soft mask values over a run, 1 when no soft mask is in effect.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal SnapRowValues GetMaskRow(int y, int left, int count)
     {
         if (_state.SoftMask == null)
@@ -156,6 +160,7 @@ public sealed partial class PdfSnapSurface
     /// Returns the paint whose color an element painted with <paramref name="paint"/> takes: the tint when one is in
     /// effect.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private PdfPaint GetColorPaint(PdfPaint paint)
     {
         PdfPaint? tintPaint = _state.Host.TintPaint;
@@ -198,6 +203,7 @@ public sealed partial class PdfSnapSurface
     /// Writes the paint's color in the target's color space and returns its alpha; under a tint the color comes from
     /// the tint.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private float ResolveColor(PdfPaint paint, in Span<float> color)
     {
         PdfPaint? tintPaint = _state.Host.TintPaint;
@@ -217,6 +223,7 @@ public sealed partial class PdfSnapSurface
     /// whose colors are patterns, not components; a paint there paints with its pattern, and without one paints nothing
     /// (ISO 32000-2, Table 73).
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool HasConvertibleColor(PdfPaint colorPaint) => !(colorPaint.ColorSpace is PdfPatternColorSpaceConverter);
 
     /// <summary>

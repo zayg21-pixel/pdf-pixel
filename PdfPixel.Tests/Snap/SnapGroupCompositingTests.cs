@@ -170,7 +170,7 @@ public class SnapGroupCompositingTests
         PdfPaint paint = new PdfPaint(PdfPaintStyle.Fill).WithBlendMode(blendMode);
         SnapElement element = new(paint, constantAlpha: 1, keptComponents: 0);
 
-        layer.ComposeRow(new SnapElementRow(CreatePixelRow(), colors, shapes, alphas, SnapRowValues.One), element);
+        layer.ComposeRow(CreatePixelRow(), colors, shapes, alphas, SnapRowValues.One, element);
     }
 
     /// <summary>

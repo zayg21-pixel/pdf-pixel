@@ -7,6 +7,7 @@ using PdfPixel.Memory;
 using PdfPixel.Rendering;
 using PdfPixel.Snap.Color;
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace PdfPixel.Snap.Transparency;
@@ -128,7 +129,11 @@ internal sealed partial class SnapLayer : IDisposable
     /// <summary>
     /// Gets the number of color components of the layer, spot colorants included.
     /// </summary>
-    public int ComponentCount => _componentCount;
+    public int ComponentCount
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _componentCount;
+    }
 
     /// <summary>
     /// Gets whether the layer composites against a transparent initial backdrop.
@@ -139,30 +144,50 @@ internal sealed partial class SnapLayer : IDisposable
     /// Gets the pixels where a child group's backdrop may not be transparent: those painted so far or, in a knockout
     /// group, those of its own initial backdrop.
     /// </summary>
-    public PdfIntegerRectangle BackdropBounds => Knockout ? _backdropBounds : _rowSpans.PaintedBounds;
+    public PdfIntegerRectangle BackdropBounds
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Knockout ? _backdropBounds : _rowSpans.PaintedBounds;
+    }
 
     /// <summary>
     /// Gets the pixels painted so far, initial backdrop included; every pixel outside is transparent.
     /// </summary>
-    public PdfIntegerRectangle PaintedBounds => _rowSpans.PaintedBounds;
+    public PdfIntegerRectangle PaintedBounds
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _rowSpans.PaintedBounds;
+    }
 
     /// <summary>
     /// Gets the pixels the layer's own elements painted.
     /// </summary>
-    public PdfIntegerRectangle ElementBounds => _rowSpans.ElementBounds;
+    public PdfIntegerRectangle ElementBounds
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _rowSpans.ElementBounds;
+    }
 
     public bool Knockout { get; }
 
     /// <summary>
     /// Gets whether the layer stores its group shape; a layer that does not is composited with shape 1, as an image.
     /// </summary>
-    public bool KeepsShape => _groupShape != null;
+    public bool KeepsShape
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _groupShape != null;
+    }
 
     /// <summary>
     /// Gets whether compositing a group into the layer reads the group's shape: the layer keeps its own group shape or
     /// is a knockout group.
     /// </summary>
-    public bool ReadsGroupShape => KeepsShape || Knockout;
+    public bool ReadsGroupShape
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => KeepsShape || Knockout;
+    }
 
     /// <summary>
     /// Returns the converter of <paramref name="paint"/> into the layer's components, device colors of the paint
@@ -197,11 +222,13 @@ internal sealed partial class SnapLayer : IDisposable
         return _cache.GetColorConverter(key);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void MarkPainted(int y, int left, int count) => _rowSpans.Add(y, left, left + count);
 
     /// <summary>
     /// Returns the group shapes of a run, empty when the layer does not keep its group shape.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private Span<float> GetGroupShapes(int firstPixel, int count)
     {
         if (_groupShape == null)
@@ -217,6 +244,7 @@ internal sealed partial class SnapLayer : IDisposable
     /// <summary>
     /// Returns the group alphas of a run, empty when the layer has no group alpha.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private Span<float> GetGroupAlphas(int firstPixel, int count)
     {
         if (_groupAlpha == null)
@@ -233,6 +261,7 @@ internal sealed partial class SnapLayer : IDisposable
     /// Returns the <paramref name="count"/> values of a plane row from <paramref name="offset"/>, empty when the layer
     /// does not keep the plane.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Span<float> SliceRow(in Span<float> values, int offset, int count)
     {
         if (values.IsEmpty)
@@ -245,6 +274,7 @@ internal sealed partial class SnapLayer : IDisposable
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private int GetPixelIndex(int x, int y) => ((y - Bounds.Top) * Bounds.Width) + (x - Bounds.Left);
 
     /// <summary>
@@ -332,6 +362,7 @@ internal sealed partial class SnapLayer : IDisposable
         return layerBounds.Width * layerBounds.Height * (group.ComponentCount + 1) * sizeof(float);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static PdfIntegerRectangle GetOverlap(in PdfIntegerRectangle first, in PdfIntegerRectangle second)
     {
         PdfIntegerRectangle overlap = PdfIntegerRectangle.Intersect(first, second);
@@ -346,12 +377,14 @@ internal sealed partial class SnapLayer : IDisposable
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Span<float> AsFloats(scoped in PdfMemoryBlock block, int firstValue, int valueCount)
         => MemoryMarshal.Cast<byte, float>(block.Span).Slice(firstValue, valueCount);
 
     /// <summary>
     /// Returns the bounds a layer opened over <paramref name="bounds"/> covers: empty when they hold no pixel.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static PdfIntegerRectangle GetLayerBounds(in PdfIntegerRectangle bounds)
     {
         if (bounds.HasArea)

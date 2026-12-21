@@ -86,7 +86,7 @@ internal readonly struct SnapBackdropGroupRowPainter : ISnapRowPainter
     /// </summary>
     private void PaintBackdropAndGroup(in SnapCoverageRow row, in SnapRowValues mask)
     {
-        _surface.PaintRow(row, new SnapRowValues(_backdropColor, true), SnapRowValues.One, SnapRowValues.One, _backdropElement, mask);
+        _surface.Target.ComposeRow(row, new SnapRowValues(_backdropColor, true), SnapRowValues.One, SnapRowValues.One, mask, _backdropElement);
         _surface.Target.ComposeGroupRow(row, _group, _converter, mask, _paint);
     }
 }

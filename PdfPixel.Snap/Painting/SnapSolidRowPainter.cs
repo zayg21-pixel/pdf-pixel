@@ -1,6 +1,7 @@
 using PdfPixel.Color.Paint;
 using PdfPixel.Snap.Rasterization;
 using PdfPixel.Snap.Transparency;
+using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Snap.Painting;
 
@@ -21,6 +22,7 @@ internal readonly struct SnapSolidRowPainter : ISnapRowPainter
     }
 
     /// <inheritdoc />
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void PaintRow(in SnapCoverageRow row)
         => _surface.PaintRow(row, new SnapRowValues(_color, true), SnapRowValues.One, SnapRowValues.One, _element);
 }

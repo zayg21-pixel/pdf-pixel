@@ -6,6 +6,7 @@ using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Rasterization;
 using PdfPixel.Transparency;
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace PdfPixel.Snap.Transparency;
@@ -13,11 +14,24 @@ namespace PdfPixel.Snap.Transparency;
 internal sealed partial class SnapLayer
 {
     /// <summary>
-    /// Composites one row of an element inside <see cref="Bounds"/>, run by run.
+    /// Composites one row of an element inside <see cref="Bounds"/>, run by run: the runs of its coverage and, per
+    /// pixel from the coverage's <see cref="SnapCoverageRow.Start"/>, its color, shape, alpha and mask, read over the
+    /// runs only.
     /// </summary>
-    public void ComposeRow(in SnapElementRow row, in SnapElement element)
+    /// <param name="coverage">The runs the element covers on the row.</param>
+    /// <param name="color">Cs in the layer's blending space, not premultiplied.</param>
+    /// <param name="shape">The element's own shape, coverage excluded.</param>
+    /// <param name="alpha">The element's own alpha, coverage, mask and constant alpha excluded.</param>
+    /// <param name="mask">The soft mask or an image's own mask.</param>
+    /// <param name="element">What every row of the element composites with.</param>
+    public void ComposeRow(
+        in SnapCoverageRow coverage,
+        in SnapRowValues color,
+        in SnapRowValues shape,
+        in SnapRowValues alpha,
+        in SnapRowValues mask,
+        in SnapElement element)
     {
-        SnapCoverageRow coverage = row.Coverage;
         int y = coverage.Y;
         int start = coverage.Start;
         int rowCount = coverage.End - start;
@@ -28,8 +42,8 @@ internal sealed partial class SnapLayer
         // Opaque where fully covered: the element then replaces the pixels it composites into.
         bool opaque = element.BlendMode.IsNormal()
             && element.ConstantAlpha == 1f
-            && row.Alpha.IsOne
-            && row.Mask.IsOne;
+            && alpha.IsOne
+            && mask.IsOne;
 
         MarkPainted(y, start, rowCount);
 
@@ -42,11 +56,11 @@ internal sealed partial class SnapLayer
                 y,
                 run.Left,
                 run.Count,
-                row.Color.Slice(offset * _componentCount, run.Count * _componentCount),
+                color.Slice(offset * _componentCount, run.Count * _componentCount),
                 coverage.GetCoverage(run),
-                row.Shape.Slice(offset, run.Count),
-                row.Alpha.Slice(offset, run.Count),
-                row.Mask.Slice(offset, run.Count),
+                shape.Slice(offset, run.Count),
+                alpha.Slice(offset, run.Count),
+                mask.Slice(offset, run.Count),
                 element.ConstantAlpha,
                 element.AlphaIsShape,
                 element.KeptComponents);
@@ -283,6 +297,7 @@ internal sealed partial class SnapLayer
     /// <summary>
     /// Composites one element over a run of pixels inside <see cref="Bounds"/>.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void Compose(in SnapSourceRow row, PdfBlendMode blendMode)
     {
         int firstPixel = GetPixelIndex(row.Left, row.Y);
@@ -400,6 +415,7 @@ internal sealed partial class SnapLayer
     /// Returns whether <paramref name="row"/> replaces the pixels it composites into: Normal, with coverage, alpha, mask
     /// and constant alpha 1.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool IsOpaque(in SnapSourceRow row, PdfBlendMode blendMode)
     {
         return blendMode.IsNormal()
@@ -409,6 +425,7 @@ internal sealed partial class SnapLayer
             && row.Mask.IsOne;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private SnapLayerRun OpenComposedRun(in SnapSourceRow row, bool opaque)
     {
         if (opaque)

@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace PdfPixel.Snap.Rasterization;
 
 /// <summary>
@@ -5,6 +7,7 @@ namespace PdfPixel.Snap.Rasterization;
 /// </summary>
 internal readonly struct SnapCoverageRun
 {
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public SnapCoverageRun(int left, int count, bool isFull)
     {
         Left = left;

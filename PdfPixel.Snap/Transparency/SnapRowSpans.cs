@@ -35,17 +35,26 @@ internal sealed class SnapRowSpans : IDisposable
     /// <summary>
     /// Gets the rectangle enclosing every painted span.
     /// </summary>
-    public PdfIntegerRectangle PaintedBounds => _paintedBounds;
+    public PdfIntegerRectangle PaintedBounds
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _paintedBounds;
+    }
 
     /// <summary>
     /// Gets the rectangle enclosing every span the layer's own elements painted.
     /// </summary>
-    public PdfIntegerRectangle ElementBounds => _elementBounds;
+    public PdfIntegerRectangle ElementBounds
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _elementBounds;
+    }
 
     /// <summary>
     /// Widens the painted and element spans of row <paramref name="y"/> over the pixels from <paramref name="left"/> to
     /// before <paramref name="right"/>.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Add(int y, int left, int right)
     {
         ref RowSpans spans = ref GetSpans()[y - _top];
@@ -87,6 +96,7 @@ internal sealed class SnapRowSpans : IDisposable
     /// Returns the painted span of row <paramref name="y"/> as a rectangle one row high, or
     /// <see cref="PdfIntegerRectangle.Empty"/> when nothing on the row is painted.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public PdfIntegerRectangle GetPaintedRow(int y)
     {
         int row = y - _top;
@@ -105,6 +115,7 @@ internal sealed class SnapRowSpans : IDisposable
     /// Returns the span the layer's own elements painted on row <paramref name="y"/> as a rectangle one row high, or
     /// <see cref="PdfIntegerRectangle.Empty"/> when they painted nothing on the row.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public PdfIntegerRectangle GetElementRow(int y)
     {
         int row = y - _top;
@@ -119,8 +130,10 @@ internal sealed class SnapRowSpans : IDisposable
         return GetRow(spans.ElementLeft, spans.ElementRight, y);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private Span<RowSpans> GetSpans() => MemoryMarshal.Cast<byte, RowSpans>(_block.Span).Slice(0, _rowCount);
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void Widen(ref int spanLeft, ref int spanRight, int left, int right)
     {
         if (spanRight <= spanLeft)
@@ -135,6 +148,7 @@ internal sealed class SnapRowSpans : IDisposable
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static PdfIntegerRectangle Widen(in PdfIntegerRectangle bounds, int y, int left, int right)
     {
         if (bounds.IsEmpty)
@@ -155,6 +169,7 @@ internal sealed class SnapRowSpans : IDisposable
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static PdfIntegerRectangle GetRow(int left, int right, int y)
     {
         if (right <= left)

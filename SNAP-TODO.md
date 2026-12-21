@@ -10,7 +10,3 @@ Items are numbered per section (section.item); removing an item never renumbers 
 
 - 6.8 MAUI on raster targets, then back into `PdfPixel.slnx` (does not build now; `PdfPixel.Demo.Maui` and `PdfPixel.PdfPanel.Maui` are out of the solution and CI).
 - 6.9 Restore user graphics, currently not wired in PDF Panel
-
-## 11. Performance
-
-- 11.1 Measure what accounts for the 4 ms median page in the short Gold run, where half the pages are small crops with a few words: fixed per-page and per-document costs (parsing, resources, fonts, color converters, surface and layer setup) against drawing.

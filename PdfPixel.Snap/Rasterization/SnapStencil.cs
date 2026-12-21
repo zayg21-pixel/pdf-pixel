@@ -46,7 +46,11 @@ internal sealed class SnapStencil : IDisposable
     /// <summary>
     /// Gets the bytes the stencil holds.
     /// </summary>
-    public int Size => _block.Length;
+    public int Size
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _block.Length;
+    }
 
     /// <summary>
     /// Returns the bytes a stencil of <paramref name="width"/> by <paramref name="height"/> pixels with
@@ -63,17 +67,29 @@ internal sealed class SnapStencil : IDisposable
     /// <summary>
     /// Gets each row's first run in <see cref="Runs"/>, followed by the run count.
     /// </summary>
-    public ReadOnlySpan<int> RowRunStarts => MemoryMarshal.Cast<byte, int>(_block.Segment.AsSpan(0, _valuesOffset));
+    public ReadOnlySpan<int> RowRunStarts
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => MemoryMarshal.Cast<byte, int>(_block.Segment.AsSpan(0, _valuesOffset));
+    }
 
     /// <summary>
     /// Gets the covered runs of every row, their columns counted from the stencil's first column.
     /// </summary>
-    public ReadOnlySpan<SnapCoverageRun> Runs => MemoryMarshal.Cast<byte, SnapCoverageRun>(_block.Segment.AsSpan(_runsOffset));
+    public ReadOnlySpan<SnapCoverageRun> Runs
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => MemoryMarshal.Cast<byte, SnapCoverageRun>(_block.Segment.AsSpan(_runsOffset));
+    }
 
     /// <summary>
     /// Gets the coverage of every pixel, row after row, read for partly covered runs only.
     /// </summary>
-    public ReadOnlySpan<float> Values => MemoryMarshal.Cast<byte, float>(_block.Segment.AsSpan(_valuesOffset, _runsOffset - _valuesOffset));
+    public ReadOnlySpan<float> Values
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => MemoryMarshal.Cast<byte, float>(_block.Segment.AsSpan(_valuesOffset, _runsOffset - _valuesOffset));
+    }
 
     /// <inheritdoc />
     public void Dispose() => _block.Dispose();

@@ -1,5 +1,6 @@
 using PdfPixel.Snap.Painting;
 using System;
+using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Snap.Rasterization;
 
@@ -8,6 +9,7 @@ namespace PdfPixel.Snap.Rasterization;
 /// </summary>
 internal readonly ref struct SnapCoverageRow
 {
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public SnapCoverageRow(int y, int left, scoped in ReadOnlySpan<SnapCoverageRun> runs, scoped in ReadOnlySpan<float> values)
     {
         Y = y;
@@ -28,13 +30,18 @@ internal readonly ref struct SnapCoverageRow
     /// <summary>
     /// Gets the column the first run starts at.
     /// </summary>
-    public int Start => Runs[0].Left;
+    public int Start
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Runs[0].Left;
+    }
 
     /// <summary>
     /// Gets the column after the last run.
     /// </summary>
     public int End
     {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get
         {
             SnapCoverageRun lastRun = Runs[Runs.Length - 1];
@@ -51,6 +58,7 @@ internal readonly ref struct SnapCoverageRow
     /// <summary>
     /// Returns the coverage of the pixels of <paramref name="run"/>: 1 for every pixel of a fully covered run.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public SnapRowValues GetCoverage(in SnapCoverageRun run)
     {
         if (run.IsFull)
