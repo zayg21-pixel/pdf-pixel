@@ -139,8 +139,7 @@ public sealed partial class PdfSnapSurface
         where TGeometry : ISnapGeometry
     {
         PdfGroup group = pattern.Group;
-        PdfTransparencyGroupContext transparencyGroup = group.TransparencyGroup
-            ?? throw new InvalidOperationException("Pattern content has no transparency group.");
+        PdfTransparencyGroupContext transparencyGroup = pattern.TransparencyGroup;
         PdfTiling tiling = pattern.Tiling;
         PdfPaint? tintPaint = null;
 

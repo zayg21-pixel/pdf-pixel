@@ -185,8 +185,7 @@ public sealed partial class PdfSnapSurface
         }
 
         PdfGroup group = source.Group;
-        PdfTransparencyGroupContext transparencyGroup = group.TransparencyGroup
-            ?? throw new InvalidOperationException("A soft mask has no transparency group.");
+        PdfTransparencyGroupContext transparencyGroup = source.TransparencyGroup;
         PdfMatrix placement = _state.DeviceMatrix;
         PdfPathBuilder builder = new();
         builder.AddRect(source.BoundingBox);

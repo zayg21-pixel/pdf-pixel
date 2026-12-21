@@ -26,7 +26,7 @@ internal sealed class SnapGraphicsState : IDisposable
 
     private SnapGraphicsState(SnapLayer target, SnapHost host, PdfRectangle? visibleRegion)
     {
-        Target = target ?? throw new ArgumentNullException(nameof(target));
+        Target = target;
         Host = host;
         VisibleRegion = visibleRegion;
     }

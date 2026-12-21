@@ -124,7 +124,7 @@ internal static class PdfPatternParser
         bool uncolored = paintType == PdfTilingPaintType.Uncolored;
         PdfGroup group = new(isRoot: false, matrix, resources, CellGroup, bounds: null, uncolored);
 
-        return new PdfTilingPattern(recording, group, new PdfTiling(boundingBox, xStep, yStep), paintType, tilingType, matrix);
+        return new PdfTilingPattern(recording, group, CellGroup, new PdfTiling(boundingBox, xStep, yStep), paintType, tilingType, matrix);
     }
 
     /// <summary>

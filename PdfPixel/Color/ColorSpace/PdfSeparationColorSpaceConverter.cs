@@ -14,7 +14,7 @@ public sealed class PdfSeparationColorSpaceConverter : PdfColorSpaceConverter
     {
         AlternateSpace = alternateSpace ?? PdfDeviceGrayColorSpaceConverter.Instance;
         TintTransform = tintTransform;
-        PdfNamedColorant colorant = new(name, this, 0, separation: this, process: null);
+        PdfNamedColorant colorant = new(name, this, AlternateSpace, 0, separation: this, process: null);
         Colorants = new PdfNamedColorant[] { colorant };
         IsNone = colorant.Colorant == PdfColorant.None;
     }

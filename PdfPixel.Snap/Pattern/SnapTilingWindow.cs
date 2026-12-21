@@ -22,11 +22,6 @@ internal sealed class SnapTilingWindow : IDisposable
     /// </summary>
     public SnapTilingWindow(in SnapTilingAxis horizontal, in SnapTilingAxis vertical, int componentCount, SnapScratchBuffer scratch)
     {
-        if (scratch == null)
-        {
-            throw new ArgumentNullException(nameof(scratch));
-        }
-
         Horizontal = horizontal;
         Vertical = vertical;
         _componentCount = componentCount;

@@ -63,16 +63,6 @@ internal sealed class SnapLayerGroup
     /// </summary>
     public static SnapLayerGroup Resolve(PdfTransparencyGroupContext group, SnapLayer? parent, PdfDeviceColorMapping hostMapping)
     {
-        if (group == null)
-        {
-            throw new ArgumentNullException(nameof(group));
-        }
-
-        if (hostMapping == null)
-        {
-            throw new ArgumentNullException(nameof(hostMapping));
-        }
-
         bool isolated = group.Isolated || parent == null;
         PdfColorSpaceConverter? declaredColorSpace = GetDeclaredColorSpace(group, parent, isolated);
 

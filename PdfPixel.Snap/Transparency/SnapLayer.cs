@@ -43,14 +43,9 @@ internal sealed partial class SnapLayer : IDisposable
         bool keepsShape,
         in PdfIntegerRectangle painted)
     {
-        if (group == null)
-        {
-            throw new ArgumentNullException(nameof(group));
-        }
-
         Bounds = GetLayerBounds(bounds);
-        _scratch = scratch ?? throw new ArgumentNullException(nameof(scratch));
-        _cache = cache ?? throw new ArgumentNullException(nameof(cache));
+        _scratch = scratch;
+        _cache = cache;
 
         Parent = parent;
         Knockout = group.Knockout;
@@ -335,11 +330,6 @@ internal sealed partial class SnapLayer : IDisposable
     /// </summary>
     public static PdfImageSamples CreateResult(in PdfIntegerRectangle bounds, SnapLayerGroup group, in Memory<byte> block)
     {
-        if (group == null)
-        {
-            throw new ArgumentNullException(nameof(group));
-        }
-
         PdfIntegerRectangle layerBounds = GetLayerBounds(bounds);
         PdfImageChannel[] channels = SnapLayerPixels.CreateLayerChannels(group.ComponentCount);
 
@@ -352,11 +342,6 @@ internal sealed partial class SnapLayer : IDisposable
     /// </summary>
     public static int GetResultLength(in PdfIntegerRectangle bounds, SnapLayerGroup group)
     {
-        if (group == null)
-        {
-            throw new ArgumentNullException(nameof(group));
-        }
-
         PdfIntegerRectangle layerBounds = GetLayerBounds(bounds);
 
         return layerBounds.Width * layerBounds.Height * (group.ComponentCount + 1) * sizeof(float);

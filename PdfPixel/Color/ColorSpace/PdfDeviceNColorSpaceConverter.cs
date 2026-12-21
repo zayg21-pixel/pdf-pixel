@@ -37,7 +37,7 @@ public sealed class PdfDeviceNColorSpaceConverter : PdfColorSpaceConverter
                 attributes.Colorants.TryGetValue(name.Value, out separation);
             }
 
-            colorants[index] = new PdfNamedColorant(name, this, index, separation, process);
+            colorants[index] = new PdfNamedColorant(name, this, AlternateSpace, index, separation, process);
             isAllNone &= colorants[index].Colorant == PdfColorant.None;
         }
 

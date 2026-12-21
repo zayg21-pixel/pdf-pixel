@@ -77,7 +77,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     /// <param name="executionContext">The execution context commands are drawn with.</param>
     /// <param name="logger">The logger failed and unsupported commands are reported to.</param>
     public PdfSnapSurface(PdfImageSamples samples, PdfSnapSurfaceParameters parameters, PdfCommandExecutionContext executionContext, ILogger<PdfSnapSurface> logger)
-        : this(samples ?? throw new ArgumentNullException(nameof(samples)), rootBlock: null, parameters, executionContext, logger)
+        : this(GetCallerSamples(samples ?? throw new ArgumentNullException(nameof(samples))), rootBlock: null, parameters, executionContext, logger)
     {
     }
 
@@ -204,6 +204,19 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         PdfTransparencyGroupContext rootGroup = new(parameters.RootColorSpace, isolated: true, knockout: false);
 
         return SnapLayerGroup.Resolve(rootGroup, parent: null, executionContext.Parameters.DeviceColorMapping);
+    }
+
+    /// <summary>
+    /// Returns the samples a caller hands a surface to draw onto.
+    /// </summary>
+    private static PdfImageSamples GetCallerSamples(PdfImageSamples samples)
+    {
+        if (samples.HasAlpha && !samples.IsPremultiplied)
+        {
+            throw new NotSupportedException("Samples with alpha are drawn on only when it is premultiplied.");
+        }
+
+        return samples;
     }
 
     /// <summary>

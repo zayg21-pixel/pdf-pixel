@@ -107,15 +107,11 @@ internal sealed class SnapSpotMixer
             alternateSpace = colorant.Separation.AlternateSpace;
             component = 0;
         }
-        else if (colorant.ColorSpace is PdfDeviceNColorSpaceConverter deviceN)
-        {
-            colorSpace = deviceN;
-            alternateSpace = deviceN.AlternateSpace;
-            component = colorant.Component;
-        }
         else
         {
-            throw new ArgumentException("A spot colorant is named by a Separation or DeviceN color space.", nameof(colorant));
+            colorSpace = colorant.ColorSpace;
+            alternateSpace = colorant.AlternateSpace;
+            component = colorant.Component;
         }
 
         SnapColorConverter toProfileConnection = GetToProfileConnection(colorSpace, key.SourceDeviceColorMapping, key, cache);

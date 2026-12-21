@@ -13,15 +13,23 @@ public sealed class PdfNamedColorant
     /// </summary>
     /// <param name="name">The colorant name, or <see langword="null"/> when absent.</param>
     /// <param name="colorSpace">The Separation or DeviceN space naming the colorant.</param>
+    /// <param name="alternateSpace">The alternate space of <paramref name="colorSpace"/>.</param>
     /// <param name="component">The component of <paramref name="colorSpace"/> whose tints show the colorant.</param>
     /// <param name="separation">The Separation space showing the colorant alone, or <see langword="null"/>.</param>
     /// <param name="process">
     /// The process color space of an NChannel space whose components it may name, or <see langword="null"/>.
     /// </param>
-    internal PdfNamedColorant(PdfString? name, PdfColorSpaceConverter colorSpace, int component, PdfSeparationColorSpaceConverter? separation, PdfDeviceNProcess? process)
+    internal PdfNamedColorant(
+        PdfString? name,
+        PdfColorSpaceConverter colorSpace,
+        PdfColorSpaceConverter alternateSpace,
+        int component,
+        PdfSeparationColorSpaceConverter? separation,
+        PdfDeviceNProcess? process)
     {
         Name = name;
         ColorSpace = colorSpace;
+        AlternateSpace = alternateSpace;
         Component = component;
 
         if (name != null)
@@ -62,6 +70,11 @@ public sealed class PdfNamedColorant
     /// Gets the Separation or DeviceN space naming the colorant.
     /// </summary>
     public PdfColorSpaceConverter ColorSpace { get; }
+
+    /// <summary>
+    /// Gets the alternate space of <see cref="ColorSpace"/>.
+    /// </summary>
+    public PdfColorSpaceConverter AlternateSpace { get; }
 
     /// <summary>
     /// Gets the component of <see cref="ColorSpace"/> whose tints show the colorant.

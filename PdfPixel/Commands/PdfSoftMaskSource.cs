@@ -15,6 +15,7 @@ public sealed class PdfSoftMaskSource : IPdfGroupContent
         PdfSoftMaskSubtype subtype,
         PdfCommandRecorder recording,
         PdfGroup group,
+        PdfTransparencyGroupContext transparencyGroup,
         in PdfRectangle boundingBox,
         PdfPaint? backdropPaint,
         PdfTransferFunction? transferFunction)
@@ -22,6 +23,7 @@ public sealed class PdfSoftMaskSource : IPdfGroupContent
         Subtype = subtype;
         Recording = recording ?? throw new ArgumentNullException(nameof(recording));
         Group = group ?? throw new ArgumentNullException(nameof(group));
+        TransparencyGroup = transparencyGroup;
         BoundingBox = boundingBox;
         BackdropPaint = backdropPaint;
         TransferFunction = transferFunction;
@@ -38,6 +40,11 @@ public sealed class PdfSoftMaskSource : IPdfGroupContent
 
     /// <inheritdoc />
     public PdfGroup Group { get; }
+
+    /// <summary>
+    /// Gets the transparency group the mask is drawn through, the one <see cref="Group"/> holds.
+    /// </summary>
+    public PdfTransparencyGroupContext TransparencyGroup { get; }
 
     /// <inheritdoc />
     public PdfRectangle? Bounds { get; }

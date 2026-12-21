@@ -18,11 +18,6 @@ internal sealed class SnapSoftMask : IPdfImageRowTarget, IDisposable
     /// </summary>
     public SnapSoftMask(in PdfIntegerRectangle bounds, float outsideValue, SnapScratchBuffer scratch)
     {
-        if (scratch == null)
-        {
-            throw new ArgumentNullException(nameof(scratch));
-        }
-
         Bounds = bounds;
         OutsideValue = outsideValue;
         int valueCount = Math.Max(0, bounds.Width) * Math.Max(0, bounds.Height);

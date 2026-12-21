@@ -1,5 +1,6 @@
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
+using PdfPixel.Transparency;
 
 namespace PdfPixel.Pattern;
 
@@ -12,6 +13,7 @@ public sealed class PdfTilingPattern : PdfPattern, IPdfGroupContent
     internal PdfTilingPattern(
         PdfCommandRecorder recording,
         PdfGroup group,
+        PdfTransparencyGroupContext transparencyGroup,
         PdfTiling tiling,
         PdfTilingPaintType? paintType,
         PdfTilingType? tilingType,
@@ -20,6 +22,7 @@ public sealed class PdfTilingPattern : PdfPattern, IPdfGroupContent
     {
         Recording = recording;
         Group = group;
+        TransparencyGroup = transparencyGroup;
         Tiling = tiling;
         PaintType = paintType;
         TilingType = tilingType;
@@ -30,6 +33,11 @@ public sealed class PdfTilingPattern : PdfPattern, IPdfGroupContent
 
     /// <inheritdoc />
     public PdfGroup Group { get; }
+
+    /// <summary>
+    /// Gets the transparency group the cell is drawn through, the one <see cref="Group"/> holds.
+    /// </summary>
+    public PdfTransparencyGroupContext TransparencyGroup { get; }
 
     /// <inheritdoc />
     public PdfRectangle? Bounds => null;

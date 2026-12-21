@@ -19,7 +19,7 @@ internal sealed class SnapHost
     public SnapHost(int saveCount, PdfDeviceColorMapping deviceColorMapping)
     {
         SaveCount = saveCount;
-        DeviceColorMapping = deviceColorMapping ?? throw new ArgumentNullException(nameof(deviceColorMapping));
+        DeviceColorMapping = deviceColorMapping;
     }
 
     /// <summary>

@@ -31,14 +31,7 @@ internal sealed partial class SnapLayer
     }
 
     public ReadOnlySpan<float> ReadShapeRow(int y, int left, int count)
-    {
-        if (_groupShape == null)
-        {
-            throw new InvalidOperationException("The layer does not keep its group shape.");
-        }
-
-        return AsFloats(_groupShape.Value, GetPixelIndex(left, y), count);
-    }
+        => GetGroupShapes(GetPixelIndex(left, y), count);
 
     /// <summary>
     /// Reads the layer's initial backdrop over a run: what its backdrop source painted within the backdrop bounds,

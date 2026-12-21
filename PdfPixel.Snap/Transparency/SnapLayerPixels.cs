@@ -30,16 +30,9 @@ internal sealed class SnapLayerPixels
     /// Initializes the pixels of <paramref name="samples"/> covering <paramref name="bounds"/>, holding
     /// <paramref name="componentCount"/> components and alpha.
     /// </summary>
-    /// <exception cref="NotSupportedException">The samples hold alpha that is not premultiplied.</exception>
     public SnapLayerPixels(PdfImageSamples samples, in PdfIntegerRectangle bounds, int componentCount)
     {
-        _samples = samples ?? throw new ArgumentNullException(nameof(samples));
-
-        if (samples.Width != bounds.Width || samples.Height != bounds.Height)
-        {
-            throw new ArgumentException("The samples must be the size of the layer.", nameof(samples));
-        }
-
+        _samples = samples;
         _left = bounds.Left;
         _top = bounds.Top;
         _pixelStride = componentCount + 1;
@@ -47,11 +40,6 @@ internal sealed class SnapLayerPixels
 
         if (!IsNative(samples, componentCount))
         {
-            if (samples.HasAlpha && !samples.IsPremultiplied)
-            {
-                throw new NotSupportedException("Samples with alpha are drawn on only when it is premultiplied.");
-            }
-
             PdfImageSamples layerLayout = new(0, 0, PdfImageSampleFormat.Float, FloatBitsPerComponent, CreateLayerChannels(componentCount), isPremultiplied: true);
 
             _readConverter = new PdfImageSamplesConverter(samples, layerLayout);
@@ -157,14 +145,7 @@ internal sealed class SnapLayerPixels
     /// <paramref name="rowIndex"/>, back into the samples.
     /// </summary>
     public void WriteBack(in ReadOnlySpan<float> values, int rowIndex, int firstPixel)
-    {
-        if (_writeConverter == null)
-        {
-            throw new InvalidOperationException("The pixels are changed in place.");
-        }
-
-        _writeConverter.Convert(MemoryMarshal.AsBytes(values), GetSampleRun(rowIndex, firstPixel, values.Length / _pixelStride));
-    }
+        => _writeConverter?.Convert(MemoryMarshal.AsBytes(values), GetSampleRun(rowIndex, firstPixel, values.Length / _pixelStride));
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private Span<byte> GetSampleRun(int rowIndex, int firstPixel, int count)
