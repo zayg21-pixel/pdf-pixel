@@ -236,7 +236,7 @@ public sealed partial class PdfSnapSurface
     {
         int savesAfterOwnSave = BeginHost(host.Group, placement, tintPaint);
 
-        ReplayCommands(host.Recording, savesAfterOwnSave);
+        ReplayCommands(host.Recording);
 
         EndDrawRecording(savesAfterOwnSave);
     }
@@ -249,6 +249,7 @@ public sealed partial class PdfSnapSurface
     {
         Save();
 
+        _state.Host = new SnapHost();
         _state.DeviceMatrix = placement.PreConcat(group.Matrix);
         EnterHost(group, tintPaint);
 
@@ -312,18 +313,21 @@ public sealed partial class PdfSnapSurface
         Concat(state.Matrix);
         _state.PatternBase = _state.DeviceMatrix;
         int savesAfterOwnSave = _savedStates.Count;
+        _state.Host = new SnapHost();
 
-        ReplayCommands(recording, savesAfterOwnSave);
+        ReplayCommands(recording);
 
         EndDrawRecording(savesAfterOwnSave);
     }
 
     /// <summary>
-    /// Replays the commands of <paramref name="recorder"/>; when the replay is cancelled, drops the text object the
-    /// recording opened after <paramref name="savesAfterOwnSave"/> saves before passing the cancellation on.
+    /// Replays the commands of <paramref name="recorder"/>; when the replay is cancelled, drops the text object left open
+    /// in the host it replays in before passing the cancellation on.
     /// </summary>
-    private void ReplayCommands(PdfCommandRecorder recorder, int savesAfterOwnSave)
+    private void ReplayCommands(PdfCommandRecorder recorder)
     {
+        SnapHost host = _state.Host;
+
         try
         {
             foreach (IPdfCommand recordedCommand in recorder.Commands)
@@ -335,20 +339,17 @@ public sealed partial class PdfSnapSurface
         }
         catch (OperationCanceledException)
         {
-            DiscardTextObject(savesAfterOwnSave);
+            DiscardTextObject(host);
             throw;
         }
     }
 
     /// <summary>
-    /// Closes a text object the recording left open and restores to before the recording's own save.
+    /// Closes the text object the recording left open and restores to before the recording's own save.
     /// </summary>
     private void EndDrawRecording(int savesAfterOwnSave)
     {
-        if (_textObject != null && _textObject.SaveCount >= savesAfterOwnSave)
-        {
-            CloseTextObject();
-        }
+        CloseTextObject();
 
         RestoreTo(savesAfterOwnSave);
         Restore();

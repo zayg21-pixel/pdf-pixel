@@ -45,7 +45,6 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     private float[] _groupColor = [];
     private PdfCommandExecutionContext _executionContext;
     private SnapGraphicsState _state;
-    private SnapTextObject? _textObject;
 
     /// <summary>
     /// Initializes a surface of <paramref name="width"/> by <paramref name="height"/> pixels created with
@@ -170,8 +169,6 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         DisposeStates();
         _savedStates.Clear();
         _state = new SnapGraphicsState(_root, _executionContext.Parameters.DeviceColorMapping, _executionContext.VisibleRegion);
-        _textObject?.Dispose();
-        _textObject = null;
     }
 
     /// <summary>
@@ -196,9 +193,11 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         _state.Dispose();
         _state = _savedStates.Pop();
 
-        if (_textObject?.Group != null && ReferenceEquals(_state.Target, _textObject.Parent))
+        SnapTextObject? textObject = _state.Host.TextObject;
+
+        if (textObject?.Group != null && ReferenceEquals(_state.Target, textObject.Parent))
         {
-            _state.Target = _textObject.Group;
+            _state.Target = textObject.Group;
         }
     }
 
@@ -262,14 +261,17 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     }
 
     /// <summary>
-    /// Disposes the current and the saved states.
+    /// Disposes the current and the saved states and the text objects open in their hosts; a host shared by several
+    /// states has its text object disposed more than once, which is safe.
     /// </summary>
     private void DisposeStates()
     {
+        _state.Host.TextObject?.Dispose();
         _state.Dispose();
 
         foreach (SnapGraphicsState savedState in _savedStates)
         {
+            savedState.Host.TextObject?.Dispose();
             savedState.Dispose();
         }
     }
@@ -278,7 +280,6 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     public void Dispose()
     {
         DisposeStates();
-        _textObject?.Dispose();
         _root.Dispose();
         _rootBlock?.Dispose();
         Rasterizer.Dispose();

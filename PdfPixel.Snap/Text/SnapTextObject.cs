@@ -11,18 +11,9 @@ namespace PdfPixel.Snap.Text;
 /// </summary>
 internal sealed class SnapTextObject : IDisposable
 {
-    public SnapTextObject(SnapLayer parent, int saveCount)
-    {
-        Parent = parent;
-        SaveCount = saveCount;
-    }
+    public SnapTextObject(SnapLayer parent) => Parent = parent;
 
     public SnapLayer Parent { get; }
-
-    /// <summary>
-    /// Gets the number of saves when the text object began.
-    /// </summary>
-    public int SaveCount { get; }
 
     /// <summary>
     /// Gets or sets the knockout group, <see langword="null"/> when the text object has none.

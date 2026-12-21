@@ -81,14 +81,16 @@ public sealed partial class PdfSnapSurface
             return;
         }
 
-        if (_textObject != null)
+        SnapTextObject? textObject = _state.Host.TextObject;
+
+        if (textObject != null)
         {
-            if (_textObject.ClipOutlines == null)
+            if (textObject.ClipOutlines == null)
             {
-                _textObject.ClipOutlines = new PdfPathBuilder();
+                textObject.ClipOutlines = new PdfPathBuilder();
             }
 
-            _textObject.ClipOutlines.AddPath(textPath.Transform(_state.DeviceMatrix));
+            textObject.ClipOutlines.AddPath(textPath.Transform(_state.DeviceMatrix));
         }
         else
         {

@@ -443,21 +443,18 @@ public sealed partial class PdfSnapSurface
 
     /// <summary>
     /// Starts drawing into <paramref name="layer"/> apart from the page: under <paramref name="deviceMatrix"/> and
-    /// <paramref name="visibleRegion"/>, with no clip, soft mask, tint or open text object, adding nothing to the content
-    /// tree, until <see cref="EndLocalDrawing"/>.
+    /// <paramref name="visibleRegion"/>, with no clip, soft mask or tint, as a host of its own, adding nothing to the
+    /// content tree, until <see cref="EndLocalDrawing"/>.
     /// </summary>
     private void BeginLocalDrawing(SnapLayer layer, in PdfMatrix deviceMatrix, PdfRectangle? visibleRegion)
     {
-        SnapTextObject? textObject = _textObject;
-        _textObject = null;
-
         Save();
-        _state = _state.CreateLocal(layer, deviceMatrix, visibleRegion, textObject);
+        _state = _state.CreateLocal(layer, deviceMatrix, visibleRegion);
     }
 
     /// <summary>
-    /// Ends drawing started with <see cref="BeginLocalDrawing"/>: drops a text object it left open, restores to before
-    /// its own save and takes back the text object set aside.
+    /// Ends drawing started with <see cref="BeginLocalDrawing"/>: drops the text object it left open and restores to
+    /// before its own save.
     /// </summary>
     private void EndLocalDrawing()
     {
@@ -466,12 +463,7 @@ public sealed partial class PdfSnapSurface
             throw new InvalidOperationException("No local drawing is open.");
         }
 
-        SnapTextObject? textObject = _state.SetAsideTextObject;
-
-        if (_textObject != null)
-        {
-            DropTextObject(_textObject);
-        }
+        DiscardTextObject(_state.Host);
 
         while (_state.LocalSaveDepth > 0)
         {
@@ -479,23 +471,24 @@ public sealed partial class PdfSnapSurface
         }
 
         Restore();
-        _textObject = textObject;
     }
 
     /// <summary>
-    /// Begins a text object, closing one left open without the clip its glyphs gathered, and opens its knockout group
-    /// (ISO 32000-2 9.3.8), when it has one, over the area it paints.
+    /// Begins a text object in the host drawn now, closing one it left open without the clip its glyphs gathered, and
+    /// opens its knockout group (ISO 32000-2 9.3.8), when it has one, over the area it paints.
     /// </summary>
     private void BeginTextObject(PdfTextKnockoutGroup? knockoutGroup)
     {
-        if (_textObject != null)
+        SnapTextObject? leftOpen = _state.Host.TextObject;
+
+        if (leftOpen != null)
         {
-            _textObject.ClipOutlines = null;
+            leftOpen.ClipOutlines = null;
+            CloseTextObject();
         }
 
-        CloseTextObject();
-
-        _textObject = new SnapTextObject(_state.Target, _savedStates.Count);
+        SnapTextObject textObject = new(_state.Target);
+        _state.Host.TextObject = textObject;
 
         if (knockoutGroup != null && !IsEmpty)
         {
@@ -503,7 +496,7 @@ public sealed partial class PdfSnapSurface
 
             if (bounds.Width > 0 && bounds.Height > 0)
             {
-                OpenTextObjectGroup(_textObject, bounds);
+                OpenTextObjectGroup(textObject, bounds);
             }
         }
     }
@@ -529,21 +522,23 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Ends the text object, compositing its knockout group with Normal, alpha 1 and no soft mask (ISO 32000-2 9.3.8),
-    /// then intersecting the clip with the outlines its glyphs added, as one path by the non-zero winding rule (9.3.6).
+    /// Ends the text object open in the host drawn now, when there is one, compositing its knockout group with Normal,
+    /// alpha 1 and no soft mask (ISO 32000-2 9.3.8), then intersecting the clip with the outlines its glyphs added, as
+    /// one path by the non-zero winding rule (9.3.6).
     /// </summary>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
     private void CloseTextObject()
     {
-        if (_textObject == null)
+        SnapTextObject? textObject = _state.Host.TextObject;
+
+        if (textObject == null)
         {
             return;
         }
 
-        SnapTextObject textObject = _textObject;
-        _textObject = null;
+        _state.Host.TextObject = null;
 
         if (textObject.Group != null)
         {
@@ -574,26 +569,19 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Drops the text object a recording replayed after <paramref name="savesAfterOwnSave"/> saves left open when its
-    /// replay failed: its knockout group is disposed without being composited.
+    /// Drops the text object open in <paramref name="host"/>, when there is one, without compositing it: its knockout
+    /// group is disposed.
     /// </summary>
-    private void DiscardTextObject(int savesAfterOwnSave)
+    private void DiscardTextObject(SnapHost host)
     {
-        if (_textObject == null || _textObject.SaveCount < savesAfterOwnSave)
+        SnapTextObject? textObject = host.TextObject;
+
+        if (textObject == null)
         {
             return;
         }
 
-        DropTextObject(_textObject);
-    }
-
-    /// <summary>
-    /// Drops <paramref name="textObject"/>, the open text object, without compositing it: its knockout group is
-    /// disposed.
-    /// </summary>
-    private void DropTextObject(SnapTextObject textObject)
-    {
-        _textObject = null;
+        host.TextObject = null;
 
         if (textObject.Group != null && ReferenceEquals(_state.Target, textObject.Group))
         {

@@ -110,7 +110,7 @@ public sealed partial class PdfSnapSurface
                 int savesAfterCellSave = _savedStates.Count;
                 Concat(PdfMatrix.CreateTranslation(column * tiling.XStep, row * tiling.YStep));
                 ApplyClip(boundingBox, _state.DeviceMatrix);
-                ReplayCommands(recorder, savesAfterCellSave);
+                ReplayCommands(recorder);
                 RestoreTo(savesAfterCellSave);
                 Restore();
             }

@@ -2,7 +2,6 @@ using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 using PdfPixel.Snap.Clipping;
-using PdfPixel.Snap.Text;
 using PdfPixel.Snap.Transparency;
 using System;
 
@@ -22,17 +21,16 @@ internal sealed class SnapGraphicsState : IDisposable
     /// adding content to the content tree, within <paramref name="visibleRegion"/>.
     /// </summary>
     public SnapGraphicsState(SnapLayer target, PdfDeviceColorMapping deviceColorMapping, PdfRectangle? visibleRegion)
-        : this(target, deviceColorMapping, visibleRegion, localSaveDepth: null, setAsideTextObject: null)
+        : this(target, deviceColorMapping, visibleRegion, localSaveDepth: null)
     {
     }
 
-    private SnapGraphicsState(SnapLayer target, PdfDeviceColorMapping deviceColorMapping, PdfRectangle? visibleRegion, int? localSaveDepth, SnapTextObject? setAsideTextObject)
+    private SnapGraphicsState(SnapLayer target, PdfDeviceColorMapping deviceColorMapping, PdfRectangle? visibleRegion, int? localSaveDepth)
     {
         Target = target ?? throw new ArgumentNullException(nameof(target));
         DeviceColorMapping = deviceColorMapping ?? throw new ArgumentNullException(nameof(deviceColorMapping));
         VisibleRegion = visibleRegion;
         LocalSaveDepth = localSaveDepth;
-        SetAsideTextObject = setAsideTextObject;
     }
 
     public PdfMatrix DeviceMatrix { get; set; } = PdfMatrix.Identity;
@@ -77,18 +75,18 @@ internal sealed class SnapGraphicsState : IDisposable
     public int? LocalSaveDepth { get; }
 
     /// <summary>
-    /// Gets the text object set aside when the local drawing this state belongs to began.
+    /// Gets or sets the content host drawn now, shared by the states of its content.
     /// </summary>
-    public SnapTextObject? SetAsideTextObject { get; }
+    public SnapHost Host { get; set; } = new();
 
     /// <summary>
     /// Returns the state a local drawing into <paramref name="target"/> starts in: under <paramref name="deviceMatrix"/>
     /// and <paramref name="visibleRegion"/>, with no clip, tint or soft mask, the pattern base and device color mapping
-    /// of this state, adding nothing to the content tree, with <paramref name="setAsideTextObject"/> kept for its end.
+    /// of this state, as a host of its own, adding nothing to the content tree.
     /// </summary>
-    public SnapGraphicsState CreateLocal(SnapLayer target, in PdfMatrix deviceMatrix, PdfRectangle? visibleRegion, SnapTextObject? setAsideTextObject)
+    public SnapGraphicsState CreateLocal(SnapLayer target, in PdfMatrix deviceMatrix, PdfRectangle? visibleRegion)
     {
-        SnapGraphicsState state = new(target, DeviceColorMapping, visibleRegion, localSaveDepth: 0, setAsideTextObject)
+        SnapGraphicsState state = new(target, DeviceColorMapping, visibleRegion, localSaveDepth: 0)
         {
             DeviceMatrix = deviceMatrix,
             PatternBase = PatternBase
@@ -118,15 +116,16 @@ internal sealed class SnapGraphicsState : IDisposable
     }
 
     /// <summary>
-    /// Creates the state that continues after a save, one save deeper, sharing the clip and the soft mask without
-    /// owning them.
+    /// Creates the state that continues after a save, one save deeper, in the same host, sharing the clip and the soft
+    /// mask without owning them.
     /// </summary>
     public SnapGraphicsState Clone()
     {
-        SnapGraphicsState copy = new(Target, DeviceColorMapping, VisibleRegion, LocalSaveDepth + 1, SetAsideTextObject)
+        SnapGraphicsState copy = new(Target, DeviceColorMapping, VisibleRegion, LocalSaveDepth + 1)
         {
             DeviceMatrix = DeviceMatrix,
             PatternBase = PatternBase,
+            Host = Host,
             Clip = Clip,
             TintPaint = TintPaint,
             GroupPaint = GroupPaint,
