@@ -58,7 +58,7 @@ public sealed partial class PdfSnapSurface
                 PdfScope scope = ((BeginScopeCommand)command).Scope;
                 _executionContext.ContentScopes.Push(scope);
 
-                if (!_state.IsLocal && _executionContext.ContentScopes.IsContentVisible)
+                if (_executionContext.ContentScopes.AddsToContentTree && _executionContext.ContentScopes.IsContentVisible)
                 {
                     _executionContext.ContentTree.OpenNode(scope);
                 }
@@ -82,7 +82,7 @@ public sealed partial class PdfSnapSurface
             }
             case PdfCommandKind.Content:
             {
-                if (!_state.IsLocal)
+                if (_executionContext.ContentScopes.AddsToContentTree)
                 {
                     _executionContext.ContentTree.AddContent((IPdfContentCommand)command, _state.DeviceMatrix);
                 }

@@ -10,16 +10,6 @@ namespace PdfPixel.Content;
 internal static class PdfContentExtractionUtilities
 {
     /// <summary>
-    /// Returns whether <paramref name="scope"/> is a content stream excluded from extraction: a Type 3 glyph
-    /// description, which draws a glyph of the text it belongs to.
-    /// </summary>
-    public static bool IsExcludedContentStream(PdfScope? scope)
-    {
-        return scope is PdfContentStreamScope contentStream
-            && contentStream.StreamType == PdfContentStreamType.Type3Glyph;
-    }
-
-    /// <summary>
     /// Returns the matrix mapping the content of <paramref name="item"/> into the space of its content tree.
     /// </summary>
     public static PdfMatrix GetContentMatrix(PdfContentItem item) => item.Matrix.PreConcat(item.Command.Matrix);

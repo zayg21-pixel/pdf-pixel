@@ -4,6 +4,7 @@ using PdfPixel.Rendering;
 using PdfPixel.Commands;
 using PdfPixel.Objects;
 using PdfPixel.Resources;
+using PdfPixel.Tagging;
 
 namespace PdfPixel.Pattern;
 
@@ -39,6 +40,8 @@ internal sealed class TilingPatternCellRenderer
         sourceState.RecursionGuard.Add(patternReference.ObjectNumber);
 
         PdfCommandRecorder recorder = new();
+        PdfContentStreamScope contentStreamScope = new(PdfContentStreamType.Pattern);
+        recorder.Process(new BeginScopeCommand(contentStreamScope));
 
         // Render pattern cell without tint or color filter
         IPdfDocumentInternal document = sourceState.Host.Document;
@@ -52,10 +55,12 @@ internal sealed class TilingPatternCellRenderer
 
         sourceState.RecursionGuard.Remove(patternReference.ObjectNumber);
 
-        if (recorder.Commands.Count == 0)
+        if (recorder.Commands.Count == 1)
         {
             return null;
         }
+
+        recorder.Process(new EndScopeCommand());
 
         return recorder;
     }

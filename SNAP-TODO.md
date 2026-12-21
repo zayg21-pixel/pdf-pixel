@@ -8,7 +8,6 @@ Items are numbered per section (section.item); removing an item never renumbers 
 
 ## 6. Other
 
-- 6.2 Before main: tiling pattern cells have no `Pattern` stream scope: in-place cells add page content once per cell position, window cells add none.
 - 6.3 Before main: `DrawGroupContent` keeps an open text object: a `BT` inside group or pattern-cell content closes the outer one.
 - 6.4 Quarter-turned images as the aligned case, in alignment (`GetImageArea`) and in sample placement, reading sample columns as rows.
 - 6.5 Stroke adjustment (`SA`).

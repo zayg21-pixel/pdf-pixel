@@ -18,5 +18,10 @@ public enum PdfContentStreamType
     /// <summary>
     /// Transparency group of a soft mask (G).
     /// </summary>
-    SoftMask
+    SoftMask,
+
+    /// <summary>
+    /// Pattern cell of a tiling pattern.
+    /// </summary>
+    Pattern
 }

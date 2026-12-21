@@ -77,11 +77,6 @@ internal sealed class SnapGraphicsState : IDisposable
     public int? LocalSaveDepth { get; }
 
     /// <summary>
-    /// Gets whether this state belongs to a local drawing, whose content is not added to the content tree.
-    /// </summary>
-    public bool IsLocal => LocalSaveDepth != null;
-
-    /// <summary>
     /// Gets the text object set aside when the local drawing this state belongs to began.
     /// </summary>
     public SnapTextObject? SetAsideTextObject { get; }

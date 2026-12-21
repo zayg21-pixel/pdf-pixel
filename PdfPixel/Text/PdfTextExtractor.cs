@@ -44,11 +44,6 @@ public sealed class PdfTextExtractor
 
     private void CollectCharacters(PdfContentNode node, in PdfMatrix matrix, PdfTextExtractionProperties properties)
     {
-        if (PdfContentExtractionUtilities.IsExcludedContentStream(node.Scope))
-        {
-            return;
-        }
-
         if (node.Scope is PdfMarkedContentScope markedContent)
         {
             if (markedContent.IsArtifact && !properties.IncludeArtifacts)
@@ -133,11 +128,6 @@ public sealed class PdfTextExtractor
     /// </summary>
     private static void CollectActualTextCharacters(PdfContentNode node, in PdfMatrix matrix, PdfValueList<PdfCharacter> characters)
     {
-        if (PdfContentExtractionUtilities.IsExcludedContentStream(node.Scope))
-        {
-            return;
-        }
-
         foreach (PdfContentElement element in node.Elements)
         {
             if (element.ElementType == PdfContentElementType.Node)
