@@ -154,7 +154,7 @@ internal class PdfFormRenderer
             recorder.Process(new DrawPathCommand(clipBuilder.ToPath(), new PdfPaint(PdfPaintStyle.Clip)));
 
             PdfContentStreamRenderer renderer = new(_renderer, formHost);
-            PdfParseContext parseContext = new(content, formHost.Document, new PdfContentStreamCursor());
+            PdfParseContext parseContext = new(content, formHost.Document);
 
             renderer.RenderContext(recorder, ref parseContext, localGs);
         }

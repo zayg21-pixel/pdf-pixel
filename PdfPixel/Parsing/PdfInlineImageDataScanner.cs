@@ -1,3 +1,6 @@
+using PdfPixel.Color.ColorSpace;
+using PdfPixel.Imaging;
+using PdfPixel.Objects;
 using PdfPixel.Streams;
 using System;
 
@@ -9,6 +12,30 @@ namespace PdfPixel.Parsing;
 /// </summary>
 internal static class PdfInlineImageDataScanner
 {
+    /// <summary>
+    /// Returns the length of the unfiltered data of an inline image from its entries: its <paramref name="width"/>,
+    /// <paramref name="height"/>, <paramref name="bitsPerComponent"/> (8 when absent, 1 for a stencil mask) and the
+    /// components of its <paramref name="colorSpace"/> (1 when absent or for a stencil mask); null when the size is not
+    /// known or the color space is neither a device nor an indexed space.
+    /// </summary>
+    public static int? GetRawDataLength(int? width, int? height, int? bitsPerComponent, bool imageMask, PdfValue? colorSpace)
+    {
+        int resolvedBitsPerComponent = 1;
+        int? components = 1;
+
+        if (!imageMask)
+        {
+            resolvedBitsPerComponent = bitsPerComponent ?? PdfImage.DefaultInlineBitsPerComponent;
+
+            if (colorSpace != null)
+            {
+                components = GetComponentCount(colorSpace);
+            }
+        }
+
+        return ComputeRawDataLength(width ?? 0, height ?? 0, resolvedBitsPerComponent, components);
+    }
+
     /// <summary>
     /// Finds the data of an inline image in <paramref name="content"/>, the bytes that follow its ID operator: through the
     /// end-of-data marker of <paramref name="filter"/>, or for unfiltered data <paramref name="rawDataLength"/> bytes when known,
@@ -247,4 +274,53 @@ internal static class PdfInlineImageDataScanner
     }
 
     private static byte PeekByte(in ReadOnlySpan<byte> content, int position) => (position < content.Length) ? content[position] : (byte)0;
+
+    /// <summary>
+    /// Returns the length of unfiltered image data of the given size and sample layout,
+    /// or null when the size or layout is not known.
+    /// </summary>
+    private static int? ComputeRawDataLength(int width, int height, int bitsPerComponent, int? components)
+    {
+        if (width <= 0 || height <= 0 || bitsPerComponent <= 0 || components == null || components.Value <= 0)
+        {
+            return null;
+        }
+
+        long bitsPerRow = (long)width * bitsPerComponent * components.Value;
+        long rowBytes = (bitsPerRow + 7) / 8;
+        long totalBytes = rowBytes * height;
+
+        return (totalBytes > 0 && totalBytes <= int.MaxValue) ? (int)totalBytes : null;
+    }
+
+    /// <summary>
+    /// Returns the number of components of the device or indexed color space an inline image names,
+    /// or null for any other color space.
+    /// </summary>
+    private static int? GetComponentCount(PdfValue colorSpace)
+    {
+        PdfString? colorSpaceName = colorSpace.AsName();
+        if (colorSpaceName == null)
+        {
+            return null;
+        }
+
+        switch (colorSpaceName.Value.AsEnum<PdfColorSpaceType>())
+        {
+            case PdfColorSpaceType.DeviceGray:
+                return 1;
+
+            case PdfColorSpaceType.DeviceRGB:
+                return 3;
+
+            case PdfColorSpaceType.DeviceCMYK:
+                return 4;
+
+            case PdfColorSpaceType.Indexed:
+                return 1;
+
+            default:
+                return null;
+        }
+    }
 }

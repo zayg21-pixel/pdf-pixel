@@ -160,7 +160,7 @@ internal static class PdfPatternParser
         PdfContentHost patternHost = new(document, resources ?? PdfResourceNode.CreateEmpty(document), null);
         PdfGraphicsState cellState = new(patternHost.Resources, boundingBox, state);
         PdfContentStreamRenderer contentRenderer = new(new PdfRenderer(document.LoggerFactory), patternHost);
-        PdfParseContext parseContext = new(streamData, document, new PdfContentStreamCursor());
+        PdfParseContext parseContext = new(streamData, document);
         contentRenderer.RenderContext(recorder, ref parseContext, cellState);
 
         state.RecursionGuard.Remove(patternReference.ObjectNumber);

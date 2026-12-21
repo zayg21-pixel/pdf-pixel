@@ -8,7 +8,6 @@ using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Measures;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
-using PdfPixel.Rendering.Operators;
 using PdfPixel.Resources;
 using PdfPixel.Streams;
 using System;
@@ -22,7 +21,10 @@ namespace PdfPixel.Imaging;
 /// </summary>
 public class PdfImage : PdfXObject
 {
-    private const int DefaultInlineBitsPerComponent = 8;
+    /// <summary>
+    /// Bits per component of an inline image that is not a stencil mask and declares none.
+    /// </summary>
+    internal const int DefaultInlineBitsPerComponent = 8;
 
     private static readonly PdfNameValue DefaultInlineColorSpace = new(PdfColorSpaceType.DeviceGray.AsPdfString());
 
@@ -361,137 +363,34 @@ public class PdfImage : PdfXObject
         => owner.Document.ObjectCache.GetOrCreate<PdfXObject>(owner, key, FromImageEntryObject, requiresStream: true) as PdfImage;
 
     /// <summary>
-    /// Reads the inline image whose ID operator was just read from the content stream <paramref name="context"/> reads. Its
-    /// entries are read from the <paramref name="operands"/> written between its BI and ID operators, under their full or
-    /// abbreviated keys, and its data from the context up to its EI operator; an image that is not a stencil mask and declares
-    /// no /BitsPerComponent or /ColorSpace is read as 8-bit DeviceGray, and a /ColorSpace name is looked up in
-    /// <paramref name="resources"/>. When the entries, the resolved color space and the data repeat an inline image the
-    /// document read before, that image is returned; otherwise the document keeps the image under its
-    /// <see cref="InlineImageKey"/>. Either way the parser is told, through <see cref="PdfContentStreamCursor.SkipPositions"/>,
-    /// to resume at the EI operator.
+    /// Reads the inline image of the content stream <paramref name="context"/> reads from its <paramref name="entries"/> and
+    /// <paramref name="data"/>, the operands of its EI operator. Its entries are read under their full or abbreviated keys;
+    /// an image that is not a stencil mask and declares no /BitsPerComponent or /ColorSpace is read as 8-bit DeviceGray, and
+    /// a /ColorSpace name is looked up in <paramref name="resources"/>. When the entries, the resolved color space and the
+    /// data repeat an inline image the document read before, that image is returned; otherwise the document keeps the image
+    /// under its <see cref="InlineImageKey"/>.
     /// </summary>
     /// <param name="context">The content stream the image is read from.</param>
-    /// <param name="operands">The entries written between the BI and ID operators.</param>
+    /// <param name="entries">The extent of the entries written between the BI and ID operators.</param>
+    /// <param name="data">The extent of the data written between the ID and EI operators.</param>
     /// <param name="resources">The resources of the content stream, which hold the color spaces it names.</param>
-    /// <returns>
-    /// The inline image as the document keeps it, or null when the end of its data is not found, in which case the rest of
-    /// the stream is skipped.
-    /// </returns>
-    internal static PdfImage? FromInline(PdfParseContext context, PdfValueList<PdfContentStreamValue> operands, PdfResourceNode resources)
+    /// <returns>The inline image as the document keeps it.</returns>
+    internal static PdfImage FromInline(PdfParseContext context, in PdfContentStreamValue entries, in PdfContentStreamValue data, PdfResourceNode resources)
     {
-        if (operands == null)
-        {
-            throw new ArgumentNullException(nameof(operands));
-        }
-
         if (resources == null)
         {
             throw new ArgumentNullException(nameof(resources));
         }
 
-        PdfContentStreamCursor cursor = context.Cursor ?? throw new InvalidOperationException("Inline images are read only from a content stream context.");
         IPdfDocumentInternal document = context.Document ?? throw new InvalidOperationException("Inline images are read only from a content stream context.");
         PdfImageCache imageCache = document.ImageCache;
-        int imageStart = cursor.InlineImageStart;
-        int dataStart = cursor.InlineImageDataStart;
+        PdfInlineImageEntries imageEntries = new(context, entries);
+        PdfValue? colorSpace = imageEntries.GetColorSpace(context);
+        bool hasImageMask = imageEntries.ImageMask ?? false;
+        int resolvedBitsPerComponent = imageEntries.BitsPerComponent ?? (hasImageMask ? 1 : DefaultInlineBitsPerComponent);
 
-        int? width = null;
-        int? height = null;
-        int? bitsPerComponent = null;
-        bool? imageMask = null;
-        bool? interpolate = null;
-        PdfValue? colorSpace = null;
-        PdfValue? decode = null;
-        PdfValue? filter = null;
-        PdfValue? decodeParms = null;
-        PdfValue? intent = null;
-        ReadOnlySpan<PdfContentStreamValue> entries = operands.Items;
-
-        for (int index = 0; index + 1 < entries.Length; index += 2)
-        {
-            PdfString? key = entries[index].GetPdfValue(context).AsName();
-
-            if (key == null)
-            {
-                break;
-            }
-
-            PdfValue? value = entries[index + 1].GetPdfValue(context);
-
-            switch (key.Value.AsEnum<PdfInlineImageProperty>())
-            {
-                case PdfInlineImageProperty.Width:
-                {
-                    width ??= value.AsInteger();
-                    break;
-                }
-                case PdfInlineImageProperty.Height:
-                {
-                    height ??= value.AsInteger();
-                    break;
-                }
-                case PdfInlineImageProperty.BitsPerComponent:
-                {
-                    bitsPerComponent ??= value.AsInteger();
-                    break;
-                }
-                case PdfInlineImageProperty.ColorSpace:
-                {
-                    colorSpace ??= value;
-                    break;
-                }
-                case PdfInlineImageProperty.Decode:
-                {
-                    decode ??= value;
-                    break;
-                }
-                case PdfInlineImageProperty.DecodeParms:
-                {
-                    decodeParms ??= value;
-                    break;
-                }
-                case PdfInlineImageProperty.Filter:
-                {
-                    filter ??= value;
-                    break;
-                }
-                case PdfInlineImageProperty.ImageMask:
-                {
-                    imageMask ??= value.AsBoolean();
-                    break;
-                }
-                case PdfInlineImageProperty.Interpolate:
-                {
-                    interpolate ??= value.AsBoolean();
-                    break;
-                }
-                case PdfInlineImageProperty.Intent:
-                {
-                    intent ??= value;
-                    break;
-                }
-            }
-        }
-
-        bool hasImageMask = imageMask ?? false;
-        int resolvedBitsPerComponent = bitsPerComponent ?? (hasImageMask ? 1 : DefaultInlineBitsPerComponent);
-
-        List<PdfStreamFilter> filters = PdfStreamDecoder.GetStreamFilters(filter, decodeParms);
-        PdfFilterType? firstFilter = (filters.Count > 0) ? filters[0].Filter : null;
-        int? rawDataLength = (firstFilter == null)
-            ? ComputeRawDataLength(width ?? 0, height ?? 0, hasImageMask ? 1 : resolvedBitsPerComponent, (hasImageMask || colorSpace == null) ? 1 : GetComponentCount(colorSpace))
-            : null;
-
-        ReadOnlySpan<byte> content = context.Slice(dataStart, context.Length - dataStart);
-
-        if (!PdfInlineImageDataScanner.TryFindData(content, firstFilter, rawDataLength, out int dataOffset, out int dataEnd, out int operatorStart))
-        {
-            cursor.SkipPositions = content.Length;
-
-            return null;
-        }
-
-        byte[] data = content.Slice(dataOffset, dataEnd - dataOffset).ToArray();
+        List<PdfStreamFilter> filters = PdfStreamDecoder.GetStreamFilters(imageEntries.GetFilter(context), imageEntries.GetDecodeParms(context));
+        byte[] dataBytes = context.Slice(data.Value, data.Length).ToArray();
         PdfValue? writtenColorSpace = colorSpace ?? (hasImageMask ? null : DefaultInlineColorSpace);
         PdfColorSpaceConverter? resolvedColorSpace = null;
 
@@ -500,7 +399,7 @@ public class PdfImage : PdfXObject
             resolvedColorSpace = resources.ResolveColorSpace(writtenColorSpace);
         }
 
-        InlineImageKey inlineImageKey = new(context.Slice(imageStart, dataStart - imageStart), resolvedColorSpace, data);
+        InlineImageKey inlineImageKey = new(context.Slice(entries.Value, entries.Length), resolvedColorSpace, dataBytes);
         PdfImage? image = imageCache.GetInlineImage(inlineImageKey);
 
         if (image == null)
@@ -509,20 +408,18 @@ public class PdfImage : PdfXObject
                 document,
                 null,
                 new PdfReference(0),
-                PdfObjectStream.FromInlineData(document, filters, data),
-                width ?? 0,
-                height ?? 0,
+                PdfObjectStream.FromInlineData(document, filters, dataBytes),
+                imageEntries.Width ?? 0,
+                imageEntries.Height ?? 0,
                 resolvedBitsPerComponent,
                 resolvedColorSpace,
                 hasImageMask,
-                interpolate ?? false,
-                decode.AsArray(),
-                intent.AsName());
+                imageEntries.Interpolate ?? false,
+                imageEntries.GetDecode(context).AsArray(),
+                imageEntries.GetIntent(context).AsName());
 
             imageCache.AddInlineImage(inlineImageKey, image);
         }
-
-        cursor.SkipPositions = operatorStart;
 
         return image;
     }
@@ -535,55 +432,6 @@ public class PdfImage : PdfXObject
         }
 
         return new PdfImage(imageObject, imageObject.Reference.Value);
-    }
-
-    /// <summary>
-    /// Returns the length of unfiltered image data of the given size and sample layout,
-    /// or null when the size or layout is not known.
-    /// </summary>
-    internal static int? ComputeRawDataLength(int width, int height, int bitsPerComponent, int? components)
-    {
-        if (width <= 0 || height <= 0 || bitsPerComponent <= 0 || components == null || components.Value <= 0)
-        {
-            return null;
-        }
-
-        long bitsPerRow = (long)width * bitsPerComponent * components.Value;
-        long rowBytes = (bitsPerRow + 7) / 8;
-        long totalBytes = rowBytes * height;
-
-        return (totalBytes > 0 && totalBytes <= int.MaxValue) ? (int)totalBytes : null;
-    }
-
-    /// <summary>
-    /// Returns the number of components of the device or indexed color space an inline image names,
-    /// or null for any other color space.
-    /// </summary>
-    private static int? GetComponentCount(PdfValue colorSpace)
-    {
-        PdfString? colorSpaceName = colorSpace.AsName();
-        if (colorSpaceName == null)
-        {
-            return null;
-        }
-
-        switch (colorSpaceName.Value.AsEnum<PdfColorSpaceType>())
-        {
-            case PdfColorSpaceType.DeviceGray:
-                return 1;
-
-            case PdfColorSpaceType.DeviceRGB:
-                return 3;
-
-            case PdfColorSpaceType.DeviceCMYK:
-                return 4;
-
-            case PdfColorSpaceType.Indexed:
-                return 1;
-
-            default:
-                return null;
-        }
     }
 
     private static PdfImageSoftMaskInData MapSoftMaskInData(int value)

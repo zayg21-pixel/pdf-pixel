@@ -35,7 +35,7 @@ public readonly struct PdfType3GlyphMetrics
     /// </summary>
     internal static PdfType3GlyphMetrics Parse(in ReadOnlySpan<byte> content, IPdfDocumentInternal document)
     {
-        PdfParseContext parseContext = new(content, document, new PdfContentStreamCursor());
+        PdfParseContext parseContext = new(content, document);
         PdfParser parser = new(parseContext, document, PdfParserMode.ContentStream);
         PdfValueList<PdfContentStreamValue> operandStack = new();
 

@@ -6,14 +6,14 @@ using System.Runtime.CompilerServices;
 namespace PdfPixel.Imaging;
 
 /// <summary>
-/// Identifies an inline image by the hash of its entries and ID operator, by the color space its /ColorSpace resolved
+/// Identifies an inline image by the hash of its entries, by the color space its /ColorSpace resolved
 /// to, and by its data.
 /// </summary>
 internal readonly struct InlineImageKey : IEquatable<InlineImageKey>
 {
     /// <summary>
     /// Initializes a new <see cref="InlineImageKey"/> from the <paramref name="header"/> an inline image is read from, its
-    /// entries and ID operator, the <paramref name="colorSpace"/> its /ColorSpace resolved to, and its
+    /// entries, the <paramref name="colorSpace"/> its /ColorSpace resolved to, and its
     /// <paramref name="data"/>.
     /// </summary>
     public InlineImageKey(in ReadOnlySpan<byte> header, PdfColorSpaceConverter? colorSpace, byte[] data)
@@ -24,7 +24,7 @@ internal readonly struct InlineImageKey : IEquatable<InlineImageKey>
     }
 
     /// <summary>
-    /// Hash of the entries and ID operator.
+    /// Hash of the entries.
     /// </summary>
     public ulong HeaderHash { get; }
 

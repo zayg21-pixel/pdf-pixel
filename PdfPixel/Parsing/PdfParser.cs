@@ -46,6 +46,7 @@ internal ref partial struct PdfParser
     private int _lastSetPostion = 0;
     private PdfParseContext _parseContext;
     private PdfReference? _currentReference;
+    private PdfContentStreamValue? _pendingInlineImageData;
 
     public PdfParser(PdfParseContext parseContext, IPdfDocumentInternal document, PdfParserMode mode)
     {

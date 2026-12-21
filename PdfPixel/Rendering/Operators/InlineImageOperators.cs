@@ -1,15 +1,15 @@
-using Microsoft.Extensions.Logging;
 using PdfPixel.Commands;
 using PdfPixel.Imaging;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Text;
+using System;
 
 namespace PdfPixel.Rendering.Operators;
 
 /// <summary>
-/// Handles inline image operators (BI / ID / EI). ID reads the image, from the entries on the operand stack and the data
-/// that follows in the content stream, with <see cref="PdfImage.FromInline"/>; EI draws it.
+/// Handles the inline image operator EI, which reads the image from its two operands, the entries and the data the parser
+/// reads between BI, ID and EI, with <see cref="PdfImage.FromInline"/> and draws it.
 /// </summary>
 internal class InlineImageOperators : IOperatorProcessor
 {
@@ -17,8 +17,6 @@ internal class InlineImageOperators : IOperatorProcessor
     private readonly PdfValueList<PdfContentStreamValue> _operandStack;
     private readonly IPdfCommandProcessor _processor;
     private readonly IPdfContentHost _host;
-    private readonly ILogger<InlineImageOperators> _logger;
-    private PdfImage? _inlineImage;
 
     public InlineImageOperators(PdfRenderer renderer, PdfValueList<PdfContentStreamValue> operandStack, IPdfContentHost host, IPdfCommandProcessor processor)
     {
@@ -26,27 +24,15 @@ internal class InlineImageOperators : IOperatorProcessor
         _operandStack = operandStack;
         _processor = processor;
         _host = host;
-        _logger = host.Document.LoggerFactory.CreateLogger<InlineImageOperators>();
     }
 
     public bool ProcessOperator(PdfOperator op, PdfParseContext context, ref PdfGraphicsState graphicsState)
     {
         switch (op)
         {
-            case PdfOperator.BeginInlineImage:
-            {
-                _inlineImage = null;
-                break;
-            }
-            case PdfOperator.InlineImageData:
-            {
-                // The data is read even when images are not processed, so the stream resumes past it.
-                _inlineImage = PdfImage.FromInline(context, _operandStack, _host.Resources);
-                break;
-            }
             case PdfOperator.EndInlineImage:
             {
-                ProcessEndInlineImage(ref graphicsState);
+                ProcessEndInlineImage(context, ref graphicsState);
                 break;
             }
             default:
@@ -58,18 +44,20 @@ internal class InlineImageOperators : IOperatorProcessor
         return true;
     }
 
-    private void ProcessEndInlineImage(ref PdfGraphicsState graphicsState)
+    private void ProcessEndInlineImage(PdfParseContext context, ref PdfGraphicsState graphicsState)
     {
-        PdfImage? inlineImage = _inlineImage;
-        _inlineImage = null;
+        ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.Items;
 
-        if (inlineImage == null
+        if (operands.Length < 2
+            || operands[operands.Length - 2].Kind != PdfContentStreamValueKind.InlineImageEntries
+            || operands[operands.Length - 1].Kind != PdfContentStreamValueKind.InlineImageData
             || !graphicsState.RenderingParameters.ProcessImages
             || (!graphicsState.RenderingParameters.RenderContent && !graphicsState.RenderingParameters.ExtractContent))
         {
             return;
         }
 
+        PdfImage inlineImage = PdfImage.FromInline(context, operands[operands.Length - 2], operands[operands.Length - 1], _host.Resources);
         _renderer.DrawImage(_processor, inlineImage, graphicsState);
     }
 }

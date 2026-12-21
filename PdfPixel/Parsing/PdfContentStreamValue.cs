@@ -31,7 +31,8 @@ internal readonly struct PdfContentStreamValue
     public int Value { get; }
 
     /// <summary>
-    /// Gets the length of the token's extent, for <see cref="PdfContentStreamValueKind.Value"/>.
+    /// Gets the length of the token's extent, for <see cref="PdfContentStreamValueKind.Value"/>,
+    /// <see cref="PdfContentStreamValueKind.InlineImageEntries"/> and <see cref="PdfContentStreamValueKind.InlineImageData"/>.
     /// </summary>
     public int Length { get; }
 }

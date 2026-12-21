@@ -19,17 +19,15 @@ internal ref struct PdfParseContext
     public PdfParseContext(in ReadOnlySpan<byte> data) => _data = data;
 
     /// <summary>
-    /// Construct a content stream context over <paramref name="data"/>: a whole content stream, which reads inline images
-    /// through <paramref name="cursor"/>, or, with no cursor, an extent such as a single value of another context.
+    /// Construct a content stream context over <paramref name="data"/>: a whole content stream, or an extent of one such as
+    /// a single value or the entries of an inline image.
     /// </summary>
     /// <param name="data">The data to parse.</param>
     /// <param name="document">Document the content stream belongs to, which its values are parsed for.</param>
-    /// <param name="cursor">The cursor of a whole content stream; <see langword="null"/> for an extent of one.</param>
-    internal PdfParseContext(in ReadOnlySpan<byte> data, IPdfDocumentInternal document, PdfContentStreamCursor? cursor)
+    internal PdfParseContext(in ReadOnlySpan<byte> data, IPdfDocumentInternal document)
     {
         _data = data;
         Document = document ?? throw new ArgumentNullException(nameof(document));
-        Cursor = cursor;
     }
 
     /// <summary>
@@ -37,11 +35,6 @@ internal ref struct PdfParseContext
     /// are parsed for; <see langword="null"/> for a context that does not read a content stream.
     /// </summary>
     internal IPdfDocumentInternal? Document { get; }
-
-    /// <summary>
-    /// Positions shared by every copy of the context of a whole content stream; <see langword="null"/> for any other context.
-    /// </summary>
-    internal PdfContentStreamCursor? Cursor { get; }
 
     /// <summary>
     /// Current absolute position in the logical stream.

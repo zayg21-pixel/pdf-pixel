@@ -194,7 +194,7 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
         sourceState.RecursionGuard.Add(info.ObjectNumber);
 
         PdfContentStreamRenderer contentRenderer = new(renderer, glyphHost);
-        PdfParseContext parseContext = new(content.Value.Span, Document, new PdfContentStreamCursor());
+        PdfParseContext parseContext = new(content.Value.Span, Document);
         PdfCommandRecorder recorder = new();
         _lastRecordings[info] = new PdfType3GlyphRecording(recorder, charState);
 

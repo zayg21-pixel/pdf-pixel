@@ -28,8 +28,6 @@ internal static class SoftMaskUtilities
         PdfForm maskForm = softMask.MaskForm;
         PdfMatrix worldToMaskForm = PdfMatrix.Concat(state.CTM, maskForm.Matrix);
 
-        // TODO: The mask group is recorded at every gs that sets it. Cache the recording once its key covers the host's
-        // resources when the form has none of its own, and the graphics state the mask content starts from.
         PdfCommandRecorder recorder = GetMaskFormRecording(renderer, softMask, maskForm, state, worldToMaskForm) ?? new PdfCommandRecorder();
 
         PdfTransparencyGroupContext groupContext = UndeclaredMaskGroup;
@@ -85,7 +83,7 @@ internal static class SoftMaskUtilities
 
         PdfCommandRecorder recorder = new();
         PdfContentStreamRenderer contentRenderer = new(renderer, maskHost);
-        PdfParseContext parseContext = new(contentData, maskHost.Document, new PdfContentStreamCursor());
+        PdfParseContext parseContext = new(contentData, maskHost.Document);
         PdfContentStreamScope contentStreamScope = new(PdfContentStreamType.SoftMask);
         recorder.Process(new BeginScopeCommand(contentStreamScope));
         contentRenderer.RenderContext(recorder, ref parseContext, maskState);
