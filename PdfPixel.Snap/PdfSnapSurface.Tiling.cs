@@ -46,7 +46,7 @@ public sealed partial class PdfSnapSurface
     /// </summary>
     private static PdfSize GetDeviceStepSize(PdfTiling tiling, in PdfMatrix patternToDevice)
     {
-        PdfSize axisLengths = PdfSnapGrid.GetDeviceAxisLengths(patternToDevice);
+        PdfSize axisLengths = patternToDevice.GetAxisLengths();
 
         return new PdfSize(Math.Abs(tiling.XStep) * axisLengths.Width, Math.Abs(tiling.YStep) * axisLengths.Height);
     }
@@ -91,7 +91,7 @@ public sealed partial class PdfSnapSurface
         PdfIntegerRectangle limits = GetDrawLimits();
         int savesAfterOwnSave = BeginHost(pattern.Group, _state.Host.PatternBase, tintPaint, groupPaint: null, isType3Glyph: false);
 
-        PdfRectangle deviceArea = new(limits.Left, limits.Top, limits.Right, limits.Bottom);
+        PdfRectangle deviceArea = limits.ToRectangle();
         PdfRectangle area = tiling.GetTilingArea(_state.DeviceMatrix.Invert().MapRect(deviceArea));
 
         DrawCells(pattern.Recording, tiling, tiling.ComputeCellGrid(area));
@@ -133,7 +133,7 @@ public sealed partial class PdfSnapSurface
         PdfIntegerRectangle bounds = geometry.Bounds;
         PdfMatrix patternToDevice = _state.Host.PatternBase.PreConcat(pattern.Group.Matrix);
         PdfMatrix deviceToPattern = patternToDevice.Invert();
-        PdfRectangle paintedPattern = deviceToPattern.MapRect(new PdfRectangle(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom));
+        PdfRectangle paintedPattern = deviceToPattern.MapRect(bounds.ToRectangle());
         PdfSize deviceStep = GetDeviceStepSize(tiling, patternToDevice);
         SnapTilingAxis horizontal = SnapTilingAxis.Create(paintedPattern.Left, paintedPattern.Width, tiling.XStep, deviceStep.Width);
         SnapTilingAxis vertical = SnapTilingAxis.Create(paintedPattern.Top, paintedPattern.Height, tiling.YStep, deviceStep.Height);

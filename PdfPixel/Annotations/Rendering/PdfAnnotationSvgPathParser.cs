@@ -116,7 +116,7 @@ internal static class PdfAnnotationSvgPathParser
                 {
                     PdfPoint end = ReadPoint(data, ref index, command == 't', current);
                     PdfPoint control = (previousQuadraticControl != null)
-                        ? Reflect(previousQuadraticControl.Value, current)
+                        ? PdfPoint.Reflect(previousQuadraticControl.Value, current)
                         : current;
                     AddQuadratic(path, current, control, end);
                     current = end;
@@ -148,9 +148,6 @@ internal static class PdfAnnotationSvgPathParser
 
         path.CubicTo(control1, control2, end);
     }
-
-    private static PdfPoint Reflect(in PdfPoint point, in PdfPoint about)
-        => new((2f * about.X) - point.X, (2f * about.Y) - point.Y);
 
     private static char ImplicitRepeatCommand(char command)
     {

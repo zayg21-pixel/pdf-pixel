@@ -119,11 +119,7 @@ internal sealed class PdfPageContentTiler : IDisposable
         PdfIntegerRectangle pagePixels = GetPagePixels(page.Page, scale);
         PdfIntegerRectangle passPixels = PdfIntegerRectangle.Intersect(GetPassPixels(page.GridPoints), pagePixels);
         PdfIntegerRectangle tilePixels = GetTilePixels(gridPoint, TileSize, pagePixels);
-        PdfRectangle visibleRegion = new(
-            passPixels.Left - tilePixels.Left,
-            passPixels.Top - tilePixels.Top,
-            passPixels.Right - tilePixels.Left,
-            passPixels.Bottom - tilePixels.Top);
+        PdfRectangle visibleRegion = passPixels.Offset(-tilePixels.Left, -tilePixels.Top).ToRectangle();
         PdfCommandExecutionContext executionContext = CreateExecutionContext(page.Page, settings, settings.AnnotationStates, imageCacheParameters, visibleRegion, observer);
 
         lock (page.Page.PanelDocument.DocumentLocker)
@@ -185,7 +181,7 @@ internal sealed class PdfPageContentTiler : IDisposable
         PdfIntegerRectangle pagePixels = GetPagePixels(page, scale);
         PdfIntegerRectangle regionPixels = PdfIntegerRectangle.Intersect(ToPixels(region, scale), pagePixels);
 
-        if (regionPixels.Width <= 0 || regionPixels.Height <= 0)
+        if (!regionPixels.HasArea)
         {
             return PdfIntegerRectangle.Empty;
         }
@@ -281,7 +277,7 @@ internal sealed class PdfPageContentTiler : IDisposable
     public static void TransformToTile(PdfSnapSurface surface, in PdfIntegerRectangle tilePixels, float scale)
     {
         PdfPathBuilder tileArea = new();
-        tileArea.AddRect(new PdfRectangle(tilePixels.Left, tilePixels.Top, tilePixels.Right, tilePixels.Bottom));
+        tileArea.AddRect(tilePixels.ToRectangle());
 
         surface.Process(new ConcatMatrixCommand(PdfMatrix.CreateTranslation(-tilePixels.Left, -tilePixels.Top)));
         surface.Process(new DrawPathCommand(tileArea.ToPath(), new PdfPaint(PdfPaintStyle.Clip)));

@@ -29,7 +29,7 @@ public class PdfTextAnnotation : PdfMarkupAnnotation
         StateModel = annotationObject.Dictionary.GetName(PdfTokens.StateModelKey);
         State = annotationObject.Dictionary.GetName(PdfTokens.StateKey);
 
-        ContentBounds = (Rectangle.Width > 0 && Rectangle.Height > 0)
+        ContentBounds = (Rectangle.HasArea)
             ? Rectangle
             : PdfRectangle.FromLocationAndSize(Rectangle.Left, Rectangle.Bottom - IconSize, IconSize, IconSize);
     }

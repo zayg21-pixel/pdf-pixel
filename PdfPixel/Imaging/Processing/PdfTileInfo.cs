@@ -120,13 +120,9 @@ public sealed class PdfTileInfo
     /// <param name="tileRange">End-exclusive range of tile columns and rows, as returned by <see cref="GetTileRange"/>.</param>
     public bool IsTileInRange(int tileIndex, in PdfIntegerRectangle tileRange)
     {
-        int column = tileIndex % TilesHorizontal;
-        int row = tileIndex / TilesHorizontal;
+        PdfIntegerPoint tile = new(tileIndex % TilesHorizontal, tileIndex / TilesHorizontal);
 
-        return column >= tileRange.Left
-            && column < tileRange.Right
-            && row >= tileRange.Top
-            && row < tileRange.Bottom;
+        return tileRange.Contains(tile);
     }
 
     /// <summary>

@@ -91,6 +91,11 @@ public readonly struct PdfRectangle : IEquatable<PdfRectangle>
     public bool IsEmpty => this == Empty;
 
     /// <summary>
+    /// Whether both <see cref="Width"/> and <see cref="Height"/> are positive.
+    /// </summary>
+    public bool HasArea => Width > 0 && Height > 0;
+
+    /// <summary>
     /// Creates a rectangle with its top-left corner at <paramref name="left"/>, <paramref name="top"/>
     /// and the given <paramref name="width"/> and <paramref name="height"/>.
     /// </summary>
@@ -162,6 +167,27 @@ public readonly struct PdfRectangle : IEquatable<PdfRectangle>
     }
 
     /// <summary>
+    /// Returns the overlapping region of <paramref name="first"/> and <paramref name="second"/>, where
+    /// <see langword="null"/> stands for unbounded: the other one when one is unbounded, and <see langword="null"/>
+    /// when both are.
+    /// </summary>
+    public static PdfRectangle? Intersect(PdfRectangle? first, PdfRectangle? second)
+    {
+        if (first == null)
+        {
+            return second;
+        }
+        else if (second == null)
+        {
+            return first;
+        }
+        else
+        {
+            return Intersect(first.Value, second.Value);
+        }
+    }
+
+    /// <summary>
     /// Whether <paramref name="a"/> and <paramref name="b"/> overlap, counting rectangles that only
     /// share an edge as overlapping.
     /// </summary>
@@ -183,6 +209,18 @@ public readonly struct PdfRectangle : IEquatable<PdfRectangle>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool Contains(in PdfRectangle rect)
         => Left <= rect.Left && Top <= rect.Top && Right >= rect.Right && Bottom >= rect.Bottom;
+
+    /// <summary>
+    /// Returns the squared distance from <paramref name="point"/> to the nearest point of this rectangle,
+    /// 0 when it lies within it.
+    /// </summary>
+    public float DistanceSquared(in PdfPoint point)
+    {
+        float distanceX = Math.Max(Math.Max(Left - point.X, point.X - Right), 0);
+        float distanceY = Math.Max(Math.Max(Top - point.Y, point.Y - Bottom), 0);
+
+        return (distanceX * distanceX) + (distanceY * distanceY);
+    }
 
     /// <summary>
     /// Returns this rectangle grown by <paramref name="amount"/> on every edge.

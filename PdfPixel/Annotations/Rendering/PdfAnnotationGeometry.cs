@@ -197,7 +197,8 @@ internal static class PdfAnnotationGeometry
     public static PdfMatrix CreateLineMatrix(in PdfPoint start, in PdfPoint end)
     {
         float angle = MathF.Atan2(end.Y - start.Y, end.X - start.X);
-        PdfMatrix midpoint = PdfMatrix.CreateTranslation((start.X + end.X) / 2f, (start.Y + end.Y) / 2f);
+        PdfPoint center = PdfPoint.Midpoint(start, end);
+        PdfMatrix midpoint = PdfMatrix.CreateTranslation(center.X, center.Y);
 
         return PdfMatrix.Concat(midpoint, PdfMatrix.CreateRotationDegrees(angle * 180 / MathF.PI));
     }

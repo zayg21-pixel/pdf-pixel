@@ -43,14 +43,12 @@ public class PdfStrikeOutAnnotation : PdfTextMarkupAnnotation
 
             foreach (PdfQuadrilateral quad in quads)
             {
-                float startX = (quad.First.X + quad.Fourth.X) / 2;
-                float startY = (quad.First.Y + quad.Fourth.Y) / 2;
-                float endX = (quad.Second.X + quad.Third.X) / 2;
-                float endY = (quad.Second.Y + quad.Third.Y) / 2;
+                PdfPoint start = PdfPoint.Midpoint(quad.First, quad.Fourth);
+                PdfPoint end = PdfPoint.Midpoint(quad.Second, quad.Third);
 
                 PdfPathBuilder linePath = new();
-                linePath.MoveTo(startX, startY);
-                linePath.LineTo(endX, endY);
+                linePath.MoveTo(start);
+                linePath.LineTo(end);
                 processor.Process(new DrawPathCommand(linePath.ToPath(), paint));
             }
         }

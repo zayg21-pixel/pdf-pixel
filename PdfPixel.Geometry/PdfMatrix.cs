@@ -83,6 +83,22 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
     public bool IsAxisAligned => SkewX == 0 && SkewY == 0;
 
     /// <summary>
+    /// Determinant of the linear part: the factor by which this matrix scales areas, negative when it mirrors.
+    /// </summary>
+    public float Determinant => (ScaleX * ScaleY) - (SkewX * SkewY);
+
+    /// <summary>
+    /// Returns the length one unit along each axis of the source space has after this matrix maps it.
+    /// </summary>
+    public PdfSize GetAxisLengths()
+    {
+        float xAxisLength = MathF.Sqrt((ScaleX * ScaleX) + (SkewY * SkewY));
+        float yAxisLength = MathF.Sqrt((SkewX * SkewX) + (ScaleY * ScaleY));
+
+        return new PdfSize(xAxisLength, yAxisLength);
+    }
+
+    /// <summary>
     /// Creates a matrix that translates points by <paramref name="translateX"/> and <paramref name="translateY"/>.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

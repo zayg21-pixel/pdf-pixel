@@ -336,7 +336,7 @@ internal sealed partial class SnapLayer : IDisposable
     {
         PdfIntegerRectangle overlap = PdfIntegerRectangle.Intersect(first, second);
 
-        if (overlap.Width > 0 && overlap.Height > 0)
+        if (overlap.HasArea)
         {
             return overlap;
         }
@@ -354,7 +354,7 @@ internal sealed partial class SnapLayer : IDisposable
     /// </summary>
     private static PdfIntegerRectangle GetLayerBounds(in PdfIntegerRectangle bounds)
     {
-        if (bounds.Width > 0 && bounds.Height > 0)
+        if (bounds.HasArea)
         {
             return bounds;
         }

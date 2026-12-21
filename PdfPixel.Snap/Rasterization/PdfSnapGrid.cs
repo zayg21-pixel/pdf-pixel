@@ -151,9 +151,8 @@ public static class PdfSnapGrid
     /// </summary>
     internal static void AddImageFootprint(SnapEdgeList edges, in PdfRectangle footprint, in PdfMatrix deviceMatrix)
     {
-        PdfSize axisLengths = GetDeviceAxisLengths(deviceMatrix);
-        float determinant = (deviceMatrix.ScaleX * deviceMatrix.ScaleY) - (deviceMatrix.SkewX * deviceMatrix.SkewY);
-        float area = Math.Abs(determinant) * footprint.Width * footprint.Height;
+        PdfSize axisLengths = deviceMatrix.GetAxisLengths();
+        float area = Math.Abs(deviceMatrix.Determinant) * footprint.Width * footprint.Height;
         float halfWidth = footprint.Width * GetWideningScale(area, axisLengths.Height * footprint.Height) * 0.5f;
         float halfHeight = footprint.Height * GetWideningScale(area, axisLengths.Width * footprint.Width) * 0.5f;
         PdfRectangle widened = new(footprint.MidX - halfWidth, footprint.MidY - halfHeight, footprint.MidX + halfWidth, footprint.MidY + halfHeight);
@@ -197,7 +196,7 @@ public static class PdfSnapGrid
         PdfIntegerSize resizedSize = GetResizedSize(unitToDevice);
         int width = resizedSize.Width;
         int height = resizedSize.Height;
-        PdfRectangle unitRegion = deviceToUnit.MapRect(new PdfRectangle(pixels.Left, pixels.Top, pixels.Right, pixels.Bottom));
+        PdfRectangle unitRegion = deviceToUnit.MapRect(pixels.ToRectangle());
         int columnStart = Math.Max(0, Math.Min(width - 1, (int)Math.Floor(unitRegion.Left * width)));
         int columnEnd = Math.Max(columnStart + 1, Math.Min(width, (int)Math.Ceiling(unitRegion.Right * width)));
         int rowStart = Math.Max(0, Math.Min(height - 1, (int)Math.Floor(unitRegion.Top * height)));
@@ -219,23 +218,11 @@ public static class PdfSnapGrid
     /// </summary>
     internal static PdfIntegerSize GetResizedSize(in PdfMatrix unitToDevice)
     {
-        PdfSize axisLengths = GetDeviceAxisLengths(unitToDevice);
+        PdfSize axisLengths = unitToDevice.GetAxisLengths();
         int width = Math.Max(1, (int)Math.Round(axisLengths.Width));
         int height = Math.Max(1, (int)Math.Round(axisLengths.Height));
 
         return new PdfIntegerSize(width, height);
-    }
-
-    /// <summary>
-    /// Returns the device length of one unit along each axis of the space <paramref name="deviceMatrix"/> maps to the
-    /// device.
-    /// </summary>
-    internal static PdfSize GetDeviceAxisLengths(in PdfMatrix deviceMatrix)
-    {
-        float xAxisLength = MathF.Sqrt((deviceMatrix.ScaleX * deviceMatrix.ScaleX) + (deviceMatrix.SkewY * deviceMatrix.SkewY));
-        float yAxisLength = MathF.Sqrt((deviceMatrix.SkewX * deviceMatrix.SkewX) + (deviceMatrix.ScaleY * deviceMatrix.ScaleY));
-
-        return new PdfSize(xAxisLength, yAxisLength);
     }
 
     /// <summary>

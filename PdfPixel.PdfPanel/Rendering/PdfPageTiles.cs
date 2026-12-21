@@ -74,7 +74,7 @@ internal sealed class PdfPageTiles
             PdfPageTile tile = _tiles[index];
             bool isOnGrid = tile.IsOnGrid(scale, tileSize);
 
-            if ((isOnGrid && !Contains(grid, tile.GridPoint)) || (!isOnGrid && !tile.IsRasterized))
+            if ((isOnGrid && !grid.Contains(tile.GridPoint)) || (!isOnGrid && !tile.IsRasterized))
             {
                 Remove(index, removedTiles);
             }
@@ -231,21 +231,11 @@ internal sealed class PdfPageTiles
         return tiles;
     }
 
-    private static bool Contains(in PdfIntegerRectangle grid, in PdfIntegerPoint gridPoint)
-    {
-        return gridPoint.X >= grid.Left
-            && gridPoint.X < grid.Right
-            && gridPoint.Y >= grid.Top
-            && gridPoint.Y < grid.Bottom;
-    }
-
-    private static bool HasArea(in PdfRectangle rectangle) => rectangle.Width > 0 && rectangle.Height > 0;
-
     private bool IsReplaced(PdfPageTile tile)
     {
         PdfRectangle needed = PdfRectangle.Intersect(tile.Destination, _visibleRegion);
 
-        return !HasArea(needed) || IsRasterizedOver(needed);
+        return !needed.HasArea || IsRasterizedOver(needed);
     }
 
     /// <summary>
@@ -257,7 +247,7 @@ internal sealed class PdfPageTiles
         {
             if (!tile.IsRasterized
                 && tile.IsOnGrid(_scale, _tileSize)
-                && HasArea(PdfRectangle.Intersect(tile.Destination, region)))
+                && PdfRectangle.Intersect(tile.Destination, region).HasArea)
             {
                 return false;
             }

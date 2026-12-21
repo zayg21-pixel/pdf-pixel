@@ -126,7 +126,7 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
     {
         PdfRectangle? boundingBox = info.Description.BoundingBox;
 
-        if (boundingBox != null && boundingBox.Value.Width > 0 && boundingBox.Value.Height > 0)
+        if (boundingBox != null && boundingBox.Value.HasArea)
         {
             return boundingBox;
         }

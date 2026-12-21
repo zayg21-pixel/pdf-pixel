@@ -202,7 +202,7 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
             observer);
 
         PdfPathBuilder renderAreaBuilder = new();
-        renderAreaBuilder.AddRect(new PdfRectangle(renderPixels.Left, renderPixels.Top, renderPixels.Right, renderPixels.Bottom));
+        renderAreaBuilder.AddRect(renderPixels.ToRectangle());
         PdfPath renderArea = renderAreaBuilder.ToPath();
 
         PdfPageRaster raster;

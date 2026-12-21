@@ -84,7 +84,7 @@ internal sealed class PdfPageTileSettings
         {
             PdfRectangle overlap = PdfRectangle.Intersect(destination, region);
 
-            if (overlap.Width > 0 && overlap.Height > 0)
+            if (overlap.HasArea)
             {
                 return true;
             }

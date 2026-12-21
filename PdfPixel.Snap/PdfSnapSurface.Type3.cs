@@ -73,13 +73,13 @@ public sealed partial class PdfSnapSurface
         SnapGlyphPlacement glyphPlacement = PdfSnapGrid.GetGlyphPlacement(glyphToDevice, new PdfPoint(glyphToDevice.TranslateX, glyphToDevice.TranslateY));
         PdfIntegerRectangle contentBounds = PdfSnapGrid.RoundOut(glyphPlacement.SubpixelPlacement.MapRect(glyphBounds.Value));
 
-        if (contentBounds.Width <= 0 || contentBounds.Height <= 0)
+        if (!contentBounds.HasArea)
         {
             return true;
         }
 
         // One pixel around for hairlines and shapes or images grown to a pixel.
-        PdfIntegerRectangle rasterBounds = new(contentBounds.Left - 1, contentBounds.Top - 1, contentBounds.Right + 1, contentBounds.Bottom + 1);
+        PdfIntegerRectangle rasterBounds = contentBounds.Inflate(1);
         PdfIntegerRectangle deviceBounds = rasterBounds.Offset(glyphPlacement.OriginX, glyphPlacement.OriginY);
         SnapType3RasterCache rasters = _cache.Type3Rasters;
 
@@ -170,7 +170,7 @@ public sealed partial class PdfSnapSurface
     /// </summary>
     private void DrawType3RasterLayer(SnapLayer layer, in PdfIntegerRectangle drawBounds)
     {
-        if (drawBounds.Width > 0 && drawBounds.Height > 0)
+        if (drawBounds.HasArea)
         {
             new SnapRectangleGeometry(this, drawBounds).Draw(new SnapGroupRowPainter(this, layer, DefaultGroupPaint), GetDrawLimits());
         }
@@ -228,7 +228,7 @@ public sealed partial class PdfSnapSurface
     {
         PdfIntegerRectangle stencilBounds = PdfSnapGrid.RoundOut(key.Placement.MapRect(glyphBounds));
 
-        if (stencilBounds.Width <= 0 || stencilBounds.Height <= 0)
+        if (!stencilBounds.HasArea)
         {
             return CreateEmptyType3Stencil();
         }

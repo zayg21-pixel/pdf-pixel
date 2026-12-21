@@ -66,7 +66,7 @@ internal class PdfPage : IPdfPageInternal
         PageNumber = pageNumber;
         PdfRectangle media = DefaultMediaBox;
         PdfRectangle? declaredMedia = pageResources.MediaBoxRect;
-        if (declaredMedia != null && declaredMedia.Value.Width > 0 && declaredMedia.Value.Height > 0)
+        if (declaredMedia != null && declaredMedia.Value.HasArea)
         {
             media = declaredMedia.Value;
         }
@@ -76,7 +76,7 @@ internal class PdfPage : IPdfPageInternal
         if (declaredCrop != null)
         {
             PdfRectangle visibleCrop = PdfRectangle.Intersect(declaredCrop.Value, media);
-            if (visibleCrop.Width > 0 && visibleCrop.Height > 0)
+            if (visibleCrop.HasArea)
             {
                 crop = visibleCrop;
             }
@@ -311,7 +311,7 @@ internal class PdfPage : IPdfPageInternal
         }
 
         PdfRectangle visible = PdfRectangle.Intersect(declared.Value, media);
-        if (visible.Width > 0 && visible.Height > 0)
+        if (visible.HasArea)
         {
             return visible;
         }

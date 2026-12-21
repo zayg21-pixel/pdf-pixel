@@ -84,7 +84,7 @@ public sealed partial class PdfSnapSurface
 #endif
     private SnapSoftMask DrawSoftMask(PdfSoftMaskSource source, in PdfIntegerRectangle bounds, float outsideValue)
     {
-        if (bounds.Width <= 0 || bounds.Height <= 0)
+        if (!bounds.HasArea)
         {
             return new SnapSoftMask(PdfIntegerRectangle.Empty, outsideValue, Scratch);
         }
@@ -137,7 +137,7 @@ public sealed partial class PdfSnapSurface
     private void WriteMaskValues(PdfSoftMaskSource source, SnapLayer layer, in PdfIntegerRectangle painted, SnapSoftMask mask)
     {
         PdfIntegerRectangle layerBounds = layer.Bounds;
-        PdfIntegerRectangle resultPixels = new(painted.Left - layerBounds.Left, painted.Top - layerBounds.Top, painted.Right - layerBounds.Left, painted.Bottom - layerBounds.Top);
+        PdfIntegerRectangle resultPixels = painted.Offset(-layerBounds.Left, -layerBounds.Top);
         SnapResultRows rows = new(layer.Result, resultPixels);
         IPdfImageRowProcessingStep[] steps = GetMaskValueSteps(source, layer.ColorSpace);
         using PdfMemoryBlock buffer = Scratch.MemoryPool.Rent(PdfImageRowProcessingPipeline.GetBufferLength(steps, rows.RowLength), (int)PdfSnapMemoryCategory.ImageRows);

@@ -73,7 +73,7 @@ internal sealed class SnapGlyphStencilCache
 
         PdfIntegerRectangle bounds = PdfSnapGrid.RoundOut(new PdfRectangle(edges.MinX, edges.MinY, edges.MaxX, edges.MaxY));
 
-        if (bounds.Width <= 0 || bounds.Height <= 0)
+        if (!bounds.HasArea)
         {
             return CreateEmptyStencil(memoryPool);
         }

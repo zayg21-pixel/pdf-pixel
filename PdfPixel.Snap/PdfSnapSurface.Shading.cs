@@ -36,7 +36,7 @@ public sealed partial class PdfSnapSurface
             limits = PdfIntegerRectangle.Intersect(limits, PdfSnapGrid.GetTouchedPixels(deviceBounds));
         }
 
-        if (limits.Width > 0 && limits.Height > 0)
+        if (limits.HasArea)
         {
             DrawShadingWith(new SnapRectangleGeometry(this, limits), shading, _state.DeviceMatrix, background: null, paint);
         }
@@ -71,7 +71,7 @@ public sealed partial class PdfSnapSurface
         {
             // Painting in the color space has no effect (ISO 32000-2 8.6.6.4).
         }
-        else if (bounds.Width > 0 && bounds.Height > 0)
+        else if (bounds.HasArea)
         {
             PaintShading(geometry, bounds, shading, shadingToDevice, background, paint);
         }
@@ -204,7 +204,7 @@ public sealed partial class PdfSnapSurface
         {
             PdfIntegerRectangle touched = PdfIntegerRectangle.Intersect(PdfSnapGrid.GetTouchedPixels(vertexBounds.Value), draw.Bounds);
 
-            if (touched.Width > 0 && touched.Height > 0)
+            if (touched.HasArea)
             {
                 meshBounds = touched;
             }

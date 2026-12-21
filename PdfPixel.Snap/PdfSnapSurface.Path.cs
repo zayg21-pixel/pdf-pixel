@@ -163,7 +163,7 @@ public sealed partial class PdfSnapSurface
     /// </summary>
     private (float Width, PdfMatrix Matrix) GetStrokePen(float lineWidth)
     {
-        PdfSize deviceScale = PdfSnapGrid.GetDeviceAxisLengths(_state.DeviceMatrix);
+        PdfSize deviceScale = _state.DeviceMatrix.GetAxisLengths();
 
         if (deviceScale.Width <= 0 || deviceScale.Height <= 0)
         {

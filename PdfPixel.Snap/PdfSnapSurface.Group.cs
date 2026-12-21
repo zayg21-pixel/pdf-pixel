@@ -43,7 +43,7 @@ public sealed partial class PdfSnapSurface
 
         PdfIntegerRectangle bounds = PdfIntegerRectangle.Intersect(source._root.PaintedBounds, GetDrawLimits());
 
-        if (bounds.Width <= 0 || bounds.Height <= 0)
+        if (!bounds.HasArea)
         {
             return;
         }
@@ -85,7 +85,7 @@ public sealed partial class PdfSnapSurface
                 bounds = GetContentBounds(command.Bounds, placement, GetDrawLimits());
             }
 
-            if (bounds.Width <= 0 || bounds.Height <= 0)
+            if (!bounds.HasArea)
             {
                 return;
             }
@@ -103,7 +103,7 @@ public sealed partial class PdfSnapSurface
     {
         PdfIntegerRectangle bounds = geometry.Bounds;
 
-        if (bounds.Width <= 0 || bounds.Height <= 0)
+        if (!bounds.HasArea)
         {
             return;
         }
@@ -382,9 +382,8 @@ public sealed partial class PdfSnapSurface
     private PdfIntegerRectangle GetContentDeviceBounds(in PdfMatrix matrix, in PdfRectangle bounds)
     {
         PdfIntegerRectangle deviceBounds = PdfSnapGrid.RoundOut(matrix.MapRect(bounds));
-        PdfIntegerRectangle paddedBounds = new(deviceBounds.Left - 1, deviceBounds.Top - 1, deviceBounds.Right + 1, deviceBounds.Bottom + 1);
 
-        return PdfIntegerRectangle.Intersect(paddedBounds, GetDrawLimits());
+        return PdfIntegerRectangle.Intersect(deviceBounds.Inflate(1), GetDrawLimits());
     }
 
     /// <summary>
@@ -459,7 +458,7 @@ public sealed partial class PdfSnapSurface
         {
             PdfIntegerRectangle bounds = GetContentBounds(knockoutGroup.Bounds, _state.DeviceMatrix, GetDrawLimits());
 
-            if (bounds.Width > 0 && bounds.Height > 0)
+            if (bounds.HasArea)
             {
                 OpenTextObjectGroup(textObject, bounds);
             }

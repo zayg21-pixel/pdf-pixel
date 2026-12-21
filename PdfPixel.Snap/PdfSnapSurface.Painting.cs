@@ -305,7 +305,7 @@ public sealed partial class PdfSnapSurface
     {
         PdfIntegerRectangle limits = GetDrawLimits();
 
-        if (limits.Width <= 0 || limits.Height <= 0)
+        if (!limits.HasArea)
         {
             return true;
         }

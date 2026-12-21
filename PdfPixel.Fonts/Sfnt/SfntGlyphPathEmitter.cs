@@ -65,7 +65,7 @@ public static class SfntGlyphPathEmitter
             // All-off-curve contour: start at the implied midpoint of the first two points.
             PdfPoint first = GetContourPoint(points, startPoint, pointCount, 0);
             PdfPoint second = GetContourPoint(points, startPoint, pointCount, 1);
-            startPointCoordinates = Midpoint(first, second);
+            startPointCoordinates = PdfPoint.Midpoint(first, second);
             firstOnCurve = 0;
         }
         else
@@ -103,7 +103,7 @@ public static class SfntGlyphPathEmitter
                 if (pendingControlPoint.HasValue)
                 {
                     PdfPoint previousControl = pendingControlPoint.Value;
-                    PdfPoint implied = Midpoint(previousControl, point);
+                    PdfPoint implied = PdfPoint.Midpoint(previousControl, point);
                     pathBuilder.QuadraticTo(currentPoint, previousControl, implied);
                     currentPoint = implied;
                 }
@@ -114,9 +114,6 @@ public static class SfntGlyphPathEmitter
 
         pathBuilder.Close();
     }
-
-    private static PdfPoint Midpoint(in PdfPoint first, in PdfPoint second)
-        => new((first.X + second.X) / 2f, (first.Y + second.Y) / 2f);
 
     private static bool IsContourPointOnCurve(in ReadOnlySpan<byte> flags, int startPoint, int pointCount, int index)
         => (flags[startPoint + (index % pointCount)] & SfntGlyphFlags.OnCurve) != 0;

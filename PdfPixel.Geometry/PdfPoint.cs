@@ -48,6 +48,29 @@ public readonly struct PdfPoint : IEquatable<PdfPoint>
         => Vector2.Distance(AsVector2(first), AsVector2(second));
 
     /// <summary>
+    /// Returns the squared distance between <paramref name="first"/> and <paramref name="second"/>.
+    /// </summary>
+    public static float DistanceSquared(in PdfPoint first, in PdfPoint second)
+    {
+        float distanceX = first.X - second.X;
+        float distanceY = first.Y - second.Y;
+
+        return (distanceX * distanceX) + (distanceY * distanceY);
+    }
+
+    /// <summary>
+    /// Returns the point halfway between <paramref name="first"/> and <paramref name="second"/>.
+    /// </summary>
+    public static PdfPoint Midpoint(in PdfPoint first, in PdfPoint second)
+        => new((first.X + second.X) / 2f, (first.Y + second.Y) / 2f);
+
+    /// <summary>
+    /// Returns <paramref name="point"/> reflected through <paramref name="about"/>.
+    /// </summary>
+    public static PdfPoint Reflect(in PdfPoint point, in PdfPoint about)
+        => new((2f * about.X) - point.X, (2f * about.Y) - point.Y);
+
+    /// <summary>
     /// Reinterprets <paramref name="point"/> as a <see cref="Vector2"/> with the same coordinates.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

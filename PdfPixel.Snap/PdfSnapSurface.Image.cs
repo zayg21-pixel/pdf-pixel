@@ -99,14 +99,14 @@ public sealed partial class PdfSnapSurface
         PdfRectangle footprint = ImageFootprint;
         PdfIntegerRectangle bounds = PdfIntegerRectangle.Intersect(PdfSnapGrid.RoundOut(unitToDevice.MapRect(footprint)), GetDrawLimits());
 
-        if (bounds.Width <= 0 || bounds.Height <= 0)
+        if (!bounds.HasArea)
         {
             return;
         }
 
         SnapImageArea area = GetImageArea(unitToDevice, footprint, bounds, byGlyphRule: decoder.HasImageMask && _state.Host.IsType3GlyphContent);
 
-        if (area.Visible.Width <= 0 || area.Visible.Height <= 0)
+        if (!area.Visible.HasArea)
         {
             return;
         }

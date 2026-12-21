@@ -232,7 +232,7 @@ internal sealed class SnapMeshRows : IDisposable
         {
             PdfIntegerRectangle bounds = PdfIntegerRectangle.Intersect(touchedPixels.Value, _meshBounds);
 
-            if (bounds.Width > 0 && bounds.Height > 0)
+            if (bounds.HasArea)
             {
                 rows = new SnapMeshTriangleRows(triangleIndex, bounds.Top, bounds.Bottom);
             }

@@ -509,8 +509,8 @@ public sealed class PdfPanelText
             }
 
             PdfRectangle characterBox = boundingBoxes[characterIndex];
-            float distance = GetSquaredDistance(uprightPoint, characterBox);
-            float centerDistance = GetSquaredDistance(uprightPoint, characterBox.MidX, characterBox.MidY);
+            float distance = characterBox.DistanceSquared(uprightPoint);
+            float centerDistance = PdfPoint.DistanceSquared(uprightPoint, new PdfPoint(characterBox.MidX, characterBox.MidY));
 
             if (distance < closestDistance
                 || (distance == closestDistance && centerDistance < closestCenterDistance))
@@ -527,26 +527,6 @@ public sealed class PdfPanelText
         }
 
         return closestIndex;
-    }
-
-    /// <summary>
-    /// Returns the squared distance from <paramref name="point"/> to the nearest point of <paramref name="box"/>, zero
-    /// inside it.
-    /// </summary>
-    private static float GetSquaredDistance(in PdfPoint point, in PdfRectangle box)
-    {
-        float dx = Math.Max(Math.Max(box.Left - point.X, point.X - box.Right), 0);
-        float dy = Math.Max(Math.Max(box.Top - point.Y, point.Y - box.Bottom), 0);
-
-        return (dx * dx) + (dy * dy);
-    }
-
-    private static float GetSquaredDistance(in PdfPoint point, float x, float y)
-    {
-        float dx = point.X - x;
-        float dy = point.Y - y;
-
-        return (dx * dx) + (dy * dy);
     }
 
     /// <summary>

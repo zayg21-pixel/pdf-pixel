@@ -29,7 +29,7 @@ public sealed partial class PdfSnapSurface
             throw new ArgumentNullException(nameof(samples));
         }
 
-        if (region.Left < 0 || region.Top < 0 || region.Right > Width || region.Bottom > Height || region.Width <= 0 || region.Height <= 0)
+        if (region.Left < 0 || region.Top < 0 || region.Right > Width || region.Bottom > Height || !region.HasArea)
         {
             throw new ArgumentOutOfRangeException(nameof(region), "The region must be a non-empty part of the surface.");
         }

@@ -137,7 +137,7 @@ internal sealed class SnapRasterizer : IDisposable
         PdfIntegerRectangle edgeBounds = PdfSnapGrid.RoundOut(new PdfRectangle(edges.MinX, edges.MinY, edges.MaxX, edges.MaxY));
         PdfIntegerRectangle bounds = PdfIntegerRectangle.Intersect(edgeBounds, limits);
 
-        if (bounds.Width <= 0 || bounds.Height <= 0)
+        if (!bounds.HasArea)
         {
             return null;
         }
@@ -201,7 +201,7 @@ internal sealed class SnapRasterizer : IDisposable
     {
         PdfIntegerRectangle bounds = PdfIntegerRectangle.Intersect(rectangle, limits);
 
-        if (bounds.Width <= 0 || bounds.Height <= 0)
+        if (!bounds.HasArea)
         {
             return;
         }
