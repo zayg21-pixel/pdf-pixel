@@ -215,7 +215,7 @@ internal class PdfTextRenderer
             recording = type3Font.RecordCharacter(charInfo, _renderer, state, glyphToUser);
         }
 
-        PdfRectangle? bounds = recording?.GetBounds();
+        PdfRectangle? bounds = recording?.Bounds;
 
         if (bounds == null || bounds.Value.IsEmpty)
         {

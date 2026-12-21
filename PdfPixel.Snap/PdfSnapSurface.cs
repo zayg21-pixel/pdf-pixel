@@ -122,23 +122,6 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     internal SnapRasterizer Rasterizer { get; }
 
     /// <summary>
-    /// Returns whether the content being drawn belongs to the description of a Type 3 glyph: some open scope is the
-    /// content stream of a glyph.
-    /// </summary>
-    private bool IsType3GlyphContent()
-    {
-        foreach (PdfScope scope in _executionContext.ContentScopes.Scopes)
-        {
-            if (scope is PdfContentStreamScope contentStreamScope && contentStreamScope.StreamType == PdfContentStreamType.Type3Glyph)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>
     /// Draws commands with <paramref name="executionContext"/> from now on, keeping what was painted.
     /// </summary>
     /// <param name="executionContext">The execution context commands are drawn with.</param>
@@ -156,7 +139,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
 
         _executionContext = executionContext;
         _state.VisibleRegion = executionContext.VisibleRegion;
-        _state.DeviceColorMapping = executionContext.Parameters.DeviceColorMapping;
+        _state.Host.DeviceColorMapping = executionContext.Parameters.DeviceColorMapping;
         _root.DeviceColorMapping = executionContext.Parameters.DeviceColorMapping;
     }
 

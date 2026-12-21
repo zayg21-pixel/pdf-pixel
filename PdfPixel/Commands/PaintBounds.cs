@@ -33,7 +33,7 @@ internal static class PaintBounds
     /// </summary>
     public static PdfRectangle? GetGroupBounds(PdfCommandRecorder recording, PdfGroup group)
     {
-        PdfRectangle? contentBounds = recording.GetBounds();
+        PdfRectangle? contentBounds = recording.Bounds;
 
         if (contentBounds != null)
         {

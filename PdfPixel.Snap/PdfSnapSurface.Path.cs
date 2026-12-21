@@ -82,7 +82,7 @@ public sealed partial class PdfSnapSurface
         {
             PdfPath outline = GetDrawingOutline(path, paint);
 
-            DrawOutline(outline, snapsRectangle: !IsType3GlyphContent(), paint);
+            DrawOutline(outline, snapsRectangle: !_state.Host.IsType3GlyphContent, paint);
         }
     }
 
@@ -101,7 +101,7 @@ public sealed partial class PdfSnapSurface
             current = SnapClip.CreateRectangle(_state.Target.Bounds);
         }
 
-        if (!IsType3GlyphContent())
+        if (!_state.Host.IsType3GlyphContent)
         {
             pixels = PdfSnapGrid.GetShapePixels(outline, deviceMatrix);
         }

@@ -68,7 +68,7 @@ public sealed partial class PdfSnapSurface
 
         PdfImageSourceSteps stencilSteps;
 
-        if (IsType3GlyphContent())
+        if (_state.Host.IsType3GlyphContent)
         {
             stencilSteps = PdfImageSourceSteps.ForGlyphStencil(samples, _executionContext.Parameters.Antialias);
         }

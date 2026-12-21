@@ -114,7 +114,7 @@ public sealed partial class PdfSnapSurface
     private ulong GetColorKeptComponents(PdfPaint paint)
     {
         PdfPaint colorPaint = GetColorPaint(paint);
-        SnapColorConverter converter = _state.Target.GetConverter(colorPaint, _state.DeviceColorMapping);
+        SnapColorConverter converter = _state.Target.GetConverter(colorPaint, _state.Host.DeviceColorMapping);
         ulong keptComponents = GetKeptComponents(colorPaint, converter);
 
         if (_executionContext.Parameters.ApplyOverprint && colorPaint.Overprint && colorPaint.OverprintMode == PdfOverprintMode.NonZero)
@@ -157,13 +157,15 @@ public sealed partial class PdfSnapSurface
     /// </summary>
     private PdfPaint GetColorPaint(PdfPaint paint)
     {
-        if (_state.TintPaint == null)
+        PdfPaint? tintPaint = _state.Host.TintPaint;
+
+        if (tintPaint == null)
         {
             return paint;
         }
         else
         {
-            return _state.TintPaint;
+            return tintPaint;
         }
     }
 
@@ -173,9 +175,11 @@ public sealed partial class PdfSnapSurface
     /// </summary>
     private float ResolveColor(PdfPaint paint, in Span<float> color)
     {
-        if (_state.TintPaint != null)
+        PdfPaint? tintPaint = _state.Host.TintPaint;
+
+        if (tintPaint != null)
         {
-            return (ConvertPaintColor(_state.TintPaint, color) > 0) ? paint.Alpha : 0;
+            return (ConvertPaintColor(tintPaint, color) > 0) ? paint.Alpha : 0;
         }
         else
         {
@@ -196,7 +200,7 @@ public sealed partial class PdfSnapSurface
             return 0;
         }
 
-        SnapColorConverter converter = _state.Target.GetConverter(paint, _state.DeviceColorMapping);
+        SnapColorConverter converter = _state.Target.GetConverter(paint, _state.Host.DeviceColorMapping);
         ReadOnlySpan<float> components = paint.Color.Components.Span;
         Span<float> source = stackalloc float[Math.Max(1, converter.SourceComponentCount)];
 

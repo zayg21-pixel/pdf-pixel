@@ -47,7 +47,7 @@ public sealed partial class PdfSnapSurface
     private void DrawShadingPatternWithPaint<TGeometry>(TGeometry geometry, PdfPaint paint, PdfShadingPatternContent pattern)
         where TGeometry : ISnapGeometry
     {
-        DrawShadingSource(geometry, pattern.Source, _state.PatternBase.PreConcat(pattern.Matrix), pattern.Background, paint);
+        DrawShadingSource(geometry, pattern.Source, _state.Host.PatternBase.PreConcat(pattern.Matrix), pattern.Background, paint);
     }
 
     /// <summary>
@@ -113,7 +113,7 @@ public sealed partial class PdfSnapSurface
         PdfPaint shadingPaint)
         where TGeometry : ISnapGeometry
     {
-        SnapColorConverter converter = _state.Target.GetConverter(shadingPaint, _state.DeviceColorMapping);
+        SnapColorConverter converter = _state.Target.GetConverter(shadingPaint, _state.Host.DeviceColorMapping);
         SnapElement element = new(shadingPaint, shadingPaint.Alpha, GetKeptComponents(shadingPaint, converter));
         SnapShadingBox? box = null;
         float[]? backgroundColor = null;

@@ -104,7 +104,7 @@ public sealed partial class PdfSnapSurface
             return;
         }
 
-        SnapImageArea area = GetImageArea(unitToDevice, footprint, bounds, byGlyphRule: decoder.HasImageMask && IsType3GlyphContent());
+        SnapImageArea area = GetImageArea(unitToDevice, footprint, bounds, byGlyphRule: decoder.HasImageMask && _state.Host.IsType3GlyphContent);
 
         if (area.Visible.Width <= 0 || area.Visible.Height <= 0)
         {
@@ -184,9 +184,9 @@ public sealed partial class PdfSnapSurface
 
         PdfColorSpaceConverter paintedColorSpace = samples.ColorSpace;
 
-        if (_state.TintPaint != null)
+        if (_state.Host.TintPaint != null)
         {
-            paintedColorSpace = _state.TintPaint.ColorSpace;
+            paintedColorSpace = _state.Host.TintPaint.ColorSpace;
         }
 
         if (paintedColorSpace.PaintsNothing)
@@ -291,12 +291,12 @@ public sealed partial class PdfSnapSurface
             componentRanges = PdfImageSourceSteps.GetComponentRanges(imagePaint.ColorSpace, colorSteps.ComponentCount);
         }
 
-        SnapColorConverter converter = _state.Target.GetConverter(imagePaint, _state.DeviceColorMapping);
+        SnapColorConverter converter = _state.Target.GetConverter(imagePaint, _state.Host.DeviceColorMapping);
         float[] paintColor = GetGroupColor();
         float paintAlpha = ResolveColor(paint, paintColor);
         ulong keptComponents;
 
-        if (_state.TintPaint != null)
+        if (_state.Host.TintPaint != null)
         {
             keptComponents = GetColorKeptComponents(paint);
         }
@@ -316,7 +316,7 @@ public sealed partial class PdfSnapSurface
             paint,
             paintColor,
             paintAlpha,
-            _state.TintPaint != null,
+            _state.Host.TintPaint != null,
             keptComponents,
             area.Visible.Width);
     }

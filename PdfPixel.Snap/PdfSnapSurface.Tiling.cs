@@ -15,13 +15,18 @@ namespace PdfPixel.Snap;
 public sealed partial class PdfSnapSurface
 {
     /// <summary>
-    /// Returns whether the pattern is better covered by repeating a rasterized period than by drawing the cell once per
-    /// grid position. A step that does not advance, on the page or on the device, leaves no period to repeat, and a
-    /// period wider than an image tile is not worth rasterizing.
+    /// Returns whether the pattern can be covered by repeating a rasterized period instead of drawing the cell once per
+    /// grid position. The period is rasterized apart from the backdrop, so the cell must paint with the Normal blend mode
+    /// only (ISO 32000-2 11.6.7 NOTE 1). A step that does not advance, on the page or on the device, leaves no period to
+    /// repeat, and a period wider than an image tile is not worth rasterizing.
     /// </summary>
-    private bool CanTileByRepeating(PdfTiling tiling, in PdfMatrix patternToDevice)
+    private bool CanTileByRepeating(PdfTilingPatternContent pattern, in PdfMatrix patternToDevice)
     {
-        if (tiling.XStep <= 0 || tiling.YStep <= 0)
+        PdfTiling tiling = pattern.Tiling;
+
+        if ((pattern.Recording.Features & PdfRecordingFeatures.NonNormalBlendMode) != 0
+            || tiling.XStep <= 0
+            || tiling.YStep <= 0)
         {
             return false;
         }
@@ -83,7 +88,7 @@ public sealed partial class PdfSnapSurface
     private void DrawTiledRecording(PdfTilingPatternContent pattern, PdfTiling tiling, PdfPaint? tintPaint)
     {
         PdfIntegerRectangle limits = GetDrawLimits();
-        int savesAfterOwnSave = BeginHost(pattern.Group, _state.PatternBase, tintPaint);
+        int savesAfterOwnSave = BeginHost(pattern.Group, _state.Host.PatternBase, tintPaint, groupPaint: null, isType3Glyph: false);
 
         PdfRectangle deviceArea = new(limits.Left, limits.Top, limits.Right, limits.Bottom);
         PdfRectangle area = tiling.GetTilingArea(_state.DeviceMatrix.Invert().MapRect(deviceArea));
@@ -125,7 +130,7 @@ public sealed partial class PdfSnapSurface
         where TGeometry : ISnapGeometry
     {
         PdfIntegerRectangle bounds = geometry.Bounds;
-        PdfMatrix patternToDevice = _state.PatternBase.PreConcat(pattern.Group.Matrix);
+        PdfMatrix patternToDevice = _state.Host.PatternBase.PreConcat(pattern.Group.Matrix);
         PdfMatrix deviceToPattern = patternToDevice.Invert();
         PdfRectangle paintedPattern = deviceToPattern.MapRect(new PdfRectangle(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom));
         PdfSize deviceStep = GetDeviceStepSize(tiling, patternToDevice);
@@ -174,7 +179,7 @@ public sealed partial class PdfSnapSurface
         try
         {
             // A cell bigger than its step overlaps its neighbors, so every grid position reaching the window is drawn.
-            EnterHost(pattern.Group, tintPaint);
+            EnterHost(pattern.Group, tintPaint, groupPaint: null, isType3Glyph: false);
             DrawCells(pattern.Recording, tiling, tiling.ComputeCellGrid(area));
 
             int componentCount = layer.ComponentCount;

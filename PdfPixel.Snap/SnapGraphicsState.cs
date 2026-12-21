@@ -1,5 +1,4 @@
 using PdfPixel.Color.ColorSpace;
-using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 using PdfPixel.Snap.Clipping;
 using PdfPixel.Snap.Transparency;
@@ -17,49 +16,26 @@ internal sealed class SnapGraphicsState : IDisposable
 
     /// <summary>
     /// Initializes the state of drawing into <paramref name="target"/> under the identity matrix, with no clip, tint or
-    /// soft mask, device colors interpreted in the color spaces <paramref name="deviceColorMapping"/> gives them,
-    /// adding content to the content tree, within <paramref name="visibleRegion"/>.
+    /// soft mask, in a root host whose device colors are interpreted in the color spaces
+    /// <paramref name="deviceColorMapping"/> gives them, within <paramref name="visibleRegion"/>.
     /// </summary>
     public SnapGraphicsState(SnapLayer target, PdfDeviceColorMapping deviceColorMapping, PdfRectangle? visibleRegion)
-        : this(target, deviceColorMapping, visibleRegion, localSaveDepth: null)
+        : this(target, new SnapHost(saveCount: 0, deviceColorMapping), visibleRegion)
     {
     }
 
-    private SnapGraphicsState(SnapLayer target, PdfDeviceColorMapping deviceColorMapping, PdfRectangle? visibleRegion, int? localSaveDepth)
+    private SnapGraphicsState(SnapLayer target, SnapHost host, PdfRectangle? visibleRegion)
     {
         Target = target ?? throw new ArgumentNullException(nameof(target));
-        DeviceColorMapping = deviceColorMapping ?? throw new ArgumentNullException(nameof(deviceColorMapping));
+        Host = host;
         VisibleRegion = visibleRegion;
-        LocalSaveDepth = localSaveDepth;
     }
 
     public PdfMatrix DeviceMatrix { get; set; } = PdfMatrix.Identity;
 
-    /// <summary>
-    /// Gets or sets the device matrix of the content space of the host drawn now, the space its patterns are placed in.
-    /// </summary>
-    public PdfMatrix PatternBase { get; set; } = PdfMatrix.Identity;
-
-    /// <summary>
-    /// Gets or sets the color spaces device colors are interpreted in: the default color spaces of the host drawn now,
-    /// then the root mapping.
-    /// </summary>
-    public PdfDeviceColorMapping DeviceColorMapping { get; set; }
-
     public SnapClip? Clip { get; private set; }
 
     public SnapLayer Target { get; set; }
-
-    /// <summary>
-    /// Gets or sets the paint whose color replaces the colors of an uncolored pattern cell or a colorless Type 3 glyph.
-    /// </summary>
-    public PdfPaint? TintPaint { get; set; }
-
-    /// <summary>
-    /// Gets or sets the paint of the group whose elements are drawn in its place: its alpha multiplies each element's,
-    /// its blend mode replaces Normal.
-    /// </summary>
-    public PdfPaint? GroupPaint { get; set; }
 
     public SnapSoftMask? SoftMask { get; private set; }
 
@@ -69,28 +45,24 @@ internal sealed class SnapGraphicsState : IDisposable
     public PdfRectangle? VisibleRegion { get; set; }
 
     /// <summary>
-    /// Gets how many saves deep this state is in the local drawing it belongs to, or <see langword="null"/> outside
-    /// local drawing.
-    /// </summary>
-    public int? LocalSaveDepth { get; }
-
-    /// <summary>
     /// Gets or sets the content host drawn now, shared by the states of its content.
     /// </summary>
-    public SnapHost Host { get; set; } = new();
+    public SnapHost Host { get; set; }
 
     /// <summary>
-    /// Returns the state a local drawing into <paramref name="target"/> starts in: under <paramref name="deviceMatrix"/>
-    /// and <paramref name="visibleRegion"/>, with no clip, tint or soft mask, the pattern base and device color mapping
-    /// of this state, as a host of its own, adding nothing to the content tree.
+    /// Returns the state a local drawing into <paramref name="target"/> starts in, its content starting at
+    /// <paramref name="saveCount"/> saves: under <paramref name="deviceMatrix"/> and <paramref name="visibleRegion"/>,
+    /// with no clip, tint, group paint or soft mask, as a host of its own with the pattern base and device color mapping
+    /// of this state's host, within Type 3 glyph content when that host is.
     /// </summary>
-    public SnapGraphicsState CreateLocal(SnapLayer target, in PdfMatrix deviceMatrix, PdfRectangle? visibleRegion)
+    public SnapGraphicsState CreateLocal(SnapLayer target, in PdfMatrix deviceMatrix, PdfRectangle? visibleRegion, int saveCount)
     {
-        SnapGraphicsState state = new(target, DeviceColorMapping, visibleRegion, localSaveDepth: 0)
+        SnapHost host = new(saveCount, Host.DeviceColorMapping)
         {
-            DeviceMatrix = deviceMatrix,
-            PatternBase = PatternBase
+            PatternBase = Host.PatternBase,
+            IsType3GlyphContent = Host.IsType3GlyphContent
         };
+        SnapGraphicsState state = new(target, host, visibleRegion) { DeviceMatrix = deviceMatrix };
 
         return state;
     }
@@ -121,14 +93,10 @@ internal sealed class SnapGraphicsState : IDisposable
     /// </summary>
     public SnapGraphicsState Clone()
     {
-        SnapGraphicsState copy = new(Target, DeviceColorMapping, VisibleRegion, LocalSaveDepth + 1)
+        SnapGraphicsState copy = new(Target, Host, VisibleRegion)
         {
             DeviceMatrix = DeviceMatrix,
-            PatternBase = PatternBase,
-            Host = Host,
             Clip = Clip,
-            TintPaint = TintPaint,
-            GroupPaint = GroupPaint,
             SoftMask = SoftMask
         };
 

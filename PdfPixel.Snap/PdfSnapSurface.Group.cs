@@ -69,7 +69,7 @@ public sealed partial class PdfSnapSurface
                 FillBackdrop(new SnapRectangleGeometry(this, GetDrawLimits()), backdropPaint);
             }
 
-            ReplayHost(command, placement, tintPaint);
+            ReplayHost(command, placement, tintPaint, _state.Host.GroupPaint);
         }
         else
         {
@@ -101,6 +101,7 @@ public sealed partial class PdfSnapSurface
     private void DrawType3Text(DrawType3TextCommand command)
     {
         PdfMatrix placement = _state.DeviceMatrix.PreConcat(command.Matrix);
+        SnapHost host = _state.Host;
         PdfPaint? uncoloredTintPaint = null;
 
         if (command.Paint != null)
@@ -112,11 +113,11 @@ public sealed partial class PdfSnapSurface
         {
             if (!glyph.Group.Uncolored)
             {
-                ReplayHost(glyph, placement, _state.TintPaint);
+                ReplayHost(glyph, placement, host.TintPaint, host.GroupPaint);
             }
             else if (uncoloredTintPaint != null)
             {
-                ReplayHost(glyph, placement, uncoloredTintPaint);
+                ReplayHost(glyph, placement, uncoloredTintPaint, host.GroupPaint);
             }
         }
     }
@@ -151,7 +152,7 @@ public sealed partial class PdfSnapSurface
         }
         else
         {
-            return _state.TintPaint;
+            return _state.Host.TintPaint;
         }
     }
 
@@ -204,7 +205,7 @@ public sealed partial class PdfSnapSurface
             tintPaint = GetUncoloredPatternTint(colorPaint);
         }
 
-        if (CanTileByRepeating(tiling, _state.PatternBase.PreConcat(group.Matrix)))
+        if (CanTileByRepeating(patternContent, _state.Host.PatternBase.PreConcat(group.Matrix)))
         {
             DrawTilingPeriods(geometry, paint, patternContent, tiling, tintPaint);
         }
@@ -255,10 +256,7 @@ public sealed partial class PdfSnapSurface
                 FillBackdrop(geometry, backdropPaint);
             }
 
-            Save();
-            _state.GroupPaint = paint;
-            ReplayHost(host, placement, tintPaint);
-            Restore();
+            ReplayHost(host, placement, tintPaint, paint);
         }
         else
         {
@@ -274,7 +272,7 @@ public sealed partial class PdfSnapSurface
                 _cache);
 
             BeginGroupContent(layer);
-            ReplayHost(host, placement, tintPaint);
+            ReplayHost(host, placement, tintPaint, groupPaint: null);
             Restore();
 
             if (backdropPaint == null)
@@ -312,7 +310,7 @@ public sealed partial class PdfSnapSurface
         {
             resolvedGroup = resolvedGroup.WithSpotColorants(SnapSpotColorants.FromResources(command.Group.Resources));
 
-            if (transparencyGroup.ColorSpace?.GetBlendingColorSpace() == null && command.Recording.UsesOverprint())
+            if (transparencyGroup.ColorSpace?.GetBlendingColorSpace() == null && (command.Recording.Features & PdfRecordingFeatures.Overprint) != 0)
             {
                 resolvedGroup = resolvedGroup.WithColorSpace(PdfDeviceCmykColorSpaceConverter.Instance);
             }
@@ -436,20 +434,19 @@ public sealed partial class PdfSnapSurface
     {
         Save();
         _state.Target = layer;
-        _state.GroupPaint = null;
         _state.SetClip(null);
         _state.SetSoftMask(null);
     }
 
     /// <summary>
     /// Starts drawing into <paramref name="layer"/> apart from the page: under <paramref name="deviceMatrix"/> and
-    /// <paramref name="visibleRegion"/>, with no clip, soft mask or tint, as a host of its own, adding nothing to the
-    /// content tree, until <see cref="EndLocalDrawing"/>.
+    /// <paramref name="visibleRegion"/>, with no clip, soft mask, tint or group paint, as a host of its own, adding
+    /// nothing to the content tree, until <see cref="EndLocalDrawing"/>.
     /// </summary>
     private void BeginLocalDrawing(SnapLayer layer, in PdfMatrix deviceMatrix, PdfRectangle? visibleRegion)
     {
         Save();
-        _state = _state.CreateLocal(layer, deviceMatrix, visibleRegion);
+        _state = _state.CreateLocal(layer, deviceMatrix, visibleRegion, _savedStates.Count);
     }
 
     /// <summary>
@@ -458,18 +455,9 @@ public sealed partial class PdfSnapSurface
     /// </summary>
     private void EndLocalDrawing()
     {
-        if (_state.LocalSaveDepth == null)
-        {
-            throw new InvalidOperationException("No local drawing is open.");
-        }
-
         DiscardTextObject(_state.Host);
 
-        while (_state.LocalSaveDepth > 0)
-        {
-            Restore();
-        }
-
+        RestoreTo(_state.Host.SaveCount);
         Restore();
     }
 
@@ -506,7 +494,7 @@ public sealed partial class PdfSnapSurface
     /// </summary>
     private void OpenTextObjectGroup(SnapTextObject textObject, in PdfIntegerRectangle bounds)
     {
-        SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(TextObjectGroup, textObject.Parent, _state.DeviceColorMapping);
+        SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(TextObjectGroup, textObject.Parent, _state.Host.DeviceColorMapping);
         PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(bounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
         textObject.GroupBlock = block;
         PdfImageSamples result = SnapLayer.CreateResult(bounds, resolvedGroup, block.Segment);

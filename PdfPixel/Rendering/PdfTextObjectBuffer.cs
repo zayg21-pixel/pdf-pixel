@@ -89,83 +89,6 @@ internal sealed class PdfTextObjectBuffer : IPdfCommandProcessor
     }
 
     /// <summary>
-    /// Returns whether <paramref name="command"/> paints an element that is not opaque with the Normal blend mode, or
-    /// whose content does.
-    /// </summary>
-    private static bool PaintsTransparently(IPdfCommand command)
-    {
-        switch (command)
-        {
-            case DrawType3TextCommand type3Text:
-            {
-                if (IsTransparent(type3Text.Paint))
-                {
-                    return true;
-                }
-
-                foreach (PdfType3Glyph glyph in type3Text.Glyphs)
-                {
-                    if (PaintsTransparently(glyph.Recording))
-                    {
-                        return true;
-                    }
-                }
-
-                return false;
-            }
-            case DrawGroupCommand group:
-            {
-                return IsTransparent(group.Paint)
-                    || (group.Group.TransparencyGroup == null && PaintsTransparently(group.Recording));
-            }
-            case DrawShapedTextCommand text:
-            {
-                return IsTransparent(text.Paint)
-                    || IsTransparent(text.StrokePaint);
-            }
-            case DrawPathCommand path:
-            {
-                return IsTransparent(path.Paint)
-                    || IsTransparent(path.StrokePaint);
-            }
-            case IPaintCommand paintCommand:
-            {
-                return IsTransparent(paintCommand.Paint);
-            }
-            default:
-            {
-                return false;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Returns whether a command of <paramref name="recording"/> sets a soft mask or paints transparently.
-    /// </summary>
-    private static bool PaintsTransparently(PdfCommandRecorder recording)
-    {
-        foreach (IPdfCommand command in recording.Commands)
-        {
-            if (command.Kind == PdfCommandKind.SetSoftMask || PaintsTransparently(command))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// Returns whether <paramref name="paint"/> paints with an alpha below 1 or a blend mode other than Normal.
-    /// </summary>
-    private static bool IsTransparent(PdfPaint? paint)
-    {
-        return paint != null
-            && paint.Style != PdfPaintStyle.Clip
-            && !paint.IsOpaqueNormal;
-    }
-
-    /// <summary>
     /// Follows the state of the held-back text object through <paramref name="command"/> and records the element it
     /// paints.
     /// </summary>
@@ -230,7 +153,7 @@ internal sealed class PdfTextObjectBuffer : IPdfCommandProcessor
         }
 
         if (!_needsGroup
-            && (_state.HasSoftMask || PaintsTransparently(command))
+            && (_state.HasSoftMask || (PdfCommandRecorder.GetFeatures(command) & PdfRecordingFeatures.Transparency) != 0)
             && OverlapsEarlierElement(bounds))
         {
             _needsGroup = true;

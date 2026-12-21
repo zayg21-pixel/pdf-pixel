@@ -1,5 +1,6 @@
 using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
+using PdfPixel.Transparency;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,9 +14,26 @@ namespace PdfPixel.Commands;
 public sealed class PdfCommandRecorder : IPdfCommandProcessor
 {
     private readonly List<IPdfCommand> _commands = [];
+    private readonly Stack<PdfMatrix> _savedMatrices = [];
+    private PdfMatrix _matrix = PdfMatrix.Identity;
+    private PdfRectangle? _paintedBounds;
+    private bool _isUnbounded;
 
     /// <inheritdoc />
-    public void Process(IPdfCommand command) => _commands.Add(command);
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+    public void Process(IPdfCommand command)
+    {
+        if (command == null)
+        {
+            throw new ArgumentNullException(nameof(command));
+        }
+
+        _commands.Add(command);
+        Features |= GetFeatures(command);
+        TrackBounds(command);
+    }
 
     /// <summary>
     /// Gets the list of recorded commands.
@@ -23,86 +41,32 @@ public sealed class PdfCommandRecorder : IPdfCommandProcessor
     public IReadOnlyList<IPdfCommand> Commands => _commands;
 
     /// <summary>
-    /// Returns the area the recorded commands paint, in the space they are recorded in: the union of the area of every
+    /// Gets what the recorded commands paint with.
+    /// </summary>
+    public PdfRecordingFeatures Features { get; private set; }
+
+    /// <summary>
+    /// Gets the area the recorded commands paint, in the space they are recorded in: the union of the area of every
     /// paint command and nested recording, each mapped through the matrix in effect where it is recorded.
     /// <see cref="PdfRectangle.Empty"/> when nothing is painted, <see langword="null"/> when a command is not bounded.
     /// </summary>
-#if !NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-    public PdfRectangle? GetBounds()
+    public PdfRectangle? Bounds
     {
-        Stack<PdfMatrix> savedMatrices = [];
-        PdfMatrix matrix = PdfMatrix.Identity;
-        PdfRectangle? bounds = null;
-
-        foreach (IPdfCommand command in _commands)
+        get
         {
-            PdfRectangle? commandBounds;
-
-            switch (command.Kind)
-            {
-                case PdfCommandKind.SaveState:
-                {
-                    savedMatrices.Push(matrix);
-                    continue;
-                }
-                case PdfCommandKind.RestoreState:
-                {
-                    if (savedMatrices.Count > 0)
-                    {
-                        matrix = savedMatrices.Pop();
-                    }
-
-                    continue;
-                }
-                case PdfCommandKind.ConcatMatrix:
-                {
-                    matrix = matrix.PreConcat(((ConcatMatrixCommand)command).Matrix);
-                    continue;
-                }
-                case PdfCommandKind.DrawAnnotation:
-                {
-                    commandBounds = null;
-                    break;
-                }
-                default:
-                {
-                    var paintCommand = command as IPaintCommand;
-
-                    if (paintCommand == null || paintCommand.Paint?.Style == PdfPaintStyle.Clip)
-                    {
-                        continue;
-                    }
-
-                    commandBounds = paintCommand.Bounds;
-                    break;
-                }
-            }
-
-            if (commandBounds == null)
+            if (_isUnbounded)
             {
                 return null;
             }
-
-            PdfRectangle mappedBounds = matrix.MapRect(commandBounds.Value);
-
-            if (bounds == null)
+            else if (_paintedBounds != null)
             {
-                bounds = mappedBounds;
+                return _paintedBounds;
             }
             else
             {
-                bounds = PdfRectangle.Union(bounds.Value, mappedBounds);
+                return PdfRectangle.Empty;
             }
         }
-
-        if (bounds == null)
-        {
-            return PdfRectangle.Empty;
-        }
-
-        return bounds;
     }
 
     /// <summary>
@@ -146,15 +110,72 @@ public sealed class PdfCommandRecorder : IPdfCommandProcessor
     }
 
     /// <summary>
-    /// Returns whether any of the recorded commands paints with overprint, nested groups and pattern content included,
-    /// the paint of an uncolored group in place of its commands', soft masks excluded.
+    /// Follows the matrix in effect through <paramref name="command"/> and adds the area it paints, mapped through that
+    /// matrix, to the painted bounds; an annotation or an unbounded paint command leaves the recording unbounded.
     /// </summary>
-    public bool UsesOverprint()
+    private void TrackBounds(IPdfCommand command)
     {
-        PdfOverprintCollector overprint = new();
-        overprint.AddRecording(this);
+        switch (command.Kind)
+        {
+            case PdfCommandKind.SaveState:
+            {
+                _savedMatrices.Push(_matrix);
+                break;
+            }
+            case PdfCommandKind.RestoreState:
+            {
+                if (_savedMatrices.Count > 0)
+                {
+                    _matrix = _savedMatrices.Pop();
+                }
 
-        return overprint.UsesOverprint;
+                break;
+            }
+            case PdfCommandKind.ConcatMatrix:
+            {
+                _matrix = _matrix.PreConcat(((ConcatMatrixCommand)command).Matrix);
+                break;
+            }
+            case PdfCommandKind.DrawAnnotation:
+            {
+                _isUnbounded = true;
+                break;
+            }
+            default:
+            {
+                if (command is IPaintCommand paintCommand && paintCommand.Paint?.Style != PdfPaintStyle.Clip)
+                {
+                    AddPaintedBounds(paintCommand.Bounds);
+                }
+
+                break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Adds <paramref name="commandBounds"/>, mapped through the matrix in effect, to the painted bounds; leaves the
+    /// recording unbounded when it is <see langword="null"/>.
+    /// </summary>
+    private void AddPaintedBounds(PdfRectangle? commandBounds)
+    {
+        if (commandBounds == null)
+        {
+            _isUnbounded = true;
+        }
+        else if (!_isUnbounded)
+        {
+            PdfRectangle mappedBounds = _matrix.MapRect(commandBounds.Value);
+
+            if (_paintedBounds == null)
+            {
+                _paintedBounds = mappedBounds;
+            }
+            else
+            {
+                _paintedBounds = PdfRectangle.Union(_paintedBounds.Value, mappedBounds);
+            }
+        }
     }
 
     /// <summary>
@@ -177,6 +198,133 @@ public sealed class PdfCommandRecorder : IPdfCommandProcessor
             {
                 yield return command;
             }
+        }
+    }
+
+    /// <summary>
+    /// Returns what <paramref name="command"/> paints with, the features of the recordings it holds included as its
+    /// kind passes them on.
+    /// </summary>
+    public static PdfRecordingFeatures GetFeatures(IPdfCommand command)
+    {
+        switch (command)
+        {
+            case SetSoftMaskCommand:
+            {
+                return PdfRecordingFeatures.Transparency;
+            }
+            case DrawGroupCommand group:
+            {
+                return GetPaintFeatures(group.Paint)
+                    | GetContentFeatures(group.Recording, group.Group, passesTransparency: group.Group.TransparencyGroup == null);
+            }
+            case DrawType3TextCommand type3Text:
+            {
+                PdfRecordingFeatures features = GetPaintFeatures(type3Text.Paint);
+
+                foreach (PdfType3Glyph glyph in type3Text.Glyphs)
+                {
+                    features |= GetContentFeatures(glyph.Recording, glyph.Group, passesTransparency: true);
+                }
+
+                return features;
+            }
+            case DrawAnnotationCommand annotation:
+            {
+                return GetAppearanceFeatures(annotation.Normal)
+                    | GetAppearanceFeatures(annotation.Rollover)
+                    | GetAppearanceFeatures(annotation.Down);
+            }
+            case DrawPathCommand path:
+            {
+                return GetPaintFeatures(path.Paint)
+                    | GetPaintFeatures(path.StrokePaint);
+            }
+            case DrawShapedTextCommand text:
+            {
+                return GetPaintFeatures(text.Paint)
+                    | GetPaintFeatures(text.StrokePaint);
+            }
+            case IPaintCommand paintCommand:
+            {
+                return GetPaintFeatures(paintCommand.Paint);
+            }
+            default:
+            {
+                return PdfRecordingFeatures.None;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Returns what <paramref name="paint"/> paints with, the cell of its tiling pattern included as a group without a
+    /// transparency group; nothing for a clip.
+    /// </summary>
+    private static PdfRecordingFeatures GetPaintFeatures(PdfPaint? paint)
+    {
+        var features = PdfRecordingFeatures.None;
+
+        if (paint != null && paint.Style != PdfPaintStyle.Clip)
+        {
+            if (paint.Overprint)
+            {
+                features |= PdfRecordingFeatures.Overprint;
+            }
+
+            if (!paint.BlendMode.IsNormal())
+            {
+                features |= PdfRecordingFeatures.NonNormalBlendMode;
+            }
+
+            if (!paint.IsOpaqueNormal)
+            {
+                features |= PdfRecordingFeatures.Transparency;
+            }
+
+            if (paint.PatternContent is PdfTilingPatternContent tilingContent)
+            {
+                features |= GetContentFeatures(tilingContent.Recording, tilingContent.Group, passesTransparency: false);
+            }
+        }
+
+        return features;
+    }
+
+    /// <summary>
+    /// Returns the features of the content of a group, a Type 3 glyph or a tiling pattern cell that its host takes on:
+    /// its blend modes, its overprint unless the group is uncolored, its transparency when
+    /// <paramref name="passesTransparency"/>.
+    /// </summary>
+    private static PdfRecordingFeatures GetContentFeatures(PdfCommandRecorder recording, PdfGroup group, bool passesTransparency)
+    {
+        var passed = PdfRecordingFeatures.NonNormalBlendMode;
+
+        if (!group.Uncolored)
+        {
+            passed |= PdfRecordingFeatures.Overprint;
+        }
+
+        if (passesTransparency)
+        {
+            passed |= PdfRecordingFeatures.Transparency;
+        }
+
+        return recording.Features & passed;
+    }
+
+    /// <summary>
+    /// Returns the features of an annotation appearance that the recording drawing it takes on: its overprint and blend
+    /// modes.
+    /// </summary>
+    private static PdfRecordingFeatures GetAppearanceFeatures(PdfCommandRecorder? recording)
+    {
+        if (recording != null)
+        {
+            return recording.Features & (PdfRecordingFeatures.Overprint | PdfRecordingFeatures.NonNormalBlendMode);
+        }
+        else
+        {
+            return PdfRecordingFeatures.None;
         }
     }
 }

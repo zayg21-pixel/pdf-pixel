@@ -196,7 +196,7 @@ public sealed partial class PdfSnapSurface
     /// </summary>
     private PdfPaint ApplyGroupPaint(PdfPaint paint)
     {
-        PdfPaint? groupPaint = _state.GroupPaint;
+        PdfPaint? groupPaint = _state.Host.GroupPaint;
 
         if (groupPaint == null || groupPaint.IsOpaqueNormal)
         {
@@ -228,13 +228,11 @@ public sealed partial class PdfSnapSurface
 
     /// <summary>
     /// Replays the content of <paramref name="host"/>: its recording under its group's matrix concatenated to
-    /// <paramref name="placement"/>, its content space the base of the patterns it paints with, device colors
-    /// interpreted in its default color spaces, then the root mapping, its colors replaced by
-    /// <paramref name="tintPaint"/>'s when it has one.
+    /// <paramref name="placement"/>, as the host <see cref="EnterHost"/> describes.
     /// </summary>
-    private void ReplayHost(IPdfGroupContent host, in PdfMatrix placement, PdfPaint? tintPaint)
+    private void ReplayHost(IPdfGroupContent host, in PdfMatrix placement, PdfPaint? tintPaint, PdfPaint? groupPaint)
     {
-        int savesAfterOwnSave = BeginHost(host.Group, placement, tintPaint);
+        int savesAfterOwnSave = BeginHost(host.Group, placement, tintPaint, groupPaint, isType3Glyph: host is PdfType3Glyph);
 
         ReplayCommands(host.Recording);
 
@@ -243,34 +241,43 @@ public sealed partial class PdfSnapSurface
 
     /// <summary>
     /// Saves the state and enters the content space of <paramref name="group"/>, placed by <paramref name="placement"/>,
-    /// returning the save count its content starts at.
+    /// as the host <see cref="EnterHost"/> describes, returning the save count its content starts at.
     /// </summary>
-    private int BeginHost(PdfGroup group, in PdfMatrix placement, PdfPaint? tintPaint)
+    private int BeginHost(PdfGroup group, in PdfMatrix placement, PdfPaint? tintPaint, PdfPaint? groupPaint, bool isType3Glyph)
     {
         Save();
 
-        _state.Host = new SnapHost();
         _state.DeviceMatrix = placement.PreConcat(group.Matrix);
-        EnterHost(group, tintPaint);
+        EnterHost(group, tintPaint, groupPaint, isType3Glyph);
 
         return _savedStates.Count;
     }
 
     /// <summary>
-    /// Makes the current device matrix the base of the patterns the host of <paramref name="group"/> paints with and
-    /// interprets device colors in its default color spaces, then the root mapping, its colors replaced by
-    /// <paramref name="tintPaint"/>'s when it has one. An uncolored host paints only in the tint, so the base stays the
-    /// one of the host the tint comes from.
+    /// Makes the content drawn next, under the current device matrix and starting at the current save count, the host
+    /// of <paramref name="group"/>: the current device matrix the base of the patterns it paints with, device colors
+    /// interpreted in its default color spaces, then the root mapping, its colors replaced by
+    /// <paramref name="tintPaint"/>'s when it has one, its elements drawn with <paramref name="groupPaint"/> when it has
+    /// one. An uncolored host paints only in the tint, so the base stays the one of the host the tint comes from. Content
+    /// within a Type 3 glyph stays glyph content.
     /// </summary>
-    private void EnterHost(PdfGroup group, PdfPaint? tintPaint)
+    private void EnterHost(PdfGroup group, PdfPaint? tintPaint, PdfPaint? groupPaint, bool isType3Glyph)
     {
-        if (!group.Uncolored)
+        SnapHost outer = _state.Host;
+        PdfMatrix patternBase = _state.DeviceMatrix;
+
+        if (group.Uncolored)
         {
-            _state.PatternBase = _state.DeviceMatrix;
+            patternBase = outer.PatternBase;
         }
 
-        _state.TintPaint = tintPaint;
-        _state.DeviceColorMapping = GetHostMapping(group);
+        _state.Host = new SnapHost(_savedStates.Count, GetHostMapping(group))
+        {
+            PatternBase = patternBase,
+            TintPaint = tintPaint,
+            GroupPaint = groupPaint,
+            IsType3GlyphContent = isType3Glyph || outer.IsType3GlyphContent
+        };
     }
 
     /// <summary>
@@ -311,9 +318,15 @@ public sealed partial class PdfSnapSurface
 
         Save();
         Concat(state.Matrix);
-        _state.PatternBase = _state.DeviceMatrix;
         int savesAfterOwnSave = _savedStates.Count;
-        _state.Host = new SnapHost();
+        SnapHost outer = _state.Host;
+        _state.Host = new SnapHost(savesAfterOwnSave, outer.DeviceColorMapping)
+        {
+            PatternBase = _state.DeviceMatrix,
+            TintPaint = outer.TintPaint,
+            GroupPaint = outer.GroupPaint,
+            IsType3GlyphContent = outer.IsType3GlyphContent
+        };
 
         ReplayCommands(recording);
 
