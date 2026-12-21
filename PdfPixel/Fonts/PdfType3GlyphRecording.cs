@@ -1,0 +1,75 @@
+using PdfPixel.Color.Paint;
+using PdfPixel.Commands;
+using PdfPixel.Geometry;
+using PdfPixel.Rendering;
+using PdfPixel.Rendering.Text;
+using PdfPixel.Resources;
+
+namespace PdfPixel.Fonts;
+
+/// <summary>
+/// The recording of a Type 3 glyph description and the graphics state it started in.
+/// </summary>
+internal sealed class PdfType3GlyphRecording
+{
+    private readonly PdfPaint _fillPaint;
+    private readonly PdfPaint _strokePaint;
+    private readonly PdfTextState _textState;
+    private readonly PdfSoftMaskSource? _softMask;
+    private readonly bool _knockout;
+    private readonly PdfRectangle _clipBounds;
+    private readonly PdfResourceNode _resources;
+
+    public PdfType3GlyphRecording(PdfCommandRecorder recording, PdfGraphicsState glyphState)
+    {
+        Recording = recording;
+        _fillPaint = glyphState.FillPaint;
+        _strokePaint = glyphState.StrokePaint;
+        _textState = glyphState.TextState;
+        _softMask = glyphState.SoftMask;
+        _knockout = glyphState.Knockout;
+        _clipBounds = glyphState.ClipBounds;
+        _resources = glyphState.Host.Resources;
+    }
+
+    /// <summary>
+    /// Gets the recorded glyph description.
+    /// </summary>
+    public PdfCommandRecorder Recording { get; }
+
+    /// <summary>
+    /// Returns whether the glyph description, started in <paramref name="glyphState"/>, records the same as
+    /// <see cref="Recording"/>: a colored glyph with the same paints, an uncolored one with the same stroke style, alpha,
+    /// alpha source and blend mode (ISO 32000-2 8.6.8).
+    /// </summary>
+    public bool Matches(PdfGraphicsState glyphState, bool isColored)
+    {
+        bool samePaints;
+
+        if (isColored)
+        {
+            samePaints = _fillPaint.Equals(glyphState.FillPaint)
+                && _strokePaint.Equals(glyphState.StrokePaint);
+        }
+        else
+        {
+            samePaints = HasSameCompositing(_fillPaint, glyphState.FillPaint)
+                && HasSameCompositing(_strokePaint, glyphState.StrokePaint)
+                && Equals(_strokePaint.StrokeStyle, glyphState.StrokePaint.StrokeStyle);
+        }
+
+        return samePaints
+            && _textState.Equals(glyphState.TextState)
+            && ReferenceEquals(_softMask, glyphState.SoftMask)
+            && _knockout == glyphState.Knockout
+            && _clipBounds == glyphState.ClipBounds
+            && ReferenceEquals(_resources, glyphState.Host.Resources);
+    }
+
+    private static bool HasSameCompositing(PdfPaint recordedPaint, PdfPaint paint)
+    {
+        return recordedPaint.Alpha == paint.Alpha
+            && recordedPaint.AlphaIsShape == paint.AlphaIsShape
+            && recordedPaint.BlendMode == paint.BlendMode;
+    }
+}

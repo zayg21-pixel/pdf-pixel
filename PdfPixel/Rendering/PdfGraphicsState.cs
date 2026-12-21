@@ -144,16 +144,16 @@ public class PdfGraphicsState
 
     /// <summary>
     /// Create a copy for the glyph description of a Type 3 character shown in this state. The glyph inherits the
-    /// graphics state aside from the CTM, which starts in glyph space, and the clip bounds, which are mapped into it.
+    /// graphics state aside from the CTM, which starts in glyph space, and the clip bounds, which are given in it.
     /// </summary>
     /// <param name="glyphHost">The content host the glyph description resolves resources against.</param>
-    /// <param name="glyphToUser">Matrix mapping glyph space into the current user space.</param>
+    /// <param name="glyphClipBounds">The clip bounds the glyph description starts with, in glyph space.</param>
     /// <returns>The graphics state the glyph description starts in.</returns>
-    internal PdfGraphicsState CloneForType3Glyph(IPdfContentHost glyphHost, in PdfMatrix glyphToUser)
+    internal PdfGraphicsState CloneForType3Glyph(IPdfContentHost glyphHost, in PdfRectangle glyphClipBounds)
     {
         PdfGraphicsState glyphState = Copy(glyphHost, RenderingParameters.ForType3Rendering());
         glyphState.CTM = PdfMatrix.Identity;
-        glyphState.ClipBounds = CTM.PreConcat(glyphToUser).Invert().MapRect(ClipBounds);
+        glyphState.ClipBounds = glyphClipBounds;
 
         return glyphState;
     }

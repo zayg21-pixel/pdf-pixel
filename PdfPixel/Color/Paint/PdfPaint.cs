@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Pattern;
@@ -10,9 +11,11 @@ namespace PdfPixel.Color.Paint;
 /// <summary>
 /// Represents the current paint (color or pattern) for stroke/fill operations, plus the paint-level
 /// state of that operation (alpha, blend mode, overprint, stroke styling).
-/// Immutable; the <c>With*</c> methods return a new instance.
+/// Immutable; the <c>With*</c> methods return a new instance. Two paints are equal when they have the same style,
+/// color space, color, pattern and paint-level values; color spaces, patterns and transfer functions compare as the
+/// same instance, which a document resolves once per object.
 /// </summary>
-public sealed class PdfPaint
+public sealed class PdfPaint : IEquatable<PdfPaint>
 {
     private readonly PaintState _ownState;
     private readonly PaintState _state;
@@ -263,10 +266,35 @@ public sealed class PdfPaint
         return new PdfPaint(Style, ColorSpace, Color, Pattern, _ownState.Apply(parameters, isStroke));
     }
 
+    /// <inheritdoc />
+    public bool Equals(PdfPaint? other)
+    {
+        return other != null
+            && Style == other.Style
+            && ReferenceEquals(ColorSpace, other.ColorSpace)
+            && ReferenceEquals(Pattern, other.Pattern)
+            && Color.Equals(other.Color)
+            && _ownState.Equals(other._ownState);
+    }
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => Equals(obj as PdfPaint);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        return HashCode.Combine(
+            Style,
+            RuntimeHelpers.GetHashCode(ColorSpace),
+            RuntimeHelpers.GetHashCode(Pattern),
+            Color.GetHashCode(),
+            _ownState.GetHashCode());
+    }
+
     /// <summary>
     /// The paint-level values a graphics state sets.
     /// </summary>
-    private readonly struct PaintState
+    private readonly struct PaintState : IEquatable<PaintState>
     {
         public PaintState(
             float alpha,
@@ -375,6 +403,37 @@ public sealed class PdfPaint
                 || parameters.UseBlackPtComp != null
                 || parameters.TransferFunction != null
                 || (strokeStyle != null && !ReferenceEquals(parameters.ApplyToStrokeStyle(strokeStyle), strokeStyle));
+        }
+
+        public bool Equals(PaintState other)
+        {
+            return Alpha == other.Alpha
+                && AlphaIsShape == other.AlphaIsShape
+                && RenderingIntent == other.RenderingIntent
+                && UseBlackPointCompensation == other.UseBlackPointCompensation
+                && ReferenceEquals(TransferFunction, other.TransferFunction)
+                && BlendMode == other.BlendMode
+                && Overprint == other.Overprint
+                && OverprintMode == other.OverprintMode
+                && Equals(StrokeStyle, other.StrokeStyle);
+        }
+
+        public override bool Equals(object? obj) => obj is PaintState other && Equals(other);
+
+        public override int GetHashCode()
+        {
+            HashCode hash = new();
+            hash.Add(Alpha);
+            hash.Add(AlphaIsShape);
+            hash.Add(RenderingIntent);
+            hash.Add(UseBlackPointCompensation);
+            hash.Add(RuntimeHelpers.GetHashCode(TransferFunction));
+            hash.Add(BlendMode);
+            hash.Add(Overprint);
+            hash.Add(OverprintMode);
+            hash.Add(StrokeStyle);
+
+            return hash.ToHashCode();
         }
     }
 }

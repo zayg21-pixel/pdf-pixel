@@ -23,6 +23,7 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
 {
     private readonly Dictionary<PdfCharacterCode, PdfType3CharacterInfo> _characterInfos = [];
     private readonly List<PdfMemoryBlock> _contentBlocks = [];
+    private readonly Dictionary<PdfType3CharacterInfo, PdfType3GlyphRecording> _lastRecordings = [];
 
     /// <summary>
     /// Constructor for Type3 fonts - lightweight operations only
@@ -123,9 +124,11 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
     /// </summary>
     internal PdfRectangle? GetGlyphBoundingBox(PdfType3CharacterInfo info)
     {
-        if (info.BoundingBox != null && info.BoundingBox.Value.Width > 0 && info.BoundingBox.Value.Height > 0)
+        PdfRectangle? boundingBox = info.Metrics.BoundingBox;
+
+        if (boundingBox != null && boundingBox.Value.Width > 0 && boundingBox.Value.Height > 0)
         {
-            return info.BoundingBox;
+            return boundingBox;
         }
         else
         {
@@ -135,7 +138,8 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
 
     /// <summary>
     /// Records the glyph description of a Type 3 character shown in <paramref name="sourceState"/>. The glyph inherits
-    /// the graphics state of the text-showing operator aside from the CTM, so it is recorded for each use.
+    /// the graphics state of the text-showing operator aside from the CTM; the character's last recording is returned
+    /// again while the state it inherits records the same.
     /// </summary>
     /// <param name="info">The character, from <see cref="GetCharacterInfo"/>.</param>
     /// <param name="renderer">Renderer executing the glyph description.</param>
@@ -151,21 +155,36 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
             return null;
         }
 
-        sourceState.RecursionGuard.Add(info.ObjectNumber);
-
         IPdfContentHost sourceHost = sourceState.Host;
         PdfContentHost glyphHost = new(sourceHost.Document, Resources ?? sourceHost.Resources, null);
-        PdfContentStreamRenderer contentRenderer = new(renderer, glyphHost);
-        PdfParseContext parseContext = new(content.Value.Span, sourceHost.Document, new PdfContentStreamCursor());
-        PdfGraphicsState charState = sourceState.CloneForType3Glyph(glyphHost, glyphToUser);
 
+        // The glyph box clips the glyph wherever it is shown; without one, the clip mapped into glyph space does.
         PdfRectangle? glyphBounds = GetGlyphBoundingBox(info);
+        PdfRectangle glyphClipBounds;
         if (glyphBounds != null)
         {
-            charState.IntersectClipBounds(glyphBounds.Value);
+            glyphClipBounds = glyphBounds.Value;
+        }
+        else
+        {
+            glyphClipBounds = sourceState.CTM.PreConcat(glyphToUser).Invert().MapRect(sourceState.ClipBounds);
         }
 
+        PdfGraphicsState charState = sourceState.CloneForType3Glyph(glyphHost, glyphClipBounds);
+
+        if (_lastRecordings.TryGetValue(info, out PdfType3GlyphRecording? lastRecording)
+            && lastRecording.Matches(charState, info.IsColored))
+        {
+            return lastRecording.Recording;
+        }
+
+        sourceState.RecursionGuard.Add(info.ObjectNumber);
+
+        PdfContentStreamRenderer contentRenderer = new(renderer, glyphHost);
+        PdfParseContext parseContext = new(content.Value.Span, sourceHost.Document, new PdfContentStreamCursor());
         PdfCommandRecorder recorder = new();
+        _lastRecordings[info] = new PdfType3GlyphRecording(recorder, charState);
+
         PdfContentStreamScope contentStreamScope = new(PdfContentStreamType.Type3Glyph);
         recorder.Process(new BeginScopeCommand(contentStreamScope));
         contentRenderer.RenderContext(recorder, ref parseContext, charState);
@@ -204,84 +223,9 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
 
         _contentBlocks.Add(streamBlock);
 
-        (PdfSize advancement, PdfRectangle? boundingBox) = ParseMetrics(new PdfParseContext(streamBlock.Span, Document, new PdfContentStreamCursor()));
+        var metrics = PdfType3GlyphMetrics.Parse(streamBlock.Span, Document);
 
-        return new PdfType3CharacterInfo(streamBlock, charObject.Reference.Value.ObjectNumber, boundingBox, advancement);
-    }
-
-    private (PdfSize advancement, PdfRectangle? boundingBox) ParseMetrics(PdfParseContext parseContext)
-    {
-        PdfParser parser = new(parseContext, Document, PdfParserMode.ContentStream);
-        PdfValueList<PdfContentStreamValue> operandStack = new();
-
-        PdfSize type3Advancement = new(0, 0);
-        PdfRectangle? type3BoundingBox = null;
-        while (parser.TryReadContentStreamValue(out PdfContentStreamValue value))
-        {
-            if (value.Kind == PdfContentStreamValueKind.Operator)
-            {
-                switch (value.GetOperator())
-                {
-                    case PdfOperator.GlyphWidth:
-                    {
-                            ReadOnlySpan<PdfContentStreamValue> operands = operandStack.RemoveLast(6);
-
-                        if (operands.Length < 2)
-                        {
-                            break;
-                        }
-
-                        float? wx = operands[0].AsFloat();
-                        float? wy = operands[1].AsFloat();
-
-                        if (wx == null || wy == null)
-                        {
-                            break;
-                        }
-
-                        type3Advancement = new PdfSize(wx.Value, wy.Value);
-                        return (type3Advancement, type3BoundingBox);
-                    }
-                    case PdfOperator.GlyphWidthAndBoundingBox:
-                    {
-                            ReadOnlySpan<PdfContentStreamValue> operands = operandStack.RemoveLast(6);
-
-                        if (operands.Length < 6)
-                        {
-                            break;
-                        }
-
-                        float? wx = operands[0].AsFloat();
-                        float? wy = operands[1].AsFloat();
-                        float? llx = operands[2].AsFloat();
-                        float? lly = operands[3].AsFloat();
-                        float? urx = operands[4].AsFloat();
-                        float? ury = operands[5].AsFloat();
-
-                        if (wx == null
-                            || wy == null
-                            || llx == null
-                            || lly == null
-                            || urx == null
-                            || ury == null)
-                        {
-                            break;
-                        }
-
-                        type3Advancement = new PdfSize(wx.Value, wy.Value);
-                        type3BoundingBox = new PdfRectangle(Math.Min(llx.Value, urx.Value), Math.Min(lly.Value, ury.Value), Math.Max(llx.Value, urx.Value), Math.Max(lly.Value, ury.Value));
-
-                        return (type3Advancement, type3BoundingBox);
-                    }
-                }
-            }
-            else
-            {
-                operandStack.Add(value);
-            }
-        }
-
-        return (type3Advancement, type3BoundingBox);
+        return new PdfType3CharacterInfo(streamBlock, charObject.Reference.Value.ObjectNumber, metrics);
     }
 
     /// <summary>
