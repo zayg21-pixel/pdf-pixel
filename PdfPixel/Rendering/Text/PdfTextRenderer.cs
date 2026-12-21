@@ -111,7 +111,7 @@ internal class PdfTextRenderer
 
                 if (recording != null)
                 {
-                    PdfResourceNode glyphResources = type3Font.Resources ?? state.Host.Resources;
+                    PdfResourceNode glyphResources = type3Font.GetGlyphResources(state);
                     PdfGroup glyphGroup = new(isRoot: false, glyphMatrix, glyphResources, transparencyGroup: null, bounds: null, uncolored: !charInfo.IsColored);
                     glyphs[i] = new PdfType3Glyph(glyph.CharacterInfo.CharacterCode, recording, glyphGroup);
                     drawnCount++;

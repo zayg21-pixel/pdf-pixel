@@ -119,7 +119,7 @@ public class PdfFreeTextAnnotation : PdfMarkupAnnotation
         if (Contents != null)
         {
             PdfRectangle textBox = ContentRectangle.Inflate(-2f * strokeStyle.LineWidth);
-            PdfAppearanceRenderer.DrawText(processor, renderer, state, Contents.Value.DecodePdfString(), textBox, TextAlignment);
+            PdfAppearanceRenderer.DrawText(processor, renderer, Document, state, Contents.Value.DecodePdfString(), textBox, TextAlignment);
         }
 
         return true;

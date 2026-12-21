@@ -29,7 +29,8 @@ internal sealed class PdfType3GlyphRecording
         _softMask = glyphState.SoftMask;
         _knockout = glyphState.Knockout;
         _clipBounds = glyphState.ClipBounds;
-        _resources = glyphState.Host.Resources;
+        // A glyph state inherits the resources its glyph description resolves against (PdfType3Font.GetGlyphResources).
+        _resources = glyphState.InheritedResources;
     }
 
     /// <summary>
@@ -63,7 +64,7 @@ internal sealed class PdfType3GlyphRecording
             && ReferenceEquals(_softMask, glyphState.SoftMask)
             && _knockout == glyphState.Knockout
             && _clipBounds == glyphState.ClipBounds
-            && ReferenceEquals(_resources, glyphState.Host.Resources);
+            && ReferenceEquals(_resources, glyphState.InheritedResources);
     }
 
     private static bool HasSameCompositing(PdfPaint recordedPaint, PdfPaint paint)

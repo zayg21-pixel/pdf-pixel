@@ -16,6 +16,7 @@ internal class InlineImageOperators : IOperatorProcessor
     private readonly PdfRenderer _renderer;
     private readonly PdfValueList<PdfContentStreamValue> _operandStack;
     private readonly IPdfCommandProcessor _processor;
+    private readonly IPdfContentHost _host;
     private readonly ILogger<InlineImageOperators> _logger;
     private PdfImage? _inlineImage;
 
@@ -24,6 +25,7 @@ internal class InlineImageOperators : IOperatorProcessor
         _renderer = renderer;
         _operandStack = operandStack;
         _processor = processor;
+        _host = host;
         _logger = host.Document.LoggerFactory.CreateLogger<InlineImageOperators>();
     }
 
@@ -39,7 +41,7 @@ internal class InlineImageOperators : IOperatorProcessor
             case PdfOperator.InlineImageData:
             {
                 // The data is read even when images are not processed, so the stream resumes past it.
-                _inlineImage = PdfImage.FromInline(context, _operandStack, graphicsState.Host.Resources);
+                _inlineImage = PdfImage.FromInline(context, _operandStack, _host.Resources);
                 break;
             }
             case PdfOperator.EndInlineImage:

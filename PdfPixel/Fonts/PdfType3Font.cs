@@ -137,6 +137,19 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
     }
 
     /// <summary>
+    /// Returns the resources the glyph descriptions of this font resolve against when shown in
+    /// <paramref name="state"/>: the font's own /Resources, otherwise those of the page it is used on (ISO 32000-2
+    /// 9.6.4, 7.8.3), which <paramref name="state"/> inherits.
+    /// </summary>
+    internal PdfResourceNode GetGlyphResources(PdfGraphicsState state)
+    {
+        // A font with /Resources is self-contained like a tiling pattern: those resources hold everything its glyph
+        // descriptions use (7.8.3), so they are also what forms and Type 3 fonts without resources inside a glyph
+        // inherit. Without its own, the font takes the page's, never those of the form that shows the text.
+        return Resources ?? state.InheritedResources;
+    }
+
+    /// <summary>
     /// Records the glyph description of a Type 3 character shown in <paramref name="sourceState"/>. The glyph inherits
     /// the graphics state of the text-showing operator aside from the CTM; the character's last recording is returned
     /// again while the state it inherits records the same.
@@ -155,8 +168,8 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
             return null;
         }
 
-        IPdfContentHost sourceHost = sourceState.Host;
-        PdfContentHost glyphHost = new(sourceHost.Document, Resources ?? sourceHost.Resources, null);
+        PdfResourceNode glyphResources = GetGlyphResources(sourceState);
+        PdfContentHost glyphHost = new(Document, glyphResources, null);
 
         // The glyph box clips the glyph wherever it is shown; without one, the clip mapped into glyph space does.
         PdfRectangle? glyphBounds = GetGlyphBoundingBox(info);
@@ -170,7 +183,7 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
             glyphClipBounds = sourceState.CTM.PreConcat(glyphToUser).Invert().MapRect(sourceState.ClipBounds);
         }
 
-        PdfGraphicsState charState = sourceState.CloneForType3Glyph(glyphHost, glyphClipBounds);
+        PdfGraphicsState charState = sourceState.CloneForType3Glyph(glyphResources, glyphClipBounds);
 
         if (_lastRecordings.TryGetValue(info, out PdfType3GlyphRecording? lastRecording)
             && lastRecording.Matches(charState, info.IsColored))
@@ -181,7 +194,7 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
         sourceState.RecursionGuard.Add(info.ObjectNumber);
 
         PdfContentStreamRenderer contentRenderer = new(renderer, glyphHost);
-        PdfParseContext parseContext = new(content.Value.Span, sourceHost.Document, new PdfContentStreamCursor());
+        PdfParseContext parseContext = new(content.Value.Span, Document, new PdfContentStreamCursor());
         PdfCommandRecorder recorder = new();
         _lastRecordings[info] = new PdfType3GlyphRecording(recorder, charState);
 

@@ -48,7 +48,7 @@ internal static class PdfAppearanceRenderer
         IPdfDocumentInternal document = page.Document;
         PdfResourceNode resources = document.InteractiveForm?.DefaultResources ?? document.ContentHost.Resources;
         PdfContentHost host = new(document, resources, structuralParents: null);
-        PdfGraphicsState state = new(host, page.MediaBox, new HashSet<uint>(), observer, renderingParameters);
+        PdfGraphicsState state = new(page.Resources, page.MediaBox, new HashSet<uint>(), observer, renderingParameters);
         state.TextState = state.TextState.WithFont(document.FontProvider.GetNamedFont(DefaultFontName), DefaultFontSize);
 
         if (defaultAppearance != null)
@@ -114,6 +114,7 @@ internal static class PdfAppearanceRenderer
     /// </summary>
     /// <param name="processor">The command processor to emit commands to.</param>
     /// <param name="renderer">The renderer context.</param>
+    /// <param name="document">The document whose fonts the text falls back to.</param>
     /// <param name="state">The graphics state a default appearance set.</param>
     /// <param name="text">The text to draw.</param>
     /// <param name="textBox">The box the text is laid out in.</param>
@@ -123,6 +124,7 @@ internal static class PdfAppearanceRenderer
     public static PdfRectangle DrawText(
         IPdfCommandProcessor processor,
         PdfRenderer renderer,
+        IPdfDocumentInternal document,
         PdfGraphicsState state,
         string text,
         in PdfRectangle textBox,
@@ -130,10 +132,10 @@ internal static class PdfAppearanceRenderer
     {
         ResolveAutoSize(state);
 
-        PdfNamedFont font = GetNamedFont(state);
+        PdfNamedFont font = GetNamedFont(document, state);
         float fontSize = state.TextState.FontSize;
         float horizontalScale = fontSize * state.TextState.HorizontalScaling / 100f;
-        PdfFontMetrics metrics = GetMetrics(state, font);
+        PdfFontMetrics metrics = GetMetrics(document, font);
         float lineHeight = GetLineHeight(state, metrics);
 
         PdfValueList<ShapedGlyph> glyphs = new();
@@ -234,7 +236,7 @@ internal static class PdfAppearanceRenderer
 
     private static PdfStrokeStyle GetStrokeStyle(PdfAnnotationBorderStyle? borderStyle) => borderStyle?.StrokeStyle ?? DefaultBorderStrokeStyle;
 
-    private static PdfNamedFont GetNamedFont(PdfGraphicsState state)
+    private static PdfNamedFont GetNamedFont(IPdfDocumentInternal document, PdfGraphicsState state)
     {
         if (state.TextState.Font is PdfNamedFont namedFont)
         {
@@ -242,10 +244,10 @@ internal static class PdfAppearanceRenderer
         }
 
         PdfString baseFont = state.TextState.Font?.BaseFont ?? DefaultFontName;
-        return state.Host.Document.FontProvider.GetNamedFont(baseFont);
+        return document.FontProvider.GetNamedFont(baseFont);
     }
 
-    private static PdfFontMetrics GetMetrics(PdfGraphicsState state, PdfNamedFont font)
+    private static PdfFontMetrics GetMetrics(IPdfDocumentInternal document, PdfNamedFont font)
     {
         IPdfTypeface? typeface = font.Typeface;
         if (typeface != null)
@@ -253,7 +255,7 @@ internal static class PdfAppearanceRenderer
             return typeface.Metrics;
         }
 
-        return state.Host.Document.FontProvider.GetFallbackTypeface(font.SubstitutionInfo).Metrics;
+        return document.FontProvider.GetFallbackTypeface(font.SubstitutionInfo).Metrics;
     }
 
     private static float GetLineHeight(PdfGraphicsState state, PdfFontMetrics metrics)

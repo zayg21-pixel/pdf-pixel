@@ -78,8 +78,8 @@ internal static class SoftMaskUtilities
         PdfContentHost maskHost = maskForm.GetFormHost(sourceState);
         PdfRectangle maskClipBounds = worldToMaskForm.MapRect(maskForm.BoundingBox);
         PdfGraphicsState maskState = (softMask.Subtype == PdfSoftMaskSubtype.Luminosity)
-            ? CreateLuminosityMaskGraphicsState(maskHost, maskClipBounds, sourceState)
-            : CreateAlphaMaskGraphicsState(maskHost, maskClipBounds, sourceState);
+            ? CreateLuminosityMaskGraphicsState(maskClipBounds, sourceState)
+            : CreateAlphaMaskGraphicsState(maskClipBounds, sourceState);
 
         maskState.CTM = worldToMaskForm;
 
@@ -100,9 +100,9 @@ internal static class SoftMaskUtilities
     /// Creates the graphics state an alpha soft mask (Subtype = /Alpha) renders its content with,
     /// painting in solid white.
     /// </summary>
-    public static PdfGraphicsState CreateAlphaMaskGraphicsState(IPdfContentHost host, in PdfRectangle clipBounds, PdfGraphicsState sourceState)
+    public static PdfGraphicsState CreateAlphaMaskGraphicsState(in PdfRectangle clipBounds, PdfGraphicsState sourceState)
     {
-        PdfGraphicsState state = new(host, clipBounds, sourceState);
+        PdfGraphicsState state = new(sourceState.InheritedResources, clipBounds, sourceState);
         state.StrokePaint = PdfPaintFactory.WithGray(state.StrokePaint, PdfPaintFactory.WhiteGray);
         state.FillPaint = PdfPaintFactory.WithGray(state.FillPaint, PdfPaintFactory.WhiteGray);
 
@@ -113,6 +113,6 @@ internal static class SoftMaskUtilities
     /// Creates the graphics state a luminosity soft mask (Subtype = /Luminosity) renders its content
     /// with, painting in solid black.
     /// </summary>
-    public static PdfGraphicsState CreateLuminosityMaskGraphicsState(IPdfContentHost host, in PdfRectangle clipBounds, PdfGraphicsState sourceState)
-        => new(host, clipBounds, sourceState);
+    public static PdfGraphicsState CreateLuminosityMaskGraphicsState(in PdfRectangle clipBounds, PdfGraphicsState sourceState)
+        => new(sourceState.InheritedResources, clipBounds, sourceState);
 }

@@ -207,7 +207,7 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
         }
         else
         {
-            PdfAppearanceRenderer.DrawText(processor, renderer, state, text, textBox, TextAlignment);
+            PdfAppearanceRenderer.DrawText(processor, renderer, Document, state, text, textBox, TextAlignment);
         }
     }
 
@@ -223,7 +223,7 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
         in PdfRectangle textBox)
     {
         PdfCommandRecorder cellRecorder = new();
-        PdfRectangle cellBox = PdfAppearanceRenderer.DrawText(cellRecorder, renderer, state, text, textBox, TextAlignment);
+        PdfRectangle cellBox = PdfAppearanceRenderer.DrawText(cellRecorder, renderer, Document, state, text, textBox, TextAlignment);
 
         if (cellBox.Width <= 0f || cellBox.Height <= 0f)
         {

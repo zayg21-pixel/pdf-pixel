@@ -152,8 +152,13 @@ internal static class PdfPatternParser
         recorder.Process(new BeginScopeCommand(new PdfContentStreamScope(PdfContentStreamType.Pattern)));
 
         IPdfDocumentInternal document = patternObject.Document;
+        // A tiling pattern is self-contained: its /Resources holds every resource its content stream uses (ISO 32000-2
+        // Table 75), so the cell is a root, and forms and Type 3 fonts without resources inside it take the pattern's,
+        // never those of the page the pattern is painted on. That keeps the cell independent of where it is used, as
+        // the pattern is parsed once and its recording shared. The cell's CTM starts at the identity in pattern space;
+        // the pattern matrix places that space when the pattern paints.
         PdfContentHost patternHost = new(document, resources ?? PdfResourceNode.CreateEmpty(document), null);
-        PdfGraphicsState cellState = new(patternHost, boundingBox, state);
+        PdfGraphicsState cellState = new(patternHost.Resources, boundingBox, state);
         PdfContentStreamRenderer contentRenderer = new(new PdfRenderer(document.LoggerFactory), patternHost);
         PdfParseContext parseContext = new(streamData, document, new PdfContentStreamCursor());
         contentRenderer.RenderContext(recorder, ref parseContext, cellState);

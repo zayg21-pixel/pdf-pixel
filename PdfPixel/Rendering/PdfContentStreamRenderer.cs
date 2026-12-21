@@ -54,7 +54,7 @@ internal class PdfContentStreamRenderer
         // Create unified context that treats all streams as one continuous stream
         PdfParseContext parseContext = new(content.Span, _host.Document, new PdfContentStreamCursor());
 
-        PdfGraphicsState state = new(_host, clipBounds, new HashSet<uint>(), observer, renderingParameters);
+        PdfGraphicsState state = new(_host.Resources, clipBounds, new HashSet<uint>(), observer, renderingParameters);
 
         RenderContext(processor, ref parseContext, state);
     }

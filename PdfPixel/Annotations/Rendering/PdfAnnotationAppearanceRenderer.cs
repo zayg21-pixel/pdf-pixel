@@ -71,7 +71,7 @@ internal static class PdfAnnotationAppearanceRenderer
         processor.Process(SaveStateCommand.Instance);
         processor.Process(new ConcatMatrixCommand(PdfMatrix.CreateTranslation(origin.X, origin.Y)));
 
-        PdfGraphicsState state = new(page, page.MediaBox, new HashSet<uint>(), observer, renderingParameters);
+        PdfGraphicsState state = new(page.Resources, page.MediaBox, new HashSet<uint>(), observer, renderingParameters);
         renderer.DrawForm(processor, form, state);
 
         processor.Process(RestoreStateCommand.Instance);
@@ -98,7 +98,7 @@ internal static class PdfAnnotationAppearanceRenderer
 
         processor.Process(new ConcatMatrixCommand(alignmentMatrix));
 
-        PdfGraphicsState state = new(page, page.MediaBox, new HashSet<uint>(), observer, renderingParameters);
+        PdfGraphicsState state = new(page.Resources, page.MediaBox, new HashSet<uint>(), observer, renderingParameters);
 
         if (blendMode != null)
         {

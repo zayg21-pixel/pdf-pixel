@@ -62,7 +62,7 @@ internal class PdfFormRenderer
         PdfStructureTree? structureTree = null;
         if (graphicsState.RenderingParameters.ExtractContent)
         {
-            structureTree = graphicsState.Host.Document.StructureTree;
+            structureTree = formXObject.Document.StructureTree;
         }
 
         PdfContentStreamScope contentStreamScope = new(PdfContentStreamType.Form);
@@ -136,7 +136,9 @@ internal class PdfFormRenderer
         {
             PdfContentHost formHost = formXObject.GetFormHost(graphicsState);
 
-            PdfGraphicsState localGs = graphicsState.CloneForHost(formHost);
+            // The form inherits the whole graphics state, resources it inherits included; its CTM starts at the form
+            // matrix in the drawing stream's user space, which its group places (ISO 32000-2 8.10.1).
+            PdfGraphicsState localGs = graphicsState.Clone();
             localGs.CTM = formXObject.Matrix;
             localGs.ClipBounds = localGs.CTM.MapRect(formXObject.BoundingBox);
 

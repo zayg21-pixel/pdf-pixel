@@ -87,12 +87,17 @@ public sealed class PdfForm : PdfXObject
 
     /// <summary>
     /// Creates a <see cref="PdfContentHost"/> for this form's content stream, resolving against the form's own
-    /// /Resources or, when absent, the parent content host's resources.
+    /// /Resources or, when absent, the resources the state inherits.
     /// </summary>
     /// <param name="state">Graphics state the form is drawn in.</param>
     /// <returns>A <see cref="PdfContentHost"/> instance.</returns>
     internal PdfContentHost GetFormHost(PdfGraphicsState state)
-        => new(Document, Resources ?? state.Host.Resources, StructuralParents);
+    {
+        // A form without /Resources takes those of the page it is used on (ISO 32000-2 7.8.3), not those of the
+        // stream that draws it; inside a tiling pattern cell or a Type 3 glyph whose font has resources, the pattern or
+        // font stands in for the page. A name missing from the form's own resources is not looked up elsewhere.
+        return new(Document, Resources ?? state.InheritedResources, StructuralParents);
+    }
 
     /// <summary>
     /// Gets the bounding rectangle of the object after applying the current transformation matrix.
