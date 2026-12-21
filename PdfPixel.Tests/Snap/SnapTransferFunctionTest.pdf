@@ -1,0 +1,145 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 360 1120] /Contents 4 0 R /Group << /S /Transparency /CS /DeviceRGB >> /Resources << /Font << /F1 5 0 R >> /ExtGState << /TrOn 6 0 R /TrHalf 7 0 R /TrMul 8 0 R /Half 9 0 R /TrMask 12 0 R /IdHalf 14 0 R /Tr2Half 15 0 R /DefHalf 16 0 R /Mul 17 0 R /Tr4Half 18 0 R /TrFirst 19 0 R /TrFourth 20 0 R >> /XObject << /FxPlain 10 0 R /FxTr 11 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 2661 >>
+stream
+BT /F1 9 Tf 0 g 10 1071 Td (1 opaque, TR) Tj ET
+q 1 0 0 1 0 1055 cm q /TrOn gs 0.2 g 150 0 200 40 re f Q Q
+BT /F1 9 Tf 0 g 10 1021 Td (2 ca 0.5, TR) Tj ET
+q 1 0 0 1 0 1005 cm q /TrHalf gs 0.2 g 150 0 200 40 re f Q Q
+BT /F1 9 Tf 0 g 10 971 Td (3 Multiply, TR) Tj ET
+q 1 0 0 1 0 955 cm q /TrMul gs 0.2 g 150 0 200 40 re f Q Q
+BT /F1 9 Tf 0 g 10 921 Td (4 group TR at Do, inner none) Tj ET
+q 1 0 0 1 0 905 cm q /TrOn gs /FxPlain Do Q Q
+BT /F1 9 Tf 0 g 10 871 Td (5 group ca 0.5, inner TR) Tj ET
+q 1 0 0 1 0 855 cm q /Half gs /FxTr Do Q Q
+BT /F1 9 Tf 0 g 10 821 Td (6 group alpha 1, inner TR) Tj ET
+q 1 0 0 1 0 805 cm q /FxTr Do Q Q
+BT /F1 9 Tf 0 g 10 771 Td (7 opaque TR, then ca 0.5 over right half) Tj ET
+q 1 0 0 1 0 755 cm q /TrOn gs 0.2 g 150 0 200 40 re f Q q /Half gs 1 g 250 0 100 40 re f Q Q
+BT /F1 9 Tf 0 g 10 721 Td (8 SMask on, TR) Tj ET
+q 1 0 0 1 0 705 cm q /TrMask gs 0.2 g 150 0 200 40 re f Q Q
+BT /F1 9 Tf 0 g 10 671 Td (9 ca 0.5, TR /Identity) Tj ET
+q 1 0 0 1 0 655 cm q /IdHalf gs 0.2 g 150 0 200 40 re f Q Q
+BT /F1 9 Tf 0 g 10 621 Td (10 ca 0.5, TR2 function) Tj ET
+q 1 0 0 1 0 605 cm q /Tr2Half gs 0.2 g 150 0 200 40 re f Q Q
+BT /F1 9 Tf 0 g 10 571 Td (11 ca 0.5, TR2 /Default) Tj ET
+q 1 0 0 1 0 555 cm q /DefHalf gs 0.2 g 150 0 200 40 re f Q Q
+BT /F1 9 Tf 0 g 10 521 Td (12 TR gs, then ca 0.5 gs) Tj ET
+q 1 0 0 1 0 505 cm q /TrOn gs /Half gs 0.2 g 150 0 200 40 re f Q Q
+BT /F1 9 Tf 0 g 10 471 Td (13 0.6 under, Multiply 0.5, TR) Tj ET
+q 1 0 0 1 0 455 cm q 0.6 g 150 0 200 40 re f /TrMul gs 0.5 g 150 0 200 40 re f Q Q
+BT /F1 9 Tf 0 g 10 421 Td (14 0.6 under, Multiply 0.5) Tj ET
+q 1 0 0 1 0 405 cm q 0.6 g 150 0 200 40 re f /Mul gs 0.5 g 150 0 200 40 re f Q Q
+BT /F1 9 Tf 0 g 10 371 Td (15 ca 0.5, TR array of 4) Tj ET
+q 1 0 0 1 0 355 cm q /Tr4Half gs 0.2 g 150 0 200 40 re f Q Q
+BT /F1 9 Tf 0 g 10 321 Td (16 rg .2 .5 .8, TR) Tj ET
+q 1 0 0 1 0 305 cm q /TrOn gs 0.2 0.5 0.8 rg 150 0 200 40 re f Q Q
+BT /F1 9 Tf 0 g 10 271 Td (17 rg .2 .5 .8, TR inv 1st) Tj ET
+q 1 0 0 1 0 255 cm q /TrFirst gs 0.2 0.5 0.8 rg 150 0 200 40 re f Q Q
+BT /F1 9 Tf 0 g 10 221 Td (18 k .2 0 0 0, TR) Tj ET
+q 1 0 0 1 0 205 cm q /TrOn gs 0.2 0 0 0 k 150 0 200 40 re f Q Q
+BT /F1 9 Tf 0 g 10 171 Td (19 k 0 0 0 .2, TR inv 4th) Tj ET
+q 1 0 0 1 0 155 cm q /TrFourth gs 0 0 0 0.2 k 150 0 200 40 re f Q Q
+BT /F1 9 Tf 0 g 10 121 Td (20 gray image .2, TR) Tj ET
+q 1 0 0 1 0 105 cm q /TrOn gs 200 0 0 40 150 0 cm BI /W 1 /H 1 /CS /G /BPC 8 ID 3 EI Q Q
+BT /F1 9 Tf 0 g 10 71 Td (21 g .2, TR inv 4th) Tj ET
+q 1 0 0 1 0 55 cm q /TrFourth gs 0.2 g 150 0 200 40 re f Q Q
+BT /F1 9 Tf 0 g 10 21 Td (22 g .2, TR inv 1st) Tj ET
+q 1 0 0 1 0 5 cm q /TrFirst gs 0.2 g 150 0 200 40 re f Q Q
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+6 0 obj
+<< /Type /ExtGState /TR << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >> >>
+endobj
+7 0 obj
+<< /Type /ExtGState /TR << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >> /ca 0.5 >>
+endobj
+8 0 obj
+<< /Type /ExtGState /TR << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >> /BM /Multiply >>
+endobj
+9 0 obj
+<< /Type /ExtGState /ca 0.5 >>
+endobj
+10 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 360 40] /Group << /S /Transparency >> /Resources << /ExtGState << /TrOn 6 0 R >> >> /Length 23 >>
+stream
+0.2 g 150 0 200 40 re f
+endstream
+endobj
+11 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 360 40] /Group << /S /Transparency >> /Resources << /ExtGState << /TrOn 6 0 R >> >> /Length 32 >>
+stream
+/TrOn gs 0.2 g 150 0 200 40 re f
+endstream
+endobj
+12 0 obj
+<< /Type /ExtGState /TR << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >> /SMask << /Type /Mask /S /Luminosity /G 13 0 R >> >>
+endobj
+13 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 360 40] /Group << /S /Transparency /CS /DeviceGray >> /Length 19 >>
+stream
+1 g 0 0 360 40 re f
+endstream
+endobj
+14 0 obj
+<< /Type /ExtGState /TR /Identity /ca 0.5 >>
+endobj
+15 0 obj
+<< /Type /ExtGState /TR2 << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >> /ca 0.5 >>
+endobj
+16 0 obj
+<< /Type /ExtGState /TR2 /Default /ca 0.5 >>
+endobj
+17 0 obj
+<< /Type /ExtGState /BM /Multiply >>
+endobj
+18 0 obj
+<< /Type /ExtGState /TR [<< /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >> << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >> << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >> << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >>] /ca 0.5 >>
+endobj
+19 0 obj
+<< /Type /ExtGState /TR [<< /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >> /Identity /Identity /Identity] >>
+endobj
+20 0 obj
+<< /Type /ExtGState /TR [/Identity /Identity /Identity << /FunctionType 2 /Domain [0 1] /C0 [1] /C1 [0] /N 1 >>] >>
+endobj
+xref
+0 21
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000121 00000 n 
+0000000528 00000 n 
+0000003241 00000 n 
+0000003311 00000 n 
+0000003410 00000 n 
+0000003517 00000 n 
+0000003630 00000 n 
+0000003676 00000 n 
+0000003875 00000 n 
+0000004083 00000 n 
+0000004233 00000 n 
+0000004398 00000 n 
+0000004459 00000 n 
+0000004568 00000 n 
+0000004629 00000 n 
+0000004682 00000 n 
+0000004963 00000 n 
+0000005095 00000 n 
+trailer
+<< /Size 21 /Root 1 0 R >>
+startxref
+5227
+%%EOF

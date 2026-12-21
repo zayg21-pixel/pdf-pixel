@@ -113,7 +113,7 @@ public sealed partial class PdfSnapSurface
         PdfPaint shadingPaint)
         where TGeometry : ISnapGeometry
     {
-        SnapColorConverter converter = _state.Target.GetConverter(shadingPaint, _state.Host.DeviceColorMapping);
+        SnapColorConverter converter = GetTargetConverter(shadingPaint);
         SnapElement element = new(shadingPaint, shadingPaint.Alpha, GetKeptComponents(shadingPaint, converter));
         SnapShadingBox? box = null;
         float[]? backgroundColor = null;

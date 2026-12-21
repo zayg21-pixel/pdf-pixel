@@ -255,6 +255,7 @@ internal sealed class PdfPageContentTiler : IDisposable
         {
             Antialias = settings.Antialias,
             ApplyOverprint = settings.ApplyOverprint,
+            ApplyTransferFunction = settings.ApplyTransferFunction,
             DeviceColorMapping = page.PdfPage.DeviceColorMapping,
             ImageCacheParameters = imageCacheParameters
         };

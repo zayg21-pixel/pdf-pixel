@@ -4,6 +4,7 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
+using PdfPixel.Rendering;
 using PdfPixel.Snap.Color;
 using System;
 using System.Runtime.InteropServices;
@@ -165,16 +166,22 @@ internal sealed partial class SnapLayer : IDisposable
 
     /// <summary>
     /// Returns the converter of <paramref name="paint"/> into the layer's components, device colors of the paint
-    /// interpreted in the color spaces <paramref name="mapping"/> gives them.
+    /// interpreted in the color spaces <paramref name="mapping"/> gives them, then <paramref name="transferFunction"/>
+    /// applied when there is one.
     /// </summary>
-    public SnapColorConverter GetConverter(PdfPaint paint, PdfDeviceColorMapping mapping)
-        => GetConverter(paint, mapping, SnapSpotColorants.Empty);
+    public SnapColorConverter GetConverter(PdfPaint paint, PdfDeviceColorMapping mapping, PdfTransferFunction? transferFunction)
+        => GetConverter(paint, mapping, SnapSpotColorants.Empty, transferFunction);
 
     /// <summary>
     /// Returns the converter of <paramref name="paint"/>, followed by <paramref name="spotColorants"/>, into the layer's
-    /// components, device colors of the paint interpreted in the color spaces <paramref name="mapping"/> gives them.
+    /// components, device colors of the paint interpreted in the color spaces <paramref name="mapping"/> gives them,
+    /// then <paramref name="transferFunction"/> applied when there is one.
     /// </summary>
-    private SnapColorConverter GetConverter(PdfPaint paint, PdfDeviceColorMapping mapping, SnapSpotColorants spotColorants)
+    private SnapColorConverter GetConverter(
+        PdfPaint paint,
+        PdfDeviceColorMapping mapping,
+        SnapSpotColorants spotColorants,
+        PdfTransferFunction? transferFunction)
     {
         SnapColorConverterKey key = new(
             paint.ColorSpace,
@@ -182,7 +189,7 @@ internal sealed partial class SnapLayer : IDisposable
             spotColorants,
             paint.RenderingIntent,
             paint.UseBlackPointCompensation,
-            paint.TransferFunction,
+            transferFunction,
             ColorSpace,
             DeviceColorMapping,
             SpotColorants);

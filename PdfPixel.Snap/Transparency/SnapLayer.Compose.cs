@@ -67,11 +67,9 @@ internal sealed partial class SnapLayer
 
         if (!ReferenceEquals(group.ColorSpace, ColorSpace) || !group.SpotColorants.Equals(SpotColorants))
         {
-            PdfPaint groupPaint = paint
-                .WithColorSpace(group.ColorSpace)
-                .WithColorConversion(paint.RenderingIntent, paint.UseBlackPointCompensation, null);
+            PdfPaint groupPaint = paint.WithColorSpace(group.ColorSpace);
 
-            converter = GetConverter(groupPaint, group.DeviceColorMapping, group.SpotColorants);
+            converter = GetConverter(groupPaint, group.DeviceColorMapping, group.SpotColorants, transferFunction: null);
         }
 
         return converter;

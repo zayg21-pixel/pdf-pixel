@@ -6,8 +6,8 @@ using PdfPixel.PdfPanel.Annotations;
 namespace PdfPixel.PdfPanel.Rendering;
 
 /// <summary>
-/// What the tiles of a page are rasterized with: antialiasing, overprint, the optional content states and the states of
-/// the page's static annotations.
+/// What the tiles of a page are rasterized with: antialiasing, overprint, transfer functions, the optional content
+/// states and the states of the page's static annotations.
 /// </summary>
 internal sealed class PdfPageTileSettings
 {
@@ -15,10 +15,16 @@ internal sealed class PdfPageTileSettings
     /// Initializes the settings; <paramref name="annotationStates"/> is <see langword="null"/> while the page's
     /// annotations are not loaded.
     /// </summary>
-    public PdfPageTileSettings(bool antialias, bool applyOverprint, PdfOptionalContentStates optionalContentStates, PdfAnnotationStates? annotationStates)
+    public PdfPageTileSettings(
+        bool antialias,
+        bool applyOverprint,
+        bool applyTransferFunction,
+        PdfOptionalContentStates optionalContentStates,
+        PdfAnnotationStates? annotationStates)
     {
         Antialias = antialias;
         ApplyOverprint = applyOverprint;
+        ApplyTransferFunction = applyTransferFunction;
         OptionalContentStates = optionalContentStates;
         AnnotationStates = annotationStates;
     }
@@ -34,6 +40,11 @@ internal sealed class PdfPageTileSettings
     public bool ApplyOverprint { get; }
 
     /// <summary>
+    /// Gets whether the tiles are rasterized with the content's transfer functions.
+    /// </summary>
+    public bool ApplyTransferFunction { get; }
+
+    /// <summary>
     /// Gets the optional content states the tiles are rasterized with.
     /// </summary>
     public PdfOptionalContentStates OptionalContentStates { get; }
@@ -47,7 +58,8 @@ internal sealed class PdfPageTileSettings
     /// <summary>
     /// Returns the settings with <paramref name="annotationStates"/> as the states of the page's annotations.
     /// </summary>
-    public PdfPageTileSettings WithAnnotationStates(PdfAnnotationStates annotationStates) => new(Antialias, ApplyOverprint, OptionalContentStates, annotationStates);
+    public PdfPageTileSettings WithAnnotationStates(PdfAnnotationStates annotationStates)
+        => new(Antialias, ApplyOverprint, ApplyTransferFunction, OptionalContentStates, annotationStates);
 
     /// <summary>
     /// Returns whether the pixels of <paramref name="destination"/> of <paramref name="page"/> rasterized with these
@@ -57,6 +69,7 @@ internal sealed class PdfPageTileSettings
     {
         if (Antialias != settings.Antialias
             || ApplyOverprint != settings.ApplyOverprint
+            || ApplyTransferFunction != settings.ApplyTransferFunction
             || OptionalContentStates != settings.OptionalContentStates)
         {
             return true;

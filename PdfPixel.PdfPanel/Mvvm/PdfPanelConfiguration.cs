@@ -44,6 +44,7 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
     private PdfPanelThumbnailPlaceholderMode _thumbnailPlaceholderMode = DefaultThumbnailPlaceholderMode;
     private bool _antialias = PdfPanelRenderer.DefaultAntialias;
     private bool _applyOverprint = PdfPanelRenderer.DefaultApplyOverprint;
+    private bool _applyTransferFunction = PdfPanelRenderer.DefaultApplyTransferFunction;
     private int _tileSize = PdfPanelRenderer.DefaultTileSize;
     private TimeSpan _scrollContentUpdateDelay = PdfPanelRenderer.DefaultScrollContentUpdateDelay;
     private TimeSpan _zoomContentUpdateDelay = PdfPanelRenderer.DefaultZoomContentUpdateDelay;
@@ -287,6 +288,15 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
     }
 
     /// <summary>
+    /// Whether page content is drawn with the transfer functions it sets.
+    /// </summary>
+    public bool ApplyTransferFunction
+    {
+        get => _applyTransferFunction;
+        set => SetProperty(ref _applyTransferFunction, value, nameof(ApplyTransferFunction));
+    }
+
+    /// <summary>
     /// Edge length of a single content tile, in device pixels.
     /// </summary>
     public int TileSize
@@ -386,6 +396,7 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
         context.Thumbnails.RenderMaximumSize = ThumbnailRenderMaximumSize;
         context.Renderer.Antialias = Antialias;
         context.Renderer.ApplyOverprint = ApplyOverprint;
+        context.Renderer.ApplyTransferFunction = ApplyTransferFunction;
         context.Renderer.TileSize = TileSize;
         context.Renderer.ScrollContentUpdateDelay = ScrollContentUpdateDelay;
         context.Renderer.ZoomContentUpdateDelay = ZoomContentUpdateDelay;

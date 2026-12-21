@@ -2,6 +2,7 @@ using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 using PdfPixel.Memory;
+using PdfPixel.Rendering;
 using PdfPixel.Snap.Clipping;
 using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Painting;
@@ -114,7 +115,7 @@ public sealed partial class PdfSnapSurface
     private ulong GetColorKeptComponents(PdfPaint paint)
     {
         PdfPaint colorPaint = GetColorPaint(paint);
-        SnapColorConverter converter = _state.Target.GetConverter(colorPaint, _state.Host.DeviceColorMapping);
+        SnapColorConverter converter = GetTargetConverter(colorPaint);
         ulong keptComponents = GetKeptComponents(colorPaint, converter);
 
         if (_executionContext.Parameters.ApplyOverprint && colorPaint.Overprint && colorPaint.OverprintMode == PdfOverprintMode.NonZero)
@@ -170,6 +171,22 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
+    /// Returns the converter of <paramref name="paint"/> into the target, its device colors interpreted in the host's
+    /// mapping, with the paint's transfer function when transfer functions are applied.
+    /// </summary>
+    private SnapColorConverter GetTargetConverter(PdfPaint paint)
+    {
+        PdfTransferFunction? transferFunction = null;
+
+        if (_executionContext.Parameters.ApplyTransferFunction)
+        {
+            transferFunction = paint.TransferFunction;
+        }
+
+        return _state.Target.GetConverter(paint, _state.Host.DeviceColorMapping, transferFunction);
+    }
+
+    /// <summary>
     /// Writes the paint's color in the target's color space and returns its alpha; under a tint the color comes from
     /// the tint.
     /// </summary>
@@ -200,7 +217,7 @@ public sealed partial class PdfSnapSurface
             return 0;
         }
 
-        SnapColorConverter converter = _state.Target.GetConverter(paint, _state.Host.DeviceColorMapping);
+        SnapColorConverter converter = GetTargetConverter(paint);
         ReadOnlySpan<float> components = paint.Color.Components.Span;
         Span<float> source = stackalloc float[Math.Max(1, converter.SourceComponentCount)];
 

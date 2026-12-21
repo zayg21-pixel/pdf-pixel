@@ -291,7 +291,7 @@ public sealed partial class PdfSnapSurface
             componentRanges = PdfImageSourceSteps.GetComponentRanges(imagePaint.ColorSpace, colorSteps.ComponentCount);
         }
 
-        SnapColorConverter converter = _state.Target.GetConverter(imagePaint, _state.Host.DeviceColorMapping);
+        SnapColorConverter converter = GetTargetConverter(imagePaint);
         float[] paintColor = GetGroupColor();
         float paintAlpha = ResolveColor(paint, paintColor);
         ulong keptComponents;
