@@ -80,6 +80,11 @@ public readonly struct PdfIntegerRectangle : IEquatable<PdfIntegerRectangle>
             Math.Min(a.Bottom, b.Bottom));
     }
 
+    /// <summary>
+    /// Returns this rectangle moved by <paramref name="x"/> and <paramref name="y"/>.
+    /// </summary>
+    public PdfIntegerRectangle Offset(int x, int y) => new(Left + x, Top + y, Right + x, Bottom + y);
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool IntersectsWithInclusive(in PdfIntegerRectangle a, in PdfIntegerRectangle b)
         => a.Left <= b.Right && a.Right >= b.Left && a.Top <= b.Bottom && a.Bottom >= b.Top;

@@ -38,6 +38,9 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     // The group of a text object under text knockout (ISO 32000-2 9.3.8).
     private static readonly PdfTransparencyGroupContext TextObjectGroup = new(null, isolated: false, knockout: true);
 
+    // The group the content of a colored Type 3 glyph kept as a raster is drawn in, in the color space of its target.
+    private static readonly PdfTransparencyGroupContext Type3RasterGroup = new(null, isolated: true, knockout: false);
+
     private readonly ILogger<PdfSnapSurface> _logger;
     private readonly PdfSnapCache _cache;
     private readonly Stack<SnapGraphicsState> _savedStates = [];

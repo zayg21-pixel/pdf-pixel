@@ -9,9 +9,10 @@ using System.Collections.Generic;
 namespace PdfPixel.Snap;
 
 /// <summary>
-/// What <see cref="PdfSnapSurface"/>s reuse across draws: the glyph stencils of every typeface and those of uncolored
-/// Type 3 glyphs, each up to <see cref="GlyphStencilCapacity"/>, and the color converters of every color space and set
-/// of device profiles the drawn commands use, built on first use and kept until <see cref="Clear"/>.
+/// What <see cref="PdfSnapSurface"/>s reuse across draws: the glyph stencils of every typeface, those of uncolored
+/// Type 3 glyphs and the rasters of colored ones, each up to <see cref="GlyphStencilCapacity"/>, and the color
+/// converters of every color space and set of device profiles the drawn commands use, built on first use and kept until
+/// <see cref="Clear"/>.
 /// </summary>
 public sealed class PdfSnapCache
 {
@@ -40,6 +41,7 @@ public sealed class PdfSnapCache
         MaximumGlyphStencilArea = maximumGlyphStencilArea;
         GlyphStencils = new SnapGlyphStencilCache(glyphStencilCapacity, maximumGlyphStencilArea);
         Type3Stencils = new SnapType3StencilCache(glyphStencilCapacity, maximumGlyphStencilArea);
+        Type3Rasters = new SnapType3RasterCache(glyphStencilCapacity, maximumGlyphStencilArea);
     }
 
     /// <summary>
@@ -62,6 +64,11 @@ public sealed class PdfSnapCache
     /// Gets the stencils of uncolored Type 3 glyphs.
     /// </summary>
     internal SnapType3StencilCache Type3Stencils { get; }
+
+    /// <summary>
+    /// Gets the rasters of colored Type 3 glyphs.
+    /// </summary>
+    internal SnapType3RasterCache Type3Rasters { get; }
 
     /// <summary>
     /// Returns the converter <paramref name="key"/> identifies, creating it on first use, with the mixer of the source's
@@ -92,6 +99,7 @@ public sealed class PdfSnapCache
     {
         GlyphStencils.Clear();
         Type3Stencils.Clear();
+        Type3Rasters.Clear();
         _colorConverters.Clear();
     }
 }
