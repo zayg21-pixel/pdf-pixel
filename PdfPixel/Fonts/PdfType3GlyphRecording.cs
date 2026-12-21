@@ -15,7 +15,7 @@ internal sealed class PdfType3GlyphRecording
     private readonly PdfPaint _fillPaint;
     private readonly PdfPaint _strokePaint;
     private readonly PdfTextState _textState;
-    private readonly PdfSoftMaskSource? _softMask;
+    private readonly bool _hasSoftMask;
     private readonly bool _knockout;
     private readonly PdfRectangle _clipBounds;
     private readonly PdfResourceNode _resources;
@@ -26,7 +26,7 @@ internal sealed class PdfType3GlyphRecording
         _fillPaint = glyphState.FillPaint;
         _strokePaint = glyphState.StrokePaint;
         _textState = glyphState.TextState;
-        _softMask = glyphState.SoftMask;
+        _hasSoftMask = glyphState.SoftMask != null;
         _knockout = glyphState.Knockout;
         _clipBounds = glyphState.ClipBounds;
         // A glyph state inherits the resources its glyph description resolves against (PdfType3Font.GetGlyphResources).
@@ -41,12 +41,15 @@ internal sealed class PdfType3GlyphRecording
     /// <summary>
     /// Returns whether the glyph description, started in <paramref name="glyphState"/>, records the same as
     /// <see cref="Recording"/>: a colored glyph with the same paints, an uncolored one with the same stroke style, alpha,
-    /// alpha source and blend mode (ISO 32000-2 8.6.8); the text state only when the glyph shows text.
+    /// alpha source and blend mode (ISO 32000-2 8.6.8); the text state, soft mask presence and knockout only when the
+    /// glyph shows text; the same clip bounds and resources.
     /// </summary>
     public bool Matches(PdfGraphicsState glyphState, bool isColored)
     {
         // The glyph description is the same content stream every time, so text it showed once it shows again; one that
-        // showed none never reads the text state, which positioning operators alone change without painting.
+        // showed none never reads the text state, which positioning operators alone change without painting. An inherited
+        // soft mask is applied where the glyph is drawn, not recorded; only text objects inside the glyph read whether one
+        // is set, as they read knockout. A soft mask the glyph sets itself is its own content.
         bool showsText = (Recording.Features & PdfRecordingFeatures.Text) != 0;
         bool samePaints;
 
@@ -63,11 +66,16 @@ internal sealed class PdfType3GlyphRecording
         }
 
         return samePaints
-            && (!showsText || _textState.Equals(glyphState.TextState))
-            && ReferenceEquals(_softMask, glyphState.SoftMask)
-            && _knockout == glyphState.Knockout
+            && (!showsText || HasSameTextObjects(glyphState))
             && _clipBounds == glyphState.ClipBounds
             && ReferenceEquals(_resources, glyphState.InheritedResources);
+    }
+
+    private bool HasSameTextObjects(PdfGraphicsState glyphState)
+    {
+        return _textState.Equals(glyphState.TextState)
+            && _hasSoftMask == (glyphState.SoftMask != null)
+            && _knockout == glyphState.Knockout;
     }
 
     private static bool HasSameCompositing(PdfPaint recordedPaint, PdfPaint paint)
