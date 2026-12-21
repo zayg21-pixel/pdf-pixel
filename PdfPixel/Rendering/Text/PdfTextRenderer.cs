@@ -91,18 +91,15 @@ internal class PdfTextRenderer
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void ProcessType3(IPdfCommandProcessor processor, in ReadOnlySpan<ShapedGlyph> glyphsSpan, PdfGraphicsState state, PdfType3Font type3Font)
     {
-        var glyphCommands = new DrawGroupCommand?[glyphsSpan.Length];
+        var glyphs = new PdfType3Glyph?[glyphsSpan.Length];
         PdfMatrix fullTextMatrix = PdfTextRenderUtilities.GetFullTextMatrix(state, inverse: false);
 
         if (state.RenderingParameters.RenderContent
             && state.TextRenderingMode != PdfTextRenderingMode.Invisible
             && state.TextRenderingMode != PdfTextRenderingMode.Clip)
         {
-            // Type3 glyphs are recorded commands in glyph space (after FontMatrix). Apply text matrix and per-glyph offsets.
-            processor.Process(SaveStateCommand.Instance);
-            processor.Process(new ConcatMatrixCommand(fullTextMatrix));
-
             PdfPaint? uncoloredPaint = PdfPaintFactory.ResolvePaint(state.FillPaint, state.FillPattern, state);
+            int drawnCount = 0;
 
             for (int i = 0; i < glyphsSpan.Length; i++)
             {
@@ -110,24 +107,32 @@ internal class PdfTextRenderer
                 PdfType3CharacterInfo charInfo = type3Font.GetCharacterInfo(glyph.CharacterInfo.CharacterCode);
                 PdfMatrix glyphMatrix = GetType3GlyphMatrix(glyph, type3Font);
                 PdfCommandRecorder? recording = type3Font.RecordCharacter(charInfo, _renderer, state, fullTextMatrix.PreConcat(glyphMatrix));
-                PdfPaint? glyphPaint = state.FillPaint;
 
-                if (!charInfo.IsColored)
-                {
-                    glyphPaint = uncoloredPaint;
-                }
-
-                if (recording != null && glyphPaint != null)
+                if (recording != null)
                 {
                     PdfResourceNode glyphResources = type3Font.Resources ?? state.Host.Resources;
                     PdfGroup glyphGroup = new(isRoot: false, glyphMatrix, glyphResources, transparencyGroup: null, bounds: null, uncolored: !charInfo.IsColored);
-                    DrawGroupCommand glyphCommand = new(recording, glyphGroup, glyphPaint, backdropPaint: null);
-                    glyphCommands[i] = glyphCommand;
-                    processor.Process(glyphCommand);
+                    glyphs[i] = new PdfType3Glyph(glyph.CharacterInfo.CharacterCode, recording, glyphGroup);
+                    drawnCount++;
                 }
             }
 
-            processor.Process(RestoreStateCommand.Instance);
+            if (drawnCount > 0)
+            {
+                var drawnGlyphs = new PdfType3Glyph[drawnCount];
+                int drawnIndex = 0;
+
+                foreach (PdfType3Glyph? drawnGlyph in glyphs)
+                {
+                    if (drawnGlyph != null)
+                    {
+                        drawnGlyphs[drawnIndex] = drawnGlyph;
+                        drawnIndex++;
+                    }
+                }
+
+                processor.Process(new DrawType3TextCommand(fullTextMatrix, drawnGlyphs, uncoloredPaint));
+            }
         }
 
         if (state.RenderingParameters.ExtractContent)
@@ -138,7 +143,7 @@ internal class PdfTextRenderer
             {
                 ShapedGlyph glyph = glyphsSpan[i];
                 PdfType3CharacterInfo charInfo = type3Font.GetCharacterInfo(glyph.CharacterInfo.CharacterCode);
-                characters[i] = new PdfCharacter(glyph.CharacterInfo.Unicode, GetType3CharacterBounds(glyph, charInfo, type3Font, glyphCommands[i], state, fullTextMatrix), angle: 0);
+                characters[i] = new PdfCharacter(glyph.CharacterInfo.Unicode, GetType3CharacterBounds(glyph, charInfo, type3Font, glyphs[i], state, fullTextMatrix), angle: 0);
             }
 
             EmitTextCharacters(processor, fullTextMatrix, characters);
@@ -160,7 +165,7 @@ internal class PdfTextRenderer
         in ShapedGlyph glyph,
         PdfType3CharacterInfo charInfo,
         PdfType3Font type3Font,
-        DrawGroupCommand? glyphCommand,
+        PdfType3Glyph? drawnGlyph,
         PdfGraphicsState state,
         in PdfMatrix fullTextMatrix)
     {
@@ -170,7 +175,7 @@ internal class PdfTextRenderer
 
         if (glyphBoundingBox == null)
         {
-            paintedBounds = GetType3PaintedBounds(charInfo, type3Font, glyphCommand, state, fullTextMatrix.PreConcat(glyphMatrix));
+            paintedBounds = GetType3PaintedBounds(charInfo, type3Font, drawnGlyph, state, fullTextMatrix.PreConcat(glyphMatrix));
         }
 
         if (glyphBoundingBox != null)
@@ -188,22 +193,22 @@ internal class PdfTextRenderer
     }
 
     /// <summary>
-    /// Returns the area the glyph of a Type 3 character paints, in glyph space, from <paramref name="glyphCommand"/> when
+    /// Returns the area the glyph of a Type 3 character paints, in glyph space, from <paramref name="drawnGlyph"/> when
     /// the glyph is drawn, otherwise from a recording of the glyph made for it; <see langword="null"/> when the glyph
     /// paints nothing or an unbounded area.
     /// </summary>
     private PdfRectangle? GetType3PaintedBounds(
         PdfType3CharacterInfo charInfo,
         PdfType3Font type3Font,
-        DrawGroupCommand? glyphCommand,
+        PdfType3Glyph? drawnGlyph,
         PdfGraphicsState state,
         in PdfMatrix glyphToUser)
     {
         PdfCommandRecorder? recording;
 
-        if (glyphCommand != null)
+        if (drawnGlyph != null)
         {
-            recording = glyphCommand.Recording;
+            recording = drawnGlyph.Recording;
         }
         else
         {

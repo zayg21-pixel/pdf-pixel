@@ -115,6 +115,7 @@ public sealed class PdfCommandRecorder : IPdfCommandProcessor
 
         if (paintingCommands.Count == 1
             && paintingCommands[0].Kind != PdfCommandKind.DrawShapedText
+            && paintingCommands[0].Kind != PdfCommandKind.DrawType3Text
             && paintingCommands[0] is IPaintCommand element)
         {
             return element;

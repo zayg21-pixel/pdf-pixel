@@ -98,6 +98,33 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
+    /// Draws the glyphs of a Type 3 text show, each its content straight into the target: an uncolored glyph in the
+    /// color of the command's paint, skipped when it paints nothing.
+    /// </summary>
+    private void DrawType3Text(DrawType3TextCommand command)
+    {
+        PdfMatrix placement = _state.DeviceMatrix.PreConcat(command.Matrix);
+        PdfPaint? uncoloredTintPaint = null;
+
+        if (command.Paint != null)
+        {
+            uncoloredTintPaint = GetColorPaint(ApplyGroupPaint(command.Paint));
+        }
+
+        foreach (PdfType3Glyph glyph in command.Glyphs)
+        {
+            if (!glyph.Group.Uncolored)
+            {
+                ReplayHost(glyph, placement, _state.TintPaint);
+            }
+            else if (uncoloredTintPaint != null)
+            {
+                ReplayHost(glyph, placement, uncoloredTintPaint);
+            }
+        }
+    }
+
+    /// <summary>
     /// Fills <paramref name="geometry"/> with the color of <paramref name="backdropPaint"/>, which no tint replaces.
     /// </summary>
     private void FillBackdrop<TGeometry>(TGeometry geometry, PdfPaint backdropPaint)

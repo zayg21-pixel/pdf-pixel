@@ -34,6 +34,17 @@ internal sealed class PdfOverprintCollector
                 AddGroupContent(group.Recording, group.Group);
                 break;
             }
+            case DrawType3TextCommand type3Text:
+            {
+                AddPaint(type3Text.Paint);
+
+                foreach (PdfType3Glyph glyph in type3Text.Glyphs)
+                {
+                    AddGroupContent(glyph.Recording, glyph.Group);
+                }
+
+                break;
+            }
             case DrawAnnotationCommand annotation:
             {
                 AddRecording(annotation.Normal);

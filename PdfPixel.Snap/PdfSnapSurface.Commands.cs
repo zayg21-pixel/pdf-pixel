@@ -95,6 +95,11 @@ public sealed partial class PdfSnapSurface
                 DrawGroup(groupCommand, ApplyGroupPaint(groupCommand.Paint));
                 break;
             }
+            case PdfCommandKind.DrawType3Text:
+            {
+                DrawType3Text((DrawType3TextCommand)command);
+                break;
+            }
             case PdfCommandKind.DrawImage:
             {
                 var imageCommand = (DrawImageCommand)command;

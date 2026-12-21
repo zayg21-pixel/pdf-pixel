@@ -507,8 +507,8 @@ internal sealed class Program
         logger.LogInformation("Exported page {PageNumber} to {OutputPath}", pageNumber, outputPath);
     }
 
-    // Prints every command in order; when a command is a DrawGroupCommand, its nested
-    // recording is dumped recursively, indented one tab further per recursion level.
+    // Prints every command in order; the nested recording of a DrawGroupCommand, and of each
+    // glyph of a DrawType3TextCommand, is dumped recursively, indented one tab further per level.
     private static void DumpCommands(IReadOnlyList<IPdfCommand> commands, int depth = 0)
     {
         string indent = new('\t', depth);
@@ -520,6 +520,14 @@ internal sealed class Program
             if (command is DrawGroupCommand groupCommand)
             {
                 DumpCommands(groupCommand.Recording.Commands, depth + 1);
+            }
+            else if (command is DrawType3TextCommand type3TextCommand)
+            {
+                foreach (PdfType3Glyph glyph in type3TextCommand.Glyphs)
+                {
+                    Console.WriteLine($"{indent}\t{glyph.CharacterCode} {glyph.Group}");
+                    DumpCommands(glyph.Recording.Commands, depth + 2);
+                }
             }
         }
     }

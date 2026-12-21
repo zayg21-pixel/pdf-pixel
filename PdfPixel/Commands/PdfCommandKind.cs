@@ -62,6 +62,11 @@ public enum PdfCommandKind
     DrawShapedText,
 
     /// <summary>
+    /// <see cref="DrawType3TextCommand"/>.
+    /// </summary>
+    DrawType3Text,
+
+    /// <summary>
     /// <see cref="EndScopeCommand"/>.
     /// </summary>
     EndScope,

@@ -28,7 +28,6 @@ Items are numbered per section (section.item); removing an item never renumbers 
 
 ## 9. Type 3 text command
 
-- 9.1 A Type 3 text command in place of one `DrawGroupCommand` per glyph, holding per glyph its character, its recording and whether it is uncolored, with the fill and stroke paints as `DrawShapedTextCommand` carries them.
 - 9.4 Uncolored glyph stencils in the `PdfSnapCache` glyph stencil cache: key font object + character code + 2×2 matrix + subpixel offset + the stroke paint's `StrokeStyle` when the glyph strokes with inherited values; rasterized as coverage, element alpha 1, the command's paint applying alpha, blend mode and soft mask. A glyph setting its own alpha or blend mode with `gs` is not cached (what Acrobat does with `gs` in a d1 glyph to be checked).
 - 9.5 Colored glyphs cached: a separate concept, keyed by the parts of `PdfPaint` the glyph inherits.
 - 9.6 Glyph recordings cached in the core so a show does not re-evaluate the glyph's content stream: keyed by what the recording takes from the inherited state.
