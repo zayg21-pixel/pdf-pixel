@@ -16,16 +16,13 @@ namespace PdfPixel.Snap;
 public sealed partial class PdfSnapSurface
 {
     /// <summary>
-    /// Returns whether the pattern can be covered by repeating a rasterized period instead of drawing the cell once per
-    /// grid position. The period is rasterized apart from the backdrop, so the cell must paint with the Normal blend mode
-    /// only (ISO 32000-2 11.6.7 NOTE 1). A step that does not advance, on the page or on the device, leaves no period to
-    /// repeat, and a period wider than an image tile is not worth rasterizing.
+    /// Returns whether the pattern is drawn by repeating one rasterized period (ISO 32000-2 11.6.7 NOTE 1).
     /// </summary>
     private bool CanTileByRepeating(PdfTilingPattern pattern, in PdfMatrix patternToDevice)
     {
         PdfTiling tiling = pattern.Tiling;
 
-        if ((pattern.Recording.Features & PdfRecordingFeatures.NonNormalBlendMode) != 0
+        if ((pattern.Recording.Features & (PdfRecordingFeatures.NonNormalBlendMode | PdfRecordingFeatures.Overprint)) != 0
             || tiling.XStep <= 0
             || tiling.YStep <= 0)
         {
@@ -155,14 +152,10 @@ public sealed partial class PdfSnapSurface
         int height = window.Vertical.Size;
         PdfRectangle area = window.Area;
 
-        // TODO: The window is drawn as an isolated group, which 11.6.7 NOTE 1 allows only when every object of the cell
-        // is painted with blend mode Normal; any other cell is drawn in place, as the non-isolated group it is.
         PdfTransparencyGroupContext windowGroup = new(_state.Target.ColorSpace, isolated: true, knockout: false);
 
         PdfMatrix windowMatrix = PdfMatrix.CreateScale(window.Horizontal.Scale, window.Vertical.Scale).PreConcat(PdfMatrix.CreateTranslation(-area.Left, -area.Top));
 
-        // TODO: A turned or skewed pattern can give a window bigger than this surface, as the window spans the
-        // painted area's bounds in pattern space; a window layer is meant never to be bigger than the surface.
         PdfIntegerRectangle windowBounds = new(0, 0, width, height);
         SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(windowGroup, parent: null, _state.Target.DeviceColorMapping)
             .WithSpotColorants(_state.Target.SpotColorants);

@@ -44,10 +44,9 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     private readonly ILogger<PdfSnapSurface> _logger;
     private readonly PdfSnapCache _cache;
     private readonly Stack<SnapGraphicsState> _savedStates = [];
-    private readonly HashSet<PdfCommandKind> _reportedUnsupportedKinds = []; // TODO: remove
     private readonly SnapLayer _root;
     private readonly PdfMemoryBlock? _rootBlock;
-    private float[] _sourceColor = []; // TODO: probably better use stack alloc
+    private float[] _sourceColor = [];
     private float[] _groupColor = [];
     private PdfCommandExecutionContext _executionContext;
     private SnapGraphicsState _state;

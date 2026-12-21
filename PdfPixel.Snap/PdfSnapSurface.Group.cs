@@ -19,39 +19,6 @@ namespace PdfPixel.Snap;
 public sealed partial class PdfSnapSurface
 {
     /// <summary>
-    /// Composites what <paramref name="source"/> painted over this surface with Normal, alpha 1 and no soft mask, its
-    /// pixels on this surface's pixels, within the current clip.
-    /// </summary>
-    /// <param name="source">The surface whose pixels are drawn; another surface than this one.</param>
-    public void DrawSurface(PdfSnapSurface source)
-    {
-        if (source == null)
-        {
-            throw new ArgumentNullException(nameof(source));
-        }
-
-        if (ReferenceEquals(source, this))
-        {
-            throw new ArgumentException("A surface cannot be drawn onto itself.", nameof(source));
-        }
-
-        if (!_state.DeviceMatrix.IsIdentity)
-        {
-            // TODO: A surface placed by any matrix but the identity is still to be drawn, through the image path.
-            throw new NotSupportedException("A surface can only be drawn under the identity matrix yet.");
-        }
-
-        PdfIntegerRectangle bounds = PdfIntegerRectangle.Intersect(source._root.PaintedBounds, GetDrawLimits());
-
-        if (!bounds.HasArea)
-        {
-            return;
-        }
-
-        new SnapRectangleGeometry(this, bounds).Draw(new SnapGroupRowPainter(this, source._root, DefaultGroupPaint), GetDrawLimits());
-    }
-
-    /// <summary>
     /// Draws the content of a host over its backdrop, when it has one, filling the clip: through its transparency group
     /// as one element over its own extent, or the backdrop's, within the clip, or, with no transparency group or on a
     /// surface without pixels, straight into the target.

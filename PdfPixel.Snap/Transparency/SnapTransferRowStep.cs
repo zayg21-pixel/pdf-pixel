@@ -34,7 +34,6 @@ internal sealed class SnapTransferRowStep : IPdfImageRowProcessingStep
         ref float source = ref MemoryMarshal.GetReference(values);
         ref float result = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(output));
 
-        // TODO: evaluate the function through a lookup, the way the ICC TRC is, instead of once per value.
         for (int index = 0; index < values.Length; index++)
         {
             result = Math.Max(0, Math.Min(1, _transferFunction.TransferGray(source)));

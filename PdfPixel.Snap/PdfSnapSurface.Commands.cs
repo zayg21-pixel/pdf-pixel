@@ -184,7 +184,7 @@ public sealed partial class PdfSnapSurface
             }
             default:
             {
-                ReportUnsupported(command.Kind);
+                _logger.LogWarning("Snap does not draw {CommandKind} commands; the command is skipped.", command.Kind);
                 break;
             }
         }
@@ -207,14 +207,6 @@ public sealed partial class PdfSnapSurface
             PdfBlendMode blendMode = (paint.BlendMode.IsNormal()) ? groupPaint.BlendMode : paint.BlendMode;
 
             return paint.WithAlpha(paint.Alpha * groupPaint.Alpha).WithBlendMode(blendMode);
-        }
-    }
-
-    private void ReportUnsupported(PdfCommandKind kind)
-    {
-        if (_reportedUnsupportedKinds.Add(kind))
-        {
-            _logger.LogWarning("Snap does not draw {CommandKind} commands yet; they are skipped.", kind);
         }
     }
 

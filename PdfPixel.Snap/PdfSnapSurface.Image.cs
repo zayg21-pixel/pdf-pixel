@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Icc;
@@ -77,7 +78,7 @@ public sealed partial class PdfSnapSurface
 
         if (decoder == null)
         {
-            ReportUnsupported(PdfCommandKind.DrawImage);
+            _logger.LogWarning("An image whose encoding is not supported is skipped.");
             return;
         }
 

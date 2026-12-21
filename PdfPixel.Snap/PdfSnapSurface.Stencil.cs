@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Decoding;
@@ -62,7 +63,10 @@ public sealed partial class PdfSnapSurface
 
         if (samples.ComponentCount * samples.BitsPerComponent != 1)
         {
-            ReportUnsupported(PdfCommandKind.DrawImage);
+            _logger.LogWarning(
+                "A stencil mask of {ComponentCount} components at {BitsPerComponent} bits is skipped; only 1-bit samples are drawn.",
+                samples.ComponentCount,
+                samples.BitsPerComponent);
             return null;
         }
 
