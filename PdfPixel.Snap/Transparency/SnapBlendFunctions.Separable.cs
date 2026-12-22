@@ -113,23 +113,22 @@ internal static partial class SnapBlendFunctions
         {
             case 1:
             {
-                BlendSeparableRow<TFunction, SnapOneComponentLayout>(default, backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, isSubtractive);
+                BlendSeparableRow<TFunction, SnapOneComponentLayout>(backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, componentCount, isSubtractive);
                 break;
             }
             case 3:
             {
-                BlendSeparableRow<TFunction, SnapThreeComponentLayout>(default, backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, isSubtractive);
+                BlendSeparableRow<TFunction, SnapThreeComponentLayout>(backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, componentCount, isSubtractive);
                 break;
             }
             case 4:
             {
-                BlendSeparableRow<TFunction, SnapFourComponentLayout>(default, backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, isSubtractive);
+                BlendSeparableRow<TFunction, SnapFourComponentLayout>(backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, componentCount, isSubtractive);
                 break;
             }
             default:
             {
-                SnapComponentsLayout layout = new(componentCount);
-                BlendSeparableRow<TFunction, SnapComponentsLayout>(layout, backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, isSubtractive);
+                BlendSeparableRow<TFunction, SnapComponentsLayout>(backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, componentCount, isSubtractive);
                 break;
             }
         }
@@ -139,7 +138,6 @@ internal static partial class SnapBlendFunctions
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
     private static void BlendSeparableRow<TFunction, TLayout>(
-        TLayout layout,
         in ReadOnlySpan<float> backdrops,
         in ReadOnlySpan<float> sources,
         int sourceStep,
@@ -147,11 +145,14 @@ internal static partial class SnapBlendFunctions
         in Span<float> results,
         int pixelComponentCount,
         int firstComponent,
+        int componentCount,
         bool isSubtractive)
         where TFunction : struct, ISeparableBlendFunction
         where TLayout : struct, ISnapComponentLayout
     {
         TFunction function = default;
+        TLayout layout = default;
+        int chunkCount = layout.GetChunkCount(componentCount);
         Vector4 complement = new(isSubtractive ? 1f : 0f);
         float sign = isSubtractive ? -1f : 1f;
         int count = results.Length / pixelComponentCount;
@@ -167,12 +168,12 @@ internal static partial class SnapBlendFunctions
             if (shape > 0)
             {
                 // An additive value is the value itself, a subtractive one its complement: complement + sign·value.
-                for (int chunk = 0; chunk < layout.ChunkCount; chunk++)
+                for (int chunk = 0; chunk < chunkCount; chunk++)
                 {
-                    Vector4 backdropValue = complement + (layout.LoadColor(ref backdrop, chunk) * sign);
-                    Vector4 sourceValue = complement + (layout.LoadColor(ref source, chunk) * sign);
+                    Vector4 backdropValue = complement + (layout.LoadColor(ref backdrop, componentCount, chunk) * sign);
+                    Vector4 sourceValue = complement + (layout.LoadColor(ref source, componentCount, chunk) * sign);
 
-                    layout.StoreColor(ref result, chunk, complement + (function.Apply(backdropValue, sourceValue) * sign));
+                    layout.StoreColor(ref result, componentCount, chunk, complement + (function.Apply(backdropValue, sourceValue) * sign));
                 }
             }
 

@@ -22,22 +22,22 @@ internal static class SnapKnockoutCompositing
         {
             case 1:
             {
-                ComposeKnockoutIsolated(default(SnapOneComponentLayout), row, results);
+                ComposeKnockoutIsolated<SnapOneComponentLayout>(row, results, componentCount);
                 break;
             }
             case 3:
             {
-                ComposeKnockoutIsolated(default(SnapThreeComponentLayout), row, results);
+                ComposeKnockoutIsolated<SnapThreeComponentLayout>(row, results, componentCount);
                 break;
             }
             case 4:
             {
-                ComposeKnockoutIsolated(default(SnapFourComponentLayout), row, results);
+                ComposeKnockoutIsolated<SnapFourComponentLayout>(row, results, componentCount);
                 break;
             }
             default:
             {
-                ComposeKnockoutIsolated(new SnapComponentsLayout(componentCount), row, results);
+                ComposeKnockoutIsolated<SnapComponentsLayout>(row, results, componentCount);
                 break;
             }
         }
@@ -59,22 +59,22 @@ internal static class SnapKnockoutCompositing
         {
             case 1:
             {
-                ComposeKnockout(default(SnapOneComponentLayout), row, sourceTerms, backdrops, results, groupAlphas);
+                ComposeKnockout<SnapOneComponentLayout>(row, sourceTerms, backdrops, results, groupAlphas, componentCount);
                 break;
             }
             case 3:
             {
-                ComposeKnockout(default(SnapThreeComponentLayout), row, sourceTerms, backdrops, results, groupAlphas);
+                ComposeKnockout<SnapThreeComponentLayout>(row, sourceTerms, backdrops, results, groupAlphas, componentCount);
                 break;
             }
             case 4:
             {
-                ComposeKnockout(default(SnapFourComponentLayout), row, sourceTerms, backdrops, results, groupAlphas);
+                ComposeKnockout<SnapFourComponentLayout>(row, sourceTerms, backdrops, results, groupAlphas, componentCount);
                 break;
             }
             default:
             {
-                ComposeKnockout(new SnapComponentsLayout(componentCount), row, sourceTerms, backdrops, results, groupAlphas);
+                ComposeKnockout<SnapComponentsLayout>(row, sourceTerms, backdrops, results, groupAlphas, componentCount);
                 break;
             }
         }
@@ -83,10 +83,11 @@ internal static class SnapKnockoutCompositing
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private static void ComposeKnockoutIsolated<TLayout>(TLayout layout, in SnapSourceRow row, in Span<float> results)
+    private static void ComposeKnockoutIsolated<TLayout>(in SnapSourceRow row, in Span<float> results, int componentCount)
         where TLayout : struct, ISnapComponentLayout
     {
-        int componentCount = layout.ComponentCount;
+        TLayout layout = default;
+        int chunkCount = layout.GetChunkCount(componentCount);
         int pixelStride = componentCount + 1;
         int colorStep = row.Color.Step * componentCount;
         ref float result = ref MemoryMarshal.GetReference(results);
@@ -110,11 +111,12 @@ internal static class SnapKnockoutCompositing
                 float keep = 1 - sourceShape;
                 float resultAlpha = (keep * Unsafe.Add(ref result, componentCount)) + sourceAlpha;
 
-                for (int chunk = 0; chunk < layout.ChunkCount; chunk++)
+                for (int chunk = 0; chunk < chunkCount; chunk++)
                 {
-                    Vector4 value = (layout.LoadPixelColor(ref result, chunk) * keep) + (layout.LoadColor(ref color, chunk) * sourceAlpha);
+                    Vector4 value = (layout.LoadPixelColor(ref result, componentCount, chunk) * keep)
+                        + (layout.LoadColor(ref color, componentCount, chunk) * sourceAlpha);
 
-                    layout.StorePixel(ref result, chunk, value, resultAlpha);
+                    layout.StorePixel(ref result, componentCount, chunk, value, resultAlpha);
                 }
             }
 
@@ -131,15 +133,16 @@ internal static class SnapKnockoutCompositing
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
     private static void ComposeKnockout<TLayout>(
-        TLayout layout,
         in SnapSourceRow row,
         in SnapRowValues sourceTerms,
         in ReadOnlySpan<float> backdrops,
         in Span<float> results,
-        in Span<float> groupAlphas)
+        in Span<float> groupAlphas,
+        int componentCount)
         where TLayout : struct, ISnapComponentLayout
     {
-        int componentCount = layout.ComponentCount;
+        TLayout layout = default;
+        int chunkCount = layout.GetChunkCount(componentCount);
         int pixelStride = componentCount + 1;
         int termStep = sourceTerms.Step * componentCount;
         ref float result = ref MemoryMarshal.GetReference(results);
@@ -167,13 +170,13 @@ internal static class SnapKnockoutCompositing
                 float alphaBackdropTerm = backdropWeight * Unsafe.Add(ref backdrop, componentCount);
                 float resultAlpha = (keep * Unsafe.Add(ref result, componentCount)) + alphaBackdropTerm + sourceAlpha;
 
-                for (int chunk = 0; chunk < layout.ChunkCount; chunk++)
+                for (int chunk = 0; chunk < chunkCount; chunk++)
                 {
-                    Vector4 value = (layout.LoadPixelColor(ref result, chunk) * keep)
-                        + (layout.LoadPixelColor(ref backdrop, chunk) * backdropWeight)
-                        + (layout.LoadColor(ref term, chunk) * sourceAlpha);
+                    Vector4 value = (layout.LoadPixelColor(ref result, componentCount, chunk) * keep)
+                        + (layout.LoadPixelColor(ref backdrop, componentCount, chunk) * backdropWeight)
+                        + (layout.LoadColor(ref term, componentCount, chunk) * sourceAlpha);
 
-                    layout.StorePixel(ref result, chunk, value, resultAlpha);
+                    layout.StorePixel(ref result, componentCount, chunk, value, resultAlpha);
                 }
 
                 groupAlpha = (keep * groupAlpha) + sourceAlpha;

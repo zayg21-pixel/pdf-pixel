@@ -24,22 +24,22 @@ internal static class SnapElementCompositing
         {
             case 1:
             {
-                ComposeElement(default(SnapOneComponentLayout), row, results, groupShapes);
+                ComposeElement<SnapOneComponentLayout>(row, results, groupShapes, componentCount);
                 break;
             }
             case 3:
             {
-                ComposeElement(default(SnapThreeComponentLayout), row, results, groupShapes);
+                ComposeElement<SnapThreeComponentLayout>(row, results, groupShapes, componentCount);
                 break;
             }
             case 4:
             {
-                ComposeElement(default(SnapFourComponentLayout), row, results, groupShapes);
+                ComposeElement<SnapFourComponentLayout>(row, results, groupShapes, componentCount);
                 break;
             }
             default:
             {
-                ComposeElement(new SnapComponentsLayout(componentCount), row, results, groupShapes);
+                ComposeElement<SnapComponentsLayout>(row, results, groupShapes, componentCount);
                 break;
             }
         }
@@ -48,10 +48,10 @@ internal static class SnapElementCompositing
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private static void ComposeElement<TLayout>(TLayout layout, in SnapSourceRow row, in Span<float> results, in Span<float> groupShapes)
+    private static void ComposeElement<TLayout>(in SnapSourceRow row, in Span<float> results, in Span<float> groupShapes, int componentCount)
         where TLayout : struct, ISnapComponentLayout
     {
-        int componentCount = layout.ComponentCount;
+        TLayout layout = default;
         int pixelStride = componentCount + 1;
         ref float pixel = ref MemoryMarshal.GetReference(results);
         ref float groupShape = ref MemoryMarshal.GetReference(groupShapes);
@@ -79,7 +79,7 @@ internal static class SnapElementCompositing
                     groupShape = SnapCompositing.Union(groupShape, row.GetSourceShape(coverage, shape, mask));
                 }
 
-                layout.ComposeOpaque(ref pixel, ref color, sourceAlpha);
+                layout.ComposeOpaque(ref pixel, ref color, componentCount, sourceAlpha);
             }
 
             pixel = ref Unsafe.Add(ref pixel, pixelStride);
@@ -105,22 +105,22 @@ internal static class SnapElementCompositing
         {
             case 1:
             {
-                ComposeOverResult(default(SnapOneComponentLayout), row, sourceTerms, results);
+                ComposeOverResult<SnapOneComponentLayout>(row, sourceTerms, results, componentCount);
                 break;
             }
             case 3:
             {
-                ComposeOverResult(default(SnapThreeComponentLayout), row, sourceTerms, results);
+                ComposeOverResult<SnapThreeComponentLayout>(row, sourceTerms, results, componentCount);
                 break;
             }
             case 4:
             {
-                ComposeOverResult(default(SnapFourComponentLayout), row, sourceTerms, results);
+                ComposeOverResult<SnapFourComponentLayout>(row, sourceTerms, results, componentCount);
                 break;
             }
             default:
             {
-                ComposeOverResult(new SnapComponentsLayout(componentCount), row, sourceTerms, results);
+                ComposeOverResult<SnapComponentsLayout>(row, sourceTerms, results, componentCount);
                 break;
             }
         }
@@ -129,10 +129,11 @@ internal static class SnapElementCompositing
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private static void ComposeOverResult<TLayout>(TLayout layout, in SnapSourceRow row, in SnapRowValues sourceTerms, in Span<float> results)
+    private static void ComposeOverResult<TLayout>(in SnapSourceRow row, in SnapRowValues sourceTerms, in Span<float> results, int componentCount)
         where TLayout : struct, ISnapComponentLayout
     {
-        int componentCount = layout.ComponentCount;
+        TLayout layout = default;
+        int chunkCount = layout.GetChunkCount(componentCount);
         int pixelStride = componentCount + 1;
         int termStep = sourceTerms.Step * componentCount;
         ref float result = ref MemoryMarshal.GetReference(results);
@@ -153,11 +154,12 @@ internal static class SnapElementCompositing
                 float keep = 1 - sourceAlpha;
                 float resultAlpha = (keep * Unsafe.Add(ref result, componentCount)) + sourceAlpha;
 
-                for (int chunk = 0; chunk < layout.ChunkCount; chunk++)
+                for (int chunk = 0; chunk < chunkCount; chunk++)
                 {
-                    Vector4 color = (layout.LoadPixelColor(ref result, chunk) * keep) + (layout.LoadColor(ref term, chunk) * sourceAlpha);
+                    Vector4 color = (layout.LoadPixelColor(ref result, componentCount, chunk) * keep)
+                        + (layout.LoadColor(ref term, componentCount, chunk) * sourceAlpha);
 
-                    layout.StorePixel(ref result, chunk, color, resultAlpha);
+                    layout.StorePixel(ref result, componentCount, chunk, color, resultAlpha);
                 }
             }
 
@@ -185,22 +187,22 @@ internal static class SnapElementCompositing
         {
             case 1:
             {
-                ComputeSourceTerms(default(SnapOneComponentLayout), blendMode, row, backdrops, backdropColors, sourceTerms, colorSpace);
+                ComputeSourceTerms<SnapOneComponentLayout>(blendMode, row, backdrops, backdropColors, sourceTerms, colorSpace, componentCount);
                 break;
             }
             case 3:
             {
-                ComputeSourceTerms(default(SnapThreeComponentLayout), blendMode, row, backdrops, backdropColors, sourceTerms, colorSpace);
+                ComputeSourceTerms<SnapThreeComponentLayout>(blendMode, row, backdrops, backdropColors, sourceTerms, colorSpace, componentCount);
                 break;
             }
             case 4:
             {
-                ComputeSourceTerms(default(SnapFourComponentLayout), blendMode, row, backdrops, backdropColors, sourceTerms, colorSpace);
+                ComputeSourceTerms<SnapFourComponentLayout>(blendMode, row, backdrops, backdropColors, sourceTerms, colorSpace, componentCount);
                 break;
             }
             default:
             {
-                ComputeSourceTerms(new SnapComponentsLayout(componentCount), blendMode, row, backdrops, backdropColors, sourceTerms, colorSpace);
+                ComputeSourceTerms<SnapComponentsLayout>(blendMode, row, backdrops, backdropColors, sourceTerms, colorSpace, componentCount);
                 break;
             }
         }
@@ -210,16 +212,17 @@ internal static class SnapElementCompositing
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
     private static void ComputeSourceTerms<TLayout>(
-        TLayout layout,
         PdfBlendMode blendMode,
         in SnapSourceRow row,
         in ReadOnlySpan<float> backdrops,
         in Span<float> backdropColors,
         in Span<float> sourceTerms,
-        PdfColorSpaceConverter colorSpace)
+        PdfColorSpaceConverter colorSpace,
+        int componentCount)
         where TLayout : struct, ISnapComponentLayout
     {
-        int componentCount = layout.ComponentCount;
+        TLayout layout = default;
+        int chunkCount = layout.GetChunkCount(componentCount);
         int pixelStride = componentCount + 1;
         int count = row.Count;
         ref float backdrop = ref MemoryMarshal.GetReference(backdrops);
@@ -230,9 +233,9 @@ internal static class SnapElementCompositing
             float backdropAlpha = Unsafe.Add(ref backdrop, componentCount);
             float inverseAlpha = (backdropAlpha > 0) ? 1 / backdropAlpha : 0;
 
-            for (int chunk = 0; chunk < layout.ChunkCount; chunk++)
+            for (int chunk = 0; chunk < chunkCount; chunk++)
             {
-                layout.StoreColor(ref backdropColor, chunk, layout.LoadPixelColor(ref backdrop, chunk) * inverseAlpha);
+                layout.StoreColor(ref backdropColor, componentCount, chunk, layout.LoadPixelColor(ref backdrop, componentCount, chunk) * inverseAlpha);
             }
 
             backdrop = ref Unsafe.Add(ref backdrop, pixelStride);
@@ -255,11 +258,12 @@ internal static class SnapElementCompositing
                 float backdropAlpha = Unsafe.Add(ref backdrop, componentCount);
                 float sourceWeight = 1 - backdropAlpha;
 
-                for (int chunk = 0; chunk < layout.ChunkCount; chunk++)
+                for (int chunk = 0; chunk < chunkCount; chunk++)
                 {
-                    Vector4 value = (layout.LoadColor(ref color, chunk) * sourceWeight) + (layout.LoadColor(ref term, chunk) * backdropAlpha);
+                    Vector4 value = (layout.LoadColor(ref color, componentCount, chunk) * sourceWeight)
+                        + (layout.LoadColor(ref term, componentCount, chunk) * backdropAlpha);
 
-                    layout.StoreColor(ref term, chunk, value);
+                    layout.StoreColor(ref term, componentCount, chunk, value);
                 }
             }
 

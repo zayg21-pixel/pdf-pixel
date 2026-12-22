@@ -8,84 +8,77 @@ namespace PdfPixel.Snap.Transparency;
 /// </summary>
 internal readonly struct SnapComponentsLayout : ISnapComponentLayout
 {
-    /// <summary>
-    /// Initializes a layout of <paramref name="componentCount"/> components.
-    /// </summary>
-    public SnapComponentsLayout(int componentCount)
-    {
-        ComponentCount = componentCount;
-        ChunkCount = (componentCount + 3) / 4;
-    }
-
     /// <inheritdoc />
-    public int ComponentCount { get; }
-
-    /// <inheritdoc />
-    public int ChunkCount { get; }
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public int GetChunkCount(int componentCount) => (componentCount + 3) / 4;
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Vector4 LoadColor(ref float values, int chunk)
+    public Vector4 LoadColor(ref float values, int componentCount, int chunk)
     {
         int first = chunk * 4;
 
-        return LoadLanes(ref Unsafe.Add(ref values, first), ComponentCount - first);
+        return LoadLanes(ref Unsafe.Add(ref values, first), componentCount - first);
     }
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void StoreColor(ref float values, int chunk, Vector4 color)
+    public void StoreColor(ref float values, int componentCount, int chunk, Vector4 color)
     {
         int first = chunk * 4;
 
-        StoreLanes(ref Unsafe.Add(ref values, first), ComponentCount - first, color);
+        StoreLanes(ref Unsafe.Add(ref values, first), componentCount - first, color);
     }
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Vector4 LoadPixelColor(ref float pixel, int chunk)
+    public Vector4 LoadPixelColor(ref float pixel, int componentCount, int chunk)
     {
         int first = chunk * 4;
 
         // The pixel's alpha follows its components, so one lane more may be read as a whole vector.
-        return LoadLanes(ref Unsafe.Add(ref pixel, first), ComponentCount + 1 - first);
+        return LoadLanes(ref Unsafe.Add(ref pixel, first), componentCount + 1 - first);
     }
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void StorePixel(ref float pixel, int chunk, Vector4 color, float alpha)
+    public void StorePixel(ref float pixel, int componentCount, int chunk, Vector4 color, float alpha)
     {
-        StoreColor(ref pixel, chunk, color);
+        StoreColor(ref pixel, componentCount, chunk, color);
 
-        if (chunk == ChunkCount - 1)
+        if (chunk == GetChunkCount(componentCount) - 1)
         {
-            Unsafe.Add(ref pixel, ComponentCount) = alpha;
+            Unsafe.Add(ref pixel, componentCount) = alpha;
         }
     }
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ComposeOpaque(ref float pixel, ref float color, float sourceAlpha)
+    public void ComposeOpaque(ref float pixel, ref float color, int componentCount, float sourceAlpha)
     {
-        float alpha = (Unsafe.Add(ref pixel, ComponentCount) * (1 - sourceAlpha)) + sourceAlpha;
+        float alpha = (Unsafe.Add(ref pixel, componentCount) * (1 - sourceAlpha)) + sourceAlpha;
+        int chunkCount = GetChunkCount(componentCount);
 
-        for (int chunk = 0; chunk < ChunkCount; chunk++)
+        for (int chunk = 0; chunk < chunkCount; chunk++)
         {
-            StorePixel(ref pixel, chunk, SnapCompositing.ComposeOpaque(LoadPixelColor(ref pixel, chunk), LoadColor(ref color, chunk), sourceAlpha), alpha);
+            Vector4 composed = SnapCompositing.ComposeOpaque(LoadPixelColor(ref pixel, componentCount, chunk), LoadColor(ref color, componentCount, chunk), sourceAlpha);
+
+            StorePixel(ref pixel, componentCount, chunk, composed, alpha);
         }
     }
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void ComposePremultiplied(ref float pixel, ref float source, float factor, float sourceAlpha)
+    public void ComposePremultiplied(ref float pixel, ref float source, int componentCount, float factor, float sourceAlpha)
     {
-        float alpha = (Unsafe.Add(ref pixel, ComponentCount) * (1 - sourceAlpha)) + sourceAlpha;
+        float alpha = (Unsafe.Add(ref pixel, componentCount) * (1 - sourceAlpha)) + sourceAlpha;
+        int chunkCount = GetChunkCount(componentCount);
 
-        for (int chunk = 0; chunk < ChunkCount; chunk++)
+        for (int chunk = 0; chunk < chunkCount; chunk++)
         {
-            Vector4 sourceValue = LoadPixelColor(ref source, chunk) * factor;
+            Vector4 sourceValue = LoadPixelColor(ref source, componentCount, chunk) * factor;
 
-            StorePixel(ref pixel, chunk, SnapCompositing.ComposePremultiplied(LoadPixelColor(ref pixel, chunk), sourceValue, sourceAlpha), alpha);
+            StorePixel(ref pixel, componentCount, chunk, SnapCompositing.ComposePremultiplied(LoadPixelColor(ref pixel, componentCount, chunk), sourceValue, sourceAlpha), alpha);
         }
     }
 
