@@ -11,9 +11,8 @@ Open items by project. Levels in brackets are the ones given in the code comment
 
 ## PdfPixel.Jpx
 
-- [HIGH] PPM and PPT, packed packet headers ([JpxHeaderParser.cs](PdfPixel.Jpx/Parsing/JpxHeaderParser.cs))
-- [MEDIUM] pclr and cmap boxes, palette-indexed images ([JpxHeaderParser.cs](PdfPixel.Jpx/Parsing/JpxHeaderParser.cs))
-- [MEDIUM] RGN, region of interest ([JpxHeaderParser.cs](PdfPixel.Jpx/Parsing/JpxHeaderParser.cs))
+- [MEDIUM] pclr and cmap boxes, palette-indexed images ([JpxHeaderParser.Boxes.cs](PdfPixel.Jpx/Parsing/JpxHeaderParser.Boxes.cs))
+- [MEDIUM] RGN, region of interest ([JpxHeaderParser.Codestream.cs](PdfPixel.Jpx/Parsing/JpxHeaderParser.Codestream.cs))
 
 ## PdfPixel.PostScript
 

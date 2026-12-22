@@ -106,7 +106,7 @@ public readonly struct JpxTileProvider
         tileDecoder.DecodeTile(
             extracted.TileHeader,
             extracted.Data.Span,
-            _header.PacketHeadersByTile[tileIndex],
+            _header.PacketHeadersByTile?[tileIndex],
             _levelsToSkip,
             destination,
             observer);

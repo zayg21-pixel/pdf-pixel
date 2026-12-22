@@ -104,16 +104,16 @@ public sealed class JpxHeader
     internal bool HasTileProgressionOrderChanges { get; private set; }
 
     /// <summary>
-    /// Gets or sets the content of the PPM segments of a main header, or of the PPT segments of a tile-part header,
-    /// by segment index. Empty when the header has none.
+    /// Gets or sets the PPM segments of a main header, or the PPT segments of a tile-part header, in the order of
+    /// their indices. Null when the header has none.
     /// </summary>
-    internal byte[]?[] PacketHeaderSegments { get; set; } = [];
+    internal List<JpxPacketHeaderSegment>? PacketHeaderSegments { get; set; }
 
     /// <summary>
     /// Gets or sets the packed packet headers of each tile, by tile index: null for a tile whose packet headers
-    /// are in its packet data.
+    /// are in its packet data. Null when those of every tile are.
     /// </summary>
-    internal byte[]?[] PacketHeadersByTile { get; set; } = [];
+    internal byte[]?[]? PacketHeadersByTile { get; set; }
 
     /// <summary>
     /// Gets or sets a value indicating whether the main header contains comments (COM marker segments).
