@@ -12,12 +12,15 @@ internal readonly struct SnapThreeComponentLayout : ISnapComponentLayout
     public int ComponentCount => 3;
 
     /// <inheritdoc />
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Vector4 LoadColor(ref float values) => new(values, Unsafe.Add(ref values, 1), Unsafe.Add(ref values, 2), 0);
+    public int ChunkCount => 1;
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void StoreColor(ref float values, Vector4 color)
+    public Vector4 LoadColor(ref float values, int chunk) => new(values, Unsafe.Add(ref values, 1), Unsafe.Add(ref values, 2), 0);
+
+    /// <inheritdoc />
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void StoreColor(ref float values, int chunk, Vector4 color)
     {
         values = color.X;
         Unsafe.Add(ref values, 1) = color.Y;
@@ -26,11 +29,11 @@ internal readonly struct SnapThreeComponentLayout : ISnapComponentLayout
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Vector4 LoadPixelColor(ref float pixel) => Unsafe.As<float, Vector4>(ref pixel);
+    public Vector4 LoadPixelColor(ref float pixel, int chunk) => Unsafe.As<float, Vector4>(ref pixel);
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void StorePixel(ref float pixel, Vector4 color, float alpha) => Unsafe.As<float, Vector4>(ref pixel) = new Vector4(color.X, color.Y, color.Z, alpha);
+    public void StorePixel(ref float pixel, int chunk, Vector4 color, float alpha) => Unsafe.As<float, Vector4>(ref pixel) = new Vector4(color.X, color.Y, color.Z, alpha);
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -13,8 +13,6 @@ Items are numbered per section (section.item); removing an item never renumbers 
   - `PdfSnapGrid` (428): shape and rectangle pixels, image grids, glyph placement and tolerances apart.
   - `SnapLayer` (407): result creation and rectangle math are not layer work.
   - Check `SnapLayer.Compose` (482: source rows and group rows) and `PdfSnapSurface.Type3` (407: raster and stencil paths).
-- 4.3 Compositing kernels write each formula twice, a vector `<TLayout>` body and a scalar `…Components` loop, behind the same component-count switch (`SnapGroupCompositing`, `SnapElementCompositing`, `SnapKnockoutCompositing`, `SnapBlendFunctions`): one body per formula.
-- 4.4 `SnapType3RasterCache` and `SnapType3StencilCache` differ only in the value type (`SnapGlyphStencilCache` wraps the same `PdfClockCache`): one cache.
 
 ## 6. Other
 

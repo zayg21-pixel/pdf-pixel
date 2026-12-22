@@ -3,8 +3,9 @@ using System.Numerics;
 namespace PdfPixel.Snap.Transparency;
 
 /// <summary>
-/// How a fixed number of color components, alone or followed by alpha in a premultiplied pixel, load into and store
-/// from the first lanes of a vector, so that a compositing formula applied to every component runs once per pixel.
+/// How color components, alone or followed by alpha in a premultiplied pixel, load into and store from vectors of four
+/// lanes, one chunk of components per vector, so that a compositing formula applied to every component runs once per
+/// chunk.
 /// </summary>
 internal interface ISnapComponentLayout
 {
@@ -14,26 +15,33 @@ internal interface ISnapComponentLayout
     int ComponentCount { get; }
 
     /// <summary>
-    /// Returns the components at <paramref name="values"/> in the first lanes, the other lanes zero.
+    /// Gets the number of chunks the components fill.
     /// </summary>
-    Vector4 LoadColor(ref float values);
+    int ChunkCount { get; }
 
     /// <summary>
-    /// Writes the first lanes of <paramref name="color"/> to the components at <paramref name="values"/>.
+    /// Returns the components of <paramref name="chunk"/> at <paramref name="values"/>, the lanes past the last
+    /// component zero.
     /// </summary>
-    void StoreColor(ref float values, Vector4 color);
+    Vector4 LoadColor(ref float values, int chunk);
 
     /// <summary>
-    /// Returns the components of the pixel at <paramref name="pixel"/> in the first lanes; the other lanes are
-    /// undefined.
+    /// Writes the lanes of <paramref name="color"/> to the components of <paramref name="chunk"/> at
+    /// <paramref name="values"/>.
     /// </summary>
-    Vector4 LoadPixelColor(ref float pixel);
+    void StoreColor(ref float values, int chunk, Vector4 color);
 
     /// <summary>
-    /// Writes the first lanes of <paramref name="color"/> and then <paramref name="alpha"/> to the pixel at
-    /// <paramref name="pixel"/>.
+    /// Returns the components of <paramref name="chunk"/> of the pixel at <paramref name="pixel"/>; the lanes past the
+    /// last component are undefined.
     /// </summary>
-    void StorePixel(ref float pixel, Vector4 color, float alpha);
+    Vector4 LoadPixelColor(ref float pixel, int chunk);
+
+    /// <summary>
+    /// Writes the lanes of <paramref name="color"/> to the components of <paramref name="chunk"/> of the pixel at
+    /// <paramref name="pixel"/>, and <paramref name="alpha"/> after them when it is the last chunk.
+    /// </summary>
+    void StorePixel(ref float pixel, int chunk, Vector4 color, float alpha);
 
     /// <summary>
     /// Composites the opaque color at <paramref name="color"/> with Normal over the pixel at <paramref name="pixel"/>:

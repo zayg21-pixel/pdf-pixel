@@ -32,22 +32,22 @@ internal static class SnapGroupCompositing
         {
             case 1:
             {
-                ComposeGroup<SnapOneComponentLayout>(row, groupResults, results, groupShapes, groupAlphas);
+                ComposeGroup(default(SnapOneComponentLayout), row, groupResults, results, groupShapes, groupAlphas);
                 break;
             }
             case 3:
             {
-                ComposeGroup<SnapThreeComponentLayout>(row, groupResults, results, groupShapes, groupAlphas);
+                ComposeGroup(default(SnapThreeComponentLayout), row, groupResults, results, groupShapes, groupAlphas);
                 break;
             }
             case 4:
             {
-                ComposeGroup<SnapFourComponentLayout>(row, groupResults, results, groupShapes, groupAlphas);
+                ComposeGroup(default(SnapFourComponentLayout), row, groupResults, results, groupShapes, groupAlphas);
                 break;
             }
             default:
             {
-                ComposeGroupComponents(row, groupResults, results, groupShapes, groupAlphas, componentCount);
+                ComposeGroup(new SnapComponentsLayout(componentCount), row, groupResults, results, groupShapes, groupAlphas);
                 break;
             }
         }
@@ -57,6 +57,7 @@ internal static class SnapGroupCompositing
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
     private static void ComposeGroup<TLayout>(
+        TLayout layout,
         in SnapSourceRow row,
         in ReadOnlySpan<float> groupResults,
         in Span<float> results,
@@ -64,7 +65,6 @@ internal static class SnapGroupCompositing
         in Span<float> groupAlphas)
         where TLayout : struct, ISnapComponentLayout
     {
-        TLayout layout = default;
         int componentCount = layout.ComponentCount;
         int pixelStride = componentCount + 1;
         ref float pixel = ref MemoryMarshal.GetReference(results);
@@ -132,22 +132,22 @@ internal static class SnapGroupCompositing
         {
             case 1:
             {
-                ComposeGroupOverBackdrop<SnapOneComponentLayout>(groupResults, results, backdrop, factor);
+                ComposeGroupOverBackdrop(default(SnapOneComponentLayout), groupResults, results, backdrop, factor);
                 break;
             }
             case 3:
             {
-                ComposeGroupOverBackdrop<SnapThreeComponentLayout>(groupResults, results, backdrop, factor);
+                ComposeGroupOverBackdrop(default(SnapThreeComponentLayout), groupResults, results, backdrop, factor);
                 break;
             }
             case 4:
             {
-                ComposeGroupOverBackdrop<SnapFourComponentLayout>(groupResults, results, backdrop, factor);
+                ComposeGroupOverBackdrop(default(SnapFourComponentLayout), groupResults, results, backdrop, factor);
                 break;
             }
             default:
             {
-                ComposeGroupOverBackdropComponents(groupResults, results, backdrop, factor, componentCount);
+                ComposeGroupOverBackdrop(new SnapComponentsLayout(componentCount), groupResults, results, backdrop, factor);
                 break;
             }
         }
@@ -157,63 +157,35 @@ internal static class SnapGroupCompositing
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
     private static void ComposeGroupOverBackdrop<TLayout>(
+        TLayout layout,
         in ReadOnlySpan<float> groupResults,
         in Span<float> results,
         in ReadOnlySpan<float> backdrop,
         float factor)
         where TLayout : struct, ISnapComponentLayout
     {
-        TLayout layout = default;
         int componentCount = layout.ComponentCount;
         int pixelStride = componentCount + 1;
         int count = results.Length / pixelStride;
-        Vector4 backdropColor = layout.LoadColor(ref MemoryMarshal.GetReference(backdrop));
+        ref float backdropColor = ref MemoryMarshal.GetReference(backdrop);
         ref float pixel = ref MemoryMarshal.GetReference(results);
         ref float source = ref MemoryMarshal.GetReference(groupResults);
 
         for (int index = 0; index < count; index++)
         {
             float sourceAlpha = Unsafe.Add(ref source, componentCount) * factor;
-            Vector4 sourceColor = layout.LoadPixelColor(ref source) * factor;
-#if NET9_0_OR_GREATER
-            Vector4 color = Vector4.FusedMultiplyAdd(backdropColor, new Vector4(1 - sourceAlpha), sourceColor);
-#else
-            Vector4 color = (backdropColor * (1 - sourceAlpha)) + sourceColor;
-#endif
 
-            layout.StorePixel(ref pixel, color, 1f);
-
-            pixel = ref Unsafe.Add(ref pixel, pixelStride);
-            source = ref Unsafe.Add(ref source, pixelStride);
-        }
-    }
-
-#if !NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-    private static void ComposeGroupOverBackdropComponents(
-        in ReadOnlySpan<float> groupResults,
-        in Span<float> results,
-        in ReadOnlySpan<float> backdrop,
-        float factor,
-        int componentCount)
-    {
-        int pixelStride = componentCount + 1;
-        int count = results.Length / pixelStride;
-        ref float pixel = ref MemoryMarshal.GetReference(results);
-        ref float source = ref MemoryMarshal.GetReference(groupResults);
-        ref float backdropComponent = ref MemoryMarshal.GetReference(backdrop);
-
-        for (int index = 0; index < count; index++)
-        {
-            float keep = 1 - (Unsafe.Add(ref source, componentCount) * factor);
-
-            for (int component = 0; component < componentCount; component++)
+            for (int chunk = 0; chunk < layout.ChunkCount; chunk++)
             {
-                Unsafe.Add(ref pixel, component) = (Unsafe.Add(ref source, component) * factor) + (keep * Unsafe.Add(ref backdropComponent, component));
-            }
+                Vector4 sourceColor = layout.LoadPixelColor(ref source, chunk) * factor;
+#if NET9_0_OR_GREATER
+                Vector4 color = Vector4.FusedMultiplyAdd(layout.LoadColor(ref backdropColor, chunk), new Vector4(1 - sourceAlpha), sourceColor);
+#else
+                Vector4 color = (layout.LoadColor(ref backdropColor, chunk) * (1 - sourceAlpha)) + sourceColor;
+#endif
 
-            Unsafe.Add(ref pixel, componentCount) = 1f;
+                layout.StorePixel(ref pixel, chunk, color, 1f);
+            }
 
             pixel = ref Unsafe.Add(ref pixel, pixelStride);
             source = ref Unsafe.Add(ref source, pixelStride);
@@ -233,22 +205,22 @@ internal static class SnapGroupCompositing
         {
             case 1:
             {
-                SplitGroupResult<SnapOneComponentLayout>(groupValues, sourceColors, sourceAlphas);
+                SplitGroupResult(default(SnapOneComponentLayout), groupValues, sourceColors, sourceAlphas);
                 break;
             }
             case 3:
             {
-                SplitGroupResult<SnapThreeComponentLayout>(groupValues, sourceColors, sourceAlphas);
+                SplitGroupResult(default(SnapThreeComponentLayout), groupValues, sourceColors, sourceAlphas);
                 break;
             }
             case 4:
             {
-                SplitGroupResult<SnapFourComponentLayout>(groupValues, sourceColors, sourceAlphas);
+                SplitGroupResult(default(SnapFourComponentLayout), groupValues, sourceColors, sourceAlphas);
                 break;
             }
             default:
             {
-                SplitGroupResultComponents(groupValues, sourceColors, sourceAlphas, componentCount);
+                SplitGroupResult(new SnapComponentsLayout(componentCount), groupValues, sourceColors, sourceAlphas);
                 break;
             }
         }
@@ -257,10 +229,9 @@ internal static class SnapGroupCompositing
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private static void SplitGroupResult<TLayout>(in ReadOnlySpan<float> groupValues, in Span<float> sourceColors, in Span<float> sourceAlphas)
+    private static void SplitGroupResult<TLayout>(TLayout layout, in ReadOnlySpan<float> groupValues, in Span<float> sourceColors, in Span<float> sourceAlphas)
         where TLayout : struct, ISnapComponentLayout
     {
-        TLayout layout = default;
         int componentCount = layout.ComponentCount;
         int pixelStride = componentCount + 1;
         ref float groupValue = ref MemoryMarshal.GetReference(groupValues);
@@ -272,37 +243,9 @@ internal static class SnapGroupCompositing
             float groupAlpha = Unsafe.Add(ref groupValue, componentCount);
             float inverseAlpha = (groupAlpha > 0) ? 1 / groupAlpha : 0;
 
-            layout.StoreColor(ref sourceColor, layout.LoadPixelColor(ref groupValue) * inverseAlpha);
-            sourceAlpha = groupAlpha;
-
-            groupValue = ref Unsafe.Add(ref groupValue, pixelStride);
-            sourceColor = ref Unsafe.Add(ref sourceColor, componentCount);
-            sourceAlpha = ref Unsafe.Add(ref sourceAlpha, 1);
-        }
-    }
-
-#if !NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-    private static void SplitGroupResultComponents(
-        in ReadOnlySpan<float> groupValues,
-        in Span<float> sourceColors,
-        in Span<float> sourceAlphas,
-        int componentCount)
-    {
-        int pixelStride = componentCount + 1;
-        ref float groupValue = ref MemoryMarshal.GetReference(groupValues);
-        ref float sourceColor = ref MemoryMarshal.GetReference(sourceColors);
-        ref float sourceAlpha = ref MemoryMarshal.GetReference(sourceAlphas);
-
-        for (int index = 0; index < sourceAlphas.Length; index++)
-        {
-            float groupAlpha = Unsafe.Add(ref groupValue, componentCount);
-            float inverseAlpha = (groupAlpha > 0) ? 1 / groupAlpha : 0;
-
-            for (int component = 0; component < componentCount; component++)
+            for (int chunk = 0; chunk < layout.ChunkCount; chunk++)
             {
-                Unsafe.Add(ref sourceColor, component) = Unsafe.Add(ref groupValue, component) * inverseAlpha;
+                layout.StoreColor(ref sourceColor, chunk, layout.LoadPixelColor(ref groupValue, chunk) * inverseAlpha);
             }
 
             sourceAlpha = groupAlpha;
@@ -360,22 +303,22 @@ internal static class SnapGroupCompositing
         {
             case 1:
             {
-                FactorOutBackdrop<SnapOneComponentLayout>(results, backdrops, groupAlphas, values);
+                FactorOutBackdrop(default(SnapOneComponentLayout), results, backdrops, groupAlphas, values);
                 break;
             }
             case 3:
             {
-                FactorOutBackdrop<SnapThreeComponentLayout>(results, backdrops, groupAlphas, values);
+                FactorOutBackdrop(default(SnapThreeComponentLayout), results, backdrops, groupAlphas, values);
                 break;
             }
             case 4:
             {
-                FactorOutBackdrop<SnapFourComponentLayout>(results, backdrops, groupAlphas, values);
+                FactorOutBackdrop(default(SnapFourComponentLayout), results, backdrops, groupAlphas, values);
                 break;
             }
             default:
             {
-                FactorOutBackdropComponents(results, backdrops, groupAlphas, values, componentCount);
+                FactorOutBackdrop(new SnapComponentsLayout(componentCount), results, backdrops, groupAlphas, values);
                 break;
             }
         }
@@ -385,13 +328,13 @@ internal static class SnapGroupCompositing
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
     private static void FactorOutBackdrop<TLayout>(
+        TLayout layout,
         in ReadOnlySpan<float> results,
         in ReadOnlySpan<float> backdrops,
         in ReadOnlySpan<float> groupAlphas,
         in Span<float> values)
         where TLayout : struct, ISnapComponentLayout
     {
-        TLayout layout = default;
         int pixelStride = layout.ComponentCount + 1;
         ref float result = ref MemoryMarshal.GetReference(results);
         ref float backdrop = ref MemoryMarshal.GetReference(backdrops);
@@ -401,116 +344,18 @@ internal static class SnapGroupCompositing
         for (int index = 0; index < groupAlphas.Length; index++)
         {
             float backdropWeight = 1 - groupAlpha;
-            Vector4 color = layout.LoadPixelColor(ref result) - (layout.LoadPixelColor(ref backdrop) * backdropWeight);
 
-            layout.StorePixel(ref value, color, groupAlpha);
+            for (int chunk = 0; chunk < layout.ChunkCount; chunk++)
+            {
+                Vector4 color = layout.LoadPixelColor(ref result, chunk) - (layout.LoadPixelColor(ref backdrop, chunk) * backdropWeight);
+
+                layout.StorePixel(ref value, chunk, color, groupAlpha);
+            }
 
             result = ref Unsafe.Add(ref result, pixelStride);
             backdrop = ref Unsafe.Add(ref backdrop, pixelStride);
             groupAlpha = ref Unsafe.Add(ref groupAlpha, 1);
             value = ref Unsafe.Add(ref value, pixelStride);
-        }
-    }
-
-#if !NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-    private static void FactorOutBackdropComponents(
-        in ReadOnlySpan<float> results,
-        in ReadOnlySpan<float> backdrops,
-        in ReadOnlySpan<float> groupAlphas,
-        in Span<float> values,
-        int componentCount)
-    {
-        int pixelStride = componentCount + 1;
-        ref float result = ref MemoryMarshal.GetReference(results);
-        ref float backdrop = ref MemoryMarshal.GetReference(backdrops);
-        ref float groupAlpha = ref MemoryMarshal.GetReference(groupAlphas);
-        ref float value = ref MemoryMarshal.GetReference(values);
-
-        for (int index = 0; index < groupAlphas.Length; index++)
-        {
-            float backdropWeight = 1 - groupAlpha;
-
-            for (int component = 0; component < componentCount; component++)
-            {
-                Unsafe.Add(ref value, component) = Unsafe.Add(ref result, component) - (backdropWeight * Unsafe.Add(ref backdrop, component));
-            }
-
-            Unsafe.Add(ref value, componentCount) = groupAlpha;
-
-            result = ref Unsafe.Add(ref result, pixelStride);
-            backdrop = ref Unsafe.Add(ref backdrop, pixelStride);
-            groupAlpha = ref Unsafe.Add(ref groupAlpha, 1);
-            value = ref Unsafe.Add(ref value, pixelStride);
-        }
-    }
-
-#if !NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-    private static void ComposeGroupComponents(
-        in SnapSourceRow row,
-        in ReadOnlySpan<float> groupResults,
-        in Span<float> results,
-        in Span<float> groupShapes,
-        in Span<float> groupAlphas,
-        int componentCount)
-    {
-        int pixelStride = componentCount + 1;
-        ref float pixel = ref MemoryMarshal.GetReference(results);
-        ref float source = ref MemoryMarshal.GetReference(groupResults);
-        ref float groupShape = ref MemoryMarshal.GetReference(groupShapes);
-        bool keepsShape = !groupShapes.IsEmpty;
-        int groupShapeStep = keepsShape ? 1 : 0;
-        ref float groupAlpha = ref MemoryMarshal.GetReference(groupAlphas);
-        bool keepsGroupAlphas = !groupAlphas.IsEmpty;
-        int groupAlphaStep = keepsGroupAlphas ? 1 : 0;
-        ref float coverage = ref MemoryMarshal.GetReference(row.Coverage.Values);
-        ref float shape = ref MemoryMarshal.GetReference(row.Shape.Values);
-        ref float alpha = ref MemoryMarshal.GetReference(row.Alpha.Values);
-        ref float mask = ref MemoryMarshal.GetReference(row.Mask.Values);
-        int coverageStep = row.Coverage.Step;
-        int shapeStep = row.Shape.Step;
-        int alphaStep = row.Alpha.Step;
-        int maskStep = row.Mask.Step;
-
-        for (int index = 0; index < row.Count; index++)
-        {
-            if (coverage > 0)
-            {
-                float factor = row.GetSourceAlpha(coverage, alpha, mask);
-                float sourceAlpha = Unsafe.Add(ref source, componentCount) * factor;
-                float keep = 1 - sourceAlpha;
-
-                if (keepsShape)
-                {
-                    groupShape = SnapCompositing.Union(groupShape, row.GetSourceShape(coverage, shape, mask));
-                }
-
-                if (keepsGroupAlphas)
-                {
-                    groupAlpha = SnapCompositing.Union(groupAlpha, sourceAlpha);
-                }
-
-                for (int component = 0; component < componentCount; component++)
-                {
-                    ref float value = ref Unsafe.Add(ref pixel, component);
-                    value = (keep * value) + (factor * Unsafe.Add(ref source, component));
-                }
-
-                ref float pixelAlpha = ref Unsafe.Add(ref pixel, componentCount);
-                pixelAlpha = (keep * pixelAlpha) + sourceAlpha;
-            }
-
-            pixel = ref Unsafe.Add(ref pixel, pixelStride);
-            source = ref Unsafe.Add(ref source, pixelStride);
-            groupShape = ref Unsafe.Add(ref groupShape, groupShapeStep);
-            groupAlpha = ref Unsafe.Add(ref groupAlpha, groupAlphaStep);
-            coverage = ref Unsafe.Add(ref coverage, coverageStep);
-            shape = ref Unsafe.Add(ref shape, shapeStep);
-            alpha = ref Unsafe.Add(ref alpha, alphaStep);
-            mask = ref Unsafe.Add(ref mask, maskStep);
         }
     }
 }

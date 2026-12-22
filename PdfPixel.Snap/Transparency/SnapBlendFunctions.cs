@@ -20,8 +20,6 @@ internal static class SnapBlendFunctions
 {
     private interface ISeparableBlendFunction
     {
-        float Apply(float backdrop, float source);
-
         Vector4 Apply(Vector4 backdrop, Vector4 source);
     }
 
@@ -198,22 +196,23 @@ internal static class SnapBlendFunctions
         {
             case 1:
             {
-                BlendSeparableRow<TFunction, SnapOneComponentLayout>(backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, isSubtractive);
+                BlendSeparableRow<TFunction, SnapOneComponentLayout>(default, backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, isSubtractive);
                 break;
             }
             case 3:
             {
-                BlendSeparableRow<TFunction, SnapThreeComponentLayout>(backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, isSubtractive);
+                BlendSeparableRow<TFunction, SnapThreeComponentLayout>(default, backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, isSubtractive);
                 break;
             }
             case 4:
             {
-                BlendSeparableRow<TFunction, SnapFourComponentLayout>(backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, isSubtractive);
+                BlendSeparableRow<TFunction, SnapFourComponentLayout>(default, backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, isSubtractive);
                 break;
             }
             default:
             {
-                BlendSeparableRowComponents<TFunction>(backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, componentCount, isSubtractive);
+                SnapComponentsLayout layout = new(componentCount);
+                BlendSeparableRow<TFunction, SnapComponentsLayout>(layout, backdrops, sources, sourceStep, shapes, results, pixelComponentCount, firstComponent, isSubtractive);
                 break;
             }
         }
@@ -223,6 +222,7 @@ internal static class SnapBlendFunctions
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
     private static void BlendSeparableRow<TFunction, TLayout>(
+        TLayout layout,
         in ReadOnlySpan<float> backdrops,
         in ReadOnlySpan<float> sources,
         int sourceStep,
@@ -235,7 +235,6 @@ internal static class SnapBlendFunctions
         where TLayout : struct, ISnapComponentLayout
     {
         TFunction function = default;
-        TLayout layout = default;
         Vector4 complement = new(isSubtractive ? 1f : 0f);
         float sign = isSubtractive ? -1f : 1f;
         int count = results.Length / pixelComponentCount;
@@ -251,55 +250,12 @@ internal static class SnapBlendFunctions
             if (shape > 0)
             {
                 // An additive value is the value itself, a subtractive one its complement: complement + sign·value.
-                Vector4 backdropValue = complement + (layout.LoadColor(ref backdrop) * sign);
-                Vector4 sourceValue = complement + (layout.LoadColor(ref source) * sign);
-
-                layout.StoreColor(ref result, complement + (function.Apply(backdropValue, sourceValue) * sign));
-            }
-
-            backdrop = ref Unsafe.Add(ref backdrop, pixelComponentCount);
-            source = ref Unsafe.Add(ref source, sourceComponentStep);
-            result = ref Unsafe.Add(ref result, pixelComponentCount);
-            shape = ref Unsafe.Add(ref shape, shapeStep);
-        }
-    }
-
-#if !NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-    private static void BlendSeparableRowComponents<TFunction>(
-        in ReadOnlySpan<float> backdrops,
-        in ReadOnlySpan<float> sources,
-        int sourceStep,
-        in SnapRowValues shapes,
-        in Span<float> results,
-        int pixelComponentCount,
-        int firstComponent,
-        int componentCount,
-        bool isSubtractive)
-        where TFunction : struct, ISeparableBlendFunction
-    {
-        TFunction function = default;
-        float complement = isSubtractive ? 1f : 0f;
-        float sign = isSubtractive ? -1f : 1f;
-        int count = results.Length / pixelComponentCount;
-        int sourceComponentStep = sourceStep * pixelComponentCount;
-        int shapeStep = shapes.Step;
-        ref float backdrop = ref Unsafe.Add(ref MemoryMarshal.GetReference(backdrops), firstComponent);
-        ref float source = ref Unsafe.Add(ref MemoryMarshal.GetReference(sources), firstComponent);
-        ref float result = ref Unsafe.Add(ref MemoryMarshal.GetReference(results), firstComponent);
-        ref float shape = ref MemoryMarshal.GetReference(shapes.Values);
-
-        for (int index = 0; index < count; index++)
-        {
-            if (shape > 0)
-            {
-                // An additive value is the value itself, a subtractive one its complement: complement + sign·value.
-                for (int component = 0; component < componentCount; component++)
+                for (int chunk = 0; chunk < layout.ChunkCount; chunk++)
                 {
-                    float backdropValue = complement + (sign * Unsafe.Add(ref backdrop, component));
-                    float sourceValue = complement + (sign * Unsafe.Add(ref source, component));
-                    Unsafe.Add(ref result, component) = complement + (sign * function.Apply(backdropValue, sourceValue));
+                    Vector4 backdropValue = complement + (layout.LoadColor(ref backdrop, chunk) * sign);
+                    Vector4 sourceValue = complement + (layout.LoadColor(ref source, chunk) * sign);
+
+                    layout.StoreColor(ref result, chunk, complement + (function.Apply(backdropValue, sourceValue) * sign));
                 }
             }
 
@@ -468,32 +424,6 @@ internal static class SnapBlendFunctions
         }
     }
 
-    private static float Screen(float backdrop, float source) => backdrop + source - (backdrop * source);
-
-    private static float HardLight(float backdrop, float source)
-    {
-        if (source <= 0.5f)
-        {
-            return backdrop * 2 * source;
-        }
-
-        return Screen(backdrop, (2 * source) - 1);
-    }
-
-    private static float SoftLight(float backdrop, float source)
-    {
-        if (source <= 0.5f)
-        {
-            return backdrop - ((1 - (2 * source)) * backdrop * (1 - backdrop));
-        }
-
-        float darkened = (backdrop <= 0.25f)
-            ? ((((16 * backdrop) - 12) * backdrop) + 4) * backdrop
-            : (float)Math.Sqrt(backdrop);
-
-        return backdrop + (((2 * source) - 1) * (darkened - backdrop));
-    }
-
     private static Vector4 Screen(Vector4 backdrop, Vector4 source) => backdrop + source - (backdrop * source);
 
     private static Vector4 HardLight(Vector4 backdrop, Vector4 source)
@@ -620,58 +550,36 @@ internal static class SnapBlendFunctions
 
     private readonly struct SourceFunction : ISeparableBlendFunction
     {
-        public float Apply(float backdrop, float source) => source;
-
         public Vector4 Apply(Vector4 backdrop, Vector4 source) => source;
     }
 
     private readonly struct MultiplyFunction : ISeparableBlendFunction
     {
-        public float Apply(float backdrop, float source) => backdrop * source;
-
         public Vector4 Apply(Vector4 backdrop, Vector4 source) => backdrop * source;
     }
 
     private readonly struct ScreenFunction : ISeparableBlendFunction
     {
-        public float Apply(float backdrop, float source) => Screen(backdrop, source);
-
         public Vector4 Apply(Vector4 backdrop, Vector4 source) => Screen(backdrop, source);
     }
 
     private readonly struct OverlayFunction : ISeparableBlendFunction
     {
-        public float Apply(float backdrop, float source) => HardLight(source, backdrop);
-
         public Vector4 Apply(Vector4 backdrop, Vector4 source) => HardLight(source, backdrop);
     }
 
     private readonly struct DarkenFunction : ISeparableBlendFunction
     {
-        public float Apply(float backdrop, float source) => Math.Min(backdrop, source);
-
         public Vector4 Apply(Vector4 backdrop, Vector4 source) => Vector4.Min(backdrop, source);
     }
 
     private readonly struct LightenFunction : ISeparableBlendFunction
     {
-        public float Apply(float backdrop, float source) => Math.Max(backdrop, source);
-
         public Vector4 Apply(Vector4 backdrop, Vector4 source) => Vector4.Max(backdrop, source);
     }
 
     private readonly struct ColorDodgeFunction : ISeparableBlendFunction
     {
-        public float Apply(float backdrop, float source)
-        {
-            if (backdrop <= 0)
-            {
-                return 0;
-            }
-
-            return (source >= 1) ? 1 : Math.Min(1, backdrop / (1 - source));
-        }
-
         public Vector4 Apply(Vector4 backdrop, Vector4 source)
         {
             Vector4 dodged = Vector4.Min(Vector4.One, backdrop / (Vector4.One - source));
@@ -683,16 +591,6 @@ internal static class SnapBlendFunctions
 
     private readonly struct ColorBurnFunction : ISeparableBlendFunction
     {
-        public float Apply(float backdrop, float source)
-        {
-            if (backdrop >= 1)
-            {
-                return 1;
-            }
-
-            return (source <= 0) ? 0 : 1 - Math.Min(1, (1 - backdrop) / source);
-        }
-
         public Vector4 Apply(Vector4 backdrop, Vector4 source)
         {
             Vector4 burned = Vector4.One - Vector4.Min(Vector4.One, (Vector4.One - backdrop) / source);
@@ -704,29 +602,21 @@ internal static class SnapBlendFunctions
 
     private readonly struct HardLightFunction : ISeparableBlendFunction
     {
-        public float Apply(float backdrop, float source) => HardLight(backdrop, source);
-
         public Vector4 Apply(Vector4 backdrop, Vector4 source) => HardLight(backdrop, source);
     }
 
     private readonly struct SoftLightFunction : ISeparableBlendFunction
     {
-        public float Apply(float backdrop, float source) => SoftLight(backdrop, source);
-
         public Vector4 Apply(Vector4 backdrop, Vector4 source) => SoftLight(backdrop, source);
     }
 
     private readonly struct DifferenceFunction : ISeparableBlendFunction
     {
-        public float Apply(float backdrop, float source) => Math.Abs(backdrop - source);
-
         public Vector4 Apply(Vector4 backdrop, Vector4 source) => Vector4.Abs(backdrop - source);
     }
 
     private readonly struct ExclusionFunction : ISeparableBlendFunction
     {
-        public float Apply(float backdrop, float source) => backdrop + source - (2 * backdrop * source);
-
         public Vector4 Apply(Vector4 backdrop, Vector4 source) => backdrop + source - (backdrop * 2 * source);
     }
 

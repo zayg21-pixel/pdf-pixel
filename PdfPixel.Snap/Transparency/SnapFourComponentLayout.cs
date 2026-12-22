@@ -12,20 +12,23 @@ internal readonly struct SnapFourComponentLayout : ISnapComponentLayout
     public int ComponentCount => 4;
 
     /// <inheritdoc />
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Vector4 LoadColor(ref float values) => Unsafe.As<float, Vector4>(ref values);
+    public int ChunkCount => 1;
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void StoreColor(ref float values, Vector4 color) => Unsafe.As<float, Vector4>(ref values) = color;
+    public Vector4 LoadColor(ref float values, int chunk) => Unsafe.As<float, Vector4>(ref values);
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public Vector4 LoadPixelColor(ref float pixel) => Unsafe.As<float, Vector4>(ref pixel);
+    public void StoreColor(ref float values, int chunk, Vector4 color) => Unsafe.As<float, Vector4>(ref values) = color;
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void StorePixel(ref float pixel, Vector4 color, float alpha)
+    public Vector4 LoadPixelColor(ref float pixel, int chunk) => Unsafe.As<float, Vector4>(ref pixel);
+
+    /// <inheritdoc />
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void StorePixel(ref float pixel, int chunk, Vector4 color, float alpha)
     {
         Unsafe.As<float, Vector4>(ref pixel) = color;
         Unsafe.Add(ref pixel, 4) = alpha;
