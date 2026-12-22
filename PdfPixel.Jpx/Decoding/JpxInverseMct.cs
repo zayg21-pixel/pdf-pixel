@@ -14,18 +14,25 @@ internal sealed class JpxInverseMct
     private readonly byte _mctType;
 
     /// <summary>
-    /// Creates an inverse MCT processor for the specified coding style.
+    /// Creates an inverse MCT processor for the codestream of the specified header.
     /// </summary>
-    /// <param name="codingStyle">Coding style parameters from the header.</param>
-    public JpxInverseMct(JpxCodingStyle codingStyle)
+    /// <param name="header">Parsed JPX header.</param>
+    public JpxInverseMct(JpxHeader header)
     {
-        if (codingStyle == null)
+        if (header == null)
         {
-            throw new ArgumentNullException(nameof(codingStyle));
+            throw new ArgumentNullException(nameof(header));
         }
 
-        _isReversible = codingStyle.IsReversibleTransform;
-        _mctType = codingStyle.MultiComponentTransform;
+        if (header.CodingStyle == null)
+        {
+            throw new ArgumentException("Header must contain coding style information.", nameof(header));
+        }
+
+        _mctType = header.CodingStyle.MultiComponentTransform;
+
+        // ITU-T T.800 G.2 and G.3: components 0-2 share one wavelet, which selects RCT or ICT.
+        _isReversible = header.GetComponentCodingStyle(0).IsReversibleTransform;
     }
 
     /// <summary>

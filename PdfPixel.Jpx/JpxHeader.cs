@@ -86,6 +86,55 @@ public sealed class JpxHeader
     public IReadOnlyList<JpxComponentQuantization> ComponentQuantizations { get; internal set; } = [];
 
     /// <summary>
+    /// Gets the coding style a component is coded with: the COC override the codestream carries
+    /// for it when there is one, and the main header's COD otherwise.
+    /// </summary>
+    /// <param name="componentIndex">Zero-based index of the component.</param>
+    /// <exception cref="InvalidOperationException">The codestream defines no coding style for the component.</exception>
+    public JpxCodingStyle GetComponentCodingStyle(int componentIndex)
+    {
+        foreach (JpxComponentCodingStyle componentCodingStyle in ComponentCodingStyles)
+        {
+            if (componentCodingStyle.ComponentIndex == componentIndex)
+            {
+                return componentCodingStyle.CodingStyle;
+            }
+        }
+
+        return CodingStyle ?? throw new InvalidOperationException("Coding style is not defined.");
+    }
+
+    /// <summary>
+    /// Gets the lowest number of decomposition levels of the components.
+    /// </summary>
+    public int GetMinimumDecompositionLevels()
+    {
+        int minimumLevels = GetComponentCodingStyle(0).DecompositionLevels;
+
+        for (int component = 1; component < ComponentCount; component++)
+        {
+            minimumLevels = Math.Min(minimumLevels, GetComponentCodingStyle(component).DecompositionLevels);
+        }
+
+        return minimumLevels;
+    }
+
+    /// <summary>
+    /// Gets the highest number of decomposition levels of the components.
+    /// </summary>
+    public int GetMaximumDecompositionLevels()
+    {
+        int maximumLevels = GetComponentCodingStyle(0).DecompositionLevels;
+
+        for (int component = 1; component < ComponentCount; component++)
+        {
+            maximumLevels = Math.Max(maximumLevels, GetComponentCodingStyle(component).DecompositionLevels);
+        }
+
+        return maximumLevels;
+    }
+
+    /// <summary>
     /// Gets the quantization a component is coded with: the QCC override the codestream carries
     /// for it when there is one, and the main header's QCD otherwise.
     /// </summary>

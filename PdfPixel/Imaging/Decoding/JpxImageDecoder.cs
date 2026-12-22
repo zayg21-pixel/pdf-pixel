@@ -119,7 +119,7 @@ internal class JpxImageDecoder : PdfTiledImageDecoder
         PdfColorSpaceConverter resolvedConverter = EnsureConverter(header);
         PdfIntegerSize sourceSize = new((int)header.Width, (int)header.Height);
         int descaleFactor = (header.CodingStyle != null)
-            ? SelectDescaleFactor(sourceSize, targetSize, resolvedConverter, 1 << header.CodingStyle.DecompositionLevels)
+            ? SelectDescaleFactor(sourceSize, targetSize, resolvedConverter, 1 << header.GetMinimumDecompositionLevels())
             : 1;
 
         if (_hasLayouts && _descaleFactor == descaleFactor)

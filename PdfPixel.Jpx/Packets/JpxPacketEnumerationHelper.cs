@@ -16,10 +16,11 @@ internal static class JpxPacketEnumerationHelper
         for (int component = 0; component < header.ComponentCount; component++)
         {
             JpxRectangle tileComponentBounds = JpxBandGeometry.GetTileComponentBounds(tileBounds, header.Components[component]);
+            JpxCodingStyle componentCodingStyle = header.GetComponentCodingStyle(component);
 
-            for (int resolution = 0; resolution <= codingStyle.DecompositionLevels; resolution++)
+            for (int resolution = 0; resolution <= componentCodingStyle.DecompositionLevels; resolution++)
             {
-                (int precinctsX, int precinctsY) = JpxPrecinctHelper.ComputePrecinctGrid(tileComponentBounds, resolution, codingStyle);
+                (int precinctsX, int precinctsY) = JpxPrecinctHelper.ComputePrecinctGrid(tileComponentBounds, resolution, componentCodingStyle);
                 precinctCount += precinctsX * precinctsY;
             }
         }

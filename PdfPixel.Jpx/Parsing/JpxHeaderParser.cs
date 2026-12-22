@@ -511,15 +511,15 @@ internal static class JpxHeaderParser
     {
         ushort segmentLength = reader.ReadUInt16BE();
 
-        JpxComponentCodingStyle componentCodingStyle = new();
+        ushort componentIndex;
 
         if (header.ComponentCount < 257)
         {
-            componentCodingStyle.ComponentIndex = reader.ReadByte();
+            componentIndex = reader.ReadByte();
         }
         else
         {
-            componentCodingStyle.ComponentIndex = reader.ReadUInt16BE();
+            componentIndex = reader.ReadUInt16BE();
         }
 
         JpxCodingStyle codingStyle = new()
@@ -564,8 +564,7 @@ internal static class JpxHeaderParser
             reader.Skip(remainingBytes);
         }
 
-        componentCodingStyle.CodingStyle = codingStyle;
-        componentCodingStyles.Add(componentCodingStyle);
+        componentCodingStyles.Add(new JpxComponentCodingStyle(componentIndex, codingStyle));
     }
 
     /// <summary>

@@ -15,6 +15,9 @@ internal sealed class JpxPacketHeaderParser
     // Per component: the tile's bounds on the component's own sample grid (ITU-T T.800 B.3)
     private readonly JpxRectangle[] _tileComponentBounds;
 
+    // Per component: its COC coding style, or the COD's
+    private readonly JpxCodingStyle[] _componentCodingStyles;
+
     // Pre-computed flat array of all precinct states, indexed via component/resolution/subband offsets
     private readonly JpxPrecinctState[] _precinctStates;
 
@@ -22,7 +25,7 @@ internal sealed class JpxPacketHeaderParser
     private readonly JpxSubbandLayout[] _subbandLayouts;
 
     // Subband layouts per component
-    private readonly int _totalSubbands; // 1 + 3 * decompositionLevels
+    private readonly int _totalSubbands; // 1 + 3 * highest decompositionLevels of the components
 
     // Every distinct code-block created while parsing this tile's packets, in creation order.
     private readonly List<JpxCodeBlock> _codeBlocks = [];
@@ -38,21 +41,14 @@ internal sealed class JpxPacketHeaderParser
             throw new ArgumentNullException(nameof(tileHeader));
         }
 
-        if (header.CodingStyle == null)
-        {
-            throw new InvalidOperationException("Coding style is not defined.");
-        }
-
         JpxRectangle tileBounds = JpxBandGeometry.GetTileBounds(header, tileHeader.TileX, tileHeader.TileY);
         int componentCount = header.ComponentCount;
 
-        int decompositionLevels = header.CodingStyle.DecompositionLevels;
-        int resolutionCount = decompositionLevels + 1;
-
         // Total subband slots: resolution 0 has 1 subband, resolutions 1..N each have 3
-        _totalSubbands = 1 + (3 * decompositionLevels);
+        _totalSubbands = 1 + (3 * header.GetMaximumDecompositionLevels());
         _subbandLayouts = new JpxSubbandLayout[componentCount * _totalSubbands];
         _tileComponentBounds = new JpxRectangle[componentCount];
+        _componentCodingStyles = new JpxCodingStyle[componentCount];
 
         // Compute layouts and total precinct count
         int totalPrecincts = 0;
@@ -62,7 +58,10 @@ internal sealed class JpxPacketHeaderParser
             JpxRectangle tileComponentBounds = JpxBandGeometry.GetTileComponentBounds(tileBounds, header.Components[component]);
             _tileComponentBounds[component] = tileComponentBounds;
 
-            for (int resolution = 0; resolution < resolutionCount; resolution++)
+            JpxCodingStyle codingStyle = header.GetComponentCodingStyle(component);
+            _componentCodingStyles[component] = codingStyle;
+
+            for (int resolution = 0; resolution <= codingStyle.DecompositionLevels; resolution++)
             {
                 int subbandCount = (resolution == 0) ? 1 : 3;
 
@@ -70,7 +69,7 @@ internal sealed class JpxPacketHeaderParser
                 {
                     int layoutIndex = GetSubbandLayoutIndex(component, resolution, subbandIndex);
 
-                    (int precinctsX, int precinctsY) = ComputePrecinctGrid(resolution, tileComponentBounds, header.CodingStyle);
+                    (int precinctsX, int precinctsY) = ComputePrecinctGrid(resolution, tileComponentBounds, codingStyle);
 
                     _subbandLayouts[layoutIndex] = new JpxSubbandLayout
                     {
@@ -277,12 +276,8 @@ internal sealed class JpxPacketHeaderParser
     /// </summary>
     private void ReadSegmentLengths(ref JpxBitReader bitReader, JpxCodeBlock codeBlock, int codingPasses)
     {
-        if (_header.CodingStyle == null)
-        {
-            throw new InvalidOperationException("Coding style is not defined.");
-        }
-
-        int segmentIndex = codeBlock.BeginLayerSegment(_header.CodingStyle);
+        JpxCodingStyle codingStyle = _componentCodingStyles[codeBlock.Component];
+        int segmentIndex = codeBlock.BeginLayerSegment(codingStyle);
         int remainingPasses = codingPasses;
 
         do
@@ -298,7 +293,7 @@ internal sealed class JpxPacketHeaderParser
             if (remainingPasses > 0)
             {
                 segmentIndex++;
-                codeBlock.StartSegment(segmentIndex, _header.CodingStyle);
+                codeBlock.StartSegment(segmentIndex, codingStyle);
             }
         }
         while (remainingPasses > 0);
@@ -350,11 +345,6 @@ internal sealed class JpxPacketHeaderParser
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private JpxPrecinctState GetPrecinctState(int resolution, int component, int precinctX, int precinctY, int subbandIndex)
     {
-        if (_header.CodingStyle == null)
-        {
-            throw new InvalidOperationException("Coding style is not defined.");
-        }
-
         int layoutIndex = GetSubbandLayoutIndex(component, resolution, subbandIndex);
         ref JpxSubbandLayout layout = ref _subbandLayouts[layoutIndex];
         int flatIndex = layout.BaseOffset + (precinctY * layout.PrecinctsX) + precinctX;
@@ -365,7 +355,7 @@ internal sealed class JpxPacketHeaderParser
             return state;
         }
 
-        state = JpxPrecinctState.Create(resolution, subbandIndex, precinctX, precinctY, _tileComponentBounds[component], _header.CodingStyle);
+        state = JpxPrecinctState.Create(resolution, subbandIndex, precinctX, precinctY, _tileComponentBounds[component], _componentCodingStyles[component]);
         _precinctStates[flatIndex] = state;
         return state;
     }

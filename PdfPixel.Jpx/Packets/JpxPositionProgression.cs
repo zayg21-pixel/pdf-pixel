@@ -26,23 +26,19 @@ internal static class JpxPositionProgression
         int firstComponent,
         int lastComponent)
     {
-        if (header.CodingStyle == null)
-        {
-            throw new InvalidOperationException("Coding style is not defined.");
-        }
-
-        int resolutionCount = header.CodingStyle.DecompositionLevels + 1;
         int stepX = 0;
         int stepY = 0;
 
         for (int component = firstComponent; component <= lastComponent; component++)
         {
+            JpxCodingStyle codingStyle = header.GetComponentCodingStyle(component);
+            int resolutionCount = codingStyle.DecompositionLevels + 1;
             int separationX = GetHorizontalSeparation(header, component);
             int separationY = GetVerticalSeparation(header, component);
 
             for (int resolution = 0; resolution < resolutionCount; resolution++)
             {
-                (int exponentX, int exponentY) = JpxPrecinctHelper.GetPrecinctExponents(resolution, header.CodingStyle);
+                (int exponentX, int exponentY) = JpxPrecinctHelper.GetPrecinctExponents(resolution, codingStyle);
                 int levels = resolutionCount - 1 - resolution;
 
                 stepX = ReduceStep(stepX, separationX, exponentX + levels);
@@ -72,13 +68,13 @@ internal static class JpxPositionProgression
         precinctX = 0;
         precinctY = 0;
 
-        if (header.CodingStyle == null)
-        {
-            throw new InvalidOperationException("Coding style is not defined.");
-        }
+        JpxCodingStyle codingStyle = header.GetComponentCodingStyle(component);
+        int levels = codingStyle.DecompositionLevels - resolution;
 
-        int resolutionCount = header.CodingStyle.DecompositionLevels + 1;
-        int levels = resolutionCount - 1 - resolution;
+        if (levels < 0)
+        {
+            return false;
+        }
 
         long scaleX = (long)GetHorizontalSeparation(header, component) << levels;
         long scaleY = (long)GetVerticalSeparation(header, component) << levels;
@@ -94,7 +90,7 @@ internal static class JpxPositionProgression
             return false;
         }
 
-        (int exponentX, int exponentY) = JpxPrecinctHelper.GetPrecinctExponents(resolution, header.CodingStyle);
+        (int exponentX, int exponentY) = JpxPrecinctHelper.GetPrecinctExponents(resolution, codingStyle);
 
         if (!StartsPrecinct(positionX, tileBounds.X, resolutionX0, scaleX, exponentX, levels)
             || !StartsPrecinct(positionY, tileBounds.Y, resolutionY0, scaleY, exponentY, levels))

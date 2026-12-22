@@ -19,12 +19,12 @@ namespace PdfPixel.Jpx.Decoding;
 internal sealed class JpxTileDecoder
 {
     private readonly JpxHeader _header;
-    private readonly JpxCodingStyle _codingStyle;
     private readonly IJpxPacketParser _packetParser;
     private readonly JpxInverseMct _inverseMct;
     private readonly IReadOnlyList<int> _componentSelection;
     private readonly IJpxMemoryAllocator _allocator;
-    private readonly JpxSubbandData _subbands;
+    private readonly JpxCodingStyle[] _codingStyleByComponent;
+    private readonly JpxSubbandData[] _subbandsByComponent;
     private readonly IJpxInverseDwt[] _inverseDwtByComponent;
 
     /// <summary>
@@ -43,13 +43,16 @@ internal sealed class JpxTileDecoder
             throw new ArgumentException("Header must contain coding style information.", nameof(header));
         }
 
-        _codingStyle = _header.CodingStyle;
-        _inverseMct = new JpxInverseMct(_codingStyle);
-        _subbands = new JpxSubbandData(_codingStyle.DecompositionLevels);
+        _inverseMct = new JpxInverseMct(_header);
 
+        _codingStyleByComponent = new JpxCodingStyle[_header.ComponentCount];
+        _subbandsByComponent = new JpxSubbandData[_header.ComponentCount];
         _inverseDwtByComponent = new IJpxInverseDwt[_header.ComponentCount];
-        for (int component = 0; component < _inverseDwtByComponent.Length; component++)
+        for (int component = 0; component < _header.ComponentCount; component++)
         {
+            JpxCodingStyle codingStyle = _header.GetComponentCodingStyle(component);
+            _codingStyleByComponent[component] = codingStyle;
+            _subbandsByComponent[component] = new JpxSubbandData(codingStyle.DecompositionLevels);
             _inverseDwtByComponent[component] = JpxInverseDwtFactory.Create(_header, component);
         }
     }
@@ -77,7 +80,6 @@ internal sealed class JpxTileDecoder
             throw new ArgumentNullException(nameof(destination));
         }
 
-        int decompositionLevels = _codingStyle.DecompositionLevels;
         int levelsToSkip = JpxBandGeometry.GetLevelsToSkip(_header, decodingParameters);
 
         // Tile bounds on the reference grid. Subband and code-block partitions are anchored
@@ -92,11 +94,6 @@ internal sealed class JpxTileDecoder
         IReadOnlyList<JpxCodeBlock> codeBlocks = _packetParser.ParseCodeBlocks(JpxTilePartExtractor.SkipToTileData(tileData), tileHeader);
         observer?.Notify();
 
-        // Reconstructing only down to levelsToSkip leaves the finest resolutions unused, so
-        // their code-blocks are never entropy decoded. Resolution r lands on DWT level
-        // (levels - r), and the transform reads levels down to levelsToSkip.
-        int highestNeededResolution = decompositionLevels - levelsToSkip;
-
         using JpxScratchBuffer transformScratch = new(_allocator);
         using JpxScratchBuffer codeBlockCoefficients = new(_allocator);
         using JpxScratchBuffer codeBlockState = new(_allocator);
@@ -105,7 +102,13 @@ internal sealed class JpxTileDecoder
         {
             int component = _componentSelection[index];
             JpxRectangle tileComponentBounds = JpxBandGeometry.GetTileComponentBounds(tileBounds, _header.Components[component]);
-            _subbands.Reset(tileComponentBounds, destination.GetComponentBuffer(component), levelsToSkip);
+            JpxSubbandData subbands = _subbandsByComponent[component];
+            subbands.Reset(tileComponentBounds, destination.GetComponentBuffer(component), levelsToSkip);
+
+            // Reconstructing only down to levelsToSkip leaves the finest resolutions unused, so
+            // their code-blocks are never entropy decoded. Resolution r lands on DWT level
+            // (levels - r), and the transform reads levels down to levelsToSkip.
+            int highestNeededResolution = subbands.Levels - levelsToSkip;
 
             // Stages 2-3: Entropy decode each of this component's code-blocks and place
             // its coefficients into the subband it belongs to.
@@ -118,7 +121,7 @@ internal sealed class JpxTileDecoder
             // holds, so a component no code-block contributed to is left as it is.
             if (hasCoefficients)
             {
-                _inverseDwtByComponent[component].Transform(_subbands, transformScratch, levelsToSkip);
+                _inverseDwtByComponent[component].Transform(subbands, transformScratch, levelsToSkip);
             }
 
             observer?.Notify();
@@ -160,6 +163,8 @@ internal sealed class JpxTileDecoder
         JpxScratchBuffer codeBlockState,
         IJpxExecutionObserver? observer)
     {
+        JpxCodingStyle codingStyle = _codingStyleByComponent[component];
+        JpxSubbandData subbands = _subbandsByComponent[component];
         var placedAnyCoefficients = false;
 
         for (int i = 0; i < codeBlocks.Count; i++)
@@ -188,10 +193,10 @@ internal sealed class JpxTileDecoder
             coefficients.Clear();
             state.Clear();
 
-            JpxTier1Decoder tier1Decoder = new(_codingStyle, codeBlock, coefficients, state);
+            JpxTier1Decoder tier1Decoder = new(codingStyle, codeBlock, coefficients, state);
             tier1Decoder.Decode();
 
-            JpxSubbandAssembler.Place(codeBlock, coefficients, _subbands);
+            JpxSubbandAssembler.Place(codeBlock, coefficients, subbands);
             placedAnyCoefficients = true;
 
             observer?.Notify();

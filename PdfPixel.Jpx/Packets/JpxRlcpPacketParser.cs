@@ -25,7 +25,7 @@ internal sealed class JpxRlcpPacketParser : IJpxPacketParser
         }
 
         int layers = _header.CodingStyle.NumberOfLayers;
-        int resolutions = _header.CodingStyle.DecompositionLevels;
+        int resolutions = _header.GetMaximumDecompositionLevels();
         int components = _header.ComponentCount;
 
         JpxRectangle tileBounds = JpxBandGeometry.GetTileBounds(_header, tileHeader.TileX, tileHeader.TileY);
@@ -49,7 +49,7 @@ internal sealed class JpxRlcpPacketParser : IJpxPacketParser
                 {
                     JpxRectangle tileComponentBounds = JpxBandGeometry.GetTileComponentBounds(tileBounds, _header.Components[component]);
                     (int precinctsX, int precinctsY) = JpxPrecinctHelper.ComputePrecinctGrid(
-                        tileComponentBounds, resolution, _header.CodingStyle);
+                        tileComponentBounds, resolution, _header.GetComponentCodingStyle(component));
 
                     for (int py = 0; py < precinctsY; py++)
                     {

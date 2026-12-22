@@ -49,7 +49,7 @@ internal static class JpxBandGeometry
 
     /// <summary>
     /// Returns the number of decomposition levels <paramref name="decodingParameters"/> skip in the codestream of
-    /// <paramref name="header"/>, at most its decomposition levels.
+    /// <paramref name="header"/>, at most the lowest number of decomposition levels of its components.
     /// </summary>
     public static int GetLevelsToSkip(JpxHeader header, in JpxDecodingParameters decodingParameters)
     {
@@ -58,7 +58,7 @@ internal static class JpxBandGeometry
             return decodingParameters.LevelsToSkip;
         }
 
-        return Math.Min(decodingParameters.LevelsToSkip, header.CodingStyle.DecompositionLevels);
+        return Math.Min(decodingParameters.LevelsToSkip, header.GetMinimumDecompositionLevels());
     }
 
     /// <summary>

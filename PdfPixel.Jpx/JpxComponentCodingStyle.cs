@@ -5,13 +5,19 @@ namespace PdfPixel.Jpx;
 /// </summary>
 public sealed class JpxComponentCodingStyle
 {
-    /// <summary>
-    /// Gets or sets the component index this coding style applies to.
-    /// </summary>
-    public ushort ComponentIndex { get; internal set; }
+    internal JpxComponentCodingStyle(ushort componentIndex, JpxCodingStyle codingStyle)
+    {
+        ComponentIndex = componentIndex;
+        CodingStyle = codingStyle;
+    }
 
     /// <summary>
-    /// Gets or sets the coding style parameters for this component.
+    /// Gets the component index this coding style applies to.
     /// </summary>
-    public JpxCodingStyle? CodingStyle { get; internal set; }
+    public ushort ComponentIndex { get; }
+
+    /// <summary>
+    /// Gets the coding style parameters for this component.
+    /// </summary>
+    public JpxCodingStyle CodingStyle { get; }
 }

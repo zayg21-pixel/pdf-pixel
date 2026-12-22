@@ -22,26 +22,21 @@ internal static class JpxPrecinctHelper
     /// Reads the base-2 exponents of the precinct dimensions for a given resolution level.
     /// </summary>
     /// <param name="resolutionLevel">The resolution level (0 = lowest resolution).</param>
-    /// <param name="codingStyle">Coding style parameters from the main header.</param>
-    /// <param name="componentCodingStyle">Component-specific coding style overrides (optional).</param>
+    /// <param name="codingStyle">Coding style parameters of the component.</param>
     /// <returns>Tuple containing the precinct width and height exponents.</returns>
     public static (int widthExponent, int heightExponent) GetPrecinctExponents(
         int resolutionLevel,
-        JpxCodingStyle codingStyle,
-        JpxComponentCodingStyle? componentCodingStyle = null)
+        JpxCodingStyle codingStyle)
     {
         if (codingStyle == null)
         {
             throw new ArgumentNullException(nameof(codingStyle));
         }
 
-        // Use component-specific coding style if available
-        JpxCodingStyle effectiveCodingStyle = componentCodingStyle?.CodingStyle ?? codingStyle;
-
-        if (effectiveCodingStyle.HasPrecinctSizes
-            && resolutionLevel < effectiveCodingStyle.PrecinctSizeExponents.Length)
+        if (codingStyle.HasPrecinctSizes
+            && resolutionLevel < codingStyle.PrecinctSizeExponents.Length)
         {
-            byte sizeExponents = effectiveCodingStyle.PrecinctSizeExponents[resolutionLevel];
+            byte sizeExponents = codingStyle.PrecinctSizeExponents[resolutionLevel];
 
             // ITU-T T.800 Table A.21: bits 0-3 = PPx (width), bits 4-7 = PPy (height)
             return (sizeExponents & 0x0F, (sizeExponents >> 4) & 0x0F);
@@ -54,15 +49,13 @@ internal static class JpxPrecinctHelper
     /// Computes the precinct dimensions for a given resolution level.
     /// </summary>
     /// <param name="resolutionLevel">The resolution level (0 = lowest resolution).</param>
-    /// <param name="codingStyle">Coding style parameters from the main header.</param>
-    /// <param name="componentCodingStyle">Component-specific coding style overrides (optional).</param>
+    /// <param name="codingStyle">Coding style parameters of the component.</param>
     /// <returns>Tuple containing precinct width and height in pixels.</returns>
     public static (int width, int height) GetPrecinctSize(
         int resolutionLevel,
-        JpxCodingStyle codingStyle,
-        JpxComponentCodingStyle? componentCodingStyle = null)
+        JpxCodingStyle codingStyle)
     {
-        (int widthExponent, int heightExponent) = GetPrecinctExponents(resolutionLevel, codingStyle, componentCodingStyle);
+        (int widthExponent, int heightExponent) = GetPrecinctExponents(resolutionLevel, codingStyle);
 
         return (1 << widthExponent, 1 << heightExponent);
     }
@@ -72,21 +65,24 @@ internal static class JpxPrecinctHelper
     /// </summary>
     /// <param name="tileComponentBounds">Bounds of the tile on the component's own sample grid.</param>
     /// <param name="resolutionLevel">The resolution level (0 = full resolution).</param>
-    /// <param name="codingStyle">Coding style parameters from the main header.</param>
-    /// <param name="componentCodingStyle">Component-specific coding style overrides (optional).</param>
-    /// <returns>Tuple containing number of precincts horizontally and vertically.</returns>
+    /// <param name="codingStyle">Coding style parameters of the component.</param>
+    /// <returns>
+    /// Tuple containing number of precincts horizontally and vertically, both 0 for a resolution level
+    /// the component does not have.
+    /// </returns>
     public static (int precinctsX, int precinctsY) ComputePrecinctGrid(
         in JpxRectangle tileComponentBounds,
         int resolutionLevel,
-        JpxCodingStyle codingStyle,
-        JpxComponentCodingStyle? componentCodingStyle = null)
+        JpxCodingStyle codingStyle)
     {
-        if (tileComponentBounds.Width <= 0 || tileComponentBounds.Height <= 0)
+        if (tileComponentBounds.Width <= 0
+            || tileComponentBounds.Height <= 0
+            || resolutionLevel > codingStyle.DecompositionLevels)
         {
             return (0, 0);
         }
 
-        (int precinctWidth, int precinctHeight) = GetPrecinctSize(resolutionLevel, codingStyle, componentCodingStyle);
+        (int precinctWidth, int precinctHeight) = GetPrecinctSize(resolutionLevel, codingStyle);
 
         // Precincts partition the resolution grid from its origin, so the count spans every
         // partition cell the tile touches rather than the tile's own width.

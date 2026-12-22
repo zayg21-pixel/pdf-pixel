@@ -21,11 +21,6 @@ internal static class JpxInverseDwtFactory
             throw new ArgumentNullException(nameof(header));
         }
 
-        if (header.CodingStyle == null)
-        {
-            throw new InvalidOperationException("Coding style is not defined.");
-        }
-
         JpxQuantization? quantization = header.GetComponentQuantization(componentIndex);
 
         if (quantization == null)
@@ -36,7 +31,7 @@ internal static class JpxInverseDwtFactory
         // TODO: [HIGH] Take the transform from the component's COC override when it has one.
         // This always reads the main header's COD, so a component whose COC gives it the other
         // wavelet is reconstructed with the wrong one.
-        if (header.CodingStyle.IsReversibleTransform)
+        if (header.GetComponentCodingStyle(componentIndex).IsReversibleTransform)
         {
             return new JpxInverseDwt53(quantization);
         }

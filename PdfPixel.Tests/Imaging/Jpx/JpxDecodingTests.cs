@@ -214,7 +214,7 @@ public class JpxDecodingTests
     /// second three resolutions, 32x16 code-blocks and its own precincts, the third five
     /// resolutions, 16x64 code-blocks and the irreversible 9-7 transform.
     /// </summary>
-    [Theory(Skip = "COC is not implemented")]
+    [Theory]
     [InlineData("baboon-coc.j2k")]
     public void ComponentCodingStyle_DecodesCloseToGolden(string fileName)
         => AssertDecodesCloseToGolden(fileName, LossyChannelTolerance);
