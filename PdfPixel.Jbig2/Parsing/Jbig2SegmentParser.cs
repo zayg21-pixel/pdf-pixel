@@ -25,26 +25,54 @@ internal sealed class Jbig2SegmentParser
     /// <returns>List of parsed segment headers.</returns>
     public List<Jbig2SegmentHeader> ParseSegments(in ReadOnlySpan<byte> data)
     {
-        List<Jbig2SegmentHeader> segments = [];
         int offset = 0;
+        var isRandomAccess = false;
 
         // Check for file header (not present in the embedded format)
         if (data.Length >= 8 && data.Slice(0, 8).SequenceEqual(FileHeaderSignature))
         {
             // Skip file header: 8 bytes signature + 1 byte flags + optional 4 bytes page count.
-            // Flags bit 0 is the organization, bit 1 clear means the page count follows (T.88 D.4.2).
-            byte flags = data[8];
+            var flags = (Jbig2FileHeaderFlags)data[8];
+            isRandomAccess = (flags & Jbig2FileHeaderFlags.Sequential) == 0;
             offset = 9;
-            bool knownPageCount = (flags & 0x02) == 0;
+            bool knownPageCount = (flags & Jbig2FileHeaderFlags.UnknownPageCount) == 0;
             if (knownPageCount)
             {
                 offset += 4;
             }
-
-            // TODO: [MEDIUM] Support random-access organization (flags bit 0 clear), which stores
-            // every segment header first and all segment data after them. The loop below assumes
-            // the sequential organization, where each header is followed by its own data.
         }
+
+        return isRandomAccess
+            ? ParseRandomAccessSegments(data, offset)
+            : ParseSequentialSegments(data, offset);
+    }
+
+    private static List<Jbig2SegmentHeader> ParseSequentialSegments(in ReadOnlySpan<byte> data, int offset)
+    {
+        List<Jbig2SegmentHeader> segments = [];
+
+        while (offset < data.Length)
+        {
+            Jbig2SegmentHeader? header = ParseSegmentHeader(data, ref offset);
+            if (header == null || !TryResolveDataRange(header, data, ref offset))
+            {
+                break;
+            }
+
+            segments.Add(header);
+
+            if (header.Flags.Type == Jbig2SegmentType.EndOfFile)
+            {
+                break;
+            }
+        }
+
+        return segments;
+    }
+
+    private static List<Jbig2SegmentHeader> ParseRandomAccessSegments(in ReadOnlySpan<byte> data, int offset)
+    {
+        List<Jbig2SegmentHeader> headers = [];
 
         while (offset < data.Length)
         {
@@ -54,18 +82,31 @@ internal sealed class Jbig2SegmentParser
                 break;
             }
 
-            segments.Add(header);
+            headers.Add(header);
 
-            if (header.Type == Jbig2SegmentType.EndOfFile)
+            if (header.Flags.Type == Jbig2SegmentType.EndOfFile)
             {
                 break;
             }
         }
 
+        // The data of all segments follows the last header, in the order of the headers.
+        List<Jbig2SegmentHeader> segments = [];
+
+        foreach (Jbig2SegmentHeader header in headers)
+        {
+            if (!TryResolveDataRange(header, data, ref offset))
+            {
+                break;
+            }
+
+            segments.Add(header);
+        }
+
         return segments;
     }
 
-    private Jbig2SegmentHeader? ParseSegmentHeader(in ReadOnlySpan<byte> data, ref int offset)
+    private static Jbig2SegmentHeader? ParseSegmentHeader(in ReadOnlySpan<byte> data, ref int offset)
     {
         if (offset + 6 > data.Length)
         {
@@ -79,13 +120,8 @@ internal sealed class Jbig2SegmentParser
         offset += 4;
 
         // Segment header flags (1 byte)
-        byte flags = data[offset];
+        header.Flags = new Jbig2SegmentHeaderFlags(data[offset]);
         offset++;
-
-        int typeValue = flags & 0x3F;
-        header.Type = (Jbig2SegmentType)typeValue;
-        header.PageAssociationSizeLong = (flags & 0x40) != 0;
-        header.RetainFlag = (flags & 0x80) != 0;
 
         // Referred-to segment count
         if (offset >= data.Length)
@@ -142,7 +178,7 @@ internal sealed class Jbig2SegmentParser
         }
 
         // Page association
-        if (header.PageAssociationSizeLong)
+        if (header.Flags.PageAssociationSizeLong)
         {
             if (offset + 4 > data.Length)
             {
@@ -169,18 +205,23 @@ internal sealed class Jbig2SegmentParser
             return null;
         }
 
-        uint dataLength = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(offset, 4));
+        header.DataLength = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(offset, 4));
         offset += 4;
 
-        if (dataLength == 0xFFFFFFFF)
+        return header;
+    }
+
+    private static bool TryResolveDataRange(Jbig2SegmentHeader header, in ReadOnlySpan<byte> data, ref int offset)
+    {
+        if (header.DataLength == 0xFFFFFFFF)
         {
             // 7.2.7 Unknown segment data length: only ImmediateGenericRegion (type 38) supports this.
             // We scan forward for the end-of-data marker by matching a 6-byte pattern consisting of
             // the arithmetic-coding end marker (0xFF 0xAC) followed by the 4-byte big-endian region height,
             // or just the 4-byte height (bytes 2-5 of the pattern) when MMR coding is used.
-            if (header.Type != Jbig2SegmentType.ImmediateGenericRegion)
+            if (header.Flags.Type != Jbig2SegmentType.ImmediateGenericRegion)
             {
-                return null;
+                return false;
             }
 
             // Region segment information field is 17 bytes: width(4)+height(4)+x(4)+y(4)+flags(1).
@@ -188,11 +229,11 @@ internal sealed class Jbig2SegmentParser
             const int regionInfoFieldLength = 17;
             if (offset + regionInfoFieldLength > data.Length)
             {
-                return null;
+                return false;
             }
 
             // Generic region segment flags byte immediately follows the 17-byte region info field.
-            bool isMmr = (data[offset + regionInfoFieldLength] & 0x01) != 0;
+            bool isMmr = new Jbig2GenericRegionFlags(data[offset + regionInfoFieldLength]).UseMmr;
 
             const int endMarkerPrefixLength = 2;
             const int endMarkerTotalLength = 6; // 2-byte marker + 4-byte row count
@@ -214,22 +255,18 @@ internal sealed class Jbig2SegmentParser
 
             if (matchIndex < 0)
             {
-                return null;
+                return false;
             }
 
             // Read the actual row count from the 4 bytes following the 2-byte end marker.
             if (matchIndex + endMarkerPrefixLength + 4 > data.Length)
             {
-                return null;
+                return false;
             }
 
             header.ActualRowCount = BinaryPrimitives.ReadUInt32BigEndian(
                 data.Slice(matchIndex + endMarkerPrefixLength, 4));
             header.DataLength = (matchIndex + endMarkerTotalLength) - offset;
-        }
-        else
-        {
-            header.DataLength = dataLength;
         }
 
         header.DataOffset = offset;
@@ -237,7 +274,7 @@ internal sealed class Jbig2SegmentParser
         // Advance past the data
         offset += (int)header.DataLength;
 
-        return header;
+        return true;
     }
 
     /// <summary>
@@ -288,13 +325,9 @@ internal sealed class Jbig2SegmentParser
             Width = BinaryPrimitives.ReadInt32BigEndian(segData.Slice(0, 4)),
             Height = BinaryPrimitives.ReadInt32BigEndian(segData.Slice(4, 4)),
             XResolution = BinaryPrimitives.ReadInt32BigEndian(segData.Slice(8, 4)),
-            YResolution = BinaryPrimitives.ReadInt32BigEndian(segData.Slice(12, 4))
+            YResolution = BinaryPrimitives.ReadInt32BigEndian(segData.Slice(12, 4)),
+            Flags = new Jbig2PageInformationFlags(segData[16])
         };
-
-        byte flags = segData[16];
-        info.DefaultPixelValue = (byte)((flags >> 2) & 1);
-        info.CombinationOperator = (Jbig2CombinationOperator)((flags >> 3) & 0x03);
-        info.RequiresBuffer = (flags & 0x20) == 0;
 
         return info;
     }

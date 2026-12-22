@@ -13,19 +13,9 @@ internal sealed class Jbig2SegmentHeader
     public uint SegmentNumber { get; set; }
 
     /// <summary>
-    /// Segment type code (see <see cref="Jbig2SegmentType"/>).
+    /// Segment header flags, the segment type among them.
     /// </summary>
-    public Jbig2SegmentType Type { get; set; }
-
-    /// <summary>
-    /// Whether the page association size is long (4 bytes) or short (1 byte).
-    /// </summary>
-    public bool PageAssociationSizeLong { get; set; }
-
-    /// <summary>
-    /// Whether this segment's data should be retained after use.
-    /// </summary>
-    public bool RetainFlag { get; set; }
+    public Jbig2SegmentHeaderFlags Flags { get; set; }
 
     /// <summary>
     /// Page number this segment belongs to. 0 means global.

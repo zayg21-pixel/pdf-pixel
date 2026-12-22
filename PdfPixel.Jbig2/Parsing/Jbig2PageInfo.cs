@@ -1,5 +1,3 @@
-using PdfPixel.Jbig2.Decoding;
-
 namespace PdfPixel.Jbig2.Parsing;
 
 /// <summary>
@@ -29,17 +27,7 @@ internal sealed class Jbig2PageInfo
     public int YResolution { get; set; }
 
     /// <summary>
-    /// Default pixel value for the page buffer (0 = white, 1 = black).
+    /// Page information flags, the default pixel value among them.
     /// </summary>
-    public byte DefaultPixelValue { get; set; }
-
-    /// <summary>
-    /// Combination operator used when compositing regions onto the page buffer.
-    /// </summary>
-    public Jbig2CombinationOperator CombinationOperator { get; set; }
-
-    /// <summary>
-    /// Whether the page requires a page buffer (striped mode when false).
-    /// </summary>
-    public bool RequiresBuffer { get; set; } = true;
+    public Jbig2PageInformationFlags Flags { get; set; }
 }

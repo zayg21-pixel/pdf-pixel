@@ -49,7 +49,7 @@ public sealed class Jbig2PageDecoder
 
         foreach (Jbig2SegmentHeader segment in segments)
         {
-            if (segment.Type == Jbig2SegmentType.PageInformation && !pageNumbers.Contains(segment.PageAssociation))
+            if (segment.Flags.Type == Jbig2SegmentType.PageInformation && !pageNumbers.Contains(segment.PageAssociation))
             {
                 pageNumbers.Add(segment.PageAssociation);
             }
@@ -165,7 +165,7 @@ public sealed class Jbig2PageDecoder
         Jbig2PageInfo? pageInfo = null;
         foreach (Jbig2SegmentHeader segment in pageSegments)
         {
-            if (segment.Type == Jbig2SegmentType.PageInformation)
+            if (segment.Flags.Type == Jbig2SegmentType.PageInformation)
             {
                 pageInfo = Jbig2SegmentParser.ParsePageInformation(segment, pageData);
                 break;
@@ -206,7 +206,7 @@ public sealed class Jbig2PageDecoder
             throw new InvalidOperationException("Invalid image dimensions");
         }
 
-        byte defaultPixel = pageInfo?.DefaultPixelValue ?? 0;
+        byte defaultPixel = pageInfo?.Flags.DefaultPixel ?? 0;
 
         return new Jbig2Page(pageSegments, width, height, defaultPixel);
     }
@@ -226,7 +226,7 @@ public sealed class Jbig2PageDecoder
 
         foreach (Jbig2SegmentHeader segment in segments)
         {
-            if (segment.Type != Jbig2SegmentType.EndOfStripe)
+            if (segment.Flags.Type != Jbig2SegmentType.EndOfStripe)
             {
                 continue;
             }
@@ -270,7 +270,7 @@ public sealed class Jbig2PageDecoder
                 ? data.Slice(segment.DataOffset, (int)segment.DataLength)
                 : data.Slice(segment.DataOffset);
 
-            switch (segment.Type)
+            switch (segment.Flags.Type)
             {
                 case Jbig2SegmentType.SymbolDictionary:
                     {
@@ -498,7 +498,7 @@ public sealed class Jbig2PageDecoder
     {
         foreach (Jbig2SegmentHeader segment in segments)
         {
-            if (segment.Type == Jbig2SegmentType.PageInformation)
+            if (segment.Flags.Type == Jbig2SegmentType.PageInformation)
             {
                 return segment.PageAssociation;
             }

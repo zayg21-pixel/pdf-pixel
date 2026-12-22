@@ -11,14 +11,15 @@ namespace PdfPixel.Tests.Imaging.Jbig2;
 /// <summary>
 /// Decoding tests for JBIG2 standalone (.jb2) files.
 /// Each test decodes a .jb2 file and compares the result against the reference
-/// image (0_bitmap-mmr.jb2) which is known to decode correctly.
+/// image (bitmap.jb2) which is known to decode correctly.
 /// A minimum of 97% bit similarity is required to pass.
 /// </summary>
 public class Jbig2DecodingTests
 {
     private const double MinimumSimilarity = 0.97;
     private const string Jbig2Folder = "jbig2";
-    private const string ReferenceFile = "bitmap-mmr.jb2";
+    private const string ReferenceFile = "bitmap.jb2";
+    private const string MultiPageFile = "annex-h.jb2";
 
     private readonly ITestOutputHelper _output;
     private readonly ILogger _logger;
@@ -31,7 +32,10 @@ public class Jbig2DecodingTests
 
     [Theory(Skip = "Not implemented")]
     [InlineData("bitmap-symbol-context-reuse.jb2")] // not implemented
+    [InlineData("bitmap-symbol-context-reuse-refagg.jb2")] // not implemented
+    [InlineData("bitmap-symbol-context-reuse-huffman-refagg.jb2")] // not implemented
     [InlineData("bitmap-symbol-symhuffrefine-textrefine.jb2")] // not implemented
+    [InlineData("bitmap-symbol-symhuffrefine-textrefine-export.jb2")] // not implemented
     [InlineData("bitmap-symbol-symhuffrefineseveral.jb2")] // not implemented
     public void KnownIssues_DecodesWithSufficientSimilarity(string fileName)
     {
@@ -50,10 +54,10 @@ public class Jbig2DecodingTests
     }
 
     /// <summary>
-    /// Verifies that the reference file (0_bitmap-mmr.jb2) decodes successfully.
+    /// Verifies that the reference file (bitmap.jb2) decodes successfully.
     /// </summary>
     [Fact]
-    public void Reference_BitmapMmr_DecodesSuccessfully()
+    public void Reference_Bitmap_DecodesSuccessfully()
     {
         var bitmap = DecodeFile(ReferenceFile);
 
@@ -65,6 +69,7 @@ public class Jbig2DecodingTests
     }
 
     [Theory]
+    [InlineData("bitmap-mmr.jb2")]
     [InlineData("bitmap-template1.jb2")]
     [InlineData("bitmap-template2.jb2")]
     [InlineData("bitmap-template3.jb2")]
@@ -97,6 +102,17 @@ public class Jbig2DecodingTests
     [InlineData("bitmap-symbol-textbottomright.jb2")]
     [InlineData("bitmap-symbol-textbottomrighttranspose.jb2")]
     [InlineData("bitmap-symbol-texttranspose.jb2")]
+    [InlineData("bitmap-symbol-global.jb2")]
+    [InlineData("bitmap-symbol-customat.jb2")]
+    [InlineData("bitmap-symbol-template1.jb2")]
+    [InlineData("bitmap-symbol-template1-customat.jb2")]
+    [InlineData("bitmap-symbol-template2.jb2")]
+    [InlineData("bitmap-symbol-template2-customat.jb2")]
+    [InlineData("bitmap-symbol-template3.jb2")]
+    [InlineData("bitmap-symbol-template3-customat.jb2")]
+    [InlineData("bitmap-symbol-32bit-arithint.jb2")]
+    [InlineData("bitmap-symbol-manyrefs.jb2")]
+    [InlineData("bitmap-symbol-manysyms.jb2")]
     public void SymbolDictionaryAndTextRegionAll_DecodesWithSufficientSimilarity(string fileName)
     {
         AssertDecodesWithSimilarityToReference(fileName);
@@ -112,6 +128,7 @@ public class Jbig2DecodingTests
     [InlineData("bitmap-symbol-textrefine-negative-delta-width.jb2")]
     [InlineData("bitmap-symbol-symbolrefineseveral.jb2")]
     [InlineData("bitmap-symbol-symbolrefine-textrefine.jb2")]
+    [InlineData("bitmap-symbol-symbolrefine-textrefine-export.jb2")]
     public void SymbolRefinement_DecodesWithSufficientSimilarity(string fileName)
     {
         AssertDecodesWithSimilarityToReference(fileName);
@@ -130,6 +147,10 @@ public class Jbig2DecodingTests
     [InlineData("bitmap-symbol-texthuffrefinecustompos.jb2")]
     [InlineData("bitmap-symbol-texthuffrefinecustomposdims.jb2")]
     [InlineData("bitmap-symbol-texthuffrefinecustomsize.jb2")]
+    [InlineData("bitmap-symbol-texthuffrefinecustompos-global.jb2")]
+    [InlineData("bitmap-symbol-texthuff-runcodes32-34.jb2")]
+    [InlineData("bitmap-symbol-texthuff-trailingsymbols.jb2")]
+    [InlineData("bitmap-symbol-symhuff-texthuff-manysyms.jb2")]
     //[InlineData("bitmap-symbol-symhuffcustom-texthuffcustom.jb2")]
     public void HuffmanCoded_DecodesWithSufficientSimilarity(string fileName)
     {
@@ -162,6 +183,7 @@ public class Jbig2DecodingTests
     [InlineData("bitmap-halftone-composite.jb2")]
     [InlineData("bitmap-halftone-grid.jb2")]
     [InlineData("bitmap-halftone-refine.jb2")]
+    [InlineData("bitmap-halftone-global.jb2")]
     public void HalftoneRegion_DecodesWithSufficientSimilarity(string fileName)
     {
         AssertDecodesWithSimilarityToReference(fileName);
@@ -203,6 +225,40 @@ public class Jbig2DecodingTests
     public void Miscellaneous_DecodesWithSufficientSimilarity(string fileName)
     {
         AssertDecodesWithSimilarityToReference(fileName);
+    }
+
+    /// <summary>
+    /// Decodes each page of a three-page file by its number: the first two are the same image,
+    /// and the third is the part of it at (4, 1).
+    /// </summary>
+    [Fact]
+    public void MultiPage_DecodesEachPage()
+    {
+        byte[] data = File.ReadAllBytes(Path.Combine(Jbig2Folder, MultiPageFile));
+        Jbig2PageDecoder decoder = new();
+
+        Assert.Equal([1, 2, 3], decoder.GetPageNumbers(data));
+
+        Jbig2Bitmap firstPage = decoder.Decode(data, 0, 0, pageNumber: 1);
+        Jbig2Bitmap secondPage = decoder.Decode(data, 0, 0, pageNumber: 2);
+        Jbig2Bitmap thirdPage = decoder.Decode(data, 0, 0, pageNumber: 3);
+
+        Assert.Equal(64, firstPage.Width);
+        Assert.Equal(56, firstPage.Height);
+        Assert.Equal(64, secondPage.Width);
+        Assert.Equal(56, secondPage.Height);
+        Assert.Equal(37, thirdPage.Width);
+        Assert.Equal(8, thirdPage.Height);
+
+        Assert.True(firstPage.ReadOnlyData.SequenceEqual(secondPage.ReadOnlyData), "The first two pages differ.");
+
+        for (int y = 0; y < thirdPage.Height; y++)
+        {
+            for (int x = 0; x < thirdPage.Width; x++)
+            {
+                Assert.Equal(secondPage.GetPixel(x + 4, y + 1), thirdPage.GetPixel(x, y));
+            }
+        }
     }
 
     private void AssertDecodesWithSimilarityToReference(string fileName)
