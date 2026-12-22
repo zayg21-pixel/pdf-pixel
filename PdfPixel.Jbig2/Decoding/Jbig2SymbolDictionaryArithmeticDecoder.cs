@@ -35,7 +35,7 @@ internal static class Jbig2SymbolDictionaryArithmeticDecoder
         int newSymbolCount = info.NewSymbolCount;
         int templateId = info.Flags.Template;
         Jbig2AtPixels atPixels = info.AtPixels ?? new Jbig2AtPixels(Array.Empty<sbyte>(), Array.Empty<sbyte>());
-        Jbig2RowTemplate fastTemplate = Jbig2Templates.BuildFastTemplate(templateId, atPixels);
+        Jbig2RowTemplate template = Jbig2Templates.BuildGenericTemplate(templateId, atPixels);
 
         Jbig2ArithmeticReader decoder = new(codedData);
         List<Jbig2Bitmap> newSymbols = new(newSymbolCount);
@@ -84,7 +84,7 @@ internal static class Jbig2SymbolDictionaryArithmeticDecoder
                         context.GenericContexts.AsSpan(),
                         symbolWidth,
                         heightOffset,
-                        fastTemplate);
+                        template);
                 }
 
                 newSymbols.Add(symbolBitmap);
@@ -194,14 +194,14 @@ internal static class Jbig2SymbolDictionaryArithmeticDecoder
         in Span<byte> contexts,
         int width,
         int height,
-        Jbig2RowTemplate fastTemplate)
+        Jbig2RowTemplate template)
     {
         Jbig2Bitmap bitmap = new(width, height);
         Jbig2BitmapSpan pixels = bitmap.GetSpan();
 
         for (int y = 0; y < height; y++)
         {
-            Jbig2RowDecoder.DecodeRow(ref decoder, pixels, contexts, y, width, fastTemplate);
+            Jbig2RowDecoder.DecodeRow(ref decoder, pixels, contexts, y, width, template);
         }
 
         return bitmap;

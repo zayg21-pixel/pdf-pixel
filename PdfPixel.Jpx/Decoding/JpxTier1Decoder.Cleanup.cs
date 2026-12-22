@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Jpx.Decoding;
 
@@ -9,23 +10,20 @@ internal ref partial struct JpxTier1Decoder
 {
     /// <summary>
     /// Cleanup Pass (ITU-T T.800 D.3.3) for a single stripe.
-    /// Codes all remaining insignificant samples not visited by the significance propagation pass.
+    /// Codes all remaining insignificant samples not visited by the significance propagation pass
+    /// and clears the coded flags for the next bit-plane.
     /// Uses run-length coding when a full column of 4 samples has no significant neighbours.
     /// </summary>
-    /// <param name="stripeStatePtr">Reference to the first state entry of the stripe (row 0, col 0).</param>
+    /// <param name="stripeStatePtr">Reference to the state entry of the stripe's first column.</param>
     /// <param name="stripeCoeffPtr">Reference to the first coefficient of the stripe (row 0, col 0).</param>
-    /// <param name="stripeTop">Absolute row index of the stripe top (needed for vertically-causal context).</param>
     /// <param name="stripeHeight">Number of rows in this stripe (1–4).</param>
     /// <param name="bitPosition">Current bit-plane position.</param>
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
     private void ExecuteCleanup(
         ref uint stripeStatePtr,
         ref int stripeCoeffPtr,
-        int stripeTop,
         int stripeHeight,
         int bitPosition)
     {
@@ -33,18 +31,22 @@ internal ref partial struct JpxTier1Decoder
         int width = _width;
         bool verticallyCausal = _verticallyCausal;
         bool isFullStripe = stripeHeight == 4;
+        uint stripeSamples = GetStripeSamples(stripeHeight);
+        var magnitude = (int)((3L << bitPosition) >> 1);
+        ref byte contextsRef = ref MemoryMarshal.GetReference(_significanceContexts);
+        JpxMqRegisters registers = _mqDecoder.Registers;
 
         for (int x = 0; x < width; x++)
         {
-            ref uint colStatePtr = ref Unsafe.Add(ref stripeStatePtr, x);
-            bool canRunLength = isFullStripe && CanUseRunLength(ref colStatePtr, stateWidth);
+            ref uint statePtr = ref Unsafe.Add(ref stripeStatePtr, x);
+            uint column = statePtr;
+            uint samples = ~(column >> SignificantBit) & ~(column >> CodedBit) & stripeSamples;
 
-            int rowsToSkip = 0;
-
-            if (canRunLength)
+            // Without significant samples and neighbors no sample was coded in this bit-plane
+            if (isFullStripe && (column & SignificanceMask) == 0)
             {
                 // Decode run-length bit: 0 = all insignificant, 1 = has significant sample
-                int runBit = _mqDecoder.DecodeBit(ContextRunLength);
+                int runBit = _mqDecoder.DecodeBit(ContextRunLength, ref registers);
 
                 if (runBit == 0)
                 {
@@ -53,54 +55,38 @@ internal ref partial struct JpxTier1Decoder
                 }
 
                 // Decode which sample in the stripe is the first significant one
-                int position = _mqDecoder.DecodeBit(ContextUniform) << 1;
-                position |= _mqDecoder.DecodeBit(ContextUniform);
+                int position = _mqDecoder.DecodeBit(ContextUniform, ref registers) << 1;
+                position |= _mqDecoder.DecodeBit(ContextUniform, ref registers);
 
-                // Mark samples before the significant one as coded (zero)
-                ref uint markPtr = ref colStatePtr;
-                for (int k = 0; k < position; k++)
-                {
-                    markPtr |= FlagCoded;
-                    markPtr = ref Unsafe.Add(ref markPtr, stateWidth);
-                }
+                int shift = position * SampleShift;
+                int sign = DecodeSign(ref statePtr, column, shift, ref registers);
+                column = SetSignificant(ref statePtr, column, shift, sign, stateWidth, verticallyCausal);
+                Unsafe.Add(ref stripeCoeffPtr, (position * width) + x) = (sign << 31) | magnitude;
 
-                // The sample at 'position' is significant
-                ref uint sigStatePtr = ref Unsafe.Add(ref colStatePtr, position * stateWidth);
-                ref int sigCoeffPtr = ref Unsafe.Add(ref stripeCoeffPtr, (position * width) + x);
-                int sign = DecodeSign(ref sigStatePtr, verticallyCausal && position == stripeHeight - 1);
-                SetSignificant(ref sigCoeffPtr, ref sigStatePtr, stateWidth, bitPosition, sign, verticallyCausal && position == 0);
-                sigStatePtr |= FlagCoded;
-
-                rowsToSkip = position + 1;
+                // Only the samples below it remain
+                samples &= ~0u << (shift + 1);
             }
 
-            // Process remaining samples in the stripe
-            ref uint statePtr = ref Unsafe.Add(ref colStatePtr, rowsToSkip * stateWidth);
-            ref int coeffPtr = ref Unsafe.Add(ref stripeCoeffPtr, (rowsToSkip * width) + x);
-
-            for (int row = rowsToSkip; row < stripeHeight; row++)
+            while (samples != 0)
             {
-                uint stateVal = statePtr;
+                int shift = GetFirstSample(samples);
+                samples &= samples - 1;
 
-                if ((stateVal & FlagSignificantOrCoded) == 0)
+                int sigContext = Unsafe.Add(ref contextsRef, (int)((column >> shift) & NeighborMask));
+                int significant = _mqDecoder.DecodeBit(sigContext, ref registers);
+
+                if (significant != 0)
                 {
-                    bool ignoresStripeBelow = verticallyCausal && row == stripeHeight - 1;
-                    int sigContext = GetSignificanceContext(stateVal);
-                    int significant = _mqDecoder.DecodeBit(sigContext + ContextZcOffset);
-
-                    if (significant != 0)
-                    {
-                        int sign = DecodeSign(ref statePtr, ignoresStripeBelow);
-                        SetSignificant(ref coeffPtr, ref statePtr, stateWidth, bitPosition, sign, verticallyCausal && row == 0);
-                    }
-
-                    statePtr |= FlagCoded;
+                    int sign = DecodeSign(ref statePtr, column, shift, ref registers);
+                    column = SetSignificant(ref statePtr, column, shift, sign, stateWidth, verticallyCausal);
+                    Unsafe.Add(ref stripeCoeffPtr, (shift / SampleShift * width) + x) = (sign << 31) | magnitude;
                 }
-
-                statePtr = ref Unsafe.Add(ref statePtr, stateWidth);
-                coeffPtr = ref Unsafe.Add(ref coeffPtr, width);
             }
+
+            statePtr = column & ~(SampleMask << CodedBit);
         }
+
+        _mqDecoder.Registers = registers;
     }
 
     /// <summary>
@@ -110,31 +96,20 @@ internal ref partial struct JpxTier1Decoder
     /// </summary>
     private void VerifySegmentationSymbol()
     {
+        JpxMqRegisters registers = _mqDecoder.Registers;
         int symbol = 0;
-        symbol = (symbol << 1) | _mqDecoder.DecodeBit(ContextUniform);
-        symbol = (symbol << 1) | _mqDecoder.DecodeBit(ContextUniform);
-        symbol = (symbol << 1) | _mqDecoder.DecodeBit(ContextUniform);
-        symbol = (symbol << 1) | _mqDecoder.DecodeBit(ContextUniform);
+
+        for (int bit = 0; bit < 4; bit++)
+        {
+            symbol = (symbol << 1) | _mqDecoder.DecodeBit(ContextUniform, ref registers);
+        }
+
+        _mqDecoder.Registers = registers;
 
         if (symbol != 0x0A)
         {
             throw new InvalidOperationException(
                 $"Segmentation symbol mismatch: expected 0x0A, got 0x{symbol:X2}. Data may be corrupt.");
         }
-    }
-
-    /// <summary>
-    /// Checks if run-length coding can be used for a 4-row stripe column.
-    /// All 4 samples must be insignificant, uncoded, and have no significant neighbours.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool CanUseRunLength(ref uint colStatePtr, int stateWidth)
-    {
-        uint combined = colStatePtr;
-        combined |= Unsafe.Add(ref colStatePtr, stateWidth);
-        combined |= Unsafe.Add(ref colStatePtr, stateWidth * 2);
-        combined |= Unsafe.Add(ref colStatePtr, stateWidth * 3);
-
-        return (combined & RunLengthCheckMask) == 0;
     }
 }

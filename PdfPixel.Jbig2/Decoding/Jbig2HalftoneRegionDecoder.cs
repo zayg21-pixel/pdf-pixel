@@ -185,7 +185,7 @@ internal static class Jbig2HalftoneRegionDecoder
         Jbig2AtPixels atPixels = Jbig2Templates.GetDefaultAtPixels(templateId);
         Jbig2ArithmeticReader decoder = new(data);
         int contextSize = Jbig2Templates.GetContextSize(templateId);
-        ReadOnlySpan<Jbig2ContextPixel> template = Jbig2Templates.ResolveTemplate(templateId, atPixels.AtX, atPixels.AtY);
+        Jbig2RowTemplate template = Jbig2Templates.BuildGenericTemplate(templateId, atPixels);
 
         // Contexts are shared across all bit planes (the probability model accumulates).
         // The arithmetic reader is also shared (single continuous stream).
@@ -200,7 +200,7 @@ internal static class Jbig2HalftoneRegionDecoder
             {
                 if (skipBitmap != null)
                 {
-                    DecodeRowWithSkip(ref decoder, pixels, contexts, y, gridWidth, template, skipBitmap.GetRowReadOnly(y));
+                    Jbig2RowDecoder.DecodeRowWithSkip(ref decoder, pixels, contexts, y, gridWidth, template, skipBitmap.GetRowReadOnly(y));
                 }
                 else
                 {
@@ -209,35 +209,6 @@ internal static class Jbig2HalftoneRegionDecoder
             }
 
             planes[plane] = bitmap;
-        }
-    }
-
-    /// <summary>
-    /// Decodes one row of a bit plane, skipping pixels marked in the skip bitmap.
-    /// Skipped pixels are left as 0 and no arithmetic decoding is performed for them.
-    /// </summary>
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-#endif
-    private static void DecodeRowWithSkip(
-        ref Jbig2ArithmeticReader decoder,
-        in Jbig2BitmapSpan bitmap,
-        in Span<byte> contexts,
-        int y,
-        int width,
-        in ReadOnlySpan<Jbig2ContextPixel> templatePixels,
-        in ReadOnlySpan<byte> skipRow)
-    {
-        for (int x = 0; x < width; x++)
-        {
-            if ((skipRow[x >> 3] & (0x80 >> (x & 7))) != 0)
-            {
-                continue;
-            }
-
-            Jbig2RowDecoder.DecodeValue(ref decoder, bitmap, contexts, x, y, templatePixels);
         }
     }
 }

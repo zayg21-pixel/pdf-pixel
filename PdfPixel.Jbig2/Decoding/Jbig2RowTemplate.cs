@@ -1,38 +1,28 @@
 namespace PdfPixel.Jbig2.Decoding;
 
 /// <summary>
-/// Pre-computed template layout for the sliding-window fast decoder.
-/// Holds a flat array of row groups sorted by dy ascending.
-/// The last group is always the current row (dy=0), fed from decoded bits.
-/// All preceding groups are above-row groups, fed from bitmap row data.
+/// Context template of a region as horizontal runs of pixels.
 /// </summary>
 internal sealed class Jbig2RowTemplate
 {
     /// <summary>
-    /// Row groups sorted by dy ascending. Last entry is dy=0 (current row).
+    /// Runs of pixels, those of the decoded bitmap first, then those of the reference bitmap.
     /// </summary>
     public readonly Jbig2RowGroupInfo[] Groups;
 
     /// <summary>
-    /// Original template pixels used to build this template (for diagnostics).
+    /// Whether this is generic template 0 with the default AT pixels (3, -1), (-3, -1), (2, -2) and (-2, -2).
     /// </summary>
-    public readonly Jbig2ContextPixel[] Originals;
+    public readonly bool IsDefaultTemplate0;
 
     /// <summary>
-    /// How the rows of this template are decoded.
+    /// Initializes a new row template.
     /// </summary>
-    public readonly Jbig2RowDecodeMode Mode;
-
-    /// <summary>
-    /// Initializes a new row template from the given groups and original pixel definitions.
-    /// </summary>
-    /// <param name="groups">Pre-computed row groups.</param>
-    /// <param name="originals">Original context pixel definitions.</param>
-    /// <param name="mode">How the rows of the template are decoded.</param>
-    public Jbig2RowTemplate(Jbig2RowGroupInfo[] groups, Jbig2ContextPixel[] originals, Jbig2RowDecodeMode mode)
+    /// <param name="groups">Runs of pixels.</param>
+    /// <param name="isDefaultTemplate0">Whether this is generic template 0 with the default AT pixels.</param>
+    public Jbig2RowTemplate(Jbig2RowGroupInfo[] groups, bool isDefaultTemplate0)
     {
         Groups = groups;
-        Originals = originals;
-        Mode = mode;
+        IsDefaultTemplate0 = isDefaultTemplate0;
     }
 }

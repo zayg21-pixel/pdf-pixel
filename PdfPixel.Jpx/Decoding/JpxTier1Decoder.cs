@@ -1,5 +1,8 @@
 using PdfPixel.Jpx.Packets;
 using System;
+#if !NETSTANDARD2_0
+using System.Numerics;
+#endif
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -12,106 +15,74 @@ namespace PdfPixel.Jpx.Decoding;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Each code-block is decoded independently. The decoder maintains per-sample state flags
-/// that track significance, sign, and refinement status. Coding passes are processed in order
+/// Each code-block is decoded independently. The decoder keeps the significance, sign and
+/// refinement status of its samples. Coding passes are processed in order
 /// (cleanup first at MSB, then significance/magnitude/cleanup cycling) building up the
 /// coefficient magnitudes bit-plane by bit-plane.
 /// </para>
 /// <para>
-/// Bit layout of each <see cref="uint"/> state entry:
+/// Each <see cref="uint"/> state entry holds a stripe column, 4 samples one below the other:
 /// <list type="table">
 ///   <listheader><term>Bits</term><description>Meaning</description></listheader>
-///   <item><term>0</term><description>FlagSignificant – sample has become significant</description></item>
-///   <item><term>1</term><description>FlagSign – sign bit (0 = positive, 1 = negative)</description></item>
-///   <item><term>2</term><description>FlagCoded – sample was coded in the current bit-plane</description></item>
-///   <item><term>3</term><description>FlagRefined – sample has been refined at least once</description></item>
-///   <item><term>4–11</term><description>Neighbor significance bits (left, right, top, bottom, TL, TR, BL, BR)</description></item>
+///   <item><term>0–17</term><description>
+///   Significance of 6 rows (the one above, the 4 samples, the one below), each the left, own and right column
+///   </description></item>
+///   <item><term>18–29</term><description>Coded, refined and negative flags of each of the 4 samples</description></item>
+///   <item><term>30, 31</term><description>Negative flags of the samples above and below</description></item>
 /// </list>
+/// Shifted right by <see cref="SampleShift"/> per row, an entry has the flags of that row's sample at the
+/// places of the first one, and the significance of its 3x3 neighborhood at bits 0–8. The passes
+/// identify a sample by this shift.
 /// </para>
 /// </remarks>
 #pragma warning disable RCS1019 // Order modifiers
 internal ref partial struct JpxTier1Decoder
 #pragma warning restore RCS1019 // Order modifiers
 {
-    // --- Sample flag bits (bits 0–3) ---
+    // --- State of a stripe column ---
 
     /// <summary>
-    /// Sample has become significant (magnitude > 0).
+    /// Distance between the bits of two samples of a column.
     /// </summary>
-    private const uint FlagSignificant = 0x001;
+    private const int SampleShift = 3;
 
     /// <summary>
-    /// Sign bit: 0 = positive, 1 = negative.
+    /// Shift of the last sample of a full column.
     /// </summary>
-    private const uint FlagSign = 0x002;
+    private const int LastSampleShift = 3 * SampleShift;
 
     /// <summary>
-    /// Sample was coded in the current bit-plane (visited flag).
+    /// One bit for each of the 4 samples.
     /// </summary>
-    private const uint FlagCoded = 0x004;
+    private const uint SampleMask = 0x249;
 
     /// <summary>
-    /// Sample has been refined at least once (for magnitude refinement context).
+    /// Significance of the samples and of all their neighbors.
     /// </summary>
-    private const uint FlagRefined = 0x008;
-
-    // --- Neighbor significance bits (bits 4–11) ---
+    private const uint SignificanceMask = 0x3_FFFF;
 
     /// <summary>
-    /// Left neighbor is significant (bit 4).
+    /// Significance of the first sample's 8 neighbors.
     /// </summary>
-    private const uint NeighborLeft = 0x010;
+    private const uint NeighborMask = 0x1EF;
 
-    /// <summary>
-    /// Right neighbor is significant (bit 5).
-    /// </summary>
-    private const uint NeighborRight = 0x020;
+    // Bit of the first sample's significance and flags
+    private const int LeftBit = 3;
+    private const int SignificantBit = 4;
+    private const int RightBit = 5;
+    private const int CodedBit = 18;
+    private const int RefinedBit = 19;
+    private const int NegativeBit = 20;
 
-    /// <summary>
-    /// Top neighbor is significant (bit 6).
-    /// </summary>
-    private const uint NeighborTop = 0x040;
-
-    /// <summary>
-    /// Bottom neighbor is significant (bit 7).
-    /// </summary>
-    private const uint NeighborBottom = 0x080;
-
-    /// <summary>
-    /// Top-left neighbor is significant (bit 8).
-    /// </summary>
-    private const uint NeighborTopLeft = 0x100;
-
-    /// <summary>
-    /// Top-right neighbor is significant (bit 9).
-    /// </summary>
-    private const uint NeighborTopRight = 0x200;
-
-    /// <summary>
-    /// Bottom-left neighbor is significant (bit 10).
-    /// </summary>
-    private const uint NeighborBottomLeft = 0x400;
-
-    /// <summary>
-    /// Bottom-right neighbor is significant (bit 11).
-    /// </summary>
-    private const uint NeighborBottomRight = 0x800;
-
-    /// <summary>
-    /// Mask covering all 8 neighbor significance bits (bits 4–11).
-    /// </summary>
-    private const uint NeighborMask = 0xFF0;
-
-    /// <summary>
-    /// Combined mask for significance-or-coded quick tests.
-    /// </summary>
-    private const uint FlagSignificantOrCoded = FlagSignificant | FlagCoded;
-
-    /// <summary>
-    /// Combined mask for run-length eligibility: sample must be insignificant,
-    /// uncoded, and have no significant neighbours.
-    /// </summary>
-    private const uint RunLengthCheckMask = FlagSignificant | FlagCoded | NeighborMask;
+    // The row above the column and the row below it
+    private const uint AboveLeft = 1u << 0;
+    private const uint Above = 1u << 1;
+    private const uint AboveRight = 1u << 2;
+    private const uint BelowLeft = 1u << 15;
+    private const uint Below = 1u << 16;
+    private const uint BelowRight = 1u << 17;
+    private const int AboveNegativeBit = 30;
+    private const int BelowNegativeBit = 31;
 
     // --- Context labels (ITU-T T.800 Table D.1 / D.2) ---
 
@@ -159,36 +130,26 @@ internal ref partial struct JpxTier1Decoder
     private const int PassesBeforeArithmeticBypass = 10;
 
     /// <summary>
-    /// Precomputed significance context lookup table.
-    /// Indexed by [orientation * 256 + neighborMask] where neighborMask is bits 4–11
-    /// of the state word, shifted right by 4.
+    /// Zero-coding context labels, 512 for each orientation, indexed by the significance of the
+    /// sample's 3x3 neighborhood.
     /// </summary>
-    private static readonly byte[] SignificanceContextLutArray = BuildSignificanceContextLut();
+    private static readonly byte[] SignificanceContexts = BuildSignificanceContexts();
 
     /// <summary>
-    /// Sign coding context label offsets (from ContextScOffset), indexed by combined + 4.
-    /// combined = horizontalContribution * 3 + verticalContribution, range [-4, +4].
+    /// Sign-coding context label shifted left by 1, with the XOR bit at bit 0. Index bits 0–3 are the significance
+    /// of the left, right, upper and lower neighbor, bits 4–7 their negative flags.
     /// </summary>
-    private static readonly byte[] SignContextLabelArray = [4, 3, 2, 1, 0, 1, 2, 3, 4];
-
-    /// <summary>
-    /// Sign coding XOR bits, indexed by combined + 4.
-    /// </summary>
-    private static readonly byte[] SignContextXorBitArray = [1, 1, 1, 1, 0, 0, 0, 0, 0];
+    private static readonly byte[] SignContexts = BuildSignContexts();
 
     // --- Instance fields ---
 
-    private readonly ReadOnlySpan<byte> _significanceContextLut;
-    private readonly ReadOnlySpan<byte> _signContextLabel;
-    private readonly ReadOnlySpan<byte> _signContextXorBit;
+    private readonly ReadOnlySpan<byte> _significanceContexts;
+    private readonly ReadOnlySpan<byte> _signContexts;
 
     private readonly int _width;
     private readonly int _height;
     private readonly int _stateWidth;
-    private readonly int _stateStripeStride;
     private readonly int _coeffStripeStride;
-    private readonly int _stateLength;
-    private readonly int _orientation;
     private readonly int _totalPasses;
     private readonly int _startBitPlane;
     private readonly bool _arithmeticBypass;
@@ -212,7 +173,7 @@ internal ref partial struct JpxTier1Decoder
     /// format at bit 30. Must be zeroed by the caller.
     /// </param>
     /// <param name="state">
-    /// Scratch space for per-sample coding state, at least <see cref="GetRequiredStateLength"/>
+    /// Scratch space for the coding state, at least <see cref="GetRequiredStateLength"/>
     /// entries for the code-block's dimensions. Must be zeroed by the caller.
     /// </param>
     public JpxTier1Decoder(JpxCodingStyle codingStyle, JpxCodeBlock codeBlock, in Span<int> coefficients, in Span<uint> state)
@@ -235,21 +196,16 @@ internal ref partial struct JpxTier1Decoder
         _width = codeBlock.Width;
         _height = codeBlock.Height;
         _stateWidth = _width + 2;
-        _stateStripeStride = _stateWidth << 2;
         _coeffStripeStride = _width << 2;
-        int stateHeight = _height + 2;
-        _stateLength = stateHeight * _stateWidth;
-        _orientation = GetOrientation(codeBlock);
+        int orientation = GetOrientation(codeBlock);
         _totalPasses = codeBlock.CodingPasses;
         _startBitPlane = MagnitudeBitPosition - codeBlock.ZeroBitPlanes;
 
-        // Capture static LUTs as ReadOnlySpan
-        _significanceContextLut = SignificanceContextLutArray;
-        _signContextLabel = SignContextLabelArray;
-        _signContextXorBit = SignContextXorBitArray;
+        _significanceContexts = SignificanceContexts.AsSpan(orientation * 512, 512);
+        _signContexts = SignContexts;
 
         _coefficients = coefficients;
-        _state = state.Slice(0, _stateLength);
+        _state = state.Slice(0, GetRequiredStateLength(_width, _height));
 
         _codeBlock = codeBlock;
 
@@ -311,14 +267,8 @@ internal ref partial struct JpxTier1Decoder
 
             passesLeftInSegment--;
 
-            // Clear coded flags at the start of each bit-plane group
-            if (passInSequence == 0 || currentPass == 0)
-            {
-                ClearCodedFlags();
-            }
-
             // Initialize stripe refs at the first stripe position.
-            // State: row 1 (skip border), col 1 (skip border) → offset = stateWidth + 1
+            // State: stripe 1 (skip border), col 1 (skip border) → offset = stateWidth + 1
             // Coeff: row 0, col 0 → offset = 0
             ref uint stripeStatePtr = ref Unsafe.Add(ref MemoryMarshal.GetReference(_state), _stateWidth + 1);
             ref int stripeCoeffPtr = ref MemoryMarshal.GetReference(_coefficients);
@@ -345,7 +295,6 @@ internal ref partial struct JpxTier1Decoder
                             ExecuteMagnitudeRefinement(
                                 ref stripeStatePtr,
                                 ref stripeCoeffPtr,
-                                stripeHeight,
                                 currentBitPlane,
                                 useRawCoding);
                             break;
@@ -355,7 +304,6 @@ internal ref partial struct JpxTier1Decoder
                             ExecuteCleanup(
                                 ref stripeStatePtr,
                                 ref stripeCoeffPtr,
-                                stripeTop,
                                 stripeHeight,
                                 currentBitPlane);
                             break;
@@ -363,7 +311,7 @@ internal ref partial struct JpxTier1Decoder
                 }
 
                 // Advance stripe refs forward by 4 rows
-                stripeStatePtr = ref Unsafe.Add(ref stripeStatePtr, _stateStripeStride);
+                stripeStatePtr = ref Unsafe.Add(ref stripeStatePtr, _stateWidth);
                 stripeCoeffPtr = ref Unsafe.Add(ref stripeCoeffPtr, _coeffStripeStride);
             }
 
@@ -433,117 +381,75 @@ internal ref partial struct JpxTier1Decoder
     }
 
     /// <summary>
-    /// Clears the <see cref="FlagCoded"/> bit from all state entries.
-    /// Processes 2 entries at a time using 64-bit operations for improved throughput.
-    /// </summary>
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-#endif
-    private readonly void ClearCodedFlags()
-    {
-        const ulong clearMask64 = 0xFFFF_FFFB_FFFF_FFFBUL;
-        const uint clearMask32 = ~FlagCoded;
-
-        ref uint stateRef = ref MemoryMarshal.GetReference(_state);
-        ref ulong longRef = ref Unsafe.As<uint, ulong>(ref stateRef);
-        int longCount = _stateLength >> 1;
-
-        for (int j = 0; j < longCount; j++)
-        {
-            Unsafe.Add(ref longRef, j) &= clearMask64;
-        }
-
-        if ((_stateLength & 1) != 0)
-        {
-            Unsafe.Add(ref stateRef, _stateLength - 1) &= clearMask32;
-        }
-    }
-
-    /// <summary>
-    /// Computes the significance context label (0-8) from the packed neighbor bits
-    /// stored in the sample's own state word. Implements ITU-T T.800 Tables D.1–D.3.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private readonly int GetSignificanceContext(uint stateVal)
-    {
-        var mask = (int)((stateVal >> 4) & 0xFF);
-
-        return _significanceContextLut[(_orientation * 256) + mask];
-    }
-
-    /// <summary>
     /// Number of state entries a code-block of the given dimensions needs. The state grid
-    /// carries a one-sample border on each side so neighbour lookups stay in bounds.
+    /// carries a one-column and one-stripe border on each side so neighbour lookups stay in bounds.
     /// </summary>
-    public static int GetRequiredStateLength(int width, int height) => (width + 2) * (height + 2);
+    public static int GetRequiredStateLength(int width, int height) => (width + 2) * (((height + 3) >> 2) + 2);
 
     /// <summary>
-    /// Gets the magnitude refinement context label (0-2) per ITU-T T.800 Table D.4.
+    /// Returns the bits of <see cref="SampleMask"/> for the samples of a stripe of the given height.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int GetMagnitudeRefinementContext(uint stateVal)
+    private static uint GetStripeSamples(int stripeHeight) => SampleMask & ((1u << (stripeHeight * SampleShift)) - 1);
+
+    /// <summary>
+    /// Returns the shift of the first sample set in <paramref name="samples"/>, which is not 0.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int GetFirstSample(uint samples)
     {
-        if ((stateVal & FlagRefined) != 0)
+#if NETSTANDARD2_0
+        int shift = 0;
+
+        while (((samples >> shift) & 1) == 0)
         {
-            return 2;
+            shift += SampleShift;
         }
 
-        return ((stateVal & NeighborMask) != 0) ? 1 : 0;
+        return shift;
+#else
+        return BitOperations.TrailingZeroCount(samples);
+#endif
     }
 
     /// <summary>
-    /// Marks a sample as significant, sets its sign, writes the magnitude bit
-    /// with 1/2 LSB approximation, and propagates neighbor-significance bits
-    /// to the adjacent state entries.
+    /// Marks the sample at <paramref name="shift"/> as significant in the entries around its column.
     /// </summary>
-    /// <param name="coeffRef">Reference already positioned at the target sample's coefficient.</param>
-    /// <param name="stateRef">Reference already positioned at the target sample's state entry.</param>
-    /// <param name="stateWidth">Row stride of the state array.</param>
-    /// <param name="bitPosition">Current bit-plane position.</param>
+    /// <param name="statePtr">Reference to the state entry of the column.</param>
+    /// <param name="column">Current value of that entry.</param>
+    /// <param name="shift">Shift of the sample.</param>
     /// <param name="sign">Decoded sign (0 = positive, 1 = negative).</param>
-    /// <param name="hiddenFromStripeAbove">
-    /// Whether the row above must not observe this sample, which is how vertically causal
-    /// context formation keeps a stripe from seeing the stripe below it (ITU-T T.800 D.7).
-    /// </param>
+    /// <param name="stateWidth">Stripe stride of the state array.</param>
+    /// <param name="verticallyCausal">Whether a stripe must not see the stripe below it (ITU-T T.800 D.7).</param>
+    /// <returns>New value of the column's entry.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void SetSignificant(
-        ref int coeffRef,
-        ref uint stateRef,
-        int stateWidth,
-        int bitPosition,
+    private static uint SetSignificant(
+        ref uint statePtr,
+        uint column,
+        int shift,
         int sign,
-        bool hiddenFromStripeAbove)
+        int stateWidth,
+        bool verticallyCausal)
     {
-        nint stride = stateWidth;
-        uint flags = FlagSignificant;
+        Unsafe.Add(ref statePtr, -1) |= 1u << (shift + RightBit);
+        Unsafe.Add(ref statePtr, 1) |= 1u << (shift + LeftBit);
 
-        if (sign != 0)
+        if (shift == 0 && !verticallyCausal)
         {
-            flags |= FlagSign;
+            ref uint abovePtr = ref Unsafe.Add(ref statePtr, -stateWidth);
+            Unsafe.Add(ref abovePtr, -1) |= BelowRight;
+            abovePtr |= Below | ((uint)sign << BelowNegativeBit);
+            Unsafe.Add(ref abovePtr, 1) |= BelowLeft;
+        }
+        else if (shift == LastSampleShift)
+        {
+            ref uint belowPtr = ref Unsafe.Add(ref statePtr, stateWidth);
+            Unsafe.Add(ref belowPtr, -1) |= AboveRight;
+            belowPtr |= Above | ((uint)sign << AboveNegativeBit);
+            Unsafe.Add(ref belowPtr, 1) |= AboveLeft;
         }
 
-        stateRef |= flags;
-
-        var setmask = (int)(((long)3 << bitPosition) >> 1);
-        coeffRef = (sign << 31) | setmask;
-
-        // Propagate neighbor-significance bits to the adjacent entries using relative offsets.
-        Unsafe.Add(ref stateRef, -1) |= NeighborRight;
-        Unsafe.Add(ref stateRef, 1) |= NeighborLeft;
-        Unsafe.Add(ref stateRef, stride) |= NeighborTop;
-        Unsafe.Add(ref stateRef, stride - 1) |= NeighborTopRight;
-        Unsafe.Add(ref stateRef, stride + 1) |= NeighborTopLeft;
-
-        if (hiddenFromStripeAbove)
-        {
-            return;
-        }
-
-        Unsafe.Add(ref stateRef, -stride) |= NeighborBottom;
-        Unsafe.Add(ref stateRef, -stride - 1) |= NeighborBottomRight;
-        Unsafe.Add(ref stateRef, -stride + 1) |= NeighborBottomLeft;
+        return column | (1u << (shift + SignificantBit)) | ((uint)sign << (shift + NegativeBit));
     }
 
     /// <summary>
@@ -639,21 +545,20 @@ internal ref partial struct JpxTier1Decoder
         return (diagonal == 1) ? 1 : 0;
     }
 
-    /// <summary>
-    /// Builds the precomputed significance context lookup table for all orientations.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static byte[] BuildSignificanceContextLut()
+    private static byte[] BuildSignificanceContexts()
     {
-        var lut = new byte[4 * 256];
+        var contexts = new byte[4 * 512];
 
         for (int orient = 0; orient < 4; orient++)
         {
-            for (int mask = 0; mask < 256; mask++)
+            for (int neighborhood = 0; neighborhood < 512; neighborhood++)
             {
-                int h = (mask & 1) + ((mask >> 1) & 1);
-                int v = ((mask >> 2) & 1) + ((mask >> 3) & 1);
-                int d = ((mask >> 4) & 1) + ((mask >> 5) & 1) + ((mask >> 6) & 1) + ((mask >> 7) & 1);
+                int h = ((neighborhood >> 3) & 1) + ((neighborhood >> 5) & 1);
+                int v = ((neighborhood >> 1) & 1) + ((neighborhood >> 7) & 1);
+                int d = (neighborhood & 1)
+                    + ((neighborhood >> 2) & 1)
+                    + ((neighborhood >> 6) & 1)
+                    + ((neighborhood >> 8) & 1);
 
                 int ctx;
 
@@ -680,10 +585,39 @@ internal ref partial struct JpxTier1Decoder
                     ctx = MapLLLHContext(primary, secondary, d);
                 }
 
-                lut[(orient * 256) + mask] = (byte)ctx;
+                contexts[(orient * 512) + neighborhood] = (byte)(ContextZcOffset + ctx);
             }
         }
 
-        return lut;
+        return contexts;
+    }
+
+    private static byte[] BuildSignContexts()
+    {
+        var contexts = new byte[256];
+
+        for (int neighbors = 0; neighbors < 256; neighbors++)
+        {
+            int horizontal = Math.Sign(GetSignContribution(neighbors, 0) + GetSignContribution(neighbors, 1));
+            int vertical = Math.Sign(GetSignContribution(neighbors, 2) + GetSignContribution(neighbors, 3));
+            int combined = (horizontal * 3) + vertical;
+            int xorBit = (combined < 0) ? 1 : 0;
+
+            contexts[neighbors] = (byte)(((ContextScOffset + Math.Abs(combined)) << 1) | xorBit);
+        }
+
+        return contexts;
+    }
+
+    /// <summary>
+    /// Returns the contribution of a neighbor to the sign context (ITU-T T.800 Table D.2):
+    /// 0 when it is insignificant, else 1 or, for a negative one, -1.
+    /// </summary>
+    private static int GetSignContribution(int neighbors, int neighbor)
+    {
+        int significant = (neighbors >> neighbor) & 1;
+        int negative = (neighbors >> (neighbor + 4)) & 1;
+
+        return significant * (1 - (2 * negative));
     }
 }

@@ -193,7 +193,7 @@ internal static class Jbig2GenericRegionDecoder
         scoped Span<byte> contexts = stackalloc byte[contextSize];
         var ltp = false;
 
-        Jbig2RowTemplate fastTemplate = Jbig2Templates.BuildFastTemplate(templateId, atPixels);
+        Jbig2RowTemplate template = Jbig2Templates.BuildGenericTemplate(templateId, atPixels);
 
         // Pseudo-pixel context for TPGDON (ITU-T T.88 Table 6)
         int pseudoPixelContext = templateId switch
@@ -226,7 +226,7 @@ internal static class Jbig2GenericRegionDecoder
                 }
             }
 
-            Jbig2RowDecoder.DecodeRow(ref decoder, bitmap, contexts, y, width, fastTemplate);
+            Jbig2RowDecoder.DecodeRow(ref decoder, bitmap, contexts, y, width, template);
         }
     }
 

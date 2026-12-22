@@ -3,9 +3,8 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Jbig2.Decoding;
 
 /// <summary>
-/// Metadata for a single row group (all template pixels sharing the same dy).
-/// Within a row group the context bit shifts are always consecutive (ITU-T T.88 layout),
-/// so the entire group can be extracted from a sliding window with one mask+shift.
+/// A horizontal run of template pixels whose context bits are consecutive too,
+/// so the whole run is read with one shift and mask.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal readonly struct Jbig2RowGroupInfo

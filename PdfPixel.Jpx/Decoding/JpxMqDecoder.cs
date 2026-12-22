@@ -1,4 +1,7 @@
 using System;
+#if !NETSTANDARD2_0
+using System.Numerics;
+#endif
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -9,59 +12,43 @@ namespace PdfPixel.Jpx.Decoding;
 /// Used for entropy decoding of JPEG 2000 code-block bit-plane data.
 /// </summary>
 /// <remarks>
-/// <para>
 /// The MQ decoder maintains an interval [A, A+C) and refines it based on context-dependent
-/// probability estimates. Each context tracks a most-probable symbol (MPS) and a probability
-/// state index into the standard estimation table (Table C.3).
-/// </para>
-/// <para>
-/// Optimizations over the reference implementation:
-/// <list type="bullet">
-///   <item>Packed context array (state in bits 0–5, MPS in bit 7) — single load per context.</item>
-///   <item>Packed state table (uint per entry) — single load for Qe + transitions.</item>
-///   <item>CLZ-based bulk renormalization on .NET 8+ — eliminates the renorm loop when CT has enough bits.</item>
-/// </list>
-/// </para>
+/// probability estimates. Each context holds its entry of the estimation table (Table C.3)
+/// together with its most probable symbol (MPS).
 /// </remarks>
 internal ref struct JpxMqDecoder
 {
     /// <summary>
     /// Number of probability estimation states defined in ITU-T T.800 Table C.3.
     /// </summary>
-    internal const int StateCount = 47;
+    private const int StateCount = 47;
 
     /// <summary>
     /// Number of contexts used in JPEG 2000 code-block decoding (19 total per ITU-T T.800).
     /// Context 0: uniform, Context 1: RLC, Contexts 2-10: ZC (significance),
     /// Contexts 11-15: SC (sign), Contexts 16-18: MR (magnitude refinement).
     /// </summary>
-    internal const int ContextCount = 19;
+    private const int ContextCount = 19;
+
+    private const ulong ProbabilityMask = 0xFFFF_0000_0000_0000ul;
+
+    // ITU-T T.800 Table C.3, each state once per MPS value, at index state * 2 + MPS.
+    // Bits 63–48 = Qe, bits 14–8 = index after an MPS, bits 7–1 = index after an LPS, bit 0 = MPS.
+    private static readonly ulong[] States = BuildStates();
+
+#if NET5_0_OR_GREATER
+    private readonly ref ulong _statesReference;
+    private readonly ref ulong _contextsReference;
+#endif
+    private readonly Span<ulong> _contexts;
 
     private ReadOnlySpan<byte> _data;
     private int _pos;
-    private byte _lastByte;     // Last byte read (for 0xFF detection in ByteIn)
-    private bool _markerFound;  // Whether a marker has been encountered
-    private byte _rawByte;      // Current byte being served bit by bit in bypassed segments
+    private byte _lastByte;     // Last byte read (for 0xFF detection in FillCode)
+    private bool _isEnded;      // Whether a marker or the end of the data has been reached
+    private int _filledBits;    // BitsLeft after the last FillCode call
+    private byte _rawByte;     // Current byte being served bit by bit in bypassed segments
     private int _rawBitsLeft;   // Bits still unread in _rawByte
-
-    // Decoder registers (ITU-T T.800 C.2, software convention)
-    private uint _cRegister;   // C register (complement of code value)
-    private uint _aRegister;   // A register (interval register)
-    private int _ctCounter;    // CT counter (bits remaining before next byte fill)
-
-    // Packed context array: bits 0–5 = state index (0-46), bit 7 = MPS (0 or 1).
-    // Single byte per context — one load instead of two separate array accesses.
-    // Stored as byte[] rather than Span<byte> so the JIT can treat the readonly reference
-    // as invariant across field writes, avoiding repeated pointer extraction.
-    private readonly Span<byte> _contexts;
-
-    // State table built from ITU-T T.800 Table C.3.
-    // Packed as one uint per entry: bits 31–16 = Qe (pre-shifted as QeShifted = Qe<<16),
-    // bits 15–8 = NextMps, bits 7–0 = NextLpsWithSwitch.
-#if NET5_0_OR_GREATER
-    private readonly ref uint _statesReference;
-#endif
-    private readonly ReadOnlySpan<uint> _states;
 
     /// <summary>
     /// Initializes the MQ decoder for the given code-block data.
@@ -71,16 +58,21 @@ internal ref struct JpxMqDecoder
     public JpxMqDecoder(ReadOnlySpan<byte> data)
 #pragma warning restore RCS1231 // Make parameter ref read-only
     {
-        _states = States.AsSpan();
+        _contexts = new ulong[ContextCount];
 
 #if NET5_0_OR_GREATER
-        _statesReference = ref MemoryMarshal.GetReference(_states);
+        _statesReference = ref MemoryMarshal.GetReference(States.AsSpan());
+        _contextsReference = ref MemoryMarshal.GetReference(_contexts);
 #endif
 
-        _contexts = new byte[ContextCount];
         Reset();
         Restart(data);
     }
+
+    /// <summary>
+    /// Gets or sets the registers between coding passes.
+    /// </summary>
+    public JpxMqRegisters Registers { readonly get; set; }
 
     /// <summary>
     /// Points the decoder at a new codeword segment, running the INITDEC procedure over it
@@ -92,105 +84,99 @@ internal ref struct JpxMqDecoder
     {
         _data = data;
         _pos = 0;
-        _markerFound = false;
-        _ctCounter = 0;
+        _isEnded = false;
+        _lastByte = 0;
 
-        // _aRegister stores A<<16 throughout to avoid shifting in DecodeBit.
-        _aRegister = 0x8000_0000u;
-        _lastByte = ReadByte();
-        _cRegister = (uint)((_lastByte ^ 0xFF) << 16);
-        ByteIn();
-        _cRegister <<= 7;
-        _ctCounter -= 7;
+        // The compared 16 bits start one bit before the data
+        ulong code = FillCode(0, -15);
+
+        Registers = new JpxMqRegisters
+        {
+            Code = code,
+            Interval = 1ul << 63,
+            BitsLeft = _filledBits
+        };
     }
-
-    /// <summary>
-    /// Gets the current state index for the given context.
-    /// Exposed for testing.
-    /// </summary>
-    internal int GetContextState(int context) => _contexts[context] & 0x3F;
-
-    /// <summary>
-    /// Gets the current MPS value for the given context.
-    /// Exposed for testing.
-    /// </summary>
-    internal int GetContextMps(int context) => _contexts[context] >> 7;
 
     /// <summary>
     /// Decodes one binary decision for the given context label.
     /// </summary>
-    /// <param name="context">Context index (0 to <see cref="ContextCount"/> - 1).</param>
+    /// <param name="context">Context index (0 to 18).</param>
+    /// <param name="registers">Registers of the running coding pass.</param>
     /// <returns>The decoded symbol (0 or 1).</returns>
 #if NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
 #else
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
 #endif
-    public int DecodeBit(int context)
+    public int DecodeBit(int context, ref JpxMqRegisters registers)
     {
-        ref byte ctxRef = ref _contexts[context];
-        byte ctx = ctxRef;
-        int stateIndex = ctx & 0x3F;
-        int mpsPacked = ctx & 0x80;
-        int mps = mpsPacked >> 7;
-
-        // Single 32-bit load: bits 31–16 = QeShifted (= Qe<<16), bits 15–8 = NextMps, bits 7–0 = NextLpsWithSwitch.
 #if NET5_0_OR_GREATER
-        uint packed = Unsafe.Add(ref _statesReference, stateIndex);
+        ref ulong contextReference = ref Unsafe.Add(ref _contextsReference, context);
+        ref ulong statesReference = ref _statesReference;
 #else
-        uint packed = Unsafe.Add(ref MemoryMarshal.GetReference(_states), stateIndex);
+        ref ulong contextReference = ref Unsafe.Add(ref MemoryMarshal.GetReference(_contexts), context);
+        ref ulong statesReference = ref MemoryMarshal.GetReference(States.AsSpan());
 #endif
-        uint qeShifted = packed & 0xFFFF_0000u;
+        ulong state = contextReference;
+        ulong probability = state & ProbabilityMask;
+        ulong interval = registers.Interval - probability;
+        var symbol = (int)(state & 1);
+        ulong nextState;
 
-        // _aRegister stores A<<16, qeShifted = Qe<<16 — subtraction stays in shifted space.
-        _aRegister -= qeShifted;
-
-        if (_cRegister < _aRegister)
+        if (registers.Code < interval)
         {
-            // MPS sub-interval — no shift of _cRegister needed.
-            if ((_aRegister & 0x8000_0000u) != 0)
+            if ((long)interval < 0)
             {
-                // No renormalization needed — fast path (most common case).
-                return mps;
+                // No renormalization needed — most common case
+                registers.Interval = interval;
+                return symbol;
             }
 
-            if (_aRegister < qeShifted)
+            if (interval < probability)
             {
-                // Conditional exchange: LPS decoded.
-                ctxRef = (byte)((byte)packed ^ mpsPacked);
-                Renormalize();
-                return 1 - mps;
+                // Conditional exchange: LPS decoded
+                nextState = (state >> 1) & 0x7F;
+                symbol ^= 1;
             }
             else
             {
-                // MPS, needs renorm.
-                ctxRef = (byte)((byte)(packed >> 8) | mpsPacked);
-                Renormalize();
-                return mps;
+                nextState = (state >> 8) & 0x7F;
             }
         }
         else
         {
-            // LPS sub-interval — _aRegister is already A<<16, no shift needed.
-            _cRegister -= _aRegister;
+            registers.Code -= interval;
 
-            if (_aRegister < qeShifted)
+            if (interval < probability)
             {
-                // Conditional exchange: MPS decoded.
-                ctxRef = (byte)((byte)(packed >> 8) | mpsPacked);
-                _aRegister = qeShifted;
-                Renormalize();
-                return mps;
+                // Conditional exchange: MPS decoded
+                nextState = (state >> 8) & 0x7F;
             }
             else
             {
-                // LPS decoded.
-                ctxRef = (byte)((byte)packed ^ mpsPacked);
-                _aRegister = qeShifted;
-                Renormalize();
-                return 1 - mps;
+                nextState = (state >> 1) & 0x7F;
+                symbol ^= 1;
             }
+
+            interval = probability;
         }
+
+        contextReference = Unsafe.Add(ref statesReference, (int)nextState);
+
+        // RENORMD procedure (ITU-T T.800 C.3.3), all shifts between two bytes at once
+        int shift = GetLeadingZeroCount(interval);
+        registers.Interval = interval << shift;
+        registers.Code <<= shift;
+        registers.BitsLeft -= shift;
+
+        if (registers.BitsLeft < 0)
+        {
+            registers.Code = FillCode(registers.Code, registers.BitsLeft);
+            registers.BitsLeft = _filledBits;
+        }
+
+        return symbol;
     }
 
     /// <summary>
@@ -252,113 +238,62 @@ internal ref struct JpxMqDecoder
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void Reset()
     {
-        _contexts.Clear();
-        _contexts[0] = 46; // uniform
-        _contexts[1] = 3;  // RLC
-        _contexts[2] = 4;  // first ZC
+        _contexts.Fill(States[0]);
+        _contexts[0] = States[46 * 2]; // uniform
+        _contexts[1] = States[3 * 2];  // RLC
+        _contexts[2] = States[4 * 2];  // first ZC
     }
 
     /// <summary>
-    /// Renormalizes the A and C registers after a coding decision.
-    /// Shifts A and C left one bit at a time until A >= 0x8000, refilling
-    /// the bit buffer via ByteIn when exhausted.
+    /// BYTEIN procedure per ITU-T T.800 C.2.4, repeated until <paramref name="code"/> is full: returns it
+    /// with the next bytes added and leaves its number of bits read ahead in <see cref="_filledBits"/>.
     /// </summary>
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.NoInlining)]
-#else
-    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void Renormalize()
+    private ulong FillCode(ulong code, int bitsLeft)
     {
-        uint aRegister = _aRegister;
-
-        do
+        while (bitsLeft <= 40)
         {
-            if (_ctCounter == 0)
+            if (_isEnded)
             {
-                ByteIn();
+                // Nothing is added past the end, so all the bits are there
+                bitsLeft = 48;
+                break;
             }
 
-            aRegister <<= 1;
-            _cRegister <<= 1;
-            _ctCounter--;
-        }
-        while ((aRegister & 0x8000_0000u) == 0);
+            if (_pos >= _data.Length)
+            {
+                _isEnded = true;
+                continue;
+            }
 
-        _aRegister = aRegister;
-    }
+            byte nextByte = Unsafe.Add(ref MemoryMarshal.GetReference(_data), _pos);
 
-    /// <summary>
-    /// BYTEIN procedure per ITU-T T.800 C.2.4.
-    /// Reads the next byte from the compressed data into the C register.
-    /// Handles the 0xFF byte-stuffing convention.
-    /// </summary>
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-#endif
-    private void ByteIn()
-    {
-        if (_markerFound)
-        {
-            _ctCounter = 8;
-            return;
-        }
+            if (_lastByte != 0xFF)
+            {
+                code += (ulong)(0xFF - nextByte) << (40 - bitsLeft);
+                bitsLeft += 8;
+            }
+            else if (nextByte <= 0x8F)
+            {
+                // Stuffed byte. Above 0x7F its carry makes the addend negative.
+                code += (ulong)(0x7FL - nextByte) << (41 - bitsLeft);
+                bitsLeft += 7;
+            }
+            else
+            {
+                _isEnded = true;
+                continue;
+            }
 
-        if (_lastByte == 0xFF)
-        {
-            ByteInAfterFF();
-            return;
+            _pos++;
+            _lastByte = nextByte;
         }
 
-        if (_pos >= _data.Length)
-        {
-            // Past end of data — feed 0xFF (produces zeros in complement convention)
-            _lastByte = 0xFF;
-            _ctCounter = 8;
-            return;
-        }
+        _filledBits = bitsLeft;
 
-        byte currentByte = Unsafe.Add(ref MemoryMarshal.GetReference(_data), _pos);
-        _pos++;
-        _lastByte = currentByte;
-        _cRegister += (uint)(0xFF00 - (currentByte << 8));
-        _ctCounter = 8;
-    }
-
-    /// <summary>
-    /// Handles the BYTEIN case where the previous byte was 0xFF (bit-stuffing).
-    /// Separated to keep the common ByteIn path short and inlinable.
-    /// </summary>
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.NoInlining)]
-#else
-    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
-#endif
-    private void ByteInAfterFF()
-    {
-        if (_pos >= _data.Length)
-        {
-            _markerFound = true;
-            _ctCounter = 8;
-            return;
-        }
-
-        byte currentByte = Unsafe.Add(ref MemoryMarshal.GetReference(_data), _pos);
-
-        if (currentByte > 0x8F)
-        {
-            // Marker found — don't consume
-            _markerFound = true;
-            _ctCounter = 8;
-            return;
-        }
-
-        _pos++;
-        _lastByte = currentByte;
-        _cRegister += (uint)(0xFE00 - (currentByte << 9));
-        _ctCounter = 7;
+        return code;
     }
 
     /// <summary>
@@ -390,19 +325,25 @@ internal ref struct JpxMqDecoder
         return Unsafe.Add(ref MemoryMarshal.GetReference(_data), _pos);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int GetLeadingZeroCount(ulong value)
+    {
+#if NETSTANDARD2_0
+        int count = 0;
 
-    /// <summary>
-    /// Builds the packed state table from ITU-T T.800 Table C.3.
-    /// Each uint: bits 31–16 = Qe&lt;&lt;16, bits 15–8 = NextMps, bits 7–0 = NextLpsWithSwitch (bit 7 = SwitchBit).
-    /// </summary>
-    /// <summary>
-    /// Probability estimation table from ITU-T T.800 Table C.3 (47 entries), packed into a single
-    /// uint per state. Layout per entry: bits 31-16 = Qe pre-shifted, bits 15-8 = NextMps,
-    /// bits 7-0 = NextLpsWithSwitch.
-    /// </summary>
-    private static readonly uint[] States = BuildStates();
+        while ((long)value >= 0)
+        {
+            value <<= 1;
+            count++;
+        }
 
-    private static uint[] BuildStates()
+        return count;
+#else
+        return BitOperations.LeadingZeroCount(value);
+#endif
+    }
+
+    private static ulong[] BuildStates()
     {
         ReadOnlySpan<ushort> qeValues =
         [
@@ -452,13 +393,20 @@ internal ref struct JpxMqDecoder
             0, 0, 0, 0, 0
         ];
 
-        var states = new uint[StateCount];
+        var states = new ulong[StateCount * 2];
 
-        for (int i = 0; i < StateCount; i++)
+        for (int state = 0; state < StateCount; state++)
         {
-            states[i] = ((uint)qeValues[i] << 16)
-                | ((uint)nextMps[i] << 8)
-                | (uint)(nextLps[i] | (switchBits[i] << 7));
+            for (int mps = 0; mps < 2; mps++)
+            {
+                int indexAfterMps = (nextMps[state] * 2) + mps;
+                int indexAfterLps = (nextLps[state] * 2) + (mps ^ switchBits[state]);
+
+                states[(state * 2) + mps] = ((ulong)qeValues[state] << 48)
+                    | ((uint)indexAfterMps << 8)
+                    | ((uint)indexAfterLps << 1)
+                    | (uint)mps;
+            }
         }
 
         return states;
