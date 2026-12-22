@@ -9,9 +9,6 @@ namespace PdfPixel.Snap;
 /// </summary>
 internal sealed class SnapScratchBuffer
 {
-    /// <summary>
-    /// Initializes the buffers of a surface drawing its layers in <paramref name="memoryPool"/>.
-    /// </summary>
     public SnapScratchBuffer(PdfMemoryPool memoryPool) => MemoryPool = memoryPool;
 
     private readonly ScratchRow<float> _sourceTerms = new();

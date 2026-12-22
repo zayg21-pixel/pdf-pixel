@@ -22,11 +22,6 @@ internal readonly struct SnapBackdropGroupRowPainter : ISnapRowPainter
     private readonly float[] _backdropPixel;
     private readonly bool _writesOverBackdrop;
 
-    /// <summary>
-    /// Initializes a painter compositing <paramref name="group"/> with <paramref name="paint"/> over the backdrop of
-    /// <paramref name="backdropColor"/>, in the target's color space, and <paramref name="backdropAlpha"/>, painted
-    /// with <paramref name="backdropPaint"/>.
-    /// </summary>
     public SnapBackdropGroupRowPainter(PdfSnapSurface surface, SnapLayer group, PdfPaint paint, float[] backdropColor, float backdropAlpha, PdfPaint backdropPaint)
     {
         SnapLayer target = surface.Target;

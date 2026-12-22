@@ -56,10 +56,8 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Rasterizes the coverage of the uncolored <paramref name="glyph"/> painting <paramref name="glyphBounds"/> at the
-    /// placement of <paramref name="key"/>: its content drawn in an opaque color into a layer of its own, with no clip
-    /// or soft mask, and the layer's alpha taken as coverage. Returns <see langword="null"/> when it covers more than
-    /// <paramref name="maximumArea"/> pixels.
+    /// Rasterizes the coverage of the uncolored <paramref name="glyph"/> at the placement of <paramref name="key"/>, or
+    /// returns <see langword="null"/> when it covers more than <paramref name="maximumArea"/> pixels.
     /// </summary>
     private SnapStencil? RasterizeType3Stencil(PdfType3Glyph glyph, in SnapType3StencilKey key, in PdfRectangle glyphBounds, int maximumArea)
     {
@@ -105,9 +103,6 @@ public sealed partial class PdfSnapSurface
         }
     }
 
-    /// <summary>
-    /// Returns the stencil of a glyph that covers no pixel.
-    /// </summary>
     private SnapStencil CreateEmptyType3Stencil()
     {
         using PdfMemoryBlock working = Scratch.MemoryPool.Rent(SnapStencilSink.GetWorkingLength(PdfIntegerRectangle.Empty), (int)PdfSnapMemoryCategory.Rasterization);

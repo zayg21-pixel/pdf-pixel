@@ -9,9 +9,8 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Snap.Shading;
 
 /// <summary>
-/// The converted colors of a shading function of one input along a parameter from 0 to 1, evaluated at the device
-/// resolution the parameter runs across: one entry per device pixel, or several per pixel when the function is
-/// filtered, with the running sums of the entries the filter averages.
+/// The converted colors of a one-input shading function along a parameter from 0 to 1: one entry per device pixel, or
+/// several per pixel when the function is filtered.
 /// </summary>
 internal sealed class SnapGradientRamp : IDisposable
 {
@@ -26,13 +25,6 @@ internal sealed class SnapGradientRamp : IDisposable
     private readonly float _lastEntry;
     private readonly float _halfSpanScale;
 
-    /// <summary>
-    /// Initializes a ramp of <paramref name="function"/> over <paramref name="domain"/>, which the parameter runs
-    /// across in <paramref name="deviceLength"/> device pixels, filtered when <paramref name="antiAlias"/> is set, its
-    /// buffers rented from <paramref name="memoryPool"/>. <paramref name="filterWidth"/> is the range of t every pixel
-    /// spans when it is the same across the shading: the entries are then filtered over it once, and
-    /// <see cref="CopyColor"/> takes a width of 0; null when the width varies per pixel.
-    /// </summary>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif

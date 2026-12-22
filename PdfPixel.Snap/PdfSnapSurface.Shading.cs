@@ -74,9 +74,7 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Returns the pixels of <paramref name="geometry"/> within the draw limits that <paramref name="shading"/>,
-    /// placed on the device by <paramref name="shadingToDevice"/>, can paint: those its bounding box touches when it has
-    /// a background, otherwise those its bounds touch, all of them when it has neither.
+    /// Returns the pixels of <paramref name="geometry"/> within the draw limits that <paramref name="shading"/> can paint.
     /// </summary>
     private PdfIntegerRectangle GetShadingBounds<TGeometry>(TGeometry geometry, PdfShading shading, in PdfMatrix shadingToDevice, PdfColor? background)
         where TGeometry : ISnapGeometry
@@ -232,9 +230,6 @@ public sealed partial class PdfSnapSurface
         }
     }
 
-    /// <summary>
-    /// Returns <paramref name="color"/>, in the shading's color space, converted to the target's.
-    /// </summary>
     private float[] ConvertShadingColor(in PdfColor color, SnapColorConverter converter)
     {
         ReadOnlySpan<float> components = color.Components.Span;

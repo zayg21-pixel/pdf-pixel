@@ -14,11 +14,6 @@ internal sealed class SnapGraphicsState : IDisposable
     private bool _ownsClip;
     private bool _ownsSoftMask;
 
-    /// <summary>
-    /// Initializes the state of drawing into <paramref name="target"/> under the identity matrix, with no clip, tint or
-    /// soft mask, in a root host whose device colors are interpreted in the color spaces
-    /// <paramref name="deviceColorMapping"/> gives them, within <paramref name="visibleRegion"/>.
-    /// </summary>
     public SnapGraphicsState(SnapLayer target, PdfDeviceColorMapping deviceColorMapping, PdfRectangle? visibleRegion)
         : this(target, new SnapHost(saveCount: 0, deviceColorMapping), visibleRegion)
     {

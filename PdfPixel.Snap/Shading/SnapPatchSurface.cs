@@ -79,9 +79,6 @@ internal readonly struct SnapPatchSurface
 
     private static ref Vector4 GetRows(ref Matrix4x4 matrix) => ref Unsafe.As<Matrix4x4, Vector4>(ref matrix);
 
-    /// <summary>
-    /// Returns the largest of the four values of <paramref name="vector"/>.
-    /// </summary>
     private static float GetLargest(Vector4 vector) => MathF.Max(MathF.Max(vector.X, vector.Y), MathF.Max(vector.Z, vector.W));
 
     /// <summary>

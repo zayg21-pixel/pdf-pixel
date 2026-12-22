@@ -14,10 +14,6 @@ internal sealed class SnapStencil : IDisposable
     private readonly int _valuesOffset;
     private readonly int _runsOffset;
 
-    /// <summary>
-    /// Initializes a stencil over <paramref name="block"/>, laid out as <see cref="GetLength"/> says; the stencil owns
-    /// the block from now on.
-    /// </summary>
     public SnapStencil(int left, int top, int width, int height, in PdfMemoryBlock block)
     {
         Left = left;

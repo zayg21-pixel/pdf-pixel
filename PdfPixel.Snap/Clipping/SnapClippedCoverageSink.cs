@@ -14,11 +14,6 @@ internal struct SnapClippedCoverageSink<TSink> : ISnapCoverageSink
     private readonly PdfMemoryBlock _row;
     private TSink _sink;
 
-    /// <summary>
-    /// Initializes a sink passing rows on to <paramref name="sink"/> intersected with <paramref name="clip"/>, merging
-    /// each in <paramref name="row"/>, of <see cref="SnapClipRuns.GetRowLength"/> bytes for the width of
-    /// <paramref name="clip"/>.
-    /// </summary>
     public SnapClippedCoverageSink(SnapClip clip, in PdfMemoryBlock row, TSink sink)
     {
         _clip = clip;

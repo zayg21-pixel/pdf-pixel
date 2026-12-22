@@ -14,9 +14,6 @@ internal sealed class SnapResultRows : IPdfImageRowSource
     private readonly int _byteOffset;
     private readonly int _rowLength;
 
-    /// <summary>
-    /// Initializes the rows of <paramref name="rectangle"/>, given in the pixels of <paramref name="result"/>.
-    /// </summary>
     public SnapResultRows(PdfImageSamples result, in PdfIntegerRectangle rectangle)
     {
         int pixelBytes = result.RowBytes / result.Width;

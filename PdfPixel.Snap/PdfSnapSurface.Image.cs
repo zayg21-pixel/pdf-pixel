@@ -23,10 +23,7 @@ public sealed partial class PdfSnapSurface
     /// Draws <paramref name="samples"/> over the unit square, its first row at the top, averaging samples where a pixel
     /// covers more than one; an alpha channel is the samples' soft mask.
     /// </summary>
-    /// <param name="samples">
-    /// Integer samples holding each component of the paint's color space once, in any order, and at most one alpha
-    /// channel.
-    /// </param>
+    /// <param name="samples">Integer samples of the paint's color space components, in any order, and at most one alpha.</param>
     /// <param name="matrix">The matrix from the unit square to current user space.</param>
     /// <param name="paint">The paint whose color space the samples are in, composited with its alpha and blend mode.</param>
     /// <param name="interpolate">Whether the samples are interpolated where they are enlarged.</param>

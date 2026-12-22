@@ -15,9 +15,7 @@ namespace PdfPixel.Snap;
 public sealed partial class PdfSnapSurface
 {
     /// <summary>
-    /// Draws the content of a host over its backdrop, when it has one, filling the clip: through its transparency group
-    /// as one element over its own extent, or the backdrop's, within the clip, or, with no transparency group or on a
-    /// surface without pixels, straight into the target.
+    /// Draws the content of a host over its backdrop, when it has one, filling the clip.
     /// </summary>
     private void DrawGroup(DrawGroupCommand command, PdfPaint paint)
     {
@@ -164,11 +162,8 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Draws <paramref name="geometry"/> with the content of <paramref name="host"/> as its source, in the content space
-    /// its group's matrix places on <paramref name="placement"/>, composited as <paramref name="resolvedGroup"/>, its
-    /// colors replaced by <paramref name="tintPaint"/>'s when it has one, over <paramref name="geometry"/> filled with
-    /// <paramref name="backdropPaint"/> when it has one: its elements straight into the target when that composites the
-    /// same, otherwise through the group's layer.
+    /// Draws <paramref name="geometry"/> with the content of <paramref name="host"/> as its source, composited as
+    /// <paramref name="resolvedGroup"/> over <paramref name="backdropPaint"/> when it has one.
     /// </summary>
     private void DrawHostWithPaint<TGeometry>(
         TGeometry geometry,
@@ -219,17 +214,12 @@ public sealed partial class PdfSnapSurface
         }
     }
 
-    /// <summary>
-    /// Resolves <paramref name="transparencyGroup"/>, declared by the host of <paramref name="group"/>, in the target.
-    /// </summary>
     private SnapLayerGroup ResolveGroup(PdfGroup group, PdfTransparencyGroupContext transparencyGroup)
         => SnapLayerGroup.Resolve(transparencyGroup, _state.Target, GetHostMapping(group));
 
     /// <summary>
-    /// Resolves <paramref name="transparencyGroup"/>, the group of <paramref name="command"/>, in the target. The page
-    /// group, while overprint is applied, keeps the spot colorants its resources and the hosts nested in them declare
-    /// and, when its content overprints and it declares no color space, blends in DeviceCMYK, the native color space of
-    /// the press it is made for.
+    /// Resolves <paramref name="transparencyGroup"/> in the target; under overprint the page group keeps its declared
+    /// spot colorants and, when its content overprints and it declares no color space, blends in DeviceCMYK.
     /// </summary>
     private SnapLayerGroup ResolveHostGroup(DrawGroupCommand command, PdfTransparencyGroupContext transparencyGroup)
     {
@@ -252,9 +242,7 @@ public sealed partial class PdfSnapSurface
 
     /// <summary>
     /// Returns whether compositing <paramref name="host"/> as <paramref name="resolvedGroup"/> equals compositing its
-    /// elements straight into the target with the group's paint applied to each, under no soft mask, its content,
-    /// placed by <paramref name="placement"/>, wholly inside the geometry and the group keeping the target's spot
-    /// colorants.
+    /// elements straight into the target with the group's paint applied to each.
     /// </summary>
     private bool ComposesAsElements<TGeometry>(
         TGeometry geometry,
@@ -281,9 +269,7 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Returns whether <paramref name="recording"/> is one element whose paints, the stroke paint of a fill and stroke
-    /// included, are of Normal blend mode, their alpha taken as shape as the group's is, overprinting only in a
-    /// non-isolated group, whose backdrop is the target's, in the target's color space.
+    /// Returns whether <paramref name="recording"/> is one element that composites the same without its group.
     /// </summary>
     private bool ComposesAsSingleElement(PdfCommandRecorder recording, SnapLayerGroup resolvedGroup, PdfPaint paint)
     {
@@ -313,9 +299,7 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Returns whether <paramref name="resolvedGroup"/> composites as its elements (ISO 32000-2 11.4.8 NOTE 5): a
-    /// non-isolated group with the knockout attribute of the target, composited with Normal and shape and opacity 1,
-    /// within a rectangle clip.
+    /// Returns whether <paramref name="resolvedGroup"/> composites as its elements (ISO 32000-2 11.4.8 NOTE 5).
     /// </summary>
     private bool ComposesAsGroupElements(SnapLayerGroup resolvedGroup, PdfPaint paint)
     {

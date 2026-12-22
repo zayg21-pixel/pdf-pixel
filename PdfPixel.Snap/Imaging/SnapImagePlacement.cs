@@ -8,9 +8,7 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Snap.Imaging;
 
 /// <summary>
-/// Places one source of an image on the device: each device pixel takes the sample of the grid the source is sized
-/// to that its center maps to. The grid rows a device row reaches over the visible area are its band; rows before the
-/// band of the current and every later device row are dropped.
+/// Places one source of an image on the device: each device pixel takes the grid sample its center maps to.
 /// </summary>
 internal sealed class SnapImagePlacement : IDisposable
 {
@@ -25,11 +23,6 @@ internal sealed class SnapImagePlacement : IDisposable
     private readonly int _gridHeight;
     private readonly float _lastBandStart;
 
-    /// <summary>
-    /// Initializes the placement over <paramref name="visibleArea"/> of the grid <paramref name="rows"/> hold,
-    /// <paramref name="gridWidth"/> by <paramref name="gridHeight"/> samples, device pixels mapped onto it by
-    /// <paramref name="deviceToGrid"/>; the rows keep <see cref="GetKeptRowCount"/> of them, and the placement owns them.
-    /// </summary>
     public SnapImagePlacement(PdfImageOutputRows rows, in PdfMatrix deviceToGrid, in PdfIntegerRectangle visibleArea, int gridWidth, int gridHeight)
     {
         _rows = rows;
@@ -44,9 +37,8 @@ internal sealed class SnapImagePlacement : IDisposable
     public int ChannelCount { get; }
 
     /// <summary>
-    /// Returns the grid rows a placement over <paramref name="visibleArea"/> through <paramref name="deviceToGrid"/>
-    /// keeps at once, at most <paramref name="gridHeight"/>: from the first row any later device row needs to the last
-    /// row of the current band. A band spanning d rows crosses at most ⌊d⌋ + 2 rows, one when it stays on one row.
+    /// Returns how many grid rows, at most <paramref name="gridHeight"/>, a placement over <paramref name="visibleArea"/>
+    /// through <paramref name="deviceToGrid"/> keeps at once.
     /// </summary>
     public static int GetKeptRowCount(in PdfMatrix deviceToGrid, in PdfIntegerRectangle visibleArea, int gridHeight)
     {

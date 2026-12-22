@@ -246,12 +246,8 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Makes the content drawn next, under the current device matrix and starting at the current save count, the host
-    /// of <paramref name="group"/>: the current device matrix the base of the patterns it paints with, device colors
-    /// interpreted in its default color spaces, then the root mapping, its colors replaced by
-    /// <paramref name="tintPaint"/>'s when it has one, its elements drawn with <paramref name="groupPaint"/> when it has
-    /// one. An uncolored host paints only in the tint, so the base stays the one of the host the tint comes from. Content
-    /// within a Type 3 glyph stays glyph content.
+    /// Makes the content drawn next the host of <paramref name="group"/>, its colors replaced by
+    /// <paramref name="tintPaint"/>'s and its elements drawn with <paramref name="groupPaint"/> when given.
     /// </summary>
     private void EnterHost(PdfGroup group, PdfPaint? tintPaint, PdfPaint? groupPaint, bool isType3Glyph)
     {

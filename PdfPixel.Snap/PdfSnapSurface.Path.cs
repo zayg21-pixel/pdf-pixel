@@ -86,11 +86,6 @@ public sealed partial class PdfSnapSurface
         }
     }
 
-    /// <summary>
-    /// Intersects the clip with the area <paramref name="outline"/> fills under <paramref name="deviceMatrix"/>; an
-    /// axis-aligned rectangle clips to whole pixels, without rasterizing within a rectangle clip, except in Type 3 glyph
-    /// content.
-    /// </summary>
     private void ApplyClip(PdfPath outline, in PdfMatrix deviceMatrix)
     {
         SnapClip? current = _state.Clip;
@@ -156,10 +151,8 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Returns the pen a stroke of <paramref name="lineWidth"/> is drawn with as its mark lands on the device pixels: the
-    /// outline width, and the matrix shaping the pen, identity for a circular pen and a scaling for an elliptical one. A
-    /// pen covering less than one device pixel along an axis is widened to cover exactly one, so a line width of zero or
-    /// less, the PDF hairline, is one device pixel on both axes.
+    /// Returns the pen a stroke of <paramref name="lineWidth"/> is drawn with: the outline width and the matrix shaping
+    /// it, at least one device pixel across each axis.
     /// </summary>
     private (float Width, PdfMatrix Matrix) GetStrokePen(float lineWidth)
     {

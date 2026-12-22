@@ -13,9 +13,6 @@ internal sealed class SnapSoftMask : IPdfImageRowTarget, IDisposable
 {
     private readonly PdfMemoryBlock _block;
 
-    /// <summary>
-    /// Initializes a mask whose values are rented from <paramref name="scratch"/>; they are undefined until written.
-    /// </summary>
     public SnapSoftMask(in PdfIntegerRectangle bounds, float outsideValue, SnapScratchBuffer scratch)
     {
         Bounds = bounds;

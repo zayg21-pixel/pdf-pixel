@@ -17,9 +17,6 @@ internal readonly struct SnapShadingPainter<TSampler> : ISnapRowPainter
     private readonly SnapShadingArea _area;
     private readonly TSampler _sampler;
 
-    /// <summary>
-    /// Initializes a painter of the colors <paramref name="sampler"/> gives over <paramref name="area"/>.
-    /// </summary>
     public SnapShadingPainter(in SnapShadingArea area, TSampler sampler)
     {
         _area = area;

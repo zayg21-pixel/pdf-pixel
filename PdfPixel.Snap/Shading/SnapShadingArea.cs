@@ -8,11 +8,6 @@ namespace PdfPixel.Snap.Shading;
 /// </summary>
 internal readonly struct SnapShadingArea
 {
-    /// <summary>
-    /// Initializes the area of a shading painting within <paramref name="bounds"/>, and within <paramref name="box"/>
-    /// when it has one, over the converted <paramref name="background"/> when it has one, composited as
-    /// <paramref name="element"/>.
-    /// </summary>
     public SnapShadingArea(PdfSnapSurface surface, in PdfIntegerRectangle bounds, SnapShadingBox? box, float[]? background, in SnapElement element)
     {
         Surface = surface;

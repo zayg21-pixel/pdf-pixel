@@ -13,11 +13,6 @@ internal readonly struct SnapOutlineSource : ISnapCoverageSource
     private readonly bool _areaCoverage;
     private readonly PdfIntegerRectangle _limits;
 
-    /// <summary>
-    /// Initializes the coverage of the outline of <paramref name="edges"/> under <paramref name="fillType"/> within
-    /// <paramref name="limits"/>, produced by <paramref name="rasterizer"/>, by area when <paramref name="areaCoverage"/>
-    /// is set.
-    /// </summary>
     public SnapOutlineSource(SnapRasterizer rasterizer, SnapEdgeList edges, PdfPathFillType fillType, bool areaCoverage, in PdfIntegerRectangle limits)
     {
         _rasterizer = rasterizer;

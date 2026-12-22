@@ -12,10 +12,8 @@ namespace PdfPixel.Snap.Transparency;
 internal sealed partial class SnapLayer
 {
     /// <summary>
-    /// Returns the converter for a closed <paramref name="group"/>'s colors and spot colorants into
-    /// <see cref="ColorSpace"/> and this layer's spot colorants (11.7.2, 11.7.3), each layer's device colors interpreted
-    /// in its own mapping, or <see langword="null"/> when both composite in the same color space with the same spot
-    /// colorants.
+    /// Returns the converter for a closed <paramref name="group"/>'s colors and spot colorants into this layer's (11.7.2,
+    /// 11.7.3), or <see langword="null"/> when both match.
     /// </summary>
     public SnapColorConverter? GetGroupConverter(SnapLayer group, PdfPaint paint)
     {
@@ -98,10 +96,8 @@ internal sealed partial class SnapLayer
     }
 
     /// <summary>
-    /// Composites a run of a closed group into this layer with Normal, coverage and mask 1 over an opaque backdrop
-    /// painted first, <paramref name="backdrop"/> its components in <see cref="ColorSpace"/> followed by alpha 1:
-    /// P = f·Pg + (1 − f·αg)·B with f the paint's alpha, written without reading the run, its group shape and group
-    /// alpha 1.
+    /// Composites a run of a closed group with Normal over the opaque <paramref name="backdrop"/>:
+    /// P = f·Pg + (1 − f·αg)·B, with f the paint's alpha.
     /// </summary>
     public void ComposeGroupRowOverBackdrop(
         int y,

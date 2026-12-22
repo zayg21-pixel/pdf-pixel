@@ -141,10 +141,6 @@ public sealed partial class PdfSnapSurface
         }
     }
 
-    /// <summary>
-    /// Rasterizes the glyph of <paramref name="key"/> straight into <paramref name="sink"/> through
-    /// <paramref name="devicePlacement"/>.
-    /// </summary>
     private void DrawGlyphOutline<TSink>(in SnapGlyphStencilKey key, in PdfMatrix devicePlacement, in PdfIntegerRectangle limits, ref TSink sink)
         where TSink : ISnapCoverageSink
     {
@@ -187,9 +183,6 @@ public sealed partial class PdfSnapSurface
         }
     }
 
-    /// <summary>
-    /// Opens the knockout group of <paramref name="textObject"/> over <paramref name="bounds"/> and makes it the target.
-    /// </summary>
     private void OpenTextObjectGroup(SnapTextObject textObject, in PdfIntegerRectangle bounds)
     {
         SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(TextObjectGroup, textObject.Parent, _state.Host.DeviceColorMapping);
@@ -208,9 +201,8 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Ends the text object open in the host drawn now, when there is one, compositing its knockout group with Normal,
-    /// alpha 1 and no soft mask (ISO 32000-2 9.3.8), then intersecting the clip with the outlines its glyphs added, as
-    /// one path by the non-zero winding rule (9.3.6).
+    /// Ends the text object open in the current host: composites its knockout group (ISO 32000-2 9.3.8) and clips to
+    /// the outlines its glyphs added (9.3.6).
     /// </summary>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]

@@ -13,15 +13,11 @@ public sealed partial class PdfSnapSurface
     public void ToImageSamples(PdfImageSamples samples) => ToImageSamples(new PdfIntegerRectangle(0, 0, Width, Height), samples);
 
     /// <summary>
-    /// Converts <paramref name="region"/> of the root layer into <paramref name="samples"/>, as
-    /// <see cref="PdfImageSamplesConverter"/> converts the root's premultiplied float samples; samples without alpha
-    /// receive the root as composited over black.
+    /// Converts <paramref name="region"/> of the root layer into <paramref name="samples"/>; samples without alpha
+    /// receive the root composited over black.
     /// </summary>
     /// <param name="region">The pixels to convert, within the surface.</param>
-    /// <param name="samples">
-    /// The samples to write, the size of <paramref name="region"/>: any of the root's components and its alpha, in any
-    /// order.
-    /// </param>
+    /// <param name="samples">The samples to write, the size of <paramref name="region"/>, in any of the root's components.</param>
     public void ToImageSamples(in PdfIntegerRectangle region, PdfImageSamples samples)
     {
         if (samples == null)

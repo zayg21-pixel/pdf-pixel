@@ -8,10 +8,8 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Snap.Transparency;
 
 /// <summary>
-/// Compositing a closed group as one element of its parent (ISO 32000-2 11.4.8) on premultiplied color (P = α·C): the
-/// Normal reduction straight from the group's premultiplied result, each pixel composited as one vector, and the
-/// group's result read back as an element's color and alpha, its initial backdrop removed and its colors converted to
-/// the parent's color space. A result holds per pixel the premultiplied components followed by alpha.
+/// Compositing a closed group as one element of its parent (ISO 32000-2 11.4.8) on premultiplied color (P = α·C), and
+/// reading its result back as an element's color and alpha.
 /// </summary>
 internal static class SnapGroupCompositing
 {

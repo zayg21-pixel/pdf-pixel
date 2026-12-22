@@ -131,10 +131,6 @@ public sealed partial class PdfSnapSurface
         }
     }
 
-    /// <summary>
-    /// Writes the mask values of the <paramref name="painted"/> pixels of the mask group's <paramref name="layer"/> into
-    /// <paramref name="mask"/>.
-    /// </summary>
     private void WriteMaskValues(PdfSoftMaskSource source, SnapLayer layer, in PdfIntegerRectangle painted, SnapSoftMask mask)
     {
         PdfIntegerRectangle layerBounds = layer.Bounds;

@@ -110,10 +110,6 @@ internal readonly struct SnapComponentsLayout : ISnapComponentLayout
         }
     }
 
-    /// <summary>
-    /// Writes the first <paramref name="laneCount"/> lanes of <paramref name="color"/>, at most four, to
-    /// <paramref name="values"/>.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void StoreLanes(ref float values, int laneCount, Vector4 color)
     {

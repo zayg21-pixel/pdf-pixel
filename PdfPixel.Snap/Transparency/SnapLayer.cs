@@ -13,10 +13,8 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Snap.Transparency;
 
 /// <summary>
-/// A transparency group being painted (ISO 32000-2 11.4): its result is premultiplied float samples in its blending
-/// space, kept with the group shape when asked and, when it has a backdrop, the group alpha. A non-isolated group over
-/// a transparent backdrop is stored as isolated (11.4.5). The result is the caller's: disposing the layer returns only
-/// its working planes.
+/// A transparency group being painted (ISO 32000-2 11.4): premultiplied float samples in its blending space, with the
+/// group shape and group alpha when kept.
 /// </summary>
 internal sealed partial class SnapLayer : IDisposable
 {
@@ -185,17 +183,15 @@ internal sealed partial class SnapLayer : IDisposable
     }
 
     /// <summary>
-    /// Returns the converter of <paramref name="paint"/> into the layer's components, device colors of the paint
-    /// interpreted in the color spaces <paramref name="mapping"/> gives them, then <paramref name="transferFunction"/>
-    /// applied when there is one.
+    /// Returns the converter of <paramref name="paint"/> into the layer's components through <paramref name="mapping"/>
+    /// and <paramref name="transferFunction"/>.
     /// </summary>
     public SnapColorConverter GetConverter(PdfPaint paint, PdfDeviceColorMapping mapping, PdfTransferFunction? transferFunction)
         => GetConverter(paint, mapping, SnapSpotColorants.Empty, transferFunction);
 
     /// <summary>
     /// Returns the converter of <paramref name="paint"/>, followed by <paramref name="spotColorants"/>, into the layer's
-    /// components, device colors of the paint interpreted in the color spaces <paramref name="mapping"/> gives them,
-    /// then <paramref name="transferFunction"/> applied when there is one.
+    /// components.
     /// </summary>
     private SnapColorConverter GetConverter(
         PdfPaint paint,
@@ -284,9 +280,8 @@ internal sealed partial class SnapLayer : IDisposable
     }
 
     /// <summary>
-    /// Opens <paramref name="group"/> over <paramref name="bounds"/> as an element composited later, keeping its group
-    /// shape when <paramref name="keepsShape"/> is set, in <paramref name="result"/>, the caller's, which it sets to the
-    /// initial backdrop: taken from <paramref name="parent"/> for a non-isolated group, transparent otherwise.
+    /// Opens <paramref name="group"/> over <paramref name="bounds"/> as an element composited later, setting
+    /// <paramref name="result"/> to its initial backdrop.
     /// </summary>
     public static SnapLayer OpenElement(
         PdfImageSamples result,

@@ -7,9 +7,7 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Snap.Transparency;
 
 /// <summary>
-/// The pixels of a layer's result, read and written as runs of premultiplied float components followed by alpha, in
-/// device coordinates of the layer's bounds. Samples of another layout are converted run by run: read into a copy, and
-/// a run open for change written back when it ends.
+/// The pixels of a layer's result, read and written as runs of premultiplied float components followed by alpha.
 /// </summary>
 internal sealed class SnapLayerPixels
 {
@@ -26,10 +24,6 @@ internal sealed class SnapLayerPixels
     private float[] _readValues = [];
     private float[] _runValues = [];
 
-    /// <summary>
-    /// Initializes the pixels of <paramref name="samples"/> covering <paramref name="bounds"/>, holding
-    /// <paramref name="componentCount"/> components and alpha.
-    /// </summary>
     public SnapLayerPixels(PdfImageSamples samples, in PdfIntegerRectangle bounds, int componentCount)
     {
         _samples = samples;

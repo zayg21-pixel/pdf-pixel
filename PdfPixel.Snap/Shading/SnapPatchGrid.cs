@@ -26,17 +26,9 @@ internal readonly struct SnapPatchGrid
     public int VSubdivisions { get; }
 
     /// <summary>
-    /// Returns the grid <paramref name="surface"/> is subdivided into. A cubic whose control polygon's second
-    /// differences reach D strays at most 3·D / (4·n²) from its chords when split into n pieces, which sets the
-    /// subdivisions along u (the rows) and v (the columns) against <see cref="PdfSnapGrid.FlatnessTolerance"/>. A cell
-    /// split into two triangles strays at most a quarter of its twist: the surface's, up to 9 times the control net's
-    /// largest mixed difference, and the corner values' c00 − c03 + c33 − c30 against
-    /// <paramref name="valueTolerances"/>, over the cells, which raises both counts together. No axis is split finer
-    /// than the pixels the patch spans.
+    /// Returns the grid <paramref name="surface"/> is subdivided into: its triangles within
+    /// <see cref="PdfSnapGrid.FlatnessTolerance"/> of the surface and its colors within <paramref name="valueTolerances"/>.
     /// </summary>
-    /// <param name="surface">The patch's surface on the device.</param>
-    /// <param name="valueCorners">The corners p00, p03, p33 and p30 of each vertex value.</param>
-    /// <param name="valueTolerances">The largest error of each vertex value.</param>
     public static SnapPatchGrid Create(in SnapPatchSurface surface, in ReadOnlySpan<Vector4> valueCorners, in ReadOnlySpan<float> valueTolerances)
     {
         float uSubdivisions = MathF.Max(1, MathF.Ceiling(MathF.Sqrt(3 * surface.UCurvature / (4 * PdfSnapGrid.FlatnessTolerance))));

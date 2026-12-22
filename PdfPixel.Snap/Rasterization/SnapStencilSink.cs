@@ -19,10 +19,6 @@ internal struct SnapStencilSink : ISnapCoverageSink
     private int _runCount;
     private int _nextRow;
 
-    /// <summary>
-    /// Initializes a sink for the pixels of <paramref name="bounds"/>, relative to the whole pixel the shape's origin
-    /// is placed in, collecting into <paramref name="working"/> of <see cref="GetWorkingLength"/> bytes.
-    /// </summary>
     public SnapStencilSink(in PdfIntegerRectangle bounds, in PdfMemoryBlock working)
     {
         _bounds = bounds;

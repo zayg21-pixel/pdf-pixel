@@ -11,11 +11,6 @@ internal readonly struct SnapCubicCurve
     private readonly Vector4 _x;
     private readonly Vector4 _y;
 
-    /// <summary>
-    /// Creates the curve of four control points.
-    /// </summary>
-    /// <param name="x">The x coordinates of the four control points.</param>
-    /// <param name="y">The y coordinates of the four control points.</param>
     public SnapCubicCurve(Vector4 x, Vector4 y)
     {
         _x = x;

@@ -16,9 +16,8 @@ namespace PdfPixel.Snap;
 public sealed partial class PdfSnapSurface
 {
     /// <summary>
-    /// Returns the painter of a color image, its soft mask or opacity channel as mask (ISO 32000-2 11.6.4.3) and color
-    /// key as shape (11.6.4.2), or <see langword="null"/> when its color space paints nothing (8.6.6.4) or the tint in
-    /// effect gives no color.
+    /// Returns the painter of a color image with its masks (ISO 32000-2 11.6.4), or <see langword="null"/> when it
+    /// paints nothing (8.6.6.4).
     /// </summary>
     private SnapImagePainter? CreateImagePainter(IPdfImageDecoder decoder, IPdfImageDecoder? maskDecoder, PdfPaint paint, in SnapImageArea area)
     {
@@ -167,9 +166,8 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Returns where an image lands. By the image rule, the same for color images and stencil masks: the whole pixels of
-    /// an image along the device axes, quarter turns included, and the outline by pixel centers of any other. By the
-    /// glyph rule: every pixel its exact outline touches.
+    /// Returns where an image lands: whole pixels along the device axes, otherwise its outline by pixel centers; by the
+    /// glyph rule, every pixel its exact outline touches.
     /// </summary>
     private SnapImageArea GetImageArea(in PdfMatrix unitToDevice, in PdfRectangle footprint, in PdfIntegerRectangle bounds, bool byGlyphRule)
     {

@@ -50,9 +50,6 @@ internal readonly struct SnapShadingBoxSide
         return new Vector2(minimumX, maximumX);
     }
 
-    /// <summary>
-    /// Returns the x of the side at <paramref name="y"/>, between the top and bottom corners.
-    /// </summary>
     private float GetX(float y)
     {
         if (y < _middleY)

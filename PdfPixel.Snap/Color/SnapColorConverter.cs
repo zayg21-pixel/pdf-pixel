@@ -31,10 +31,6 @@ internal sealed class SnapColorConverter
     private readonly bool _paintsAllSpotColorants;
     private readonly float _unpaintedProcessValue;
 
-    /// <summary>
-    /// Initializes the converter <paramref name="key"/> identifies, mixing the source's spot colorants with
-    /// <paramref name="spotMixer"/> when the key mixes them.
-    /// </summary>
     public SnapColorConverter(in SnapColorConverterKey key, SnapSpotMixer? spotMixer)
     {
         int targetComponentCount = key.TargetColorSpace.Components;

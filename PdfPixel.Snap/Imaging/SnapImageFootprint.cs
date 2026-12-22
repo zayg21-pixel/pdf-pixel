@@ -4,9 +4,8 @@ using PdfPixel.Snap.Rasterization;
 namespace PdfPixel.Snap.Imaging;
 
 /// <summary>
-/// The device pixels an image covers. By the image rule, the same for color images and stencil masks: whole pixels
-/// when the image lies along the device axes, otherwise its outline by pixel centers, at least one pixel across. By the
-/// glyph rule of a Type 3 glyph's stencil mask: its exact outline, antialiased or by pixel centers.
+/// The device pixels an image covers: whole pixels along the device axes, otherwise its outline by pixel centers, at
+/// least one pixel across; for a Type 3 glyph's stencil mask, its exact outline.
 /// </summary>
 internal readonly struct SnapImageFootprint
 {
@@ -14,9 +13,6 @@ internal readonly struct SnapImageFootprint
     private readonly PdfMatrix _unitToDevice;
     private readonly bool _isGlyphOutline;
 
-    /// <summary>
-    /// Initializes the footprint of an image by the image rule.
-    /// </summary>
     public SnapImageFootprint(PdfIntegerRectangle? pixels, in PdfRectangle footprint, in PdfMatrix unitToDevice)
     {
         Pixels = pixels;

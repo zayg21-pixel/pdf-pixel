@@ -6,9 +6,7 @@ using System;
 namespace PdfPixel.Snap.Transparency;
 
 /// <summary>
-/// The group a layer composites as, resolved against the layer it opens in: its blending color space and the mapping
-/// its device colors are interpreted in, whether it is isolated and whether it is knockout (ISO 32000-2 11.4.5, 11.4.6,
-/// 11.7.2).
+/// The group a layer composites as, resolved against the layer it opens in (ISO 32000-2 11.4.5, 11.4.6, 11.7.2).
 /// </summary>
 internal sealed class SnapLayerGroup
 {
@@ -57,9 +55,8 @@ internal sealed class SnapLayerGroup
     public bool Knockout { get; }
 
     /// <summary>
-    /// Resolves <paramref name="group"/> opened in <paramref name="parent"/>, or as a root without one, declared by a
-    /// host whose device colors are interpreted in <paramref name="hostMapping"/>: a color space the group declares is
-    /// interpreted in that mapping (11.6.6, Table 147), one it takes from its parent in the parent's.
+    /// Resolves <paramref name="group"/> opened in <paramref name="parent"/>, or as a root without one; a color space it
+    /// declares is interpreted in <paramref name="hostMapping"/> (11.6.6, Table 147).
     /// </summary>
     public static SnapLayerGroup Resolve(PdfTransparencyGroupContext group, SnapLayer? parent, PdfDeviceColorMapping hostMapping)
     {
@@ -95,9 +92,8 @@ internal sealed class SnapLayerGroup
         => new(colorSpace, DeviceColorMapping, Isolated, Knockout, SpotColorants);
 
     /// <summary>
-    /// Returns the color space an isolated group declares to composite in (11.7.2), a device space replaced by the
-    /// nearest CIE-based ancestor's of as many colorants, or <see langword="null"/> when the group takes its parent's:
-    /// it is not isolated or declares none.
+    /// Returns the color space an isolated group declares to composite in (11.7.2), or <see langword="null"/> when it
+    /// takes its parent's.
     /// </summary>
     private static PdfColorSpaceConverter? GetDeclaredColorSpace(PdfTransparencyGroupContext group, SnapLayer? parent, bool isolated)
     {

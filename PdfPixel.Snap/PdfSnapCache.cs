@@ -11,10 +11,8 @@ using System.Collections.Generic;
 namespace PdfPixel.Snap;
 
 /// <summary>
-/// What <see cref="PdfSnapSurface"/>s reuse across draws: the glyph stencils of every typeface, those of uncolored
-/// Type 3 glyphs and the rasters of colored ones, each up to <see cref="GlyphStencilCapacity"/>, and the color
-/// converters of every color space and set of device profiles the drawn commands use, built on first use and kept until
-/// <see cref="Clear"/>.
+/// What <see cref="PdfSnapSurface"/>s reuse across draws: glyph stencils and Type 3 rasters, up to
+/// <see cref="GlyphStencilCapacity"/>, and color converters, kept until <see cref="Clear"/>.
 /// </summary>
 public sealed class PdfSnapCache
 {
@@ -32,8 +30,7 @@ public sealed class PdfSnapCache
     }
 
     /// <summary>
-    /// Initializes a cache keeping <paramref name="glyphStencilCapacity"/> bytes of glyph stencils, of glyphs covering up
-    /// to <paramref name="maximumGlyphStencilArea"/> pixels.
+    /// Initializes a cache with the given glyph stencil limits.
     /// </summary>
     /// <param name="glyphStencilCapacity">The bytes of glyph stencils kept at most.</param>
     /// <param name="maximumGlyphStencilArea">The pixels a glyph covers at most to be kept as a stencil.</param>

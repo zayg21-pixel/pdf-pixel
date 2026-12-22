@@ -25,9 +25,8 @@ internal sealed class SnapSpotColorants : IEquatable<SnapSpotColorants>
     public PdfNamedColorant this[int index] => _colorants[index];
 
     /// <summary>
-    /// Returns the spot colorants of the color spaces <paramref name="resources"/> and the hosts nested in them declare,
-    /// one per colorant name, as the first space naming it shows it, while all of a space's new colorants fit within
-    /// <see cref="MaximumCount"/>.
+    /// Returns one spot colorant per name the color spaces of <paramref name="resources"/> and its nested hosts declare,
+    /// as the first space naming it shows it, while a space's new colorants all fit within <see cref="MaximumCount"/>.
     /// </summary>
     public static SnapSpotColorants FromResources(PdfResourceNode resources)
     {

@@ -9,9 +9,7 @@ namespace PdfPixel.Snap.Transparency;
 
 /// <summary>
 /// Mixes a color with spot colorants into the process components of a target color space (ISO 32000-2 11.7.3), as
-/// Acrobat's overprint preview does: the process color in CIE XYZ, relative to the paper, multiplied by each colorant's
-/// solid (its alternate at tint 1) relative to its paper, laid down by the amount the target's DeviceGray profile gives
-/// its tint.
+/// Acrobat's overprint preview does.
 /// </summary>
 internal sealed class SnapSpotMixer
 {
@@ -25,10 +23,6 @@ internal sealed class SnapSpotMixer
     private readonly float _inverseGrayLuminanceRange;
     private readonly int _processComponentCount;
 
-    /// <summary>
-    /// Initializes the mixer of the colors <paramref name="key"/> converts, its conversions taken from
-    /// <paramref name="cache"/>.
-    /// </summary>
     public SnapSpotMixer(in SnapColorConverterKey key, PdfSnapCache cache)
     {
         SnapColorConverterKey fromProfileConnectionKey = new(
@@ -86,9 +80,6 @@ internal sealed class SnapSpotMixer
     /// </summary>
     private float GetInkAmount(float tint) => (_grayPaperLuminance - GetGrayLuminance(1 - Math.Min(tint, 1f))) * _inverseGrayLuminanceRange;
 
-    /// <summary>
-    /// Returns the luminance the DeviceGray profile gives <paramref name="gray"/>.
-    /// </summary>
     private float GetGrayLuminance(float gray) => Convert(_grayToProfileConnection, ref gray).Y;
 
     /// <summary>
@@ -149,9 +140,6 @@ internal sealed class SnapSpotMixer
         return cache.GetColorConverter(toProfileConnectionKey);
     }
 
-    /// <summary>
-    /// Returns the CIE XYZ <paramref name="toProfileConnection"/> gives the components at <paramref name="components"/>.
-    /// </summary>
     private static Vector4 Convert(SnapColorConverter toProfileConnection, ref float components)
     {
         Vector4 color = Vector4.Zero;

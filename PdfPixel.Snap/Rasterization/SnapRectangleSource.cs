@@ -10,9 +10,6 @@ internal readonly struct SnapRectangleSource : ISnapCoverageSource
     private readonly PdfIntegerRectangle _pixels;
     private readonly PdfIntegerRectangle _limits;
 
-    /// <summary>
-    /// Initializes the coverage of <paramref name="pixels"/> within <paramref name="limits"/>.
-    /// </summary>
     public SnapRectangleSource(in PdfIntegerRectangle pixels, in PdfIntegerRectangle limits)
     {
         _pixels = pixels;

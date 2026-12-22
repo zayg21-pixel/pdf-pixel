@@ -7,9 +7,7 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Snap.Rasterization;
 
 /// <summary>
-/// Scan converts outlines into coverage rows, top to bottom, holding only the current row, by area coverage or point
-/// sampling. Its edge list and working memory are rented from a memory pool, kept for the next outline and returned when
-/// the rasterizer is disposed.
+/// Scan converts outlines into coverage rows, top to bottom, by area coverage or point sampling.
 /// </summary>
 internal sealed partial class SnapRasterizer : IDisposable
 {
@@ -33,9 +31,6 @@ internal sealed partial class SnapRasterizer : IDisposable
     private int _touchedLeft;
     private int _touchedRight;
 
-    /// <summary>
-    /// Initializes a rasterizer renting its edge list and working memory from <paramref name="memoryPool"/>.
-    /// </summary>
     public SnapRasterizer(PdfMemoryPool memoryPool)
     {
         _memoryPool = memoryPool;
@@ -113,9 +108,6 @@ internal sealed partial class SnapRasterizer : IDisposable
         }
     }
 
-    /// <summary>
-    /// Returns <paramref name="length"/> bytes of the working memory from <paramref name="offset"/>.
-    /// </summary>
     private Span<byte> GetWorkingBytes(int offset, int length) => _working.GetValueOrDefault().Segment.AsSpan(offset, length);
 
     /// <summary>
@@ -186,8 +178,7 @@ internal sealed partial class SnapRasterizer : IDisposable
 
     /// <summary>
     /// Returns the first row of <paramref name="bounds"/> an edge whose top is <paramref name="top"/> takes part in, or
-    /// <see langword="null"/> when it takes part in none: with area coverage the row its top lies in, with point sampling
-    /// the row of the first pixel center at or below its top.
+    /// <see langword="null"/> when it takes part in none.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int? GetFirstRow(float top, in PdfIntegerRectangle bounds, bool areaCoverage)

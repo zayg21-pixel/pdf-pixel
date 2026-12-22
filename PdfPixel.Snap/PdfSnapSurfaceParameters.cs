@@ -10,8 +10,7 @@ namespace PdfPixel.Snap;
 public sealed class PdfSnapSurfaceParameters
 {
     /// <summary>
-    /// Initializes parameters for surfaces whose root composites in <paramref name="rootColorSpace"/>, drawing their
-    /// layers in <paramref name="memoryPool"/> and reusing what <paramref name="cache"/> holds.
+    /// Initializes the parameters surfaces share.
     /// </summary>
     /// <param name="rootColorSpace">The color space the root layer composites in.</param>
     /// <param name="memoryPool">The memory layers are drawn in.</param>

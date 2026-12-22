@@ -10,9 +10,7 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Snap.Shading;
 
 /// <summary>
-/// Gathers the Gouraud-interpolated colors of one mesh triangle at the centers of the pixels it touches, for them to be
-/// painted once afterwards: its vertex colors interpolated and converted, or its vertex parameters interpolated and
-/// looked up in the shading's ramp.
+/// Gathers the Gouraud-interpolated colors of one mesh triangle at the centers of the pixels it touches.
 /// </summary>
 internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
 {
@@ -35,14 +33,6 @@ internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
     private readonly PdfMemoryBlock _shapes;
     private readonly SnapMeshVertices _vertices;
 
-    /// <summary>
-    /// Initializes a sink for triangle <paramref name="triangleIndex"/> of <paramref name="vertices"/>, prepared as
-    /// <paramref name="triangle"/>, whose values go through <paramref name="ramp"/> filtered over
-    /// <paramref name="filterWidth"/> of the parameter when it has one, otherwise through
-    /// <paramref name="converter"/>; it interpolates a run into the floats of <paramref name="components"/> and
-    /// gathers into the floats of <paramref name="colors"/> and <paramref name="shapes"/>, one per pixel of the row
-    /// from column <paramref name="boundsLeft"/>.
-    /// </summary>
     public SnapMeshTriangleSink(
         SnapMeshVertices vertices,
         int triangleIndex,

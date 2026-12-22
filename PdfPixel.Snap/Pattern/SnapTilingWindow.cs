@@ -16,10 +16,6 @@ internal sealed class SnapTilingWindow : IDisposable
     private readonly int _pixelCount;
     private readonly int _componentCount;
 
-    /// <summary>
-    /// Initializes a window whose planes are rented from <paramref name="scratch"/>; their values are undefined until
-    /// the window is rasterized.
-    /// </summary>
     public SnapTilingWindow(in SnapTilingAxis horizontal, in SnapTilingAxis vertical, int componentCount, SnapScratchBuffer scratch)
     {
         Horizontal = horizontal;

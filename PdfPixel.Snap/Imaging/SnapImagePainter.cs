@@ -158,10 +158,6 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
         }
     }
 
-    /// <summary>
-    /// Writes the color key's shape, the value after the image's components, of each of <paramref name="count"/>
-    /// pixels of <paramref name="values"/> into <paramref name="keyShapes"/>.
-    /// </summary>
     private void ReadKeyShapes(in ReadOnlySpan<float> values, in Span<float> keyShapes, int channelCount, int count)
     {
         ref float keyShape = ref Unsafe.Add(ref MemoryMarshal.GetReference(values), _imageComponentCount);

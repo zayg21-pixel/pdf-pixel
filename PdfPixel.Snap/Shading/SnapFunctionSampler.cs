@@ -28,11 +28,6 @@ internal readonly struct SnapFunctionSampler : ISnapShadingSampler
     private readonly int _sourceComponentCount;
     private readonly PdfMemoryBlock _components;
 
-    /// <summary>
-    /// Initializes a sampler of <paramref name="function"/> over <paramref name="domain"/>, its run components and the
-    /// sample being averaged written to <paramref name="components"/>, which holds <see cref="GetComponentsLength"/>
-    /// floats.
-    /// </summary>
     public SnapFunctionSampler(
         PdfShadingFunction function,
         in PdfRectangle domain,

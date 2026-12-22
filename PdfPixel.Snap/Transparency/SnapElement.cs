@@ -9,10 +9,6 @@ namespace PdfPixel.Snap.Transparency;
 /// </summary>
 internal readonly struct SnapElement
 {
-    /// <summary>
-    /// Initializes the element painted with <paramref name="paint"/>, at <paramref name="constantAlpha"/>, keeping
-    /// <paramref name="keptComponents"/>.
-    /// </summary>
     public SnapElement(PdfPaint paint, float constantAlpha, ulong keptComponents)
     {
         BlendMode = paint.BlendMode;

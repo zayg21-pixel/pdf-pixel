@@ -20,9 +20,6 @@ internal sealed class SnapEdgeList : IPdfLineSink, IDisposable
     private int _count;
     private int _capacity;
 
-    /// <summary>
-    /// Initializes an empty list whose edges are held in blocks of <paramref name="memoryPool"/>.
-    /// </summary>
     public SnapEdgeList(PdfMemoryPool memoryPool) => _memoryPool = memoryPool;
 
     public ReadOnlySpan<SnapEdge> Edges
@@ -116,9 +113,6 @@ internal sealed class SnapEdgeList : IPdfLineSink, IDisposable
 
     private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
-    /// <summary>
-    /// Moves the edges into a block of twice the capacity, returning the old block to the pool, and returns the new one.
-    /// </summary>
     private PdfMemoryBlock Grow()
     {
         int capacity = Math.Max(MinimumCapacity, _capacity * 2);

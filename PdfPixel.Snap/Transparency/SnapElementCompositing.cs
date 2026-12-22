@@ -9,9 +9,7 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Snap.Transparency;
 
 /// <summary>
-/// Compositing one element into a non-knockout group (ISO 32000-2 11.4.8) on premultiplied color (P = α·C): the
-/// Normal source-over reduction P′ = (1 − αs)·P + αs·Cs, each pixel composited as one vector, the general formula with
-/// a source term for the other blend modes, and the group shape and alpha the element adds to.
+/// Compositing one element into a non-knockout group (ISO 32000-2 11.4.8) on premultiplied color (P = α·C).
 /// </summary>
 internal static class SnapElementCompositing
 {

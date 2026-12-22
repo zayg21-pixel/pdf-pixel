@@ -9,16 +9,9 @@ namespace PdfPixel.Snap.Transparency;
 internal sealed partial class SnapLayer
 {
     /// <summary>
-    /// Composites one row of an element inside <see cref="Bounds"/>, run by run: the runs of its coverage and, per
-    /// pixel from the coverage's <see cref="SnapCoverageRow.Start"/>, its color, shape, alpha and mask, read over the
-    /// runs only.
+    /// Composites one row of an element inside <see cref="Bounds"/>: its color not premultiplied, its own shape and
+    /// alpha, and its mask, each per pixel from the coverage's <see cref="SnapCoverageRow.Start"/>.
     /// </summary>
-    /// <param name="coverage">The runs the element covers on the row.</param>
-    /// <param name="color">Cs in the layer's blending space, not premultiplied.</param>
-    /// <param name="shape">The element's own shape, coverage excluded.</param>
-    /// <param name="alpha">The element's own alpha, coverage, mask and constant alpha excluded.</param>
-    /// <param name="mask">The soft mask or an image's own mask.</param>
-    /// <param name="element">What every row of the element composites with.</param>
     public void ComposeRow(
         in SnapCoverageRow coverage,
         in SnapRowValues color,
@@ -64,9 +57,6 @@ internal sealed partial class SnapLayer
         }
     }
 
-    /// <summary>
-    /// Composites one element over a run of pixels inside <see cref="Bounds"/>.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void Compose(in SnapSourceRow row, PdfBlendMode blendMode)
     {
@@ -77,9 +67,7 @@ internal sealed partial class SnapLayer
     }
 
     /// <summary>
-    /// Composites a run of an element, <paramref name="opaque"/> when it replaces the pixels it composites into, with
-    /// the run's <paramref name="groupShapes"/> and <paramref name="groupAlphas"/>, each empty when the layer does not
-    /// keep it.
+    /// Composites a run of an element, <paramref name="opaque"/> when it replaces the pixels it composites into.
     /// </summary>
     private void ComposeSource(in SnapSourceRow row, PdfBlendMode blendMode, bool opaque, in Span<float> groupShapes, in Span<float> groupAlphas)
     {
@@ -115,9 +103,8 @@ internal sealed partial class SnapLayer
     }
 
     /// <summary>
-    /// Composites an element that overprints (ISO 32000-2 11.7.4): each component it keeps takes as its source color
-    /// what the special overprinting blend mode gives it in an implicit non-isolated, non-knockout group,
-    /// Cs′ = (1 − αb)·Cs + αb·Cb over the element's backdrop, and the run then composites with its own blend mode.
+    /// Composites an element that overprints (ISO 32000-2 11.7.4): each component it keeps takes the source color
+    /// Cs′ = (1 − αb)·Cs + αb·Cb.
     /// </summary>
     private void ComposeOverprint(in SnapSourceRow row, PdfBlendMode blendMode, bool opaque, in Span<float> groupShapes, in Span<float> groupAlphas)
     {

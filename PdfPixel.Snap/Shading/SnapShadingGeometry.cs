@@ -38,9 +38,7 @@ internal static class SnapShadingGeometry
     }
 
     /// <summary>
-    /// Returns the range of t every pixel spans, the same across the shading: the change of t across one pixel along
-    /// each device axis, mapped to shading space by <paramref name="deviceToShading"/>, summed; 0 when the axis has no
-    /// length.
+    /// Returns the range of t every pixel spans, the same across the shading; 0 when the axis has no length.
     /// </summary>
     public static float GetAxialFilterWidth(PdfAxialGradient gradient, in PdfMatrix deviceToShading)
     {

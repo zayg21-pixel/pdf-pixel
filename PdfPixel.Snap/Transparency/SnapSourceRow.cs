@@ -5,8 +5,7 @@ namespace PdfPixel.Snap.Transparency;
 
 /// <summary>
 /// A run of an element's pixels composited into a <see cref="SnapLayer"/> (ISO 32000-2 11.4.8), its alpha and shape
-/// kept as factors: αs = coverage × alpha × mask × constant alpha, fs = coverage × shape, times mask × constant alpha
-/// when alpha is shape (11.6.4).
+/// kept as factors (11.6.4).
 /// </summary>
 internal readonly ref struct SnapSourceRow
 {

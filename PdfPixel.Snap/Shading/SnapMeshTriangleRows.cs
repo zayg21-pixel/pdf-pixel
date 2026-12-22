@@ -5,10 +5,6 @@ namespace PdfPixel.Snap.Shading;
 /// </summary>
 internal readonly struct SnapMeshTriangleRows
 {
-    /// <summary>
-    /// Initializes the rows from <paramref name="top"/> up to <paramref name="bottom"/> of triangle
-    /// <paramref name="triangle"/>.
-    /// </summary>
     public SnapMeshTriangleRows(int triangle, int top, int bottom)
     {
         Triangle = triangle;

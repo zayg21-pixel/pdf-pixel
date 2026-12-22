@@ -6,9 +6,7 @@ using System;
 namespace PdfPixel.Snap.Text;
 
 /// <summary>
-/// The glyph stencils of every typeface, one per glyph, size and subpixel position, in the
-/// <see cref="PdfSnapMemoryCategory.GlyphStencils"/> category of the memory pool. A stencil that does not fit drops the
-/// stencils used longest ago first.
+/// The glyph stencils of every typeface, one per glyph, size and subpixel position.
 /// </summary>
 internal sealed class SnapGlyphStencilCache
 {
@@ -16,10 +14,6 @@ internal sealed class SnapGlyphStencilCache
     private readonly long _capacity;
     private readonly int _maximumArea;
 
-    /// <summary>
-    /// Initializes a cache keeping <paramref name="capacity"/> bytes of stencils, of glyphs covering up to
-    /// <paramref name="maximumArea"/> pixels.
-    /// </summary>
     public SnapGlyphStencilCache(long capacity, int maximumArea)
     {
         _capacity = capacity;
@@ -30,9 +24,6 @@ internal sealed class SnapGlyphStencilCache
     /// Returns the stencil of the glyph of <paramref name="key"/>, rasterized and kept on first use, or
     /// <see langword="null"/> when it covers more pixels than a stencil is kept for.
     /// </summary>
-    /// <param name="key">The glyph and its placement.</param>
-    /// <param name="rasterizer">The rasterizer a missing stencil is rasterized with.</param>
-    /// <param name="memoryPool">The memory pool stencils are rented from.</param>
     public SnapStencil? GetStencil(in SnapGlyphStencilKey key, SnapRasterizer rasterizer, PdfMemoryPool memoryPool)
     {
         if (_stencils.TryGetValue(key, out SnapStencil? stencil))
@@ -91,9 +82,6 @@ internal sealed class SnapGlyphStencilCache
         }
     }
 
-    /// <summary>
-    /// Returns the stencil of a glyph that covers no pixel.
-    /// </summary>
     private static SnapStencil CreateEmptyStencil(PdfMemoryPool memoryPool)
     {
         PdfMemoryBlock block = memoryPool.Rent(SnapStencil.GetLength(width: 0, height: 0, runCount: 0), (int)PdfSnapMemoryCategory.GlyphStencils);

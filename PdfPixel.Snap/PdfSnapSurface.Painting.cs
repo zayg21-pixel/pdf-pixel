@@ -72,9 +72,6 @@ public sealed partial class PdfSnapSurface
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal Span<float> GetRowColors(int count) => Scratch.GetRowColors(count * ComponentCount);
 
-    /// <summary>
-    /// Returns the buffer an element's color is written to, at least <see cref="ComponentCount"/> long.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private float[] GetSourceColor()
     {
@@ -140,9 +137,8 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Returns the target components an element painted in the paint's color, or the tint's, leaves to the backdrop
-    /// (ISO 32000-2 8.6.7, 11.7.4): under overprint, those its colorants do not name and, in the nonzero overprint
-    /// mode, those at 0.0 in the DeviceCMYK color it paints in.
+    /// Returns the target components an element in the paint's color leaves to the backdrop under overprint (ISO 32000-2
+    /// 8.6.7, 11.7.4).
     /// </summary>
     private ulong GetColorKeptComponents(PdfPaint paint)
     {
@@ -213,12 +209,9 @@ public sealed partial class PdfSnapSurface
     {
         PdfTransferFunction? transferFunction = null;
 
-        // Deliberate deviation from the spec. ISO 32000-2 (11.7.5.2) applies the transfer function once to the final
-        // color, only where the topmost object is fully opaque (alpha 1, Normal blend, no soft mask, also in every
-        // ancestor group), and the page's default elsewhere, so an object at alpha 0.99 loses its curve entirely.
-        // Acrobat in the browser applies it to each object's color as it is painted, before compositing, transparent
-        // and soft-masked objects included, and the desktop Acrobat does not apply it at all; the color is adjusted
-        // the way its curve says, then composited like any other color (PdfPixel.Tests/Snap/SnapTransferFunctionTest.pdf).
+        // Deliberate deviation from the spec: ISO 32000-2 11.7.5.2 applies the transfer function once to the final color,
+        // only where the topmost object is fully opaque, so an object at alpha 0.99 loses its curve. Acrobat in the
+        // browser applies it to each object's color before compositing (PdfPixel.Tests/Snap/SnapTransferFunctionTest.pdf).
         if (_executionContext.Parameters.ApplyTransferFunction
             && paint.TransferFunction != null
             && !paint.TransferFunction.IsIdentity)
@@ -294,9 +287,6 @@ public sealed partial class PdfSnapSurface
         }
     }
 
-    /// <summary>
-    /// Draws the coverage of <paramref name="source"/> within the clip, handing each row to <paramref name="painter"/>.
-    /// </summary>
     private void Draw<TSource, TPainter>(TSource source, TPainter painter)
         where TSource : ISnapCoverageSource
         where TPainter : ISnapRowPainter

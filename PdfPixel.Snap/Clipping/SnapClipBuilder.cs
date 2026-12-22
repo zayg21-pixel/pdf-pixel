@@ -32,11 +32,6 @@ internal struct SnapClipBuilder : ISnapCoverageSink
     private int _right;
     private int _bottom;
 
-    /// <summary>
-    /// Initializes a builder intersecting with <paramref name="current"/>, merging each row in <paramref name="row"/>,
-    /// of <see cref="SnapClipRuns.GetRowLength"/> bytes for the width of <paramref name="current"/>, storing the clip
-    /// in a block rented from <paramref name="memoryPool"/>.
-    /// </summary>
     public SnapClipBuilder(SnapClip current, in PdfMemoryBlock row, PdfMemoryPool memoryPool)
     {
         _current = current;
@@ -147,10 +142,6 @@ internal struct SnapClipBuilder : ISnapCoverageSink
         }
     }
 
-    /// <summary>
-    /// Moves the clip into a block holding at least <paramref name="runCount"/> runs and <paramref name="valueCount"/>
-    /// values, doubling what no longer fits.
-    /// </summary>
     private void Grow(int runCount, int valueCount)
     {
         int runCapacity = _runCapacity;

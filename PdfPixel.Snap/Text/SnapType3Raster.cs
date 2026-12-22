@@ -5,9 +5,8 @@ using System;
 namespace PdfPixel.Snap.Text;
 
 /// <summary>
-/// The content of a colored Type 3 glyph composited as an isolated group: the premultiplied float samples of the layer's
-/// components and alpha over <see cref="Bounds"/>, which, like <see cref="Painted"/>, is relative to the whole pixel the
-/// glyph's origin is placed in.
+/// The content of a colored Type 3 glyph composited as an isolated group, relative to the whole pixel its origin is
+/// placed in.
 /// </summary>
 internal sealed class SnapType3Raster : IDisposable
 {

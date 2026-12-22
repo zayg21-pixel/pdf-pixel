@@ -17,13 +17,8 @@ namespace PdfPixel.Snap.Shading;
 internal static class SnapPatchTessellator
 {
     /// <summary>
-    /// Returns the triangles the patches of <paramref name="mesh"/>, placed on the device by
-    /// <paramref name="shadingToDevice"/>, are subdivided into: each patch into the grid of cells whose triangles stay
-    /// within <see cref="PdfSnapGrid.FlatnessTolerance"/> of its tensor-product surface and whose colors stay within
-    /// <see cref="PdfSnapGrid.SmoothnessTolerance"/> of the values interpolated bilinearly between its corners
-    /// (ISO 32000-2 8.7.4.5.7 and 8.7.4.5.8); <paramref name="componentRanges"/> holds the range of each color
-    /// component, null when each spans 0 to 1. The corner colors are looked up in <paramref name="palette"/> when the
-    /// mesh gives them in an Indexed color space, <paramref name="componentRanges"/> then those of its base.
+    /// Returns the triangles the patches of <paramref name="mesh"/> are subdivided into on the device (ISO 32000-2
+    /// 8.7.4.5.7 and 8.7.4.5.8), their corner colors looked up in <paramref name="palette"/> when given.
     /// </summary>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]

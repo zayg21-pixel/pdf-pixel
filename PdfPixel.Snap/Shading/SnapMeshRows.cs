@@ -31,11 +31,6 @@ internal sealed class SnapMeshRows : IDisposable
     private int _nextRow;
     private int _activeCount;
 
-    /// <summary>
-    /// Initializes the rows of <paramref name="mesh"/> within <paramref name="meshBounds"/>, its values converted by
-    /// <paramref name="converter"/>, or looked up in <paramref name="ramp"/> when it has one, filtered when
-    /// <paramref name="antiAlias"/> is set, with buffers rented from <paramref name="memoryPool"/>.
-    /// </summary>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif

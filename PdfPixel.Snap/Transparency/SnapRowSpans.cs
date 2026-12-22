@@ -18,10 +18,6 @@ internal sealed class SnapRowSpans : IDisposable
     private PdfIntegerRectangle _paintedBounds;
     private PdfIntegerRectangle _elementBounds;
 
-    /// <summary>
-    /// Initializes spans for the rows of <paramref name="layerBounds"/>, none painted, rented from
-    /// <paramref name="memoryPool"/>.
-    /// </summary>
     public SnapRowSpans(in PdfIntegerRectangle layerBounds, PdfMemoryPool memoryPool)
     {
         _top = layerBounds.Top;
@@ -183,9 +179,8 @@ internal sealed class SnapRowSpans : IDisposable
     }
 
     /// <summary>
-    /// The spans of one row: the painted pixels from <see cref="PaintedLeft"/> to before <see cref="PaintedRight"/>, and
-    /// those the layer's own elements painted from <see cref="ElementLeft"/> to before <see cref="ElementRight"/>; a span
-    /// is empty when its right is not past its left.
+    /// The spans of one row: the painted pixels and those the layer's own elements painted, each empty when its right is
+    /// not past its left.
     /// </summary>
     private struct RowSpans
     {

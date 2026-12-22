@@ -13,9 +13,8 @@ namespace PdfPixel.Snap;
 public sealed partial class PdfSnapSurface
 {
     /// <summary>
-    /// Draws the glyphs of a Type 3 text show in turn: an uncolored glyph from its stencil with the command's paint, or,
-    /// too large for a stencil, its content in that paint's color; a colored glyph its content straight into the target.
-    /// Uncolored glyphs are skipped when the command has no paint.
+    /// Draws the glyphs of a Type 3 text show: uncolored ones from their stencils with the command's paint, colored ones
+    /// from their rasters, or their content when neither applies.
     /// </summary>
     private void DrawType3Text(DrawType3TextCommand command)
     {
@@ -50,10 +49,8 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Draws the raster of the colored <paramref name="glyph"/>, placed by <paramref name="placement"/>, drawing its
-    /// content into it on first use; returns <see langword="false"/>, drawing nothing, when compositing it as an isolated
-    /// group differs from drawing its content straight into the target, or when it paints an unbounded area, covers more
-    /// pixels than a raster is kept for or reaches out of the target.
+    /// Draws the raster of the colored <paramref name="glyph"/>, rasterizing it on first use; returns
+    /// <see langword="false"/>, drawing nothing, when the glyph cannot be drawn from a raster.
     /// </summary>
     private bool DrawType3Raster(PdfType3Glyph glyph, in PdfMatrix placement)
     {
@@ -141,11 +138,8 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Returns whether drawing <paramref name="recording"/> into an isolated group composited into
-    /// <paramref name="target"/> with Normal and alpha 1 equals drawing it straight into the target: its paints of Normal
-    /// blend mode without overprint, under no soft mask, a clip of a rectangle at most, into a target that is not
-    /// knockout and reads no group shape, in a host that neither tints its colors nor applies a group paint to its
-    /// elements.
+    /// Returns whether drawing <paramref name="recording"/> through an isolated group equals drawing it straight into
+    /// <paramref name="target"/>.
     /// </summary>
     private bool ComposesAsIsolatedGroup(PdfCommandRecorder recording, SnapLayer target)
     {

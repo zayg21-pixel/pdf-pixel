@@ -4,8 +4,7 @@ namespace PdfPixel.Snap.Transparency;
 
 /// <summary>
 /// How color components, alone or followed by alpha in a premultiplied pixel, load into and store from vectors of four
-/// lanes, one chunk of components per vector, so that a compositing formula applied to every component runs once per
-/// chunk. A layout holds no state: it is used as <see langword="default"/>, and every member takes the component count.
+/// lanes, one chunk of components per vector.
 /// </summary>
 internal interface ISnapComponentLayout
 {

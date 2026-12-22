@@ -15,10 +15,6 @@ internal readonly struct SnapShadingBox
     private readonly float _minimumY;
     private readonly float _maximumY;
 
-    /// <summary>
-    /// Initializes the box <paramref name="boundingBox"/>, in shading space, placed on the device by
-    /// <paramref name="shadingToDevice"/>.
-    /// </summary>
     public SnapShadingBox(in PdfRectangle boundingBox, in PdfMatrix shadingToDevice)
     {
         PdfQuadrilateral corners = shadingToDevice.MapQuadrilateral(boundingBox);

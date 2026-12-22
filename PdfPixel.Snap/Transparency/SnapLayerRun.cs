@@ -15,10 +15,6 @@ internal readonly ref struct SnapLayerRun
     private readonly int _rowIndex;
     private readonly int _firstPixel;
 
-    /// <summary>
-    /// Initializes the run of <paramref name="valueCount"/> values from <paramref name="firstValue"/> on row
-    /// <paramref name="rowIndex"/> of <paramref name="samples"/>, changed in place.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public SnapLayerRun(PdfImageSamples samples, int rowIndex, int firstValue, int valueCount)
     {
@@ -28,11 +24,6 @@ internal readonly ref struct SnapLayerRun
         _firstPixel = 0;
     }
 
-    /// <summary>
-    /// Initializes a run changing the first <paramref name="valueCount"/> of <paramref name="values"/>, a converted copy
-    /// of the pixels from <paramref name="firstPixel"/> on row <paramref name="rowIndex"/> of
-    /// <paramref name="convertedPixels"/>, written back when the run ends.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public SnapLayerRun(float[] values, int valueCount, SnapLayerPixels convertedPixels, int rowIndex, int firstPixel)
     {

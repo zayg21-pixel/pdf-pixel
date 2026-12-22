@@ -26,9 +26,7 @@ public static partial class PdfSnapGrid
     // rectangle placed exactly on a pixel boundary does not gain a pixel from rounding error.
     private const float CoordinateTolerance = 1f / 1024;
 
-    // Error of a device coordinate computed in float, relative to the magnitude of the terms it sums: a few roundings
-    // of 2^-24 each, from composing the matrix and mapping through it. Terms far larger than the coordinate, a page
-    // pixel far from the origin less the offset of the tile holding it, raise the tolerance above the least one.
+    // Error of a device coordinate computed in float, relative to the terms it sums: a few roundings of 2^-24 each.
     private const float RelativeMappingError = 4f / (1 << 24);
 
     // Bound on pixel coordinates, far outside any surface, so that huge or infinite geometry stays an int.
@@ -46,10 +44,8 @@ public static partial class PdfSnapGrid
     }
 
     /// <summary>
-    /// Puts every edge of <paramref name="deviceRect"/> on the whole device pixel nearest to it, and gives an axis whose
-    /// edges rounded onto the same boundary a whole pixel of its own, so that a mark too thin to round to anything still
-    /// covers a row. The rescued axis keeps the edge it rounded to and grows away from it, so the edge geometry abutting
-    /// this one shares stays shared.
+    /// Puts every edge of <paramref name="deviceRect"/> on the whole device pixel nearest to it; an axis that rounds to
+    /// nothing grows one pixel from its rounded edge.
     /// </summary>
     internal static PdfRectangle SnapToDevicePixels(in PdfRectangle deviceRect)
     {
@@ -64,11 +60,7 @@ public static partial class PdfSnapGrid
     }
 
     /// <summary>
-    /// Rounds one device coordinate to the whole pixel nearest to it, taking a coordinate exactly halfway to the higher
-    /// one. Each coordinate is rounded on its own, so every command sends a given coordinate to the same pixel whatever
-    /// geometry it belongs to, and two rectangles sharing an edge come out still sharing it rather than with a gap or an
-    /// overlap between them. Rounding a halfway coordinate the same way wherever it sits is what keeps a rectangle a
-    /// whole number of pixels wide from changing width as it moves across the grid.
+    /// Rounds a device coordinate to the nearest whole pixel, a coordinate exactly halfway to the higher one.
     /// </summary>
     public static float SnapToWholePixel(float deviceCoordinate) => MathF.Floor(deviceCoordinate + 0.5f);
 

@@ -12,10 +12,6 @@ namespace PdfPixel.Snap;
 /// </summary>
 internal sealed class SnapHost
 {
-    /// <summary>
-    /// Initializes a host whose content starts at <paramref name="saveCount"/> saves, its device colors interpreted in
-    /// the color spaces <paramref name="deviceColorMapping"/> gives them.
-    /// </summary>
     public SnapHost(int saveCount, PdfDeviceColorMapping deviceColorMapping)
     {
         SaveCount = saveCount;

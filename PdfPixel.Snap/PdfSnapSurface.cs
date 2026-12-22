@@ -20,9 +20,8 @@ using System.Collections.Generic;
 namespace PdfPixel.Snap;
 
 /// <summary>
-/// A CPU rasterizer drawing recorded PDF commands onto a surface of <see cref="Width"/> by
-/// <see cref="Height"/> pixels; other regions of a page are moved onto it with a matrix. A surface takes no lock: the
-/// surfaces drawing one document's content, or sharing one <see cref="PdfSnapCache"/>, draw on one thread at a time.
+/// A CPU rasterizer drawing recorded PDF commands onto a surface of <see cref="Width"/> by <see cref="Height"/>
+/// pixels; other regions of a page are moved onto it with a matrix.
 /// </summary>
 public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
 {
@@ -52,9 +51,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     private SnapGraphicsState _state;
 
     /// <summary>
-    /// Initializes a surface of <paramref name="width"/> by <paramref name="height"/> pixels created with
-    /// <paramref name="parameters"/>, drawing with <paramref name="executionContext"/>; its pixels are undefined until
-    /// an opaque paint covers them.
+    /// Initializes a surface whose pixels are undefined until an opaque paint covers them.
     /// </summary>
     /// <param name="width">Width in pixels; zero for a surface that draws nothing.</param>
     /// <param name="height">Height in pixels; zero for a surface that draws nothing.</param>
@@ -67,8 +64,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     }
 
     /// <summary>
-    /// Initializes a surface drawing onto <paramref name="samples"/>, created with <paramref name="parameters"/>,
-    /// drawing with <paramref name="executionContext"/>; what the samples hold is kept as already painted.
+    /// Initializes a surface drawing onto <paramref name="samples"/>, keeping what they hold as already painted.
     /// </summary>
     /// <param name="samples">
     /// The samples drawn onto, the size of the surface, owned by the caller; zero-sized for a surface that draws nothing.
@@ -206,9 +202,6 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         return SnapLayerGroup.Resolve(rootGroup, parent: null, executionContext.Parameters.DeviceColorMapping);
     }
 
-    /// <summary>
-    /// Returns the samples a caller hands a surface to draw onto.
-    /// </summary>
     private static PdfImageSamples GetCallerSamples(PdfImageSamples samples)
     {
         if (samples.HasAlpha && !samples.IsPremultiplied)
@@ -219,10 +212,6 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         return samples;
     }
 
-    /// <summary>
-    /// Rents the block of the root a surface of <paramref name="width"/> by <paramref name="height"/>
-    /// pixels owns.
-    /// </summary>
     private static PdfMemoryBlock RentRootBlock(int width, int height, PdfSnapSurfaceParameters parameters, PdfCommandExecutionContext executionContext)
     {
         if (parameters == null)
@@ -250,10 +239,6 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         return parameters.MemoryPool.Rent(SnapLayer.GetResultLength(new PdfIntegerRectangle(0, 0, width, height), resolvedRootGroup), (int)PdfSnapMemoryCategory.Root);
     }
 
-    /// <summary>
-    /// Creates the root of a surface of <paramref name="width"/> by <paramref name="height"/> pixels in
-    /// <paramref name="rootBlock"/>.
-    /// </summary>
     private static PdfImageSamples CreateRootResult(int width, int height, in PdfMemoryBlock rootBlock, PdfSnapSurfaceParameters parameters, PdfCommandExecutionContext executionContext)
     {
         SnapLayerGroup resolvedRootGroup = ResolveRootGroup(parameters, executionContext);

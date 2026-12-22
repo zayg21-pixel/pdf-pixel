@@ -203,10 +203,6 @@ internal static partial class SnapBlendFunctions
         return SelectAtMost(source, 0.5f, lightened, darkenedResult);
     }
 
-    /// <summary>
-    /// Returns the lanes of <paramref name="whenTrue"/> where <paramref name="value"/> is at most
-    /// <paramref name="threshold"/>, those of <paramref name="whenFalse"/> elsewhere.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector4 SelectAtMost(Vector4 value, float threshold, Vector4 whenTrue, Vector4 whenFalse)
     {
@@ -223,10 +219,6 @@ internal static partial class SnapBlendFunctions
 #endif
     }
 
-    /// <summary>
-    /// Returns the lanes of <paramref name="whenTrue"/> where <paramref name="value"/> is at least
-    /// <paramref name="threshold"/>, those of <paramref name="whenFalse"/> elsewhere.
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector4 SelectAtLeast(Vector4 value, float threshold, Vector4 whenTrue, Vector4 whenFalse)
     {

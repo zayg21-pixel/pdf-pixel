@@ -14,9 +14,7 @@ public sealed partial class PdfSnapSurface
     private static readonly PdfTransparencyGroupContext FillStrokeOverprintGroup = new(null, isolated: false, knockout: false);
 
     /// <summary>
-    /// Fills then strokes <paramref name="element"/> as one object (ISO 32000-2 11.7.4.4): straight into the target
-    /// when that composites the same, the stroke knocking out the fill otherwise; a fill and stroke overprinting with
-    /// one alpha paint opaque Normal in a group composited with the fill paint.
+    /// Fills then strokes <paramref name="element"/> as one object (ISO 32000-2 11.7.4.4).
     /// </summary>
     private void DrawFillAndStroke<TElement>(TElement element, PdfPaint fillPaint, PdfPaint strokePaint)
         where TElement : ISnapFillStrokeElement
