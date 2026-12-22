@@ -13,10 +13,8 @@ public sealed class JpxChannelDefinition
 
     /// <summary>
     /// Gets or sets the channel type.
-    /// 0 = color channel, 1 = unassociated (straight) alpha, 2 = pre-multiplied alpha,
-    /// 65535 = channel not associated with any color/alpha.
     /// </summary>
-    public ushort ChannelType { get; internal set; }
+    public JpxChannelType ChannelType { get; internal set; }
 
     /// <summary>
     /// Gets or sets the association value.
@@ -25,17 +23,7 @@ public sealed class JpxChannelDefinition
     public ushort Association { get; internal set; }
 
     /// <summary>
-    /// Gets a value indicating whether this component carries unassociated (straight) alpha.
-    /// </summary>
-    public bool IsUnassociatedAlpha => ChannelType == 1;
-
-    /// <summary>
-    /// Gets a value indicating whether this component carries pre-multiplied alpha.
-    /// </summary>
-    public bool IsPreMultipliedAlpha => ChannelType == 2;
-
-    /// <summary>
     /// Gets a value indicating whether this component carries any kind of alpha (type 1 or 2).
     /// </summary>
-    public bool IsAlpha => ChannelType == 1 || ChannelType == 2;
+    public bool IsAlpha => ChannelType == JpxChannelType.Alpha || ChannelType == JpxChannelType.PremultipliedAlpha;
 }

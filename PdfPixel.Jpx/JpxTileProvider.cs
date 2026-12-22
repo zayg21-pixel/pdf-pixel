@@ -17,7 +17,7 @@ public readonly struct JpxTileProvider
     private readonly JpxExtractedTileContent[] _extractedTiles;
     private readonly JpxTileDecoder _tileDecoder;
     private readonly JpxHeader _header;
-    private readonly JpxDecodingParameters _decodingParameters;
+    private readonly int _levelsToSkip;
     private readonly IJpxMemoryAllocator _allocator;
 
     /// <summary>
@@ -35,7 +35,7 @@ public readonly struct JpxTileProvider
     {
         _header = header ?? throw new ArgumentNullException(nameof(header));
         _allocator = allocator ?? throw new ArgumentNullException(nameof(allocator));
-        _decodingParameters = (decodingParameters.DescaleFactor >= 1) ? decodingParameters : JpxDecodingParameters.Default;
+        JpxDecodingParameters parameters = (decodingParameters.DescaleFactor >= 1) ? decodingParameters : JpxDecodingParameters.Default;
         JpxTilePartExtractor tileContentExtractor = new();
 
         if (header.CodingStyle == null)
@@ -43,10 +43,9 @@ public readonly struct JpxTileProvider
             throw new NotImplementedException("JPX images without coding style information are not supported.");
         }
 
-        var progressionOrder = (JpxProgressionOrder)header.CodingStyle.ProgressionOrder;
-        IJpxPacketParser packetParser = JpxPacketParserFactory.CreateParser(progressionOrder, header);
-        ComponentSelection = ResolveComponentSelection(header, _decodingParameters);
-        _tileDecoder = new JpxTileDecoder(header, packetParser, ComponentSelection, allocator);
+        _levelsToSkip = JpxBandGeometry.GetLevelsToSkip(header, parameters);
+        ComponentSelection = ResolveComponentSelection(header, parameters);
+        _tileDecoder = new JpxTileDecoder(header, ComponentSelection, allocator);
 
         TilesHorizontal = JpxBandGeometry.GetTilesHorizontal(header);
         TilesVertical = JpxBandGeometry.GetTilesVertical(header);
@@ -99,8 +98,19 @@ public readonly struct JpxTileProvider
             return;
         }
 
-        _tileDecoder.DecodeTile(extracted.TileHeader, extracted.Data.Span, _decodingParameters, destination, observer);
+        JpxHeader headerForTile = _header.GetHeaderForTile(tileIndex);
+        JpxTileDecoder tileDecoder = (headerForTile == _header)
+            ? _tileDecoder
+            : new JpxTileDecoder(headerForTile, ComponentSelection, _allocator);
+
+        tileDecoder.DecodeTile(extracted.TileHeader, extracted.Data.Span, _levelsToSkip, destination, observer);
     }
+
+    /// <summary>
+    /// Creates tile storage for this image's selected components, its samples rented from the provider's allocator
+    /// and given back when disposed, suitable for passing to <see cref="DecodeTile"/> and reusing across tiles.
+    /// </summary>
+    public JpxTile CreateTile() => new(_header, ComponentSelection, _allocator);
 
     private void ResetToEmptyTile(int tileIndex, JpxTile destination)
     {
@@ -117,14 +127,8 @@ public readonly struct JpxTileProvider
         JpxRectangle tileBounds = JpxBandGeometry.GetTileBounds(_header, tileHeader.TileX, tileHeader.TileY);
 
         // Reset zeroes the component data, which is the whole content of an absent tile
-        destination.Reset(tileHeader, tileBounds, _decodingParameters);
+        destination.Reset(tileHeader, tileBounds, _levelsToSkip);
     }
-
-    /// <summary>
-    /// Creates tile storage for this image's selected components, its samples rented from the provider's allocator
-    /// and given back when disposed, suitable for passing to <see cref="DecodeTile"/> and reusing across tiles.
-    /// </summary>
-    public JpxTile CreateTile() => new(_header, ComponentSelection, _allocator);
 
     /// <summary>
     /// Resolves which components are reconstructed: the parameters' selection, or every component with the cdef
@@ -165,9 +169,7 @@ public readonly struct JpxTileProvider
             selection[index] = component;
         }
 
-        bool hasTransform = header.CodingStyle != null && header.CodingStyle.MultiComponentTransform != 0 && header.ComponentCount >= 3;
-
-        if (hasTransform && transformedCount != 0 && transformedCount != 3)
+        if (transformedCount != 0 && transformedCount != 3 && header.HasComponentTransform())
         {
             throw new ArgumentException("A component selection takes all or none of the first three components when the multiple component transform is on.", nameof(decodingParameters));
         }

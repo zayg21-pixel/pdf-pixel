@@ -158,12 +158,12 @@ internal sealed class JpxCodeBlock
     /// </summary>
     private int GetSegmentMaximumPasses(JpxCodingStyle codingStyle, int index)
     {
-        if (codingStyle.UsesTerminationOnEachPass)
+        if ((codingStyle.CodeBlockStyle & JpxCodeBlockStyles.TerminationOnEachPass) != 0)
         {
             return 1;
         }
 
-        if (codingStyle.UsesArithmeticBypass)
+        if ((codingStyle.CodeBlockStyle & JpxCodeBlockStyles.ArithmeticBypass) != 0)
         {
             if (index == 0)
             {

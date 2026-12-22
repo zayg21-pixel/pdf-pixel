@@ -1,9 +1,9 @@
-namespace PdfPixel.Jpx.Packets;
+namespace PdfPixel.Jpx;
 
 /// <summary>
-/// JPEG2000 progression orders defining packet sequence.
+/// JPEG2000 progression orders defining packet sequence; a value read from a file may be none of these.
 /// </summary>
-internal enum JpxProgressionOrder : byte
+public enum JpxProgressionOrder : byte
 {
     /// <summary>
     /// Layer-Resolution-Component-Position

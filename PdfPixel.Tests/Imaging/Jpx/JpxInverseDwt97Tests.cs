@@ -11,9 +11,6 @@ namespace PdfPixel.Tests.Imaging.Jpx;
 /// </summary>
 public class JpxInverseDwt97Tests
 {
-    // Sqcd: scalar expounded quantization with two guard bits, per ITU-T T.800 Table A.28.
-    private const byte ExpoundedStyle = (2 << 5) | 2;
-
     private const int BitDepth = 8;
 
     private const int PrimeLevels = 73856093;
@@ -130,7 +127,8 @@ public class JpxInverseDwt97Tests
     {
         JpxQuantization quantization = new()
         {
-            Style = ExpoundedStyle,
+            QuantizationType = JpxQuantizationType.ScalarExpounded,
+            GuardBits = 2,
             StepSizes = new ushort[]
             {
                 (ushort)((8 << 11) | 1024),

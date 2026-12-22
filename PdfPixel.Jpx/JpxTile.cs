@@ -102,12 +102,10 @@ public sealed class JpxTile : IDisposable
     /// </summary>
     /// <param name="tileHeader">The tile header containing metadata.</param>
     /// <param name="tileBounds">Bounds of the tile on the reference grid.</param>
-    /// <param name="decodingParameters">The resolution the tile is decoded at.</param>
-    public void Reset(JpxTileHeader tileHeader, in JpxRectangle tileBounds, in JpxDecodingParameters decodingParameters)
+    /// <param name="levelsToSkip">The number of decomposition levels below full resolution the tile is decoded at.</param>
+    public void Reset(JpxTileHeader tileHeader, in JpxRectangle tileBounds, int levelsToSkip)
     {
         TileHeader = tileHeader ?? throw new ArgumentNullException(nameof(tileHeader));
-
-        int levelsToSkip = JpxBandGeometry.GetLevelsToSkip(_header, decodingParameters);
 
         X = JpxBandGeometry.GetResolutionCoordinate(tileBounds.X, levelsToSkip);
         Y = JpxBandGeometry.GetResolutionCoordinate(tileBounds.Y, levelsToSkip);

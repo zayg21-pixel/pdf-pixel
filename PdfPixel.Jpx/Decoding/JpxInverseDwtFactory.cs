@@ -21,17 +21,14 @@ internal static class JpxInverseDwtFactory
             throw new ArgumentNullException(nameof(header));
         }
 
-        JpxQuantization? quantization = header.GetComponentQuantization(componentIndex);
+        JpxQuantization? quantization = header.ComponentQuantizations[componentIndex];
 
         if (quantization == null)
         {
             throw new InvalidOperationException("Quantization is not defined.");
         }
 
-        // TODO: [HIGH] Take the transform from the component's COC override when it has one.
-        // This always reads the main header's COD, so a component whose COC gives it the other
-        // wavelet is reconstructed with the wrong one.
-        if (header.GetComponentCodingStyle(componentIndex).IsReversibleTransform)
+        if (header.GetComponentCodingStyle(componentIndex).Transform == JpxWaveletTransform.Reversible53)
         {
             return new JpxInverseDwt53(quantization);
         }

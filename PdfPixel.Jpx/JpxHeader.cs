@@ -76,81 +76,21 @@ public sealed class JpxHeader
     public JpxQuantization? Quantization { get; internal set; }
 
     /// <summary>
-    /// Gets the list of component coding style overrides (COC marker segments).
+    /// Gets the coding style of each component: its COC segment's, or the COD segment's.
+    /// Null for a component the codestream defines none for.
     /// </summary>
-    public IReadOnlyList<JpxComponentCodingStyle> ComponentCodingStyles { get; internal set; } = [];
+    public JpxCodingStyle?[] ComponentCodingStyles { get; internal set; } = [];
 
     /// <summary>
-    /// Gets the list of component quantization overrides (QCC marker segments).
+    /// Gets the quantization of each component: its QCC segment's, or the QCD segment's.
+    /// Null for a component the codestream defines none for.
     /// </summary>
-    public IReadOnlyList<JpxComponentQuantization> ComponentQuantizations { get; internal set; } = [];
+    public JpxQuantization?[] ComponentQuantizations { get; internal set; } = [];
 
     /// <summary>
-    /// Gets the coding style a component is coded with: the COC override the codestream carries
-    /// for it when there is one, and the main header's COD otherwise.
+    /// Gets or sets the header of each tile, by tile index: null for a tile coded with this header.
     /// </summary>
-    /// <param name="componentIndex">Zero-based index of the component.</param>
-    /// <exception cref="InvalidOperationException">The codestream defines no coding style for the component.</exception>
-    public JpxCodingStyle GetComponentCodingStyle(int componentIndex)
-    {
-        foreach (JpxComponentCodingStyle componentCodingStyle in ComponentCodingStyles)
-        {
-            if (componentCodingStyle.ComponentIndex == componentIndex)
-            {
-                return componentCodingStyle.CodingStyle;
-            }
-        }
-
-        return CodingStyle ?? throw new InvalidOperationException("Coding style is not defined.");
-    }
-
-    /// <summary>
-    /// Gets the lowest number of decomposition levels of the components.
-    /// </summary>
-    public int GetMinimumDecompositionLevels()
-    {
-        int minimumLevels = GetComponentCodingStyle(0).DecompositionLevels;
-
-        for (int component = 1; component < ComponentCount; component++)
-        {
-            minimumLevels = Math.Min(minimumLevels, GetComponentCodingStyle(component).DecompositionLevels);
-        }
-
-        return minimumLevels;
-    }
-
-    /// <summary>
-    /// Gets the highest number of decomposition levels of the components.
-    /// </summary>
-    public int GetMaximumDecompositionLevels()
-    {
-        int maximumLevels = GetComponentCodingStyle(0).DecompositionLevels;
-
-        for (int component = 1; component < ComponentCount; component++)
-        {
-            maximumLevels = Math.Max(maximumLevels, GetComponentCodingStyle(component).DecompositionLevels);
-        }
-
-        return maximumLevels;
-    }
-
-    /// <summary>
-    /// Gets the quantization a component is coded with: the QCC override the codestream carries
-    /// for it when there is one, and the main header's QCD otherwise.
-    /// </summary>
-    /// <param name="componentIndex">Zero-based index of the component.</param>
-    public JpxQuantization? GetComponentQuantization(int componentIndex)
-    {
-        foreach (JpxComponentQuantization componentQuantization in ComponentQuantizations)
-        {
-            if (componentQuantization.ComponentIndex == componentIndex)
-            {
-                return componentQuantization.Quantization;
-            }
-        }
-
-        return Quantization;
-    }
+    internal JpxHeader?[] HeadersByTile { get; set; } = [];
 
     /// <summary>
     /// Gets or sets a value indicating whether the main header contains comments (COM marker segments).
@@ -228,6 +168,144 @@ public sealed class JpxHeader
     /// Gets the list of compatible brands from the ftyp box.
     /// </summary>
     public IReadOnlyList<string> CompatibleBrands { get; internal set; } = [];
+
+    /// <summary>
+    /// Gets the header the tile at <paramref name="tileIndex"/> is coded with: this header, with the COD, COC, QCD
+    /// and QCC segments of the tile's own tile-part headers applied over the main header's.
+    /// </summary>
+    /// <param name="tileIndex">Zero-based tile index in raster order.</param>
+    public JpxHeader GetHeaderForTile(int tileIndex) => HeadersByTile[tileIndex] ?? this;
+
+    /// <summary>
+    /// Gets the coding style a component is coded with.
+    /// </summary>
+    /// <param name="componentIndex">Zero-based index of the component.</param>
+    /// <exception cref="InvalidOperationException">The codestream defines no coding style for the component.</exception>
+    public JpxCodingStyle GetComponentCodingStyle(int componentIndex)
+        => ComponentCodingStyles[componentIndex] ?? throw new InvalidOperationException("Coding style is not defined.");
+
+    /// <summary>
+    /// Returns whether the first three components are combined by the multiple component transform, in any tile.
+    /// </summary>
+    public bool HasComponentTransform()
+    {
+        if (ComponentCount < 3)
+        {
+            return false;
+        }
+
+        if (CodingStyle != null && CodingStyle.MultiComponentTransform != JpxMultiComponentTransform.None)
+        {
+            return true;
+        }
+
+        foreach (JpxHeader? tileHeader in HeadersByTile)
+        {
+            if (tileHeader != null && tileHeader.HasComponentTransform())
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Gets the lowest number of decomposition levels of the components, in any tile.
+    /// </summary>
+    public int GetMinimumDecompositionLevels()
+    {
+        int minimumLevels = GetComponentCodingStyle(0).DecompositionLevels;
+
+        for (int component = 1; component < ComponentCount; component++)
+        {
+            minimumLevels = Math.Min(minimumLevels, GetComponentCodingStyle(component).DecompositionLevels);
+        }
+
+        foreach (JpxHeader? tileHeader in HeadersByTile)
+        {
+            if (tileHeader != null)
+            {
+                minimumLevels = Math.Min(minimumLevels, tileHeader.GetMinimumDecompositionLevels());
+            }
+        }
+
+        return minimumLevels;
+    }
+
+    /// <summary>
+    /// Gets the highest number of decomposition levels of the components.
+    /// </summary>
+    public int GetMaximumDecompositionLevels()
+    {
+        int maximumLevels = GetComponentCodingStyle(0).DecompositionLevels;
+
+        for (int component = 1; component < ComponentCount; component++)
+        {
+            maximumLevels = Math.Max(maximumLevels, GetComponentCodingStyle(component).DecompositionLevels);
+        }
+
+        return maximumLevels;
+    }
+
+    /// <summary>
+    /// Returns a copy of this header with the coding styles and quantizations of <paramref name="tilePartHeader"/>
+    /// applied: a tile's COC precedes its COD, which precedes the main header's COC and COD, and alike for
+    /// QCC and QCD (ITU-T T.800 A.6).
+    /// </summary>
+    internal JpxHeader WithTilePartHeader(JpxHeader tilePartHeader)
+    {
+        var tileHeader = (JpxHeader)MemberwiseClone();
+
+        if (tilePartHeader.CodingStyle != null)
+        {
+            tileHeader.CodingStyle = tilePartHeader.CodingStyle;
+        }
+
+        if (tilePartHeader.Quantization != null)
+        {
+            tileHeader.Quantization = tilePartHeader.Quantization;
+        }
+
+        tileHeader.ComponentCodingStyles = new JpxCodingStyle?[ComponentCount];
+        tileHeader.ComponentQuantizations = new JpxQuantization?[ComponentCount];
+
+        for (int component = 0; component < ComponentCount; component++)
+        {
+            tileHeader.ComponentCodingStyles[component] = tilePartHeader.ComponentCodingStyles[component] ?? ComponentCodingStyles[component];
+            tileHeader.ComponentQuantizations[component] = tilePartHeader.ComponentQuantizations[component] ?? ComponentQuantizations[component];
+        }
+
+        return tileHeader;
+    }
+
+    /// <summary>
+    /// Sets the COD coding style and the QCD quantization for the components without a COC or QCC segment.
+    /// </summary>
+    internal void ApplyDefaultsToComponents()
+    {
+        for (int component = 0; component < ComponentCodingStyles.Length; component++)
+        {
+            ComponentCodingStyles[component] ??= CodingStyle;
+            ComponentQuantizations[component] ??= Quantization;
+        }
+    }
+
+    /// <summary>
+    /// Returns whether any component has a coding style or a quantization.
+    /// </summary>
+    internal bool HasComponentParameters()
+    {
+        for (int component = 0; component < ComponentCodingStyles.Length; component++)
+        {
+            if (ComponentCodingStyles[component] != null || ComponentQuantizations[component] != null)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Parses JPEG 2000 header from the provided data.

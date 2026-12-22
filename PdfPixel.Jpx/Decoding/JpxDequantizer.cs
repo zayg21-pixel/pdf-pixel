@@ -12,12 +12,6 @@ namespace PdfPixel.Jpx.Decoding;
 internal static class JpxDequantizer
 {
     /// <summary>
-    /// Quantization style signalling one step size that every subband derives its own from
-    /// (ITU-T T.800 Table A.28).
-    /// </summary>
-    private const int ScalarDerivedQuantization = 1;
-
-    /// <summary>
     /// Magnitude scale used when the QCD/QCC marker carries no usable step size.
     /// </summary>
     private const float FallbackScale = 1f / 2147483648f;
@@ -36,7 +30,7 @@ internal static class JpxDequantizer
         int guardBits = quantization.GuardBits;
 
         int exponent;
-        if (quantization.QuantizationType == 0)
+        if (quantization.QuantizationType == JpxQuantizationType.None)
         {
             // No quantization (reversible): each entry is just an exponent
             if (quantization.StepSizes != null && stepIndex < quantization.StepSizes.Length)
@@ -55,7 +49,7 @@ internal static class JpxDequantizer
                 exponent = llExponent - levelOffset;
             }
         }
-        else if (quantization.QuantizationType == 1)
+        else if (quantization.QuantizationType == JpxQuantizationType.ScalarDerived)
         {
             // Scalar derived: single base entry, derive others
             int baseExponent = (quantization.StepSizes[0] >> 11) & 0x1F;
@@ -108,7 +102,7 @@ internal static class JpxDequantizer
         // Scalar derived quantization signals a single step size, for the LL band, and every
         // other band derives its own from it (ITU-T T.800 E.1.1). Scalar expounded signals one
         // per subband, so each reads its own entry.
-        bool isDerived = quantization.QuantizationType == ScalarDerivedQuantization;
+        bool isDerived = quantization.QuantizationType == JpxQuantizationType.ScalarDerived;
         int index = isDerived ? 0 : stepIndex;
 
         if (index >= quantization.StepSizes.Length)

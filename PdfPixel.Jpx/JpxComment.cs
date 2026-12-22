@@ -6,22 +6,12 @@ namespace PdfPixel.Jpx;
 public sealed class JpxComment
 {
     /// <summary>
-    /// Gets or sets the registration value (0 = binary, 1 = Latin-1).
+    /// Gets or sets the registration value.
     /// </summary>
-    public ushort Registration { get; internal set; }
+    public JpxCommentRegistration Registration { get; internal set; }
 
     /// <summary>
     /// Gets or sets the comment data.
     /// </summary>
     public byte[] Data { get; internal set; } = [];
-
-    /// <summary>
-    /// Gets a value indicating whether this comment is binary (registration = 0).
-    /// </summary>
-    public bool IsBinary => Registration == 0;
-
-    /// <summary>
-    /// Gets a value indicating whether this comment is Latin-1 text (registration = 1).
-    /// </summary>
-    public bool IsLatin1Text => Registration == 1;
 }

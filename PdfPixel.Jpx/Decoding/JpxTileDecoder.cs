@@ -23,7 +23,6 @@ internal sealed class JpxTileDecoder
     private readonly JpxInverseMct _inverseMct;
     private readonly IReadOnlyList<int> _componentSelection;
     private readonly IJpxMemoryAllocator _allocator;
-    private readonly JpxCodingStyle[] _codingStyleByComponent;
     private readonly JpxSubbandData[] _subbandsByComponent;
     private readonly IJpxInverseDwt[] _inverseDwtByComponent;
 
@@ -31,10 +30,9 @@ internal sealed class JpxTileDecoder
     /// Initializes a decoder of the tiles of <paramref name="header"/>'s codestream, reconstructing the components of
     /// <paramref name="componentSelection"/>, the working memory of each tile rented from <paramref name="allocator"/>.
     /// </summary>
-    public JpxTileDecoder(JpxHeader header, IJpxPacketParser packetParser, IReadOnlyList<int> componentSelection, IJpxMemoryAllocator allocator)
+    public JpxTileDecoder(JpxHeader header, IReadOnlyList<int> componentSelection, IJpxMemoryAllocator allocator)
     {
         _header = header ?? throw new ArgumentNullException(nameof(header));
-        _packetParser = packetParser ?? throw new ArgumentNullException(nameof(packetParser));
         _componentSelection = componentSelection ?? throw new ArgumentNullException(nameof(componentSelection));
         _allocator = allocator ?? throw new ArgumentNullException(nameof(allocator));
 
@@ -43,15 +41,14 @@ internal sealed class JpxTileDecoder
             throw new ArgumentException("Header must contain coding style information.", nameof(header));
         }
 
+        _packetParser = JpxPacketParserFactory.CreateParser(_header.CodingStyle.ProgressionOrder, _header);
         _inverseMct = new JpxInverseMct(_header);
 
-        _codingStyleByComponent = new JpxCodingStyle[_header.ComponentCount];
         _subbandsByComponent = new JpxSubbandData[_header.ComponentCount];
         _inverseDwtByComponent = new IJpxInverseDwt[_header.ComponentCount];
         for (int component = 0; component < _header.ComponentCount; component++)
         {
             JpxCodingStyle codingStyle = _header.GetComponentCodingStyle(component);
-            _codingStyleByComponent[component] = codingStyle;
             _subbandsByComponent[component] = new JpxSubbandData(codingStyle.DecompositionLevels);
             _inverseDwtByComponent[component] = JpxInverseDwtFactory.Create(_header, component);
         }
@@ -61,12 +58,13 @@ internal sealed class JpxTileDecoder
     /// Decodes a tile-part's codestream into <paramref name="destination"/>, which is
     /// re-targeted at the tile and fully overwritten. <paramref name="observer"/> is notified
     /// as each stage progresses so a long decode can be cancelled promptly. The working memory
-    /// is given back when the tile is decoded.
+    /// is given back when the tile is decoded. The samples are those
+    /// <paramref name="levelsToSkip"/> decomposition levels below full resolution.
     /// </summary>
     public void DecodeTile(
         JpxTileHeader tileHeader,
         in ReadOnlySpan<byte> tileData,
-        in JpxDecodingParameters decodingParameters,
+        int levelsToSkip,
         JpxTile destination,
         IJpxExecutionObserver? observer = default)
     {
@@ -80,14 +78,12 @@ internal sealed class JpxTileDecoder
             throw new ArgumentNullException(nameof(destination));
         }
 
-        int levelsToSkip = JpxBandGeometry.GetLevelsToSkip(_header, decodingParameters);
-
         // Tile bounds on the reference grid. Subband and code-block partitions are anchored
         // there, so the tile's position matters and not only its size.
         JpxRectangle tileBounds = JpxBandGeometry.GetTileBounds(_header, tileHeader.TileX, tileHeader.TileY);
 
         // Target the output tile at the reduced dimensions
-        destination.Reset(tileHeader, tileBounds, decodingParameters);
+        destination.Reset(tileHeader, tileBounds, levelsToSkip);
 
         // Stage 1: Parse packets according to progression order. Each code-block is
         // returned once, carrying the data accumulated across every layer it appears in.
@@ -163,7 +159,7 @@ internal sealed class JpxTileDecoder
         JpxScratchBuffer codeBlockState,
         IJpxExecutionObserver? observer)
     {
-        JpxCodingStyle codingStyle = _codingStyleByComponent[component];
+        JpxCodingStyle codingStyle = _header.GetComponentCodingStyle(component);
         JpxSubbandData subbands = _subbandsByComponent[component];
         var placedAnyCoefficients = false;
 

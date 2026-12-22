@@ -18,9 +18,9 @@ public sealed class JpxColorSpecification
     public sbyte Precedence { get; internal set; }
 
     /// <summary>
-    /// Gets or sets the color space approximation (0 = not specified, 1 = accurate).
+    /// Gets or sets the color space approximation.
     /// </summary>
-    public byte Approximation { get; internal set; }
+    public JpxColorApproximation Approximation { get; internal set; }
 
     /// <summary>
     /// Gets or sets the enumerated color space (for method 1).
@@ -60,13 +60,13 @@ public sealed class JpxColorSpecification
     /// Returns the rank of an approximation value, lower for a better one: 1 (accurate) to 4 (poor quality), then 0
     /// (not specified).
     /// </summary>
-    private static int GetApproximationRank(byte approximation)
+    private static int GetApproximationRank(JpxColorApproximation approximation)
     {
-        if (approximation == 0)
+        if (approximation == JpxColorApproximation.Unspecified)
         {
             return int.MaxValue;
         }
 
-        return approximation;
+        return (int)approximation;
     }
 }

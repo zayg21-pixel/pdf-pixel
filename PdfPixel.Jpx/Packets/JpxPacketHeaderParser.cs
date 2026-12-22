@@ -15,8 +15,8 @@ internal sealed class JpxPacketHeaderParser
     // Per component: the tile's bounds on the component's own sample grid (ITU-T T.800 B.3)
     private readonly JpxRectangle[] _tileComponentBounds;
 
-    // Per component: its COC coding style, or the COD's
-    private readonly JpxCodingStyle[] _componentCodingStyles;
+    private readonly bool _hasSopMarkers;
+    private readonly bool _hasEphMarkers;
 
     // Pre-computed flat array of all precinct states, indexed via component/resolution/subband offsets
     private readonly JpxPrecinctState[] _precinctStates;
@@ -48,7 +48,12 @@ internal sealed class JpxPacketHeaderParser
         _totalSubbands = 1 + (3 * header.GetMaximumDecompositionLevels());
         _subbandLayouts = new JpxSubbandLayout[componentCount * _totalSubbands];
         _tileComponentBounds = new JpxRectangle[componentCount];
-        _componentCodingStyles = new JpxCodingStyle[componentCount];
+
+        if (header.CodingStyle != null)
+        {
+            _hasSopMarkers = (header.CodingStyle.Style & JpxCodingStyleFlags.SopMarkers) != 0;
+            _hasEphMarkers = (header.CodingStyle.Style & JpxCodingStyleFlags.EphMarkers) != 0;
+        }
 
         // Compute layouts and total precinct count
         int totalPrecincts = 0;
@@ -59,7 +64,6 @@ internal sealed class JpxPacketHeaderParser
             _tileComponentBounds[component] = tileComponentBounds;
 
             JpxCodingStyle codingStyle = header.GetComponentCodingStyle(component);
-            _componentCodingStyles[component] = codingStyle;
 
             for (int resolution = 0; resolution <= codingStyle.DecompositionLevels; resolution++)
             {
@@ -107,7 +111,7 @@ internal sealed class JpxPacketHeaderParser
         int precinctY)
     {
         // Skip SOP marker if present (ITU-T T.800 Annex A.8.1)
-        if (_header.CodingStyle?.HasSopMarkers == true)
+        if (_hasSopMarkers)
         {
             SkipSopMarker(ref bitReader);
         }
@@ -121,7 +125,7 @@ internal sealed class JpxPacketHeaderParser
             bitReader.ByteAlign();
 
             // Skip EPH marker if present
-            if (_header.CodingStyle?.HasEphMarkers == true)
+            if (_hasEphMarkers)
             {
                 SkipEphMarker(ref bitReader);
             }
@@ -165,7 +169,7 @@ internal sealed class JpxPacketHeaderParser
         }
 
         // Skip EPH marker if present
-        if (_header.CodingStyle?.HasEphMarkers == true)
+        if (_hasEphMarkers)
         {
             SkipEphMarker(ref bitReader);
         }
@@ -276,7 +280,7 @@ internal sealed class JpxPacketHeaderParser
     /// </summary>
     private void ReadSegmentLengths(ref JpxBitReader bitReader, JpxCodeBlock codeBlock, int codingPasses)
     {
-        JpxCodingStyle codingStyle = _componentCodingStyles[codeBlock.Component];
+        JpxCodingStyle codingStyle = _header.GetComponentCodingStyle(codeBlock.Component);
         int segmentIndex = codeBlock.BeginLayerSegment(codingStyle);
         int remainingPasses = codingPasses;
 
@@ -298,6 +302,36 @@ internal sealed class JpxPacketHeaderParser
         }
         while (remainingPasses > 0);
     }
+
+    /// <summary>
+    /// Gets or creates per-precinct state using direct array indexing.
+    /// Creates state lazily on first access with pre-computed code-block grid dimensions.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private JpxPrecinctState GetPrecinctState(int resolution, int component, int precinctX, int precinctY, int subbandIndex)
+    {
+        int layoutIndex = GetSubbandLayoutIndex(component, resolution, subbandIndex);
+        ref JpxSubbandLayout layout = ref _subbandLayouts[layoutIndex];
+        int flatIndex = layout.BaseOffset + (precinctY * layout.PrecinctsX) + precinctX;
+
+        JpxPrecinctState state = _precinctStates[flatIndex];
+        if (state != null)
+        {
+            return state;
+        }
+
+        state = JpxPrecinctState.Create(resolution, subbandIndex, precinctX, precinctY, _tileComponentBounds[component], _header.GetComponentCodingStyle(component));
+        _precinctStates[flatIndex] = state;
+        return state;
+    }
+
+    /// <summary>
+    /// Computes the linear index into <see cref="_subbandLayouts"/> for a given (component, resolution, subbandIndex).
+    /// Within a component, resolution 0 occupies index 0; resolution r > 0 occupies indices 1 + (r-1)*3 + subbandIndex.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private int GetSubbandLayoutIndex(int component, int resolution, int subbandIndex)
+        => (component * _totalSubbands) + ((resolution == 0) ? 0 : 1 + ((resolution - 1) * 3) + subbandIndex);
 
     /// <summary>
     /// Reads the number of coding passes per ITU-T T.800 Table B.3.
@@ -339,36 +373,6 @@ internal sealed class JpxPacketHeaderParser
     }
 
     /// <summary>
-    /// Gets or creates per-precinct state using direct array indexing.
-    /// Creates state lazily on first access with pre-computed code-block grid dimensions.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private JpxPrecinctState GetPrecinctState(int resolution, int component, int precinctX, int precinctY, int subbandIndex)
-    {
-        int layoutIndex = GetSubbandLayoutIndex(component, resolution, subbandIndex);
-        ref JpxSubbandLayout layout = ref _subbandLayouts[layoutIndex];
-        int flatIndex = layout.BaseOffset + (precinctY * layout.PrecinctsX) + precinctX;
-
-        JpxPrecinctState state = _precinctStates[flatIndex];
-        if (state != null)
-        {
-            return state;
-        }
-
-        state = JpxPrecinctState.Create(resolution, subbandIndex, precinctX, precinctY, _tileComponentBounds[component], _componentCodingStyles[component]);
-        _precinctStates[flatIndex] = state;
-        return state;
-    }
-
-    /// <summary>
-    /// Computes the linear index into <see cref="_subbandLayouts"/> for a given (component, resolution, subbandIndex).
-    /// Within a component, resolution 0 occupies index 0; resolution r > 0 occupies indices 1 + (r-1)*3 + subbandIndex.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private int GetSubbandLayoutIndex(int component, int resolution, int subbandIndex)
-        => (component * _totalSubbands) + ((resolution == 0) ? 0 : 1 + ((resolution - 1) * 3) + subbandIndex);
-
-    /// <summary>
     /// Computes the precinct grid dimensions for a resolution level from the tile-component's bounds.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -394,7 +398,6 @@ internal sealed class JpxPacketHeaderParser
         bitReader.ByteAlign();
 
         // SOP marker is 6 bytes total: FF 91 00 04 Nsop_high Nsop_low
-        // When HasSopMarkers is true, the marker is guaranteed to be present.
         // Skip all 6 bytes (marker code + Lsop + Nsop).
         bitReader.ReadRawSpan(6);
     }
@@ -410,7 +413,6 @@ internal sealed class JpxPacketHeaderParser
         bitReader.ByteAlign();
 
         // EPH marker is 2 bytes: FF 92
-        // When HasEphMarkers is true, the marker is guaranteed to be present.
         bitReader.ReadRawSpan(2);
     }
 }

@@ -1,3 +1,4 @@
+using PdfPixel.Jpx.Packets;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -10,6 +11,9 @@ namespace PdfPixel.Jpx.Parsing;
 internal static class JpxHeaderParser
 {
     private const uint JP2_SIGNATURE_BOX_SIZE = 12;
+
+    // SOT marker, segment length, tile index, tile-part length, index and count (ITU-T T.800 A.4.2)
+    private const int SotMarkerSegmentLength = 12;
 
     /// <summary>
     /// Parses JPEG 2000 header from the provided data.
@@ -261,8 +265,6 @@ internal static class JpxHeaderParser
     private static void ParseRawCodestream(in ReadOnlySpan<byte> data, int initialOffset, JpxHeader header)
     {
         JpxSpanReader reader = new(data);
-        List<JpxComponentCodingStyle> componentCodingStyles = [];
-        List<JpxComponentQuantization> componentQuantizations = [];
         List<JpxComment> comments = [];
 
         // Check for SOC marker
@@ -297,33 +299,121 @@ internal static class JpxHeaderParser
                 break;
             }
 
+            if (marker == JpxMarkers.SIZ)
+            {
+                ParseSizSegment(ref reader, header);
+                continue;
+            }
+
             // Parse marker segment
-            ParseMarkerSegment(marker, ref reader, header, componentCodingStyles, componentQuantizations, comments);
+            ParseMarkerSegment(marker, ref reader, header, comments);
         }
 
-        header.ComponentCodingStyles = componentCodingStyles;
-        header.ComponentQuantizations = componentQuantizations;
         header.Comments = comments;
+        header.ApplyDefaultsToComponents();
+        header.HeadersByTile = ParseTilePartHeaders(data.Slice(header.CodestreamOffset - initialOffset), header);
+    }
+
+    /// <summary>
+    /// Parses the tile-part headers of the codestream and returns the header of each tile, by tile index:
+    /// null for a tile whose tile-parts carry no coding style or quantization.
+    /// </summary>
+    /// <param name="data">Codestream data starting at the first SOT marker.</param>
+    /// <param name="header">The parsed main header.</param>
+    private static JpxHeader?[] ParseTilePartHeaders(in ReadOnlySpan<byte> data, JpxHeader header)
+    {
+        if (header.TileWidth == 0
+            || header.TileHeight == 0
+            || header.Width <= header.TileOriginX
+            || header.Height <= header.TileOriginY)
+        {
+            return Array.Empty<JpxHeader?>();
+        }
+
+        // The tile index of a SOT segment has 16 bits (ITU-T T.800 Table A.5)
+        long tileCount = (long)JpxBandGeometry.GetTilesHorizontal(header) * JpxBandGeometry.GetTilesVertical(header);
+        var headersByTile = new JpxHeader?[Math.Min(tileCount, ushort.MaxValue + 1)];
+        JpxSpanReader reader = new(data);
+
+        while (reader.Remaining >= SotMarkerSegmentLength)
+        {
+            ushort marker = reader.PeekUInt16BE();
+
+            if (marker == JpxMarkers.EOC)
+            {
+                break;
+            }
+
+            if (marker != JpxMarkers.SOT)
+            {
+                // Skip unexpected bytes
+                reader.Skip(1);
+                continue;
+            }
+
+            reader.Skip(4); // SOT marker and segment length
+            int tileIndex = reader.ReadUInt16BE();
+            uint tilePartLength = reader.ReadUInt32BE();
+            reader.Skip(2); // Tile-part index and count
+
+            long contentLength = (long)tilePartLength - SotMarkerSegmentLength;
+
+            if (contentLength <= 0 || contentLength > reader.Remaining)
+            {
+                break;
+            }
+
+            JpxHeader tilePartHeader = ParseTilePartHeader(reader.ReadBytes((int)contentLength), header.ComponentCount);
+
+            if (tileIndex < headersByTile.Length && tilePartHeader.HasComponentParameters())
+            {
+                JpxHeader tileHeader = headersByTile[tileIndex] ?? header;
+                headersByTile[tileIndex] = tileHeader.WithTilePartHeader(tilePartHeader);
+            }
+        }
+
+        return headersByTile;
+    }
+
+    /// <summary>
+    /// Parses the marker segments between the SOT segment and the SOD marker of a tile-part.
+    /// </summary>
+    private static JpxHeader ParseTilePartHeader(in ReadOnlySpan<byte> data, ushort componentCount)
+    {
+        JpxSpanReader reader = new(data);
+        JpxHeader tilePartHeader = new()
+        {
+            ComponentCount = componentCount,
+            ComponentCodingStyles = new JpxCodingStyle?[componentCount],
+            ComponentQuantizations = new JpxQuantization?[componentCount]
+        };
+        List<JpxComment> comments = [];
+
+        while (reader.Remaining >= 2)
+        {
+            ushort marker = reader.ReadUInt16BE();
+
+            if (marker == JpxMarkers.SOD)
+            {
+                break;
+            }
+
+            ParseMarkerSegment(marker, ref reader, tilePartHeader, comments);
+        }
+
+        tilePartHeader.Comments = comments;
+        tilePartHeader.ApplyDefaultsToComponents();
+
+        return tilePartHeader;
     }
 
     /// <summary>
     /// Parses a single marker segment.
     /// </summary>
-    private static void ParseMarkerSegment(
-        ushort marker,
-        ref JpxSpanReader reader,
-        JpxHeader header,
-        List<JpxComponentCodingStyle> componentCodingStyles,
-        List<JpxComponentQuantization> componentQuantizations,
-        List<JpxComment> comments)
+    private static void ParseMarkerSegment(ushort marker, ref JpxSpanReader reader, JpxHeader header, List<JpxComment> comments)
     {
         switch (marker)
         {
-            case JpxMarkers.SIZ:
-                {
-                    ParseSizSegment(ref reader, header);
-                    break;
-                }
             case JpxMarkers.COD:
                 {
                     ParseCodSegment(ref reader, header);
@@ -336,12 +426,12 @@ internal static class JpxHeaderParser
                 }
             case JpxMarkers.COC:
                 {
-                    ParseCocSegment(ref reader, header, componentCodingStyles);
+                    ParseCocSegment(ref reader, header);
                     break;
                 }
             case JpxMarkers.QCC:
                 {
-                    ParseQccSegment(ref reader, header, componentQuantizations);
+                    ParseQccSegment(ref reader, header);
                     break;
                 }
             case JpxMarkers.COM:
@@ -402,6 +492,8 @@ internal static class JpxHeaderParser
         }
 
         header.Components = components;
+        header.ComponentCodingStyles = new JpxCodingStyle?[header.ComponentCount];
+        header.ComponentQuantizations = new JpxQuantization?[header.ComponentCount];
     }
 
     /// <summary>
@@ -413,20 +505,20 @@ internal static class JpxHeaderParser
 
         JpxCodingStyle codingStyle = new()
         {
-            Style = reader.ReadByte(),
-            ProgressionOrder = reader.ReadByte(),
+            Style = (JpxCodingStyleFlags)reader.ReadByte(),
+            ProgressionOrder = (JpxProgressionOrder)reader.ReadByte(),
             NumberOfLayers = reader.ReadUInt16BE(),
-            MultiComponentTransform = reader.ReadByte(),
+            MultiComponentTransform = (JpxMultiComponentTransform)reader.ReadByte(),
             DecompositionLevels = reader.ReadByte(),
-            CodeBlockWidthExponent = reader.ReadByte(),
-            CodeBlockHeightExponent = reader.ReadByte(),
-            CodeBlockStyle = reader.ReadByte(),
-            Transform = reader.ReadByte()
+            CodeBlockWidth = ReadCodeBlockSize(ref reader),
+            CodeBlockHeight = ReadCodeBlockSize(ref reader),
+            CodeBlockStyle = (JpxCodeBlockStyles)reader.ReadByte(),
+            Transform = (JpxWaveletTransform)reader.ReadByte()
         };
 
         // Parse precinct size parameters only if explicitly present (JPEG2000 spec: Scod bit 0)
         int remainingBytes = segmentLength - 2 - 10; // 2 for length, 10 for Scod, SGcod and SPcod
-        bool hasPrecinctSizes = (codingStyle.Style & 0x01) != 0; // Check bit 0 of Scod
+        bool hasPrecinctSizes = (codingStyle.Style & JpxCodingStyleFlags.PrecinctSizes) != 0;
 
         if (hasPrecinctSizes && remainingBytes > 0)
         {
@@ -466,12 +558,12 @@ internal static class JpxHeaderParser
     {
         ushort segmentLength = reader.ReadUInt16BE();
 
-        JpxQuantization quantization = new() { Style = reader.ReadByte() };
+        JpxQuantization quantization = ReadQuantizationStyle(ref reader);
 
         int remainingBytes = segmentLength - 2 - 1; // 2 for length, 1 for style
 
         // Parse step sizes based on quantization type
-        if (quantization.QuantizationType == 0)
+        if (quantization.QuantizationType == JpxQuantizationType.None)
         {
             // No quantization - step sizes are 8-bit exponents
             List<ushort> stepSizes = [];
@@ -507,7 +599,7 @@ internal static class JpxHeaderParser
     /// <summary>
     /// Parses COC (Coding style component) marker segment.
     /// </summary>
-    private static void ParseCocSegment(ref JpxSpanReader reader, JpxHeader header, List<JpxComponentCodingStyle> componentCodingStyles)
+    private static void ParseCocSegment(ref JpxSpanReader reader, JpxHeader header)
     {
         ushort segmentLength = reader.ReadUInt16BE();
 
@@ -524,18 +616,18 @@ internal static class JpxHeaderParser
 
         JpxCodingStyle codingStyle = new()
         {
-            Style = reader.ReadByte(),
+            Style = (JpxCodingStyleFlags)reader.ReadByte(),
             DecompositionLevels = reader.ReadByte(),
-            CodeBlockWidthExponent = reader.ReadByte(),
-            CodeBlockHeightExponent = reader.ReadByte(),
-            CodeBlockStyle = reader.ReadByte(),
-            Transform = reader.ReadByte()
+            CodeBlockWidth = ReadCodeBlockSize(ref reader),
+            CodeBlockHeight = ReadCodeBlockSize(ref reader),
+            CodeBlockStyle = (JpxCodeBlockStyles)reader.ReadByte(),
+            Transform = (JpxWaveletTransform)reader.ReadByte()
         };
 
         // Parse precinct size parameters only if explicitly present (JPEG2000 spec: Scod bit 0)
         int consumedBytes = (header.ComponentCount < 257) ? 7 : 8; // 1 or 2 for component + 6 for coding style
         int remainingBytes = segmentLength - 2 - consumedBytes;
-        bool hasPrecinctSizes = (codingStyle.Style & 0x01) != 0; // Check bit 0 of Scod
+        bool hasPrecinctSizes = (codingStyle.Style & JpxCodingStyleFlags.PrecinctSizes) != 0;
 
         if (hasPrecinctSizes && remainingBytes > 0)
         {
@@ -564,13 +656,22 @@ internal static class JpxHeaderParser
             reader.Skip(remainingBytes);
         }
 
-        componentCodingStyles.Add(new JpxComponentCodingStyle(componentIndex, codingStyle));
+        if (componentIndex < header.ComponentCodingStyles.Length)
+        {
+            header.ComponentCodingStyles[componentIndex] = codingStyle;
+        }
+    }
+
+    private static int ReadCodeBlockSize(ref JpxSpanReader reader)
+    {
+        // ITU-T T.800 Table A.18: the size is a power of two, given as its exponent minus 2
+        return 1 << (reader.ReadByte() + 2);
     }
 
     /// <summary>
     /// Parses QCC (Quantization component) marker segment.
     /// </summary>
-    private static void ParseQccSegment(ref JpxSpanReader reader, JpxHeader header, List<JpxComponentQuantization> componentQuantizations)
+    private static void ParseQccSegment(ref JpxSpanReader reader, JpxHeader header)
     {
         ushort segmentLength = reader.ReadUInt16BE();
 
@@ -585,13 +686,13 @@ internal static class JpxHeaderParser
             componentIndex = reader.ReadUInt16BE();
         }
 
-        JpxQuantization quantization = new() { Style = reader.ReadByte() };
+        JpxQuantization quantization = ReadQuantizationStyle(ref reader);
 
         int consumedBytes = ((header.ComponentCount < 257) ? 1 : 2) + 1; // Component index + style
         int remainingBytes = segmentLength - 2 - consumedBytes;
 
         // Parse step sizes (similar to QCD)
-        if (quantization.QuantizationType == 0)
+        if (quantization.QuantizationType == JpxQuantizationType.None)
         {
             List<ushort> stepSizes = [];
             for (int i = 0; i < remainingBytes; i++)
@@ -618,7 +719,22 @@ internal static class JpxHeaderParser
             }
         }
 
-        componentQuantizations.Add(new JpxComponentQuantization(componentIndex, quantization));
+        if (componentIndex < header.ComponentQuantizations.Length)
+        {
+            header.ComponentQuantizations[componentIndex] = quantization;
+        }
+    }
+
+    private static JpxQuantization ReadQuantizationStyle(ref JpxSpanReader reader)
+    {
+        // ITU-T T.800 Table A.28: bits 0-4 = quantization type, bits 5-7 = guard bits
+        byte style = reader.ReadByte();
+
+        return new JpxQuantization
+        {
+            QuantizationType = (JpxQuantizationType)(style & 0x1F),
+            GuardBits = style >> 5
+        };
     }
 
     /// <summary>
@@ -628,7 +744,7 @@ internal static class JpxHeaderParser
     {
         ushort segmentLength = reader.ReadUInt16BE();
 
-        JpxComment comment = new() { Registration = reader.ReadUInt16BE() };
+        JpxComment comment = new() { Registration = (JpxCommentRegistration)reader.ReadUInt16BE() };
 
         int dataLength = segmentLength - 2 - 2; // Minus length field and registration field
         if (dataLength > 0)
@@ -670,7 +786,7 @@ internal static class JpxHeaderParser
             JpxChannelDefinition definition = new()
             {
                 ComponentIndex = (ushort)((data[offset] << 8) | data[offset + 1]),
-                ChannelType    = (ushort)((data[offset + 2] << 8) | data[offset + 3]),
+                ChannelType    = (JpxChannelType)((data[offset + 2] << 8) | data[offset + 3]),
                 Association    = (ushort)((data[offset + 4] << 8) | data[offset + 5])
             };
 
@@ -692,7 +808,7 @@ internal static class JpxHeaderParser
         {
             Method = (JpxColorSpecificationMethod)data[0],
             Precedence = (sbyte)data[1],
-            Approximation = data[2]
+            Approximation = (JpxColorApproximation)data[2]
         };
 
         switch (colorSpec.Method)

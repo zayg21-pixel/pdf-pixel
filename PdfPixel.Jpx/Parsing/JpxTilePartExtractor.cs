@@ -13,21 +13,6 @@ namespace PdfPixel.Jpx.Parsing;
 internal sealed class JpxTilePartExtractor
 {
     /// <summary>
-    /// Lightweight index entry pointing to a tile-part slice within the codestream.
-    /// </summary>
-    private readonly struct TilePartSlice
-    {
-        public readonly int Offset;
-        public readonly int Length;
-
-        public TilePartSlice(int offset, int length)
-        {
-            Offset = offset;
-            Length = length;
-        }
-    }
-
-    /// <summary>
     /// Extracts tile contents from a codestream, returning one entry per tile
     /// in tile-index order. The returned array length equals the total number of tiles
     /// in the image grid. Tiles not present in the codestream will have a null <see cref="JpxExtractedTileContent.TileHeader"/>.
@@ -80,19 +65,20 @@ internal sealed class JpxTilePartExtractor
                     $"Invalid tile data length: {tileDataLength}, remaining: {reader.Remaining}.");
             }
 
-            reader.Skip(tileDataLength);
-
+            ReadOnlySpan<byte> tileData = reader.ReadBytes(tileDataLength);
             int tileIndex = tileHeader.TileIndex;
-            TilePartSlice slice = new(tileDataOffset, tileDataLength);
 
             if (!hasData[tileIndex])
             {
-                firstSlices[tileIndex] = slice;
+                firstSlices[tileIndex] = new TilePartSlice(tileDataOffset, tileDataLength);
                 hasData[tileIndex] = true;
                 tileHeaders[tileIndex] = tileHeader;
             }
             else
             {
+                // Packet data ends the tile-part, so its length gives its offset
+                int packetDataLength = SkipToTileData(tileData).Length;
+                TilePartSlice slice = new(tileDataOffset + tileDataLength - packetDataLength, packetDataLength);
                 (additionalSlices[tileIndex] ??= new List<TilePartSlice>()).Add(slice);
             }
         }
@@ -166,10 +152,8 @@ internal sealed class JpxTilePartExtractor
     }
 
     /// <summary>
-    /// Concatenates tile-part slices from the codestream into a single byte array.
-    /// The first part is kept as-is (including its SOD marker for the tile decoder).
-    /// Subsequent parts have their SOD marker (0xFF93) stripped since the tile decoder
-    /// expects a single contiguous packet data stream after the initial SOD.
+    /// Concatenates the slices of a tile's tile-parts: the first part with its header, then the packet data
+    /// of the others.
     /// </summary>
     private static byte[] ConcatenateSlices(
         in ReadOnlySpan<byte> codestream,
@@ -180,47 +164,18 @@ internal sealed class JpxTilePartExtractor
 
         for (int i = 0; i < additionalParts.Count; i++)
         {
-            TilePartSlice slice = additionalParts[i];
-            int partLength = slice.Length;
-
-            // Strip SOD marker (2 bytes) from subsequent parts if present
-            if (partLength >= 2
-                && codestream[slice.Offset] == 0xFF
-                && codestream[slice.Offset + 1] == 0x93)
-            {
-                partLength -= 2;
-            }
-
-            totalLength += partLength;
+            totalLength += additionalParts[i].Length;
         }
 
         var result = new byte[totalLength];
-        int offset = 0;
+        codestream.Slice(first.Offset, first.Length).CopyTo(result);
+        int offset = first.Length;
 
-        // Copy first part as-is (includes SOD)
-        codestream.Slice(first.Offset, first.Length).CopyTo(result.AsSpan(offset));
-        offset += first.Length;
-
-        // Copy subsequent parts, stripping SOD markers
         for (int i = 0; i < additionalParts.Count; i++)
         {
             TilePartSlice slice = additionalParts[i];
-            int sourceOffset = slice.Offset;
-            int copyLength = slice.Length;
-
-            if (copyLength >= 2
-                && codestream[sourceOffset] == 0xFF
-                && codestream[sourceOffset + 1] == 0x93)
-            {
-                sourceOffset += 2;
-                copyLength -= 2;
-            }
-
-            if (copyLength > 0)
-            {
-                codestream.Slice(sourceOffset, copyLength).CopyTo(result.AsSpan(offset));
-                offset += copyLength;
-            }
+            codestream.Slice(slice.Offset, slice.Length).CopyTo(result.AsSpan(offset));
+            offset += slice.Length;
         }
 
         return result;
@@ -253,5 +208,20 @@ internal sealed class JpxTilePartExtractor
         };
 
         return tileHeader;
+    }
+
+    /// <summary>
+    /// Lightweight index entry pointing to a tile-part slice within the codestream.
+    /// </summary>
+    private readonly struct TilePartSlice
+    {
+        public readonly int Offset;
+        public readonly int Length;
+
+        public TilePartSlice(int offset, int length)
+        {
+            Offset = offset;
+            Length = length;
+        }
     }
 }

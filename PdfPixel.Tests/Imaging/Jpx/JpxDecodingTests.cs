@@ -220,6 +220,23 @@ public class JpxDecodingTests
         => AssertDecodesCloseToGolden(fileName, LossyChannelTolerance);
 
     /// <summary>
+    /// COD, COC, QCD and QCC segments of tile-part headers give single tiles their own coding style
+    /// and quantization: per component in the first file, for the whole tile in the second, with its
+    /// own progression order, layers, component transform and packet markers.
+    /// </summary>
+    [Theory]
+    [InlineData("baboon-tileparts-coding.j2k")]
+    [InlineData("baboon-tileparts-progression.j2k")]
+    public void TilePartCodingStyle_DecodesCloseToGolden(string fileName) => AssertDecodesCloseToGolden(fileName);
+
+    /// <summary>
+    /// Every tile-part of a tile, not only its first, has a COM segment in its header.
+    /// </summary>
+    [Theory]
+    [InlineData("baboon-tileparts-headers.j2k")]
+    public void TilePartHeaderSegments_DecodeCloseToGolden(string fileName) => AssertDecodesCloseToGolden(fileName);
+
+    /// <summary>
     /// The packet headers are packed into a PPM segment of the main header or a PPT segment of the
     /// tile-part header, the tile keeping only the packet bodies.
     /// </summary>

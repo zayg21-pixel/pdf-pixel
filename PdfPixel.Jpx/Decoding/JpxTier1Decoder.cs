@@ -227,10 +227,10 @@ internal ref partial struct JpxTier1Decoder
             throw new ArgumentNullException(nameof(codeBlock));
         }
 
-        _arithmeticBypass = codingStyle.UsesArithmeticBypass;
-        _resetContexts = (codingStyle.CodeBlockStyle & 0x02) != 0;
-        _verticallyCausal = (codingStyle.CodeBlockStyle & 0x08) != 0;
-        _segmentationSymbols = (codingStyle.CodeBlockStyle & 0x20) != 0;
+        _arithmeticBypass = (codingStyle.CodeBlockStyle & JpxCodeBlockStyles.ArithmeticBypass) != 0;
+        _resetContexts = (codingStyle.CodeBlockStyle & JpxCodeBlockStyles.ContextReset) != 0;
+        _verticallyCausal = (codingStyle.CodeBlockStyle & JpxCodeBlockStyles.VerticallyCausalContext) != 0;
+        _segmentationSymbols = (codingStyle.CodeBlockStyle & JpxCodeBlockStyles.SegmentationSymbols) != 0;
 
         _width = codeBlock.Width;
         _height = codeBlock.Height;
@@ -256,58 +256,6 @@ internal ref partial struct JpxTier1Decoder
         // Each codeword segment restarts the arithmetic coder over its own bytes, so the
         // decoder is positioned per segment rather than once over the whole code-block.
         _mqDecoder = new JpxMqDecoder(ReadOnlySpan<byte>.Empty);
-    }
-
-    /// <summary>
-    /// Number of state entries a code-block of the given dimensions needs. The state grid
-    /// carries a one-sample border on each side so neighbour lookups stay in bounds.
-    /// </summary>
-    public static int GetRequiredStateLength(int width, int height) => (width + 2) * (height + 2);
-
-    /// <summary>
-    /// Points the arithmetic decoder at the next codeword segment that carries coding passes,
-    /// advancing past any that carry none. A segment with no bytes still starts, decoding from
-    /// an empty span. Returns false when the code-block has no segment left, which leaves the
-    /// remaining passes undecoded.
-    /// </summary>
-    private bool TryStartSegment(ref int segmentIndex, ref int segmentDataOffset, bool useRawCoding, out int segmentPasses)
-    {
-        ReadOnlySpan<byte> codedData = _codeBlock.CodedData;
-
-        while (segmentIndex < _codeBlock.SegmentCount)
-        {
-            JpxCodeBlockSegment segment = _codeBlock.SegmentAt(segmentIndex);
-            int remaining = Math.Max(codedData.Length - segmentDataOffset, 0);
-            int available = Math.Min(segment.Length, remaining);
-
-            segmentIndex++;
-
-            if (segment.Passes <= 0)
-            {
-                segmentDataOffset += available;
-                continue;
-            }
-
-            ReadOnlySpan<byte> segmentData = codedData.Slice(segmentDataOffset, available);
-
-            if (useRawCoding)
-            {
-                _mqDecoder.RestartRaw(segmentData);
-            }
-            else
-            {
-                _mqDecoder.Restart(segmentData);
-            }
-
-            segmentDataOffset += available;
-            segmentPasses = segment.Passes;
-
-            return true;
-        }
-
-        segmentPasses = 0;
-
-        return false;
     }
 
     /// <summary>
@@ -439,6 +387,81 @@ internal ref partial struct JpxTier1Decoder
     }
 
     /// <summary>
+    /// Points the arithmetic decoder at the next codeword segment that carries coding passes,
+    /// advancing past any that carry none. A segment with no bytes still starts, decoding from
+    /// an empty span. Returns false when the code-block has no segment left, which leaves the
+    /// remaining passes undecoded.
+    /// </summary>
+    private bool TryStartSegment(ref int segmentIndex, ref int segmentDataOffset, bool useRawCoding, out int segmentPasses)
+    {
+        ReadOnlySpan<byte> codedData = _codeBlock.CodedData;
+
+        while (segmentIndex < _codeBlock.SegmentCount)
+        {
+            JpxCodeBlockSegment segment = _codeBlock.SegmentAt(segmentIndex);
+            int remaining = Math.Max(codedData.Length - segmentDataOffset, 0);
+            int available = Math.Min(segment.Length, remaining);
+
+            segmentIndex++;
+
+            if (segment.Passes <= 0)
+            {
+                segmentDataOffset += available;
+                continue;
+            }
+
+            ReadOnlySpan<byte> segmentData = codedData.Slice(segmentDataOffset, available);
+
+            if (useRawCoding)
+            {
+                _mqDecoder.RestartRaw(segmentData);
+            }
+            else
+            {
+                _mqDecoder.Restart(segmentData);
+            }
+
+            segmentDataOffset += available;
+            segmentPasses = segment.Passes;
+
+            return true;
+        }
+
+        segmentPasses = 0;
+
+        return false;
+    }
+
+    /// <summary>
+    /// Clears the <see cref="FlagCoded"/> bit from all state entries.
+    /// Processes 2 entries at a time using 64-bit operations for improved throughput.
+    /// </summary>
+#if NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#else
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+#endif
+    private readonly void ClearCodedFlags()
+    {
+        const ulong clearMask64 = 0xFFFF_FFFB_FFFF_FFFBUL;
+        const uint clearMask32 = ~FlagCoded;
+
+        ref uint stateRef = ref MemoryMarshal.GetReference(_state);
+        ref ulong longRef = ref Unsafe.As<uint, ulong>(ref stateRef);
+        int longCount = _stateLength >> 1;
+
+        for (int j = 0; j < longCount; j++)
+        {
+            Unsafe.Add(ref longRef, j) &= clearMask64;
+        }
+
+        if ((_stateLength & 1) != 0)
+        {
+            Unsafe.Add(ref stateRef, _stateLength - 1) &= clearMask32;
+        }
+    }
+
+    /// <summary>
     /// Computes the significance context label (0-8) from the packed neighbor bits
     /// stored in the sample's own state word. Implements ITU-T T.800 Tables D.1–D.3.
     /// </summary>
@@ -449,6 +472,12 @@ internal ref partial struct JpxTier1Decoder
 
         return _significanceContextLut[(_orientation * 256) + mask];
     }
+
+    /// <summary>
+    /// Number of state entries a code-block of the given dimensions needs. The state grid
+    /// carries a one-sample border on each side so neighbour lookups stay in bounds.
+    /// </summary>
+    public static int GetRequiredStateLength(int width, int height) => (width + 2) * (height + 2);
 
     /// <summary>
     /// Gets the magnitude refinement context label (0-2) per ITU-T T.800 Table D.4.
@@ -515,35 +544,6 @@ internal ref partial struct JpxTier1Decoder
         Unsafe.Add(ref stateRef, -stride) |= NeighborBottom;
         Unsafe.Add(ref stateRef, -stride - 1) |= NeighborBottomRight;
         Unsafe.Add(ref stateRef, -stride + 1) |= NeighborBottomLeft;
-    }
-
-    /// <summary>
-    /// Clears the <see cref="FlagCoded"/> bit from all state entries.
-    /// Processes 2 entries at a time using 64-bit operations for improved throughput.
-    /// </summary>
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-#endif
-    private readonly void ClearCodedFlags()
-    {
-        const ulong clearMask64 = 0xFFFF_FFFB_FFFF_FFFBUL;
-        const uint clearMask32 = ~FlagCoded;
-
-        ref uint stateRef = ref MemoryMarshal.GetReference(_state);
-        ref ulong longRef = ref Unsafe.As<uint, ulong>(ref stateRef);
-        int longCount = _stateLength >> 1;
-
-        for (int j = 0; j < longCount; j++)
-        {
-            Unsafe.Add(ref longRef, j) &= clearMask64;
-        }
-
-        if ((_stateLength & 1) != 0)
-        {
-            Unsafe.Add(ref stateRef, _stateLength - 1) &= clearMask32;
-        }
     }
 
     /// <summary>

@@ -51,8 +51,8 @@ public class JpxPacketHeaderParserTests
         {
             NumberOfLayers = 1,
             DecompositionLevels = 0,
-            CodeBlockWidthExponent = 4,
-            CodeBlockHeightExponent = 4
+            CodeBlockWidth = 64,
+            CodeBlockHeight = 64
         };
 
         JpxHeader header = new()
@@ -63,7 +63,8 @@ public class JpxPacketHeaderParserTests
             TileHeight = 64,
             ComponentCount = 1,
             Components = [component],
-            CodingStyle = codingStyle
+            CodingStyle = codingStyle,
+            ComponentCodingStyles = [codingStyle]
         };
 
         return header;

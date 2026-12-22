@@ -6,11 +6,11 @@ Open items by project. Levels in brackets are the ones given in the code comment
 
 - Forms and widget annotations: see [FORMS-TODO.md](FORMS-TODO.md)
 - [MEDIUM] File specification: `/CI` collection items, with portable collections ([PdfFileSpecification.cs](PdfPixel/Files/PdfFileSpecification.cs))
+- bug1978317.pdf fails to open: "catalog root not found" ([PdfDocument.cs](PdfPixel/PdfDocument.cs))
 - Tint transform: evaluate the function without copying its input and result ([PdfTintColorTransform.cs](PdfPixel/Color/Transform/PdfTintColorTransform.cs))
 
 ## PdfPixel.Jpx
 
-- [HIGH] Apply the COC overrides: precincts, code blocks, decomposition levels ([JpxPrecinctHelper.cs](PdfPixel.Jpx/Packets/JpxPrecinctHelper.cs)) and wavelet ([JpxInverseDwtFactory.cs](PdfPixel.Jpx/Decoding/JpxInverseDwtFactory.cs))
 - [HIGH] POC, progression order change ([JpxHeaderParser.cs](PdfPixel.Jpx/Parsing/JpxHeaderParser.cs))
 - [HIGH] PPM and PPT, packed packet headers ([JpxHeaderParser.cs](PdfPixel.Jpx/Parsing/JpxHeaderParser.cs))
 - [MEDIUM] pclr and cmap boxes, palette-indexed images ([JpxHeaderParser.cs](PdfPixel.Jpx/Parsing/JpxHeaderParser.cs))

@@ -49,7 +49,7 @@ internal static class JpxBandGeometry
 
     /// <summary>
     /// Returns the number of decomposition levels <paramref name="decodingParameters"/> skip in the codestream of
-    /// <paramref name="header"/>, at most the lowest number of decomposition levels of its components.
+    /// <paramref name="header"/>, at most the lowest number of decomposition levels of its components in any tile.
     /// </summary>
     public static int GetLevelsToSkip(JpxHeader header, in JpxDecodingParameters decodingParameters)
     {

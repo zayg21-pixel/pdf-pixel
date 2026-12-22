@@ -11,7 +11,7 @@ namespace PdfPixel.Jpx.Decoding;
 internal sealed class JpxInverseMct
 {
     private readonly bool _isReversible;
-    private readonly byte _mctType;
+    private readonly JpxMultiComponentTransform _transform;
 
     /// <summary>
     /// Creates an inverse MCT processor for the codestream of the specified header.
@@ -29,16 +29,16 @@ internal sealed class JpxInverseMct
             throw new ArgumentException("Header must contain coding style information.", nameof(header));
         }
 
-        _mctType = header.CodingStyle.MultiComponentTransform;
+        _transform = header.CodingStyle.MultiComponentTransform;
 
         // ITU-T T.800 G.2 and G.3: components 0-2 share one wavelet, which selects RCT or ICT.
-        _isReversible = header.GetComponentCodingStyle(0).IsReversibleTransform;
+        _isReversible = header.GetComponentCodingStyle(0).Transform == JpxWaveletTransform.Reversible53;
     }
 
     /// <summary>
     /// Gets whether MCT is enabled for this coding style.
     /// </summary>
-    public bool IsEnabled => _mctType != 0;
+    public bool IsEnabled => _transform != JpxMultiComponentTransform.None;
 
     /// <summary>
     /// Applies the inverse MCT to tile component data in-place.

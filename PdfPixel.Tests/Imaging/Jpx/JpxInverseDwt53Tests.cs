@@ -12,9 +12,6 @@ namespace PdfPixel.Tests.Imaging.Jpx;
 /// </summary>
 public class JpxInverseDwt53Tests
 {
-    // Sqcd: no quantization (reversible) with two guard bits, per ITU-T T.800 Table A.28.
-    private const byte ReversibleStyle = 2 << 5;
-
     private const int PrimeLevels = 73856093;
     private const int PrimeOriginX = 19349663;
     private const int PrimeOriginY = 83492791;
@@ -120,7 +117,8 @@ public class JpxInverseDwt53Tests
     {
         JpxQuantization quantization = new()
         {
-            Style = ReversibleStyle,
+            QuantizationType = JpxQuantizationType.None,
+            GuardBits = 2,
             StepSizes = new ushort[] { 8 << 11, 9 << 11, 9 << 11, 10 << 11, 9 << 11, 9 << 11, 10 << 11, 9 << 11, 9 << 11, 10 << 11 },
         };
 
