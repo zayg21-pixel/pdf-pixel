@@ -1,0 +1,65 @@
+using PdfPixel.Color.Transform;
+using System.Collections.Generic;
+using System.Numerics;
+
+namespace PdfPixel.Color.Icc;
+
+/// <summary>
+/// A lut8 or lut16 pipeline: input tables, matrix, CLUT on a uniform grid, output tables.
+/// </summary>
+public sealed class IccLutTablePipeline : IccLutPipeline
+{
+    /// <summary>
+    /// Initializes a lut8 or lut16 pipeline, its tables normalized to 0..1.
+    /// </summary>
+    public IccLutTablePipeline(
+        IccLutPipelineType type,
+        int inChannels,
+        int outChannels,
+        int[] gridPointsPerDim,
+        IccTrc[] inputTables,
+        float[] clut,
+        IccTrc[] outputTables,
+        float[,] matrix3x3)
+        : base(type, inChannels, outChannels, gridPointsPerDim, clut)
+    {
+        InputTables = inputTables;
+        OutputTables = outputTables;
+        Matrix3x3 = matrix3x3;
+    }
+
+    /// <summary>
+    /// Input tables, one per input channel.
+    /// </summary>
+    public IccTrc[] InputTables { get; }
+
+    /// <summary>
+    /// Output tables, one per output channel.
+    /// </summary>
+    public IccTrc[] OutputTables { get; }
+
+    /// <summary>
+    /// 3x3 matrix.
+    /// </summary>
+    public float[,] Matrix3x3 { get; }
+
+    /// <inheritdoc />
+    protected override IColorTransform CreateTransform()
+    {
+        Matrix4x4 matrix = Matrix4x4.Transpose(ColorVectorUtilities.ToMatrix4x4(Matrix3x3));
+        List<IColorTransform> transforms =
+        [
+            new PerChannelTrcTransform(InputTables),
+            new MatrixColorTransform(matrix)
+        ];
+
+        if (Clut != null)
+        {
+            transforms.Add(new ClutTransform(Clut, OutChannels, GridPointsPerDim));
+        }
+
+        transforms.Add(new PerChannelTrcTransform(OutputTables));
+
+        return new ChainedColorTransform(transforms.ToArray());
+    }
+}

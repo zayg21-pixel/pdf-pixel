@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 
 namespace PdfPixel.Color.Icc;
@@ -10,21 +9,7 @@ namespace PdfPixel.Color.Icc;
 /// </summary>
 public sealed partial class IccProfile
 {
-    private IccProfile(byte[] bytes, IccProfileHeader header)
-    {
-        if (bytes == null)
-        {
-            throw new ArgumentNullException(nameof(bytes));
-        }
-
-        Bytes = bytes;
-        Header = header;
-    }
-
-    /// <summary>
-    /// Original ICC profile bytes.
-    /// </summary>
-    public byte[] Bytes { get; }
+    private IccProfile(IccProfileHeader header) => Header = header;
 
     /// <summary>
     /// Full ICC profile header (fixed 128-byte structure) containing high-level metadata such as

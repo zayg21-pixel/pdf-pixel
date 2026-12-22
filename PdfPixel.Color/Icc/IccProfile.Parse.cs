@@ -26,7 +26,7 @@ public sealed partial class IccProfile
         }
 
         BigEndianReader reader = new(data);
-        IccProfile profile = new(data, IccProfileHeader.Read(reader));
+        IccProfile profile = new(IccProfileHeader.Read(reader));
 
         ParseTagDirectory(reader, profile);
         ParseSelectedTags(reader, profile);

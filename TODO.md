@@ -5,18 +5,8 @@ Open items by project. Levels in brackets are the ones given in the code comment
 ## PdfPixel
 
 - Forms and widget annotations: see [FORMS-TODO.md](FORMS-TODO.md)
-- [HIGH] issue18062 renders incorrect characters ([PdfCidFont.cs](PdfPixel/Fonts/PdfCidFont.cs))
-- [MEDIUM] Decode JPX color and opacity with one reader, so packet headers are parsed once ([JpxImageDecoder.cs](PdfPixel/Imaging/Decoding/JpxImageDecoder.cs))
-- [MEDIUM] Hide action: field-name targets, with widgets ([PdfHideAction.cs](PdfPixel/Actions/PdfHideAction.cs))
 - [MEDIUM] File specification: `/CI` collection items, with portable collections ([PdfFileSpecification.cs](PdfPixel/Files/PdfFileSpecification.cs))
-- [LOW] Widget annotation is not fully implemented ([PdfAnnotation.cs](PdfPixel/Annotations/PdfAnnotation.cs))
-- [LOW] Choice field: measure the option layout with the field's font and appearance ([PdfChoiceFormField.cs](PdfPixel/Forms/PdfChoiceFormField.cs))
-- [LOW] Text field: measure the text layout with the field's font and appearance ([PdfTextFormField.cs](PdfPixel/Forms/PdfTextFormField.cs))
 - Tint transform: evaluate the function without copying its input and result ([PdfTintColorTransform.cs](PdfPixel/Color/Transform/PdfTintColorTransform.cs))
-
-## PdfPixel.Color
-
-- [LOW] Parse ICC A2B and B2A tags on first use; keep the CLUT once ([IccLutPipeline.cs](PdfPixel.Color/Icc/IccLutPipeline.cs))
 
 ## PdfPixel.Jbig2
 

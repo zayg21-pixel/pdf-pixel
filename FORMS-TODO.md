@@ -105,4 +105,5 @@ Added one at a time, each as its own small step:
 - Text field flags: multiline, comb, password
 - Push-button captions and icons, including rollover and down
 - Highlighting mode (`H`)
+- Hide action: field-name targets (`T` text strings) ([PdfHideAction.cs](PdfPixel/Actions/PdfHideAction.cs))
 - Native control overlay, with the DA export it reads

@@ -131,9 +131,6 @@ internal class JpxImageDecoder : PdfTiledImageDecoder
 
         if (IncludesOpacityComponent() && header.OpacityComponentIndex >= 0)
         {
-            // TODO: [MEDIUM] The second reader parses every tile's packet headers (tier 2) again and extracts the
-            // tile parts of the whole codestream again; only tier 1 is split by component. One reader selecting the
-            // color and opacity components, filling both caches on one decode of a tile, does both once.
             int[] opacityComponent = [header.OpacityComponentIndex];
             PdfColorSpaceConverter? grayColorSpace = PdfColorSpaceResolver.ResolveDeviceConverter(1);
 

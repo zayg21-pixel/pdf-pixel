@@ -78,7 +78,7 @@ public sealed partial class IccProfile
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private static IccLutPipeline ParseLut8(BigEndianReader reader, int tagOffset, int tagSize)
+    private static IccLutTablePipeline ParseLut8(BigEndianReader reader, int tagOffset, int tagSize)
     {
         int inputChannels = reader.ReadByte(tagOffset + 8);
         int outputChannels = reader.ReadByte(tagOffset + 9);
@@ -148,7 +148,7 @@ public sealed partial class IccProfile
             gridPerDim[i] = uniformGridPoints;
         }
 
-        return new IccLutPipeline(IccLutPipelineType.Lut8, inputChannels, outputChannels, gridPerDim, inputTables, clut, outputTables, matrix);
+        return new IccLutTablePipeline(IccLutPipelineType.Lut8, inputChannels, outputChannels, gridPerDim, inputTables, clut, outputTables, matrix);
     }
 
     /// <summary>
@@ -157,7 +157,7 @@ public sealed partial class IccProfile
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private static IccLutPipeline ParseLut16(BigEndianReader reader, int tagOffset, int tagSize)
+    private static IccLutTablePipeline ParseLut16(BigEndianReader reader, int tagOffset, int tagSize)
     {
         int inputChannels = reader.ReadByte(tagOffset + 8);
         int outputChannels = reader.ReadByte(tagOffset + 9);
@@ -226,7 +226,7 @@ public sealed partial class IccProfile
             gridPerDim[i] = uniformGridPoints;
         }
 
-        return new IccLutPipeline(IccLutPipelineType.Lut16, inputChannels, outputChannels, gridPerDim, inputTables, clut, outputTables, matrix);
+        return new IccLutTablePipeline(IccLutPipelineType.Lut16, inputChannels, outputChannels, gridPerDim, inputTables, clut, outputTables, matrix);
     }
 
     /// <summary>
@@ -398,11 +398,12 @@ public sealed partial class IccProfile
 
         if (isBToA)
         {
-            return IccLutPipeline.CreateMba(inputChannels, outputChannels, gridPerDim, curvesA, curvesM, curvesB, clut, matrix3x3, matrixOffset);
+            return new IccMbaPipeline(inputChannels, outputChannels, gridPerDim, curvesB, matrix3x3, matrixOffset, curvesM, clut, curvesA);
         }
-
-        IccLutPipeline pipeline = IccLutPipeline.CreateMab(inputChannels, outputChannels, gridPerDim, curvesA, curvesM, curvesB, clut, matrix3x3, matrixOffset);
-        return pipeline;
+        else
+        {
+            return new IccMabPipeline(inputChannels, outputChannels, gridPerDim, curvesA, clut, curvesM, matrix3x3, matrixOffset, curvesB);
+        }
     }
 
     private static bool IsInsideTag(int absoluteOffset, int tagStart, int tagSize) => absoluteOffset >= tagStart && absoluteOffset < tagStart + tagSize;

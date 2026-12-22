@@ -7,7 +7,7 @@ using PdfPixel.Parsing;
 using System;
 using System.Runtime.CompilerServices;
 
-namespace PdfPixel.Fonts; // TODO: [HIGH] issue18062 - renders chars, but incorrect ones
+namespace PdfPixel.Fonts;
 
 /// <summary>
 /// CID fonts: CIDFontType0, CIDFontType2
@@ -34,10 +34,10 @@ public class PdfCidFont : PdfFont
         CidToGidMap = LoadCidToGidMap(dictionary);
         _typeface = GetTypeface();
 
-        CffFont? embeddedCffFont = GetEmbeddedCffFont(_typeface);
-        if (embeddedCffFont != null)
+        CffFont? bareCffFont = GetBareCffFont(_typeface);
+        if (bareCffFont != null)
         {
-            CidToGidMap = PdfCidToGidMap.FromCffFont(embeddedCffFont, CidToGidMap);
+            CidToGidMap = PdfCidToGidMap.FromCffFont(bareCffFont, CidToGidMap);
         }
     }
 
@@ -148,29 +148,14 @@ public class PdfCidFont : PdfFont
         return null;
     }
 
-    /// <summary>
-    /// Returns the CFF font program the typeface is built on, either as a bare CFF or as the CFF table of an
-    /// OpenType container. Returns <see langword="null"/> when the typeface has no CFF font program.
-    /// </summary>
-    private static CffFont? GetEmbeddedCffFont(IPdfTypeface? typeface)
+    private static CffFont? GetBareCffFont(IPdfTypeface? typeface)
     {
-        CffTypeface? cffTypeface = null;
-
-        if (typeface is CffPdfTypeface cffPdfTypeface)
-        {
-            cffTypeface = cffPdfTypeface.CffTypeface;
-        }
-        else if (typeface is SfntPdfTypeface sfntPdfTypeface)
-        {
-            cffTypeface = sfntPdfTypeface.SfntFont.CffTypeface;
-        }
-
-        if (cffTypeface == null || cffTypeface.Fonts.Length == 0)
+        if (typeface is not CffPdfTypeface cffPdfTypeface || cffPdfTypeface.CffTypeface.Fonts.Length == 0)
         {
             return null;
         }
 
-        return cffTypeface.Fonts[0];
+        return cffPdfTypeface.CffTypeface.Fonts[0];
     }
 
     private static PdfCidSystemInfo? LoadCidSystemInfo(PdfDictionary dictionary)
