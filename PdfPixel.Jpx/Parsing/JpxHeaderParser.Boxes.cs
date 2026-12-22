@@ -102,7 +102,7 @@ internal static partial class JpxHeaderParser
                     }
                 case JpxMarkers.COLOR_SPECIFICATION_BOX:
                     {
-                        ParseColorSpecificationBox(reader.ReadBytes((int)contentLength), header, colorSpecifications);
+                        ParseColorSpecificationBox(reader.ReadBytes((int)contentLength), colorSpecifications);
                         break;
                     }
                 default:
@@ -200,7 +200,7 @@ internal static partial class JpxHeaderParser
                     }
                 case JpxMarkers.COLOR_SPECIFICATION_BOX:
                     {
-                        ParseColorSpecificationBox(subBoxContent, header, colorSpecifications);
+                        ParseColorSpecificationBox(subBoxContent, colorSpecifications);
                         break;
                     }
                 case JpxMarkers.CHANNEL_DEFINITION_BOX:
@@ -256,7 +256,7 @@ internal static partial class JpxHeaderParser
     /// <summary>
     /// Parses color specification box from JP2 format.
     /// </summary>
-    private static void ParseColorSpecificationBox(in ReadOnlySpan<byte> data, JpxHeader header, List<JpxColorSpecification> colorSpecifications)
+    private static void ParseColorSpecificationBox(in ReadOnlySpan<byte> data, List<JpxColorSpecification> colorSpecifications)
     {
         if (data.Length < 3)
         {
@@ -303,7 +303,6 @@ internal static partial class JpxHeaderParser
         }
 
         colorSpecifications.Add(colorSpec);
-        header.HasColorSpecification = true;
     }
 
     /// <summary>

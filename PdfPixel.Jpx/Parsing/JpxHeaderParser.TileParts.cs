@@ -16,7 +16,12 @@ internal static partial class JpxHeaderParser
     /// <param name="codestream">Codestream data starting at the SOC marker.</param>
     /// <param name="offset">Offset of the first SOT marker in the codestream.</param>
     /// <param name="header">The parsed main header.</param>
-    private static void ParseTilePartHeaders(in ReadOnlySpan<byte> codestream, int offset, JpxHeader header)
+    /// <param name="comments">Comments of the codestream, to which those of the tile-part headers are added.</param>
+    private static void ParseTilePartHeaders(
+        in ReadOnlySpan<byte> codestream,
+        int offset,
+        JpxHeader header,
+        List<JpxComment> comments)
     {
         if (header.TileWidth == 0
             || header.TileHeight == 0
@@ -67,7 +72,12 @@ internal static partial class JpxHeaderParser
             int contentOffset = reader.Position;
             reader.Skip((int)contentLength);
 
-            JpxHeader tilePartHeader = ParseTilePartHeader(codestream.Slice(0, reader.Position), contentOffset, header.ComponentCount);
+            JpxHeader tilePartHeader = ParseTilePartHeader(
+                codestream.Slice(0, reader.Position),
+                contentOffset,
+                header.ComponentCount,
+                tileIndex,
+                comments);
             List<JpxPacketHeaderSegment>? packetHeaderSegments = (mainPacketHeaders == null)
                 ? tilePartHeader.PacketHeaderSegments
                 : mainPacketHeaders.ReadTilePart(codestream);
@@ -154,7 +164,14 @@ internal static partial class JpxHeaderParser
     /// <param name="codestream">Codestream data up to the end of the tile-part.</param>
     /// <param name="offset">Offset in the codestream of the first byte after the SOT segment.</param>
     /// <param name="componentCount">Number of components of the image.</param>
-    private static JpxHeader ParseTilePartHeader(in ReadOnlySpan<byte> codestream, int offset, ushort componentCount)
+    /// <param name="tileIndex">Index of the tile of the tile-part.</param>
+    /// <param name="comments">Comments of the codestream, to which those of the tile-part header are added.</param>
+    private static JpxHeader ParseTilePartHeader(
+        in ReadOnlySpan<byte> codestream,
+        int offset,
+        ushort componentCount,
+        int tileIndex,
+        List<JpxComment> comments)
     {
         JpxSpanReader reader = new(codestream);
         reader.SetPosition(offset);
@@ -164,7 +181,6 @@ internal static partial class JpxHeaderParser
             ComponentCodingStyles = new JpxCodingStyle?[componentCount],
             ComponentQuantizations = new JpxQuantization?[componentCount]
         };
-        List<JpxComment> comments = [];
 
         while (reader.Remaining >= 2)
         {
@@ -175,10 +191,9 @@ internal static partial class JpxHeaderParser
                 break;
             }
 
-            ParseMarkerSegment(marker, ref reader, tilePartHeader, comments);
+            ParseMarkerSegment(marker, ref reader, tilePartHeader, tileIndex, comments);
         }
 
-        tilePartHeader.Comments = comments;
         tilePartHeader.ApplyDefaultsToComponents();
 
         return tilePartHeader;

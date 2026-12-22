@@ -123,9 +123,6 @@ public readonly struct JpxTileProvider
         JpxTileHeader tileHeader = new()
         {
             TileIndex = (ushort)tileIndex,
-            TilePartLength = 0,
-            TilePartIndex = 0,
-            TilePartCount = 1,
             TilesHorizontal = TilesHorizontal,
             TilesVertical = TilesVertical
         };

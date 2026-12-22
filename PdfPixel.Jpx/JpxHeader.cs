@@ -116,19 +116,10 @@ public sealed class JpxHeader
     internal byte[]?[]? PacketHeadersByTile { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether the main header contains comments (COM marker segments).
-    /// </summary>
-    public bool HasComments { get; internal set; }
-
-    /// <summary>
-    /// Gets the list of comments from COM marker segments.
+    /// Gets the comments (COM marker segments) of the main header, then those of the tile-part headers,
+    /// in codestream order.
     /// </summary>
     public IReadOnlyList<JpxComment> Comments { get; internal set; } = [];
-
-    /// <summary>
-    /// Gets or sets a value indicating whether color specification boxes are present.
-    /// </summary>
-    public bool HasColorSpecification { get; internal set; }
 
     /// <summary>
     /// Gets the list of color specifications from colr boxes.

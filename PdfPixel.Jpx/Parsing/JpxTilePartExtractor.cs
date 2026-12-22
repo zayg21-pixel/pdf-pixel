@@ -55,9 +55,20 @@ internal sealed class JpxTilePartExtractor
                 continue;
             }
 
-            JpxTileHeader tileHeader = ParseTileHeader(ref reader, tilesHorizontal, tilesVertical);
+            reader.Skip(2); // SOT marker
+            ushort segmentLength = reader.ReadUInt16BE();
+
+            if (segmentLength != 10)
+            {
+                throw new InvalidDataException($"SOT segment must be 10 bytes, found {segmentLength}.");
+            }
+
+            ushort tileIndex = reader.ReadUInt16BE();
+            uint tilePartLength = reader.ReadUInt32BE();
+            reader.Skip(2); // Tile-part index and count
+
             int tileDataOffset = reader.Position;
-            int tileDataLength = (int)tileHeader.TilePartLength - 12;
+            int tileDataLength = (int)tilePartLength - 12;
 
             if (tileDataLength <= 0 || reader.Remaining < tileDataLength)
             {
@@ -66,13 +77,17 @@ internal sealed class JpxTilePartExtractor
             }
 
             ReadOnlySpan<byte> tileData = reader.ReadBytes(tileDataLength);
-            int tileIndex = tileHeader.TileIndex;
 
             if (!hasData[tileIndex])
             {
                 firstSlices[tileIndex] = new TilePartSlice(tileDataOffset, tileDataLength);
                 hasData[tileIndex] = true;
-                tileHeaders[tileIndex] = tileHeader;
+                tileHeaders[tileIndex] = new JpxTileHeader
+                {
+                    TileIndex = tileIndex,
+                    TilesHorizontal = tilesHorizontal,
+                    TilesVertical = tilesVertical
+                };
             }
             else
             {
@@ -179,35 +194,6 @@ internal sealed class JpxTilePartExtractor
         }
 
         return result;
-    }
-
-    private static JpxTileHeader ParseTileHeader(ref JpxSpanReader reader, int tilesHorizontal, int tilesVertical)
-    {
-        // Expect SOT marker
-        ushort sotMarker = reader.ReadUInt16BE();
-        if (sotMarker != JpxMarkers.SOT)
-        {
-            throw new InvalidDataException($"Expected SOT marker (0x{JpxMarkers.SOT:X4}), found 0x{sotMarker:X4}.");
-        }
-
-        // Parse SOT segment
-        ushort segmentLength = reader.ReadUInt16BE();
-        if (segmentLength != 10)
-        {
-            throw new InvalidDataException($"SOT segment must be 10 bytes, found {segmentLength}.");
-        }
-
-        JpxTileHeader tileHeader = new()
-        {
-            TileIndex = reader.ReadUInt16BE(),
-            TilePartLength = reader.ReadUInt32BE(),
-            TilePartIndex = reader.ReadByte(),
-            TilePartCount = reader.ReadByte(),
-            TilesHorizontal = tilesHorizontal,
-            TilesVertical = tilesVertical
-        };
-
-        return tileHeader;
     }
 
     /// <summary>

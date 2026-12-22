@@ -53,18 +53,23 @@ internal static partial class JpxHeaderParser
             }
 
             // Parse marker segment
-            ParseMarkerSegment(marker, ref reader, header, comments);
+            ParseMarkerSegment(marker, ref reader, header, tileIndex: null, comments);
         }
 
         header.Comments = comments;
         header.ApplyDefaultsToComponents();
-        ParseTilePartHeaders(data, header.CodestreamOffset - initialOffset, header);
+        ParseTilePartHeaders(data, header.CodestreamOffset - initialOffset, header, comments);
     }
 
     /// <summary>
     /// Parses a single marker segment.
     /// </summary>
-    private static void ParseMarkerSegment(ushort marker, ref JpxSpanReader reader, JpxHeader header, List<JpxComment> comments)
+    private static void ParseMarkerSegment(
+        ushort marker,
+        ref JpxSpanReader reader,
+        JpxHeader header,
+        int? tileIndex,
+        List<JpxComment> comments)
     {
         switch (marker)
         {
@@ -95,7 +100,7 @@ internal static partial class JpxHeaderParser
                 }
             case JpxMarkers.COM:
                 {
-                    ParseComSegment(ref reader, header, comments);
+                    ParseComSegment(ref reader, tileIndex, comments);
                     break;
                 }
             case JpxMarkers.PPM or JpxMarkers.PPT:
@@ -202,11 +207,15 @@ internal static partial class JpxHeaderParser
     /// <summary>
     /// Parses COM (Comment) marker segment.
     /// </summary>
-    private static void ParseComSegment(ref JpxSpanReader reader, JpxHeader header, List<JpxComment> comments)
+    private static void ParseComSegment(ref JpxSpanReader reader, int? tileIndex, List<JpxComment> comments)
     {
         ushort segmentLength = reader.ReadUInt16BE();
 
-        JpxComment comment = new() { Registration = (JpxCommentRegistration)reader.ReadUInt16BE() };
+        JpxComment comment = new()
+        {
+            Registration = (JpxCommentRegistration)reader.ReadUInt16BE(),
+            TileIndex = tileIndex
+        };
 
         int dataLength = segmentLength - 2 - 2; // Minus length field and registration field
         if (dataLength > 0)
@@ -219,7 +228,6 @@ internal static partial class JpxHeaderParser
         }
 
         comments.Add(comment);
-        header.HasComments = true;
     }
 
     /// <summary>
