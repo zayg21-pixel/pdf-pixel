@@ -311,28 +311,32 @@ internal static class JpxHeaderParser
 
         header.Comments = comments;
         header.ApplyDefaultsToComponents();
-        header.HeadersByTile = ParseTilePartHeaders(data.Slice(header.CodestreamOffset - initialOffset), header);
+        ParseTilePartHeaders(data.Slice(header.CodestreamOffset - initialOffset), header);
     }
 
     /// <summary>
-    /// Parses the tile-part headers of the codestream and returns the header of each tile, by tile index:
-    /// null for a tile whose tile-parts carry no coding style, quantization or progression order change.
+    /// Parses the tile-part headers of the codestream into the main header's <see cref="JpxHeader.HeadersByTile"/>
+    /// and <see cref="JpxHeader.PacketHeadersByTile"/>.
     /// </summary>
     /// <param name="data">Codestream data starting at the first SOT marker.</param>
     /// <param name="header">The parsed main header.</param>
-    private static JpxHeader?[] ParseTilePartHeaders(in ReadOnlySpan<byte> data, JpxHeader header)
+    private static void ParseTilePartHeaders(in ReadOnlySpan<byte> data, JpxHeader header)
     {
         if (header.TileWidth == 0
             || header.TileHeight == 0
             || header.Width <= header.TileOriginX
             || header.Height <= header.TileOriginY)
         {
-            return Array.Empty<JpxHeader?>();
+            return;
         }
 
         // The tile index of a SOT segment has 16 bits (ITU-T T.800 Table A.5)
         long tileCount = (long)JpxBandGeometry.GetTilesHorizontal(header) * JpxBandGeometry.GetTilesVertical(header);
         var headersByTile = new JpxHeader?[Math.Min(tileCount, ushort.MaxValue + 1)];
+        var packetHeadersByTile = new byte[]?[headersByTile.Length];
+        bool hasMainPacketHeaders = header.PacketHeaderSegments.Length > 0;
+        List<byte[]> mainPacketHeaders = SplitByTilePart(JoinSegments(header.PacketHeaderSegments));
+        int tilePartPosition = 0;
         JpxSpanReader reader = new(data);
 
         while (reader.Remaining >= SotMarkerSegmentLength)
@@ -365,14 +369,71 @@ internal static class JpxHeaderParser
 
             JpxHeader tilePartHeader = ParseTilePartHeader(reader.ReadBytes((int)contentLength), header.ComponentCount);
 
-            if (tileIndex < headersByTile.Length && tilePartHeader.HasCodingParameters())
+            if (tileIndex < headersByTile.Length)
             {
-                JpxHeader tileHeader = headersByTile[tileIndex] ?? header;
-                headersByTile[tileIndex] = tileHeader.WithTilePartHeader(tilePartHeader);
+                if (tilePartHeader.HasCodingParameters())
+                {
+                    JpxHeader tileHeader = headersByTile[tileIndex] ?? header;
+                    headersByTile[tileIndex] = tileHeader.WithTilePartHeader(tilePartHeader);
+                }
+
+                if (hasMainPacketHeaders || tilePartHeader.PacketHeaderSegments.Length > 0)
+                {
+                    byte[] tilePartPacketHeaders = JoinSegments(tilePartHeader.PacketHeaderSegments);
+
+                    if (tilePartPosition < mainPacketHeaders.Count)
+                    {
+                        tilePartPacketHeaders = mainPacketHeaders[tilePartPosition];
+                    }
+
+                    byte[] tilePacketHeaders = packetHeadersByTile[tileIndex] ?? Array.Empty<byte>();
+                    packetHeadersByTile[tileIndex] = [.. tilePacketHeaders, .. tilePartPacketHeaders];
+                }
+            }
+
+            tilePartPosition++;
+        }
+
+        header.HeadersByTile = headersByTile;
+        header.PacketHeadersByTile = packetHeadersByTile;
+    }
+
+    /// <summary>
+    /// Joins the content of the PPM or PPT segments of a header in the order of their indices.
+    /// </summary>
+    private static byte[] JoinSegments(byte[]?[] segments)
+    {
+        List<byte> content = [];
+
+        for (int index = 0; index < segments.Length; index++)
+        {
+            byte[]? segment = segments[index];
+
+            if (segment != null)
+            {
+                content.AddRange(segment);
             }
         }
 
-        return headersByTile;
+        return content.ToArray();
+    }
+
+    /// <summary>
+    /// Splits the joined content of the PPM segments into the packet headers of each tile-part, in codestream order:
+    /// each has its length in 4 bytes before it (ITU-T T.800 A.7.4).
+    /// </summary>
+    private static List<byte[]> SplitByTilePart(in ReadOnlySpan<byte> content)
+    {
+        List<byte[]> packetHeaders = [];
+        JpxSpanReader reader = new(content);
+
+        while (reader.Remaining >= 4)
+        {
+            uint length = reader.ReadUInt32BE();
+            packetHeaders.Add(reader.ReadBytes((int)Math.Min(length, reader.Remaining)).ToArray());
+        }
+
+        return packetHeaders;
     }
 
     /// <summary>
@@ -442,6 +503,11 @@ internal static class JpxHeaderParser
             case JpxMarkers.COM:
                 {
                     ParseComSegment(ref reader, header, comments);
+                    break;
+                }
+            case JpxMarkers.PPM or JpxMarkers.PPT:
+                {
+                    ParsePacketHeadersSegment(ref reader, header);
                     break;
                 }
             // TODO: [HIGH] Parse PPM and PPT (packed packet headers). Skipping them leaves the
@@ -781,6 +847,22 @@ internal static class JpxHeaderParser
         }
 
         header.ProgressionOrderChanges = progressions;
+    }
+
+    /// <summary>
+    /// Parses PPM or PPT (Packed packet headers) marker segment.
+    /// </summary>
+    private static void ParsePacketHeadersSegment(ref JpxSpanReader reader, JpxHeader header)
+    {
+        ushort segmentLength = reader.ReadUInt16BE();
+        byte segmentIndex = reader.ReadByte();
+
+        if (header.PacketHeaderSegments.Length == 0)
+        {
+            header.PacketHeaderSegments = new byte[]?[byte.MaxValue + 1];
+        }
+
+        header.PacketHeaderSegments[segmentIndex] = reader.ReadBytes(segmentLength - 3).ToArray();
     }
 
     /// <summary>

@@ -55,10 +55,13 @@ internal sealed class JpxTileDecoder
     /// as each stage progresses so a long decode can be cancelled promptly. The working memory
     /// is given back when the tile is decoded. The samples are those
     /// <paramref name="levelsToSkip"/> decomposition levels below full resolution.
+    /// <paramref name="packetHeaders"/> are the tile's packed packet headers, null when they are in
+    /// <paramref name="tileData"/>.
     /// </summary>
     public void DecodeTile(
         JpxTileHeader tileHeader,
         in ReadOnlySpan<byte> tileData,
+        byte[]? packetHeaders,
         int levelsToSkip,
         JpxTile destination,
         IJpxExecutionObserver? observer = default)
@@ -82,7 +85,8 @@ internal sealed class JpxTileDecoder
 
         // Stage 1: Parse packets according to progression order. Each code-block is
         // returned once, carrying the data accumulated across every layer it appears in.
-        IReadOnlyList<JpxCodeBlock> codeBlocks = _packetParser.ParseCodeBlocks(JpxTilePartExtractor.SkipToTileData(tileData), tileHeader);
+        ReadOnlySpan<byte> packetData = JpxTilePartExtractor.SkipToTileData(tileData);
+        IReadOnlyList<JpxCodeBlock> codeBlocks = _packetParser.ParseCodeBlocks(packetData, packetHeaders, tileHeader);
         observer?.Notify();
 
         using JpxScratchBuffer transformScratch = new(_allocator);

@@ -21,7 +21,7 @@ internal ref struct JpxBitReader
     /// Creates a new bit reader over the specified data starting at position 0.
     /// </summary>
     /// <param name="data">Packet data span (no ownership is taken).</param>
-    public JpxBitReader(in ReadOnlySpan<byte> data)
+    public JpxBitReader(scoped in ReadOnlySpan<byte> data)
     {
         _data = data;
         _remaining = data.Length;
@@ -47,28 +47,9 @@ internal ref struct JpxBitReader
     public int BitsConsumed => _bitsConsumed;
 
     /// <summary>
-    /// Loads the next byte, applying bit-stuffing rules.
-    /// After a 0xFF byte, the next byte only has 7 valid bits (MSB is stuffing bit).
+    /// Checks if more data is available for reading.
     /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void LoadNextByte()
-    {
-        bool previousWasFF = (_currentByte == 0xFF);
-
-        if (_remaining > 0)
-        {
-            _currentByte = _data[_pos];
-            _pos++;
-            _remaining--;
-        }
-        else
-        {
-            _currentByte = 0; // Pad with zeros at end of data
-        }
-
-        // Per ITU-T T.800 B.10.1: after 0xFF, next byte has only 7 valid bits
-        _bitsLeft = previousWasFF ? 7 : 8;
-    }
+    public bool HasMoreData => _bitsLeft > 0 || _remaining > 0;
 
     /// <summary>
     /// Reads a single bit from the current position.
@@ -150,10 +131,11 @@ internal ref struct JpxBitReader
     }
 
     /// <summary>
-    /// Checks if more data is available for reading.
+    /// Returns whether the next two bytes are <paramref name="marker"/>.
+    /// Must be called after <see cref="ByteAlign"/> (i.e., when no partial byte is buffered).
     /// </summary>
-    public bool HasMoreData => _bitsLeft > 0 || _remaining > 0;
-
+    public bool IsAtMarker(ushort marker)
+        => _remaining >= 2 && (_data[_pos] << 8 | _data[_pos + 1]) == marker;
 
     /// <summary>
     /// Returns a <see cref="ReadOnlySpan{T}"/> slice of the underlying data without copying.
@@ -176,5 +158,29 @@ internal ref struct JpxBitReader
         _bitsConsumed += count * 8;
 
         return span;
+    }
+
+    /// <summary>
+    /// Loads the next byte, applying bit-stuffing rules.
+    /// After a 0xFF byte, the next byte only has 7 valid bits (MSB is stuffing bit).
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void LoadNextByte()
+    {
+        bool previousWasFF = (_currentByte == 0xFF);
+
+        if (_remaining > 0)
+        {
+            _currentByte = _data[_pos];
+            _pos++;
+            _remaining--;
+        }
+        else
+        {
+            _currentByte = 0; // Pad with zeros at end of data
+        }
+
+        // Per ITU-T T.800 B.10.1: after 0xFF, next byte has only 7 valid bits
+        _bitsLeft = previousWasFF ? 7 : 8;
     }
 }

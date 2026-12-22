@@ -39,11 +39,15 @@ internal sealed class JpxPacketParser
     /// it belongs to.
     /// </summary>
     /// <param name="packetData">Raw packet data from tile.</param>
+    /// <param name="packetHeaders">The tile's packed packet headers, null when they are in the packet data.</param>
     /// <param name="tileHeader">Tile-specific header information.</param>
     /// <returns>
     /// Every distinct code-block in the tile, each carrying the data accumulated across all its layers.
     /// </returns>
-    public IReadOnlyList<JpxCodeBlock> ParseCodeBlocks(in ReadOnlySpan<byte> packetData, JpxTileHeader tileHeader)
+    public IReadOnlyList<JpxCodeBlock> ParseCodeBlocks(
+        in ReadOnlySpan<byte> packetData,
+        byte[]? packetHeaders,
+        JpxTileHeader tileHeader)
     {
         JpxPacketSequence packets = new(_header, JpxBandGeometry.GetTileBounds(_header, tileHeader.TileX, tileHeader.TileY));
 
@@ -54,7 +58,7 @@ internal sealed class JpxPacketParser
 
         JpxPacketCodeBlockParser codeBlockParser = new(_header, tileHeader);
 
-        return codeBlockParser.ParseCodeBlocks(packetData, packets.Packets);
+        return codeBlockParser.ParseCodeBlocks(packetData, packetHeaders, packets.Packets);
     }
 
     private static JpxProgressionVolume[] CreateVolumes(JpxHeader header, JpxCodingStyle codingStyle)

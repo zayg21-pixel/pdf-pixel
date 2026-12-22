@@ -15,7 +15,6 @@ internal sealed class JpxPacketHeaderParser
     // Per component: the tile's bounds on the component's own sample grid (ITU-T T.800 B.3)
     private readonly JpxRectangle[] _tileComponentBounds;
 
-    private readonly bool _hasSopMarkers;
     private readonly bool _hasEphMarkers;
 
     // Pre-computed flat array of all precinct states, indexed via component/resolution/subband offsets
@@ -51,7 +50,6 @@ internal sealed class JpxPacketHeaderParser
 
         if (header.CodingStyle != null)
         {
-            _hasSopMarkers = (header.CodingStyle.Style & JpxCodingStyleFlags.SopMarkers) != 0;
             _hasEphMarkers = (header.CodingStyle.Style & JpxCodingStyleFlags.EphMarkers) != 0;
         }
 
@@ -110,12 +108,6 @@ internal sealed class JpxPacketHeaderParser
         int precinctX,
         int precinctY)
     {
-        // Skip SOP marker if present (ITU-T T.800 Annex A.8.1)
-        if (_hasSopMarkers)
-        {
-            SkipSopMarker(ref bitReader);
-        }
-
         // First bit: packet present (1) or empty (0)
         int packetPresent = bitReader.ReadBit();
         if (packetPresent == 0)
@@ -385,21 +377,6 @@ internal sealed class JpxPacketHeaderParser
             tileBounds, resolution, codingStyle);
 
         return (Math.Max(precinctsX, 1), Math.Max(precinctsY, 1));
-    }
-
-    /// <summary>
-    /// Skips SOP marker (0xFF91 + 4-byte body) per ITU-T T.800 Annex A.8.1.
-    /// When the coding style signals SOP markers, they are unconditionally present
-    /// before each packet. The marker is 6 bytes: FF 91 00 04 Nsop(2 bytes).
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void SkipSopMarker(ref JpxBitReader bitReader)
-    {
-        bitReader.ByteAlign();
-
-        // SOP marker is 6 bytes total: FF 91 00 04 Nsop_high Nsop_low
-        // Skip all 6 bytes (marker code + Lsop + Nsop).
-        bitReader.ReadRawSpan(6);
     }
 
     /// <summary>

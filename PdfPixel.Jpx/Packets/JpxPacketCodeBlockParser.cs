@@ -1,3 +1,4 @@
+using PdfPixel.Jpx.Parsing;
 using System;
 using System.Collections.Generic;
 
@@ -13,12 +14,15 @@ internal sealed class JpxPacketCodeBlockParser
     private readonly JpxHeader _header;
     private readonly JpxTileHeader _tileHeader;
     private readonly JpxPacketHeaderParser _headerParser;
+    private readonly bool _hasSopMarkers;
 
     public JpxPacketCodeBlockParser(JpxHeader header, JpxTileHeader tileHeader)
     {
         _header = header ?? throw new ArgumentNullException(nameof(header));
         _tileHeader = tileHeader ?? throw new ArgumentNullException(nameof(tileHeader));
         _headerParser = new JpxPacketHeaderParser(header, tileHeader);
+        _hasSopMarkers = header.CodingStyle != null
+            && (header.CodingStyle.Style & JpxCodingStyleFlags.SopMarkers) != 0;
     }
 
     /// <summary>
@@ -26,11 +30,15 @@ internal sealed class JpxPacketCodeBlockParser
     /// entropy-coded bytes into the persistent code-blocks they belong to.
     /// </summary>
     /// <param name="packetData">Raw packet data to parse.</param>
+    /// <param name="packetHeaders">The tile's packed packet headers, null when they are in the packet data.</param>
     /// <param name="packets">Packet coordinates in codestream order.</param>
     /// <returns>
     /// Every distinct code-block in the tile, each carrying the data accumulated across all its layers.
     /// </returns>
-    public IReadOnlyList<JpxCodeBlock> ParseCodeBlocks(in ReadOnlySpan<byte> packetData, IReadOnlyList<JpxPacket> packets)
+    public IReadOnlyList<JpxCodeBlock> ParseCodeBlocks(
+        in ReadOnlySpan<byte> packetData,
+        byte[]? packetHeaders,
+        IReadOnlyList<JpxPacket> packets)
     {
         if (packetData.Length == 0 || packets.Count == 0)
         {
@@ -39,11 +47,24 @@ internal sealed class JpxPacketCodeBlockParser
 
         ValidateHeader();
 
-        JpxBitReader bitReader = new(packetData);
+        JpxBitReader dataReader = new(packetData);
 
-        for (int index = 0; index < packets.Count; index++)
+        if (packetHeaders == null)
         {
-            ParseSinglePacket(ref bitReader, packets[index]);
+            // Each header precedes its body, so one reader advances through both
+            for (int index = 0; index < packets.Count; index++)
+            {
+                ParseSinglePacket(ref dataReader, ref dataReader, packets[index]);
+            }
+        }
+        else
+        {
+            JpxBitReader headerReader = new(packetHeaders);
+
+            for (int index = 0; index < packets.Count; index++)
+            {
+                ParseSinglePacket(ref dataReader, ref headerReader, packets[index]);
+            }
         }
 
         return _headerParser.CodeBlocks;
@@ -52,17 +73,36 @@ internal sealed class JpxPacketCodeBlockParser
     /// <summary>
     /// Parses a single packet, appending its layer contribution to the included code-blocks.
     /// </summary>
-    private void ParseSinglePacket(ref JpxBitReader bitReader, JpxPacket packet)
+    private void ParseSinglePacket(ref JpxBitReader dataReader, ref JpxBitReader headerReader, JpxPacket packet)
     {
+        if (_hasSopMarkers)
+        {
+            SkipSopMarker(ref dataReader);
+        }
+
         ReadOnlySpan<JpxCodeBlock> includedBlocks = _headerParser.ParsePacketHeader(
-            ref bitReader,
+            ref headerReader,
             packet.Layer,
             packet.Resolution,
             packet.Component,
             packet.PrecinctX,
             packet.PrecinctY);
 
-        ParsePacketBody(ref bitReader, includedBlocks);
+        ParsePacketBody(ref dataReader, includedBlocks);
+    }
+
+    /// <summary>
+    /// Skips the SOP marker segment (FF 91 00 04 and a 2-byte Nsop) where the packet has one: a coding style
+    /// with SOP markers allows them before any packet and requires none (ITU-T T.800 A.8.1).
+    /// </summary>
+    private static void SkipSopMarker(ref JpxBitReader bitReader)
+    {
+        bitReader.ByteAlign();
+
+        if (bitReader.IsAtMarker(JpxMarkers.SOP))
+        {
+            bitReader.ReadRawSpan(6);
+        }
     }
 
     /// <summary>

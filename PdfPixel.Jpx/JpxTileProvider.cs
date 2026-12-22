@@ -103,7 +103,13 @@ public readonly struct JpxTileProvider
             ? _tileDecoder
             : new JpxTileDecoder(headerForTile, ComponentSelection, _allocator);
 
-        tileDecoder.DecodeTile(extracted.TileHeader, extracted.Data.Span, _levelsToSkip, destination, observer);
+        tileDecoder.DecodeTile(
+            extracted.TileHeader,
+            extracted.Data.Span,
+            _header.PacketHeadersByTile[tileIndex],
+            _levelsToSkip,
+            destination,
+            observer);
     }
 
     /// <summary>
