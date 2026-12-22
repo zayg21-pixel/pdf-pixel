@@ -88,9 +88,20 @@ public sealed class JpxHeader
     public JpxQuantization?[] ComponentQuantizations { get; internal set; } = [];
 
     /// <summary>
+    /// Gets the progressions the packets follow each other in (POC marker segments), in place of the coding
+    /// style's progression order. Empty when the codestream has no POC segment.
+    /// </summary>
+    public IReadOnlyList<JpxProgressionVolume> ProgressionOrderChanges { get; internal set; } = [];
+
+    /// <summary>
     /// Gets or sets the header of each tile, by tile index: null for a tile coded with this header.
     /// </summary>
     internal JpxHeader?[] HeadersByTile { get; set; } = [];
+
+    /// <summary>
+    /// Gets whether <see cref="ProgressionOrderChanges"/> are those of a tile's own tile-part headers.
+    /// </summary>
+    internal bool HasTileProgressionOrderChanges { get; private set; }
 
     /// <summary>
     /// Gets or sets a value indicating whether the main header contains comments (COM marker segments).
@@ -170,8 +181,8 @@ public sealed class JpxHeader
     public IReadOnlyList<string> CompatibleBrands { get; internal set; } = [];
 
     /// <summary>
-    /// Gets the header the tile at <paramref name="tileIndex"/> is coded with: this header, with the COD, COC, QCD
-    /// and QCC segments of the tile's own tile-part headers applied over the main header's.
+    /// Gets the header the tile at <paramref name="tileIndex"/> is coded with: this header, with the COD, COC, QCD,
+    /// QCC and POC segments of the tile's own tile-part headers applied over the main header's.
     /// </summary>
     /// <param name="tileIndex">Zero-based tile index in raster order.</param>
     public JpxHeader GetHeaderForTile(int tileIndex) => HeadersByTile[tileIndex] ?? this;
@@ -251,11 +262,20 @@ public sealed class JpxHeader
     /// <summary>
     /// Returns a copy of this header with the coding styles and quantizations of <paramref name="tilePartHeader"/>
     /// applied: a tile's COC precedes its COD, which precedes the main header's COC and COD, and alike for
-    /// QCC and QCD (ITU-T T.800 A.6).
+    /// QCC and QCD (ITU-T T.800 A.6). A tile's progression order changes replace the main header's, and those of
+    /// its later tile-parts continue them.
     /// </summary>
     internal JpxHeader WithTilePartHeader(JpxHeader tilePartHeader)
     {
         var tileHeader = (JpxHeader)MemberwiseClone();
+        tileHeader.HasTileProgressionOrderChanges = HasTileProgressionOrderChanges || tilePartHeader.ProgressionOrderChanges.Count > 0;
+
+        if (tilePartHeader.ProgressionOrderChanges.Count > 0)
+        {
+            tileHeader.ProgressionOrderChanges = HasTileProgressionOrderChanges
+                ? [.. ProgressionOrderChanges, .. tilePartHeader.ProgressionOrderChanges]
+                : tilePartHeader.ProgressionOrderChanges;
+        }
 
         if (tilePartHeader.CodingStyle != null)
         {
@@ -292,10 +312,15 @@ public sealed class JpxHeader
     }
 
     /// <summary>
-    /// Returns whether any component has a coding style or a quantization.
+    /// Returns whether the header has progression order changes, or a coding style or quantization for any component.
     /// </summary>
-    internal bool HasComponentParameters()
+    internal bool HasCodingParameters()
     {
+        if (ProgressionOrderChanges.Count > 0)
+        {
+            return true;
+        }
+
         for (int component = 0; component < ComponentCodingStyles.Length; component++)
         {
             if (ComponentCodingStyles[component] != null || ComponentQuantizations[component] != null)

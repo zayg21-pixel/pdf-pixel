@@ -316,7 +316,7 @@ internal static class JpxHeaderParser
 
     /// <summary>
     /// Parses the tile-part headers of the codestream and returns the header of each tile, by tile index:
-    /// null for a tile whose tile-parts carry no coding style or quantization.
+    /// null for a tile whose tile-parts carry no coding style, quantization or progression order change.
     /// </summary>
     /// <param name="data">Codestream data starting at the first SOT marker.</param>
     /// <param name="header">The parsed main header.</param>
@@ -365,7 +365,7 @@ internal static class JpxHeaderParser
 
             JpxHeader tilePartHeader = ParseTilePartHeader(reader.ReadBytes((int)contentLength), header.ComponentCount);
 
-            if (tileIndex < headersByTile.Length && tilePartHeader.HasComponentParameters())
+            if (tileIndex < headersByTile.Length && tilePartHeader.HasCodingParameters())
             {
                 JpxHeader tileHeader = headersByTile[tileIndex] ?? header;
                 headersByTile[tileIndex] = tileHeader.WithTilePartHeader(tilePartHeader);
@@ -434,13 +434,16 @@ internal static class JpxHeaderParser
                     ParseQccSegment(ref reader, header);
                     break;
                 }
+            case JpxMarkers.POC:
+                {
+                    ParsePocSegment(ref reader, header);
+                    break;
+                }
             case JpxMarkers.COM:
                 {
                     ParseComSegment(ref reader, header, comments);
                     break;
                 }
-            // TODO: [HIGH] Parse and apply POC (progression order change). Skipping it leaves the
-            // packet parsers enumerating in the COD order, which desynchronises the whole tile.
             // TODO: [HIGH] Parse PPM and PPT (packed packet headers). Skipping them leaves the
             // headers where the packet bodies are expected, which desynchronises the whole tile.
             // TODO: [MEDIUM] Parse and apply RGN (region of interest). Skipping it leaves the
@@ -735,6 +738,49 @@ internal static class JpxHeaderParser
             QuantizationType = (JpxQuantizationType)(style & 0x1F),
             GuardBits = style >> 5
         };
+    }
+
+    /// <summary>
+    /// Parses POC (Progression order change) marker segment.
+    /// </summary>
+    private static void ParsePocSegment(ref JpxSpanReader reader, JpxHeader header)
+    {
+        ushort segmentLength = reader.ReadUInt16BE();
+
+        // ITU-T T.800 A.6.6: component indices take 1 byte below 257 components, and 2 otherwise
+        bool hasByteComponents = header.ComponentCount < 257;
+        int progressionLength = hasByteComponents ? 7 : 9;
+        int remainingBytes = segmentLength - 2;
+        List<JpxProgressionVolume> progressions = [.. header.ProgressionOrderChanges];
+
+        while (remainingBytes >= progressionLength)
+        {
+            int firstResolution = reader.ReadByte();
+            int firstComponent = hasByteComponents ? reader.ReadByte() : reader.ReadUInt16BE();
+            int endLayer = reader.ReadUInt16BE();
+            int endResolution = reader.ReadByte();
+            int endComponent = hasByteComponents ? reader.ReadByte() : reader.ReadUInt16BE();
+
+            JpxProgressionVolume progression = new()
+            {
+                ProgressionOrder = (JpxProgressionOrder)reader.ReadByte(),
+                FirstResolution = firstResolution,
+                EndResolution = endResolution,
+                FirstComponent = firstComponent,
+                EndComponent = (endComponent == 0) ? 256 : endComponent, // ITU-T T.800 Table A.32: 0 is interpreted as 256
+                EndLayer = endLayer
+            };
+
+            progressions.Add(progression);
+            remainingBytes -= progressionLength;
+        }
+
+        if (remainingBytes > 0)
+        {
+            reader.Skip(remainingBytes);
+        }
+
+        header.ProgressionOrderChanges = progressions;
     }
 
     /// <summary>

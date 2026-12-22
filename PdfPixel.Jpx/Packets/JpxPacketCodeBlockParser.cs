@@ -30,9 +30,9 @@ internal sealed class JpxPacketCodeBlockParser
     /// <returns>
     /// Every distinct code-block in the tile, each carrying the data accumulated across all its layers.
     /// </returns>
-    public IReadOnlyList<JpxCodeBlock> ParseCodeBlocks(in ReadOnlySpan<byte> packetData, JpxPacket[] packets)
+    public IReadOnlyList<JpxCodeBlock> ParseCodeBlocks(in ReadOnlySpan<byte> packetData, IReadOnlyList<JpxPacket> packets)
     {
-        if (packetData.Length == 0 || packets.Length == 0)
+        if (packetData.Length == 0 || packets.Count == 0)
         {
             return Array.Empty<JpxCodeBlock>();
         }
@@ -41,7 +41,7 @@ internal sealed class JpxPacketCodeBlockParser
 
         JpxBitReader bitReader = new(packetData);
 
-        for (int index = 0; index < packets.Length; index++)
+        for (int index = 0; index < packets.Count; index++)
         {
             ParseSinglePacket(ref bitReader, packets[index]);
         }

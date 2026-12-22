@@ -21,10 +21,13 @@ public class JpxDecodingTests
     // The corpus is generated with OpenJPEG's opj_compress. The features it cannot write are made
     // by rewriting its output, and their golden images still come from opj_decompress:
     // baboon-poc.j2k reorders the packets of an LRCP encode, whole, by their PLT lengths and adds
-    // the POC describing the new order; baboon-coc.j2k joins three one-component CPRL encodes with
-    // different coding styles, the second and third given as COC and QCC; baboon-ppm.j2k and
-    // baboon-ppt.j2k move the packet headers of an LRCP encode into a PPM or PPT segment; and
-    // baboon-palette.jp2 wraps an encode of palette indices in a JP2 header with pclr and cmap.
+    // the POC describing the new order, as do the other baboon-poc files in tile-part headers
+    // (the golden of baboon-poc-override.j2k is its source image, since opj_decompress adds a
+    // tile's POC to that of the main header, which it replaces); baboon-coc.j2k joins three
+    // one-component CPRL encodes with different coding styles, the second and third given as COC
+    // and QCC; baboon-ppm.j2k and baboon-ppt.j2k move the packet headers of an LRCP encode into a
+    // PPM or PPT segment; and baboon-palette.jp2 wraps an encode of palette indices in a JP2
+    // header with pclr and cmap.
     //
     // TODO: [MEDIUM] Cover RGN. opj_compress -ROI writes the RGN segment but leaves the
     // coefficients unshifted, and the region is the whole component: every nonzero coefficient
@@ -203,10 +206,14 @@ public class JpxDecodingTests
 
     /// <summary>
     /// A POC in the main header orders the packets in two progressions, RLCP over the two lowest
-    /// resolutions and CPRL over the others, in place of the COD's LRCP.
+    /// resolutions and CPRL over the others, in place of the COD's LRCP. In the second file two
+    /// tiles have their own POC: one with overlapping progressions, one continued in its second
+    /// tile-part. In the third, the POC of one tile replaces that of the main header.
     /// </summary>
-    [Theory(Skip = "POC is not implemented")]
+    [Theory]
     [InlineData("baboon-poc.j2k")]
+    [InlineData("baboon-poc-tileparts.j2k")]
+    [InlineData("baboon-poc-override.j2k")]
     public void ProgressionOrderChange_DecodesCloseToGolden(string fileName) => AssertDecodesCloseToGolden(fileName);
 
     /// <summary>

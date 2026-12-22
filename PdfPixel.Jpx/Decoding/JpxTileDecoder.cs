@@ -19,7 +19,7 @@ namespace PdfPixel.Jpx.Decoding;
 internal sealed class JpxTileDecoder
 {
     private readonly JpxHeader _header;
-    private readonly IJpxPacketParser _packetParser;
+    private readonly JpxPacketParser _packetParser;
     private readonly JpxInverseMct _inverseMct;
     private readonly IReadOnlyList<int> _componentSelection;
     private readonly IJpxMemoryAllocator _allocator;
@@ -36,12 +36,7 @@ internal sealed class JpxTileDecoder
         _componentSelection = componentSelection ?? throw new ArgumentNullException(nameof(componentSelection));
         _allocator = allocator ?? throw new ArgumentNullException(nameof(allocator));
 
-        if (_header.CodingStyle == null)
-        {
-            throw new ArgumentException("Header must contain coding style information.", nameof(header));
-        }
-
-        _packetParser = JpxPacketParserFactory.CreateParser(_header.CodingStyle.ProgressionOrder, _header);
+        _packetParser = new JpxPacketParser(_header);
         _inverseMct = new JpxInverseMct(_header);
 
         _subbandsByComponent = new JpxSubbandData[_header.ComponentCount];
