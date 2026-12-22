@@ -1,5 +1,7 @@
 using PdfPixel.Color.Functions;
+using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Color.Icc.Trc;
 
@@ -26,8 +28,14 @@ internal static class IccTrcEvaluatorFactory
                 return new GammaTrcEvaluator(trc.Gamma);
 
             case IccTrcType.Sampled:
-                return new SampledTrcEvaluator(trc.Samples);
+            {
+                if (trc.Samples == null || trc.Samples.Length == 0)
+                {
+                    return IdentityTrcEvaluator.Instance;
+                }
 
+                return new SampledTrcEvaluator(trc.Samples);
+            }
             case IccTrcType.Parametric:
                 return CreateParametric(trc);
 
@@ -99,14 +107,16 @@ internal static class IccTrcEvaluatorFactory
 
     private sealed class SampledTrcEvaluator : IIccTrcEvaluator
     {
+        // The last sample is repeated once, so it reads as a pair too.
         private readonly float[] _samples;
-        private readonly float _scale;
+        private readonly float _lastSamplePosition;
 
-        public SampledTrcEvaluator(float[]? samples)
+        public SampledTrcEvaluator(float[] samples)
         {
-            float[] src = samples ?? System.Array.Empty<float>();
-            _samples = src;
-            _scale = (_samples.Length > 1) ? _samples.Length - 1 : 1f;
+            _samples = new float[samples.Length + 1];
+            samples.CopyTo(_samples, 0);
+            _samples[samples.Length] = samples[samples.Length - 1];
+            _lastSamplePosition = samples.Length - 1;
         }
 
 #if NETSTANDARD2_0
@@ -116,40 +126,17 @@ internal static class IccTrcEvaluatorFactory
 #endif
         public float Evaluate(float x)
         {
-            if (_samples.Length == 0)
+            float position = Math.Max(x * _lastSamplePosition, 0f);
+            var index = (int)position;
+
+            if ((uint)index >= (uint)(_samples.Length - 1))
             {
-                return x;
+                index = _samples.Length - 2;
             }
 
-            float u = x * _scale;
-            var i1 = (int)u;
+            ref float low = ref Unsafe.Add(ref MemoryMarshal.GetReference(_samples.AsSpan()), index);
 
-            if (i1 < 0)
-            {
-                return 0f;
-            }
-
-            if (i1 >= _samples.Length - 1)
-            {
-                return (i1 >= _samples.Length) ? 1f : _samples[i1];
-            }
-
-            float t = u - i1;
-            int i0 = (i1 > 0) ? i1 - 1 : 0;
-            int i2 = i1 + 1;
-            int i3 = (i2 < _samples.Length - 1) ? i2 + 1 : _samples.Length - 1;
-
-            float p0 = _samples[i0];
-            float p1 = _samples[i1];
-            float p2 = _samples[i2];
-            float p3 = _samples[i3];
-
-            float t2 = t * t;
-            float t3 = t2 * t;
-            float a0 = (-0.5f * p0) + (1.5f * p1) - (1.5f * p2) + (0.5f * p3);
-            float a1 = p0 - (2.5f * p1) + (2f * p2) - (0.5f * p3);
-            float a2 = (-0.5f * p0) + (0.5f * p2);
-            return (a0 * t3) + (a1 * t2) + (a2 * t) + p1;
+            return low + ((position - index) * (Unsafe.Add(ref low, 1) - low));
         }
     }
 

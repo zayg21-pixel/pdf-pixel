@@ -14,11 +14,11 @@ public static partial class IccProfileAnalyzer
     private static readonly IccXyz StandardSrgbBluePrimary = new(0.1431f, 0.0606f, 0.7141f);
 
     // XYZ component tolerance for matrix comparison
-    private const float XyzTolerance = 0.01f;
+    private const float XyzTolerance = 0.0005f;
 
     /// <summary>
     /// Determines whether the specified ICC profile represents a standard sRGB color space.
-    /// This checks for standard sRGB primaries and gamma curves without LUT-based transforms.
+    /// This checks for standard sRGB primaries and curves without LUT-based transforms.
     /// </summary>
     /// <param name="profile">The ICC profile to analyze.</param>
     /// <returns>true if the profile represents standard sRGB; otherwise, false.</returns>
@@ -68,18 +68,15 @@ public static partial class IccProfileAnalyzer
             return false;
         }
 
-        // Create reference sRGB gamma curve for comparison
-        IccTrc referenceTrc = IccTrc.FromGamma(StandardSrgbGamma);
-
-        // Check TRC curves are standard sRGB-like using 32-point analysis
-        return IsTrcSimilar(profile.RedTrc, referenceTrc, TrcComparisonPoints, TrcTolerance)
-            && IsTrcSimilar(profile.GreenTrc, referenceTrc, TrcComparisonPoints, TrcTolerance)
-            && IsTrcSimilar(profile.BlueTrc, referenceTrc, TrcComparisonPoints, TrcTolerance);
+        // Check TRC curves are the sRGB curve using 32-point analysis
+        return IsSrgbTrc(profile.RedTrc)
+            && IsSrgbTrc(profile.GreenTrc)
+            && IsSrgbTrc(profile.BlueTrc);
     }
 
     /// <summary>
     /// Determines whether the specified ICC profile represents a standard grayscale color space.
-    /// This checks for a simple gamma curve without LUT-based transforms.
+    /// This checks for the sRGB curve without LUT-based transforms.
     /// </summary>
     /// <param name="profile">The ICC profile to analyze.</param>
     /// <returns>true if the profile represents standard grayscale; otherwise, false.</returns>
@@ -108,11 +105,14 @@ public static partial class IccProfileAnalyzer
             return false;
         }
 
-        // Create reference gamma curve for comparison
-        IccTrc referenceTrc = IccTrc.FromGamma(StandardSrgbGamma);
+        // The gray TRC gives luminance only with an XYZ connection space; with Lab it gives lightness
+        if (profile.Header.Pcs != IccColorSpace.Xyz)
+        {
+            return false;
+        }
 
-        // Check if gray TRC is similar to standard gamma using 32-point analysis
-        return IsTrcSimilar(profile.GrayTrc, referenceTrc, TrcComparisonPoints, TrcTolerance);
+        // Check gray TRC is the sRGB curve using 32-point analysis
+        return IsSrgbTrc(profile.GrayTrc);
     }
 
     /// <summary>

@@ -12,12 +12,6 @@ Open items by project. Levels in brackets are the ones given in the code comment
 - ICCBased: take the component count and the Lab scaling from `/N` and the profile, not from the alternate space ([PdfIccColorSpaceConverter.cs](PdfPixel/Color/ColorSpace/PdfIccColorSpaceConverter.cs))
 - Transfer functions: DeviceGray painted into CMYK uses the gray function only and leaves C, M and Y alone ([SnapColorConverter.cs](PdfPixel.Snap/Color/SnapColorConverter.cs))
 
-## PdfPixel.Color
-
-- Standard sRGB and gray check is too loose: gamma 2.2 profiles are up to 9 levels off, the profile of issue17671.pdf up to 30 ([IccProfileAnalyzer.cs](PdfPixel.Color/Icc/IccProfileAnalyzer.cs))
-- ICC lut8 and lut16: apply the matrix before the input tables ([IccLutTablePipeline.cs](PdfPixel.Color/Icc/IccLutTablePipeline.cs))
-- ICC curves: inputs above 1 give 1 instead of the curve's end value ([PerChannelTrcTransform.cs](PdfPixel.Color/Transform/PerChannelTrcTransform.cs))
-
 ## PdfPixel.Jpx
 
 - [MEDIUM] pclr and cmap boxes, palette-indexed images ([JpxHeaderParser.Boxes.cs](PdfPixel.Jpx/Parsing/JpxHeaderParser.Boxes.cs))

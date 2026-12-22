@@ -1,26 +1,31 @@
 using System;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Color.Icc;
 
 public static partial class IccProfileAnalyzer
 {
-    private const float StandardSrgbGamma = 2.2f;
     private const int TrcComparisonPoints = 32;
-    private const float TrcTolerance = 0.02f;
 
-    private static bool IsTrcSimilar(IccTrc trc1, IccTrc trc2, int points, float tolerance)
+    // Tolerance for the sRGB value a curve gives back: 16 steps of a 16-bit value
+    private const float TrcTolerance = 16f / 65535f;
+
+    // Tolerance for the gamma and the samples of a curve that leaves its input unchanged: one step of a 16-bit value
+    private const float IdentityTolerance = 1f / 65535f;
+
+    /// <summary>
+    /// Determines whether the curve is the sRGB curve: encoded back to sRGB, its values are its inputs.
+    /// </summary>
+    private static bool IsSrgbTrc(IccTrc trc)
     {
-        if (trc1 == null || trc2 == null)
+        for (int i = 0; i < TrcComparisonPoints; i++)
         {
-            return trc1 == trc2;
-        }
+            float x = i / (float)(TrcComparisonPoints - 1);
+            Vector4 luminance = new(0f, trc.Evaluator.Evaluate(x), 0f, 1f);
+            float encoded = IccTransforms.XyzD50ToSrgbGrayTransform.Transform(luminance).X;
 
-        for (int i = 0; i < points; i++)
-        {
-            float x = i / (float)(points - 1);
-
-            if (Math.Abs(trc1.Evaluator.Evaluate(x) - trc2.Evaluator.Evaluate(x)) > tolerance)
+            if (Math.Abs(encoded - x) > TrcTolerance)
             {
                 return false;
             }
@@ -55,7 +60,7 @@ public static partial class IccProfileAnalyzer
         {
             IccTrcType.None => true,
             IccTrcType.Sampled => IsLinearSampledCurve(trc.Samples),
-            IccTrcType.Gamma => Math.Abs(trc.Gamma - 1.0f) < 1e-6f,
+            IccTrcType.Gamma => Math.Abs(trc.Gamma - 1.0f) < IdentityTolerance,
             IccTrcType.Parametric => IsIdentityParametric(trc.ParametricType, trc.Parameters),
             _ => false
         };
@@ -75,7 +80,7 @@ public static partial class IccProfileAnalyzer
 
         int length = samples.Length;
 
-        if (Math.Abs(samples[0]) > 1e-6f || Math.Abs(samples[length - 1] - 1.0f) > 1e-6f)
+        if (Math.Abs(samples[0]) > IdentityTolerance || Math.Abs(samples[length - 1] - 1.0f) > IdentityTolerance)
         {
             return false;
         }
@@ -83,7 +88,7 @@ public static partial class IccProfileAnalyzer
         float lastIndex = length - 1;
         for (int i = 1; i < length - 1; i++)
         {
-            if (Math.Abs(samples[i] - i / lastIndex) > 1e-5f)
+            if (Math.Abs(samples[i] - i / lastIndex) > IdentityTolerance)
             {
                 return false;
             }
@@ -102,7 +107,7 @@ public static partial class IccProfileAnalyzer
 
         return type switch
         {
-            IccTrcParametricType.Gamma => parameters.Length >= 1 && Math.Abs(parameters[0] - 1.0f) < 1e-6f,
+            IccTrcParametricType.Gamma => parameters.Length >= 1 && Math.Abs(parameters[0] - 1.0f) < IdentityTolerance,
             _ => false
         };
     }

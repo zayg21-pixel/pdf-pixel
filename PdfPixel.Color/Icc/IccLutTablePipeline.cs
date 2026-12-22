@@ -5,7 +5,7 @@ using System.Numerics;
 namespace PdfPixel.Color.Icc;
 
 /// <summary>
-/// A lut8 or lut16 pipeline: input tables, matrix, CLUT on a uniform grid, output tables.
+/// A lut8 or lut16 pipeline: matrix, input tables, CLUT on a uniform grid, output tables.
 /// </summary>
 public sealed class IccLutTablePipeline : IccLutPipeline
 {
@@ -49,8 +49,8 @@ public sealed class IccLutTablePipeline : IccLutPipeline
         Matrix4x4 matrix = Matrix4x4.Transpose(ColorVectorUtilities.ToMatrix4x4(Matrix3x3));
         List<IColorTransform> transforms =
         [
-            new PerChannelTrcTransform(InputTables),
-            new MatrixColorTransform(matrix)
+            new MatrixColorTransform(matrix),
+            new PerChannelTrcTransform(InputTables)
         ];
 
         if (Clut != null)

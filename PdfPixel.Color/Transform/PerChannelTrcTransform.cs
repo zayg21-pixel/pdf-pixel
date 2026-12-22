@@ -20,8 +20,6 @@ public sealed class PerChannelTrcTransform : IColorTransform
     private const float LastSamplePosition = SampleCount - 1;
     private const int InverseOversampling = 4;
 
-    private static readonly float[] OutOfRangeSamples = [1f, 1f];
-
     private readonly int _channelCount;
     private readonly float[] _samples0;
     private readonly float[] _samples1;
@@ -179,19 +177,16 @@ public sealed class PerChannelTrcTransform : IColorTransform
     /// </summary>
     /// <param name="samples">The samples, the last one repeated once.</param>
     /// <param name="index">The index of the first sample.</param>
-    /// <returns>The first sample of the pair, or of a pair of ones past the last sample.</returns>
+    /// <returns>The first sample of the pair, or of the last pair past the last sample.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static ref float GetSamplePair(float[] samples, int index)
     {
-        float[] source = samples;
-
         if ((uint)index >= (uint)(samples.Length - 1))
         {
-            source = OutOfRangeSamples;
-            index = 0;
+            index = samples.Length - 2;
         }
 
-        return ref Unsafe.Add(ref MemoryMarshal.GetReference(source.AsSpan()), index);
+        return ref Unsafe.Add(ref MemoryMarshal.GetReference(samples.AsSpan()), index);
     }
 
     /// <summary>
