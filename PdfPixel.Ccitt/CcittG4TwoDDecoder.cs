@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Ccitt;
 
@@ -25,7 +26,7 @@ public static class CcittG4TwoDDecoder
     public static void DecodeTwoDLine(ref CcittBitReader reader, int width, in ReadOnlySpan<int> referenceChanges, in Span<int> runs, ref int runsCount)
     {
         runsCount = 0;
-        ref int runWrite = ref runs[0];
+        ref int runWrite = ref MemoryMarshal.GetReference(runs);
 
         int a0 = 0;
         int currentRunLength = 0;
@@ -158,7 +159,7 @@ public static class CcittG4TwoDDecoder
 #endif
     internal static int GetB1(in ReadOnlySpan<int> referenceChanges, int a0, bool a0Color, ref int searchStart, ref int searchA0)
     {
-        ref readonly int start = ref referenceChanges[0];
+        ref readonly int start = ref MemoryMarshal.GetReference(referenceChanges);
         int length = referenceChanges.Length;
         AdvanceSearchStart(referenceChanges, a0, ref searchStart, ref searchA0);
         start = ref Unsafe.Add(ref Unsafe.AsRef(in start), searchStart);
@@ -185,7 +186,7 @@ public static class CcittG4TwoDDecoder
 #endif
     internal static void GetB1B2(in ReadOnlySpan<int> referenceChanges, int a0, bool a0Color, ref int searchStart, ref int searchA0, out int b1, out int b2)
     {
-        ref readonly int start = ref referenceChanges[0];
+        ref readonly int start = ref MemoryMarshal.GetReference(referenceChanges);
         int length = referenceChanges.Length;
         AdvanceSearchStart(referenceChanges, a0, ref searchStart, ref searchA0);
         start = ref Unsafe.Add(ref Unsafe.AsRef(in start), searchStart);

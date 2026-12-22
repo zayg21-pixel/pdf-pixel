@@ -199,7 +199,7 @@ public sealed class PdfImageRowLookupStep : IPdfImageRowProcessingStep
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void WritePixel(ref byte pixel, uint code, uint alphaCode)
     {
-        ref byte values = ref Unsafe.Add(ref _lookupValues[0], (int)code * _componentCount);
+        ref byte values = ref Unsafe.Add(ref MemoryMarshal.GetReference(_lookupValues.AsSpan()), (int)code * _componentCount);
 
         if (_alphaValues == null)
         {

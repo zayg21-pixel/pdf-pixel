@@ -11,13 +11,25 @@ namespace PdfPixel.Functions;
 public abstract class PdfFunction
 {
     /// <summary>
-    /// Initializes the function with its input domain and optional output range.
+    /// Initializes the function with its input and output counts, input domain and optional output range.
     /// </summary>
-    protected PdfFunction(PdfRange[] domain, PdfRange[]? range)
+    protected PdfFunction(int inputCount, int outputCount, PdfRange[] domain, PdfRange[]? range)
     {
+        InputCount = inputCount;
+        OutputCount = outputCount;
         Domain = domain;
         Range = range;
     }
+
+    /// <summary>
+    /// Number of input values.
+    /// </summary>
+    public int InputCount { get; }
+
+    /// <summary>
+    /// Number of output values.
+    /// </summary>
+    public int OutputCount { get; }
 
     /// <summary>
     /// Input domain, one entry per input dimension.
@@ -30,18 +42,11 @@ public abstract class PdfFunction
     public PdfRange[]? Range { get; }
 
     /// <summary>
-    /// Evaluate the function for a single input value.
+    /// Evaluates the function. The input values are left unchanged; the inputs and the outputs must not overlap.
     /// </summary>
-    /// <param name="value">Input value.</param>
-    /// <returns>Evaluated output values.</returns>
-    public abstract ReadOnlySpan<float> Evaluate(float value);
-
-    /// <summary>
-    /// Evaluate the function for multiple input values.
-    /// </summary>
-    /// <param name="values">Input values.</param>
-    /// <returns>Evaluated output values.</returns>
-    public abstract ReadOnlySpan<float> Evaluate(ReadOnlySpan<float> values);
+    /// <param name="input">First of <see cref="InputCount"/> consecutive input values.</param>
+    /// <param name="output">First of <see cref="OutputCount"/> consecutive values receiving the result.</param>
+    public abstract void Evaluate(ref float input, ref float output);
 
     /// <summary>
     /// Gets the function type from the specified PDF function object.
@@ -77,40 +82,22 @@ public abstract class PdfFunction
     }
 
     /// <summary>
-    /// Clamps each value in the input span to the corresponding entry in <paramref name="range"/>.
+    /// Clamps each output value to the corresponding entry of <see cref="Range"/>.
     /// </summary>
-    /// <param name="values">Input values to clamp.</param>
-    /// <param name="range">One entry per component; no-op when <see langword="null"/>.</param>
+    /// <param name="output">First of <see cref="OutputCount"/> consecutive output values.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected static void Clamp(in Span<float> values, PdfRange[]? range)
+    protected void ClampOutput(ref float output)
     {
-        if (range == null)
+        if (Range == null)
         {
             return;
         }
 
-        int count = Math.Min(values.Length, range.Length);
+        int count = Math.Min(OutputCount, Range.Length);
         for (int i = 0; i < count; i++)
         {
-            values[i] = range[i].Clamp(values[i]);
+            ref float value = ref Unsafe.Add(ref output, i);
+            value = Range[i].Clamp(value);
         }
-    }
-
-    /// <summary>
-    /// Clamps a single value to the entry at the specified index in <paramref name="range"/>.
-    /// </summary>
-    /// <param name="value">Value to clamp.</param>
-    /// <param name="range">One entry per component; returns <paramref name="value"/> unchanged when <see langword="null"/> or too short.</param>
-    /// <param name="index">Index of the entry to use.</param>
-    /// <returns>Clamped value.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected static float Clamp(float value, PdfRange[]? range, int index)
-    {
-        if (range == null || range.Length <= index)
-        {
-            return value;
-        }
-
-        return range[index].Clamp(value);
     }
 }

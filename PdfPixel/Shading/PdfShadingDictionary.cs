@@ -43,6 +43,7 @@ internal sealed class PdfShadingDictionary
         }
 
         ColorSpace = ReadColorSpace(rawDictionary);
+        HasFunction = rawDictionary.HasKey(PdfTokens.FunctionKey);
         List<PdfFunction> functions = [];
 
         PdfFunction? singleFunction = PdfFunctions.GetFunction(rawDictionary, PdfTokens.FunctionKey);
@@ -130,6 +131,11 @@ internal sealed class PdfShadingDictionary
     /// Color space (/ColorSpace), or <see langword="null"/> when absent.
     /// </summary>
     public PdfColorSpaceConverter? ColorSpace { get; }
+
+    /// <summary>
+    /// Whether the shading has a function entry (/Function), valid or not.
+    /// </summary>
+    public bool HasFunction { get; }
 
     /// <summary>
     /// List of resolved PdfFunction(s) for function-based color evaluation.

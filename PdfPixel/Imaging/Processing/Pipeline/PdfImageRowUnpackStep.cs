@@ -129,7 +129,7 @@ public sealed class PdfImageRowUnpackStep : IPdfImageRowProcessingStep
     private void UnpackSingleBits(in ReadOnlySpan<byte> input, float[] bitSamples, in Span<float> destination, bool fromEnd)
     {
         ref byte sourceReference = ref MemoryMarshal.GetReference(input);
-        ref EightSampleBlock samplesBlock = ref Unsafe.As<float, EightSampleBlock>(ref bitSamples[0]);
+        ref EightSampleBlock samplesBlock = ref Unsafe.As<float, EightSampleBlock>(ref MemoryMarshal.GetReference(bitSamples.AsSpan()));
         ref EightSampleBlock destinationBlock = ref Unsafe.As<float, EightSampleBlock>(ref MemoryMarshal.GetReference(destination));
         int fullByteCount = _sampleCount / BitsPerByte;
         int remainingSamples = _sampleCount - (fullByteCount * BitsPerByte);

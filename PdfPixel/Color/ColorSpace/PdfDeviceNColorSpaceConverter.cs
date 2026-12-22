@@ -11,9 +11,9 @@ namespace PdfPixel.Color.ColorSpace;
 /// </summary>
 public sealed class PdfDeviceNColorSpaceConverter : PdfColorSpaceConverter
 {
-    internal PdfDeviceNColorSpaceConverter(PdfString?[]? names, PdfColorSpaceConverter? alternateSpace, PdfFunction? tintTransform, PdfDeviceNAttributes? attributes)
+    internal PdfDeviceNColorSpaceConverter(PdfString?[]? names, PdfColorSpaceConverter alternateSpace, PdfFunction tintTransform, PdfDeviceNAttributes? attributes)
     {
-        AlternateSpace = alternateSpace ?? PdfDeviceRgbColorSpaceConverter.Instance;
+        AlternateSpace = alternateSpace;
         TintTransform = tintTransform;
         Attributes = attributes;
 
@@ -61,9 +61,9 @@ public sealed class PdfDeviceNColorSpaceConverter : PdfColorSpaceConverter
     public PdfColorSpaceConverter AlternateSpace { get; }
 
     /// <summary>
-    /// Gets the function mapping the tints to the alternate color space (tintTransform), or <see langword="null"/> when absent.
+    /// Gets the function mapping the tints to the alternate color space (tintTransform).
     /// </summary>
-    public PdfFunction? TintTransform { get; }
+    public PdfFunction TintTransform { get; }
 
     /// <summary>
     /// Gets the additional information about the components (attributes), or <see langword="null"/> when absent.

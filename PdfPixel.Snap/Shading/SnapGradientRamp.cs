@@ -49,15 +49,16 @@ internal sealed class SnapGradientRamp : IDisposable
 
         int sourceComponentCount = Math.Max(function.ComponentCount, converter.SourceComponentCount);
         using PdfMemoryBlock componentsBlock = memoryPool.Rent(Math.Max(1, sourceComponentCount) * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
-        Span<float> components = MemoryMarshal.Cast<byte, float>(componentsBlock.Span);
+        ref float components = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(componentsBlock.Span));
         Span<float> colors = MemoryMarshal.Cast<byte, float>(_colors.Span);
 
-        components.Clear();
+        float inverseLastEntry = 1f / _lastEntry;
 
         for (int entry = 0; entry < _entryCount; entry++)
         {
-            function.Evaluate(domain.Denormalize(entry / (float)(_entryCount - 1)), components);
-            converter.Convert(ref components[0], ref colors[entry * componentCount]);
+            float input = domain.Denormalize(entry * inverseLastEntry);
+            function.Evaluate(ref input, ref components);
+            converter.Convert(ref components, ref Unsafe.Add(ref MemoryMarshal.GetReference(colors), entry * componentCount));
         }
 
         if (antiAlias)

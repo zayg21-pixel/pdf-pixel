@@ -56,20 +56,14 @@ public partial class PostScriptEvaluator
     }
 
     /// <summary>
-    /// Attempts to compile the root tokens (procedure) into a math-only vector delegate using expression trees.
-    /// Only supports operators used by PDF PostScript functions. Returns false if unsupported tokens are found.
+    /// Compiles the root tokens (procedure) into a math-only vector delegate using expression trees.
+    /// Only supports operators used by PDF PostScript functions.
     /// </summary>
     /// <param name="parameterNames">Input parameter names in order.</param>
-    /// <param name="fn">Compiled delegate if successful; otherwise null.</param>
-    /// <returns>True if compilation succeeded; otherwise false.</returns>
-    public bool TryCompile(IReadOnlyList<string> parameterNames, out Action<float[], float[]>? fn)
+    /// <param name="outputCount">Number of values the procedure leaves.</param>
+    /// <returns>The compiled delegate, or the reason there is none.</returns>
+    public PostScriptCompilationResult Compile(IReadOnlyList<string> parameterNames, int outputCount)
     {
-        fn = null;
-        if (parameterNames == null || parameterNames.Count == 0)
-        {
-            return false;
-        }
-
         // The root program should have a single procedure to execute (due to appended exec).
         // Extract the first procedure or build a synthetic one from tokens.
         PostScriptProcedure? rootProc = null;
@@ -89,14 +83,7 @@ public partial class PostScriptEvaluator
         }
 
         PostScriptExpressionCompiler compiler = new();
-        bool ok = compiler.TryCompileMath(rootProc, parameterNames, out Action<float[], float[]>? compiled);
-        if (!ok || compiled == null)
-        {
-            return false;
-        }
-
-        fn = compiled;
-        return true;
+        return compiler.CompileMath(rootProc, parameterNames, outputCount);
     }
 
     /// <summary>

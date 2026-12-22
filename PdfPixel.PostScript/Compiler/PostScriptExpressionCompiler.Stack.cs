@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Linq.Expressions;
 
 namespace PdfPixel.PostScript.Compiler;
@@ -136,6 +137,32 @@ public sealed partial class PostScriptExpressionCompiler
         return false;
     }
 
+    // Counts and positions have to be known when compiling.
+    private static bool HasComputedStackOperand(string name, Stack<Expression> stack)
+    {
+        int operandCount;
+        switch (name)
+        {
+            case "copy":
+            case "index":
+            {
+                operandCount = 1;
+                break;
+            }
+            case "roll":
+            {
+                operandCount = 2;
+                break;
+            }
+            default:
+            {
+                return false;
+            }
+        }
+
+        return stack.Take(operandCount).Any(operand => operand.Type == typeof(float) && operand is not ConstantExpression);
+    }
+
     private static bool TryPopUnary(Stack<Expression> stack, out Expression? x)
     {
         x = null;
@@ -145,7 +172,7 @@ public sealed partial class PostScriptExpressionCompiler
         }
 
         x = stack.Pop();
-        return true;
+        return !IsProcedure(x);
     }
 
     private static bool TryPopBinary(Stack<Expression> stack, out Expression? a, out Expression? b)
@@ -159,7 +186,7 @@ public sealed partial class PostScriptExpressionCompiler
 
         b = stack.Pop();
         a = stack.Pop();
-        return true;
+        return !IsProcedure(a) && !IsProcedure(b);
     }
 
     private static bool TryPopConstInt(Stack<Expression> stack, out int value)

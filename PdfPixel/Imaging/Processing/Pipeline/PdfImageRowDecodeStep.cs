@@ -77,8 +77,8 @@ public sealed class PdfImageRowDecodeStep : IPdfImageRowProcessingStep
         int patternLength = _minimumPattern.Length;
         ref float sample = ref MemoryMarshal.GetReference(samples);
         ref float destination = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(output));
-        ref float minimum = ref _minimumPattern[0];
-        ref float scale = ref _scalePattern[0];
+        ref float minimum = ref MemoryMarshal.GetReference(_minimumPattern.AsSpan());
+        ref float scale = ref MemoryMarshal.GetReference(_scalePattern.AsSpan());
         int index = 0;
 
         if (Vector.IsHardwareAccelerated)

@@ -36,8 +36,7 @@ public sealed class PdfTransferFunction
     public bool IsIdentity { get; }
 
     /// <summary>
-    /// Returns the additive gray <paramref name="value"/> through the gray function; a function giving no output
-    /// keeps the value.
+    /// Returns the additive gray <paramref name="value"/> through the gray function.
     /// </summary>
     public float TransferGray(float value) => TransferAdditive(GrayFunctionIndex, value);
 
@@ -46,7 +45,7 @@ public sealed class PdfTransferFunction
     /// <paramref name="processComponentCount"/> process components followed by spot components, through the function
     /// of that component (ISO 32000-2 10.5): gray for a gray device, red, green and blue for an RGB device, cyan,
     /// magenta, yellow and black for a CMYK device, gray for a spot component (10.6.5). Subtractive components pass
-    /// through in additive form. A function giving no output keeps the value.
+    /// through in additive form.
     /// </summary>
     /// <param name="processComponentCount">Number of process components of the device: 1, 3 or 4.</param>
     /// <param name="component">Index of the component, spot components after the process ones.</param>
@@ -169,7 +168,7 @@ public sealed class PdfTransferFunction
                 function = PdfFunctions.GetFunction(array, index);
             }
 
-            if (function == null)
+            if (function == null || !IsTransferFunction(function))
             {
                 return null;
             }
@@ -182,7 +181,7 @@ public sealed class PdfTransferFunction
 
     private static PdfTransferFunction? FromFunction(PdfFunction? function)
     {
-        if (function == null)
+        if (function == null || !IsTransferFunction(function))
         {
             return null;
         }
@@ -190,15 +189,12 @@ public sealed class PdfTransferFunction
         return new PdfTransferFunction([function, function, function, function]);
     }
 
+    private static bool IsTransferFunction(PdfFunction function) => function.InputCount == 1 && function.OutputCount == 1;
+
     private float TransferAdditive(int functionIndex, float value)
     {
-        ReadOnlySpan<float> result = _functions[functionIndex].Evaluate(value);
-        float transferred = value;
-
-        if (!result.IsEmpty)
-        {
-            transferred = result[0];
-        }
+        float transferred = 0f;
+        _functions[functionIndex].Evaluate(ref value, ref transferred);
 
         return transferred;
     }

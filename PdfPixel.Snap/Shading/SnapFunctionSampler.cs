@@ -120,7 +120,8 @@ internal readonly struct SnapFunctionSampler : ISnapShadingSampler
                     PdfPoint samplePoint = _deviceToDomain.MapPoint(new PdfPoint(center.X + columnOffset, center.Y + rowOffset));
                     float x = Math.Max(_domain.Left, Math.Min(_domain.Right, samplePoint.X));
                     float y = Math.Max(_domain.Top, Math.Min(_domain.Bottom, samplePoint.Y));
-                    _function.Evaluate(x, y, sample);
+                    PdfPoint input = new(x, y);
+                    _function.Evaluate(ref Unsafe.As<PdfPoint, float>(ref input), ref MemoryMarshal.GetReference(sample));
 
                     for (int component = 0; component < destination.Length; component++)
                     {
@@ -131,7 +132,8 @@ internal readonly struct SnapFunctionSampler : ISnapShadingSampler
         }
         else
         {
-            _function.Evaluate(domainPoint.X, domainPoint.Y, destination);
+            PdfPoint input = domainPoint;
+            _function.Evaluate(ref Unsafe.As<PdfPoint, float>(ref input), ref MemoryMarshal.GetReference(destination));
         }
     }
 }

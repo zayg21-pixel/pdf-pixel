@@ -231,9 +231,9 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
 #endif
     private void AccumulateBits(ref byte row)
     {
-        ref long sum = ref _sums[0];
-        ref int columnStart = ref _columnStarts[0];
-        ref int columnEnd = ref _columnEnds[0];
+        ref long sum = ref MemoryMarshal.GetReference(_sums.AsSpan());
+        ref int columnStart = ref MemoryMarshal.GetReference(_columnStarts.AsSpan());
+        ref int columnEnd = ref MemoryMarshal.GetReference(_columnEnds.AsSpan());
 
         for (int column = 0; column < _destinationWidth; column++)
         {
@@ -249,9 +249,9 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
     private void AccumulateBytes(ref byte row)
     {
         int components = _components;
-        ref long sum = ref _sums[0];
-        ref int columnStart = ref _columnStarts[0];
-        ref int columnEnd = ref _columnEnds[0];
+        ref long sum = ref MemoryMarshal.GetReference(_sums.AsSpan());
+        ref int columnStart = ref MemoryMarshal.GetReference(_columnStarts.AsSpan());
+        ref int columnEnd = ref MemoryMarshal.GetReference(_columnEnds.AsSpan());
 
         for (int column = 0; column < _destinationWidth; column++)
         {
@@ -278,9 +278,9 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
     {
         int components = _components;
         int bitsPerComponent = _bitsPerComponent;
-        ref long sum = ref _sums[0];
-        ref int columnStart = ref _columnStarts[0];
-        ref int columnEnd = ref _columnEnds[0];
+        ref long sum = ref MemoryMarshal.GetReference(_sums.AsSpan());
+        ref int columnStart = ref MemoryMarshal.GetReference(_columnStarts.AsSpan());
+        ref int columnEnd = ref MemoryMarshal.GetReference(_columnEnds.AsSpan());
 
         for (int column = 0; column < _destinationWidth; column++)
         {
@@ -311,8 +311,8 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
     {
         int components = _components;
         float rowScale = 1f / rowCount;
-        ref long sum = ref _sums[0];
-        ref float columnScale = ref _columnScales[0];
+        ref long sum = ref MemoryMarshal.GetReference(_sums.AsSpan());
+        ref float columnScale = ref MemoryMarshal.GetReference(_columnScales.AsSpan());
         ref float value = ref MemoryMarshal.GetReference(destination);
 
         for (int column = 0; column < _destinationWidth; column++)

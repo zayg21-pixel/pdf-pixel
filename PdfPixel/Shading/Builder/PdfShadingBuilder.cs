@@ -11,20 +11,27 @@ internal static partial class PdfShadingBuilder
 {
     /// <summary>
     /// Decodes the shading <paramref name="dictionary"/> defines: its color function and the geometry of its type, or
-    /// null when it defines no geometry.
+    /// null when it defines no geometry or its function does not give the components of its color space.
     /// </summary>
     /// <param name="dictionary">Entries of the shading dictionary.</param>
     /// <param name="observer">Execution observer for progress and cancellation.</param>
     public static PdfShading? Build(PdfShadingDictionary dictionary, IPdfExecutionObserver? observer)
     {
         PdfColorSpaceConverter colorSpace = dictionary.ColorSpace ?? PdfDeviceRgbColorSpaceConverter.Instance;
-        MeshColorResolver colorResolver = new(dictionary, colorSpace.Components);
         PdfShadingFunction? function = null;
 
-        if (dictionary.Functions.Length > 0)
+        if (dictionary.HasFunction)
         {
-            function = new PdfShadingFunction(dictionary.Functions, colorSpace.Components);
+            int inputCount = (dictionary.ShadingType == PdfShadingType.FunctionBased) ? 2 : 1;
+            function = PdfShadingFunction.Create(dictionary.Functions, inputCount, colorSpace.Components);
+
+            if (function == null)
+            {
+                return null;
+            }
         }
+
+        MeshColorResolver colorResolver = new(dictionary, colorSpace.Components);
 
         PdfShadingContent? content = null;
 

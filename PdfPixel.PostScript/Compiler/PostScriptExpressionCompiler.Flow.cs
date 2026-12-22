@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Linq.Expressions;
 using PdfPixel.PostScript.Tokens;
 
@@ -6,7 +7,7 @@ namespace PdfPixel.PostScript.Compiler;
 
 public sealed partial class PostScriptExpressionCompiler
 {
-    private static bool TryBuildOperatorFlow(string name, Stack<Expression> stack, ParameterExpression argsParam, IReadOnlyList<string> parameterNames)
+    private static PostScriptCompilationStatus BuildOperatorFlow(string name, Stack<Expression> stack, ParameterExpression argsParam, IReadOnlyList<string> parameterNames)
     {
         switch (name)
         {
@@ -14,43 +15,30 @@ public sealed partial class PostScriptExpressionCompiler
             {
                 if (stack.Count < 2)
                 {
-                    return false;
+                    return PostScriptCompilationStatus.Invalid;
                 }
 
                 Expression procExpr = stack.Pop();
                 Expression condExpr = stack.Pop();
-                if (procExpr is ConstantExpression ce && ce.Value is PostScriptProcedure proc)
+                if (procExpr is ConstantExpression ce && ce.Value is PostScriptProcedure proc && !IsProcedure(condExpr))
                 {
-                    if (stack.Count < 1)
+                    Stack<Expression> blockStack = new(stack.Reverse());
+                    PostScriptCompilationStatus status = CompileBlockStack(proc, blockStack, argsParam, parameterNames);
+                    if (status != PostScriptCompilationStatus.Compiled)
                     {
-                        return false;
+                        return status;
                     }
 
-                    Expression oldTop = stack.Pop();
-                    if (!TryCompileBlockStack(proc, argsParam, parameterNames, out Stack<Expression> blockStack))
-                    {
-                        return false;
-                    }
-
-                    if (blockStack.Count < 1)
-                    {
-                        return false;
-                    }
-
-                    Expression blockResultTop = EnsureFloat(blockStack.Pop());
-                    Expression conditionBool = (condExpr.Type == typeof(bool)) ? condExpr : Expression.NotEqual(EnsureFloat(condExpr), Expression.Constant(0f));
-                    ConditionalExpression conditionalTop = Expression.Condition(conditionBool, EnsureFloat(blockResultTop), EnsureFloat(oldTop));
-                    stack.Push(conditionalTop);
-                    return true;
+                    return MergeTrueStack(EnsureBool(condExpr), blockStack, stack);
                 }
 
-                return false;
+                return PostScriptCompilationStatus.Invalid;
             }
             case "ifelse":
             {
                 if (stack.Count < 3)
                 {
-                    return false;
+                    return PostScriptCompilationStatus.Invalid;
                 }
 
                 Expression falseProcExpr = stack.Pop();
@@ -59,48 +47,74 @@ public sealed partial class PostScriptExpressionCompiler
                 if (falseProcExpr is ConstantExpression cf
                     && cf.Value is PostScriptProcedure falseProc
                     && trueProcExpr is ConstantExpression ct
-                    && ct.Value is PostScriptProcedure trueProc)
+                    && ct.Value is PostScriptProcedure trueProc
+                    && !IsProcedure(condExpr))
                 {
-                    if (!TryCompileBlockStack(trueProc, argsParam, parameterNames, out Stack<Expression> trueStack))
+                    Stack<Expression> trueStack = new(stack.Reverse());
+                    PostScriptCompilationStatus trueStatus = CompileBlockStack(trueProc, trueStack, argsParam, parameterNames);
+                    if (trueStatus != PostScriptCompilationStatus.Compiled)
                     {
-                        return false;
+                        return trueStatus;
                     }
 
-                    if (!TryCompileBlockStack(falseProc, argsParam, parameterNames, out Stack<Expression> falseStack))
+                    PostScriptCompilationStatus falseStatus = CompileBlockStack(falseProc, stack, argsParam, parameterNames);
+                    if (falseStatus != PostScriptCompilationStatus.Compiled)
                     {
-                        return false;
+                        return falseStatus;
                     }
 
-                    if (trueStack.Count < 1 || falseStack.Count < 1)
-                    {
-                        return false;
-                    }
-
-                    Expression trueTop = EnsureFloat(trueStack.Pop());
-                    Expression falseTop = EnsureFloat(falseStack.Pop());
-                    Expression conditionBool = (condExpr.Type == typeof(bool)) ? condExpr : Expression.NotEqual(EnsureFloat(condExpr), Expression.Constant(0f));
-                    ConditionalExpression ifElse = Expression.Condition(conditionBool, EnsureFloat(trueTop), EnsureFloat(falseTop));
-                    stack.Push(ifElse);
-                    return true;
+                    return MergeTrueStack(EnsureBool(condExpr), trueStack, stack);
                 }
 
-                return false;
+                return PostScriptCompilationStatus.Invalid;
             }
         }
 
-        return false;
+        return PostScriptCompilationStatus.Invalid;
     }
 
-    private static bool TryCompileBlockStack(PostScriptProcedure proc, ParameterExpression argsParam, IReadOnlyList<string> parameterNames, out Stack<Expression> resultStack)
+    // The stack holds the values used when the condition is false.
+    private static PostScriptCompilationStatus MergeTrueStack(Expression condition, Stack<Expression> trueStack, Stack<Expression> stack)
     {
-        resultStack = new Stack<Expression>();
-
-        for (int i = 0; i < parameterNames.Count; i++)
+        if (trueStack.Count != stack.Count)
         {
-            Expression indexExpr = Expression.ArrayIndex(argsParam, Expression.Constant(i));
-            resultStack.Push(indexExpr);
+            return PostScriptCompilationStatus.NotSupported;
         }
 
+        var buffer = new Expression[stack.Count];
+        for (int i = buffer.Length - 1; i >= 0; i--)
+        {
+            Expression trueValue = trueStack.Pop();
+            Expression falseValue = stack.Pop();
+
+            if (trueValue == falseValue)
+            {
+                buffer[i] = falseValue;
+            }
+            else if (IsProcedure(trueValue) || IsProcedure(falseValue))
+            {
+                return PostScriptCompilationStatus.Invalid;
+            }
+            else if (trueValue.Type == falseValue.Type)
+            {
+                buffer[i] = Expression.Condition(condition, trueValue, falseValue);
+            }
+            else
+            {
+                buffer[i] = Expression.Condition(condition, EnsureFloat(trueValue), EnsureFloat(falseValue));
+            }
+        }
+
+        for (int i = 0; i < buffer.Length; i++)
+        {
+            stack.Push(buffer[i]);
+        }
+
+        return PostScriptCompilationStatus.Compiled;
+    }
+
+    private static PostScriptCompilationStatus CompileBlockStack(PostScriptProcedure proc, Stack<Expression> resultStack, ParameterExpression argsParam, IReadOnlyList<string> parameterNames)
+    {
         foreach (PostScriptToken token in proc.Tokens)
         {
             if (token is PostScriptNumber n)
@@ -109,16 +123,21 @@ public sealed partial class PostScriptExpressionCompiler
                 continue;
             }
 
+            if (token is PostScriptBoolean b)
+            {
+                resultStack.Push(Expression.Constant(b.BooleanValue));
+                continue;
+            }
+
             if (token is PostScriptLiteralName ln)
             {
                 int index = IndexOf(parameterNames, ln.Name);
                 if (index < 0)
                 {
-                    return false;
+                    return PostScriptCompilationStatus.Invalid;
                 }
 
-                Expression indexExpr = Expression.ArrayIndex(argsParam, Expression.Constant(index));
-                resultStack.Push(indexExpr);
+                resultStack.Push(ReadInput(argsParam, index));
                 continue;
             }
 
@@ -131,18 +150,19 @@ public sealed partial class PostScriptExpressionCompiler
 
             if (token is PostScriptExecutableName ex)
             {
-                if (!TryBuildOperator(ex.Name, resultStack, argsParam, parameterNames))
+                PostScriptCompilationStatus status = BuildOperator(ex.Name, resultStack, argsParam, parameterNames);
+                if (status != PostScriptCompilationStatus.Compiled)
                 {
-                    return false;
+                    return status;
                 }
 
                 continue;
             }
 
-            return false;
+            return PostScriptCompilationStatus.Invalid;
         }
 
-        return true;
+        return PostScriptCompilationStatus.Compiled;
     }
 }
 

@@ -37,7 +37,7 @@ public partial class PostScriptEvaluator
             }
             case "bitshift":
             {
-                BinaryNumeric(stack, (a, b) => (b < 0) ? ((int)a >> (int)b) : ((int)a << (int)b));
+                BinaryNumeric(stack, (a, b) => (b < 0) ? ((int)a >> -(int)b) : ((int)a << (int)b));
                 return true;
             }
             case "cvi":
@@ -64,7 +64,7 @@ public partial class PostScriptEvaluator
             }
             case "mod":
             {
-                BinaryNumeric(stack, (a, b) => a % b);
+                BinaryNumeric(stack, (a, b) => (b == 0f) ? 0f : (a % b));
                 return true;
             }
             case "abs":
@@ -119,7 +119,7 @@ public partial class PostScriptEvaluator
             }
             case "round":
             {
-                UnaryNumeric(stack, MathF.Round);
+                UnaryNumeric(stack, a => (float)Math.Floor(a + 0.5));
                 return true;
             }
             case "truncate":

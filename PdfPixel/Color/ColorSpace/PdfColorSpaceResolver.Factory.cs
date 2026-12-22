@@ -1,4 +1,5 @@
 ﻿using System;
+using Microsoft.Extensions.Logging;
 using PdfPixel.Functions;
 using PdfPixel.Memory;
 using PdfPixel.Objects;
@@ -11,6 +12,8 @@ namespace PdfPixel.Color.ColorSpace;
 /// </summary>
 internal partial class PdfColorSpaceResolver
 {
+    private const int TintFunctionIndex = 3;
+
     private PdfIndexedColorSpaceConverter? CreateIndexedColorSpace(PdfValue colorSpaceValue)
     {
         if (colorSpaceValue == null)
@@ -75,8 +78,13 @@ internal partial class PdfColorSpaceResolver
         }
 
         PdfString? colorantName = colorSpaceArray.GetName(1);
-        PdfColorSpaceConverter? alternateConverter = ResolveByValue(colorSpaceArray.GetValue(2));
-        PdfFunction? tintFunction = ResolveTintFunction(colorSpaceArray, 3);
+        PdfColorSpaceConverter alternateConverter = ResolveByValue(colorSpaceArray.GetValue(2)) ?? PdfDeviceGrayColorSpaceConverter.Instance;
+        PdfFunction? tintFunction = ResolveTintFunction(colorSpaceArray, inputCount: 1, alternateConverter.Components);
+        if (tintFunction == null)
+        {
+            return null;
+        }
+
         return new PdfSeparationColorSpaceConverter(colorantName, alternateConverter, tintFunction);
     }
 
@@ -105,8 +113,12 @@ internal partial class PdfColorSpaceResolver
             colorantNames[i] = namesArray.GetString(i);
         }
 
-        PdfColorSpaceConverter? alternateConverter = ResolveByValue(colorSpaceArray.GetValue(2));
-        PdfFunction? tintFunction = ResolveTintFunction(colorSpaceArray, 3);
+        PdfColorSpaceConverter alternateConverter = ResolveByValue(colorSpaceArray.GetValue(2)) ?? PdfDeviceRgbColorSpaceConverter.Instance;
+        PdfFunction? tintFunction = ResolveTintFunction(colorSpaceArray, colorantNames.Length, alternateConverter.Components);
+        if (tintFunction == null)
+        {
+            return null;
+        }
 
         PdfDeviceNAttributes? attributes = null;
         PdfDictionary? attributesDictionary = colorSpaceArray.GetDictionary(4);
@@ -226,14 +238,21 @@ internal partial class PdfColorSpaceResolver
         return new PdfLabColorSpaceConverter(whitePoint, blackPoint, range);
     }
 
-    private PdfFunction? ResolveTintFunction(PdfArray colorSpaceArray, int tintFunctionIndex)
+    /// <summary>
+    /// Returns the tint transform of a Separation or DeviceN color space, or <see langword="null"/> when it is absent
+    /// or does not map <paramref name="inputCount"/> tints to <paramref name="outputCount"/> components.
+    /// </summary>
+    private PdfFunction? ResolveTintFunction(PdfArray colorSpaceArray, int inputCount, int outputCount)
     {
-        if (colorSpaceArray == null)
+        PdfFunction? tintFunction = PdfFunctions.GetFunction(colorSpaceArray, TintFunctionIndex);
+
+        if (tintFunction == null || tintFunction.InputCount != inputCount || tintFunction.OutputCount != outputCount)
         {
+            _logger.LogWarning("The tint transform of a color space is missing or does not map {InputCount} tints to {OutputCount} components; the color space is ignored.", inputCount, outputCount);
             return null;
         }
 
-        return PdfFunctions.GetFunction(colorSpaceArray, tintFunctionIndex);
+        return tintFunction;
     }
 
     private static PdfDictionary? GetDictionaryValue(PdfValue value)

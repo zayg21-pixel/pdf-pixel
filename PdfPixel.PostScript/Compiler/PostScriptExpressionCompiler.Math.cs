@@ -53,7 +53,9 @@ public sealed partial class PostScriptExpressionCompiler
 
                 UnaryExpression ai = Expression.Convert(EnsureFloat(a), typeof(int));
                 UnaryExpression bi = Expression.Convert(EnsureFloat(b), typeof(int));
-                BinaryExpression rem = Expression.Modulo(ai, bi);
+                ConstantExpression zero = Expression.Constant(0);
+                BinaryExpression hasNoRemainder = Expression.OrElse(Expression.Equal(bi, zero), Expression.Equal(bi, Expression.Constant(-1)));
+                ConditionalExpression rem = Expression.Condition(hasNoRemainder, zero, Expression.Modulo(ai, bi));
                 stack.Push(Expression.Convert(rem, typeof(float)));
                 return true;
             }
@@ -97,8 +99,9 @@ public sealed partial class PostScriptExpressionCompiler
                     return false;
                 }
 
-                MethodCallExpression call = Expression.Call(typeof(MathF).GetMethod(nameof(MathF.Round), new[] { typeof(float) })!, EnsureFloat(x));
-                stack.Push(call);
+                BinaryExpression plusHalf = Expression.Add(Expression.Convert(EnsureFloat(x), typeof(double)), Expression.Constant(0.5));
+                MethodCallExpression call = Expression.Call(typeof(Math).GetMethod(nameof(Math.Floor), new[] { typeof(double) })!, plusHalf);
+                stack.Push(EnsureFloat(call));
                 return true;
             }
             case "truncate":
@@ -114,12 +117,12 @@ public sealed partial class PostScriptExpressionCompiler
             }
             case "exp":
             {
-                if (!TryPopUnary(stack, out Expression? x) || x == null)
+                if (!TryPopBinary(stack, out Expression? a, out Expression? b) || a == null || b == null)
                 {
                     return false;
                 }
 
-                MethodCallExpression call = Expression.Call(typeof(MathF).GetMethod(nameof(MathF.Exp), new[] { typeof(float) })!, EnsureFloat(x));
+                MethodCallExpression call = Expression.Call(typeof(MathF).GetMethod(nameof(MathF.Pow), new[] { typeof(float), typeof(float) })!, EnsureFloat(a), EnsureFloat(b));
                 stack.Push(call);
                 return true;
             }

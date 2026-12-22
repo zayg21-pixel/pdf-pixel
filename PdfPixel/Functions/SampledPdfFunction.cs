@@ -13,15 +13,12 @@ namespace PdfPixel.Functions;
 public sealed class SampledPdfFunction : PdfFunction
 {
     private readonly int[] _sizes;
-    private readonly int _componentCount;
     private readonly int[] _strides;
     private readonly float[] _table;
     private readonly PdfRange[] _encodeRanges;
     private readonly int[] _lowerIndices;
     private readonly int[] _upperIndices;
     private readonly float[] _fractions;
-    private readonly float[] _output;
-    private readonly float[] _singleInput;
 
     private SampledPdfFunction(
         int[] sizes,
@@ -32,11 +29,9 @@ public sealed class SampledPdfFunction : PdfFunction
         PdfRange[]? encode,
         PdfRange[] range,
         PdfRange[] domain)
-        : base(domain, range)
+        : base(dimensions, componentCount, domain, range)
     {
         _sizes = sizes;
-        Dimensions = dimensions;
-        _componentCount = componentCount;
         _strides = strides;
         _table = table;
 
@@ -45,8 +40,6 @@ public sealed class SampledPdfFunction : PdfFunction
         _lowerIndices = new int[dimensions];
         _upperIndices = new int[dimensions];
         _fractions = new float[dimensions];
-        _output = new float[componentCount];
-        _singleInput = new float[1];
     }
 
     /// <summary>
@@ -179,39 +172,18 @@ public sealed class SampledPdfFunction : PdfFunction
     /// </summary>
     public IReadOnlyList<int> Sizes => _sizes;
 
-    /// <summary>
-    /// Gets the number of input dimensions for this sampled function.
-    /// </summary>
-    public int Dimensions { get; }
-
     /// <inheritdoc />
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public override ReadOnlySpan<float> Evaluate(float value)
+    public override void Evaluate(ref float input, ref float output)
     {
-        _singleInput[0] = value;
-        return Evaluate(_singleInput);
-    }
-
-    /// <inheritdoc />
-#if !NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-    public override ReadOnlySpan<float> Evaluate(ReadOnlySpan<float> values)
-    {
-        if (values.Length == 0)
-        {
-            return Array.Empty<float>();
-        }
-
-        for (int dimensionIndex = 0; dimensionIndex < Dimensions; dimensionIndex++)
+        for (int dimensionIndex = 0; dimensionIndex < InputCount; dimensionIndex++)
         {
             int size = _sizes[dimensionIndex];
             PdfRange domainRange = Domain[dimensionIndex];
-            float inputValue = (dimensionIndex < values.Length) ? values[dimensionIndex] : 0f;
             // Clamp input to domain
-            inputValue = domainRange.Clamp(inputValue);
+            float inputValue = domainRange.Clamp(Unsafe.Add(ref input, dimensionIndex));
 
             float domainT = domainRange.Normalize(inputValue);
             float u = _encodeRanges[dimensionIndex].Denormalize(domainT);
@@ -243,13 +215,17 @@ public sealed class SampledPdfFunction : PdfFunction
             _fractions[dimensionIndex] = fraction;
         }
 
-        Array.Clear(_output, 0, _output.Length);
-        int cornerCount = 1 << Dimensions;
+        for (int componentIndex = 0; componentIndex < OutputCount; componentIndex++)
+        {
+            Unsafe.Add(ref output, componentIndex) = 0f;
+        }
+
+        int cornerCount = 1 << InputCount;
         for (int corner = 0; corner < cornerCount; corner++)
         {
             float weight = 1f;
             int linearIndex = 0;
-            for (int dimensionIndex = 0; dimensionIndex < Dimensions; dimensionIndex++)
+            for (int dimensionIndex = 0; dimensionIndex < InputCount; dimensionIndex++)
             {
                 bool useUpper = (corner & 1 << dimensionIndex) != 0;
                 int sampleIndex = useUpper ? _upperIndices[dimensionIndex] : _lowerIndices[dimensionIndex];
@@ -267,16 +243,14 @@ public sealed class SampledPdfFunction : PdfFunction
                 continue;
             }
 
-            int baseOffset = linearIndex * _componentCount;
-            for (int componentIndex = 0; componentIndex < _componentCount; componentIndex++)
+            ref float samples = ref _table[linearIndex * OutputCount];
+            for (int componentIndex = 0; componentIndex < OutputCount; componentIndex++)
             {
-                _output[componentIndex] += weight * _table[baseOffset + componentIndex];
+                Unsafe.Add(ref output, componentIndex) += weight * Unsafe.Add(ref samples, componentIndex);
             }
         }
 
         // Clamp output to range
-        Clamp(_output, Range);
-
-        return _output;
+        ClampOutput(ref output);
     }
 }

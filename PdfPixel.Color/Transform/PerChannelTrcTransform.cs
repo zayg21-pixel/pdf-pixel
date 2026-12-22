@@ -3,8 +3,8 @@ using PdfPixel.Color.Icc.Trc;
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-#if !NETSTANDARD2_0
 using System.Runtime.InteropServices;
+#if !NETSTANDARD2_0
 using System.Runtime.Intrinsics;
 #endif
 
@@ -191,11 +191,7 @@ public sealed class PerChannelTrcTransform : IColorTransform
             index = 0;
         }
 
-#if NETSTANDARD2_0
-        return ref Unsafe.Add(ref source[0], index);
-#else
-        return ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(source), index);
-#endif
+        return ref Unsafe.Add(ref MemoryMarshal.GetReference(source.AsSpan()), index);
     }
 
     /// <summary>

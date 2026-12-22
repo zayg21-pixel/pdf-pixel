@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using PdfPixel.Color.Functions;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
@@ -15,16 +16,12 @@ public sealed class ExponentialPdfFunction : PdfFunction
     private readonly float[] _cDifference;
     private readonly float _exponent;
     private readonly FastPowSeriesDegree3 _fastPow;
-    private readonly int _componentCount;
-    private readonly float[] _buffer;
 
     private ExponentialPdfFunction(float[] c0, float[] c1, float exponent, PdfRange[] domain, PdfRange[]? range)
-        : base(domain, range)
+        : base(inputCount: 1, Math.Min(c0.Length, c1.Length), domain, range)
     {
         _c0 = c0;
-
-        _componentCount = Math.Min(c0.Length, c1.Length);
-        _cDifference = new float[_componentCount];
+        _cDifference = new float[OutputCount];
 
         for (int i = 0; i < _cDifference.Length; i++)
         {
@@ -33,37 +30,26 @@ public sealed class ExponentialPdfFunction : PdfFunction
 
         _exponent = exponent;
         _fastPow = new FastPowSeriesDegree3(_exponent);
-        _buffer = new float[_componentCount];
     }
 
     /// <inheritdoc />
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public override ReadOnlySpan<float> Evaluate(float value)
+    public override void Evaluate(ref float input, ref float output)
     {
-        float x = Domain[0].Clamp(value);
+        float x = Domain[0].Clamp(input);
 
         float xExp = _fastPow.Evaluate(x);
+        ref float c0 = ref MemoryMarshal.GetReference(_c0.AsSpan());
+        ref float cDifference = ref MemoryMarshal.GetReference(_cDifference.AsSpan());
 
-        for (int componentIndex = 0; componentIndex < _componentCount; componentIndex++)
+        for (int componentIndex = 0; componentIndex < OutputCount; componentIndex++)
         {
-            _buffer[componentIndex] = _c0[componentIndex] + (xExp * _cDifference[componentIndex]);
+            Unsafe.Add(ref output, componentIndex) = Unsafe.Add(ref c0, componentIndex) + (xExp * Unsafe.Add(ref cDifference, componentIndex));
         }
 
-        Clamp(_buffer, Range);
-
-        return _buffer;
-    }
-
-    /// <inheritdoc />
-#if !NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-    public override ReadOnlySpan<float> Evaluate(ReadOnlySpan<float> values)
-    {
-        float x = (values.Length > 0) ? values[0] : 0f;
-        return Evaluate(x);
+        ClampOutput(ref output);
     }
 
     /// <summary>

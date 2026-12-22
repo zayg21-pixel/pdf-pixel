@@ -1,5 +1,7 @@
+using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Color.Transform;
 
@@ -37,7 +39,7 @@ public sealed partial class ClutTransform
         int o0 = baseOffset;
         int o1 = o0 + sa;
 
-        ref Vector4 clutRef = ref _clut[0];
+        ref Vector4 clutRef = ref MemoryMarshal.GetReference(_clut.AsSpan());
         return
             (Unsafe.Add(ref clutRef, o0) * w0)
                 + (Unsafe.Add(ref clutRef, o1) * w1);
@@ -82,7 +84,7 @@ public sealed partial class ClutTransform
         int o1 = baseOffset + sa;
         int o2 = o1 + sb;
 
-        ref Vector4 clutRef = ref _clut[0];
+        ref Vector4 clutRef = ref MemoryMarshal.GetReference(_clut.AsSpan());
         return
             (Unsafe.Add(ref clutRef, o0) * w0)
                 + (Unsafe.Add(ref clutRef, o1) * w1)
@@ -144,7 +146,7 @@ public sealed partial class ClutTransform
         int o2 = o1 + sb;
         int o3 = o2 + sc;
 
-        ref Vector4 clutRef = ref _clut[0];
+        ref Vector4 clutRef = ref MemoryMarshal.GetReference(_clut.AsSpan());
         return
             (Unsafe.Add(ref clutRef, o0) * w0)
                 + (Unsafe.Add(ref clutRef, o1) * w1)
@@ -223,7 +225,7 @@ public sealed partial class ClutTransform
         int o3 = o2 + sc;
         int o4 = o3 + sd;
 
-        ref Vector4 clutRef = ref _clut[0];
+        ref Vector4 clutRef = ref MemoryMarshal.GetReference(_clut.AsSpan());
         return
             (Unsafe.Add(ref clutRef, o0) * w0)
                 + (Unsafe.Add(ref clutRef, o1) * w1)

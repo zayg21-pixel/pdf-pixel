@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Ccitt;
 
@@ -32,7 +33,7 @@ public static class CcittRaster
         var isBlack = false;
         int blackBit = blackIs1 ? 1 : 0;
 
-        ref readonly int runRef = ref runs[0];
+        ref readonly int runRef = ref MemoryMarshal.GetReference(runs);
         int runCount = runs.Length;
 
         for (int r = 0; r < runCount; r++)
@@ -61,7 +62,7 @@ public static class CcittRaster
     {
         int position = 0;
         int runCount = runs.Length;
-        ref int bufferWrite = ref buffer[0];
+        ref int bufferWrite = ref MemoryMarshal.GetReference(buffer);
 
         if (runCount > 0 && runs[0] == 0)
         {
@@ -70,7 +71,7 @@ public static class CcittRaster
             position++;
         }
 
-        ref readonly int runRef = ref runs[0];
+        ref readonly int runRef = ref MemoryMarshal.GetReference(runs);
         int accumulator = 0;
 
         for (int i = 0; i < runCount; i++)
@@ -86,7 +87,7 @@ public static class CcittRaster
             runRef = ref Unsafe.Add(ref Unsafe.AsRef(in runRef), 1);
         }
 
-        if (position == 0 || Unsafe.Add(ref buffer[0], position - 1) != width)
+        if (position == 0 || Unsafe.Add(ref MemoryMarshal.GetReference(buffer), position - 1) != width)
         {
             bufferWrite = width;
             position++;

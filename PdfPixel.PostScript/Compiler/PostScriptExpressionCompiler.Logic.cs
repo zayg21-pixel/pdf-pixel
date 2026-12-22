@@ -16,8 +16,16 @@ public sealed partial class PostScriptExpressionCompiler
                     return false;
                 }
 
-                Expression xb = EnsureBool(x);
-                stack.Push(Expression.Not(xb));
+                if (x.Type == typeof(bool))
+                {
+                    stack.Push(Expression.Not(x));
+                }
+                else
+                {
+                    UnaryExpression xi = Expression.Convert(EnsureFloat(x), typeof(int));
+                    stack.Push(Expression.Convert(Expression.Not(xi), typeof(float)));
+                }
+
                 return true;
             }
             // Binary logical / bitwise

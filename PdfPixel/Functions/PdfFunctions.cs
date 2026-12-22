@@ -1,98 +1,13 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Runtime.CompilerServices;
-using PdfPixel.Objects;
+﻿using PdfPixel.Objects;
 using PdfPixel.Text;
 
 namespace PdfPixel.Functions;
 
 /// <summary>
-/// PDF function evaluator (subset of spec) used for color related operations (tint transforms, shadings, etc.).
+/// Reads PDF functions from the objects that hold them.
 /// </summary>
 internal static class PdfFunctions
 {
-    /// <summary>
-    /// Evaluate a dictionary that holds a /Function entry which may be a single function
-    /// reference or an array of functions. Outputs are concatenated in order.
-    /// Uses GetFunction to resolve each function object.
-    /// </summary>
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-#endif
-    public static ReadOnlySpan<float> EvaluateColorFunctions(PdfFunction[] functions, float input)
-    {
-        if (functions == null || functions.Length == 0)
-        {
-            return new ReadOnlySpan<float>();
-        }
-
-        if (functions.Length == 1)
-        {
-            return functions[0].Evaluate(input);
-        }
-
-        List<float> aggregate = new(functions.Length);
-
-        foreach (PdfFunction function in functions)
-        {
-            ReadOnlySpan<float> part = function.Evaluate(input);
-            if (!part.IsEmpty)
-            {
-                foreach (float item in part)
-                {
-                    aggregate.Add(item);
-                }
-            }
-        }
-
-        return aggregate.ToArray();
-    }
-
-    /// <summary>
-    /// Evaluates one or more PDF color functions using the specified input values and returns the combined results as a
-    /// read-only span of floats.
-    /// </summary>
-    /// <param name="functions">A list of <see cref="PdfFunction"/> instances to evaluate. If the list contains multiple functions, their
-    /// results are concatenated in order. Can be null.</param>
-    /// <param name="input">A read-only span of floating-point values to use as input for each function evaluation.</param>
-    /// <returns>A read-only span of floats containing the combined results of evaluating each function in <paramref
-    /// name="functions"/> with the specified <paramref name="input"/>. Returns an empty span if <paramref
-    /// name="functions"/> is null.</returns>
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-#endif
-    public static ReadOnlySpan<float> EvaluateColorFunctions(PdfFunction[] functions, in ReadOnlySpan<float> input)
-    {
-        if (functions == null || functions.Length == 0)
-        {
-            return new ReadOnlySpan<float>();
-        }
-
-        if (functions.Length == 1)
-        {
-            return functions[0].Evaluate(input);
-        }
-
-        List<float> aggregate = new(functions.Length);
-        foreach (PdfFunction function in functions)
-        {
-            ReadOnlySpan<float> part = function.Evaluate(input);
-            if (!part.IsEmpty)
-            {
-                foreach (float item in part)
-                {
-                    aggregate.Add(item);
-                }
-            }
-        }
-
-        return aggregate.ToArray();
-    }
-
     /// <summary>
     /// Returns a parsed PdfFunction instance for the function held by <paramref name="key"/> of <paramref name="dictionary"/>, using the cache if available.
     /// </summary>

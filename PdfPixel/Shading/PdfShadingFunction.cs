@@ -1,5 +1,5 @@
 using PdfPixel.Functions;
-using System;
+using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Shading;
 
@@ -8,13 +8,11 @@ namespace PdfPixel.Shading;
 /// </summary>
 public sealed class PdfShadingFunction
 {
-    private const int MaximumInputCount = 2;
-
     private readonly PdfFunction[] _functions;
 
-    internal PdfShadingFunction(PdfFunction[] functions, int componentCount)
+    private PdfShadingFunction(PdfFunction[] functions, int componentCount)
     {
-        _functions = functions ?? throw new ArgumentNullException(nameof(functions));
+        _functions = functions;
         ComponentCount = componentCount;
     }
 
@@ -24,50 +22,45 @@ public sealed class PdfShadingFunction
     public int ComponentCount { get; }
 
     /// <summary>
-    /// Writes the color for the input <paramref name="value"/> of a function of one input (shading types 2 to 7).
+    /// Writes the color for an input: two consecutive values for a function-based shading (type 1), one for the
+    /// others (types 2 to 7). The input and the components must not overlap.
     /// </summary>
-    /// <param name="value">The function input.</param>
-    /// <param name="components">Receives <see cref="ComponentCount"/> color components.</param>
-    public void Evaluate(float value, in Span<float> components)
+    /// <param name="input">First of the input values.</param>
+    /// <param name="components">First of <see cref="ComponentCount"/> values receiving the color components.</param>
+    public void Evaluate(ref float input, ref float components)
     {
-        Span<float> inputs = stackalloc float[1];
-        inputs[0] = value;
-
-        Evaluate(inputs, components);
-    }
-
-    /// <summary>
-    /// Writes the color for the inputs <paramref name="x"/> and <paramref name="y"/> of a function of two inputs
-    /// (shading type 1).
-    /// </summary>
-    /// <param name="x">The first function input.</param>
-    /// <param name="y">The second function input.</param>
-    /// <param name="components">Receives <see cref="ComponentCount"/> color components.</param>
-    public void Evaluate(float x, float y, in Span<float> components)
-    {
-        Span<float> inputs = stackalloc float[MaximumInputCount];
-        inputs[0] = x;
-        inputs[1] = y;
-
-        Evaluate(inputs, components);
-    }
-
-    private void Evaluate(in ReadOnlySpan<float> inputs, in Span<float> components)
-    {
-        components.Slice(0, ComponentCount).Clear();
-        int written = 0;
+        ref float output = ref components;
 
         foreach (PdfFunction function in _functions)
         {
-            written += Copy(function.Evaluate(inputs), components, written);
+            function.Evaluate(ref input, ref output);
+            output = ref Unsafe.Add(ref output, function.OutputCount);
         }
     }
 
-    private int Copy(in ReadOnlySpan<float> source, in Span<float> components, int offset)
+    /// <summary>
+    /// Returns the color function made of <paramref name="functions"/>, or <see langword="null"/> when they do not each
+    /// take <paramref name="inputCount"/> inputs and give <paramref name="componentCount"/> components together.
+    /// </summary>
+    internal static PdfShadingFunction? Create(PdfFunction[] functions, int inputCount, int componentCount)
     {
-        int count = Math.Max(0, Math.Min(source.Length, ComponentCount - offset));
-        source.Slice(0, count).CopyTo(components.Slice(offset, count));
+        int outputCount = 0;
 
-        return count;
+        foreach (PdfFunction function in functions)
+        {
+            if (function.InputCount != inputCount)
+            {
+                return null;
+            }
+
+            outputCount += function.OutputCount;
+        }
+
+        if (outputCount != componentCount)
+        {
+            return null;
+        }
+
+        return new PdfShadingFunction(functions, componentCount);
     }
 }

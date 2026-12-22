@@ -1,6 +1,6 @@
-using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using Microsoft.Extensions.Logging;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 
@@ -11,14 +11,13 @@ namespace PdfPixel.Functions;
 /// </summary>
 public sealed class StitchingPdfFunction : PdfFunction
 {
-    private readonly List<PdfFunction?> _subFunctions;
+    private readonly List<PdfFunction> _subFunctions;
     private readonly float[]? _bounds;
     private readonly PdfRange[] _segmentDomains;
     private readonly PdfRange[]? _segmentEncodes;
-    private readonly float[]? _buffer;
 
-    private StitchingPdfFunction(List<PdfFunction?> subFunctions, float[]? bounds, PdfRange[]? encode, PdfRange[] domain, PdfRange[]? range)
-        : base(domain, range)
+    private StitchingPdfFunction(List<PdfFunction> subFunctions, float[]? bounds, PdfRange[]? encode, PdfRange[] domain, PdfRange[]? range)
+        : base(inputCount: 1, subFunctions[0].OutputCount, domain, range)
     {
         _subFunctions = subFunctions;
         _bounds = bounds;
@@ -26,8 +25,6 @@ public sealed class StitchingPdfFunction : PdfFunction
         int segmentCount = subFunctions.Count;
         _segmentDomains = BuildSegmentDomains(domain[0], bounds, segmentCount);
         _segmentEncodes = (encode != null && encode.Length >= segmentCount) ? encode : null;
-
-        _buffer = (range != null) ? new float[range.Length] : null;
     }
 
     /// <summary>
@@ -76,19 +73,20 @@ public sealed class StitchingPdfFunction : PdfFunction
             return null;
         }
 
-        List<PdfFunction?> subFunctions = new(subFunctionArray.Count);
+        List<PdfFunction> subFunctions = new(subFunctionArray.Count);
         for (int index = 0; index < subFunctionArray.Count; index++)
         {
             PdfFunction? subFunction = PdfFunctions.GetFunction(subFunctionArray, index);
-            if (subFunction != null)
+            if (subFunction == null
+                || subFunction.InputCount != 1
+                || (index > 0 && subFunction.OutputCount != subFunctions[0].OutputCount))
             {
-                subFunctions.Add(subFunction);
+                ILogger logger = functionObject.Document.LoggerFactory.CreateLogger<StitchingPdfFunction>();
+                logger.LogWarning("Function {Index} of stitching function {Reference} is not valid; the stitching function is ignored.", index, functionObject.Reference);
+                return null;
             }
-            else
-            {
-                // Add a placeholder empty function to preserve order
-                subFunctions.Add(null);
-            }
+
+            subFunctions.Add(subFunction);
         }
 
         float[]? bounds = dictionary.GetArray(PdfTokens.BoundsKey)?.GetFloatArray();
@@ -111,12 +109,12 @@ public sealed class StitchingPdfFunction : PdfFunction
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public override ReadOnlySpan<float> Evaluate(float value)
+    public override void Evaluate(ref float input, ref float output)
     {
-        float x = Domain[0].Clamp(value);
+        float x = Domain[0].Clamp(input);
 
         int segmentIndex = 0;
-        if (_bounds?.Length > 0)
+        if (_bounds?.Length > 0 && x > Domain[0].Min)
         {
             while (segmentIndex < _bounds.Length && x >= _bounds[segmentIndex])
             {
@@ -136,32 +134,7 @@ public sealed class StitchingPdfFunction : PdfFunction
             mappedInput = _segmentEncodes[segmentIndex].Denormalize(localT);
         }
 
-        PdfFunction? childFunction = (segmentIndex < _subFunctions.Count) ? _subFunctions[segmentIndex] : null;
-        if (childFunction != null)
-        {
-            ReadOnlySpan<float> childResult = childFunction.Evaluate(mappedInput);
-
-            if (_buffer == null)
-            {
-                return childResult;
-            }
-
-            childResult.CopyTo(_buffer);
-
-            Clamp(_buffer, Range);
-            return _buffer;
-        }
-
-        return new ReadOnlySpan<float>();
-    }
-
-    /// <inheritdoc />
-#if !NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-    public override ReadOnlySpan<float> Evaluate(ReadOnlySpan<float> values)
-    {
-        float x = (values.Length > 0) ? values[0] : 0f;
-        return Evaluate(x);
+        _subFunctions[segmentIndex].Evaluate(ref mappedInput, ref output);
+        ClampOutput(ref output);
     }
 }

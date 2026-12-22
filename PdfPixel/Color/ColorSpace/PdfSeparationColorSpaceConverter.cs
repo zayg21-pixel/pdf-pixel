@@ -10,9 +10,9 @@ namespace PdfPixel.Color.ColorSpace;
 /// </summary>
 public sealed class PdfSeparationColorSpaceConverter : PdfColorSpaceConverter
 {
-    internal PdfSeparationColorSpaceConverter(PdfString? name, PdfColorSpaceConverter? alternateSpace, PdfFunction? tintTransform)
+    internal PdfSeparationColorSpaceConverter(PdfString? name, PdfColorSpaceConverter alternateSpace, PdfFunction tintTransform)
     {
-        AlternateSpace = alternateSpace ?? PdfDeviceGrayColorSpaceConverter.Instance;
+        AlternateSpace = alternateSpace;
         TintTransform = tintTransform;
         PdfNamedColorant colorant = new(name, this, AlternateSpace, 0, separation: this, process: null);
         Colorants = new PdfNamedColorant[] { colorant };
@@ -30,9 +30,9 @@ public sealed class PdfSeparationColorSpaceConverter : PdfColorSpaceConverter
     public PdfColorSpaceConverter AlternateSpace { get; }
 
     /// <summary>
-    /// Gets the function mapping a tint to the alternate color space (tintTransform), or <see langword="null"/> when absent.
+    /// Gets the function mapping a tint to the alternate color space (tintTransform).
     /// </summary>
-    public PdfFunction? TintTransform { get; }
+    public PdfFunction TintTransform { get; }
 
     /// <inheritdoc />
     public override int Components => 1;

@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Ccitt;
 
@@ -49,7 +50,7 @@ public static class CcittG3OneDDecoder
 
         int xPosition = 0;
         var currentIsBlack = false;
-        ref int runWrite = ref runs[0];
+        ref int runWrite = ref MemoryMarshal.GetReference(runs);
 
         while (xPosition < width)
         {

@@ -177,7 +177,6 @@ public static class PdfColorTransformFactory
                 else
                 {
                     return CreateTintDeviceCmykTransform(
-                        separation.Components,
                         separation.TintTransform,
                         separation.AlternateSpace,
                         targetIsDeviceCmyk);
@@ -192,7 +191,6 @@ public static class PdfColorTransformFactory
                 else
                 {
                     return CreateTintDeviceCmykTransform(
-                        deviceN.Components,
                         deviceN.TintTransform,
                         deviceN.AlternateSpace,
                         targetIsDeviceCmyk);
@@ -206,8 +204,7 @@ public static class PdfColorTransformFactory
     }
 
     private static PdfTintColorTransform? CreateTintDeviceCmykTransform(
-        int componentCount,
-        PdfFunction? tintTransform,
+        PdfFunction tintTransform,
         PdfColorSpaceConverter alternateSpace,
         bool targetIsDeviceCmyk)
     {
@@ -219,7 +216,7 @@ public static class PdfColorTransformFactory
         }
         else
         {
-            return new PdfTintColorTransform(componentCount, tintTransform, alternateTransform);
+            return new PdfTintColorTransform(tintTransform, alternateTransform);
         }
     }
 
@@ -241,7 +238,7 @@ public static class PdfColorTransformFactory
                 }
                 else if (colorantMapping == null)
                 {
-                    return new PdfTintColorTransform(separation.Components, separation.TintTransform, CreateTransform(separation.AlternateSpace, target));
+                    return new PdfTintColorTransform(separation.TintTransform, CreateTransform(separation.AlternateSpace, target));
                 }
                 else
                 {
@@ -254,7 +251,7 @@ public static class PdfColorTransformFactory
 
                 if (colorantMapping == null)
                 {
-                    return new PdfTintColorTransform(deviceN.Components, deviceN.TintTransform, CreateTransform(deviceN.AlternateSpace, target));
+                    return new PdfTintColorTransform(deviceN.TintTransform, CreateTransform(deviceN.AlternateSpace, target));
                 }
                 else
                 {
