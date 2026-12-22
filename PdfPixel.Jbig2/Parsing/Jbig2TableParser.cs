@@ -51,18 +51,18 @@ internal sealed class Jbig2TableParser
             currentLow += 1 << rangeLength;
         }
 
-        // Final upper-range line (covers values >= highValue)
-        if (offset < bitLength)
-        {
-            int finalPrefixLength = ReadNBits(segmentData, ref offset, codeSizeFieldLength);
-            lines.Add(new Jbig2HuffmanLine(highValue, 32, finalPrefixLength));
-        }
-
         // Low-value line (covers values < lowValue)
         if (offset < bitLength)
         {
             int lowPrefixLength = ReadNBits(segmentData, ref offset, codeSizeFieldLength);
             lines.Add(new Jbig2HuffmanLine(lowValue - 1, 32, lowPrefixLength, isLowerRange: true));
+        }
+
+        // Final upper-range line (covers values >= highValue)
+        if (offset < bitLength)
+        {
+            int finalPrefixLength = ReadNBits(segmentData, ref offset, codeSizeFieldLength);
+            lines.Add(new Jbig2HuffmanLine(highValue, 32, finalPrefixLength));
         }
 
         // OOB line

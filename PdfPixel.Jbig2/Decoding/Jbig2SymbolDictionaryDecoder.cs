@@ -122,9 +122,8 @@ internal static class Jbig2SymbolDictionaryDecoder
 
         // SDREFAGG: per-symbol refinement coding (ITU-T T.88 Section 6.5.8.2)
         bool useRefAgg = info.Flags.UseRefinementAggregation;
-        int symbolCodeLength = useRefAgg
-            ? Jbig2SymbolCodeLength.Compute(referredSymbols.Count + newSymbolCount)
-            : 0;
+        int symbolCodeLength = Math.Max(1, Jbig2SymbolCodeLength.Compute(referredSymbols.Count + newSymbolCount));
+        Jbig2HuffmanTable symbolIdTable = Jbig2HuffmanTable.BuildFixedLength(symbolCodeLength);
         Jbig2ArithmeticContext refinementContext = new(
             0,
             info.Flags.RefinementTemplate,
@@ -166,7 +165,7 @@ internal static class Jbig2SymbolDictionaryDecoder
                     Jbig2Bitmap symbolBitmap = DecodeRefinementAggregate(
                         huffDecoder,
                         aggInstTable,
-                        symbolCodeLength,
+                        symbolIdTable,
                         currentWidth,
                         currentHeight,
                         referredSymbols,
@@ -341,12 +340,12 @@ internal static class Jbig2SymbolDictionaryDecoder
     /// Decodes a single symbol via refinement aggregation within a Huffman-coded symbol dictionary
     /// (ITU-T T.88 Section 6.5.8.2). Reads REFAGGNINST from the aggregate instances table, then:
     /// - If 1: single-symbol refinement (6.5.8.2.2) using ID + RDX + RDY + BMSIZE + arithmetic refine.
-    /// - If >1: inline text region decode (6.5.8.2.1) using arithmetic placement.
+    /// - If >1: inline text region decode (6.5.8.2) using Huffman placement.
     /// </summary>
     private static Jbig2Bitmap DecodeRefinementAggregate(
         Jbig2HuffmanDecoder huffDecoder,
         Jbig2HuffmanTable aggInstTable,
-        int symbolCodeLength,
+        Jbig2HuffmanTable symbolIdTable,
         int symbolWidth,
         int symbolHeight,
         List<Jbig2Bitmap> referredSymbols,
@@ -362,18 +361,25 @@ internal static class Jbig2SymbolDictionaryDecoder
 
         if (refAggNinst > 1)
         {
-            // TODO: [LOW] REFAGGNINST > 1 requires a zero-padded Huffman word stream.
-            // This needs a dedicated ReadBit mode that
-            // returns 0 past end + loop guards (NSYMSDECODED >= SDNUMNEWSYMS, emptyRuns cap)
-            // to prevent infinite loops while still allowing the text region placement decode
-            // to complete.
-            throw new NotImplementedException(
-                "JBIG2 symbol dictionary: Huffman coding with refinement aggregation (REFAGGNINST > 1) is not supported.");
+            List<Jbig2Bitmap> combinedSymbols = new(referredSymbols.Count + newSymbols.Count);
+            combinedSymbols.AddRange(referredSymbols);
+            combinedSymbols.AddRange(newSymbols);
+
+            Jbig2TextRegionPlacements placements = Jbig2TextRegionDecoder.DecodeHuffmanTextRegionInline(
+                huffDecoder,
+                symbolWidth,
+                symbolHeight,
+                refAggNinst,
+                combinedSymbols,
+                symbolIdTable,
+                refinementContext);
+
+            return placements.CreateRegion(Jbig2ArrayAllocator.Instance);
         }
 
         // 6.5.8.2.2 Single instance refinement
         // (2) Read symbol ID
-        int symbolId = huffDecoder.ReadBits(symbolCodeLength);
+        int symbolId = huffDecoder.DecodeValue(symbolIdTable);
 
         // (3-4) Read refinement offsets using fixed tables (B.15 for RDX/RDY per ITU-T T.88 Section B.15)
         int rdx = huffDecoder.DecodeValue(Jbig2StandardHuffmanTables.TableB15);

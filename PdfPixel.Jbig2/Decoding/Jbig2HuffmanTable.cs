@@ -68,4 +68,20 @@ internal sealed partial class Jbig2HuffmanTable
 
         return table;
     }
+
+    /// <summary>
+    /// Builds a table in which every value is its own code of <paramref name="codeLength"/> bits.
+    /// </summary>
+    /// <param name="codeLength">Code length in bits, at least 1.</param>
+    /// <returns>A built Huffman table.</returns>
+    public static Jbig2HuffmanTable BuildFixedLength(int codeLength)
+    {
+        int rangeLength = codeLength - 1;
+
+        return Build(
+        [
+            new Jbig2HuffmanLine(0, rangeLength, 1),
+            new Jbig2HuffmanLine(1 << rangeLength, rangeLength, 1)
+        ]);
+    }
 }

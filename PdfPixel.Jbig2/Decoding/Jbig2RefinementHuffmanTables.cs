@@ -14,18 +14,14 @@ internal readonly struct Jbig2RefinementHuffmanTables
         Jbig2HuffmanTable rdxTable,
         Jbig2HuffmanTable rdyTable,
         Jbig2HuffmanTable sizeTable,
-        int template,
-        sbyte[]? atX,
-        sbyte[]? atY)
+        Jbig2ArithmeticContext context)
     {
         RdwTable = rdwTable;
         RdhTable = rdhTable;
         RdxTable = rdxTable;
         RdyTable = rdyTable;
         SizeTable = sizeTable;
-        Template = template;
-        AtX = atX;
-        AtY = atY;
+        Context = context;
     }
 
     /// <summary>
@@ -54,17 +50,7 @@ internal readonly struct Jbig2RefinementHuffmanTables
     public Jbig2HuffmanTable SizeTable { get; }
 
     /// <summary>
-    /// Refinement template index (0 or 1).
+    /// Arithmetic coding context of the refinement bitmaps.
     /// </summary>
-    public int Template { get; }
-
-    /// <summary>
-    /// Refinement AT pixel X coordinates (template 0 only).
-    /// </summary>
-    public sbyte[]? AtX { get; }
-
-    /// <summary>
-    /// Refinement AT pixel Y coordinates (template 0 only).
-    /// </summary>
-    public sbyte[]? AtY { get; }
+    public Jbig2ArithmeticContext Context { get; }
 }

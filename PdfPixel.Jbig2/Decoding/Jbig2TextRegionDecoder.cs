@@ -148,6 +148,12 @@ internal static class Jbig2TextRegionDecoder
         Jbig2RefinementHuffmanTables? refinement = null;
         if (info.Flags.UseRefinement)
         {
+            Jbig2ArithmeticContext refinementContext = new(
+                0,
+                info.Flags.RefinementTemplate,
+                info.RefinementAtPixels?.AtX,
+                info.RefinementAtPixels?.AtY);
+
             refinement = new Jbig2RefinementHuffmanTables(
                 rdwTable: Jbig2StandardHuffmanTables.SelectRefinementDimension(
                     huffFlags.RefinementDwSelection, customTables, ref customIndex),
@@ -159,9 +165,7 @@ internal static class Jbig2TextRegionDecoder
                     huffFlags.RefinementDySelection, customTables, ref customIndex),
                 sizeTable: Jbig2StandardHuffmanTables.SelectRefinementSize(
                     (huffFlags.RefinementSizeSelector) ? 1 : 0, customTables, ref customIndex),
-                template: info.Flags.RefinementTemplate,
-                atX: info.RefinementAtPixels?.AtX,
-                atY: info.RefinementAtPixels?.AtY);
+                context: refinementContext);
         }
 
         // Create Huffman reader from coded data
@@ -228,6 +232,57 @@ internal static class Jbig2TextRegionDecoder
         context.PlacementFlags = inlineFlags;
 
         Jbig2ArithmeticDecoder.Decode(ref reader, context, placements, symbols, numberOfSymbolInstances);
+
+        return placements;
+    }
+
+    /// <summary>
+    /// Decodes a Huffman-coded text region inline, for multi-instance aggregate coding in
+    /// symbol dictionaries (ITU-T T.88 Section 6.5.8.2, Table 17).
+    /// </summary>
+    /// <param name="huffDecoder">Huffman bit reader of the symbol dictionary.</param>
+    /// <param name="width">Aggregate region width.</param>
+    /// <param name="height">Aggregate region height.</param>
+    /// <param name="numberOfSymbolInstances">Number of symbol instances to place.</param>
+    /// <param name="symbols">Combined symbol pool (referred + new).</param>
+    /// <param name="symbolIdTable">Symbol ID Huffman table.</param>
+    /// <param name="refinementContext">Refinement coding context owned by the symbol dictionary decoder.</param>
+    /// <returns>Captured symbol placements for the aggregate region.</returns>
+    internal static Jbig2TextRegionPlacements DecodeHuffmanTextRegionInline(
+        Jbig2HuffmanDecoder huffDecoder,
+        int width,
+        int height,
+        int numberOfSymbolInstances,
+        List<Jbig2Bitmap> symbols,
+        Jbig2HuffmanTable symbolIdTable,
+        Jbig2ArithmeticContext refinementContext)
+    {
+        Jbig2TextRegionFlags inlineFlags = Jbig2TextRegionFlags.DefaultInlineFlags;
+        Jbig2TextRegionPlacements placements = new(
+            width,
+            height,
+            inlineFlags.DefaultPixel,
+            inlineFlags.CombinationOperator);
+
+        Jbig2RefinementHuffmanTables refinement = new(
+            rdwTable: Jbig2StandardHuffmanTables.TableB15,
+            rdhTable: Jbig2StandardHuffmanTables.TableB15,
+            rdxTable: Jbig2StandardHuffmanTables.TableB15,
+            rdyTable: Jbig2StandardHuffmanTables.TableB15,
+            sizeTable: Jbig2StandardHuffmanTables.TableB1,
+            context: refinementContext);
+
+        Jbig2HuffmanPlacementDecoder.Decode(
+            huffDecoder,
+            symbolIdTable,
+            dtTable: Jbig2StandardHuffmanTables.TableB11,
+            fsTable: Jbig2StandardHuffmanTables.TableB6,
+            dsTable: Jbig2StandardHuffmanTables.TableB8,
+            inlineFlags,
+            symbols,
+            numberOfSymbolInstances,
+            placements,
+            refinement);
 
         return placements;
     }

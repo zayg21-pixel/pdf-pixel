@@ -30,15 +30,6 @@ public class Jbig2DecodingTests
         _logger = NullLogger.Instance;
     }
 
-    [Theory(Skip = "Not implemented")]
-    [InlineData("bitmap-symbol-symhuffrefine-textrefine.jb2")] // not implemented
-    [InlineData("bitmap-symbol-symhuffrefine-textrefine-export.jb2")] // not implemented
-    [InlineData("bitmap-symbol-symhuffrefineseveral.jb2")] // not implemented
-    public void KnownIssues_DecodesWithSufficientSimilarity(string fileName)
-    {
-        AssertDecodesWithSimilarityToReference(fileName);
-    }
-
     [Theory]
     [InlineData("bitmap-halftone-skip-dummy.jb2")]
     [InlineData("bitmap-halftone-skip-grid.jb2")]
@@ -145,6 +136,9 @@ public class Jbig2DecodingTests
     [InlineData("bitmap-symbol-symhuff-texthuffB10B13.jb2")]
     [InlineData("bitmap-symbol-symhuffB5B3-texthuffB7B9B12.jb2")]
     [InlineData("bitmap-symbol-symhuffrefineone.jb2")]
+    [InlineData("bitmap-symbol-symhuffrefineseveral.jb2")]
+    [InlineData("bitmap-symbol-symhuffrefine-textrefine.jb2")]
+    [InlineData("bitmap-symbol-symhuffrefine-textrefine-export.jb2")]
     [InlineData("bitmap-symbol-symhuffuncompressed-texthuff.jb2")]
     [InlineData("bitmap-symbol-texthuffrefine.jb2")]
     [InlineData("bitmap-symbol-texthuffrefineB15.jb2")]
@@ -157,7 +151,7 @@ public class Jbig2DecodingTests
     [InlineData("bitmap-symbol-texthuff-runcodes32-34.jb2")]
     [InlineData("bitmap-symbol-texthuff-trailingsymbols.jb2")]
     [InlineData("bitmap-symbol-symhuff-texthuff-manysyms.jb2")]
-    //[InlineData("bitmap-symbol-symhuffcustom-texthuffcustom.jb2")]
+    [InlineData("bitmap-symbol-symhuffcustom-texthuffcustom.jb2")]
     public void HuffmanCoded_DecodesWithSufficientSimilarity(string fileName)
     {
         AssertDecodesWithSimilarityToReference(fileName);

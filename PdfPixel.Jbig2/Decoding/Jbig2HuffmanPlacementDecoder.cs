@@ -128,16 +128,10 @@ internal static class Jbig2HuffmanPlacementDecoder
                             int startByte = huffDecoder.BitPosition / 8;
                             ReadOnlySpan<byte> refData = huffDecoder.GetDataSpan().Slice(startByte, bmSize);
 
-                            Jbig2ArithmeticContext refContext = new(
-                                0,
-                                refTables.Template,
-                                refTables.AtX,
-                                refTables.AtY);
-
                             Jbig2ArithmeticReader refReader = new(refData);
                             symbolBitmap = Jbig2RefinementRegionDecoder.DecodeInline(
                                 ref refReader,
-                                refContext,
+                                refTables.Context,
                                 refWidth,
                                 refHeight,
                                 symbolBitmap,
@@ -189,14 +183,15 @@ internal static class Jbig2HuffmanPlacementDecoder
                 }
 
                 instancesDecoded++;
-                if (instancesDecoded >= numberOfSymbolInstances)
+
+                // 6.4.8 Decode next delta S (OOB means end of strip, also after the last instance)
+                int deltaS = huffDecoder.DecodeValue(dsTable);
+                if (deltaS == int.MinValue)
                 {
                     break;
                 }
 
-                // 6.4.8 Decode next delta S (OOB means end of strip)
-                int deltaS = huffDecoder.DecodeValue(dsTable);
-                if (deltaS == int.MinValue)
+                if (instancesDecoded >= numberOfSymbolInstances)
                 {
                     break;
                 }

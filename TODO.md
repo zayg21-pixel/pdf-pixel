@@ -8,10 +8,6 @@ Open items by project. Levels in brackets are the ones given in the code comment
 - [MEDIUM] File specification: `/CI` collection items, with portable collections ([PdfFileSpecification.cs](PdfPixel/Files/PdfFileSpecification.cs))
 - Tint transform: evaluate the function without copying its input and result ([PdfTintColorTransform.cs](PdfPixel/Color/Transform/PdfTintColorTransform.cs))
 
-## PdfPixel.Jbig2
-
-- [LOW] Symbol dictionary: Huffman coding with REFAGGNINST > 1 ([Jbig2SymbolDictionaryDecoder.cs](PdfPixel.Jbig2/Decoding/Jbig2SymbolDictionaryDecoder.cs))
-
 ## PdfPixel.Jpx
 
 - [HIGH] Apply the COC overrides: precincts, code blocks, decomposition levels ([JpxPrecinctHelper.cs](PdfPixel.Jpx/Packets/JpxPrecinctHelper.cs)) and wavelet ([JpxInverseDwtFactory.cs](PdfPixel.Jpx/Decoding/JpxInverseDwtFactory.cs))
