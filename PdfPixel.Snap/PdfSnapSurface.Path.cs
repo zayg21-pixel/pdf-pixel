@@ -112,7 +112,7 @@ public sealed partial class PdfSnapSurface
         }
         else if (pixels != null)
         {
-            _state.SetClip(SnapClip.Intersect(current, new SnapRectangleSource(Rasterizer, pixels.Value, current.Bounds), Scratch.MemoryPool));
+            _state.SetClip(SnapClip.Intersect(current, new SnapRectangleSource(pixels.Value, current.Bounds), Scratch.MemoryPool));
         }
         else
         {
@@ -218,7 +218,7 @@ public sealed partial class PdfSnapSurface
         {
             if (WholePixels != null)
             {
-                _surface.Draw(new SnapRectangleSource(_surface.Rasterizer, WholePixels.Value, limits), painter);
+                _surface.Draw(new SnapRectangleSource(WholePixels.Value, limits), painter);
             }
             else
             {

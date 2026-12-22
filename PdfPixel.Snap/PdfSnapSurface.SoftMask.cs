@@ -182,7 +182,7 @@ public sealed partial class PdfSnapSurface
             float[] backdropColor = GetSourceColor();
             float backdropAlpha = ResolveColor(source.BackdropPaint, backdropColor);
             SnapSolidRowPainter backdropPainter = new(this, backdropColor, backdropAlpha, source.BackdropPaint, keptComponents: 0);
-            Draw(new SnapRectangleSource(Rasterizer, rootBounds, GetDrawLimits()), backdropPainter);
+            Draw(new SnapRectangleSource(rootBounds, GetDrawLimits()), backdropPainter);
         }
 
         PdfGroup group = source.Group;

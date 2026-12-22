@@ -39,6 +39,36 @@ public sealed partial class PdfSnapSurface
             : _state.Target.Bounds;
     }
 
+    private PdfIntegerRectangle GetDeviceBounds(in PdfRectangle userBounds)
+        => PdfIntegerRectangle.Intersect(PdfSnapGrid.RoundOut(_state.DeviceMatrix.MapRect(userBounds)), GetDrawLimits());
+
+    /// <summary>
+    /// Returns the device pixels of <paramref name="bounds"/>, placed by <paramref name="matrix"/>, padded by one pixel
+    /// for hairlines and shapes or images grown to a pixel, within the draw limits.
+    /// </summary>
+    private PdfIntegerRectangle GetContentDeviceBounds(in PdfMatrix matrix, in PdfRectangle bounds)
+    {
+        PdfIntegerRectangle deviceBounds = PdfSnapGrid.RoundOut(matrix.MapRect(bounds));
+
+        return PdfIntegerRectangle.Intersect(deviceBounds.Inflate(1), GetDrawLimits());
+    }
+
+    /// <summary>
+    /// Returns the part of <paramref name="geometryBounds"/> content within <paramref name="bounds"/>, placed by
+    /// <paramref name="placement"/>, reaches; all of it when the content is unbounded.
+    /// </summary>
+    private PdfIntegerRectangle GetContentBounds(PdfRectangle? bounds, in PdfMatrix placement, in PdfIntegerRectangle geometryBounds)
+    {
+        if (bounds != null)
+        {
+            return PdfIntegerRectangle.Intersect(geometryBounds, GetContentDeviceBounds(placement, bounds.Value));
+        }
+        else
+        {
+            return geometryBounds;
+        }
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal Span<float> GetRowColors(int count) => Scratch.GetRowColors(count * ComponentCount);
 
@@ -254,7 +284,7 @@ public sealed partial class PdfSnapSurface
 
         if (pixels != null)
         {
-            Draw(new SnapRectangleSource(Rasterizer, pixels.Value, limits), painter);
+            Draw(new SnapRectangleSource(pixels.Value, limits), painter);
         }
         else
         {

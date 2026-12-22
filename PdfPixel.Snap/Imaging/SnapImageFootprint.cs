@@ -75,7 +75,7 @@ internal readonly struct SnapImageFootprint
     {
         if (Pixels != null)
         {
-            rasterizer.FillRectangle(Pixels.Value, limits, ref sink);
+            SnapFullCoverage.FillRectangle(Pixels.Value, limits, ref sink);
         }
         else
         {

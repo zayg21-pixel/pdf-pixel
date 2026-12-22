@@ -2,17 +2,13 @@ using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
-using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
 using PdfPixel.Pattern;
 using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Rasterization;
-using PdfPixel.Snap.Text;
 using PdfPixel.Snap.Transparency;
 using PdfPixel.Transparency;
-using System;
-using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Snap;
 
@@ -330,36 +326,6 @@ public sealed partial class PdfSnapSurface
             && (_state.Clip == null || _state.Clip.IsRectangle);
     }
 
-    private PdfIntegerRectangle GetDeviceBounds(in PdfRectangle userBounds)
-        => PdfIntegerRectangle.Intersect(PdfSnapGrid.RoundOut(_state.DeviceMatrix.MapRect(userBounds)), GetDrawLimits());
-
-    /// <summary>
-    /// Returns the device pixels of <paramref name="bounds"/>, placed by <paramref name="matrix"/>, padded by one pixel
-    /// for hairlines and shapes or images grown to a pixel, within the draw limits.
-    /// </summary>
-    private PdfIntegerRectangle GetContentDeviceBounds(in PdfMatrix matrix, in PdfRectangle bounds)
-    {
-        PdfIntegerRectangle deviceBounds = PdfSnapGrid.RoundOut(matrix.MapRect(bounds));
-
-        return PdfIntegerRectangle.Intersect(deviceBounds.Inflate(1), GetDrawLimits());
-    }
-
-    /// <summary>
-    /// Returns the part of <paramref name="geometryBounds"/> content within <paramref name="bounds"/>, placed by
-    /// <paramref name="placement"/>, reaches; all of it when the content is unbounded.
-    /// </summary>
-    private PdfIntegerRectangle GetContentBounds(PdfRectangle? bounds, in PdfMatrix placement, in PdfIntegerRectangle geometryBounds)
-    {
-        if (bounds != null)
-        {
-            return PdfIntegerRectangle.Intersect(geometryBounds, GetContentDeviceBounds(placement, bounds.Value));
-        }
-        else
-        {
-            return geometryBounds;
-        }
-    }
-
     /// <summary>
     /// Saves the state and makes a group's <paramref name="layer"/> the target of the content drawn into it (ISO 32000-2
     /// 11.4), starting with no clip and no soft mask (11.6.6), until the matching restore.
@@ -395,124 +361,6 @@ public sealed partial class PdfSnapSurface
         Restore();
     }
 
-    /// <summary>
-    /// Begins a text object in the host drawn now, closing one it left open without the clip its glyphs gathered, and
-    /// opens its knockout group (ISO 32000-2 9.3.8), when it has one, over the area it paints.
-    /// </summary>
-    private void BeginTextObject(PdfTextKnockoutGroup? knockoutGroup)
-    {
-        SnapTextObject? leftOpen = _state.Host.TextObject;
-
-        if (leftOpen != null)
-        {
-            leftOpen.ClipOutlines = null;
-            CloseTextObject();
-        }
-
-        SnapTextObject textObject = new(_state.Target);
-        _state.Host.TextObject = textObject;
-
-        if (knockoutGroup != null && !IsEmpty)
-        {
-            PdfIntegerRectangle bounds = GetContentBounds(knockoutGroup.Bounds, _state.DeviceMatrix, GetDrawLimits());
-
-            if (bounds.HasArea)
-            {
-                OpenTextObjectGroup(textObject, bounds);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Opens the knockout group of <paramref name="textObject"/> over <paramref name="bounds"/> and makes it the target.
-    /// </summary>
-    private void OpenTextObjectGroup(SnapTextObject textObject, in PdfIntegerRectangle bounds)
-    {
-        SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(TextObjectGroup, textObject.Parent, _state.Host.DeviceColorMapping);
-        PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(bounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
-        textObject.GroupBlock = block;
-        PdfImageSamples result = SnapLayer.CreateResult(bounds, resolvedGroup, block.Segment);
-        textObject.Group = SnapLayer.OpenElement(
-            result,
-            bounds,
-            resolvedGroup,
-            textObject.Parent,
-            keepsShape: textObject.Parent.ReadsGroupShape,
-            Scratch,
-            _cache);
-        _state.Target = textObject.Group;
-    }
-
-    /// <summary>
-    /// Ends the text object open in the host drawn now, when there is one, compositing its knockout group with Normal,
-    /// alpha 1 and no soft mask (ISO 32000-2 9.3.8), then intersecting the clip with the outlines its glyphs added, as
-    /// one path by the non-zero winding rule (9.3.6).
-    /// </summary>
-#if !NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-    private void CloseTextObject()
-    {
-        SnapTextObject? textObject = _state.Host.TextObject;
-
-        if (textObject == null)
-        {
-            return;
-        }
-
-        _state.Host.TextObject = null;
-
-        if (textObject.Group != null)
-        {
-            SnapLayer group = textObject.Group;
-            SnapLayer parent = textObject.Parent;
-            PdfIntegerRectangle bounds = group.ElementBounds;
-            SnapColorConverter? converter = parent.GetGroupConverter(group, DefaultGroupPaint);
-            Span<SnapCoverageRun> rowRuns = stackalloc SnapCoverageRun[1];
-            rowRuns[0] = new SnapCoverageRun(bounds.Left, bounds.Width, isFull: true);
-
-            for (int y = bounds.Top; y < bounds.Bottom; y++)
-            {
-                parent.ComposeGroupRow(new SnapCoverageRow(y, bounds.Left, rowRuns, ReadOnlySpan<float>.Empty), group, converter, SnapRowValues.One, DefaultGroupPaint);
-            }
-
-            if (ReferenceEquals(_state.Target, group))
-            {
-                _state.Target = parent;
-            }
-        }
-
-        textObject.Dispose();
-
-        if (textObject.ClipOutlines != null)
-        {
-            ApplyClip(textObject.ClipOutlines.ToPath(), PdfMatrix.Identity);
-        }
-    }
-
-    /// <summary>
-    /// Drops the text object open in <paramref name="host"/>, when there is one, without compositing it: its knockout
-    /// group is disposed.
-    /// </summary>
-    private void DiscardTextObject(SnapHost host)
-    {
-        SnapTextObject? textObject = host.TextObject;
-
-        if (textObject == null)
-        {
-            return;
-        }
-
-        host.TextObject = null;
-
-        if (textObject.Group != null && ReferenceEquals(_state.Target, textObject.Group))
-        {
-            _state.Target = textObject.Parent;
-        }
-
-        textObject.Dispose();
-    }
-
     private readonly struct SnapRectangleGeometry : ISnapGeometry
     {
         private readonly PdfSnapSurface _surface;
@@ -534,7 +382,7 @@ public sealed partial class PdfSnapSurface
         public void Draw<TPainter>(TPainter painter, in PdfIntegerRectangle limits)
             where TPainter : ISnapRowPainter
         {
-            _surface.Draw(new SnapRectangleSource(_surface.Rasterizer, _pixels, limits), painter);
+            _surface.Draw(new SnapRectangleSource(_pixels, limits), painter);
         }
     }
 }

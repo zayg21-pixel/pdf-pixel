@@ -266,7 +266,7 @@ internal sealed class SnapMeshRows : IDisposable
             _colors,
             _shapes);
 
-        SnapRasterizer.FillTriangle(triangle, rowBounds, ref sink);
+        SnapFullCoverage.FillTriangle(triangle, rowBounds, ref sink);
     }
 
     /// <inheritdoc />
