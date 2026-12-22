@@ -62,9 +62,11 @@ internal sealed class Jbig2SymbolArithmeticContext
     /// IAID code length; determines <see cref="Jbig2ArithmeticContext.IaId"/> array size
     /// inside <see cref="AggregateContext"/>.
     /// </param>
+    /// <param name="bitmapContexts">Symbol bitmap contexts, updated while decoding.</param>
     public Jbig2SymbolArithmeticContext(
         in Jbig2SymbolDictionarySegmentInfo segmentInfo,
-        int symbolCodeLength)
+        int symbolCodeLength,
+        Jbig2SymbolBitmapContexts bitmapContexts)
     {
         SegmentInfo = segmentInfo;
         SymbolCodeLength = symbolCodeLength;
@@ -74,21 +76,13 @@ internal sealed class Jbig2SymbolArithmeticContext
         ExportContexts = new byte[512];
         IaaiContexts = new byte[512];
 
-        int genericContextSize = segmentInfo.Flags.Template switch
-        {
-            0 => 1 << 16,
-            1 => 1 << 13,
-            2 => 1 << 10,
-            3 => 1 << 10,
-            _ => 1 << 16
-        };
-
-        GenericContexts = new byte[genericContextSize];
+        GenericContexts = bitmapContexts.Generic;
 
         AggregateContext = new Jbig2ArithmeticContext(
             symbolCodeLength,
             segmentInfo.Flags.RefinementTemplate,
             segmentInfo.RefinementAtPixels?.AtX,
-            segmentInfo.RefinementAtPixels?.AtY);
+            segmentInfo.RefinementAtPixels?.AtY,
+            bitmapContexts.Refinement);
     }
 }

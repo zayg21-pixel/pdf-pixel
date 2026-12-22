@@ -10,7 +10,6 @@ Open items by project. Levels in brackets are the ones given in the code comment
 
 ## PdfPixel.Jbig2
 
-- [LOW] Symbol dictionary: retained and reused contexts ([Jbig2SymbolDictionaryDecoder.cs](PdfPixel.Jbig2/Decoding/Jbig2SymbolDictionaryDecoder.cs))
 - [LOW] Symbol dictionary: Huffman coding with REFAGGNINST > 1 ([Jbig2SymbolDictionaryDecoder.cs](PdfPixel.Jbig2/Decoding/Jbig2SymbolDictionaryDecoder.cs))
 
 ## PdfPixel.Jpx

@@ -13,43 +13,58 @@ namespace PdfPixel.Jbig2.Decoding;
 internal static class Jbig2SymbolDictionaryDecoder
 {
     /// <summary>
-    /// Decodes a symbol dictionary segment and returns the array of decoded symbol bitmaps.
+    /// Decodes a symbol dictionary segment.
     /// </summary>
     /// <param name="segmentData">Encoded segment data (after the segment header).</param>
     /// <param name="referredSymbols">Symbols from referred-to segments (imported symbols).</param>
     /// <param name="customTables">User-defined Huffman tables from referred Table segments.</param>
-    /// <returns>Array of decoded symbol bitmaps.</returns>
-    public static Jbig2Bitmap[] Decode(
+    /// <param name="referredContexts">Contexts retained by the last referred-to symbol dictionary.</param>
+    /// <returns>The exported symbols and the contexts the segment retains.</returns>
+    public static Jbig2SymbolDictionary Decode(
         in ReadOnlySpan<byte> segmentData,
         List<Jbig2Bitmap> referredSymbols,
-        List<Jbig2HuffmanTable>? customTables = null)
+        List<Jbig2HuffmanTable> customTables,
+        Jbig2SymbolBitmapContexts? referredContexts)
     {
         if (segmentData.Length < 10)
         {
-            return Array.Empty<Jbig2Bitmap>();
+            return new Jbig2SymbolDictionary(Array.Empty<Jbig2Bitmap>(), retainedContexts: null);
         }
 
         Jbig2SymbolDictionarySegmentInfo info = Jbig2SegmentParser.ParseSymbolDictionaryInfo(segmentData);
 
-        // TODO: [LOW] ContextUsed/ContextRetained (ITU-T T.88 Section 7.4.2.2 steps 3/7) is NYI
-        if (info.Flags.ContextUsed || info.Flags.ContextRetained)
+        Jbig2SymbolBitmapContexts contexts = CreateBitmapContexts(info, referredContexts);
+
+        Jbig2Bitmap[] symbols = (info.Flags.UseHuffman)
+            ? DecodeHuffmanSymbols(segmentData, info, referredSymbols, customTables, contexts)
+            : DecodeArithmeticSymbols(segmentData, info, referredSymbols, contexts);
+
+        return new Jbig2SymbolDictionary(symbols, (info.Flags.ContextRetained) ? contexts : null);
+    }
+
+    private static Jbig2SymbolBitmapContexts CreateBitmapContexts(
+        in Jbig2SymbolDictionarySegmentInfo info,
+        Jbig2SymbolBitmapContexts? referredContexts)
+    {
+        if (!info.Flags.ContextUsed)
         {
-            throw new NotImplementedException(
-                "JBIG2 symbol dictionary: ContextUsed/ContextRetained flags are not implemented.");
+            return new Jbig2SymbolBitmapContexts(info);
         }
 
-        if (info.Flags.UseHuffman)
+        if (referredContexts == null || !referredContexts.HasSizesFor(info.Flags))
         {
-            return DecodeHuffmanSymbols(segmentData, info, referredSymbols, customTables);
+            throw new InvalidOperationException(
+                "JBIG2 symbol dictionary: the last referred-to symbol dictionary retains no matching contexts.");
         }
 
-        return DecodeArithmeticSymbols(segmentData, info, referredSymbols);
+        return referredContexts.Clone();
     }
 
     private static Jbig2Bitmap[] DecodeArithmeticSymbols(
         in ReadOnlySpan<byte> segmentData,
         in Jbig2SymbolDictionarySegmentInfo info,
-        List<Jbig2Bitmap> referredSymbols)
+        List<Jbig2Bitmap> referredSymbols,
+        Jbig2SymbolBitmapContexts bitmapContexts)
     {
         int newSymbolCount = info.NewSymbolCount;
 
@@ -60,7 +75,7 @@ internal static class Jbig2SymbolDictionaryDecoder
         }
 
         int symbolCodeLength = Jbig2SymbolCodeLength.Compute(referredSymbols.Count + newSymbolCount);
-        Jbig2SymbolArithmeticContext context = new(info, symbolCodeLength);
+        Jbig2SymbolArithmeticContext context = new(info, symbolCodeLength, bitmapContexts);
 
         return Jbig2SymbolDictionaryArithmeticDecoder.Decode(
             segmentData.Slice(info.DataOffset),
@@ -75,7 +90,8 @@ internal static class Jbig2SymbolDictionaryDecoder
         in ReadOnlySpan<byte> segmentData,
         in Jbig2SymbolDictionarySegmentInfo info,
         List<Jbig2Bitmap> referredSymbols,
-        List<Jbig2HuffmanTable>? customTables)
+        List<Jbig2HuffmanTable> customTables,
+        Jbig2SymbolBitmapContexts bitmapContexts)
     {
         int newSymbolCount = info.NewSymbolCount;
 
@@ -109,6 +125,12 @@ internal static class Jbig2SymbolDictionaryDecoder
         int symbolCodeLength = useRefAgg
             ? Jbig2SymbolCodeLength.Compute(referredSymbols.Count + newSymbolCount)
             : 0;
+        Jbig2ArithmeticContext refinementContext = new(
+            0,
+            info.Flags.RefinementTemplate,
+            info.RefinementAtPixels?.AtX,
+            info.RefinementAtPixels?.AtY,
+            bitmapContexts.Refinement);
 
         // 6.5.5 Decode height classes using Huffman
         while (newSymbols.Count < newSymbolCount)
@@ -149,7 +171,7 @@ internal static class Jbig2SymbolDictionaryDecoder
                         currentHeight,
                         referredSymbols,
                         newSymbols,
-                        info);
+                        refinementContext);
                     newSymbols.Add(symbolBitmap);
                 }
                 else
@@ -329,7 +351,7 @@ internal static class Jbig2SymbolDictionaryDecoder
         int symbolHeight,
         List<Jbig2Bitmap> referredSymbols,
         List<Jbig2Bitmap> newSymbols,
-        in Jbig2SymbolDictionarySegmentInfo info)
+        Jbig2ArithmeticContext refinementContext)
     {
         int refAggNinst = huffDecoder.DecodeValue(aggInstTable);
 
@@ -389,21 +411,15 @@ internal static class Jbig2SymbolDictionaryDecoder
 
         ReadOnlySpan<byte> refData = huffDecoder.GetDataSpan().Slice(startByteSingle, actualBmSize);
 
-        Jbig2ArithmeticContext refContext = new(
-            0,
-            info.Flags.RefinementTemplate,
-            info.RefinementAtPixels?.AtX,
-            info.RefinementAtPixels?.AtY);
-
         Jbig2ArithmeticReader refReader = new(refData);
         Jbig2Bitmap refinedBitmap = Jbig2RefinementRegionDecoder.DecodeInline(
             ref refReader,
-            refContext,
+            refinementContext,
             symbolWidth,
             symbolHeight,
             referenceBitmap,
-            ((symbolWidth - referenceBitmap.Width) / 2) + rdx,
-            ((symbolHeight - referenceBitmap.Height) / 2) + rdy);
+            rdx,
+            rdy);
 
         // (7) Advance past embedded bitmap data
         huffDecoder.SetBytePosition(startByteSingle + actualBmSize);

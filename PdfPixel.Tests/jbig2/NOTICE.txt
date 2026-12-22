@@ -2,7 +2,9 @@
 
 The .jb2 files in this folder are the .jbig2 files of the same names from
 https://github.com/SerenityOS/serenity/tree/master/Tests/LibGfx/test-inputs/jbig2,
-revision 8a1b92ca218615cecd683ad6908dd0b4b183153b. They were created by Nico Weber.
+revision 8a1b92ca218615cecd683ad6908dd0b4b183153b. They were created by Nico Weber,
+except annex-h.jb2, which is the example bitstream of ITU-T T.88 Annex H.
+annex-h-page1.jb2 and annex-h-page3.jb2 are its pages 1 and 3 as single-page files.
 
 BSD 2-Clause License
 

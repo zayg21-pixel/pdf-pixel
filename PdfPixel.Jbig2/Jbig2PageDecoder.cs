@@ -345,8 +345,9 @@ public sealed class Jbig2PageDecoder
     {
         List<Jbig2Bitmap> referredSymbols = cache.CollectReferredSymbols(segment);
         List<Jbig2HuffmanTable> customTables = cache.CollectReferredUserTables(segment);
-        Jbig2Bitmap[] decoded = Jbig2SymbolDictionaryDecoder.Decode(segmentData, referredSymbols, customTables);
-        cache.AddSymbolDictionary(segment.SegmentNumber, decoded);
+        Jbig2SymbolBitmapContexts? referredContexts = cache.GetLastReferredSymbolDictionary(segment)?.RetainedContexts;
+        Jbig2SymbolDictionary dictionary = Jbig2SymbolDictionaryDecoder.Decode(segmentData, referredSymbols, customTables, referredContexts);
+        cache.AddSymbolDictionary(segment.SegmentNumber, dictionary);
     }
 
     private void ProcessTextRegion(Jbig2SegmentHeader segment, in ReadOnlySpan<byte> segmentData, Jbig2Bitmap? pageBitmap, Jbig2SegmentCache cache, IJbig2MemoryAllocator allocator)

@@ -13,7 +13,7 @@ namespace PdfPixel.Jbig2;
 public sealed class Jbig2SegmentCache : IDisposable
 {
     private readonly Dictionary<uint, Jbig2SegmentHeader> _segmentMap = [];
-    private readonly Dictionary<uint, Jbig2Bitmap[]> _symbolDictionaries = [];
+    private readonly Dictionary<uint, Jbig2SymbolDictionary> _symbolDictionaries = [];
     private readonly Dictionary<uint, Jbig2Bitmap[]> _patternDictionaries = [];
     private readonly Dictionary<uint, Jbig2HuffmanTable> _userTables = [];
     private readonly Dictionary<uint, Jbig2Bitmap> _intermediateRegions = [];
@@ -34,7 +34,29 @@ public sealed class Jbig2SegmentCache : IDisposable
     /// <summary>
     /// Stores a decoded symbol dictionary under the given segment number.
     /// </summary>
-    internal void AddSymbolDictionary(uint segmentNumber, Jbig2Bitmap[] symbols) => _symbolDictionaries[segmentNumber] = symbols;
+    internal void AddSymbolDictionary(uint segmentNumber, Jbig2SymbolDictionary dictionary) => _symbolDictionaries[segmentNumber] = dictionary;
+
+    /// <summary>
+    /// Returns the last symbol dictionary referred to by <paramref name="segment"/>,
+    /// or <c>null</c> if none is found.
+    /// </summary>
+    internal Jbig2SymbolDictionary? GetLastReferredSymbolDictionary(Jbig2SegmentHeader segment)
+    {
+        if (segment == null)
+        {
+            throw new ArgumentNullException(nameof(segment));
+        }
+
+        for (int i = segment.ReferredToSegments.Length - 1; i >= 0; i--)
+        {
+            if (_symbolDictionaries.TryGetValue(segment.ReferredToSegments[i], out Jbig2SymbolDictionary? dictionary))
+            {
+                return dictionary;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// Collects all symbol bitmaps from segments referred to by <paramref name="segment"/>,
@@ -51,9 +73,9 @@ public sealed class Jbig2SegmentCache : IDisposable
 
         foreach (uint refSegNum in segment.ReferredToSegments)
         {
-            if (_symbolDictionaries.TryGetValue(refSegNum, out Jbig2Bitmap[]? dictSymbols))
+            if (_symbolDictionaries.TryGetValue(refSegNum, out Jbig2SymbolDictionary? dictionary))
             {
-                symbols.AddRange(dictSymbols);
+                symbols.AddRange(dictionary.Symbols);
             }
         }
 
@@ -155,9 +177,9 @@ public sealed class Jbig2SegmentCache : IDisposable
             return refBitmap;
         }
 
-        if (_symbolDictionaries.TryGetValue(refSegNum, out Jbig2Bitmap[]? refSymbols) && refSymbols.Length > 0)
+        if (_symbolDictionaries.TryGetValue(refSegNum, out Jbig2SymbolDictionary? dictionary) && dictionary.Symbols.Length > 0)
         {
-            return refSymbols[0];
+            return dictionary.Symbols[0];
         }
 
         return null;
@@ -180,7 +202,7 @@ public sealed class Jbig2SegmentCache : IDisposable
             _segmentMap[pair.Key] = pair.Value;
         }
 
-        foreach (KeyValuePair<uint, Jbig2Bitmap[]> pair in source._symbolDictionaries)
+        foreach (KeyValuePair<uint, Jbig2SymbolDictionary> pair in source._symbolDictionaries)
         {
             _symbolDictionaries[pair.Key] = pair.Value;
         }

@@ -31,9 +31,6 @@ public class Jbig2DecodingTests
     }
 
     [Theory(Skip = "Not implemented")]
-    [InlineData("bitmap-symbol-context-reuse.jb2")] // not implemented
-    [InlineData("bitmap-symbol-context-reuse-refagg.jb2")] // not implemented
-    [InlineData("bitmap-symbol-context-reuse-huffman-refagg.jb2")] // not implemented
     [InlineData("bitmap-symbol-symhuffrefine-textrefine.jb2")] // not implemented
     [InlineData("bitmap-symbol-symhuffrefine-textrefine-export.jb2")] // not implemented
     [InlineData("bitmap-symbol-symhuffrefineseveral.jb2")] // not implemented
@@ -114,6 +111,15 @@ public class Jbig2DecodingTests
     [InlineData("bitmap-symbol-manyrefs.jb2")]
     [InlineData("bitmap-symbol-manysyms.jb2")]
     public void SymbolDictionaryAndTextRegionAll_DecodesWithSufficientSimilarity(string fileName)
+    {
+        AssertDecodesWithSimilarityToReference(fileName);
+    }
+
+    [Theory]
+    [InlineData("bitmap-symbol-context-reuse.jb2")]
+    [InlineData("bitmap-symbol-context-reuse-refagg.jb2")]
+    [InlineData("bitmap-symbol-context-reuse-huffman-refagg.jb2")]
+    public void SymbolDictionary_ContextReuse_DecodesWithSufficientSimilarity(string fileName)
     {
         AssertDecodesWithSimilarityToReference(fileName);
     }
@@ -228,37 +234,36 @@ public class Jbig2DecodingTests
     }
 
     /// <summary>
-    /// Decodes each page of a three-page file by its number: the first two are the same image,
-    /// and the third is the part of it at (4, 1).
+    /// Verifies the page numbers of a three-page file.
     /// </summary>
     [Fact]
-    public void MultiPage_DecodesEachPage()
+    public void MultiPage_ReturnsPageNumbers()
     {
         byte[] data = File.ReadAllBytes(Path.Combine(Jbig2Folder, MultiPageFile));
         Jbig2PageDecoder decoder = new();
 
         Assert.Equal([1, 2, 3], decoder.GetPageNumbers(data));
+    }
 
-        Jbig2Bitmap firstPage = decoder.Decode(data, 0, 0, pageNumber: 1);
-        Jbig2Bitmap secondPage = decoder.Decode(data, 0, 0, pageNumber: 2);
-        Jbig2Bitmap thirdPage = decoder.Decode(data, 0, 0, pageNumber: 3);
+    /// <summary>
+    /// Decodes a page of a three-page file by its number and compares it with the single-page
+    /// file of its image. Pages 1 and 2 are the same image, coded differently.
+    /// </summary>
+    [Theory]
+    [InlineData(1, "annex-h-page1.jb2")]
+    [InlineData(2, "annex-h-page1.jb2")]
+    [InlineData(3, "annex-h-page3.jb2")]
+    public void MultiPage_DecodesPage(int pageNumber, string goldFileName)
+    {
+        byte[] data = File.ReadAllBytes(Path.Combine(Jbig2Folder, MultiPageFile));
+        Jbig2PageDecoder decoder = new();
 
-        Assert.Equal(64, firstPage.Width);
-        Assert.Equal(56, firstPage.Height);
-        Assert.Equal(64, secondPage.Width);
-        Assert.Equal(56, secondPage.Height);
-        Assert.Equal(37, thirdPage.Width);
-        Assert.Equal(8, thirdPage.Height);
+        Jbig2Bitmap page = decoder.Decode(data, 0, 0, pageNumber: pageNumber);
+        Jbig2Bitmap gold = DecodeFile(goldFileName);
 
-        Assert.True(firstPage.ReadOnlyData.SequenceEqual(secondPage.ReadOnlyData), "The first two pages differ.");
-
-        for (int y = 0; y < thirdPage.Height; y++)
-        {
-            for (int x = 0; x < thirdPage.Width; x++)
-            {
-                Assert.Equal(secondPage.GetPixel(x + 4, y + 1), thirdPage.GetPixel(x, y));
-            }
-        }
+        Assert.Equal(gold.Width, page.Width);
+        Assert.Equal(gold.Height, page.Height);
+        Assert.True(page.ReadOnlyData.SequenceEqual(gold.ReadOnlyData), $"Page {pageNumber} differs from '{goldFileName}'.");
     }
 
     private void AssertDecodesWithSimilarityToReference(string fileName)
