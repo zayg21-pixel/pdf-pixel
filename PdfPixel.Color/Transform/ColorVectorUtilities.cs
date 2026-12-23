@@ -272,6 +272,23 @@ public static class ColorVectorUtilities
 #endif
     }
 
+#if !NETSTANDARD2_0
+    /// <summary>
+    /// Converts each component to an integer, rounded toward zero.
+    /// </summary>
+    /// <param name="value">The vector to convert, its components in the range of <see cref="int"/>.</param>
+    /// <returns>The whole parts of the components.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector128<int> ToInt32(Vector4 value)
+    {
+#if NET9_0_OR_GREATER
+        return Vector128.ConvertToInt32Native(value.AsVector128());
+#else
+        return Vector128.ConvertToInt32(value.AsVector128());
+#endif
+    }
+#endif
+
     /// <summary>
     /// Converts each element to an integer, rounded toward zero.
     /// </summary>

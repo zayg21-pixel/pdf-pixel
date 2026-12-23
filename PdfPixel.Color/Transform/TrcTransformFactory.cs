@@ -31,7 +31,7 @@ public static class TrcTransformFactory
 
         if (AreAll<IccGammaTrc>(trcs))
         {
-            return new PerChannelTrcTransform<IccGammaTrc>(Array.ConvertAll(trcs, trc => (IccGammaTrc)trc));
+            return new GammaTrcTransform(Array.ConvertAll(trcs, trc => (IccGammaTrc)trc));
         }
 
         if (AreAll<IccLinearPowerTrc>(trcs))

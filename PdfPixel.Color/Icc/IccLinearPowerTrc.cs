@@ -1,6 +1,7 @@
 using PdfPixel.Color.Functions;
 using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Color.Icc;
 
@@ -13,7 +14,7 @@ public readonly struct IccLinearPowerTrc : IIccTrc
     // Largest step between the two parts of a curve its formula is still inverted with: one step of a 16-bit value
     private const float BreakpointTolerance = 1f / 65535f;
 
-    private readonly FastPowSeriesDegree3 _pow;
+    private readonly float[] _powTable;
 
     /// <summary>
     /// Initializes the curve from its parameters.
@@ -41,7 +42,7 @@ public readonly struct IccLinearPowerTrc : IIccTrc
         Breakpoint = breakpoint;
         PowerOffset = powerOffset;
         LinearOffset = linearOffset;
-        _pow = new FastPowSeriesDegree3(gamma);
+        _powTable = PowTable.Create(gamma);
     }
 
     /// <summary>
@@ -79,6 +80,11 @@ public readonly struct IccLinearPowerTrc : IIccTrc
     /// </summary>
     public float LinearOffset { get; }
 
+    /// <summary>
+    /// Reference to the first value of the <see cref="PowTable"/> table of the curve.
+    /// </summary>
+    internal ref float PowTableReference => ref MemoryMarshal.GetReference(_powTable.AsSpan());
+
     /// <inheritdoc />
 #if NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -89,7 +95,7 @@ public readonly struct IccLinearPowerTrc : IIccTrc
     {
         return (x < Breakpoint)
             ? (Slope * x) + LinearOffset
-            : _pow.Evaluate((Scale * x) + Offset) + PowerOffset;
+            : PowTable.Evaluate((Scale * x) + Offset, ref PowTableReference) + PowerOffset;
     }
 
     /// <inheritdoc />

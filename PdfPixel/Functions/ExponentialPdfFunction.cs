@@ -15,7 +15,7 @@ public sealed class ExponentialPdfFunction : PdfFunction
     private readonly float[] _c0;
     private readonly float[] _cDifference;
     private readonly float _exponent;
-    private readonly FastPowSeriesDegree3 _fastPow;
+    private readonly FastPow _fastPow;
 
     private ExponentialPdfFunction(float[] c0, float[] c1, float exponent, PdfRange[] domain, PdfRange[]? range)
         : base(inputCount: 1, Math.Min(c0.Length, c1.Length), domain, range)
@@ -29,7 +29,7 @@ public sealed class ExponentialPdfFunction : PdfFunction
         }
 
         _exponent = exponent;
-        _fastPow = new FastPowSeriesDegree3(_exponent);
+        _fastPow = new FastPow(_exponent);
     }
 
     /// <inheritdoc />

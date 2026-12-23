@@ -3,6 +3,9 @@ using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+#if !NETSTANDARD2_0
+using System.Runtime.Intrinsics;
+#endif
 
 namespace PdfPixel.Color.Transform;
 
@@ -45,10 +48,6 @@ internal sealed class SampledTrcTransform : IColorTransform
 #endif
     public void Transform(Span<Vector4> colors)
     {
-        IccSampledTrc trc0 = _trc0;
-        IccSampledTrc trc1 = _trc1;
-        IccSampledTrc trc2 = _trc2;
-        IccSampledTrc trc3 = _trc3;
         Vector4 lastSamplePosition = _lastSamplePosition;
         ref Vector4 color = ref MemoryMarshal.GetReference(colors);
 
@@ -56,6 +55,8 @@ internal sealed class SampledTrcTransform : IColorTransform
         {
             case 1:
             {
+                IccSampledTrc trc0 = _trc0;
+
                 for (int i = 0; i < colors.Length; i++)
                 {
                     color = new Vector4(trc0.Evaluate(color.X), 1f, 1f, 1f);
@@ -66,12 +67,22 @@ internal sealed class SampledTrcTransform : IColorTransform
             }
             case 2:
             {
+                ref float samples0 = ref _trc0.FirstSample;
+                ref float samples1 = ref _trc1.FirstSample;
+
                 for (int i = 0; i < colors.Length; i++)
                 {
                     Vector4 position = ColorVectorUtilities.Clamp(color * lastSamplePosition, Vector4.Zero, lastSamplePosition);
+#if NETSTANDARD2_0
                     Vector4 index = ColorVectorUtilities.Truncate(position);
-                    ref float red = ref trc0.GetSamplePair(ColorVectorUtilities.ToInt32(position.X));
-                    ref float green = ref trc1.GetSamplePair(ColorVectorUtilities.ToInt32(position.Y));
+                    ref float red = ref Unsafe.Add(ref samples0, (int)position.X);
+                    ref float green = ref Unsafe.Add(ref samples1, (int)position.Y);
+#else
+                    Vector128<int> indexes = ColorVectorUtilities.ToInt32(position);
+                    Vector4 index = Vector128.ConvertToSingle(indexes).AsVector4();
+                    ref float red = ref Unsafe.Add(ref samples0, indexes.GetElement(0));
+                    ref float green = ref Unsafe.Add(ref samples1, indexes.GetElement(1));
+#endif
                     Vector4 low = new(red, green, 1f, 1f);
                     Vector4 high = new(Unsafe.Add(ref red, 1), Unsafe.Add(ref green, 1), 1f, 1f);
                     color = low + ((position - index) * (high - low));
@@ -82,13 +93,25 @@ internal sealed class SampledTrcTransform : IColorTransform
             }
             case 3:
             {
+                ref float samples0 = ref _trc0.FirstSample;
+                ref float samples1 = ref _trc1.FirstSample;
+                ref float samples2 = ref _trc2.FirstSample;
+
                 for (int i = 0; i < colors.Length; i++)
                 {
                     Vector4 position = ColorVectorUtilities.Clamp(color * lastSamplePosition, Vector4.Zero, lastSamplePosition);
+#if NETSTANDARD2_0
                     Vector4 index = ColorVectorUtilities.Truncate(position);
-                    ref float red = ref trc0.GetSamplePair(ColorVectorUtilities.ToInt32(position.X));
-                    ref float green = ref trc1.GetSamplePair(ColorVectorUtilities.ToInt32(position.Y));
-                    ref float blue = ref trc2.GetSamplePair(ColorVectorUtilities.ToInt32(position.Z));
+                    ref float red = ref Unsafe.Add(ref samples0, (int)position.X);
+                    ref float green = ref Unsafe.Add(ref samples1, (int)position.Y);
+                    ref float blue = ref Unsafe.Add(ref samples2, (int)position.Z);
+#else
+                    Vector128<int> indexes = ColorVectorUtilities.ToInt32(position);
+                    Vector4 index = Vector128.ConvertToSingle(indexes).AsVector4();
+                    ref float red = ref Unsafe.Add(ref samples0, indexes.GetElement(0));
+                    ref float green = ref Unsafe.Add(ref samples1, indexes.GetElement(1));
+                    ref float blue = ref Unsafe.Add(ref samples2, indexes.GetElement(2));
+#endif
                     Vector4 low = new(red, green, blue, 1f);
                     Vector4 high = new(Unsafe.Add(ref red, 1), Unsafe.Add(ref green, 1), Unsafe.Add(ref blue, 1), 1f);
                     color = low + ((position - index) * (high - low));
@@ -99,14 +122,28 @@ internal sealed class SampledTrcTransform : IColorTransform
             }
             default:
             {
+                ref float samples0 = ref _trc0.FirstSample;
+                ref float samples1 = ref _trc1.FirstSample;
+                ref float samples2 = ref _trc2.FirstSample;
+                ref float samples3 = ref _trc3.FirstSample;
+
                 for (int i = 0; i < colors.Length; i++)
                 {
                     Vector4 position = ColorVectorUtilities.Clamp(color * lastSamplePosition, Vector4.Zero, lastSamplePosition);
+#if NETSTANDARD2_0
                     Vector4 index = ColorVectorUtilities.Truncate(position);
-                    ref float red = ref trc0.GetSamplePair(ColorVectorUtilities.ToInt32(position.X));
-                    ref float green = ref trc1.GetSamplePair(ColorVectorUtilities.ToInt32(position.Y));
-                    ref float blue = ref trc2.GetSamplePair(ColorVectorUtilities.ToInt32(position.Z));
-                    ref float alpha = ref trc3.GetSamplePair(ColorVectorUtilities.ToInt32(position.W));
+                    ref float red = ref Unsafe.Add(ref samples0, (int)position.X);
+                    ref float green = ref Unsafe.Add(ref samples1, (int)position.Y);
+                    ref float blue = ref Unsafe.Add(ref samples2, (int)position.Z);
+                    ref float alpha = ref Unsafe.Add(ref samples3, (int)position.W);
+#else
+                    Vector128<int> indexes = ColorVectorUtilities.ToInt32(position);
+                    Vector4 index = Vector128.ConvertToSingle(indexes).AsVector4();
+                    ref float red = ref Unsafe.Add(ref samples0, indexes.GetElement(0));
+                    ref float green = ref Unsafe.Add(ref samples1, indexes.GetElement(1));
+                    ref float blue = ref Unsafe.Add(ref samples2, indexes.GetElement(2));
+                    ref float alpha = ref Unsafe.Add(ref samples3, indexes.GetElement(3));
+#endif
                     Vector4 low = new(red, green, blue, alpha);
                     Vector4 high = new(Unsafe.Add(ref red, 1), Unsafe.Add(ref green, 1), Unsafe.Add(ref blue, 1), Unsafe.Add(ref alpha, 1));
                     color = low + ((position - index) * (high - low));

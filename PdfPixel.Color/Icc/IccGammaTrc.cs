@@ -1,5 +1,7 @@
 using PdfPixel.Color.Functions;
+using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Color.Icc;
 
@@ -8,7 +10,7 @@ namespace PdfPixel.Color.Icc;
 /// </summary>
 public readonly struct IccGammaTrc : IIccTrc
 {
-    private readonly FastPowSeriesDegree3 _pow;
+    private readonly float[] _powTable;
 
     /// <summary>
     /// Initializes the curve from its exponent.
@@ -17,7 +19,7 @@ public readonly struct IccGammaTrc : IIccTrc
     public IccGammaTrc(float gamma)
     {
         Gamma = gamma;
-        _pow = new FastPowSeriesDegree3(gamma);
+        _powTable = PowTable.Create(gamma);
     }
 
     /// <summary>
@@ -25,13 +27,18 @@ public readonly struct IccGammaTrc : IIccTrc
     /// </summary>
     public float Gamma { get; }
 
+    /// <summary>
+    /// Reference to the first value of the <see cref="PowTable"/> table of the curve.
+    /// </summary>
+    internal ref float PowTableReference => ref MemoryMarshal.GetReference(_powTable.AsSpan());
+
     /// <inheritdoc />
 #if NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
 #else
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
 #endif
-    public float Evaluate(float x) => _pow.Evaluate(x);
+    public float Evaluate(float x) => PowTable.Evaluate(x, ref PowTableReference);
 
     /// <inheritdoc />
     public IIccTrc Invert()

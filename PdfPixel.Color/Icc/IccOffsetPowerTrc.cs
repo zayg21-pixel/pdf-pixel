@@ -1,6 +1,7 @@
 using PdfPixel.Color.Functions;
 using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Color.Icc;
 
@@ -10,7 +11,7 @@ namespace PdfPixel.Color.Icc;
 /// </summary>
 public readonly struct IccOffsetPowerTrc : IIccTrc
 {
-    private readonly FastPowSeriesDegree3 _pow;
+    private readonly float[] _powTable;
 
     /// <summary>
     /// Initializes the curve from its parameters.
@@ -25,7 +26,7 @@ public readonly struct IccOffsetPowerTrc : IIccTrc
         Scale = scale;
         Offset = offset;
         OutputOffset = outputOffset;
-        _pow = new FastPowSeriesDegree3(gamma);
+        _powTable = PowTable.Create(gamma);
         Breakpoint = (scale != 0f) ? -offset / scale : 0f;
     }
 
@@ -54,6 +55,11 @@ public readonly struct IccOffsetPowerTrc : IIccTrc
     /// </summary>
     public float Breakpoint { get; }
 
+    /// <summary>
+    /// Reference to the first value of the <see cref="PowTable"/> table of the curve.
+    /// </summary>
+    internal ref float PowTableReference => ref MemoryMarshal.GetReference(_powTable.AsSpan());
+
     /// <inheritdoc />
 #if NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -64,7 +70,7 @@ public readonly struct IccOffsetPowerTrc : IIccTrc
     {
         return (x < Breakpoint)
             ? OutputOffset
-            : _pow.Evaluate((Scale * x) + Offset) + OutputOffset;
+            : PowTable.Evaluate((Scale * x) + Offset, ref PowTableReference) + OutputOffset;
     }
 
     /// <inheritdoc />

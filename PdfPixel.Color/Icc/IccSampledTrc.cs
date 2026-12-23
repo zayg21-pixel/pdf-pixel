@@ -33,6 +33,11 @@ public sealed class IccSampledTrc : IIccTrc
     /// </summary>
     public float[] Samples { get; }
 
+    /// <summary>
+    /// The first sample. The others follow it, the last one repeated once.
+    /// </summary>
+    internal ref float FirstSample => ref MemoryMarshal.GetReference(_paddedSamples.AsSpan());
+
     /// <inheritdoc />
 #if NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -57,13 +62,13 @@ public sealed class IccSampledTrc : IIccTrc
     /// <param name="index">The index of the first sample.</param>
     /// <returns>The first sample of the pair, or of the last pair past the last sample.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal ref float GetSamplePair(int index)
+    private ref float GetSamplePair(int index)
     {
         if ((uint)index >= (uint)(_paddedSamples.Length - 1))
         {
             index = _paddedSamples.Length - 2;
         }
 
-        return ref Unsafe.Add(ref MemoryMarshal.GetReference(_paddedSamples.AsSpan()), index);
+        return ref Unsafe.Add(ref FirstSample, index);
     }
 }
