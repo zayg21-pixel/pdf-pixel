@@ -1,11 +1,10 @@
-﻿using System.Numerics;
-using System.Runtime.CompilerServices;
+﻿using System;
+using System.Numerics;
 
 namespace PdfPixel.Color.Transform;
 
 /// <summary>
-/// Represents a function that processes a color vector and returns a transformed color vector.
+/// Represents a function that transforms color vectors in place.
 /// </summary>
-/// <param name="input">The input color vector.</param>
-/// <returns>The transformed color vector.</returns>
-public delegate Vector4 PixelProcessorFunction(Vector4 input);
+/// <param name="colors">The color vectors to replace by the transformed ones.</param>
+public delegate void PixelProcessorFunction(Span<Vector4> colors);

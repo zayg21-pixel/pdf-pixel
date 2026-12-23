@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Color.Transform;
@@ -9,28 +10,40 @@ namespace PdfPixel.Color.Transform;
 /// </summary>
 internal sealed class PdfColorantColorTransform : IPdfColorTransform
 {
-    private readonly PdfColorantMapping _mapping;
+    private readonly PdfColorantComponent[] _components;
 
     public PdfColorantColorTransform(PdfColorantMapping mapping, int targetComponentCount)
     {
-        _mapping = mapping ?? throw new ArgumentNullException(nameof(mapping));
+        if (mapping == null)
+        {
+            throw new ArgumentNullException(nameof(mapping));
+        }
+
+        _components = [.. mapping.Components];
+        InputComponentCount = mapping.SourceComponentCount;
         OutputComponentCount = targetComponentCount;
     }
 
     /// <inheritdoc />
-    public int InputComponentCount => _mapping.SourceComponentCount;
+    public int InputComponentCount { get; }
 
     /// <inheritdoc />
     public int OutputComponentCount { get; }
 
     /// <inheritdoc />
-    public void Transform(ref float input, ref float output)
+    public void Transform(ref float input, int inputStride, ref float output, int outputStride, int count, Span<Vector4> buffer)
     {
-        Unsafe.InitBlockUnaligned(ref Unsafe.As<float, byte>(ref output), 0, (uint)(OutputComponentCount * sizeof(float)));
-
-        foreach (PdfColorantComponent component in _mapping.Components)
+        for (int index = 0; index < count; index++)
         {
-            Unsafe.Add(ref output, component.TargetComponent) = Unsafe.Add(ref input, component.SourceComponent);
+            Unsafe.InitBlockUnaligned(ref Unsafe.As<float, byte>(ref output), 0, (uint)(OutputComponentCount * sizeof(float)));
+
+            foreach (PdfColorantComponent component in _components)
+            {
+                Unsafe.Add(ref output, component.TargetComponent) = Unsafe.Add(ref input, component.SourceComponent);
+            }
+
+            input = ref Unsafe.Add(ref input, inputStride);
+            output = ref Unsafe.Add(ref output, outputStride);
         }
     }
 }

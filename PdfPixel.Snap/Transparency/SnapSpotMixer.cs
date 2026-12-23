@@ -4,6 +4,7 @@ using PdfPixel.Snap.Color;
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Snap.Transparency;
 
@@ -13,17 +14,19 @@ namespace PdfPixel.Snap.Transparency;
 /// </summary>
 internal sealed class SnapSpotMixer
 {
+    private const int XyzComponentCount = 3;
+
     private readonly SnapColorConverter _toProfileConnection;
     private readonly SnapColorConverter _fromProfileConnection;
     private readonly SnapColorConverter _grayToProfileConnection;
-    private readonly Vector4[] _solids;
-    private readonly Vector4 _paper;
-    private readonly Vector4 _paperScale;
+    private readonly Vector3[] _solids;
+    private readonly Vector3 _paper;
+    private readonly Vector3 _paperScale;
     private readonly float _grayPaperLuminance;
     private readonly float _inverseGrayLuminanceRange;
     private readonly int _processComponentCount;
 
-    public SnapSpotMixer(in SnapColorConverterKey key, PdfSnapCache cache)
+    public SnapSpotMixer(in SnapColorConverterKey key, PdfSnapCache cache, SnapScratchBuffer scratch)
     {
         SnapColorConverterKey fromProfileConnectionKey = new(
             SnapXyzColorSpaceConverter.Instance,
@@ -36,57 +39,123 @@ internal sealed class SnapSpotMixer
             key.TargetDeviceColorMapping,
             key.TargetSpotColorants);
 
-        _toProfileConnection = GetToProfileConnection(key.SourceColorSpace, key.SourceDeviceColorMapping, key, cache);
-        _fromProfileConnection = cache.GetColorConverter(fromProfileConnectionKey);
-        _grayToProfileConnection = GetToProfileConnection(PdfDeviceGrayColorSpaceConverter.Instance, key.TargetDeviceColorMapping, key, cache);
+        _toProfileConnection = GetToProfileConnection(key.SourceColorSpace, key.SourceDeviceColorMapping, key, cache, scratch);
+        _fromProfileConnection = cache.GetColorConverter(fromProfileConnectionKey, scratch);
+        _grayToProfileConnection = GetToProfileConnection(PdfDeviceGrayColorSpaceConverter.Instance, key.TargetDeviceColorMapping, key, cache, scratch);
         _processComponentCount = _toProfileConnection.SourceComponentCount;
-        _paper = GetProfileConnectionPaper(_toProfileConnection, key.SourceColorSpace);
-        _paperScale = Vector4.One / _paper;
-        _grayPaperLuminance = GetGrayLuminance(1f);
-        _inverseGrayLuminanceRange = 1f / (_grayPaperLuminance - GetGrayLuminance(0f));
-        _solids = new Vector4[key.SourceSpotColorants.Count];
+        _paper = GetProfileConnectionPaper(_toProfileConnection, key.SourceColorSpace, scratch);
+        _paperScale = Vector3.One / _paper;
+        _grayPaperLuminance = GetGrayLuminance(1f, scratch);
+        _inverseGrayLuminanceRange = 1f / (_grayPaperLuminance - GetGrayLuminance(0f, scratch));
+        _solids = new Vector3[key.SourceSpotColorants.Count];
 
         for (int spot = 0; spot < _solids.Length; spot++)
         {
-            _solids[spot] = GetSolid(key.SourceSpotColorants[spot], key, cache);
+            _solids[spot] = GetSolid(key.SourceSpotColorants[spot], key, cache, scratch);
         }
     }
 
     /// <summary>
-    /// Mixes the process and spot components at <paramref name="components"/> into <paramref name="destination"/>.
+    /// Returns the number of bytes the mix of <paramref name="count"/> colors works in.
     /// </summary>
-    public void Mix(ref float components, ref float destination)
+    public int GetBufferLength(int count)
     {
-        Vector4 mixed = Convert(_toProfileConnection, ref components) * _paperScale;
+        int xyzLength = count * Unsafe.SizeOf<Vector3>();
+        int grayLength = count * sizeof(float);
+        int conversionLength = Math.Max(
+            _toProfileConnection.GetBufferLength(count),
+            Math.Max(_fromProfileConnection.GetBufferLength(count), _grayToProfileConnection.GetBufferLength(count)));
+
+        return (2 * xyzLength) + grayLength + conversionLength;
+    }
+
+    /// <summary>
+    /// Mixes the process and spot components of <paramref name="count"/> colors of <paramref name="source"/>, starting
+    /// <paramref name="sourceStride"/> values apart, into consecutive colors of <paramref name="destination"/>.
+    /// <paramref name="buffer"/> is the <see cref="GetBufferLength"/> bytes the mix works in.
+    /// </summary>
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+    public void Mix(in ReadOnlySpan<float> source, int sourceStride, in Span<float> destination, int count, in Span<byte> buffer)
+    {
+        int xyzLength = count * Unsafe.SizeOf<Vector3>();
+        int grayLength = count * sizeof(float);
+        Span<Vector3> colors = MemoryMarshal.Cast<byte, Vector3>(buffer.Slice(0, xyzLength));
+        Span<Vector3> grayColors = MemoryMarshal.Cast<byte, Vector3>(buffer.Slice(xyzLength, xyzLength));
+        Span<float> grays = MemoryMarshal.Cast<byte, float>(buffer.Slice(2 * xyzLength, grayLength));
+        Span<byte> conversionBuffer = buffer.Slice((2 * xyzLength) + grayLength);
+
+        _toProfileConnection.ConvertRow(source, sourceStride, MemoryMarshal.Cast<Vector3, float>(colors), count, conversionBuffer);
+
+        ScaleColors(colors, _paperScale);
 
         for (int spot = 0; spot < _solids.Length; spot++)
         {
-            float tint = Unsafe.Add(ref components, _processComponentCount + spot);
+            ReadOnlySpan<float> tints = source.Slice(_processComponentCount + spot);
+            ref float tint = ref MemoryMarshal.GetReference(tints);
+            ref float gray = ref MemoryMarshal.GetReference(grays);
 
+            for (int index = 0; index < grays.Length; index++)
+            {
+                gray = 1 - Math.Min(tint, 1f);
+                gray = ref Unsafe.Add(ref gray, 1);
+                tint = ref Unsafe.Add(ref tint, sourceStride);
+            }
+
+            _grayToProfileConnection.ConvertRow(grays, 1, MemoryMarshal.Cast<Vector3, float>(grayColors), count, conversionBuffer);
+            MixSpot(colors, tints, sourceStride, grayColors, _solids[spot]);
+        }
+
+        ScaleColors(colors, _paper);
+
+        _fromProfileConnection.ConvertRow(MemoryMarshal.Cast<Vector3, float>(colors), XyzComponentCount, destination, count, conversionBuffer);
+    }
+
+    private static void ScaleColors(in Span<Vector3> colors, Vector3 scale)
+    {
+        ref Vector3 color = ref MemoryMarshal.GetReference(colors);
+
+        for (int index = 0; index < colors.Length; index++)
+        {
+            color *= scale;
+            color = ref Unsafe.Add(ref color, 1);
+        }
+    }
+
+    /// <summary>
+    /// Multiplies each of <paramref name="colors"/> by the spot colorant of <paramref name="solid"/> laid down by its
+    /// tint: the share of the way from the paper to the solid is the luminance the DeviceGray profile gives the gray
+    /// level 1 − tint, between its paper and its black, from the CIE XYZ of that gray in <paramref name="grayColors"/>.
+    /// </summary>
+    private void MixSpot(in Span<Vector3> colors, in ReadOnlySpan<float> tints, int tintStride, in ReadOnlySpan<Vector3> grayColors, Vector3 solid)
+    {
+        Vector3 absorption = Vector3.One - solid;
+        ref Vector3 color = ref MemoryMarshal.GetReference(colors);
+        ref Vector3 grayColor = ref MemoryMarshal.GetReference(grayColors);
+        ref float tint = ref MemoryMarshal.GetReference(tints);
+
+        for (int index = 0; index < colors.Length; index++)
+        {
             if (tint > 0)
             {
-                mixed *= Vector4.One - (GetInkAmount(tint) * (Vector4.One - _solids[spot]));
+                float inkAmount = (_grayPaperLuminance - grayColor.Y) * _inverseGrayLuminanceRange;
+                color *= Vector3.One - (inkAmount * absorption);
             }
+
+            color = ref Unsafe.Add(ref color, 1);
+            grayColor = ref Unsafe.Add(ref grayColor, 1);
+            tint = ref Unsafe.Add(ref tint, tintStride);
         }
-
-        Vector4 result = mixed * _paper;
-
-        _fromProfileConnection.Convert(ref Unsafe.As<Vector4, float>(ref result), ref destination);
     }
 
-    /// <summary>
-    /// Returns the share of the way from the paper to the solid a tint lays down: the luminance the DeviceGray profile
-    /// gives the gray level 1 − <paramref name="tint"/>, between its paper and its black.
-    /// </summary>
-    private float GetInkAmount(float tint) => (_grayPaperLuminance - GetGrayLuminance(1 - Math.Min(tint, 1f))) * _inverseGrayLuminanceRange;
-
-    private float GetGrayLuminance(float gray) => Convert(_grayToProfileConnection, ref gray).Y;
+    private float GetGrayLuminance(float gray, SnapScratchBuffer scratch) => Convert(_grayToProfileConnection, [gray], scratch).Y;
 
     /// <summary>
     /// Returns the CIE XYZ of <paramref name="colorant"/>'s alternate color at tint 1, relative to the alternate's paper:
     /// through the Separation space showing it alone when it has one, the DeviceN space naming it otherwise.
     /// </summary>
-    private static Vector4 GetSolid(PdfNamedColorant colorant, in SnapColorConverterKey key, PdfSnapCache cache)
+    private static Vector3 GetSolid(PdfNamedColorant colorant, in SnapColorConverterKey key, PdfSnapCache cache, SnapScratchBuffer scratch)
     {
         PdfColorSpaceConverter colorSpace;
         PdfColorSpaceConverter alternateSpace;
@@ -105,15 +174,12 @@ internal sealed class SnapSpotMixer
             component = colorant.Component;
         }
 
-        SnapColorConverter toProfileConnection = GetToProfileConnection(colorSpace, key.SourceDeviceColorMapping, key, cache);
-        SnapColorConverter alternateToProfileConnection = GetToProfileConnection(alternateSpace, key.SourceDeviceColorMapping, key, cache);
+        SnapColorConverter toProfileConnection = GetToProfileConnection(colorSpace, key.SourceDeviceColorMapping, key, cache, scratch);
+        SnapColorConverter alternateToProfileConnection = GetToProfileConnection(alternateSpace, key.SourceDeviceColorMapping, key, cache, scratch);
         var tints = new float[toProfileConnection.SourceComponentCount];
         tints[component] = 1;
 
-        Vector4 solid = Convert(toProfileConnection, ref tints[0]) / GetProfileConnectionPaper(alternateToProfileConnection, alternateSpace);
-        solid.W = 1f;
-
-        return solid;
+        return Convert(toProfileConnection, tints, scratch) / GetProfileConnectionPaper(alternateToProfileConnection, alternateSpace, scratch);
     }
 
     /// <summary>
@@ -124,7 +190,8 @@ internal sealed class SnapSpotMixer
         PdfColorSpaceConverter colorSpace,
         PdfDeviceColorMapping mapping,
         in SnapColorConverterKey key,
-        PdfSnapCache cache)
+        PdfSnapCache cache,
+        SnapScratchBuffer scratch)
     {
         SnapColorConverterKey toProfileConnectionKey = new(
             colorSpace,
@@ -137,28 +204,26 @@ internal sealed class SnapSpotMixer
             PdfDeviceColorMapping.None,
             SnapSpotColorants.Empty);
 
-        return cache.GetColorConverter(toProfileConnectionKey);
+        return cache.GetColorConverter(toProfileConnectionKey, scratch);
     }
 
-    private static Vector4 Convert(SnapColorConverter toProfileConnection, ref float components)
+    private static Vector3 Convert(SnapColorConverter toProfileConnection, in ReadOnlySpan<float> components, SnapScratchBuffer scratch)
     {
-        Vector4 color = Vector4.Zero;
+        Span<Vector3> color = stackalloc Vector3[1];
+        toProfileConnection.ConvertColor(components, MemoryMarshal.Cast<Vector3, float>(color), scratch);
 
-        toProfileConnection.Convert(ref components, ref Unsafe.As<Vector4, float>(ref color));
-
-        return color;
+        return color[0];
     }
 
     /// <summary>
-    /// Returns the CIE XYZ of the paper of <paramref name="colorSpace"/>, its fourth component 1.
+    /// Returns the CIE XYZ of the paper of <paramref name="colorSpace"/>.
     /// </summary>
-    private static Vector4 GetProfileConnectionPaper(SnapColorConverter toProfileConnection, PdfColorSpaceConverter colorSpace)
+    private static Vector3 GetProfileConnectionPaper(SnapColorConverter toProfileConnection, PdfColorSpaceConverter colorSpace, SnapScratchBuffer scratch)
     {
-        Vector4 paperComponents = GetPaper(colorSpace);
-        Vector4 paper = Convert(toProfileConnection, ref Unsafe.As<Vector4, float>(ref paperComponents));
-        paper.W = 1f;
+        Span<Vector4> paper = stackalloc Vector4[1];
+        paper[0] = GetPaper(colorSpace);
 
-        return paper;
+        return Convert(toProfileConnection, MemoryMarshal.Cast<Vector4, float>(paper), scratch);
     }
 
     /// <summary>

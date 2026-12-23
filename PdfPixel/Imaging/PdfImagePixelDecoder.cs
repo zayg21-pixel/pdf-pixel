@@ -8,6 +8,9 @@ using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
 using PdfPixel.Objects;
 using System;
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Imaging;
 
@@ -135,7 +138,7 @@ internal static class PdfImagePixelDecoder
         }
 
         PdfImageSourceSteps colorSteps = PdfImageSourceSteps.ForColors(samples, decode, colorKey, palette);
-        PdfColorSampler sampler = CreateRgbSampler(componentColorSpace, parameters);
+        IPdfColorTransform rgbTransform = CreateRgbTransform(componentColorSpace, parameters);
 
         using PdfImageOutputRows colors = CreateOutputRows(colorSteps, decoder, readsAlpha: false, invertsSamples: false, samples, outputSize, observer, memoryPool);
         (PdfImageOutputRows? mask, PdfColor? matte) = CreateMask(decoder, maskDecoder, decodeInfo, decode, palette, parameters, outputSize, observer, memoryPool);
@@ -153,7 +156,7 @@ internal static class PdfImagePixelDecoder
                 componentRanges = PdfImageSourceSteps.GetComponentRanges(componentColorSpace, colorSteps.ComponentCount);
             }
 
-            return ConvertPixels(colors, colorSteps, colorKey != null, mask, matte, componentRanges, sampler, outputSize);
+            return ConvertPixels(colors, colorSteps, colorKey != null, mask, matte, componentRanges, rgbTransform, outputSize, memoryPool);
         }
         finally
         {
@@ -233,14 +236,21 @@ internal static class PdfImagePixelDecoder
         PdfImageOutputRows? mask,
         PdfColor? matte,
         PdfRange[]? componentRanges,
-        PdfColorSampler sampler,
-        in PdfIntegerSize outputSize)
+        IPdfColorTransform rgbTransform,
+        in PdfIntegerSize outputSize,
+        PdfMemoryPool memoryPool)
     {
         int componentCount = colorSteps.ComponentCount;
         int channelCount = colorSteps.ChannelCount;
-        var components = new float[componentCount];
-        var rgb = new float[RgbComponentCount];
-        PdfImageSamples pixels = new(outputSize.Width, outputSize.Height, PdfImageSampleFormat.Integer, 8, RgbaChannels, isPremultiplied: false);
+        int width = outputSize.Width;
+        int transformLength = width * Unsafe.SizeOf<Vector4>();
+        int rgbLength = width * RgbComponentCount * sizeof(float);
+        int componentsLength = width * componentCount * sizeof(float);
+        using PdfMemoryBlock block = memoryPool.Rent(transformLength + rgbLength + componentsLength, (int)PdfMemoryCategory.ImageRows);
+        Span<Vector4> transformBuffer = MemoryMarshal.Cast<byte, Vector4>(block.Span.Slice(0, transformLength));
+        Span<float> rgb = MemoryMarshal.Cast<byte, float>(block.Span.Slice(transformLength, rgbLength));
+        Span<float> components = MemoryMarshal.Cast<byte, float>(block.Span.Slice(transformLength + rgbLength, componentsLength));
+        PdfImageSamples pixels = new(width, outputSize.Height, PdfImageSampleFormat.Integer, 8, RgbaChannels, isPremultiplied: false);
 
         for (int y = 0; y < outputSize.Height; y++)
         {
@@ -254,15 +264,15 @@ internal static class PdfImagePixelDecoder
 
             Span<byte> pixelRow = pixels.GetRow(y);
 
-            for (int x = 0; x < outputSize.Width; x++)
+            for (int x = 0; x < width; x++)
             {
-                int offset = x * channelCount;
+                Span<float> pixelComponents = components.Slice(x * componentCount, componentCount);
                 float shape = 1f;
                 float maskAlpha = 1f;
 
                 if (hasColorKey)
                 {
-                    shape = colorRow[offset + componentCount];
+                    shape = colorRow[(x * channelCount) + componentCount];
                 }
 
                 if (mask != null)
@@ -270,20 +280,28 @@ internal static class PdfImagePixelDecoder
                     maskAlpha = maskRow[x];
                 }
 
-                colorRow.Slice(offset, componentCount).CopyTo(components);
+                colorRow.Slice(x * channelCount, componentCount).CopyTo(pixelComponents);
 
                 if (matte != null && componentRanges != null)
                 {
-                    Unblend(components, matte.Value.Components.Span, componentRanges, maskAlpha);
+                    Unblend(pixelComponents, matte.Value.Components.Span, componentRanges, maskAlpha);
                 }
 
-                sampler.Sample(ref components[0], ref rgb[0]);
+                pixelRow[(x * RgbaChannelCount) + RgbComponentCount] = ToByte(shape * maskAlpha);
+            }
 
-                int pixelOffset = x * RgbaChannelCount;
-                pixelRow[pixelOffset] = ToByte(rgb[0]);
-                pixelRow[pixelOffset + 1] = ToByte(rgb[1]);
-                pixelRow[pixelOffset + 2] = ToByte(rgb[2]);
-                pixelRow[pixelOffset + 3] = ToByte(shape * maskAlpha);
+            ref float rgbColor = ref MemoryMarshal.GetReference(rgb);
+            ref byte pixel = ref MemoryMarshal.GetReference(pixelRow);
+
+            rgbTransform.Transform(ref MemoryMarshal.GetReference(components), componentCount, ref rgbColor, RgbComponentCount, width, transformBuffer);
+
+            for (int x = 0; x < width; x++)
+            {
+                pixel = ToByte(rgbColor);
+                Unsafe.Add(ref pixel, 1) = ToByte(Unsafe.Add(ref rgbColor, 1));
+                Unsafe.Add(ref pixel, 2) = ToByte(Unsafe.Add(ref rgbColor, 2));
+                rgbColor = ref Unsafe.Add(ref rgbColor, RgbComponentCount);
+                pixel = ref Unsafe.Add(ref pixel, RgbaChannelCount);
             }
         }
 
@@ -294,7 +312,7 @@ internal static class PdfImagePixelDecoder
     /// Recovers colors preblended with the matte (ISO 32000-2 11.6.5.2): c = m + (c' - m) / a, within the range of each
     /// component.
     /// </summary>
-    private static void Unblend(float[] components, in ReadOnlySpan<float> matte, PdfRange[] componentRanges, float alpha)
+    private static void Unblend(in Span<float> components, in ReadOnlySpan<float> matte, PdfRange[] componentRanges, float alpha)
     {
         float inverseAlpha = (alpha > 0) ? 1 / alpha : 0;
 
@@ -307,21 +325,20 @@ internal static class PdfImagePixelDecoder
     }
 
     /// <summary>
-    /// Returns the sampler converting colors of <paramref name="colorSpace"/> into DeviceRGB, device color spaces
+    /// Returns the transform converting colors of <paramref name="colorSpace"/> into DeviceRGB, device color spaces
     /// through the mapping of <paramref name="parameters"/>.
     /// </summary>
-    private static PdfColorSampler CreateRgbSampler(PdfColorSpaceConverter colorSpace, PdfImageDecodingParameters parameters)
+    private static IPdfColorTransform CreateRgbTransform(PdfColorSpaceConverter colorSpace, PdfImageDecodingParameters parameters)
     {
         PdfColorSpaceConverter deviceRgb = PdfColorSpaceResolver.ResolveDeviceConverter(PdfColorSpaceType.DeviceRGB);
-        IPdfColorTransform transform = PdfColorTransformFactory.Create(
+
+        return PdfColorTransformFactory.Create(
             colorSpace,
             parameters.DeviceColorMapping,
             deviceRgb,
             parameters.DeviceColorMapping,
             parameters.RenderingIntent,
             parameters.UseBlackPointCompensation);
-
-        return new PdfColorSampler([transform]);
     }
 
     /// <summary>

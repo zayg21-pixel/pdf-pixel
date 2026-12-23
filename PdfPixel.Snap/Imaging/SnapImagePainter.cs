@@ -94,7 +94,7 @@ internal sealed class SnapImagePainter : ISnapRowPainter, IDisposable
                 Unblend(values, maskValues, _matte.Value.Components.Span, channelCount, count);
             }
 
-            _converter.ConvertRow(values, channelCount, colors, count);
+            _converter.ConvertRow(values, channelCount, colors, count, _surface.Scratch.GetColorConversion(_converter.GetBufferLength(count)));
         }
 
         SnapRowValues colorValues;

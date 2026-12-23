@@ -36,8 +36,9 @@ internal sealed class SnapGradientRamp : IDisposable
         float? filterWidth,
         SnapColorConverter converter,
         int componentCount,
-        PdfMemoryPool memoryPool)
+        SnapScratchBuffer scratch)
     {
+        PdfMemoryPool memoryPool = scratch.MemoryPool;
         int entriesPerPixel = antiAlias ? FilteredEntriesPerPixel : 1;
         float intervalCount = MathF.Min(MaximumEntryCount - 1, MathF.Ceiling(deviceLength * entriesPerPixel));
 
@@ -47,19 +48,22 @@ internal sealed class SnapGradientRamp : IDisposable
         _halfSpanScale = _lastEntry / 2;
         _colors = memoryPool.Rent(_entryCount * componentCount * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
 
-        int sourceComponentCount = Math.Max(function.ComponentCount, converter.SourceComponentCount);
-        using PdfMemoryBlock componentsBlock = memoryPool.Rent(Math.Max(1, sourceComponentCount) * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
-        ref float components = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<byte, float>(componentsBlock.Span));
+        int sourceStride = Math.Max(1, Math.Max(function.ComponentCount, converter.SourceComponentCount));
+        using PdfMemoryBlock componentsBlock = memoryPool.Rent(_entryCount * sourceStride * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
+        Span<float> components = MemoryMarshal.Cast<byte, float>(componentsBlock.Span);
         Span<float> colors = MemoryMarshal.Cast<byte, float>(_colors.Span);
 
+        ref float entryComponents = ref MemoryMarshal.GetReference(components);
         float inverseLastEntry = 1f / _lastEntry;
 
-        for (int entry = 0; entry < _entryCount; entry++)
+        for (int index = 0; index < _entryCount; index++)
         {
-            float input = domain.Denormalize(entry * inverseLastEntry);
-            function.Evaluate(ref input, ref components);
-            converter.Convert(ref components, ref Unsafe.Add(ref MemoryMarshal.GetReference(colors), entry * componentCount));
+            float input = domain.Denormalize(index * inverseLastEntry);
+            function.Evaluate(ref input, ref entryComponents);
+            entryComponents = ref Unsafe.Add(ref entryComponents, sourceStride);
         }
+
+        converter.ConvertRow(components, sourceStride, colors, _entryCount, scratch.GetColorConversion(converter.GetBufferLength(_entryCount)));
 
         if (antiAlias)
         {

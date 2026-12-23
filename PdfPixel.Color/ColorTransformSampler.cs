@@ -42,13 +42,17 @@ public sealed class ColorTransformSampler
 #endif
     public Vector4 Sample(in ReadOnlySpan<float> source)
     {
+        Vector4 color;
+
         if (_sourceOverride != null)
         {
-            return ColorTransform.Transform(ColorVectorUtilities.ToVector4WithOnePadding(_sourceOverride(source)));
+            color = ColorVectorUtilities.ToVector4WithOnePadding(_sourceOverride(source));
         }
         else
         {
-            return ColorTransform.Transform(ColorVectorUtilities.ToVector4WithOnePadding(source));
+            color = ColorVectorUtilities.ToVector4WithOnePadding(source);
         }
+
+        return ColorTransform.Transform(color);
     }
 }

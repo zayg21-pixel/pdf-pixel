@@ -5,6 +5,7 @@ using PdfPixel.Rendering;
 using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Transparency;
 using System;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -99,13 +100,13 @@ internal sealed class SnapColorConverter
     }
 
     /// <summary>
-    /// Gets the number of components <see cref="Convert"/> reads: the source's process components, then its spot
+    /// Gets the number of components <see cref="ConvertRow"/> reads for each color: the source's process components, then its spot
     /// colorants.
     /// </summary>
     public int SourceComponentCount { get; }
 
     /// <summary>
-    /// Gets whether <see cref="Convert"/> copies the components unchanged.
+    /// Gets whether <see cref="ConvertRow"/> copies the components unchanged.
     /// </summary>
     public bool IsIdentity { get; }
 
@@ -130,7 +131,7 @@ internal sealed class SnapColorConverter
 
             source.Clear();
             components.Slice(0, Math.Min(components.Length, source.Length)).CopyTo(source);
-            _deviceCmykTransform.Transform(ref MemoryMarshal.GetReference(source), ref MemoryMarshal.GetReference(deviceCmyk));
+            _deviceCmykTransform.Transform(source, deviceCmyk);
 
             for (int component = 0; component < deviceCmyk.Length; component++)
             {
@@ -145,60 +146,43 @@ internal sealed class SnapColorConverter
     }
 
     /// <summary>
-    /// Converts the <see cref="SourceComponentCount"/> components at <paramref name="components"/> into
-    /// <paramref name="destination"/>.
+    /// Returns the number of bytes the conversion of <paramref name="count"/> colors works in.
     /// </summary>
-    public void Convert(ref float components, ref float destination)
+    public int GetBufferLength(int count)
     {
+        int length = count * (Unsafe.SizeOf<Vector4>() + sizeof(int) + (SourceComponentCount * sizeof(float)));
+
         if (_spotMixer != null)
         {
-            _spotMixer.Mix(ref components, ref destination);
-        }
-        else if (_colorantComponents != null)
-        {
-            WriteColorants(_colorantComponents, ref components, ref destination);
-        }
-        else
-        {
-            if (IsIdentity)
-            {
-                Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref destination), ref Unsafe.As<float, byte>(ref components), _processByteCount);
-            }
-            else
-            {
-                _colorTransform.Transform(ref components, ref destination);
-            }
-
-            if (_copiesSpotColorants)
-            {
-                CopySpotColorants(ref components, ref destination);
-            }
-            else if (_componentCount > _processComponentCount)
-            {
-                float spotTint = _paintsAllSpotColorants ? components : 0;
-
-                for (int component = _processComponentCount; component < _componentCount; component++)
-                {
-                    Unsafe.Add(ref destination, component) = spotTint;
-                }
-            }
+            length += _spotMixer.GetBufferLength(count);
         }
 
-        if (_transferFunction != null)
-        {
-            ApplyTransferFunction(_transferFunction, ref destination);
-        }
+        return length;
+    }
+
+    /// <summary>
+    /// Converts a single color into <paramref name="destination"/>, the components <paramref name="components"/> lacks
+    /// taken as 0.
+    /// </summary>
+    public void ConvertColor(in ReadOnlySpan<float> components, in Span<float> destination, SnapScratchBuffer scratch)
+    {
+        Span<float> source = stackalloc float[Math.Max(1, SourceComponentCount)];
+
+        source.Clear();
+        components.Slice(0, Math.Min(components.Length, SourceComponentCount)).CopyTo(source);
+        ConvertRow(source, source.Length, destination, count: 1, scratch.GetColorConversion(GetBufferLength(1)));
     }
 
     /// <summary>
     /// Converts <paramref name="count"/> colors of <see cref="SourceComponentCount"/> components, starting
     /// <paramref name="sourceStride"/> values apart in <paramref name="source"/>, into consecutive colors of
-    /// <paramref name="destination"/>; a color equal to the one before it takes its converted color.
+    /// <paramref name="destination"/>; a run of equal colors is converted once. <paramref name="buffer"/> is the
+    /// <see cref="GetBufferLength"/> bytes the conversion works in.
     /// </summary>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public void ConvertRow(in ReadOnlySpan<float> source, int sourceStride, in Span<float> destination, int count)
+    public void ConvertRow(in ReadOnlySpan<float> source, int sourceStride, in Span<float> destination, int count, in Span<byte> buffer)
     {
         if (count <= 0)
         {
@@ -212,30 +196,131 @@ internal sealed class SnapColorConverter
         else
         {
             int sourceComponentCount = SourceComponentCount;
-            int componentCount = _componentCount;
+            var sourceByteCount = (uint)(sourceComponentCount * sizeof(float));
+            int vectorsLength = count * Unsafe.SizeOf<Vector4>();
+            int runStartsLength = count * sizeof(int);
+            int runColorsLength = count * sourceComponentCount * sizeof(float);
+            Span<Vector4> vectors = MemoryMarshal.Cast<byte, Vector4>(buffer.Slice(0, vectorsLength));
+            Span<int> runStarts = MemoryMarshal.Cast<byte, int>(buffer.Slice(vectorsLength, runStartsLength));
+            Span<float> runColors = MemoryMarshal.Cast<byte, float>(buffer.Slice(vectorsLength + runStartsLength, runColorsLength));
+            Span<byte> mixerBuffer = buffer.Slice(vectorsLength + runStartsLength + runColorsLength);
             ref float components = ref MemoryMarshal.GetReference(source);
-            ref float color = ref MemoryMarshal.GetReference(destination);
-            ref float convertedComponents = ref components;
-            ref float convertedColor = ref color;
+            ref float runColor = ref MemoryMarshal.GetReference(runColors);
+            ref float nextRunColor = ref runColor;
+            ref int runStart = ref MemoryMarshal.GetReference(runStarts);
+            int runCount = 0;
 
-            Convert(ref components, ref color);
-
-            for (int index = 1; index < count; index++)
+            for (int index = 0; index < count; index++)
             {
-                components = ref Unsafe.Add(ref components, sourceStride);
-                color = ref Unsafe.Add(ref color, componentCount);
-
-                if (SnapComponents.AreEqual(ref components, ref convertedComponents, sourceComponentCount))
+                if (runCount == 0 || !SnapComponents.AreEqual(ref components, ref runColor, sourceComponentCount))
                 {
-                    Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref color), ref Unsafe.As<float, byte>(ref convertedColor), _componentByteCount);
+                    runColor = ref nextRunColor;
+                    Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref runColor), ref Unsafe.As<float, byte>(ref components), sourceByteCount);
+                    runStart = index;
+                    nextRunColor = ref Unsafe.Add(ref nextRunColor, sourceComponentCount);
+                    runStart = ref Unsafe.Add(ref runStart, 1);
+                    runCount++;
                 }
-                else
+
+                components = ref Unsafe.Add(ref components, sourceStride);
+            }
+
+            ConvertColors(runColors, destination, runCount, vectors, mixerBuffer);
+
+            if (runCount < count)
+            {
+                SpreadRuns(ref MemoryMarshal.GetReference(destination), runStarts.Slice(0, runCount), count);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Converts <paramref name="count"/> consecutive colors.
+    /// </summary>
+    private void ConvertColors(in ReadOnlySpan<float> sourceColors, in Span<float> destinationColors, int count, in Span<Vector4> vectors, in Span<byte> mixerBuffer)
+    {
+        int sourceComponentCount = SourceComponentCount;
+        int componentCount = _componentCount;
+        ref float source = ref MemoryMarshal.GetReference(sourceColors);
+        ref float destination = ref MemoryMarshal.GetReference(destinationColors);
+
+        if (_spotMixer != null)
+        {
+            _spotMixer.Mix(sourceColors, sourceComponentCount, destinationColors, count, mixerBuffer);
+        }
+        else if (_colorantComponents != null)
+        {
+            ref float components = ref source;
+            ref float color = ref destination;
+
+            for (int index = 0; index < count; index++)
+            {
+                WriteColorants(_colorantComponents, ref components, ref color);
+                components = ref Unsafe.Add(ref components, sourceComponentCount);
+                color = ref Unsafe.Add(ref color, componentCount);
+            }
+        }
+        else
+        {
+            if (IsIdentity)
+            {
+                ref float components = ref source;
+                ref float color = ref destination;
+
+                for (int index = 0; index < count; index++)
                 {
-                    Convert(ref components, ref color);
-                    convertedComponents = ref components;
-                    convertedColor = ref color;
+                    Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref color), ref Unsafe.As<float, byte>(ref components), _processByteCount);
+                    components = ref Unsafe.Add(ref components, sourceComponentCount);
+                    color = ref Unsafe.Add(ref color, componentCount);
                 }
             }
+            else
+            {
+                _colorTransform.Transform(ref source, sourceComponentCount, ref destination, componentCount, count, vectors);
+            }
+
+            if (componentCount > _processComponentCount)
+            {
+                WriteSpotColorants(ref source, ref destination, count);
+            }
+        }
+
+        if (_transferFunction != null)
+        {
+            ref float color = ref destination;
+
+            for (int index = 0; index < count; index++)
+            {
+                ApplyTransferFunction(_transferFunction, ref color);
+                color = ref Unsafe.Add(ref color, componentCount);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Copies the first of the <paramref name="count"/> colors at <paramref name="destination"/>, one for each of
+    /// <paramref name="runStarts"/>, over their runs, the last one first, as a run never starts before its color.
+    /// </summary>
+    private void SpreadRuns(ref float destination, in ReadOnlySpan<int> runStarts, int count)
+    {
+        int componentCount = _componentCount;
+        int lastRun = runStarts.Length - 1;
+        int runEnd = count;
+        ref int runStart = ref Unsafe.Add(ref MemoryMarshal.GetReference(runStarts), lastRun);
+        ref float runColor = ref Unsafe.Add(ref destination, lastRun * componentCount);
+        ref float color = ref Unsafe.Add(ref destination, (count - 1) * componentCount);
+
+        for (int run = lastRun; run >= 0; run--)
+        {
+            for (int index = runEnd - 1; index >= runStart; index--)
+            {
+                Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref color), ref Unsafe.As<float, byte>(ref runColor), _componentByteCount);
+                color = ref Unsafe.Subtract(ref color, componentCount);
+            }
+
+            runEnd = runStart;
+            runStart = ref Unsafe.Subtract(ref runStart, 1);
+            runColor = ref Unsafe.Subtract(ref runColor, componentCount);
         }
     }
 
@@ -261,13 +346,36 @@ internal sealed class SnapColorConverter
         }
     }
 
-    private void CopySpotColorants(ref float components, ref float destination)
+    private void WriteSpotColorants(ref float source, ref float destination, int count)
     {
-        ref float sourceSpots = ref Unsafe.Add(ref components, _sourceProcessComponentCount);
-        ref float targetSpots = ref Unsafe.Add(ref destination, _processComponentCount);
-        var spotByteCount = (uint)((_componentCount - _processComponentCount) * sizeof(float));
+        int sourceComponentCount = SourceComponentCount;
+        int componentCount = _componentCount;
+        int spotCount = componentCount - _processComponentCount;
+        var spotByteCount = (uint)(spotCount * sizeof(float));
 
-        Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref targetSpots), ref Unsafe.As<float, byte>(ref sourceSpots), spotByteCount);
+        ref float components = ref source;
+        ref float targetSpots = ref Unsafe.Add(ref destination, _processComponentCount);
+
+        for (int index = 0; index < count; index++)
+        {
+            if (_copiesSpotColorants)
+            {
+                ref float sourceSpots = ref Unsafe.Add(ref components, _sourceProcessComponentCount);
+                Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref targetSpots), ref Unsafe.As<float, byte>(ref sourceSpots), spotByteCount);
+            }
+            else
+            {
+                float spotTint = _paintsAllSpotColorants ? components : 0;
+
+                for (int spot = 0; spot < spotCount; spot++)
+                {
+                    Unsafe.Add(ref targetSpots, spot) = spotTint;
+                }
+            }
+
+            components = ref Unsafe.Add(ref components, sourceComponentCount);
+            targetSpots = ref Unsafe.Add(ref targetSpots, componentCount);
+        }
     }
 
     private void WriteColorants(PdfColorantComponent[] colorantComponents, ref float components, ref float destination)

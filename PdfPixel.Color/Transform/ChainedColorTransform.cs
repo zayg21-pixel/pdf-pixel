@@ -47,28 +47,18 @@ public sealed class ChainedColorTransform : IColorTransform
     public bool IsIdentity { get; }
 
     /// <summary>
-    /// Applies the chained color transforms to the specified color vector in sequence.
+    /// Applies the chained color transforms to the specified color vectors in sequence.
     /// </summary>
-    /// <param name="color">The input color as a <see cref="Vector4"/>.</param>
-    /// <returns>The transformed color as a <see cref="Vector4"/> after all chained transforms are applied.</returns>
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+    /// <param name="colors">The color vectors to replace by the ones all chained transforms were applied to.</param>
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public Vector4 Transform(Vector4 color)
+    public void Transform(Span<Vector4> colors)
     {
-        if (IsIdentity)
-        {
-            return color;
-        }
-
         for (int i = 0; i < _transforms.Length; i++)
         {
-            color = _transforms[i].Transform(color);
+            _transforms[i].Transform(colors);
         }
-
-        return color;
     }
 
     private static void Append(List<IColorTransform> chain, IColorTransform transform)

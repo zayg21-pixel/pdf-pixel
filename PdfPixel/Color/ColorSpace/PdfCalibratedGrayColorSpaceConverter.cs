@@ -1,6 +1,5 @@
+using PdfPixel.Color.Icc;
 using PdfPixel.Color.Transform;
-using System.Numerics;
-using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Color.ColorSpace;
 
@@ -37,15 +36,7 @@ public sealed class PdfCalibratedGrayColorSpaceConverter : PdfCalibratedColorSpa
 
     /// <inheritdoc />
     public override ChainedColorTransform GetProfileConnectionTransform(PdfDeviceColorMapping mapping, PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
-    {
-        FunctionColorTransform grayToRgbTransform = new(
-#if !NETSTANDARD2_0
-            [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-            (x) => new Vector4(x.X, x.X, x.X, 1f));
-
-        return new ChainedColorTransform(grayToRgbTransform, GetToXyzTransform(renderingIntent));
-    }
+        => new(IccTransforms.GrayToRgbTransform, GetToXyzTransform(renderingIntent));
 
     /// <inheritdoc />
     public override ChainedColorTransform GetFromProfileConnectionTransform(PdfDeviceColorMapping mapping, PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)

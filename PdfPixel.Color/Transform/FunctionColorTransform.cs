@@ -1,5 +1,5 @@
-﻿using System.Numerics;
-using System.Runtime.CompilerServices;
+﻿using System;
+using System.Numerics;
 
 namespace PdfPixel.Color.Transform;
 
@@ -13,21 +13,12 @@ public sealed class FunctionColorTransform : IColorTransform
     /// <summary>
     /// Initializes a new instance of the <see cref="FunctionColorTransform"/> class with the specified pixel processor function.
     /// </summary>
-    /// <param name="function">A delegate that processes and transforms a color vector.</param>
+    /// <param name="function">A delegate that transforms color vectors in place.</param>
     public FunctionColorTransform(PixelProcessorFunction function) => _function = function;
 
     /// <inheritdoc/>
     public bool IsIdentity => false;
 
-    /// <summary>
-    /// Transforms the input color vector using the provided pixel processor function.
-    /// </summary>
-    /// <param name="color">The input color vector.</param>
-    /// <returns>The transformed color vector.</returns>
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-#endif
-    public Vector4 Transform(Vector4 color) => _function(color);
+    /// <inheritdoc/>
+    public void Transform(Span<Vector4> colors) => _function(colors);
 }

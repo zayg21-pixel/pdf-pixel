@@ -28,6 +28,7 @@ internal sealed class SnapMeshRows : IDisposable
     private readonly PdfMemoryBlock _components;
     private readonly PdfMemoryBlock _colors;
     private readonly PdfMemoryBlock _shapes;
+    private readonly SnapScratchBuffer _scratch;
     private int _nextRow;
     private int _activeCount;
 
@@ -41,8 +42,10 @@ internal sealed class SnapMeshRows : IDisposable
         SnapGradientRamp? ramp,
         bool antiAlias,
         int componentCount,
-        PdfMemoryPool memoryPool)
+        SnapScratchBuffer scratch)
     {
+        PdfMemoryPool memoryPool = scratch.MemoryPool;
+        _scratch = scratch;
         _mesh = mesh;
         _meshBounds = meshBounds;
         _converter = converter;
@@ -259,7 +262,8 @@ internal sealed class SnapMeshRows : IDisposable
             _componentCount,
             _components,
             _colors,
-            _shapes);
+            _shapes,
+            _scratch);
 
         SnapFullCoverage.FillTriangle(triangle, rowBounds, ref sink);
     }

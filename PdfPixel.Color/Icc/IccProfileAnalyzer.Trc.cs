@@ -28,13 +28,18 @@ public static partial class IccProfileAnalyzer
     /// </summary>
     private static bool IsSrgbTrc(IIccTrc trc)
     {
-        for (int i = 0; i < TrcComparisonPoints; i++)
-        {
-            float x = i / (float)(TrcComparisonPoints - 1);
-            Vector4 luminance = new(0f, trc.Evaluate(x), 0f, 1f);
-            float encoded = IccTransforms.XyzD50ToSrgbGrayTransform.Transform(luminance).X;
+        var colors = new Vector4[TrcComparisonPoints];
 
-            if (Math.Abs(encoded - x) > TrcTolerance)
+        for (int i = 0; i < colors.Length; i++)
+        {
+            colors[i] = new Vector4(0f, trc.Evaluate(i / (float)(TrcComparisonPoints - 1)), 0f, 1f);
+        }
+
+        IccTransforms.XyzD50ToSrgbGrayTransform.Transform(colors);
+
+        for (int i = 0; i < colors.Length; i++)
+        {
+            if (Math.Abs(colors[i].X - (i / (float)(TrcComparisonPoints - 1))) > TrcTolerance)
             {
                 return false;
             }

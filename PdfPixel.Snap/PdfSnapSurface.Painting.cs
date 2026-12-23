@@ -10,7 +10,6 @@ using PdfPixel.Snap.Rasterization;
 using PdfPixel.Snap.Transparency;
 using System;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 
 namespace PdfPixel.Snap;
 
@@ -254,12 +253,7 @@ public sealed partial class PdfSnapSurface
     private float ConvertPaintColor(PdfPaint paint, in Span<float> color)
     {
         SnapColorConverter converter = GetTargetConverter(paint);
-        ReadOnlySpan<float> components = paint.Color.Components.Span;
-        Span<float> source = stackalloc float[Math.Max(1, converter.SourceComponentCount)];
-
-        source.Clear();
-        components.Slice(0, Math.Min(components.Length, converter.SourceComponentCount)).CopyTo(source);
-        converter.Convert(ref MemoryMarshal.GetReference(source), ref MemoryMarshal.GetReference(color));
+        converter.ConvertColor(paint.Color.Components.Span, color, Scratch);
 
         return paint.Alpha;
     }

@@ -1,5 +1,6 @@
 using PdfPixel.Color.ColorSpace;
 using System;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -39,19 +40,27 @@ public sealed class PdfPaletteColorTransform : IPdfColorTransform
 
         _highestIndex = palette.HighestIndex;
         OutputComponentCount = baseTransform.OutputComponentCount;
-        _colors = new float[(_highestIndex + 1) * OutputComponentCount];
+        int colorCount = _highestIndex + 1;
+        _colors = new float[colorCount * OutputComponentCount];
         _colorByteCount = (uint)(OutputComponentCount * sizeof(float));
 
-        var baseColor = new float[Math.Max(1, baseTransform.InputComponentCount)];
+        int baseComponentCount = Math.Max(1, baseTransform.InputComponentCount);
+        var baseColors = new float[colorCount * baseComponentCount];
 
-        for (int index = 0; index <= _highestIndex; index++)
+        for (int index = 0; index < colorCount; index++)
         {
             ReadOnlySpan<float> components = palette.GetColor(index).Components.Span;
 
-            Array.Clear(baseColor, 0, baseColor.Length);
-            components.Slice(0, Math.Min(components.Length, baseColor.Length)).CopyTo(baseColor);
-            baseTransform.Transform(ref baseColor[0], ref _colors[index * OutputComponentCount]);
+            components.Slice(0, Math.Min(components.Length, baseComponentCount)).CopyTo(baseColors.AsSpan(index * baseComponentCount));
         }
+
+        baseTransform.Transform(
+            ref MemoryMarshal.GetReference(baseColors.AsSpan()),
+            baseComponentCount,
+            ref MemoryMarshal.GetReference(_colors.AsSpan()),
+            OutputComponentCount,
+            colorCount,
+            new Vector4[colorCount]);
     }
 
     /// <inheritdoc />
@@ -61,12 +70,20 @@ public sealed class PdfPaletteColorTransform : IPdfColorTransform
     public int OutputComponentCount { get; }
 
     /// <inheritdoc />
-    public void Transform(ref float input, ref float output)
+    public void Transform(ref float input, int inputStride, ref float output, int outputStride, int count, Span<Vector4> buffer)
     {
-        var index = (int)(input + 0.5f);
-        index = Math.Max(0, Math.Min(_highestIndex, index));
+        ref float colors = ref MemoryMarshal.GetReference(_colors.AsSpan());
 
-        ref float color = ref Unsafe.Add(ref MemoryMarshal.GetReference(_colors.AsSpan()), index * OutputComponentCount);
-        Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref output), ref Unsafe.As<float, byte>(ref color), _colorByteCount);
+        for (int index = 0; index < count; index++)
+        {
+            var paletteIndex = (int)(input + 0.5f);
+            paletteIndex = Math.Max(0, Math.Min(_highestIndex, paletteIndex));
+
+            ref float color = ref Unsafe.Add(ref colors, paletteIndex * OutputComponentCount);
+            Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref output), ref Unsafe.As<float, byte>(ref color), _colorByteCount);
+
+            input = ref Unsafe.Add(ref input, inputStride);
+            output = ref Unsafe.Add(ref output, outputStride);
+        }
     }
 }

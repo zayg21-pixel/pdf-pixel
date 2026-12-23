@@ -31,6 +31,7 @@ internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
     private readonly PdfMemoryBlock _components;
     private readonly PdfMemoryBlock _colors;
     private readonly PdfMemoryBlock _shapes;
+    private readonly SnapScratchBuffer _scratch;
     private readonly SnapMeshVertices _vertices;
 
     public SnapMeshTriangleSink(
@@ -44,7 +45,8 @@ internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
         int componentCount,
         in PdfMemoryBlock components,
         in PdfMemoryBlock colors,
-        in PdfMemoryBlock shapes)
+        in PdfMemoryBlock shapes,
+        SnapScratchBuffer scratch)
     {
         _vertices = vertices;
         _converter = converter;
@@ -64,6 +66,7 @@ internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
         _components = components;
         _colors = colors;
         _shapes = shapes;
+        _scratch = scratch;
     }
 
     /// <inheritdoc />
@@ -123,7 +126,8 @@ internal readonly struct SnapMeshTriangleSink : ISnapCoverageSink
 
             if (_ramp == null)
             {
-                _converter.ConvertRow(runComponents, _valueCount, rowColors.Slice(column * _componentCount, run.Count * _componentCount), run.Count);
+                Span<float> runColors = rowColors.Slice(column * _componentCount, run.Count * _componentCount);
+                _converter.ConvertRow(runComponents, _valueCount, runColors, run.Count, _scratch.GetColorConversion(_converter.GetBufferLength(run.Count)));
             }
         }
     }

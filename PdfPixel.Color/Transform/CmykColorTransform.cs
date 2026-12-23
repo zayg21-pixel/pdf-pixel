@@ -1,5 +1,7 @@
+using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Color.Transform;
 
@@ -71,32 +73,34 @@ public sealed class CmykColorTransform : IColorTransform
     public bool IsIdentity => false;
 
     /// <summary>
-    /// Transforms CMYK represented as vector to approximate sRGB using a polynomial model.
+    /// Transforms CMYK colors represented as vectors to approximate sRGB using a polynomial model.
     /// </summary>
-    /// <param name="color">CMYK color in range [0 - 1].</param>
-    /// <returns>sRGB color.</returns>
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+    /// <param name="colors">CMYK colors in range [0 - 1], replaced by the sRGB colors.</param>
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public Vector4 Transform(Vector4 color)
+    public void Transform(Span<Vector4> colors)
     {
-        float c = color.X;
-        float m = color.Y;
-        float y = color.Z;
-        float k = color.W;
+        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
 
-        Vector4 cmyk = color;
+        for (int index = 0; index < colors.Length; index++)
+        {
+            Vector4 cmyk = color;
+            float c = cmyk.X;
+            float m = cmyk.Y;
+            float y = cmyk.Z;
+            float k = cmyk.W;
 
-        Vector4 rWeights = R0 + (c * Rc) + (m * Rm) + (y * Ry) + (k * Rk);
-        Vector4 gWeights = G0 + (c * Gc) + (m * Gm) + (y * Gy) + (k * Gk);
-        Vector4 bWeights = B0 + (c * Bc) + (m * Bm) + (y * By) + (k * Bk);
+            Vector4 rWeights = R0 + (c * Rc) + (m * Rm) + (y * Ry) + (k * Rk);
+            Vector4 gWeights = G0 + (c * Gc) + (m * Gm) + (y * Gy) + (k * Gk);
+            Vector4 bWeights = B0 + (c * Bc) + (m * Bm) + (y * By) + (k * Bk);
 
-        float r = ColorVectorUtilities.CustomDot(rWeights, cmyk);
-        float g = ColorVectorUtilities.CustomDot(gWeights, cmyk);
-        float b = ColorVectorUtilities.CustomDot(bWeights, cmyk);
+            float r = ColorVectorUtilities.CustomDot(rWeights, cmyk);
+            float g = ColorVectorUtilities.CustomDot(gWeights, cmyk);
+            float b = ColorVectorUtilities.CustomDot(bWeights, cmyk);
 
-        return Vector4.One + new Vector4(r, g, b, 0);
+            color = Vector4.One + new Vector4(r, g, b, 0);
+            color = ref Unsafe.Add(ref color, 1);
+        }
     }
 }

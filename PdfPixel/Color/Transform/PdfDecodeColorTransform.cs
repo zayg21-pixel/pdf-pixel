@@ -1,5 +1,6 @@
 using PdfPixel.Objects;
 using System;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Color.Transform;
@@ -32,11 +33,17 @@ public sealed class PdfDecodeColorTransform : IPdfColorTransform
     public int OutputComponentCount => _decode.Length;
 
     /// <inheritdoc />
-    public void Transform(ref float input, ref float output)
+    public void Transform(ref float input, int inputStride, ref float output, int outputStride, int count, Span<Vector4> buffer)
     {
-        for (int componentIndex = 0; componentIndex < _decode.Length; componentIndex++)
+        for (int index = 0; index < count; index++)
         {
-            Unsafe.Add(ref output, componentIndex) = _decode[componentIndex].Denormalize(Unsafe.Add(ref input, componentIndex));
+            for (int componentIndex = 0; componentIndex < _decode.Length; componentIndex++)
+            {
+                Unsafe.Add(ref output, componentIndex) = _decode[componentIndex].Denormalize(Unsafe.Add(ref input, componentIndex));
+            }
+
+            input = ref Unsafe.Add(ref input, inputStride);
+            output = ref Unsafe.Add(ref output, outputStride);
         }
     }
 }

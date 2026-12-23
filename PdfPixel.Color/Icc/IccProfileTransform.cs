@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Color.Icc;
 
@@ -18,6 +19,13 @@ public sealed class IccProfileTransform
     // lut16 tags put Lab 100 at 0xFF00; the PCS transforms take it at 0xFFFF.
     private static readonly MatrixColorTransform Lut16LabToLabTransform = new(Matrix4x4.CreateScale(LabMaximum / Lut16LabMaximum));
     private static readonly MatrixColorTransform LabToLut16LabTransform = new(Matrix4x4.CreateScale(Lut16LabMaximum / LabMaximum));
+
+    // Gray as L*, with neutral a* and b*: 0.5 == 0 in the ICC 8-bit Lab encoding.
+    // A matrix because Lab to XYZ, which always follows it, starts with one: the chain multiplies the two into one.
+    private static readonly MatrixColorTransform GrayToLabTransform = new(
+        new Matrix4x4(1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.5f, 0.5f, 1f));
+
+    private static readonly FunctionColorTransform GrayToXyzTransform = new(ConvertGrayToXyz);
 
     private readonly IccLutPipeline?[] _intentLuts = new IccLutPipeline?[IntentCount];
     private readonly IColorTransform?[] _blackPointCompensationTransforms = new IColorTransform?[IntentCount];
@@ -59,31 +67,14 @@ public sealed class IccProfileTransform
         {
             if (profile.Header.Pcs == IccColorSpace.Lab)
             {
-                // Neutral a*/b* in the ICC 8-bit Lab encoding: 0.5 == 0.
-                _modelTransform = new ChainedColorTransform(
-                    TrcTransformFactory.Create([profile.GrayTrc]),
-                    new FunctionColorTransform(
-#if !NETSTANDARD2_0
-                        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-                        (x) => new Vector4(x.X, 0.5f, 0.5f, 1f)));
+                _modelTransform = new ChainedColorTransform(TrcTransformFactory.Create([profile.GrayTrc]), GrayToLabTransform);
                 _modelInverseTransform = TrcTransformFactory.CreateInverse([profile.GrayTrc]);
             }
             else
             {
-                _modelTransform = new ChainedColorTransform(
-                    TrcTransformFactory.Create([profile.GrayTrc]),
-                    new FunctionColorTransform(
-#if !NETSTANDARD2_0
-                        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-                        (x) => new Vector4(x.X, x.X, x.X, 1) * IccTransforms.D50WhitePoint));
+                _modelTransform = new ChainedColorTransform(TrcTransformFactory.Create([profile.GrayTrc]), GrayToXyzTransform);
                 _modelInverseTransform = new ChainedColorTransform(
-                    new FunctionColorTransform(
-#if !NETSTANDARD2_0
-                        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-                        (x) => new Vector4(x.Y, x.Y, x.Y, 1)),
+                    IccTransforms.XyzToLuminanceTransform,
                     TrcTransformFactory.CreateInverse([profile.GrayTrc]));
             }
 
@@ -209,6 +200,21 @@ public sealed class IccProfileTransform
         else
         {
             return null;
+        }
+    }
+
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+    private static void ConvertGrayToXyz(Span<Vector4> colors)
+    {
+        Vector4 whitePoint = IccTransforms.D50WhitePoint;
+        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
+
+        for (int index = 0; index < colors.Length; index++)
+        {
+            color = new Vector4(color.X, color.X, color.X, 1f) * whitePoint;
+            color = ref Unsafe.Add(ref color, 1);
         }
     }
 

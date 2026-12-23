@@ -1,6 +1,8 @@
 using PdfPixel.Color.Icc;
+using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Color.Transform;
 
@@ -38,49 +40,80 @@ internal sealed class SampledTrcTransform : IColorTransform
     public bool IsIdentity => false;
 
     /// <inheritdoc />
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public Vector4 Transform(Vector4 color)
+    public void Transform(Span<Vector4> colors)
     {
-        Vector4 position = Vector4.Max(color * _lastSamplePosition, Vector4.Zero);
+        IccSampledTrc trc0 = _trc0;
+        IccSampledTrc trc1 = _trc1;
+        IccSampledTrc trc2 = _trc2;
+        IccSampledTrc trc3 = _trc3;
+        Vector4 lastSamplePosition = _lastSamplePosition;
+        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
 
         switch (_channelCount)
         {
             case 1:
-                return new Vector4(_trc0.Evaluate(color.X), 1f, 1f, 1f);
+            {
+                for (int i = 0; i < colors.Length; i++)
+                {
+                    color = new Vector4(trc0.Evaluate(color.X), 1f, 1f, 1f);
+                    color = ref Unsafe.Add(ref color, 1);
+                }
 
+                break;
+            }
             case 2:
             {
-                Vector4 index = new((int)position.X, (int)position.Y, 0f, 0f);
-                ref float red = ref _trc0.GetSamplePair((int)position.X);
-                ref float green = ref _trc1.GetSamplePair((int)position.Y);
-                Vector4 low = new(red, green, 1f, 1f);
-                Vector4 high = new(Unsafe.Add(ref red, 1), Unsafe.Add(ref green, 1), 1f, 1f);
-                return low + ((position - index) * (high - low));
+                for (int i = 0; i < colors.Length; i++)
+                {
+                    Vector4 position = Vector4.Max(color * lastSamplePosition, Vector4.Zero);
+                    Vector4 index = new((int)position.X, (int)position.Y, 0f, 0f);
+                    ref float red = ref trc0.GetSamplePair((int)position.X);
+                    ref float green = ref trc1.GetSamplePair((int)position.Y);
+                    Vector4 low = new(red, green, 1f, 1f);
+                    Vector4 high = new(Unsafe.Add(ref red, 1), Unsafe.Add(ref green, 1), 1f, 1f);
+                    color = low + ((position - index) * (high - low));
+                    color = ref Unsafe.Add(ref color, 1);
+                }
+
+                break;
             }
             case 3:
             {
-                Vector4 index = new((int)position.X, (int)position.Y, (int)position.Z, 0f);
-                ref float red = ref _trc0.GetSamplePair((int)position.X);
-                ref float green = ref _trc1.GetSamplePair((int)position.Y);
-                ref float blue = ref _trc2.GetSamplePair((int)position.Z);
-                Vector4 low = new(red, green, blue, 1f);
-                Vector4 high = new(Unsafe.Add(ref red, 1), Unsafe.Add(ref green, 1), Unsafe.Add(ref blue, 1), 1f);
-                return low + ((position - index) * (high - low));
+                for (int i = 0; i < colors.Length; i++)
+                {
+                    Vector4 position = Vector4.Max(color * lastSamplePosition, Vector4.Zero);
+                    Vector4 index = new((int)position.X, (int)position.Y, (int)position.Z, 0f);
+                    ref float red = ref trc0.GetSamplePair((int)position.X);
+                    ref float green = ref trc1.GetSamplePair((int)position.Y);
+                    ref float blue = ref trc2.GetSamplePair((int)position.Z);
+                    Vector4 low = new(red, green, blue, 1f);
+                    Vector4 high = new(Unsafe.Add(ref red, 1), Unsafe.Add(ref green, 1), Unsafe.Add(ref blue, 1), 1f);
+                    color = low + ((position - index) * (high - low));
+                    color = ref Unsafe.Add(ref color, 1);
+                }
+
+                break;
             }
             default:
             {
-                Vector4 index = new((int)position.X, (int)position.Y, (int)position.Z, (int)position.W);
-                ref float red = ref _trc0.GetSamplePair((int)position.X);
-                ref float green = ref _trc1.GetSamplePair((int)position.Y);
-                ref float blue = ref _trc2.GetSamplePair((int)position.Z);
-                ref float alpha = ref _trc3.GetSamplePair((int)position.W);
-                Vector4 low = new(red, green, blue, alpha);
-                Vector4 high = new(Unsafe.Add(ref red, 1), Unsafe.Add(ref green, 1), Unsafe.Add(ref blue, 1), Unsafe.Add(ref alpha, 1));
-                return low + ((position - index) * (high - low));
+                for (int i = 0; i < colors.Length; i++)
+                {
+                    Vector4 position = Vector4.Max(color * lastSamplePosition, Vector4.Zero);
+                    Vector4 index = new((int)position.X, (int)position.Y, (int)position.Z, (int)position.W);
+                    ref float red = ref trc0.GetSamplePair((int)position.X);
+                    ref float green = ref trc1.GetSamplePair((int)position.Y);
+                    ref float blue = ref trc2.GetSamplePair((int)position.Z);
+                    ref float alpha = ref trc3.GetSamplePair((int)position.W);
+                    Vector4 low = new(red, green, blue, alpha);
+                    Vector4 high = new(Unsafe.Add(ref red, 1), Unsafe.Add(ref green, 1), Unsafe.Add(ref blue, 1), Unsafe.Add(ref alpha, 1));
+                    color = low + ((position - index) * (high - low));
+                    color = ref Unsafe.Add(ref color, 1);
+                }
+
+                break;
             }
         }
     }

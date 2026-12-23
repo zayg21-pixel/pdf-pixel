@@ -228,7 +228,8 @@ internal sealed partial class SnapLayer
             int groupComponentCount = group._componentCount;
             Span<float> groupColors = _scratch.GetGroupColors(runCount * groupComponentCount);
             SnapGroupCompositing.SplitGroupResult(groupValues, groupColors, sourceAlphas, groupComponentCount);
-            SnapGroupCompositing.ConvertGroupColors(converter, groupColors, groupComponentCount, sourceAlphas, sourceColors, _componentCount, runCount);
+            Span<byte> conversionBuffer = _scratch.GetColorConversion(converter.GetBufferLength(runCount));
+            SnapGroupCompositing.ConvertGroupColors(converter, groupColors, groupComponentCount, sourceAlphas, sourceColors, _componentCount, runCount, conversionBuffer);
         }
     }
 }

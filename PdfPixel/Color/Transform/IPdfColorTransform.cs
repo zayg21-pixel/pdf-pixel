@@ -1,7 +1,10 @@
+using System;
+using System.Numerics;
+
 namespace PdfPixel.Color.Transform;
 
 /// <summary>
-/// Converts the components of one color.
+/// Converts the components of a row of colors.
 /// </summary>
 public interface IPdfColorTransform
 {
@@ -16,10 +19,15 @@ public interface IPdfColorTransform
     int OutputComponentCount { get; }
 
     /// <summary>
-    /// Converts the <see cref="InputComponentCount"/> components at <paramref name="input"/> into the
-    /// <see cref="OutputComponentCount"/> components at <paramref name="output"/>.
+    /// Converts <paramref name="count"/> colors of <see cref="InputComponentCount"/> components at
+    /// <paramref name="input"/> into colors of <see cref="OutputComponentCount"/> components at
+    /// <paramref name="output"/>.
     /// </summary>
     /// <param name="input">The first component to convert.</param>
-    /// <param name="output">The first component receiving the converted color.</param>
-    void Transform(ref float input, ref float output);
+    /// <param name="inputStride">Number of values between the starts of two colors to convert.</param>
+    /// <param name="output">The first component receiving the converted colors.</param>
+    /// <param name="outputStride">Number of values between the starts of two converted colors.</param>
+    /// <param name="count">Number of colors.</param>
+    /// <param name="buffer">Buffer the call overwrites, at least <paramref name="count"/> long.</param>
+    void Transform(ref float input, int inputStride, ref float output, int outputStride, int count, Span<Vector4> buffer);
 }

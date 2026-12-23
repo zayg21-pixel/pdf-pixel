@@ -121,9 +121,8 @@ public sealed class PdfOutlineItemViewModel : INotifyPropertyChanged
             PdfRenderingIntent.RelativeColorimetric,
             useBlackPointCompensation: true);
 
-        float[] components = color.Value.Components.ToArray();
         var rgbComponents = new float[transform.OutputComponentCount];
-        transform.Transform(ref components[0], ref rgbComponents[0]);
+        transform.Transform(color.Value.Components.Span, rgbComponents);
 
         return new PdfColor(rgbComponents);
     }

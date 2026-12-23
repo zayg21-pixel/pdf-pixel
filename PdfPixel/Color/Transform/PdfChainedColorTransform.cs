@@ -1,11 +1,12 @@
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Color.Transform;
 
 /// <summary>
-/// Converts the components of a color through a <see cref="ChainedColorTransform"/> of up to four components.
+/// Converts the components of colors through a <see cref="ChainedColorTransform"/> of up to four components.
 /// </summary>
 public sealed class PdfChainedColorTransform : IPdfColorTransform
 {
@@ -46,11 +47,31 @@ public sealed class PdfChainedColorTransform : IPdfColorTransform
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public void Transform(ref float input, ref float output)
+    public void Transform(ref float input, int inputStride, ref float output, int outputStride, int count, Span<Vector4> buffer)
     {
-        Vector4 color = _colorTransform.Transform(LoadWithOnePadding(ref input, InputComponentCount));
+        Span<Vector4> colors = buffer.Slice(0, count);
+        int inputComponentCount = InputComponentCount;
+        int outputComponentCount = OutputComponentCount;
 
-        StoreComponents(color, ref output, OutputComponentCount);
+        ref Vector4 loadedColor = ref MemoryMarshal.GetReference(colors);
+
+        for (int index = 0; index < colors.Length; index++)
+        {
+            loadedColor = LoadWithOnePadding(ref input, inputComponentCount);
+            loadedColor = ref Unsafe.Add(ref loadedColor, 1);
+            input = ref Unsafe.Add(ref input, inputStride);
+        }
+
+        _colorTransform.Transform(colors);
+
+        ref Vector4 convertedColor = ref MemoryMarshal.GetReference(colors);
+
+        for (int index = 0; index < colors.Length; index++)
+        {
+            StoreComponents(convertedColor, ref output, outputComponentCount);
+            convertedColor = ref Unsafe.Add(ref convertedColor, 1);
+            output = ref Unsafe.Add(ref output, outputStride);
+        }
     }
 
     /// <summary>

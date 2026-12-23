@@ -13,6 +13,7 @@ namespace PdfPixel.Color.ColorSpace;
 internal partial class PdfColorSpaceResolver
 {
     private const int TintFunctionIndex = 3;
+    private const int MaximumAlternateComponentCount = 4;
 
     private PdfIndexedColorSpaceConverter? CreateIndexedColorSpace(PdfValue colorSpaceValue)
     {
@@ -79,6 +80,12 @@ internal partial class PdfColorSpaceResolver
 
         PdfString? colorantName = colorSpaceArray.GetName(1);
         PdfColorSpaceConverter alternateConverter = ResolveByValue(colorSpaceArray.GetValue(2)) ?? PdfDeviceGrayColorSpaceConverter.Instance;
+
+        if (!IsValidAlternate(alternateConverter))
+        {
+            return null;
+        }
+
         PdfFunction? tintFunction = ResolveTintFunction(colorSpaceArray, inputCount: 1, alternateConverter.Components);
         if (tintFunction == null)
         {
@@ -114,6 +121,12 @@ internal partial class PdfColorSpaceResolver
         }
 
         PdfColorSpaceConverter alternateConverter = ResolveByValue(colorSpaceArray.GetValue(2)) ?? PdfDeviceRgbColorSpaceConverter.Instance;
+
+        if (!IsValidAlternate(alternateConverter))
+        {
+            return null;
+        }
+
         PdfFunction? tintFunction = ResolveTintFunction(colorSpaceArray, colorantNames.Length, alternateConverter.Components);
         if (tintFunction == null)
         {
@@ -236,6 +249,26 @@ internal partial class PdfColorSpaceResolver
         float[]? range = dictionary.GetArray(PdfTokens.RangeKey)?.GetFloatArray();
 
         return new PdfLabColorSpaceConverter(whitePoint, blackPoint, range);
+    }
+
+    /// <summary>
+    /// Returns whether <paramref name="alternate"/> can be the alternate color space of a Separation or DeviceN color
+    /// space: any device or CIE-based color space, but no special one (ISO 32000-2 8.6.6.4, 8.6.6.5).
+    /// </summary>
+    private bool IsValidAlternate(PdfColorSpaceConverter alternate)
+    {
+        bool isSpecial = alternate is PdfPatternColorSpaceConverter
+            || alternate is PdfIndexedColorSpaceConverter
+            || alternate is PdfSeparationColorSpaceConverter
+            || alternate is PdfDeviceNColorSpaceConverter;
+
+        if (isSpecial || alternate.Components > MaximumAlternateComponentCount)
+        {
+            _logger.LogWarning("The alternate color space of a Separation or DeviceN color space is not a device or CIE-based color space; the color space is ignored.");
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>

@@ -1,10 +1,13 @@
 using PdfPixel.Color.ColorSpace;
+using PdfPixel.Color.Icc;
 using PdfPixel.Functions;
 using PdfPixel.Objects;
 using PdfPixel.Rendering;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Color.Transform;
 
@@ -18,7 +21,7 @@ public static class PdfColorTransformFactory
     private static readonly Vector4 RgbGrayWeights = new(0.3f, 0.59f, 0.11f, 0f);
     private static readonly Vector4 CmykGrayWeights = new(0.3f, 0.59f, 0.11f, 1f);
 
-    private static readonly ChainedColorTransform GrayToRgbTransform = new(new FunctionColorTransform(ConvertGrayToRgb));
+    private static readonly ChainedColorTransform GrayToRgbTransform = new(IccTransforms.GrayToRgbTransform);
     private static readonly ChainedColorTransform GrayToCmykTransform = new(new FunctionColorTransform(ConvertGrayToCmyk));
     private static readonly ChainedColorTransform RgbToGrayTransform = new(new FunctionColorTransform(ConvertRgbToGray));
     private static readonly ChainedColorTransform CmykToGrayTransform = new(new FunctionColorTransform(ConvertCmykToGray));
@@ -176,10 +179,7 @@ public static class PdfColorTransformFactory
                 }
                 else
                 {
-                    return CreateTintDeviceCmykTransform(
-                        separation.TintTransform,
-                        separation.AlternateSpace,
-                        targetIsDeviceCmyk);
+                    return CreateTintDeviceCmykTransform(separation.TintTransform, separation.AlternateSpace);
                 }
             }
             case PdfDeviceNColorSpaceConverter deviceN:
@@ -190,10 +190,7 @@ public static class PdfColorTransformFactory
                 }
                 else
                 {
-                    return CreateTintDeviceCmykTransform(
-                        deviceN.TintTransform,
-                        deviceN.AlternateSpace,
-                        targetIsDeviceCmyk);
+                    return CreateTintDeviceCmykTransform(deviceN.TintTransform, deviceN.AlternateSpace);
                 }
             }
             default:
@@ -203,20 +200,17 @@ public static class PdfColorTransformFactory
         }
     }
 
-    private static PdfTintColorTransform? CreateTintDeviceCmykTransform(
-        PdfFunction tintTransform,
-        PdfColorSpaceConverter alternateSpace,
-        bool targetIsDeviceCmyk)
+    private static PdfTintColorTransform? CreateTintDeviceCmykTransform(PdfFunction tintTransform, PdfColorSpaceConverter alternateSpace)
     {
-        IPdfColorTransform? alternateTransform = CreateDeviceCmykTransform(alternateSpace, targetIsDeviceCmyk);
-
-        if (alternateTransform == null)
+        if (alternateSpace is PdfDeviceCmykColorSpaceConverter)
         {
-            return null;
+            PdfChainedColorTransform alternateTransform = new(new ChainedColorTransform(), alternateSpace.Components, alternateSpace.Components);
+
+            return new PdfTintColorTransform(tintTransform, alternateTransform);
         }
         else
         {
-            return new PdfTintColorTransform(tintTransform, alternateTransform);
+            return null;
         }
     }
 
@@ -238,7 +232,7 @@ public static class PdfColorTransformFactory
                 }
                 else if (colorantMapping == null)
                 {
-                    return new PdfTintColorTransform(separation.TintTransform, CreateTransform(separation.AlternateSpace, target));
+                    return new PdfTintColorTransform(separation.TintTransform, CreateTargetTransform(separation.AlternateSpace, target));
                 }
                 else
                 {
@@ -251,7 +245,7 @@ public static class PdfColorTransformFactory
 
                 if (colorantMapping == null)
                 {
-                    return new PdfTintColorTransform(deviceN.TintTransform, CreateTransform(deviceN.AlternateSpace, target));
+                    return new PdfTintColorTransform(deviceN.TintTransform, CreateTargetTransform(deviceN.AlternateSpace, target));
                 }
                 else
                 {
@@ -479,13 +473,38 @@ public static class PdfColorTransformFactory
         }
     }
 
-    private static Vector4 ConvertGrayToRgb(Vector4 color) => new(color.X, color.X, color.X, 1f);
+    private static void ConvertGrayToCmyk(Span<Vector4> colors)
+    {
+        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
 
-    private static Vector4 ConvertGrayToCmyk(Vector4 color) => new(0f, 0f, 0f, 1f - color.X);
+        for (int index = 0; index < colors.Length; index++)
+        {
+            color = new Vector4(0f, 0f, 0f, 1f - color.X);
+            color = ref Unsafe.Add(ref color, 1);
+        }
+    }
 
-    private static Vector4 ConvertRgbToGray(Vector4 color) => new(ColorVectorUtilities.CustomDot(color, RgbGrayWeights), 1f, 1f, 1f);
+    private static void ConvertRgbToGray(Span<Vector4> colors)
+    {
+        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
 
-    private static Vector4 ConvertCmykToGray(Vector4 color) => new(1f - Math.Min(1f, ColorVectorUtilities.CustomDot(color, CmykGrayWeights)), 1f, 1f, 1f);
+        for (int index = 0; index < colors.Length; index++)
+        {
+            color = new Vector4(ColorVectorUtilities.CustomDot(color, RgbGrayWeights), 1f, 1f, 1f);
+            color = ref Unsafe.Add(ref color, 1);
+        }
+    }
+
+    private static void ConvertCmykToGray(Span<Vector4> colors)
+    {
+        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
+
+        for (int index = 0; index < colors.Length; index++)
+        {
+            color = new Vector4(1f - Math.Min(1f, ColorVectorUtilities.CustomDot(color, CmykGrayWeights)), 1f, 1f, 1f);
+            color = ref Unsafe.Add(ref color, 1);
+        }
+    }
 
     /// <summary>
     /// The target of a conversion: its color space, a device color space when it is a device color, the color spaces

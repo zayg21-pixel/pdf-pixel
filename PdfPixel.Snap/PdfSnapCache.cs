@@ -71,7 +71,7 @@ public sealed class PdfSnapCache
     /// Returns the converter <paramref name="key"/> identifies, creating it on first use, with the mixer of the source's
     /// spot colorants when it mixes them.
     /// </summary>
-    internal SnapColorConverter GetColorConverter(in SnapColorConverterKey key)
+    internal SnapColorConverter GetColorConverter(in SnapColorConverterKey key, SnapScratchBuffer scratch)
     {
         if (!_colorConverters.TryGetValue(key, out SnapColorConverter? converter))
         {
@@ -79,7 +79,7 @@ public sealed class PdfSnapCache
 
             if (key.MixesSpotColorants)
             {
-                spotMixer = new SnapSpotMixer(key, this);
+                spotMixer = new SnapSpotMixer(key, this, scratch);
             }
 
             converter = new SnapColorConverter(key, spotMixer);

@@ -27,6 +27,7 @@ internal readonly struct SnapFunctionSampler : ISnapShadingSampler
     private readonly int _componentCount;
     private readonly int _sourceComponentCount;
     private readonly PdfMemoryBlock _components;
+    private readonly SnapScratchBuffer _scratch;
 
     public SnapFunctionSampler(
         PdfShadingFunction function,
@@ -35,7 +36,8 @@ internal readonly struct SnapFunctionSampler : ISnapShadingSampler
         SnapColorConverter converter,
         bool antiAlias,
         int componentCount,
-        in PdfMemoryBlock components)
+        in PdfMemoryBlock components,
+        SnapScratchBuffer scratch)
     {
         _function = function;
         _domain = domain;
@@ -45,6 +47,7 @@ internal readonly struct SnapFunctionSampler : ISnapShadingSampler
         _componentCount = componentCount;
         _sourceComponentCount = GetSourceComponentCount(function, converter);
         _components = components;
+        _scratch = scratch;
     }
 
     /// <summary>
@@ -94,7 +97,8 @@ internal readonly struct SnapFunctionSampler : ISnapShadingSampler
                     pixelCoverage = ref Unsafe.Add(ref pixelCoverage, coverage.Step);
                 }
 
-                _converter.ConvertRow(components, _sourceComponentCount, colors.Slice(firstIndex * _componentCount, count * _componentCount), count);
+                Span<float> runColors = colors.Slice(firstIndex * _componentCount, count * _componentCount);
+                _converter.ConvertRow(components, _sourceComponentCount, runColors, count, _scratch.GetColorConversion(_converter.GetBufferLength(count)));
             }
         }
     }

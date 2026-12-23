@@ -2,6 +2,7 @@
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Color.Transform;
 
@@ -181,32 +182,37 @@ public sealed class MatrixColorTransform : IColorTransform
     }
 
     /// <summary>
-    /// Transforms the input color vector using the transformation matrix.
+    /// Multiplies each color vector by the transformation matrix.
     /// </summary>
-    /// <param name="color">The input color vector.</param>
-    /// <returns>The transformed color vector.</returns>
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+    /// <param name="colors">The color vectors to transform.</param>
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public Vector4 Transform(Vector4 color)
+    public void Transform(Span<Vector4> colors)
     {
         if (IsIdentity)
         {
-            return color;
+            return;
         }
 
         // Using precomputed column vectors for efficient matrix-vector multiplication.
-        Vector4 vx = new(color.X);
-        Vector4 vy = new(color.Y);
-        Vector4 vz = new(color.Z);
-        Vector4 vw = new(color.W);
+        Vector4 col1 = _col1;
+        Vector4 col2 = _col2;
+        Vector4 col3 = _col3;
+        Vector4 col4 = _col4;
 
-        Vector4 res = (vx * _col1) + (vy * _col2);
-        res += (vz * _col3);
-        res += (vw * _col4);
-        return res;
+        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
+
+        for (int index = 0; index < colors.Length; index++)
+        {
+            Vector4 vx = new(color.X);
+            Vector4 vy = new(color.Y);
+            Vector4 vz = new(color.Z);
+            Vector4 vw = new(color.W);
+
+            color = (vx * col1) + (vy * col2) + (vz * col3) + (vw * col4);
+            color = ref Unsafe.Add(ref color, 1);
+        }
     }
 
     /// <summary>

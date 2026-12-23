@@ -210,7 +210,7 @@ internal sealed partial class SnapLayer : IDisposable
             DeviceColorMapping,
             SpotColorants);
 
-        return _cache.GetColorConverter(key);
+        return _cache.GetColorConverter(key, _scratch);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

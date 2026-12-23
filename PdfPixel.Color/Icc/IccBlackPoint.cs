@@ -45,22 +45,18 @@ public static class IccBlackPoint
             case IccColorSpace.Gray:
             case IccColorSpace.Rgb:
                 {
-                    darkestColorant = Vector4.Zero;
+                    darkestColorant = Vector4.UnitW;
                     break;
                 }
             case IccColorSpace.Lab:
                 {
-                    darkestColorant = new Vector4(0f, NeutralLabEncoded, NeutralLabEncoded, 0f);
+                    darkestColorant = new Vector4(0f, NeutralLabEncoded, NeutralLabEncoded, 1f);
                     break;
                 }
             case IccColorSpace.Cmyk:
-                {
-                    darkestColorant = Vector4.One;
-                    break;
-                }
             case IccColorSpace.Cmy:
                 {
-                    darkestColorant = new Vector4(1f, 1f, 1f, 0f);
+                    darkestColorant = Vector4.One;
                     break;
                 }
             default:
@@ -109,10 +105,10 @@ public static class IccBlackPoint
             throw new ArgumentNullException(nameof(deviceToPcs));
         }
 
-        Vector4 pcsBlack = Vector4.Zero;
+        Vector4 pcsBlack = Vector4.UnitW;
         if (header.Pcs == IccColorSpace.Lab)
         {
-            pcsBlack = new Vector4(0f, NeutralLabEncoded, NeutralLabEncoded, 0f);
+            pcsBlack = new Vector4(0f, NeutralLabEncoded, NeutralLabEncoded, 1f);
         }
 
         Vector4 device = perceptualOutput.Transform(pcsBlack);

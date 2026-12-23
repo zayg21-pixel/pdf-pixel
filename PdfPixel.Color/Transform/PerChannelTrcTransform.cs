@@ -1,6 +1,8 @@
 ﻿using PdfPixel.Color.Icc;
+using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Color.Transform;
 
@@ -34,28 +36,63 @@ internal sealed class PerChannelTrcTransform<TTrc> : IColorTransform
     public bool IsIdentity => false;
 
     /// <inheritdoc />
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public Vector4 Transform(Vector4 color)
+    public void Transform(Span<Vector4> colors)
     {
-        color = Vector4.Clamp(color, Vector4.Zero, Vector4.One);
+        TTrc trc0 = _trc0;
+        TTrc trc1 = _trc1;
+        TTrc trc2 = _trc2;
+        TTrc trc3 = _trc3;
+        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
 
         switch (_channelCount)
         {
             case 1:
-                return new Vector4(_trc0.Evaluate(color.X), 1f, 1f, 1f);
+            {
+                for (int index = 0; index < colors.Length; index++)
+                {
+                    Vector4 clamped = Vector4.Clamp(color, Vector4.Zero, Vector4.One);
+                    color = new Vector4(trc0.Evaluate(clamped.X), 1f, 1f, 1f);
+                    color = ref Unsafe.Add(ref color, 1);
+                }
 
+                break;
+            }
             case 2:
-                return new Vector4(_trc0.Evaluate(color.X), _trc1.Evaluate(color.Y), 1f, 1f);
+            {
+                for (int index = 0; index < colors.Length; index++)
+                {
+                    Vector4 clamped = Vector4.Clamp(color, Vector4.Zero, Vector4.One);
+                    color = new Vector4(trc0.Evaluate(clamped.X), trc1.Evaluate(clamped.Y), 1f, 1f);
+                    color = ref Unsafe.Add(ref color, 1);
+                }
 
+                break;
+            }
             case 3:
-                return new Vector4(_trc0.Evaluate(color.X), _trc1.Evaluate(color.Y), _trc2.Evaluate(color.Z), 1f);
+            {
+                for (int index = 0; index < colors.Length; index++)
+                {
+                    Vector4 clamped = Vector4.Clamp(color, Vector4.Zero, Vector4.One);
+                    color = new Vector4(trc0.Evaluate(clamped.X), trc1.Evaluate(clamped.Y), trc2.Evaluate(clamped.Z), 1f);
+                    color = ref Unsafe.Add(ref color, 1);
+                }
 
+                break;
+            }
             default:
-                return new Vector4(_trc0.Evaluate(color.X), _trc1.Evaluate(color.Y), _trc2.Evaluate(color.Z), _trc3.Evaluate(color.W));
+            {
+                for (int index = 0; index < colors.Length; index++)
+                {
+                    Vector4 clamped = Vector4.Clamp(color, Vector4.Zero, Vector4.One);
+                    color = new Vector4(trc0.Evaluate(clamped.X), trc1.Evaluate(clamped.Y), trc2.Evaluate(clamped.Z), trc3.Evaluate(clamped.W));
+                    color = ref Unsafe.Add(ref color, 1);
+                }
+
+                break;
+            }
         }
     }
 }

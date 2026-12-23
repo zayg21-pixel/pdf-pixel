@@ -24,6 +24,7 @@ internal sealed class SnapScratchBuffer
     private readonly ScratchRow<float> _rowAlphas = new();
     private readonly ScratchRow<float> _rowMask = new();
     private readonly ScratchRow<SnapCoverageRun> _stencilRuns = new();
+    private readonly ScratchRow<byte> _colorConversion = new();
 
     public PdfMemoryPool MemoryPool { get; }
 
@@ -64,6 +65,11 @@ internal sealed class SnapScratchBuffer
     public Span<float> GetRowMask(int length) => _rowMask.Get(length);
 
     public Span<SnapCoverageRun> GetStencilRuns(int length) => _stencilRuns.Get(length);
+
+    /// <summary>
+    /// Returns the buffer a color converter works in, one conversion at a time.
+    /// </summary>
+    public Span<byte> GetColorConversion(int length) => _colorConversion.Get(length);
 
     private sealed class ScratchRow<T>
     {

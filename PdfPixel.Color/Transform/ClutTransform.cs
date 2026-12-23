@@ -2,6 +2,7 @@
 using System.Linq;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Color.Transform;
 
@@ -124,24 +125,58 @@ public sealed partial class ClutTransform : IColorTransform
     }
 
     /// <summary>
-    /// Transforms the input color using the CLUT and returns the interpolated color.
+    /// Replaces each color by the color interpolated in the CLUT.
     /// </summary>
-    /// <param name="color">Input color vector.</param>
-    /// <returns>Transformed color vector.</returns>
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+    /// <param name="colors">The color vectors to transform.</param>
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public Vector4 Transform(Vector4 color)
+    public void Transform(Span<Vector4> colors)
     {
-        return _actualDimensions switch
+        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
+
+        switch (_actualDimensions)
         {
-            1 => Transform1D(color),
-            2 => Transform2D(color),
-            3 => Transform3D(color),
-            4 => Transform4D(color),
-            _ => color
-        };
+            case 1:
+            {
+                for (int index = 0; index < colors.Length; index++)
+                {
+                    color = Transform1D(color);
+                    color = ref Unsafe.Add(ref color, 1);
+                }
+
+                break;
+            }
+            case 2:
+            {
+                for (int index = 0; index < colors.Length; index++)
+                {
+                    color = Transform2D(color);
+                    color = ref Unsafe.Add(ref color, 1);
+                }
+
+                break;
+            }
+            case 3:
+            {
+                for (int index = 0; index < colors.Length; index++)
+                {
+                    color = Transform3D(color);
+                    color = ref Unsafe.Add(ref color, 1);
+                }
+
+                break;
+            }
+            case 4:
+            {
+                for (int index = 0; index < colors.Length; index++)
+                {
+                    color = Transform4D(color);
+                    color = ref Unsafe.Add(ref color, 1);
+                }
+
+                break;
+            }
+        }
     }
 }

@@ -269,9 +269,10 @@ internal static class SnapGroupCompositing
         in ReadOnlySpan<float> alphas,
         in Span<float> colors,
         int componentCount,
-        int count)
+        int count,
+        in Span<byte> conversionBuffer)
     {
-        converter.ConvertRow(groupColors, groupComponentCount, colors, count);
+        converter.ConvertRow(groupColors, groupComponentCount, colors, count, conversionBuffer);
 
         var colorByteCount = (uint)(componentCount * sizeof(float));
         ref float alpha = ref MemoryMarshal.GetReference(alphas);

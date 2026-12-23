@@ -2,6 +2,7 @@
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Color.Icc;
 
@@ -127,6 +128,16 @@ public static class IccTransforms
     public static Vector4 D65WhitePoint { get; } = new(0.9505f, 1.0000f, 1.0890f, 1.0f);
 
     /// <summary>
+    /// Gets the color transform that converts from gray, in the first component, to RGB of equal components.
+    /// </summary>
+    public static FunctionColorTransform GrayToRgbTransform { get; } = new(ConvertGrayToRgb);
+
+    /// <summary>
+    /// Gets the color transform that converts from CIE XYZ to its luminance, in the first three components.
+    /// </summary>
+    public static FunctionColorTransform XyzToLuminanceTransform { get; } = new(ConvertXyzToLuminance);
+
+    /// <summary>
     /// Builds a color transform from CIE XYZ (D50) to sRGB.
     /// </summary>
     /// <returns>A <see cref="ChainedColorTransform"/> that converts XYZ D50 to sRGB.</returns>
@@ -178,15 +189,34 @@ public static class IccTransforms
     /// Builds a color transform from CIE XYZ (D50) to the sRGB gray of the same luminance, in the first component.
     /// </summary>
     /// <returns>A <see cref="ChainedColorTransform"/> that converts XYZ D50 to sRGB gray.</returns>
-    public static ChainedColorTransform BuildXyzD50ToSrgbGrayTransform()
-    {
-        FunctionColorTransform luminanceTransform = new(
-#if !NETSTANDARD2_0
-            [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-            (color) => new Vector4(color.Y, color.Y, color.Y, color.W));
+    public static ChainedColorTransform BuildXyzD50ToSrgbGrayTransform() => new(XyzToLuminanceTransform, SrgbLinearToSrgbTransform);
 
-        return new ChainedColorTransform(luminanceTransform, SrgbLinearToSrgbTransform);
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+    private static void ConvertGrayToRgb(Span<Vector4> colors)
+    {
+        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
+
+        for (int index = 0; index < colors.Length; index++)
+        {
+            color = new Vector4(color.X, color.X, color.X, 1f);
+            color = ref Unsafe.Add(ref color, 1);
+        }
+    }
+
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+    private static void ConvertXyzToLuminance(Span<Vector4> colors)
+    {
+        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
+
+        for (int index = 0; index < colors.Length; index++)
+        {
+            color = new Vector4(color.Y, color.Y, color.Y, 1f);
+            color = ref Unsafe.Add(ref color, 1);
+        }
     }
 
     private static IColorTransform BuildSrgbToSrgbLinearTransform()
@@ -274,11 +304,17 @@ public static class IccTransforms
 #if !NETSTANDARD2_0
             [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-            (x) =>
+            (colors) =>
         {
-            Vector4 cubed = Vector4.Max(x, breakpoint);
-            Vector4 linear = Vector4.Min(x, breakpoint);
-            return ((cubed * cubed * cubed) + (linear * LabLinearSlope) - linearOffset) * whitePoint;
+            ref Vector4 color = ref MemoryMarshal.GetReference(colors);
+
+            for (int index = 0; index < colors.Length; index++)
+            {
+                Vector4 cubed = Vector4.Max(color, breakpoint);
+                Vector4 linear = Vector4.Min(color, breakpoint);
+                color = ((cubed * cubed * cubed) + (linear * LabLinearSlope) - linearOffset) * whitePoint;
+                color = ref Unsafe.Add(ref color, 1);
+            }
         });
 
         return new ChainedColorTransform(matrixTransform, cubeWhitePointTransform);
@@ -296,18 +332,24 @@ public static class IccTransforms
 #if !NETSTANDARD2_0
             [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-            (x) =>
+            (colors) =>
         {
-            Vector4 relative = x / whitePoint;
-            float fx = GetLabFunction(relative.X);
-            float fy = GetLabFunction(relative.Y);
-            float fz = GetLabFunction(relative.Z);
+            ref Vector4 color = ref MemoryMarshal.GetReference(colors);
 
-            return new Vector4(
-                ((116f * fy) - 16f) / 100f,
-                ((500f * (fx - fy)) + 128f) / 255f,
-                ((200f * (fy - fz)) + 128f) / 255f,
-                x.W);
+            for (int index = 0; index < colors.Length; index++)
+            {
+                Vector4 relative = color / whitePoint;
+                float fx = GetLabFunction(relative.X);
+                float fy = GetLabFunction(relative.Y);
+                float fz = GetLabFunction(relative.Z);
+
+                color = new Vector4(
+                    ((116f * fy) - 16f) / 100f,
+                    ((500f * (fx - fy)) + 128f) / 255f,
+                    ((200f * (fy - fz)) + 128f) / 255f,
+                    color.W);
+                color = ref Unsafe.Add(ref color, 1);
+            }
         });
 
         return new ChainedColorTransform(labTransform);

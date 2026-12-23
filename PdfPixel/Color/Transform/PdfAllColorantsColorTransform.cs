@@ -1,3 +1,5 @@
+using System;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Color.Transform;
@@ -27,18 +29,24 @@ internal sealed class PdfAllColorantsColorTransform : IPdfColorTransform
     public int OutputComponentCount { get; }
 
     /// <inheritdoc />
-    public void Transform(ref float input, ref float output)
+    public void Transform(ref float input, int inputStride, ref float output, int outputStride, int count, Span<Vector4> buffer)
     {
-        float value = input;
-
-        if (!_isSubtractive)
+        for (int index = 0; index < count; index++)
         {
-            value = 1 - value;
-        }
+            float value = input;
 
-        for (int component = 0; component < OutputComponentCount; component++)
-        {
-            Unsafe.Add(ref output, component) = value;
+            if (!_isSubtractive)
+            {
+                value = 1 - value;
+            }
+
+            for (int component = 0; component < OutputComponentCount; component++)
+            {
+                Unsafe.Add(ref output, component) = value;
+            }
+
+            input = ref Unsafe.Add(ref input, inputStride);
+            output = ref Unsafe.Add(ref output, outputStride);
         }
     }
 }

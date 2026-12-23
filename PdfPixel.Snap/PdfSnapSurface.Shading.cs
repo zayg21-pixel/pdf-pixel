@@ -151,7 +151,7 @@ public sealed partial class PdfSnapSurface
             PdfMatrix deviceToShading = shadingToDevice.Invert();
             float deviceLength = SnapShadingGeometry.GetAxialDeviceLength(axial, shadingToDevice);
             float filterWidth = SnapShadingGeometry.GetAxialFilterWidth(axial, deviceToShading);
-            using SnapGradientRamp ramp = new(function, axial.Domain, deviceLength, shading.AntiAlias, filterWidth, converter, ComponentCount, Scratch.MemoryPool);
+            using SnapGradientRamp ramp = new(function, axial.Domain, deviceLength, shading.AntiAlias, filterWidth, converter, ComponentCount, Scratch);
             SnapAxialParameter parameter = new(axial);
 
             draw.Paint(new SnapParametricSampler<SnapAxialParameter>(parameter, ramp, deviceToShading, filtersPerPixel: false, ComponentCount));
@@ -159,7 +159,7 @@ public sealed partial class PdfSnapSurface
         else if (shading.Content is PdfRadialGradient radial && function != null)
         {
             float deviceLength = SnapShadingGeometry.GetRadialDeviceLength(radial, shadingToDevice);
-            using SnapGradientRamp ramp = new(function, radial.Domain, deviceLength, shading.AntiAlias, filterWidth: null, converter, ComponentCount, Scratch.MemoryPool);
+            using SnapGradientRamp ramp = new(function, radial.Domain, deviceLength, shading.AntiAlias, filterWidth: null, converter, ComponentCount, Scratch);
             SnapRadialParameter parameter = new(radial);
 
             draw.Paint(new SnapParametricSampler<SnapRadialParameter>(parameter, ramp, shadingToDevice.Invert(), filtersPerPixel: shading.AntiAlias, ComponentCount));
@@ -170,7 +170,7 @@ public sealed partial class PdfSnapSurface
             int componentsLength = SnapFunctionSampler.GetComponentsLength(function, converter, bounds.Width);
             using PdfMemoryBlock components = Scratch.MemoryPool.Rent(componentsLength * sizeof(float), (int)PdfSnapMemoryCategory.Shadings);
 
-            draw.Paint(new SnapFunctionSampler(function, functionDomain.Domain, deviceToDomain, converter, shading.AntiAlias, ComponentCount, components));
+            draw.Paint(new SnapFunctionSampler(function, functionDomain.Domain, deviceToDomain, converter, shading.AntiAlias, ComponentCount, components, Scratch));
         }
         else if (shading.Content is PdfTriangleMesh triangles)
         {
@@ -216,12 +216,12 @@ public sealed partial class PdfSnapSurface
                 filterWidth: null,
                 converter,
                 ComponentCount,
-                Scratch.MemoryPool);
+                Scratch);
         }
 
         try
         {
-            using SnapMeshRows rows = new(vertices, meshBounds, converter, ramp, shading.AntiAlias, ComponentCount, Scratch.MemoryPool);
+            using SnapMeshRows rows = new(vertices, meshBounds, converter, ramp, shading.AntiAlias, ComponentCount, Scratch);
             draw.Paint(new SnapMeshSampler(rows, ComponentCount));
         }
         finally
@@ -232,12 +232,8 @@ public sealed partial class PdfSnapSurface
 
     private float[] ConvertShadingColor(in PdfColor color, SnapColorConverter converter)
     {
-        ReadOnlySpan<float> components = color.Components.Span;
-        var source = new float[Math.Max(1, Math.Max(components.Length, converter.SourceComponentCount))];
         var converted = new float[ComponentCount];
-
-        components.CopyTo(source);
-        converter.Convert(ref source[0], ref converted[0]);
+        converter.ConvertColor(color.Components.Span, converted, Scratch);
 
         return converted;
     }

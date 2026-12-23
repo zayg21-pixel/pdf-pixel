@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using PdfPixel.Color.Transform;
 using PdfPixel.Color.Icc;
 using PdfPixel.Objects;
@@ -69,7 +70,16 @@ public sealed class PdfLabColorSpaceConverter : PdfColorSpaceConverter
 #if !NETSTANDARD2_0
             [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-            (x) => (Vector4.Clamp(x, labMinVector, labMaxVector) + _labOffset) * _labScale);
+            (colors) =>
+        {
+            ref Vector4 color = ref MemoryMarshal.GetReference(colors);
+
+            for (int index = 0; index < colors.Length; index++)
+            {
+                color = (Vector4.Clamp(color, labMinVector, labMaxVector) + _labOffset) * _labScale;
+                color = ref Unsafe.Add(ref color, 1);
+            }
+        });
         _normalizeTransform = normalizeTransform;
 
         // WhitePoint is the ICC media white: media-relative colorimetry scales XYZ by D50 / WhitePoint,
@@ -83,7 +93,16 @@ public sealed class PdfLabColorSpaceConverter : PdfColorSpaceConverter
 #if !NETSTANDARD2_0
             [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-            (x) => Vector4.Clamp((x / _labScale) - _labOffset, labMinVector, labMaxVector));
+            (colors) =>
+        {
+            ref Vector4 color = ref MemoryMarshal.GetReference(colors);
+
+            for (int index = 0; index < colors.Length; index++)
+            {
+                color = Vector4.Clamp((color / _labScale) - _labOffset, labMinVector, labMaxVector);
+                color = ref Unsafe.Add(ref color, 1);
+            }
+        });
         _denormalizeTransform = denormalizeTransform;
 
         ChainedColorTransform absoluteXyzToLabTransform = IccTransforms.BuildXyzToLabTransform(whitePointVector);
