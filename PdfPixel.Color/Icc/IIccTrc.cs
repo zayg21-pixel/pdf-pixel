@@ -1,9 +1,9 @@
-namespace PdfPixel.Color.Icc.Trc;
+namespace PdfPixel.Color.Icc;
 
 /// <summary>
-/// Interface for evaluating ICC TRC (tone reproduction curve) values.
+/// A tone reproduction curve (TRC) of an ICC profile channel.
 /// </summary>
-public interface IIccTrcEvaluator
+public interface IIccTrc
 {
     /// <summary>
     /// Evaluates the curve at the specified normalized input (0..1).

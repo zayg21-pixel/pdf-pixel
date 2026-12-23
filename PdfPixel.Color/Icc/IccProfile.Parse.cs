@@ -210,17 +210,17 @@ public sealed partial class IccProfile
 
     /// <summary>
     /// Common TRC payload reader. Handles both 'curv' and 'para' types at the given position.
-    /// Returns the decoded <see cref="IccTrc"/> and outputs the payload size for alignment.
+    /// Returns the decoded <see cref="IIccTrc"/> and outputs the payload size for alignment.
     /// </summary>
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private static IccTrc ReadTrcPayload(BigEndianReader reader, int pos, out int payloadSize)
+    private static IIccTrc ReadTrcPayload(BigEndianReader reader, int pos, out int payloadSize)
     {
         payloadSize = 12;
         if (!reader.CanRead(pos, 12))
         {
-            return IccTrc.FromGamma(StandardGamma);
+            return new IccGammaTrc(StandardGamma);
         }
 
         uint type = reader.ReadUInt32(pos);
@@ -232,12 +232,12 @@ public sealed partial class IccProfile
                 if (!reader.CanRead(pos + 12, 2))
                 {
                     payloadSize = 14;
-                    return IccTrc.FromGamma(StandardGamma);
+                    return new IccGammaTrc(StandardGamma);
                 }
 
                 ushort gammaFixed = reader.ReadUInt16(pos + 12);
                 payloadSize = 14;
-                return IccTrc.FromGamma(BigEndianReader.U8Fixed8ToSingle(gammaFixed));
+                return new IccGammaTrc(BigEndianReader.U8Fixed8ToSingle(gammaFixed));
             }
 
             var sampleCount = (int)Math.Min(int.MaxValue, count);
@@ -245,7 +245,7 @@ public sealed partial class IccProfile
 
             if (!reader.CanRead(pos + 12, sampleCount * 2))
             {
-                return IccTrc.FromSamples(new float[sampleCount]);
+                return new IccSampledTrc(new float[sampleCount]);
             }
 
             var samples = new float[sampleCount];
@@ -255,7 +255,7 @@ public sealed partial class IccProfile
                 samples[i] = reader.ReadUInt16(dataPos + (i * 2)) / 65535f;
             }
 
-            return IccTrc.FromSamples(samples);
+            return new IccSampledTrc(samples);
         }
 
         if (type == BigEndianReader.FourCC(IccConstants.TypePara))
@@ -263,7 +263,7 @@ public sealed partial class IccProfile
             if (!reader.CanRead(pos, 16))
             {
                 payloadSize = 16;
-                return IccTrc.FromGamma(StandardGamma);
+                return new IccGammaTrc(StandardGamma);
             }
 
             ushort funcType = reader.ReadUInt16(pos + 8);
@@ -271,13 +271,7 @@ public sealed partial class IccProfile
             payloadSize = 12 + (paramCount * 4);
             if (!reader.CanRead(pos + 12, paramCount * 4))
             {
-                return IccTrc.FromParametric((IccTrcParametricType)funcType, default);
-            }
-
-            if (funcType == 0 && paramCount >= 1)
-            {
-                int gammaRaw = reader.ReadInt32(pos + 12);
-                return IccTrc.FromGamma(BigEndianReader.S15Fixed16ToSingle(gammaRaw));
+                return new IccGammaTrc(1f);
             }
 
             var parameters = new float[paramCount];
@@ -286,13 +280,56 @@ public sealed partial class IccProfile
                 parameters[i] = BigEndianReader.S15Fixed16ToSingle(reader.ReadInt32(pos + 12 + (i * 4)));
             }
 
-            return IccTrc.FromParametric((IccTrcParametricType)funcType, parameters);
+            return CreateParametricTrc(funcType, parameters);
         }
 
-        return IccTrc.FromGamma(StandardGamma);
+        return new IccGammaTrc(StandardGamma);
     }
 
-    private static IccTrc? ReadTrcType(BigEndianReader reader, IccTagEntry tag) => ReadTrcPayload(reader, tag.Offset, out _);
+    /// <summary>
+    /// Creates the curve of a parametricCurveType function. An unknown function type leaves its input unchanged.
+    /// </summary>
+    /// <param name="funcType">The function type.</param>
+    /// <param name="parameters">The parameters the function type has, in the order of the ICC specification.</param>
+    private static IIccTrc CreateParametricTrc(int funcType, float[] parameters)
+    {
+        switch (funcType)
+        {
+            case 0:
+                return new IccGammaTrc(parameters[0]);
+
+            case 1:
+                return new IccOffsetPowerTrc(parameters[0], parameters[1], parameters[2], outputOffset: 0f);
+
+            case 2:
+                return new IccOffsetPowerTrc(parameters[0], parameters[1], parameters[2], parameters[3]);
+
+            case 3:
+                return new IccLinearPowerTrc(
+                    parameters[0],
+                    parameters[1],
+                    parameters[2],
+                    parameters[3],
+                    parameters[4],
+                    powerOffset: 0f,
+                    linearOffset: 0f);
+
+            case 4:
+                return new IccLinearPowerTrc(
+                    parameters[0],
+                    parameters[1],
+                    parameters[2],
+                    parameters[3],
+                    parameters[4],
+                    parameters[5],
+                    parameters[6]);
+
+            default:
+                return new IccGammaTrc(1f);
+        }
+    }
+
+    private static IIccTrc? ReadTrcType(BigEndianReader reader, IccTagEntry tag) => ReadTrcPayload(reader, tag.Offset, out _);
 
     private static float[,]? ReadChadMatrix(BigEndianReader reader, IccTagEntry tag)
     {

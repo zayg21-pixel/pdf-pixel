@@ -1,5 +1,4 @@
 ﻿using PdfPixel.Color.Icc;
-using PdfPixel.Color.Icc.Trc;
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -36,7 +35,7 @@ public sealed class PerChannelTrcTransform : IColorTransform
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public PerChannelTrcTransform(IccTrc[] trcs, bool inverse = false)
+    public PerChannelTrcTransform(IIccTrc[] trcs, bool inverse = false)
     {
         if (trcs == null || trcs.Length == 0)
         {
@@ -66,11 +65,11 @@ public sealed class PerChannelTrcTransform : IColorTransform
         var samples = new float[_channelCount][];
         for (int i = 0; i < _channelCount; i++)
         {
-            IIccTrcEvaluator evaluator = trcs[i].Evaluator;
+            IIccTrc trc = trcs[i];
 
             if (inverse)
             {
-                samples[i] = SampleInverse(evaluator);
+                samples[i] = SampleInverse(trc);
             }
             else
             {
@@ -79,7 +78,7 @@ public sealed class PerChannelTrcTransform : IColorTransform
                 for (int j = 0; j < SampleCount; j++)
                 {
                     float t = j / (float)(SampleCount - 1);
-                    channelSamples[j] = evaluator.Evaluate(t);
+                    channelSamples[j] = trc.Evaluate(t);
                 }
 
                 channelSamples[SampleCount] = channelSamples[SampleCount - 1];
@@ -190,12 +189,12 @@ public sealed class PerChannelTrcTransform : IColorTransform
     }
 
     /// <summary>
-    /// Samples the inverse of the curve of <paramref name="evaluator"/>: the curve is evaluated once at
+    /// Samples the inverse of <paramref name="trc"/>: the curve is evaluated once at
     /// <see cref="InverseOversampling"/> times the sample density, kept non-decreasing, and each output value is
     /// interpolated between the two curve samples around it in one sweep. Values below the curve's start map to 0,
     /// values above its end to 1.
     /// </summary>
-    private static float[] SampleInverse(IIccTrcEvaluator evaluator)
+    private static float[] SampleInverse(IIccTrc trc)
     {
         int curveCount = SampleCount * InverseOversampling;
         var curve = new float[curveCount];
@@ -203,7 +202,7 @@ public sealed class PerChannelTrcTransform : IColorTransform
 
         for (int index = 0; index < curveCount; index++)
         {
-            highest = Math.Max(highest, evaluator.Evaluate(index / (float)(curveCount - 1)));
+            highest = Math.Max(highest, trc.Evaluate(index / (float)(curveCount - 1)));
             curve[index] = highest;
         }
 

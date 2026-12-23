@@ -56,22 +56,22 @@ public sealed partial class IccProfile
     /// <summary>
     /// Red channel tone reproduction curve (rTRC) – may be gamma, sampled or parametric.
     /// </summary>
-    public IccTrc? RedTrc { get; private set; }
+    public IIccTrc? RedTrc { get; private set; }
 
     /// <summary>
     /// Green channel tone reproduction curve (gTRC) – may be gamma, sampled or parametric.
     /// </summary>
-    public IccTrc? GreenTrc { get; private set; }
+    public IIccTrc? GreenTrc { get; private set; }
 
     /// <summary>
     /// Blue channel tone reproduction curve (bTRC) – may be gamma, sampled or parametric.
     /// </summary>
-    public IccTrc? BlueTrc { get; private set; }
+    public IIccTrc? BlueTrc { get; private set; }
 
     /// <summary>
     /// Gray tone reproduction curve (kTRC) for grayscale profiles.
     /// </summary>
-    public IccTrc? GrayTrc { get; private set; }
+    public IIccTrc? GrayTrc { get; private set; }
 
     /// <summary>
     /// Chromatic adaptation (Bradford) matrix (chad tag) if supplied by the profile.

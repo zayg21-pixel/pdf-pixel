@@ -45,7 +45,7 @@ public abstract class PdfCalibratedColorSpaceConverter : PdfColorSpaceConverter
         Vector4 whitePointVector = new(whitePoint[0], whitePoint[1], whitePoint[2], 1f);
         Vector4 blackPointVector = new(blackPoint[0], blackPoint[1], blackPoint[2], 0f);
 
-        IccTrc[] gammaTrcs = [IccTrc.FromGamma(gamma[0]), IccTrc.FromGamma(gamma[1]), IccTrc.FromGamma(gamma[2])];
+        IIccTrc[] gammaTrcs = [new IccGammaTrc(gamma[0]), new IccGammaTrc(gamma[1]), new IccGammaTrc(gamma[2])];
         PerChannelTrcTransform trcTransform = new(gammaTrcs);
         PerChannelTrcTransform inverseTrcTransform = new(gammaTrcs, inverse: true);
 

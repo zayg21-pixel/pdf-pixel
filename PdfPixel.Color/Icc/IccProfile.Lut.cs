@@ -99,7 +99,7 @@ public sealed partial class IccProfile
         int cursor = matrixPos + (9 * 4);
 
         // Input tables: inputChannels * 256 bytes each
-        var inputTables = new IccTrc[inputChannels];
+        var inputTables = new IIccTrc[inputChannels];
         for (int channel = 0; channel < inputChannels; channel++)
         {
             var table = new float[256];
@@ -108,7 +108,7 @@ public sealed partial class IccProfile
                 table[i] = reader.ReadByte(cursor + (channel * 256) + i) / 255f;
             }
 
-            inputTables[channel] = IccTrc.FromSamples(table);
+            inputTables[channel] = new IccSampledTrc(table);
         }
 
         cursor += inputChannels * 256;
@@ -130,7 +130,7 @@ public sealed partial class IccProfile
         cursor += clutSampleCount;
 
         // Output tables
-        var outputTables = new IccTrc[outputChannels];
+        var outputTables = new IIccTrc[outputChannels];
         for (int channel = 0; channel < outputChannels; channel++)
         {
             var table = new float[256];
@@ -139,7 +139,7 @@ public sealed partial class IccProfile
                 table[i] = reader.ReadByte(cursor + (channel * 256) + i) / 255f;
             }
 
-            outputTables[channel] = IccTrc.FromSamples(table);
+            outputTables[channel] = new IccSampledTrc(table);
         }
 
         var gridPerDim = new int[inputChannels];
@@ -179,7 +179,7 @@ public sealed partial class IccProfile
         int outputTableEntries = reader.ReadUInt16(cursor + 2);
         cursor += 4;
 
-        var inputTables = new IccTrc[inputChannels];
+        var inputTables = new IIccTrc[inputChannels];
         for (int channel = 0; channel < inputChannels; channel++)
         {
             var table = new float[inputTableEntries];
@@ -188,7 +188,7 @@ public sealed partial class IccProfile
                 table[i] = reader.ReadUInt16(cursor + (((channel * inputTableEntries) + i) * 2)) / 65535f;
             }
 
-            inputTables[channel] = IccTrc.FromSamples(table);
+            inputTables[channel] = new IccSampledTrc(table);
         }
 
         cursor += inputChannels * inputTableEntries * 2;
@@ -208,7 +208,7 @@ public sealed partial class IccProfile
 
         cursor += clutSampleCount * 2;
 
-        var outputTables = new IccTrc[outputChannels];
+        var outputTables = new IIccTrc[outputChannels];
         for (int channel = 0; channel < outputChannels; channel++)
         {
             var table = new float[outputTableEntries];
@@ -217,7 +217,7 @@ public sealed partial class IccProfile
                 table[i] = reader.ReadUInt16(cursor + (((channel * outputTableEntries) + i) * 2)) / 65535f;
             }
 
-            outputTables[channel] = IccTrc.FromSamples(table);
+            outputTables[channel] = new IccSampledTrc(table);
         }
 
         var gridPerDim = new int[inputChannels];
@@ -264,9 +264,9 @@ public sealed partial class IccProfile
         int curvesACount = isBToA ? outputChannels : inputChannels;
         int curvesBCount = isBToA ? inputChannels : outputChannels;
 
-        IccTrc[]? curvesA = null;
-        IccTrc[]? curvesB = null;
-        IccTrc[]? curvesM = null;
+        IIccTrc[]? curvesA = null;
+        IIccTrc[]? curvesB = null;
+        IIccTrc[]? curvesM = null;
 
         if (offsetA != 0)
         {
@@ -408,9 +408,9 @@ public sealed partial class IccProfile
 
     private static bool IsInsideTag(int absoluteOffset, int tagStart, int tagSize) => absoluteOffset >= tagStart && absoluteOffset < tagStart + tagSize;
 
-    private static IccTrc[] ParseCurveSequence(BigEndianReader reader, int sequenceStart, int count)
+    private static IIccTrc[] ParseCurveSequence(BigEndianReader reader, int sequenceStart, int count)
     {
-        var list = new IccTrc[count];
+        var list = new IIccTrc[count];
         int cursor = sequenceStart;
         for (int i = 0; i < count; i++)
         {

@@ -15,12 +15,12 @@ public sealed class IccMabPipeline : IccLutPipeline
         int inChannels,
         int outChannels,
         int[] gridPointsPerDim,
-        IccTrc[]? curvesA,
+        IIccTrc[]? curvesA,
         float[]? clut,
-        IccTrc[]? curvesM,
+        IIccTrc[]? curvesM,
         float[,]? matrix3x3,
         float[]? matrixOffset,
-        IccTrc[]? curvesB)
+        IIccTrc[]? curvesB)
         : base(IccLutPipelineType.Mab, inChannels, outChannels, gridPointsPerDim, clut)
     {
         CurvesA = curvesA;
@@ -33,12 +33,12 @@ public sealed class IccMabPipeline : IccLutPipeline
     /// <summary>
     /// A curves, one per input channel, or null when absent.
     /// </summary>
-    public IccTrc[]? CurvesA { get; }
+    public IIccTrc[]? CurvesA { get; }
 
     /// <summary>
     /// M curves, one per output channel, or null when absent.
     /// </summary>
-    public IccTrc[]? CurvesM { get; }
+    public IIccTrc[]? CurvesM { get; }
 
     /// <summary>
     /// 3x3 matrix, or null when absent.
@@ -53,7 +53,7 @@ public sealed class IccMabPipeline : IccLutPipeline
     /// <summary>
     /// B curves, one per output channel, or null when absent.
     /// </summary>
-    public IccTrc[]? CurvesB { get; }
+    public IIccTrc[]? CurvesB { get; }
 
     /// <inheritdoc />
     protected override IColorTransform CreateTransform()

@@ -17,9 +17,9 @@ public sealed class IccLutTablePipeline : IccLutPipeline
         int inChannels,
         int outChannels,
         int[] gridPointsPerDim,
-        IccTrc[] inputTables,
+        IIccTrc[] inputTables,
         float[] clut,
-        IccTrc[] outputTables,
+        IIccTrc[] outputTables,
         float[,] matrix3x3)
         : base(type, inChannels, outChannels, gridPointsPerDim, clut)
     {
@@ -31,12 +31,12 @@ public sealed class IccLutTablePipeline : IccLutPipeline
     /// <summary>
     /// Input tables, one per input channel.
     /// </summary>
-    public IccTrc[] InputTables { get; }
+    public IIccTrc[] InputTables { get; }
 
     /// <summary>
     /// Output tables, one per output channel.
     /// </summary>
-    public IccTrc[] OutputTables { get; }
+    public IIccTrc[] OutputTables { get; }
 
     /// <summary>
     /// 3x3 matrix.

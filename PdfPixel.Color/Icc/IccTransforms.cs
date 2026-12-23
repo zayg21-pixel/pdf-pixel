@@ -203,9 +203,7 @@ public static class IccTransforms
         const float e = 0.0f;
         const float f = 0.0f;
 
-        float[] parameters = [g, a, b, c, d, e, f];
-
-        IccTrc srgbParametric = IccTrc.FromParametric(IccTrcParametricType.PowerWithLinearSegmentAndOffset, parameters);
+        IccLinearPowerTrc srgbParametric = new(g, a, b, c, d, e, f);
 
         return new PerChannelTrcTransform([srgbParametric, srgbParametric, srgbParametric]);
     }
@@ -225,9 +223,7 @@ public static class IccTransforms
         const float e = -0.055f;
         const float f = 0.0f;
 
-        float[] parameters = [g, a, b, c, d, e, f];
-
-        IccTrc srgbParametric = IccTrc.FromParametric(IccTrcParametricType.PowerWithLinearSegmentAndOffset, parameters);
+        IccLinearPowerTrc srgbParametric = new(g, a, b, c, d, e, f);
 
         return new PerChannelTrcTransform([srgbParametric, srgbParametric, srgbParametric]);
     }
@@ -249,8 +245,8 @@ public static class IccTransforms
         Matrix4x4 diagonalScaling = Matrix4x4.CreateScale(r3);
 
         // Adaptation matrix: Minv * D * M
-        Matrix4x4 DM = Matrix4x4.Multiply(diagonalScaling, BradfordMatrix);
-        Matrix4x4 result = Matrix4x4.Multiply(BradfordInvertedMatrix, DM);
+        Matrix4x4 scaledBradfordMatrix = Matrix4x4.Multiply(diagonalScaling, BradfordMatrix);
+        Matrix4x4 result = Matrix4x4.Multiply(BradfordInvertedMatrix, scaledBradfordMatrix);
         return result;
     }
 

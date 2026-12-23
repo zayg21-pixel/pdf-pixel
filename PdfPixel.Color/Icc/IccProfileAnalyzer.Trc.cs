@@ -17,12 +17,12 @@ public static partial class IccProfileAnalyzer
     /// <summary>
     /// Determines whether the curve is the sRGB curve: encoded back to sRGB, its values are its inputs.
     /// </summary>
-    private static bool IsSrgbTrc(IccTrc trc)
+    private static bool IsSrgbTrc(IIccTrc trc)
     {
         for (int i = 0; i < TrcComparisonPoints; i++)
         {
             float x = i / (float)(TrcComparisonPoints - 1);
-            Vector4 luminance = new(0f, trc.Evaluator.Evaluate(x), 0f, 1f);
+            Vector4 luminance = new(0f, trc.Evaluate(x), 0f, 1f);
             float encoded = IccTransforms.XyzD50ToSrgbGrayTransform.Transform(luminance).X;
 
             if (Math.Abs(encoded - x) > TrcTolerance)
@@ -35,7 +35,7 @@ public static partial class IccProfileAnalyzer
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static bool IsPassthroughTrc(IccTrc[] trcs, int channelCount)
+    internal static bool IsPassthroughTrc(IIccTrc[] trcs, int channelCount)
     {
         for (int i = 0; i < channelCount; i++)
         {
@@ -49,19 +49,17 @@ public static partial class IccProfileAnalyzer
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static bool IsIdentityTrc(IccTrc trc)
+    internal static bool IsIdentityTrc(IIccTrc trc)
     {
         if (trc == null)
         {
             return true;
         }
 
-        return trc.Type switch
+        return trc switch
         {
-            IccTrcType.None => true,
-            IccTrcType.Sampled => IsLinearSampledCurve(trc.Samples),
-            IccTrcType.Gamma => Math.Abs(trc.Gamma - 1.0f) < IdentityTolerance,
-            IccTrcType.Parametric => IsIdentityParametric(trc.ParametricType, trc.Parameters),
+            IccGammaTrc gammaTrc => Math.Abs(gammaTrc.Gamma - 1.0f) < IdentityTolerance,
+            IccSampledTrc sampledTrc => IsLinearSampledCurve(sampledTrc.Samples),
             _ => false
         };
     }
@@ -71,13 +69,8 @@ public static partial class IccProfileAnalyzer
 #else
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
 #endif
-    private static bool IsLinearSampledCurve(float[]? samples)
+    private static bool IsLinearSampledCurve(float[] samples)
     {
-        if (samples == null || samples.Length == 0)
-        {
-            return true;
-        }
-
         int length = samples.Length;
 
         if (Math.Abs(samples[0]) > IdentityTolerance || Math.Abs(samples[length - 1] - 1.0f) > IdentityTolerance)
@@ -95,20 +88,5 @@ public static partial class IccProfileAnalyzer
         }
 
         return true;
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool IsIdentityParametric(IccTrcParametricType type, float[]? parameters)
-    {
-        if (parameters == null)
-        {
-            return true;
-        }
-
-        return type switch
-        {
-            IccTrcParametricType.Gamma => parameters.Length >= 1 && Math.Abs(parameters[0] - 1.0f) < IdentityTolerance,
-            _ => false
-        };
     }
 }
