@@ -51,16 +51,8 @@ public sealed class IccProfileTransform
         }
         else
         {
-            _lutPcsToXyzTransform = new FunctionColorTransform(
-#if !NETSTANDARD2_0
-                [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-                (x) => x * 2.0f);
-            _lutXyzToPcsTransform = new FunctionColorTransform(
-#if !NETSTANDARD2_0
-                [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-                (x) => x * 0.5f);
+            _lutPcsToXyzTransform = new MatrixColorTransform(Matrix4x4.CreateScale(2f));
+            _lutXyzToPcsTransform = new MatrixColorTransform(Matrix4x4.CreateScale(0.5f));
         }
 
         if (profile.GrayTrc != null)
@@ -69,18 +61,18 @@ public sealed class IccProfileTransform
             {
                 // Neutral a*/b* in the ICC 8-bit Lab encoding: 0.5 == 0.
                 _modelTransform = new ChainedColorTransform(
-                    new PerChannelTrcTransform([profile.GrayTrc]),
+                    TrcTransformFactory.Create([profile.GrayTrc]),
                     new FunctionColorTransform(
 #if !NETSTANDARD2_0
                         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
                         (x) => new Vector4(x.X, 0.5f, 0.5f, 1f)));
-                _modelInverseTransform = new PerChannelTrcTransform([profile.GrayTrc], inverse: true);
+                _modelInverseTransform = TrcTransformFactory.CreateInverse([profile.GrayTrc]);
             }
             else
             {
                 _modelTransform = new ChainedColorTransform(
-                    new PerChannelTrcTransform([profile.GrayTrc]),
+                    TrcTransformFactory.Create([profile.GrayTrc]),
                     new FunctionColorTransform(
 #if !NETSTANDARD2_0
                         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
@@ -92,7 +84,7 @@ public sealed class IccProfileTransform
                         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
                         (x) => new Vector4(x.Y, x.Y, x.Y, 1)),
-                    new PerChannelTrcTransform([profile.GrayTrc], inverse: true));
+                    TrcTransformFactory.CreateInverse([profile.GrayTrc]));
             }
 
             hasTrcModel = true;
@@ -105,13 +97,13 @@ public sealed class IccProfileTransform
         else if (profile.RedMatrix.HasValue && profile.GreenMatrix.HasValue && profile.BlueMatrix.HasValue)
         {
             List<IColorTransform> matrixTransforms = [];
-            PerChannelTrcTransform? inverseTrcLuts = null;
+            IColorTransform? inverseTrcTransform = null;
 
             if (profile.RedTrc != null && profile.GreenTrc != null && profile.BlueTrc != null)
             {
-                PerChannelTrcTransform trcLuts = new([profile.RedTrc, profile.GreenTrc, profile.BlueTrc]);
-                matrixTransforms.Add(trcLuts);
-                inverseTrcLuts = new PerChannelTrcTransform([profile.RedTrc, profile.GreenTrc, profile.BlueTrc], inverse: true);
+                IIccTrc[] trcs = [profile.RedTrc, profile.GreenTrc, profile.BlueTrc];
+                matrixTransforms.Add(TrcTransformFactory.Create(trcs));
+                inverseTrcTransform = TrcTransformFactory.CreateInverse(trcs);
                 hasTrcModel = true;
             }
 
@@ -121,7 +113,7 @@ public sealed class IccProfileTransform
             _modelTransform = new ChainedColorTransform(matrixTransforms.ToArray());
 
             MatrixColorTransform inverseMatrixTransform = new([profile.RedMatrix.Value, profile.GreenMatrix.Value, profile.BlueMatrix.Value], inverse: true);
-            _modelInverseTransform = new ChainedColorTransform(inverseMatrixTransform, inverseTrcLuts);
+            _modelInverseTransform = new ChainedColorTransform(inverseMatrixTransform, inverseTrcTransform);
         }
         else
         {

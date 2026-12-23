@@ -2,7 +2,6 @@ using PdfPixel.Color.Icc;
 using PdfPixel.Color.Transform;
 using System;
 using System.Numerics;
-using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Color.ColorSpace;
 
@@ -46,8 +45,8 @@ public abstract class PdfCalibratedColorSpaceConverter : PdfColorSpaceConverter
         Vector4 blackPointVector = new(blackPoint[0], blackPoint[1], blackPoint[2], 0f);
 
         IIccTrc[] gammaTrcs = [new IccGammaTrc(gamma[0]), new IccGammaTrc(gamma[1]), new IccGammaTrc(gamma[2])];
-        PerChannelTrcTransform trcTransform = new(gammaTrcs);
-        PerChannelTrcTransform inverseTrcTransform = new(gammaTrcs, inverse: true);
+        IColorTransform trcTransform = TrcTransformFactory.Create(gammaTrcs);
+        IColorTransform inverseTrcTransform = TrcTransformFactory.CreateInverse(gammaTrcs);
 
         Matrix4x4 chadMatrix = IccTransforms.BuildBradfordAdaptMatrix(whitePointVector, IccTransforms.D50WhitePoint);
         Matrix4x4 primariesMatrix = new(
@@ -70,8 +69,8 @@ public abstract class PdfCalibratedColorSpaceConverter : PdfColorSpaceConverter
         primariesMatrix = Matrix4x4.Transpose(primariesMatrix); // this matches how PDF specifies the matrix
 
         Matrix4x4 blackPointScaleMatrix = Matrix4x4.Identity;
-        FunctionColorTransform? blackPointOffsetTransform = null;
-        FunctionColorTransform? inverseBlackPointOffsetTransform = null;
+        MatrixColorTransform? blackPointOffsetTransform = null;
+        MatrixColorTransform? inverseBlackPointOffsetTransform = null;
         IColorTransform? blackPointCompensationTransform = null;
         IColorTransform? inverseBlackPointCompensationTransform = null;
 
@@ -85,16 +84,9 @@ public abstract class PdfCalibratedColorSpaceConverter : PdfColorSpaceConverter
 
             Vector4 adaptedBlackPoint = Vector4.Transform(blackPointVector, Matrix4x4.Transpose(chadMatrix));
             Vector4 neutralBlackPoint = IccBlackPoint.GetNeutralBlackPoint(adaptedBlackPoint);
-            blackPointOffsetTransform = new FunctionColorTransform(
-#if !NETSTANDARD2_0
-                [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-                (x) => x + adaptedBlackPoint);
-            inverseBlackPointOffsetTransform = new FunctionColorTransform(
-#if !NETSTANDARD2_0
-                [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-                (x) => x - adaptedBlackPoint);
+            Vector3 blackPointOffset = new(adaptedBlackPoint.X, adaptedBlackPoint.Y, adaptedBlackPoint.Z);
+            blackPointOffsetTransform = new MatrixColorTransform(Matrix4x4.CreateTranslation(blackPointOffset));
+            inverseBlackPointOffsetTransform = new MatrixColorTransform(Matrix4x4.CreateTranslation(-blackPointOffset));
             blackPointCompensationTransform = IccBlackPoint.BuildBlackPointCompensationTransform(neutralBlackPoint, inverse: false);
             inverseBlackPointCompensationTransform = IccBlackPoint.BuildBlackPointCompensationTransform(neutralBlackPoint, inverse: true);
         }

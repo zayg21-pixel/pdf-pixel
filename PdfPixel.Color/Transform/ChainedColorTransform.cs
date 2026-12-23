@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
@@ -15,29 +14,32 @@ public sealed class ChainedColorTransform : IColorTransform
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ChainedColorTransform"/> class with the specified transforms.
-    /// Flattens any nested <see cref="ChainedColorTransform"/> instances for efficiency.
+    /// Flattens any nested <see cref="ChainedColorTransform"/> instances and merges neighboring matrices for efficiency.
     /// </summary>
     /// <param name="transforms">The color transforms to chain together.</param>
     public ChainedColorTransform(
         params IColorTransform?[] transforms)
     {
         transforms ??= Array.Empty<IColorTransform>();
-        List<IColorTransform> flattenedTransforms = [];
+        List<IColorTransform> chain = [];
 
         foreach (IColorTransform? transform in transforms)
         {
             // Flatten nested chains to avoid unnecessary nesting and improve performance.
             if (transform is ChainedColorTransform chainedTransform)
             {
-                flattenedTransforms.AddRange(chainedTransform._transforms);
+                foreach (IColorTransform nestedTransform in chainedTransform._transforms)
+                {
+                    Append(chain, nestedTransform);
+                }
             }
             else if (transform != null)
             {
-                flattenedTransforms.Add(transform);
+                Append(chain, transform);
             }
         }
 
-        _transforms = flattenedTransforms.Where(x => !x.IsIdentity).ToArray();
+        _transforms = chain.ToArray();
         IsIdentity = _transforms.Length == 0;
     }
 
@@ -67,5 +69,21 @@ public sealed class ChainedColorTransform : IColorTransform
         }
 
         return color;
+    }
+
+    private static void Append(List<IColorTransform> chain, IColorTransform transform)
+    {
+        int lastIndex = chain.Count - 1;
+
+        if (transform is MatrixColorTransform matrix
+            && lastIndex >= 0
+            && chain[lastIndex] is MatrixColorTransform previousMatrix)
+        {
+            chain[lastIndex] = new MatrixColorTransform(previousMatrix.Matrix * matrix.Matrix);
+        }
+        else if (!transform.IsIdentity)
+        {
+            chain.Add(transform);
+        }
     }
 }

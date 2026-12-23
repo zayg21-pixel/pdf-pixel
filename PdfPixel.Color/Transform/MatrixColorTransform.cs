@@ -11,7 +11,6 @@ namespace PdfPixel.Color.Transform;
 /// </summary>
 public sealed class MatrixColorTransform : IColorTransform
 {
-    private readonly Matrix4x4 _matrix;
     private readonly Vector4 _col1;
     private readonly Vector4 _col2;
     private readonly Vector4 _col3;
@@ -30,9 +29,9 @@ public sealed class MatrixColorTransform : IColorTransform
             matrix = Matrix4x4.Identity;
         }
 
-        _matrix = matrix;
-        IsIdentity = _matrix.IsIdentity;
-        (_col1, _col2, _col3, _col4) = DecomposeColumns(_matrix);
+        Matrix = matrix;
+        IsIdentity = Matrix.IsIdentity;
+        (_col1, _col2, _col3, _col4) = DecomposeColumns(Matrix);
     }
 
     /// <summary>
@@ -57,13 +56,18 @@ public sealed class MatrixColorTransform : IColorTransform
             matrix4X4.M43 = offset[2];
         }
 
-        _matrix = matrix4X4;
-        IsIdentity = _matrix.IsIdentity;
-        (_col1, _col2, _col3, _col4) = DecomposeColumns(_matrix);
+        Matrix = matrix4X4;
+        IsIdentity = Matrix.IsIdentity;
+        (_col1, _col2, _col3, _col4) = DecomposeColumns(Matrix);
     }
 
     /// <inheritdoc/>
     public bool IsIdentity { get; }
+
+    /// <summary>
+    /// Gets the matrix a color is multiplied by, the color being its row vector.
+    /// </summary>
+    internal Matrix4x4 Matrix { get; }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="MatrixColorTransform"/> class from an array of ICC XYZ components,
@@ -171,9 +175,9 @@ public sealed class MatrixColorTransform : IColorTransform
             matrix = Matrix4x4.Identity;
         }
 
-        _matrix = matrix;
-        IsIdentity = _matrix.IsIdentity;
-        (_col1, _col2, _col3, _col4) = DecomposeColumns(_matrix);
+        Matrix = matrix;
+        IsIdentity = Matrix.IsIdentity;
+        (_col1, _col2, _col3, _col4) = DecomposeColumns(Matrix);
     }
 
     /// <summary>

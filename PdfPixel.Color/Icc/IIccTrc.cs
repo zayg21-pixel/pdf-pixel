@@ -11,4 +11,10 @@ public interface IIccTrc
     /// <param name="x">Normalized input value (0..1).</param>
     /// <returns>Normalized output value (0..1).</returns>
     float Evaluate(float x);
+
+    /// <summary>
+    /// Returns the inverse curve: of the same type when its formula has an inverse, else sampled.
+    /// </summary>
+    /// <returns>The curve mapping each output of this curve to its input.</returns>
+    IIccTrc Invert();
 }

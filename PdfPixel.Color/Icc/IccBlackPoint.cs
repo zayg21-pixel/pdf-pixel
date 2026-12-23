@@ -1,7 +1,6 @@
 using PdfPixel.Color.Transform;
 using System;
 using System.Numerics;
-using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Color.Icc;
 
@@ -138,15 +137,16 @@ public static class IccBlackPoint
     /// <returns>An <see cref="IColorTransform"/> that applies black point compensation, or null when the black point is already zero.</returns>
     public static IColorTransform? BuildBlackPointCompensationTransform(Vector4 blackPoint, bool inverse)
     {
-        Vector4 black = new(blackPoint.X, blackPoint.Y, blackPoint.Z, 0f);
-        if (black == Vector4.Zero)
+        Vector3 black = new(blackPoint.X, blackPoint.Y, blackPoint.Z);
+        if (black == Vector3.Zero)
         {
             return null;
         }
 
-        Vector4 white = IccTransforms.D50WhitePoint;
-        Vector4 scale;
-        Vector4 offset;
+        Vector4 whitePoint = IccTransforms.D50WhitePoint;
+        Vector3 white = new(whitePoint.X, whitePoint.Y, whitePoint.Z);
+        Vector3 scale;
+        Vector3 offset;
 
         if (inverse)
         {
@@ -159,11 +159,7 @@ public static class IccBlackPoint
             offset = -black * scale;
         }
 
-        return new FunctionColorTransform(
-#if !NETSTANDARD2_0
-            [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-            (x) => (x * scale) + offset);
+        return new MatrixColorTransform(Matrix4x4.CreateScale(scale) * Matrix4x4.CreateTranslation(offset));
     }
 
     /// <summary>

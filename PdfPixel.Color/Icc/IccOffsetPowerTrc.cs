@@ -1,4 +1,5 @@
 using PdfPixel.Color.Functions;
+using System;
 using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Color.Icc;
@@ -7,7 +8,7 @@ namespace PdfPixel.Color.Icc;
 /// A power curve with offsets: y = (a * x + b)^g + c from x = -b / a on, y = c below it.
 /// Parametric function type 2, or type 1 when c is 0.
 /// </summary>
-public sealed class IccOffsetPowerTrc : IIccTrc
+public readonly struct IccOffsetPowerTrc : IIccTrc
 {
     private readonly FastPowSeriesDegree3 _pow;
     private readonly float _breakpoint;
@@ -60,5 +61,25 @@ public sealed class IccOffsetPowerTrc : IIccTrc
         return (x < _breakpoint)
             ? OutputOffset
             : _pow.Evaluate((Scale * x) + Offset) + OutputOffset;
+    }
+
+    /// <inheritdoc />
+    public IIccTrc Invert()
+    {
+        // y = (a * x + b)^g + c gives x = (a^-g * y - c * a^-g)^(1 / g) - b / a, when the curve has no flat start.
+        bool isInvertible = Gamma > 0f
+            && Scale > 0f
+            && Offset >= 0f
+            && OutputOffset <= 0f
+            && IccProfileAnalyzer.IsFullRangeTrc(this);
+
+        if (!isInvertible)
+        {
+            return IccTrcInverseSampler.Sample(this);
+        }
+
+        float inverseScale = MathF.Pow(Scale, -Gamma);
+
+        return new IccOffsetPowerTrc(1f / Gamma, inverseScale, -OutputOffset * inverseScale, -Offset / Scale);
     }
 }

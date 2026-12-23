@@ -50,7 +50,7 @@ public sealed class IccLutTablePipeline : IccLutPipeline
         List<IColorTransform> transforms =
         [
             new MatrixColorTransform(matrix),
-            new PerChannelTrcTransform(InputTables)
+            TrcTransformFactory.Create(InputTables)
         ];
 
         if (Clut != null)
@@ -58,7 +58,7 @@ public sealed class IccLutTablePipeline : IccLutPipeline
             transforms.Add(new ClutTransform(Clut, OutChannels, GridPointsPerDim));
         }
 
-        transforms.Add(new PerChannelTrcTransform(OutputTables));
+        transforms.Add(TrcTransformFactory.Create(OutputTables));
 
         return new ChainedColorTransform(transforms.ToArray());
     }

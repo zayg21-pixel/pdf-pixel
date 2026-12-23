@@ -62,7 +62,7 @@ public sealed class IccMbaPipeline : IccLutPipeline
 
         if (CurvesB != null)
         {
-            transforms.Add(new PerChannelTrcTransform(CurvesB));
+            transforms.Add(TrcTransformFactory.Create(CurvesB));
         }
 
         if (Matrix3x3 != null)
@@ -72,7 +72,7 @@ public sealed class IccMbaPipeline : IccLutPipeline
 
         if (CurvesM != null)
         {
-            transforms.Add(new PerChannelTrcTransform(CurvesM));
+            transforms.Add(TrcTransformFactory.Create(CurvesM));
         }
 
         if (Clut != null)
@@ -82,7 +82,7 @@ public sealed class IccMbaPipeline : IccLutPipeline
 
         if (CurvesA != null)
         {
-            transforms.Add(new PerChannelTrcTransform(CurvesA));
+            transforms.Add(TrcTransformFactory.Create(CurvesA));
         }
 
         return new ChainedColorTransform(transforms.ToArray());

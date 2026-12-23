@@ -75,8 +75,8 @@ public static class IccTransforms
         (16f / 116f) + (128f / 200f),
         1f);
 
-    private static readonly PerChannelTrcTransform SrgbLinearToSrgbTransform = BuildSrgbLinearToSrgbTransform();
-    private static readonly PerChannelTrcTransform SrgbToSrgbLinearTransform = BuildSrgbToSrgbLinearTransform();
+    private static readonly IColorTransform SrgbLinearToSrgbTransform = BuildSrgbLinearToSrgbTransform();
+    private static readonly IColorTransform SrgbToSrgbLinearTransform = BuildSrgbToSrgbLinearTransform();
 
     static IccTransforms()
     {
@@ -189,7 +189,7 @@ public static class IccTransforms
         return new ChainedColorTransform(luminanceTransform, SrgbLinearToSrgbTransform);
     }
 
-    private static PerChannelTrcTransform BuildSrgbToSrgbLinearTransform()
+    private static IColorTransform BuildSrgbToSrgbLinearTransform()
     {
         // sRGB decoding as an ICC parametric type 4 TRC:
         // For x < d: y = c * x + f
@@ -205,10 +205,10 @@ public static class IccTransforms
 
         IccLinearPowerTrc srgbParametric = new(g, a, b, c, d, e, f);
 
-        return new PerChannelTrcTransform([srgbParametric, srgbParametric, srgbParametric]);
+        return TrcTransformFactory.Create([srgbParametric, srgbParametric, srgbParametric]);
     }
 
-    private static PerChannelTrcTransform BuildSrgbLinearToSrgbTransform()
+    private static IColorTransform BuildSrgbLinearToSrgbTransform()
     {
         // Build ICC parametric type 4 TRC matching sRGB companding.
         // For x < d: y = c * x + f
@@ -225,7 +225,7 @@ public static class IccTransforms
 
         IccLinearPowerTrc srgbParametric = new(g, a, b, c, d, e, f);
 
-        return new PerChannelTrcTransform([srgbParametric, srgbParametric, srgbParametric]);
+        return TrcTransformFactory.Create([srgbParametric, srgbParametric, srgbParametric]);
     }
 
     /// <summary>

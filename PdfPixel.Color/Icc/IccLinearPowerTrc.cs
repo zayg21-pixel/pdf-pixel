@@ -1,4 +1,5 @@
 using PdfPixel.Color.Functions;
+using System;
 using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Color.Icc;
@@ -7,8 +8,11 @@ namespace PdfPixel.Color.Icc;
 /// A power curve with a linear start: y = (a * x + b)^g + e from x = d on, y = c * x + f below it.
 /// Parametric function type 4, or type 3 when e and f are 0.
 /// </summary>
-public sealed class IccLinearPowerTrc : IIccTrc
+public readonly struct IccLinearPowerTrc : IIccTrc
 {
+    // Largest step between the two parts of a curve its formula is still inverted with: one step of a 16-bit value
+    private const float BreakpointTolerance = 1f / 65535f;
+
     private readonly FastPowSeriesDegree3 _pow;
 
     /// <summary>
@@ -86,5 +90,39 @@ public sealed class IccLinearPowerTrc : IIccTrc
         return (x < Breakpoint)
             ? (Slope * x) + LinearOffset
             : _pow.Evaluate((Scale * x) + Offset) + PowerOffset;
+    }
+
+    /// <inheritdoc />
+    public IIccTrc Invert()
+    {
+        // The linear part inverts to x = y / c - f / c, the power part to x = (a^-g * y - e * a^-g)^(1 / g) - b / a.
+        bool hasLinearPart = Breakpoint > 0f;
+        float powerStart = hasLinearPart ? Breakpoint : 0f;
+        float powerStartOutput = hasLinearPart ? (Slope * Breakpoint) + LinearOffset : 0f;
+
+        bool isInvertible = Gamma > 0f
+            && Scale > 0f
+            && Breakpoint < 1f
+            && (!hasLinearPart || Slope > 0f)
+            && (Scale * powerStart) + Offset >= 0f
+            && powerStartOutput >= PowerOffset
+            && (!hasLinearPart || Math.Abs(Evaluate(powerStart) - powerStartOutput) <= BreakpointTolerance)
+            && IccProfileAnalyzer.IsFullRangeTrc(this);
+
+        if (!isInvertible)
+        {
+            return IccTrcInverseSampler.Sample(this);
+        }
+
+        float inverseScale = MathF.Pow(Scale, -Gamma);
+
+        return new IccLinearPowerTrc(
+            1f / Gamma,
+            inverseScale,
+            -PowerOffset * inverseScale,
+            hasLinearPart ? 1f / Slope : 0f,
+            powerStartOutput,
+            -Offset / Scale,
+            hasLinearPart ? -LinearOffset / Slope : 0f);
     }
 }

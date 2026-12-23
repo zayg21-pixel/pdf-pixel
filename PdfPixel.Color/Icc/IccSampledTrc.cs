@@ -43,14 +43,27 @@ public sealed class IccSampledTrc : IIccTrc
     {
         float position = Math.Max(x * _lastSamplePosition, 0f);
         var index = (int)position;
+        ref float low = ref GetSamplePair(index);
 
+        return low + ((position - index) * (Unsafe.Add(ref low, 1) - low));
+    }
+
+    /// <inheritdoc />
+    public IIccTrc Invert() => IccTrcInverseSampler.Sample(this);
+
+    /// <summary>
+    /// Returns the sample at <paramref name="index"/>, which the next sample follows.
+    /// </summary>
+    /// <param name="index">The index of the first sample.</param>
+    /// <returns>The first sample of the pair, or of the last pair past the last sample.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal ref float GetSamplePair(int index)
+    {
         if ((uint)index >= (uint)(_paddedSamples.Length - 1))
         {
             index = _paddedSamples.Length - 2;
         }
 
-        ref float low = ref Unsafe.Add(ref MemoryMarshal.GetReference(_paddedSamples.AsSpan()), index);
-
-        return low + ((position - index) * (Unsafe.Add(ref low, 1) - low));
+        return ref Unsafe.Add(ref MemoryMarshal.GetReference(_paddedSamples.AsSpan()), index);
     }
 }

@@ -14,6 +14,15 @@ public static partial class IccProfileAnalyzer
     // Tolerance for the gamma and the samples of a curve that leaves its input unchanged: one step of a 16-bit value
     private const float IdentityTolerance = 1f / 65535f;
 
+    // Tolerance for the ends of a parametric curve, whose parameters are rounded: 4 steps of a 16-bit value
+    private const float EndpointTolerance = 4f / 65535f;
+
+    /// <summary>
+    /// Determines whether the curve maps 0 to 0 and 1 to 1.
+    /// </summary>
+    internal static bool IsFullRangeTrc(IIccTrc trc)
+        => Math.Abs(trc.Evaluate(0f)) <= EndpointTolerance && Math.Abs(trc.Evaluate(1f) - 1f) <= EndpointTolerance;
+
     /// <summary>
     /// Determines whether the curve is the sRGB curve: encoded back to sRGB, its values are its inputs.
     /// </summary>
