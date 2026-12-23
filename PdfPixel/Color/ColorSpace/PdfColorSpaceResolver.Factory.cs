@@ -205,7 +205,15 @@ internal partial class PdfColorSpaceResolver
     {
         PdfDictionary dictionary = pdfObject.Dictionary;
         int componentCount = dictionary.GetIntegerOrDefault(PdfTokens.NKey);
-        PdfColorSpaceConverter? alternateConverter = ResolveByObject(dictionary.GetObject(PdfTokens.AlternateKey));
+
+        if (!PdfIccColorSpaceConverter.IsValidComponentCount(componentCount))
+        {
+            _logger.LogWarning("An ICC profile stream has {ComponentCount} components instead of 1, 3 or 4; the color space is ignored.", componentCount);
+
+            return null;
+        }
+
+        PdfColorSpaceConverter? alternateConverter =ResolveByObject(dictionary.GetObject(PdfTokens.AlternateKey));
 
         byte[]? iccProfileBytes = null;
         if (pdfObject.HasStream)

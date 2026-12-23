@@ -21,20 +21,6 @@ public abstract class PdfColorSpaceConverter
     public abstract bool IsDevice { get; }
 
     /// <summary>
-    /// Optional transform mapping this space's real component values into the ICC profile connection
-    /// space encoding (0..1). Null when component values are already in that encoding, which covers
-    /// most color spaces. Used by <see cref="PdfIccColorSpaceConverter"/> to correctly feed real component
-    /// values of its Alternate into an embedded ICC profile transform.
-    /// </summary>
-    public virtual IColorTransform? NormalizeTransform => null;
-
-    /// <summary>
-    /// Optional transform mapping the ICC profile connection space encoding (0..1) back to this space's real
-    /// component values: the inverse of <see cref="NormalizeTransform"/>, null when that is null.
-    /// </summary>
-    public virtual IColorTransform? DenormalizeTransform => null;
-
-    /// <summary>
     /// Gets the range of each component of the color space, or null when every component spans [0 1].
     /// </summary>
     public virtual PdfRange[]? ComponentRanges => null;

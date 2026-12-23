@@ -12,38 +12,46 @@ namespace PdfPixel.Color.ColorSpace;
 public sealed class PdfIccColorSpaceConverter : PdfColorSpaceConverter
 {
     private readonly IccProfileTransform? _iccTransform;
+    private readonly IColorTransform? _encodeTransform;
+    private readonly IColorTransform? _decodeTransform;
 
     internal PdfIccColorSpaceConverter(int n, PdfColorSpaceConverter? alternate, IccProfile? profile, float[]? range, PdfMetadata? metadata)
     {
         Profile = profile;
         Metadata = metadata;
+        Components = n;
 
-        if (profile != null && profile.ChannelsCount == n)
+        if (alternate != null && alternate.Components == n)
         {
-            _iccTransform = new IccProfileTransform(profile);
+            Alternate = alternate;
+        }
+        else
+        {
+            Alternate = PdfColorSpaceResolver.ResolveDeviceConverter(n) ?? PdfDeviceRgbColorSpaceConverter.Instance;
         }
 
-        Alternate = alternate
-            ?? n switch
-            {
-                1 => PdfDeviceGrayColorSpaceConverter.Instance,
-                3 => PdfDeviceRgbColorSpaceConverter.Instance,
-                4 => PdfDeviceCmykColorSpaceConverter.Instance,
-                _ => PdfDeviceRgbColorSpaceConverter.Instance
-            };
-
-        int componentCount = Alternate.Components;
-
-        if (range?.Length == componentCount * 2)
+        if (range?.Length == n * 2)
         {
-            var componentRanges = new PdfRange[componentCount];
+            var componentRanges = new PdfRange[n];
 
-            for (int componentIndex = 0; componentIndex < componentCount; componentIndex++)
+            for (int componentIndex = 0; componentIndex < n; componentIndex++)
             {
                 componentRanges[componentIndex] = new PdfRange(range[componentIndex * 2], range[(componentIndex * 2) + 1]);
             }
 
             ComponentRanges = componentRanges;
+        }
+
+        if (profile != null && profile.ChannelsCount == n)
+        {
+            _iccTransform = new IccProfileTransform(profile);
+
+            if (profile.Header.ColorSpace == IccColorSpace.Lab)
+            {
+                PdfRange[] ranges = ComponentRanges ?? PdfLabColorSpaceConverter.ProfileRanges;
+                _encodeTransform = PdfLabEncoding.CreateEncodeTransform(ranges);
+                _decodeTransform = PdfLabEncoding.CreateDecodeTransform(ranges);
+            }
         }
     }
 
@@ -72,26 +80,27 @@ public sealed class PdfIccColorSpaceConverter : PdfColorSpaceConverter
     public PdfMetadata? Metadata { get; }
 
     /// <inheritdoc />
-    public override int Components => Alternate.Components;
+    public override int Components { get; }
 
     /// <inheritdoc />
     public override bool IsDevice => false;
 
     /// <summary>
-    /// Gets the alternate color space (/Alternate), or the device space with the same number of components when absent.
+    /// Gets the alternate color space (/Alternate), or the device space with the same number of components when absent
+    /// or of another number of components.
     /// </summary>
     public PdfColorSpaceConverter Alternate { get; }
-
-    /// <inheritdoc />
-    public override IColorTransform? NormalizeTransform => Alternate.NormalizeTransform;
-
-    /// <inheritdoc />
-    public override IColorTransform? DenormalizeTransform => Alternate.DenormalizeTransform;
 
     /// <summary>
     /// Gets the range of each component (/Range), or null when absent and every component spans [0 1].
     /// </summary>
     public override PdfRange[]? ComponentRanges { get; }
+
+    /// <summary>
+    /// Determines whether an ICCBased color space can have <paramref name="componentCount"/> components (/N).
+    /// </summary>
+    internal static bool IsValidComponentCount(int componentCount)
+        => componentCount == 1 || componentCount == 3 || componentCount == 4;
 
     private static int GetChannelCount(IccProfile profile)
     {
@@ -102,7 +111,7 @@ public sealed class PdfIccColorSpaceConverter : PdfColorSpaceConverter
 
         int channelCount = profile.ChannelsCount;
 
-        if (channelCount != 1 && channelCount != 3 && channelCount != 4)
+        if (!IsValidComponentCount(channelCount))
         {
             throw new ArgumentException("An ICCBased color space has 1, 3 or 4 components.", nameof(profile));
         }
@@ -143,7 +152,7 @@ public sealed class PdfIccColorSpaceConverter : PdfColorSpaceConverter
         else
         {
             ChainedColorTransform iccPipeline = _iccTransform.GetIntentToXyzTransform(renderingIntent.ToIccRenderingIntent(), useBlackPointCompensation);
-            return new ChainedColorTransform(Alternate.NormalizeTransform, iccPipeline);
+            return new ChainedColorTransform(_encodeTransform, iccPipeline);
         }
     }
 
@@ -160,7 +169,7 @@ public sealed class PdfIccColorSpaceConverter : PdfColorSpaceConverter
 
             if (iccPipeline != null)
             {
-                return new ChainedColorTransform(iccPipeline, Alternate.DenormalizeTransform);
+                return new ChainedColorTransform(iccPipeline, _decodeTransform);
             }
             else
             {

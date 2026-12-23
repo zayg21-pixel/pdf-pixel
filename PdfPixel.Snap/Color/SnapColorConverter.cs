@@ -409,8 +409,13 @@ internal sealed class SnapColorConverter
     {
         for (int component = 0; component < _componentCount; component++)
         {
-            ref float value = ref Unsafe.Add(ref destination, component);
-            value = transferFunction.Transfer(_processComponentCount, component, value);
+            bool isUnpaintedSpot = component >= _processComponentCount && (UnpaintedComponents & (1ul << component)) != 0;
+
+            if (!isUnpaintedSpot)
+            {
+                ref float value = ref Unsafe.Add(ref destination, component);
+                value = transferFunction.Transfer(_processComponentCount, component, value);
+            }
         }
     }
 

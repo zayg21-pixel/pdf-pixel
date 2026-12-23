@@ -213,31 +213,36 @@ public sealed class IccProfileTransform
         return _modelTransform;
     }
 
-    private IColorTransform GetLutToPcsTransform(IccLutPipeline lut)
-    {
-        if (HasLut16LabPcs(lut))
-        {
-            return new ChainedColorTransform(lut.Transform, IccTransforms.Lut16LabToLabTransform);
-        }
-        else
-        {
-            return lut.Transform;
-        }
-    }
+    private ChainedColorTransform GetLutToPcsTransform(IccLutPipeline lut)
+        => CreateLutTransform(lut, _iccProfile.Header.ColorSpace, _iccProfile.Header.Pcs);
 
-    private IColorTransform GetPcsToLutTransform(IccLutPipeline lut)
-    {
-        if (HasLut16LabPcs(lut))
-        {
-            return new ChainedColorTransform(IccTransforms.LabToLut16LabTransform, lut.Transform);
-        }
-        else
-        {
-            return lut.Transform;
-        }
-    }
+    private ChainedColorTransform GetPcsToLutTransform(IccLutPipeline lut)
+        => CreateLutTransform(lut, _iccProfile.Header.Pcs, _iccProfile.Header.ColorSpace);
 
-    private bool HasLut16LabPcs(IccLutPipeline lut) => lut.Type == IccLutPipelineType.Lut16 && _iccProfile.Header.Pcs == IccColorSpace.Lab;
+    /// <summary>
+    /// Returns the transform of <paramref name="lut"/>, with Lab colors on either side converted to and from the
+    /// encoding of lut16 tables.
+    /// </summary>
+    private static ChainedColorTransform CreateLutTransform(IccLutPipeline lut, IccColorSpace inputColorSpace, IccColorSpace outputColorSpace)
+    {
+        MatrixColorTransform? inputTransform = null;
+        MatrixColorTransform? outputTransform = null;
+
+        if (lut.Type == IccLutPipelineType.Lut16)
+        {
+            if (inputColorSpace == IccColorSpace.Lab)
+            {
+                inputTransform = IccTransforms.LabToLut16LabTransform;
+            }
+
+            if (outputColorSpace == IccColorSpace.Lab)
+            {
+                outputTransform = IccTransforms.Lut16LabToLabTransform;
+            }
+        }
+
+        return new ChainedColorTransform(inputTransform, lut.Transform, outputTransform);
+    }
 
     private IColorTransform? GetPcsToXyzTransform(IccRenderingIntent intent)
     {

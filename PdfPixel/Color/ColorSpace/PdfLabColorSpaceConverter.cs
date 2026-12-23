@@ -1,7 +1,5 @@
 using System;
 using System.Numerics;
-using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using PdfPixel.Color.Transform;
 using PdfPixel.Color.Icc;
 using PdfPixel.Objects;
@@ -14,11 +12,11 @@ namespace PdfPixel.Color.ColorSpace;
 /// </summary>
 public sealed class PdfLabColorSpaceConverter : PdfColorSpaceConverter
 {
-    private static readonly Vector4 _labOffset = new(0, 128, 128, 0);
-    private static readonly Vector4 _labScale = new(1f / 100, 1f / 255, 1f / 255, 1);
+    /// <summary>
+    /// The component ranges of an ICC profile whose color space is Lab (ISO 32000-2, Table 68).
+    /// </summary>
+    internal static readonly PdfRange[] ProfileRanges = [new PdfRange(0f, 100f), new PdfRange(-128f, 127f), new PdfRange(-128f, 127f)];
 
-    private readonly FunctionColorTransform _normalizeTransform;
-    private readonly FunctionColorTransform _denormalizeTransform;
     private readonly ChainedColorTransform _toXyzTransform;
     private readonly ChainedColorTransform _absoluteToXyzTransform;
     private readonly ChainedColorTransform _fromXyzTransform;
@@ -63,51 +61,19 @@ public sealed class PdfLabColorSpaceConverter : PdfColorSpaceConverter
         ComponentRanges = new PdfRange[] { new(0f, 100f), Range[0], Range[1] };
 
         Vector4 whitePointVector = new(WhitePoint[0], WhitePoint[1], WhitePoint[2], 1f);
-        Vector4 labMinVector = new(0f, Range[0].Min, Range[1].Min, 0f);
-        Vector4 labMaxVector = new(100f, Range[0].Max, Range[1].Max, 1f);
-
-        FunctionColorTransform normalizeTransform = new(
-#if !NETSTANDARD2_0
-            [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-            (colors) =>
-        {
-            ref Vector4 color = ref MemoryMarshal.GetReference(colors);
-
-            for (int index = 0; index < colors.Length; index++)
-            {
-                color = (ColorVectorUtilities.Clamp(color, labMinVector, labMaxVector) + _labOffset) * _labScale;
-                color = ref Unsafe.Add(ref color, 1);
-            }
-        });
-        _normalizeTransform = normalizeTransform;
+        IColorTransform encodeTransform = PdfLabEncoding.CreateEncodeTransform(ComponentRanges);
+        IColorTransform decodeTransform = PdfLabEncoding.CreateDecodeTransform(ComponentRanges);
 
         // WhitePoint is the ICC media white: media-relative colorimetry scales XYZ by D50 / WhitePoint,
         // which equals reading the values as D50 Lab; absolute colorimetry keeps the unscaled XYZ.
         // BlackPoint is not applied: L* 0 stays black under every rendering intent.
         ChainedColorTransform absoluteLabToXyzTransform = IccTransforms.BuildLabToXyzTransform(whitePointVector);
-        _toXyzTransform = new ChainedColorTransform(normalizeTransform, IccTransforms.LabD50ToXyzTransform);
-        _absoluteToXyzTransform = new ChainedColorTransform(normalizeTransform, absoluteLabToXyzTransform);
-
-        FunctionColorTransform denormalizeTransform = new(
-#if !NETSTANDARD2_0
-            [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-            (colors) =>
-        {
-            ref Vector4 color = ref MemoryMarshal.GetReference(colors);
-
-            for (int index = 0; index < colors.Length; index++)
-            {
-                color = ColorVectorUtilities.Clamp((color / _labScale) - _labOffset, labMinVector, labMaxVector);
-                color = ref Unsafe.Add(ref color, 1);
-            }
-        });
-        _denormalizeTransform = denormalizeTransform;
+        _toXyzTransform = new ChainedColorTransform(encodeTransform, IccTransforms.LabD50ToXyzTransform);
+        _absoluteToXyzTransform = new ChainedColorTransform(encodeTransform, absoluteLabToXyzTransform);
 
         ChainedColorTransform absoluteXyzToLabTransform = IccTransforms.BuildXyzToLabTransform(whitePointVector);
-        _fromXyzTransform = new ChainedColorTransform(IccTransforms.XyzD50ToLabTransform, denormalizeTransform);
-        _absoluteFromXyzTransform = new ChainedColorTransform(absoluteXyzToLabTransform, denormalizeTransform);
+        _fromXyzTransform = new ChainedColorTransform(IccTransforms.XyzD50ToLabTransform, decodeTransform);
+        _absoluteFromXyzTransform = new ChainedColorTransform(absoluteXyzToLabTransform, decodeTransform);
     }
 
     /// <summary>
@@ -130,12 +96,6 @@ public sealed class PdfLabColorSpaceConverter : PdfColorSpaceConverter
 
     /// <inheritdoc />
     public override bool IsDevice => false;
-
-    /// <inheritdoc />
-    public override IColorTransform NormalizeTransform => _normalizeTransform;
-
-    /// <inheritdoc />
-    public override IColorTransform DenormalizeTransform => _denormalizeTransform;
 
     /// <inheritdoc />
     public override PdfRange[]? ComponentRanges { get; }

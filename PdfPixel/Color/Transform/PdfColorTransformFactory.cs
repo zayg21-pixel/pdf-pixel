@@ -330,7 +330,7 @@ public static class PdfColorTransformFactory
     /// </summary>
     /// <remarks>
     /// ISO 32000-2 10.4.2.1 recommends ICC conversion for these pairs too. Through the device profiles, DeviceGray
-    /// becomes a four-ink black in DeviceCMYK, where Acrobat keeps it in the black ink alone, and the CMYK luminosity
+    /// becomes a four-ink black in DeviceCMYK, where Acrobat's separations keep it in the black ink alone, and the CMYK luminosity
     /// formula of 11.5.3 no longer gives the gray back: soft masks drawn in a DeviceCMYK group lose their dark half.
     /// </remarks>
     private static ChainedColorTransform? GetDeviceGrayTransform(PdfColorSpaceConverter colorSpace, PdfColorSpaceConverter targetColorSpace)
