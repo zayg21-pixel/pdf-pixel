@@ -81,7 +81,7 @@ public readonly struct IccOffsetPowerTrc : IIccTrc
             && Scale > 0f
             && Offset >= 0f
             && OutputOffset <= 0f
-            && IccProfileAnalyzer.IsFullRangeTrc(this);
+            && IccTrcAnalyzer.IsFullRangeTrc(this);
 
         if (!isInvertible)
         {

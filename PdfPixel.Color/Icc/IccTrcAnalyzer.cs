@@ -1,16 +1,13 @@
 using System;
-using System.Numerics;
 using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Color.Icc;
 
-public static partial class IccProfileAnalyzer
+/// <summary>
+/// Determines properties of ICC tone reproduction curves.
+/// </summary>
+internal static class IccTrcAnalyzer
 {
-    private const int TrcComparisonPoints = 32;
-
-    // Tolerance for the sRGB value a curve gives back: 16 steps of a 16-bit value
-    private const float TrcTolerance = 16f / 65535f;
-
     // Tolerance for the gamma and the samples of a curve that leaves its input unchanged: one step of a 16-bit value
     private const float IdentityTolerance = 1f / 65535f;
 
@@ -20,36 +17,14 @@ public static partial class IccProfileAnalyzer
     /// <summary>
     /// Determines whether the curve maps 0 to 0 and 1 to 1.
     /// </summary>
-    internal static bool IsFullRangeTrc(IIccTrc trc)
+    public static bool IsFullRangeTrc(IIccTrc trc)
         => Math.Abs(trc.Evaluate(0f)) <= EndpointTolerance && Math.Abs(trc.Evaluate(1f) - 1f) <= EndpointTolerance;
 
     /// <summary>
-    /// Determines whether the curve is the sRGB curve: encoded back to sRGB, its values are its inputs.
+    /// Determines whether the first <paramref name="channelCount"/> curves leave their inputs unchanged.
     /// </summary>
-    private static bool IsSrgbTrc(IIccTrc trc)
-    {
-        var colors = new Vector4[TrcComparisonPoints];
-
-        for (int i = 0; i < colors.Length; i++)
-        {
-            colors[i] = new Vector4(0f, trc.Evaluate(i / (float)(TrcComparisonPoints - 1)), 0f, 1f);
-        }
-
-        IccTransforms.XyzD50ToSrgbGrayTransform.Transform(colors);
-
-        for (int i = 0; i < colors.Length; i++)
-        {
-            if (Math.Abs(colors[i].X - (i / (float)(TrcComparisonPoints - 1))) > TrcTolerance)
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static bool IsPassthroughTrc(IIccTrc[] trcs, int channelCount)
+    public static bool IsPassthroughTrc(IIccTrc[] trcs, int channelCount)
     {
         for (int i = 0; i < channelCount; i++)
         {
@@ -63,7 +38,7 @@ public static partial class IccProfileAnalyzer
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static bool IsIdentityTrc(IIccTrc trc)
+    private static bool IsIdentityTrc(IIccTrc trc)
     {
         if (trc == null)
         {

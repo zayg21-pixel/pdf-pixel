@@ -7,14 +7,8 @@ Open items by project. Levels in brackets are the ones given in the code comment
 - Forms and widget annotations: see [FORMS-TODO.md](FORMS-TODO.md)
 - [MEDIUM] File specification: `/CI` collection items, with portable collections ([PdfFileSpecification.cs](PdfPixel/Files/PdfFileSpecification.cs))
 - bug1978317.pdf fails to open: "catalog root not found" ([PdfDocument.cs](PdfPixel/PdfDocument.cs))
-- ICCBased sRGB and gray profiles taken as standard: their colors go through the output intent or default color space of the device space instead of sRGB ([PdfIccColorSpaceConverter.cs](PdfPixel/Color/ColorSpace/PdfIccColorSpaceConverter.cs))
-- ICCBased profiles taken as standard count as device spaces: ignored as DefaultRGB or DefaultGray, and replaced by an ancestor's color space as a group's `/CS` ([PdfResourceNode.cs](PdfPixel/Resources/PdfResourceNode.cs), [SnapLayerGroup.cs](PdfPixel.Snap/Transparency/SnapLayerGroup.cs))
 - ICCBased: take the component count and the Lab scaling from `/N` and the profile, not from the alternate space ([PdfIccColorSpaceConverter.cs](PdfPixel/Color/ColorSpace/PdfIccColorSpaceConverter.cs))
 - Transfer functions: DeviceGray painted into CMYK uses the gray function only and leaves C, M and Y alone ([SnapColorConverter.cs](PdfPixel.Snap/Color/SnapColorConverter.cs))
-
-## PdfPixel.Color
-
-- XYZ to Lab: vectorize `BuildXyzToLabTransform`, which calls `Math.Pow` for each component; its function has the form of `IccLinearPowerTrc`, so try the curve transform between two matrices ([IccTransforms.cs](PdfPixel.Color/Icc/IccTransforms.cs))
 
 ## PdfPixel.Jpx
 

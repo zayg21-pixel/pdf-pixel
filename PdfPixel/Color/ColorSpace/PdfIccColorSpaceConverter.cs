@@ -11,21 +11,14 @@ namespace PdfPixel.Color.ColorSpace;
 /// </summary>
 public sealed class PdfIccColorSpaceConverter : PdfColorSpaceConverter
 {
-    private readonly bool _useDefault;
     private readonly IccProfileTransform? _iccTransform;
-    private readonly bool _isStandardRgbOrGray;
 
     internal PdfIccColorSpaceConverter(int n, PdfColorSpaceConverter? alternate, IccProfile? profile, float[]? range, PdfMetadata? metadata)
     {
         Profile = profile;
         Metadata = metadata;
 
-        _isStandardRgbOrGray = profile != null && (IccProfileAnalyzer.IsStandardSrgb(profile) || IccProfileAnalyzer.IsStandardGray(profile));
-        if (profile == null || profile.ChannelsCount != n || _isStandardRgbOrGray)
-        {
-            _useDefault = true;
-        }
-        else
+        if (profile != null && profile.ChannelsCount == n)
         {
             _iccTransform = new IccProfileTransform(profile);
         }
@@ -82,7 +75,7 @@ public sealed class PdfIccColorSpaceConverter : PdfColorSpaceConverter
     public override int Components => Alternate.Components;
 
     /// <inheritdoc />
-    public override bool IsDevice => _isStandardRgbOrGray;
+    public override bool IsDevice => false;
 
     /// <summary>
     /// Gets the alternate color space (/Alternate), or the device space with the same number of components when absent.
@@ -143,7 +136,7 @@ public sealed class PdfIccColorSpaceConverter : PdfColorSpaceConverter
     /// <inheritdoc />
     public override ChainedColorTransform? GetProfileConnectionTransform(PdfDeviceColorMapping mapping, PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
     {
-        if (_useDefault || _iccTransform == null)
+        if (_iccTransform == null)
         {
             return GetAlternateProfileConnectionTransform(mapping, renderingIntent, useBlackPointCompensation);
         }
@@ -157,7 +150,7 @@ public sealed class PdfIccColorSpaceConverter : PdfColorSpaceConverter
     /// <inheritdoc />
     public override ChainedColorTransform? GetFromProfileConnectionTransform(PdfDeviceColorMapping mapping, PdfRenderingIntent renderingIntent, bool useBlackPointCompensation)
     {
-        if (_useDefault || _iccTransform == null)
+        if (_iccTransform == null)
         {
             return GetAlternateFromProfileConnectionTransform(mapping, renderingIntent, useBlackPointCompensation);
         }

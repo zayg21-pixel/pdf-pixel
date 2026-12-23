@@ -19,7 +19,7 @@ public static class TrcTransformFactory
     {
         if (trcs == null
             || trcs.Length == 0
-            || IccProfileAnalyzer.IsPassthroughTrc(trcs, Math.Min(trcs.Length, MaximumChannelCount)))
+            || IccTrcAnalyzer.IsPassthroughTrc(trcs, Math.Min(trcs.Length, MaximumChannelCount)))
         {
             return new ChainedColorTransform();
         }

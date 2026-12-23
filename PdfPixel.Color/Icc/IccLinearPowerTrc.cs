@@ -113,7 +113,7 @@ public readonly struct IccLinearPowerTrc : IIccTrc
             && (Scale * powerStart) + Offset >= 0f
             && powerStartOutput >= PowerOffset
             && (!hasLinearPart || Math.Abs(Evaluate(powerStart) - powerStartOutput) <= BreakpointTolerance)
-            && IccProfileAnalyzer.IsFullRangeTrc(this);
+            && IccTrcAnalyzer.IsFullRangeTrc(this);
 
         if (!isInvertible)
         {
