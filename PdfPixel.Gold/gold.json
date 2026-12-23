@@ -1129,8 +1129,7 @@
       "url": "https://bug1627030.bmoattachments.org/attachment.cgi?id=9137808",
       "sha256": "ecd3e1db3548dfc3dab2dafc475a164507fe0e2e0a520fc6658e78d4cb051974",
       "origin": "https://bugzilla.mozilla.org/show_bug.cgi?id=1627030",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "bug1627427_reduced.pdf",
@@ -1221,8 +1220,7 @@
       "url": "https://bugzilla.mozilla.org/attachment.cgi?id=9244936",
       "sha256": "7f753354007115b14a533c709a528b4bdc14c98e4eb87baa7e6505cbecdc4641",
       "origin": "https://bugzilla.mozilla.org/show_bug.cgi?id=1734802",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "bug1743245.pdf",
@@ -1487,8 +1485,7 @@
       "url": "https://raw.githubusercontent.com/mozilla/pdf.js/67673ea274faafbbcc70307aaadc3fd2165195f9/test/pdfs/bug1992868.pdf",
       "sha256": "af41aa0cd6cef10543dd51c40f94b9876bdb1118316953bb2626d5b37005a134",
       "origin": "https://bugzilla.mozilla.org/show_bug.cgi?id=1992868",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "bug1997343.pdf",
@@ -1733,8 +1730,7 @@
       "url": "https://web.archive.org/web/20120618235740id_/http://www.intreprinzatorturism.ro/wp-content/uploads/2012/05/ITPR-studiu-online-5000-turisti-straini_martie-2012.pdf",
       "sha256": "58034708e892683259bb1ee5409f8ea3a667bf461836c4697c668f11629c80e5",
       "origin": "https://bugzilla.mozilla.org/show_bug.cgi?id=951051",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "bug956965.pdf.pdf",
@@ -1749,8 +1745,7 @@
       "url": "https://web.archive.org/web/20160112201933id_/http://www.morelectricheating.com/Customer/moelhe/product_pdf_info/Wrap_On_PreTerminated_Pipe_Heating_Cable_Installation_Instructions.pdf",
       "sha256": "b1cc25f0b7f42c7e9521a4fc5b12625d694c00ba33540f8849380865effb9c78",
       "origin": "https://github.com/mozilla/pdf.js",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "canvas.pdf",
@@ -2014,8 +2009,7 @@
       "url": "https://web.archive.org/web/20150225222334id_/http://csrc.nist.gov/publications/fips/fips197/fips-197.pdf",
       "sha256": "89c6da9e6cb81ffb7c115752b789ff3dc205acb2b13d6a36ff55acc79e87f61e",
       "origin": "https://github.com/mozilla/pdf.js",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "firefox_logo.pdf",
@@ -2036,8 +2030,7 @@
       "url": "https://web.archive.org/web/20150126103740id_/http://www.ccs.neu.edu/home/samth/fit11-talk.pdf",
       "sha256": "5aeac301fcbdb0d9b9567f8621d6e444206f209ad050848ae23d130f1189b9eb",
       "origin": "https://github.com/mozilla/pdf.js",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "font_ascent_descent.pdf",
@@ -2195,8 +2188,7 @@
       "url": "https://web.archive.org/web/20070317213312id_/http://www.bottledwater.org/public/pdf/IBWA05ModelCode_Mar2.pdf",
       "sha256": "99d71d462c2fc89fb2f83ac6c20411363ac3bbea8b2baf31c6eb6972fff458c4",
       "origin": "https://github.com/mozilla/pdf.js",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "ichiji.pdf",
@@ -2406,16 +2398,14 @@
       "url": "https://github.com/mozilla/pdf.js/files/3057353/test.pdf",
       "sha256": "7c2d30f7ae5a7c0ee671001d62bf69be7d9b2408ee66db695e962db3ba96f626",
       "origin": "https://github.com/mozilla/pdf.js/issues/10717",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue10880.pdf",
       "url": "https://github.com/mozilla/pdf.js/files/3247065/B3-T-G5-50.pdf",
       "sha256": "a2f2f1c290afde329e0792bc3997cd6534acd7c9782ed6464510aad70cbeaec4",
       "origin": "https://github.com/mozilla/pdf.js/issues/10880",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue10900.pdf",
@@ -2429,24 +2419,21 @@
       "url": "https://web.archive.org/web/20150910003730id_/http://www.faithaliveresources.org/Content/Site135/FilesSamples/105315400440pdf_00000009843.pdf",
       "sha256": "6282414aab2ab3f5c8faf2022559bf362fa31bbc7b0a49f2772d0126b98a5b7c",
       "origin": "https://github.com/mozilla/pdf.js/issues/1096",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue10989.pdf",
       "url": "https://github.com/mozilla/pdf.js/files/3410726/ArchitecturalPlanProblemPDF_2.pdf",
       "sha256": "cc827f566ebc4a75fa2d9bc41f0c9944200141ea90ce80d5c9f65dcd80a4e681",
       "origin": "https://github.com/mozilla/pdf.js/issues/10989",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue11004.pdf",
       "url": "https://github.com/mozilla/pdf.js/files/3422968/problem.pdf",
       "sha256": "8b018d1b5210e428f98e9f28655cad70d4f30d0bd63d5ef5fae2f788d591d239",
       "origin": "https://github.com/mozilla/pdf.js/issues/11004",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue11016_reduced.pdf",
@@ -2474,8 +2461,7 @@
       "url": "https://github.com/mozilla/pdf.js/files/3533108/default.pdf",
       "sha256": "48767c10dc450b6abfc2cf54bb1d21c1d0426c5fd005a9aced9da76d4da507ed",
       "origin": "https://github.com/mozilla/pdf.js/issues/11088",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue11124.pdf",
@@ -2746,8 +2732,7 @@
       "url": "https://raw.githubusercontent.com/mozilla/pdf.js/67673ea274faafbbcc70307aaadc3fd2165195f9/test/pdfs/issue11878.pdf",
       "sha256": "404959b7f76dc2908860c4ab27c93989b08c1d29d155f87cc0847e44d157aec4",
       "origin": "https://github.com/mozilla/pdf.js/issues/11878",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue11913.pdf",
@@ -2839,8 +2824,7 @@
       "url": "https://raw.githubusercontent.com/mozilla/pdf.js/67673ea274faafbbcc70307aaadc3fd2165195f9/test/pdfs/issue12337.pdf",
       "sha256": "15ac6c9eb5c04719c49632bbc3138f9ef1c1a8b87f767ab5161302a114523cb3",
       "origin": "https://github.com/mozilla/pdf.js/issues/12337",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue12392.pdf",
@@ -2890,8 +2874,7 @@
       "url": "https://web.archive.org/web/20201026152003id_/https://www.mass.gov/doc/covid-19-dashboard-october-25-2020/download",
       "sha256": "dec4729ef4d9891cd189f7fa0ba59d3e2868996bdb24d058924cb9c44b9b1cd6",
       "origin": "https://github.com/mozilla/pdf.js/issues/12533",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue1257.pdf",
@@ -2927,8 +2910,7 @@
       "url": "https://github.com/mozilla/pdf.js/files/5715933/WE2330Ausweis_2.pdf",
       "sha256": "c3c997c4507ebef9d65b1b31bb7f04cceca4aa65df4767db2db2fd5a943336fd",
       "origin": "https://github.com/mozilla/pdf.js/issues/12752",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue12798_page1_reduced.pdf",
@@ -2970,8 +2952,7 @@
       "url": "https://raw.githubusercontent.com/mozilla/pdf.js/67673ea274faafbbcc70307aaadc3fd2165195f9/test/pdfs/issue12963.pdf",
       "sha256": "bd61f8496b77a479301705c00558ae8cd9e1c24cc8ee01817875f3f8dffb7b7e",
       "origin": "https://github.com/mozilla/pdf.js/issues/12963",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue13051.pdf",
@@ -3126,8 +3107,7 @@
       "url": "https://github.com/mozilla/pdf.js/files/6876708/Scan-to-Mail-PDF1_.1.pdf",
       "sha256": "8e284dd95294a08113d157c82bd60833d551364692e7080712b5a540640d8873",
       "origin": "https://github.com/mozilla/pdf.js/issues/13794",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue13845.pdf",
@@ -3304,8 +3284,7 @@
       "url": "https://github.com/mozilla/pdf.js/files/8055863/NHA-20211231-A-018_before.pdf",
       "sha256": "3562901cca3c90fbbbf29925397e7527bb1662a26b495b965655419d418f3835",
       "origin": "https://github.com/mozilla/pdf.js/issues/14562",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue14565.pdf",
@@ -3369,8 +3348,7 @@
       "url": "https://github.com/mozilla/pdf.js/files/8540275/PDF.pdf",
       "sha256": "3884ebcff51134921067491783c22c5e7db34d4e5f5b8263cc62c3bbc03d8052",
       "origin": "https://github.com/mozilla/pdf.js/issues/14824",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue14847.pdf",
@@ -3419,8 +3397,7 @@
       "url": "https://github.com/mozilla/pdf.js/files/8839509/ap2114.pdf",
       "sha256": "d20cd46c5f472fe220f3e1ffb82b2679bc37e3dd145891bfdedf0acb78089d51",
       "origin": "https://github.com/mozilla/pdf.js/issues/14990",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue14999_reduced.pdf",
@@ -3512,8 +3489,7 @@
       "url": "https://web.archive.org/web/20150922201828id_/http://w2.eff.org/legal/cases/betamax/betamax_oral_argument2.pdf",
       "sha256": "0f827d3b50c6048c7234dde2eda84307c81068ae67a99b9ba35c0c753e48f578",
       "origin": "https://github.com/mozilla/pdf.js/issues/1536",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue15367.pdf",
@@ -3563,8 +3539,7 @@
       "url": "https://github.com/mozilla/pdf.js/files/9745330/FutureABC.L3.-1.pdf",
       "sha256": "11d81ec5ebc88c6d4bc7e0b5c395c0160de92a8975f07d9def4292df8d4b2f68",
       "origin": "https://github.com/mozilla/pdf.js/issues/15559",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue15577.pdf",
@@ -3762,8 +3737,7 @@
       "url": "https://raw.githubusercontent.com/mozilla/pdf.js/67673ea274faafbbcc70307aaadc3fd2165195f9/test/pdfs/issue16263.pdf",
       "sha256": "99548e25da254ed0114c31b84f92cf3dc71d458da66648a777b8fd21ff14f062",
       "origin": "https://github.com/mozilla/pdf.js/issues/16263",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue16278.pdf",
@@ -3812,8 +3786,7 @@
       "url": "https://github.com/mozilla/pdf.js/files/11412207/issue16395.pdf",
       "sha256": "962b8b3a8d3e2099887bf6cd7292ebad1479f5a07ae37959c2c6c03cbc4e6237",
       "origin": "https://github.com/mozilla/pdf.js/issues/16395",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue16432.pdf",
@@ -3834,8 +3807,7 @@
       "url": "https://github.com/mozilla/pdf.js/files/11537582/Pages.62.73.from.0560-22_WSP.Plan_July.2022_Version.1.pdf",
       "sha256": "79d9ffcb529bbb6c1fba336ebfa963c4fe77b13ec652f9d9902bd55e1033453a",
       "origin": "https://github.com/mozilla/pdf.js/issues/16454",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue16464.pdf",
@@ -3899,8 +3871,7 @@
       "url": "https://github.com/mozilla/pdf.js/files/12185373/issue16759.pdf",
       "sha256": "0145df4ffcd382db238d1bc87c014013aa9cbc2298fe2a68fef09ca66cc99da6",
       "origin": "https://github.com/mozilla/pdf.js/issues/16759",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue16782.pdf",
@@ -3929,8 +3900,7 @@
       "url": "https://github.com/mozilla/pdf.js/files/12366234/16_2020-044.pdf",
       "sha256": "df3fcaea5f64b5b57b7040a323b657a0bdb1d4a5b096731c4617520c0a656515",
       "origin": "https://github.com/mozilla/pdf.js/issues/16843",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue1685.pdf.pdf",
@@ -3967,8 +3937,7 @@
       "url": "https://web.archive.org/web/20160115124218id_/http://www.mft-online.de/files/medizinerreport_2012.pdf",
       "sha256": "c4a98a94a2b925ef934968eaa890aa35c170c2a5a1d67ee49e7117cd339a3f64",
       "origin": "https://github.com/mozilla/pdf.js/issues/1709",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue17147.pdf",
@@ -4077,8 +4046,7 @@
       "url": "https://github.com/mozilla/pdf.js/files/14522359/p95.pdf",
       "sha256": "caf31a49359aa68d94848796c977d60c9067c4c95fcd0e19033430dbd701a5e5",
       "origin": "https://github.com/mozilla/pdf.js/issues/17779",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue17794.pdf",
@@ -4148,8 +4116,7 @@
       "url": "https://web.archive.org/web/20140808220121id_/http://www.maxims6n.bget.ru/book3/viewer/t4.pdf",
       "sha256": "dba3b89eb01bafaff691d854693b2df7c10413835e9b6c8c3cbe1478dac0969f",
       "origin": "https://github.com/mozilla/pdf.js/issues/1796",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue17981.pdf",
@@ -4184,8 +4151,7 @@
       "url": "https://github.com/mozilla/pdf.js/files/15274065/1.pdf",
       "sha256": "ee1103e95f23be1e4ac91f61e7518b4586c8132ccd0a0540a58ce61f39a09d46",
       "origin": "https://github.com/mozilla/pdf.js/issues/18062",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue18099_reduced.pdf",
@@ -4256,8 +4222,7 @@
       "url": "https://github.com/user-attachments/files/16264442/9.170.1.pdf",
       "sha256": "c58b85415a3de218690ea60f8dcbe84e0e6f6233650cd8816bcd137c87c6010f",
       "origin": "https://github.com/mozilla/pdf.js/issues/18444",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue18466.pdf",
@@ -4306,8 +4271,7 @@
       "url": "https://github.com/user-attachments/files/17065251/LUCID.-.Asif.Rasha-1.pdf",
       "sha256": "fd32bb8e6328b1d6d69fbd528e6f6dd3c6fa0cd2fe390e2125576fd36f819cb1",
       "origin": "https://github.com/mozilla/pdf.js/issues/18765",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue1877.pdf.pdf",
@@ -4350,8 +4314,7 @@
       "url": "https://raw.githubusercontent.com/mozilla/pdf.js/67673ea274faafbbcc70307aaadc3fd2165195f9/test/pdfs/issue18911.pdf",
       "sha256": "c62ce23251433be44fe4097cf328554cb436df1b6e78f24d926c4c42f70679b2",
       "origin": "https://github.com/mozilla/pdf.js/issues/18911",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue18941.pdf",
@@ -4443,8 +4406,7 @@
       "url": "https://raw.githubusercontent.com/mozilla/pdf.js/67673ea274faafbbcc70307aaadc3fd2165195f9/test/pdfs/issue19239.pdf",
       "sha256": "c131a299252c13eb60f817069fdf8e61c2c846293d189021c7c6f55173141d2f",
       "origin": "https://github.com/mozilla/pdf.js/issues/19239",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue19281.pdf",
@@ -4856,8 +4818,7 @@
       "url": "https://web.archive.org/web/20150226122507id_/http://www.rcjohnso.com/Looper/Looper.pdf",
       "sha256": "7d1f4017ee9478543859b4fb9b7150ecd8706a10dfa5fd2ce2999395f4a16586",
       "origin": "https://github.com/mozilla/pdf.js/issues/2531",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue2537r.pdf",
@@ -4915,8 +4876,7 @@
       "url": "https://web.archive.org/web/20150211163733id_/http://www.ym.edu.tw/bcial/property/IP/laws/iplaws01.pdf",
       "sha256": "52d196b5154919b64c787ab03d157b4c2ee3c8e3cd460d30163b99ee47b8e935",
       "origin": "https://github.com/mozilla/pdf.js/issues/2829",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue2833.pdf",
@@ -5213,8 +5173,7 @@
       "url": "https://web.archive.org/web/20160115203612id_/http://patentimages.storage.googleapis.com/pdfs/US4441207.pdf",
       "sha256": "cd983fdefaf62c39c649e80d5f2b1f23acbdce167cbdd96c670c42f7f9951654",
       "origin": "https://github.com/mozilla/pdf.js/issues/3925",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue3928.pdf",
@@ -5579,8 +5538,7 @@
       "url": "https://raw.githubusercontent.com/mozilla/pdf.js/67673ea274faafbbcc70307aaadc3fd2165195f9/test/pdfs/issue5481.pdf",
       "sha256": "95a47b344b6121e7e648cab049c9fabff020f01120920a6c6c48332bf4f7e75b",
       "origin": "https://github.com/mozilla/pdf.js/issues/5481",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue5501.pdf",
@@ -5891,8 +5849,7 @@
       "url": "https://raw.githubusercontent.com/mozilla/pdf.js/67673ea274faafbbcc70307aaadc3fd2165195f9/test/pdfs/issue6127.pdf",
       "sha256": "75e1a2b98eb8fe6d65b6ac0e34ccfe3ad0a1d7bc0a08165301a14f5fb4caa73a",
       "origin": "https://github.com/mozilla/pdf.js/issues/6127",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue6151.pdf",
@@ -6093,16 +6050,14 @@
       "url": "https://github.com/mozilla/pdf.js/files/55597/Florida.Industrial.MarketView.Q3.2015.pdf",
       "sha256": "c2b6ec4d12e41472d6d46f06f881ae38ae31044409546e69edd71233fe8cecf7",
       "origin": "https://github.com/mozilla/pdf.js/issues/6737",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue6741.pdf",
       "url": "https://github.com/mozilla/pdf.js/files/57455/DC000933-uncompressed.pdf",
       "sha256": "a1345227df53db9c929a7a5afdcde2c4c2baae6ddbe2f22ed5fc841cd26d53d0",
       "origin": "https://github.com/mozilla/pdf.js/issues/6741",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue6769.pdf",
@@ -6439,8 +6394,7 @@
       "url": "https://github.com/mozilla/pdf.js/files/1135236/eID_Broschuere-page16.pdf",
       "sha256": "297cfd41af51e42644bc114b3340cba61fbfb9f61294bb2431c53900a13729eb",
       "origin": "https://github.com/mozilla/pdf.js/issues/8076",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue8078.pdf",
@@ -6651,8 +6605,7 @@
       "url": "https://raw.githubusercontent.com/mozilla/pdf.js/67673ea274faafbbcc70307aaadc3fd2165195f9/test/pdfs/issue8795_reduced.pdf",
       "sha256": "6d8595632bf38ba15fe333dd9a11d5dffc3454bfa8374e6f1622826112735447",
       "origin": "https://github.com/mozilla/pdf.js/issues/8795",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue8798r.pdf",
@@ -6771,8 +6724,7 @@
       "url": "https://raw.githubusercontent.com/mozilla/pdf.js/67673ea274faafbbcc70307aaadc3fd2165195f9/test/pdfs/issue9262_reduced.pdf",
       "sha256": "d05dc91e7ab4dc33bfc7a383afbfa1512b69231c75f1f12247dd26d71d6b697f",
       "origin": "https://github.com/mozilla/pdf.js/issues/9262",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue9278.pdf",
@@ -6814,8 +6766,7 @@
       "url": "https://github.com/mozilla/pdf.js/files/1682471/Test.pdf",
       "sha256": "836836a7447d3e8670db868538c6fd0b7a0cbfe361874dc4aec93031cbb4d85b",
       "origin": "https://github.com/mozilla/pdf.js/issues/9425",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue9458.pdf",
@@ -6829,8 +6780,7 @@
       "url": "https://github.com/mozilla/pdf.js/files/1706865/cb7e7bd2362328f37fe97dc8dff151a3.pdf",
       "sha256": "c6b05236ee0749b8196a57c14ad922acf0cda8d89f7cbef747dd83254d18ac77",
       "origin": "https://github.com/mozilla/pdf.js/issues/9462",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "issue9534_reduced.pdf",
@@ -6972,8 +6922,7 @@
       "url": "https://web.archive.org/web/20090612045731id_/http://kanji.zinbun.kyoto-u.ac.jp/~yasuoka/publications/JST2007-5.pdf",
       "sha256": "aebf3bd6855980ebcefb669acdf60742bff9f2de770e3b0859195ba061b4390e",
       "origin": "https://github.com/mozilla/pdf.js",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "kdchart.pdf.pdf",
@@ -7001,16 +6950,14 @@
       "url": "https://web.archive.org/web/20120730111852id_/http://blog.lassus.se/files/liveprogramming.pdf",
       "sha256": "312279d0f63cf94b2faec9e7c847f04ade581d496b6a6e3b924a4473cb1e3a50",
       "origin": "https://github.com/mozilla/pdf.js",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "mao.pdf.pdf",
       "url": "https://web.archive.org/web/20140501023554id_/http://www1.ihns.ac.cn/readers/mao.pdf",
       "sha256": "05fbc5eefc7ae08ca50c1fea4e45e1a25742dbe3b2282772393869dd64570fe7",
       "origin": "https://github.com/mozilla/pdf.js",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "mixedfonts.pdf",
@@ -7275,8 +7222,7 @@
       "url": "https://raw.githubusercontent.com/mozilla/pdf.js/67673ea274faafbbcc70307aaadc3fd2165195f9/test/pdfs/pdkids.pdf",
       "sha256": "c4ea5ccc138bb58109aba4ec33c7841bf9bda637b20cec932904cbee700845b5",
       "origin": "https://github.com/mozilla/pdf.js",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "personwithdog.pdf",
@@ -7406,8 +7352,7 @@
       "url": "https://web.archive.org/web/20201202134646id_/https://dokument.plandata.dk/20_1057347_APPROVED_1193694109382.pdf",
       "sha256": "d83c4c31dc39ee66b6bad7e82364980a822e8f9aaad5bc39331f61c945df5020",
       "origin": "https://github.com/mozilla/pdf.js",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "preistabelle.pdf",
@@ -7556,8 +7501,7 @@
       "url": "https://raw.githubusercontent.com/mozilla/pdf.js/67673ea274faafbbcc70307aaadc3fd2165195f9/test/pdfs/standard_fonts.pdf",
       "sha256": "4d48fc12e619a823bf70b3a4d8e9d916a85683ecb176d138af66a57351bd21f9",
       "origin": "https://github.com/mozilla/pdf.js",
-      "pages": [],
-      "fullRun": true
+      "pages": []
     },
     {
       "name": "structure_simple.pdf",
