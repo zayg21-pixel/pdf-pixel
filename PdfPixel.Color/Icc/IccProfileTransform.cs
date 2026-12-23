@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 
 namespace PdfPixel.Color.Icc;
 
@@ -13,23 +12,10 @@ namespace PdfPixel.Color.Icc;
 public sealed class IccProfileTransform
 {
     private const int IntentCount = 4;
-    private const float Lut16LabMaximum = 65280f;
-    private const float LabMaximum = 65535f;
-
-    // lut16 tags put Lab 100 at 0xFF00; the PCS transforms take it at 0xFFFF.
-    private static readonly MatrixColorTransform Lut16LabToLabTransform = new(Matrix4x4.CreateScale(LabMaximum / Lut16LabMaximum));
-    private static readonly MatrixColorTransform LabToLut16LabTransform = new(Matrix4x4.CreateScale(Lut16LabMaximum / LabMaximum));
-
-    // Gray as L*, with neutral a* and b*: 0.5 == 0 in the ICC 8-bit Lab encoding.
-    // A matrix because Lab to XYZ, which always follows it, starts with one: the chain multiplies the two into one.
-    private static readonly MatrixColorTransform GrayToLabTransform = new(
-        new Matrix4x4(1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0.5f, 0.5f, 1f));
-
-    private static readonly FunctionColorTransform GrayToXyzTransform = new(ConvertGrayToXyz);
 
     private readonly IccLutPipeline?[] _intentLuts = new IccLutPipeline?[IntentCount];
-    private readonly IColorTransform?[] _blackPointCompensationTransforms = new IColorTransform?[IntentCount];
-    private readonly IColorTransform?[] _inverseBlackPointCompensationTransforms = new IColorTransform?[IntentCount];
+    private readonly MatrixColorTransform?[] _blackPointCompensationTransforms = new MatrixColorTransform?[IntentCount];
+    private readonly MatrixColorTransform?[] _inverseBlackPointCompensationTransforms = new MatrixColorTransform?[IntentCount];
     private readonly IColorTransform _modelTransform;
     private readonly IColorTransform? _modelInverseTransform;
     private readonly IColorTransform? _lutPcsToXyzTransform;
@@ -59,20 +45,20 @@ public sealed class IccProfileTransform
         }
         else
         {
-            _lutPcsToXyzTransform = new MatrixColorTransform(Matrix4x4.CreateScale(2f));
-            _lutXyzToPcsTransform = new MatrixColorTransform(Matrix4x4.CreateScale(0.5f));
+            _lutPcsToXyzTransform = IccTransforms.LutXyzToXyzTransform;
+            _lutXyzToPcsTransform = IccTransforms.XyzToLutXyzTransform;
         }
 
         if (profile.GrayTrc != null)
         {
             if (profile.Header.Pcs == IccColorSpace.Lab)
             {
-                _modelTransform = new ChainedColorTransform(TrcTransformFactory.Create([profile.GrayTrc]), GrayToLabTransform);
+                _modelTransform = new ChainedColorTransform(TrcTransformFactory.Create([profile.GrayTrc]), IccTransforms.GrayToLabTransform);
                 _modelInverseTransform = TrcTransformFactory.CreateInverse([profile.GrayTrc]);
             }
             else
             {
-                _modelTransform = new ChainedColorTransform(TrcTransformFactory.Create([profile.GrayTrc]), GrayToXyzTransform);
+                _modelTransform = new ChainedColorTransform(TrcTransformFactory.Create([profile.GrayTrc]), IccTransforms.GrayToXyzD50Transform);
                 _modelInverseTransform = new ChainedColorTransform(
                     IccTransforms.XyzToLuminanceTransform,
                     TrcTransformFactory.CreateInverse([profile.GrayTrc]));
@@ -203,21 +189,6 @@ public sealed class IccProfileTransform
         }
     }
 
-#if !NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-    private static void ConvertGrayToXyz(Span<Vector4> colors)
-    {
-        Vector4 whitePoint = IccTransforms.D50WhitePoint;
-        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
-
-        for (int index = 0; index < colors.Length; index++)
-        {
-            color = new Vector4(color.X, color.X, color.X, 1f) * whitePoint;
-            color = ref Unsafe.Add(ref color, 1);
-        }
-    }
-
     private IccRenderingIntent ResolveIntent(IccRenderingIntent? intent)
     {
         IccRenderingIntent resolvedIntent = intent ?? _iccProfile.Header.RenderingIntent;
@@ -246,7 +217,7 @@ public sealed class IccProfileTransform
     {
         if (HasLut16LabPcs(lut))
         {
-            return new ChainedColorTransform(lut.Transform, Lut16LabToLabTransform);
+            return new ChainedColorTransform(lut.Transform, IccTransforms.Lut16LabToLabTransform);
         }
         else
         {
@@ -258,7 +229,7 @@ public sealed class IccProfileTransform
     {
         if (HasLut16LabPcs(lut))
         {
-            return new ChainedColorTransform(LabToLut16LabTransform, lut.Transform);
+            return new ChainedColorTransform(IccTransforms.LabToLut16LabTransform, lut.Transform);
         }
         else
         {

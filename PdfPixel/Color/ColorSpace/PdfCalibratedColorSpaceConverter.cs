@@ -71,8 +71,8 @@ public abstract class PdfCalibratedColorSpaceConverter : PdfColorSpaceConverter
         Matrix4x4 blackPointScaleMatrix = Matrix4x4.Identity;
         MatrixColorTransform? blackPointOffsetTransform = null;
         MatrixColorTransform? inverseBlackPointOffsetTransform = null;
-        IColorTransform? blackPointCompensationTransform = null;
-        IColorTransform? inverseBlackPointCompensationTransform = null;
+        MatrixColorTransform? blackPointCompensationTransform = null;
+        MatrixColorTransform? inverseBlackPointCompensationTransform = null;
 
         // BlackPoint is the media black: the components decode into [BlackPoint, WhitePoint], then black point
         // compensation maps the neutral black at its lightness, at most L* 50, to zero; absolute colorimetry

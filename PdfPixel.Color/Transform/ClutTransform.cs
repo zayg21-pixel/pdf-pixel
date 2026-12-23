@@ -19,10 +19,6 @@ public sealed partial class ClutTransform : IColorTransform
     private readonly int _dimensionCount;
     private readonly int _actualDimensions;
     private readonly Vector4 _scaleFactors; // Pre-computed scaling factors for vectorization
-    private readonly float _scaleX;
-    private readonly float _scaleY;
-    private readonly float _scaleZ;
-    private readonly float _scaleW;
     private readonly Vector4 _strideVector; // Strides for up to 4 dims (disabled dims are 0)
 
     /// <summary>
@@ -77,10 +73,6 @@ public sealed partial class ClutTransform : IColorTransform
         }
 
         _scaleFactors = ColorVectorUtilities.ToVector4WithZeroPadding(scaleValues);
-        _scaleX = scaleValues[0];
-        _scaleY = scaleValues[1];
-        _scaleZ = scaleValues[2];
-        _scaleW = scaleValues[3];
         _strideVector = ColorVectorUtilities.ToVector4WithZeroPadding(_strides.Select(x => (float)x).ToArray());
 
         _clut = clut ?? throw new ArgumentNullException(nameof(clut));
@@ -133,48 +125,26 @@ public sealed partial class ClutTransform : IColorTransform
 #endif
     public void Transform(Span<Vector4> colors)
     {
-        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
-
         switch (_actualDimensions)
         {
             case 1:
             {
-                for (int index = 0; index < colors.Length; index++)
-                {
-                    color = Transform1D(color);
-                    color = ref Unsafe.Add(ref color, 1);
-                }
-
+                Transform1D(colors);
                 break;
             }
             case 2:
             {
-                for (int index = 0; index < colors.Length; index++)
-                {
-                    color = Transform2D(color);
-                    color = ref Unsafe.Add(ref color, 1);
-                }
-
+                Transform2D(colors);
                 break;
             }
             case 3:
             {
-                for (int index = 0; index < colors.Length; index++)
-                {
-                    color = Transform3D(color);
-                    color = ref Unsafe.Add(ref color, 1);
-                }
-
+                Transform3D(colors);
                 break;
             }
             case 4:
             {
-                for (int index = 0; index < colors.Length; index++)
-                {
-                    color = Transform4D(color);
-                    color = ref Unsafe.Add(ref color, 1);
-                }
-
+                Transform4D(colors);
                 break;
             }
         }

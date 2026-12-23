@@ -11,226 +11,248 @@ namespace PdfPixel.Color.Transform;
 public sealed partial class ClutTransform
 {
     /// <summary>
-    /// Performs 1D linear interpolation on the CLUT for the given color vector.
+    /// Performs 1D linear interpolation on the CLUT for each color.
     /// </summary>
-    /// <param name="color">Input color vector.</param>
-    /// <returns>Interpolated color vector.</returns>
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+    /// <param name="colors">The color vectors to replace by the interpolated ones.</param>
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private Vector4 Transform1D(Vector4 color)
+    private void Transform1D(in Span<Vector4> colors)
     {
-        Vector4 scaled = color * _scaleFactors;
-        scaled = ColorVectorUtilities.Clamp(scaled, Vector4.Zero, _scaleFactors);
+        Vector4 scaleFactors = _scaleFactors;
+        Vector4 strideVector = _strideVector;
+        int strideX = _strides[0];
+        ref Vector4 clut = ref MemoryMarshal.GetReference(_clut.AsSpan());
+        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
 
-        Vector4 floored = ColorVectorUtilities.Truncate(scaled);
-        Vector4 frac = scaled - floored;
+        for (int index = 0; index < colors.Length; index++)
+        {
+            Vector4 scaled = ColorVectorUtilities.Clamp(color * scaleFactors, Vector4.Zero, scaleFactors);
+            Vector4 floored = ColorVectorUtilities.Truncate(scaled);
+            Vector4 frac = scaled - floored;
 
-        int baseOffset = ColorVectorUtilities.ToInt32(ColorVectorUtilities.CustomDot(floored, _strideVector));
+            int baseOffset = ColorVectorUtilities.ToInt32(ColorVectorUtilities.CustomDot(floored, strideVector));
 
-        float a = frac.X;
-        int sa = (floored.X == _scaleX) ? 0 : _strides[0];
+            float a = frac.X;
+            int sa = (floored.X == scaleFactors.X) ? 0 : strideX;
 
-        float w0 = 1f - a;
-        float w1 = a;
+            float w0 = 1f - a;
+            float w1 = a;
 
-        int o0 = baseOffset;
-        int o1 = o0 + sa;
+            int o0 = baseOffset;
+            int o1 = o0 + sa;
 
-        ref Vector4 clutRef = ref MemoryMarshal.GetReference(_clut.AsSpan());
-        return
-            (Unsafe.Add(ref clutRef, o0) * w0)
-                + (Unsafe.Add(ref clutRef, o1) * w1);
+            color =
+                (Unsafe.Add(ref clut, o0) * w0)
+                    + (Unsafe.Add(ref clut, o1) * w1);
+            color = ref Unsafe.Add(ref color, 1);
+        }
     }
 
     /// <summary>
-    /// Performs 2D barycentric interpolation on the CLUT for the given color vector.
+    /// Performs 2D barycentric interpolation on the CLUT for each color.
     /// </summary>
-    /// <param name="color">Input color vector.</param>
-    /// <returns>Interpolated color vector.</returns>
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+    /// <param name="colors">The color vectors to replace by the interpolated ones.</param>
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private Vector4 Transform2D(Vector4 color)
+    private void Transform2D(in Span<Vector4> colors)
     {
-        Vector4 scaled = color * _scaleFactors;
-        scaled = ColorVectorUtilities.Clamp(scaled, Vector4.Zero, _scaleFactors);
+        Vector4 scaleFactors = _scaleFactors;
+        Vector4 strideVector = _strideVector;
+        int strideX = _strides[0];
+        int strideY = _strides[1];
+        ref Vector4 clut = ref MemoryMarshal.GetReference(_clut.AsSpan());
+        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
 
-        Vector4 floored = ColorVectorUtilities.Truncate(scaled);
-        Vector4 frac = scaled - floored;
-
-        int baseOffset = ColorVectorUtilities.ToInt32(ColorVectorUtilities.CustomDot(floored, _strideVector));
-
-        float a = frac.X;
-        int sa = (floored.X == _scaleX) ? 0 : _strides[0];
-        float b = frac.Y;
-        int sb = (floored.Y == _scaleY) ? 0 : _strides[1];
-
-        if (a < b)
+        for (int index = 0; index < colors.Length; index++)
         {
-            (b, a) = (a, b);
-            (sb, sa) = (sa, sb);
+            Vector4 scaled = ColorVectorUtilities.Clamp(color * scaleFactors, Vector4.Zero, scaleFactors);
+            Vector4 floored = ColorVectorUtilities.Truncate(scaled);
+            Vector4 frac = scaled - floored;
+
+            int baseOffset = ColorVectorUtilities.ToInt32(ColorVectorUtilities.CustomDot(floored, strideVector));
+
+            float a = frac.X;
+            int sa = (floored.X == scaleFactors.X) ? 0 : strideX;
+            float b = frac.Y;
+            int sb = (floored.Y == scaleFactors.Y) ? 0 : strideY;
+
+            if (a < b)
+            {
+                (b, a) = (a, b);
+                (sb, sa) = (sa, sb);
+            }
+
+            float w0 = 1f - a;
+            float w1 = a - b;
+            float w2 = b;
+
+            int o0 = baseOffset;
+            int o1 = baseOffset + sa;
+            int o2 = o1 + sb;
+
+            color =
+                (Unsafe.Add(ref clut, o0) * w0)
+                    + (Unsafe.Add(ref clut, o1) * w1)
+                    + (Unsafe.Add(ref clut, o2) * w2);
+            color = ref Unsafe.Add(ref color, 1);
         }
-
-        float w0 = 1f - a;
-        float w1 = a - b;
-        float w2 = b;
-
-        int o0 = baseOffset;
-        int o1 = baseOffset + sa;
-        int o2 = o1 + sb;
-
-        ref Vector4 clutRef = ref MemoryMarshal.GetReference(_clut.AsSpan());
-        return
-            (Unsafe.Add(ref clutRef, o0) * w0)
-                + (Unsafe.Add(ref clutRef, o1) * w1)
-                + (Unsafe.Add(ref clutRef, o2) * w2);
     }
 
     /// <summary>
-    /// Performs 3D barycentric interpolation on the CLUT for the given color vector.
+    /// Performs 3D barycentric interpolation on the CLUT for each color.
     /// </summary>
-    /// <param name="color">Input color vector.</param>
-    /// <returns>Interpolated color vector.</returns>
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+    /// <param name="colors">The color vectors to replace by the interpolated ones.</param>
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private Vector4 Transform3D(Vector4 color)
+    private void Transform3D(in Span<Vector4> colors)
     {
-        Vector4 scaled = color * _scaleFactors;
-        scaled = ColorVectorUtilities.Clamp(scaled, Vector4.Zero, _scaleFactors);
+        Vector4 scaleFactors = _scaleFactors;
+        Vector4 strideVector = _strideVector;
+        int strideX = _strides[0];
+        int strideY = _strides[1];
+        int strideZ = _strides[2];
+        ref Vector4 clut = ref MemoryMarshal.GetReference(_clut.AsSpan());
+        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
 
-        Vector4 floored = ColorVectorUtilities.Truncate(scaled);
-        Vector4 frac = scaled - floored;
-
-        int baseOffset = ColorVectorUtilities.ToInt32(ColorVectorUtilities.CustomDot(floored, _strideVector));
-
-        float a = frac.X;
-        int sa = (floored.X == _scaleX) ? 0 : _strides[0];
-        float b = frac.Y;
-        int sb = (floored.Y == _scaleY) ? 0 : _strides[1];
-        float c = frac.Z;
-        int sc = (floored.Z == _scaleZ) ? 0 : _strides[2];
-
-        if (a < b)
+        for (int index = 0; index < colors.Length; index++)
         {
-            (b, a) = (a, b);
-            (sb, sa) = (sa, sb);
+            Vector4 scaled = ColorVectorUtilities.Clamp(color * scaleFactors, Vector4.Zero, scaleFactors);
+            Vector4 floored = ColorVectorUtilities.Truncate(scaled);
+            Vector4 frac = scaled - floored;
+
+            int baseOffset = ColorVectorUtilities.ToInt32(ColorVectorUtilities.CustomDot(floored, strideVector));
+
+            float a = frac.X;
+            int sa = (floored.X == scaleFactors.X) ? 0 : strideX;
+            float b = frac.Y;
+            int sb = (floored.Y == scaleFactors.Y) ? 0 : strideY;
+            float c = frac.Z;
+            int sc = (floored.Z == scaleFactors.Z) ? 0 : strideZ;
+
+            if (a < b)
+            {
+                (b, a) = (a, b);
+                (sb, sa) = (sa, sb);
+            }
+
+            if (b < c)
+            {
+                (c, b) = (b, c);
+                (sc, sb) = (sb, sc);
+            }
+
+            if (a < b)
+            {
+                (b, a) = (a, b);
+                (sb, sa) = (sa, sb);
+            }
+
+            float w0 = 1f - a;
+            float w1 = a - b;
+            float w2 = b - c;
+            float w3 = c;
+
+            int o0 = baseOffset;
+            int o1 = baseOffset + sa;
+            int o2 = o1 + sb;
+            int o3 = o2 + sc;
+
+            color =
+                (Unsafe.Add(ref clut, o0) * w0)
+                    + (Unsafe.Add(ref clut, o1) * w1)
+                    + (Unsafe.Add(ref clut, o2) * w2)
+                    + (Unsafe.Add(ref clut, o3) * w3);
+            color = ref Unsafe.Add(ref color, 1);
         }
-
-        if (b < c)
-        {
-            (c, b) = (b, c);
-            (sc, sb) = (sb, sc);
-        }
-
-        if (a < b)
-        {
-            (b, a) = (a, b);
-            (sb, sa) = (sa, sb);
-        }
-
-        float w0 = 1f - a;
-        float w1 = a - b;
-        float w2 = b - c;
-        float w3 = c;
-
-        int o0 = baseOffset;
-        int o1 = baseOffset + sa;
-        int o2 = o1 + sb;
-        int o3 = o2 + sc;
-
-        ref Vector4 clutRef = ref MemoryMarshal.GetReference(_clut.AsSpan());
-        return
-            (Unsafe.Add(ref clutRef, o0) * w0)
-                + (Unsafe.Add(ref clutRef, o1) * w1)
-                + (Unsafe.Add(ref clutRef, o2) * w2)
-                + (Unsafe.Add(ref clutRef, o3) * w3);
     }
 
     /// <summary>
-    /// Performs 4D barycentric interpolation on the CLUT for the given color vector.
+    /// Performs 4D barycentric interpolation on the CLUT for each color.
     /// </summary>
-    /// <param name="color">Input color vector.</param>
-    /// <returns>Interpolated color vector.</returns>
-#if NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-#else
-    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+    /// <param name="colors">The color vectors to replace by the interpolated ones.</param>
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private Vector4 Transform4D(Vector4 color)
+    private void Transform4D(in Span<Vector4> colors)
     {
-        Vector4 scaled = color * _scaleFactors;
-        scaled = ColorVectorUtilities.Clamp(scaled, Vector4.Zero, _scaleFactors);
+        Vector4 scaleFactors = _scaleFactors;
+        Vector4 strideVector = _strideVector;
+        int strideX = _strides[0];
+        int strideY = _strides[1];
+        int strideZ = _strides[2];
+        int strideW = _strides[3];
+        ref Vector4 clut = ref MemoryMarshal.GetReference(_clut.AsSpan());
+        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
 
-        Vector4 floored = ColorVectorUtilities.Truncate(scaled);
-        Vector4 frac = scaled - floored;
-
-        int baseOffset = ColorVectorUtilities.ToInt32(ColorVectorUtilities.CustomDot(floored, _strideVector));
-
-        float a = frac.X;
-        int sa = (floored.X == _scaleX) ? 0 : _strides[0];
-        float b = frac.Y;
-        int sb = (floored.Y == _scaleY) ? 0 : _strides[1];
-        float c = frac.Z;
-        int sc = (floored.Z == _scaleZ) ? 0 : _strides[2];
-        float d = frac.W;
-        int sd = (floored.W == _scaleW) ? 0 : _strides[3];
-
-        if (a < b)
+        for (int index = 0; index < colors.Length; index++)
         {
-            (b, a) = (a, b);
-            (sb, sa) = (sa, sb);
+            Vector4 scaled = ColorVectorUtilities.Clamp(color * scaleFactors, Vector4.Zero, scaleFactors);
+            Vector4 floored = ColorVectorUtilities.Truncate(scaled);
+            Vector4 frac = scaled - floored;
+
+            int baseOffset = ColorVectorUtilities.ToInt32(ColorVectorUtilities.CustomDot(floored, strideVector));
+
+            float a = frac.X;
+            int sa = (floored.X == scaleFactors.X) ? 0 : strideX;
+            float b = frac.Y;
+            int sb = (floored.Y == scaleFactors.Y) ? 0 : strideY;
+            float c = frac.Z;
+            int sc = (floored.Z == scaleFactors.Z) ? 0 : strideZ;
+            float d = frac.W;
+            int sd = (floored.W == scaleFactors.W) ? 0 : strideW;
+
+            if (a < b)
+            {
+                (b, a) = (a, b);
+                (sb, sa) = (sa, sb);
+            }
+
+            if (c < d)
+            {
+                (d, c) = (c, d);
+                (sd, sc) = (sc, sd);
+            }
+
+            if (a < c)
+            {
+                (c, a) = (a, c);
+                (sc, sa) = (sa, sc);
+            }
+
+            if (b < d)
+            {
+                (d, b) = (b, d);
+                (sd, sb) = (sb, sd);
+            }
+
+            if (b < c)
+            {
+                (c, b) = (b, c);
+                (sc, sb) = (sb, sc);
+            }
+
+            float w0 = 1f - a;
+            float w1 = a - b;
+            float w2 = b - c;
+            float w3 = c - d;
+            float w4 = d;
+
+            int o0 = baseOffset;
+            int o1 = baseOffset + sa;
+            int o2 = o1 + sb;
+            int o3 = o2 + sc;
+            int o4 = o3 + sd;
+
+            color =
+                (Unsafe.Add(ref clut, o0) * w0)
+                    + (Unsafe.Add(ref clut, o1) * w1)
+                    + (Unsafe.Add(ref clut, o2) * w2)
+                    + (Unsafe.Add(ref clut, o3) * w3)
+                    + (Unsafe.Add(ref clut, o4) * w4);
+            color = ref Unsafe.Add(ref color, 1);
         }
-
-        if (c < d)
-        {
-            (d, c) = (c, d);
-            (sd, sc) = (sc, sd);
-        }
-
-        if (a < c)
-        {
-            (c, a) = (a, c);
-            (sc, sa) = (sa, sc);
-        }
-
-        if (b < d)
-        {
-            (d, b) = (b, d);
-            (sd, sb) = (sb, sd);
-        }
-
-        if (b < c)
-        {
-            (c, b) = (b, c);
-            (sc, sb) = (sb, sc);
-        }
-
-        float w0 = 1f - a;
-        float w1 = a - b;
-        float w2 = b - c;
-        float w3 = c - d;
-        float w4 = d;
-
-        int o0 = baseOffset;
-        int o1 = baseOffset + sa;
-        int o2 = o1 + sb;
-        int o3 = o2 + sc;
-        int o4 = o3 + sd;
-
-        ref Vector4 clutRef = ref MemoryMarshal.GetReference(_clut.AsSpan());
-        return
-            (Unsafe.Add(ref clutRef, o0) * w0)
-                + (Unsafe.Add(ref clutRef, o1) * w1)
-                + (Unsafe.Add(ref clutRef, o2) * w2)
-                + (Unsafe.Add(ref clutRef, o3) * w3)
-                + (Unsafe.Add(ref clutRef, o4) * w4);
     }
 }

@@ -1,4 +1,5 @@
-﻿using PdfPixel.Color.Transform;
+﻿using PdfPixel.Color.Functions;
+using PdfPixel.Color.Transform;
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -11,70 +12,37 @@ namespace PdfPixel.Color.Icc;
 /// </summary>
 public static class IccTransforms
 {
+    /// <summary>
+    /// The encoded value of a* = 0 and b* = 0.
+    /// </summary>
+    internal const float NeutralLabEncoded = 128f / 255f;
+
+    private const float Lut16LabMaximum = 65280f;
+    private const float LabMaximum = 65535f;
     private const float LabBreakpoint = 6f / 29f;
     private const float LabLinearSlope = 108f / 841f;
     private const float LabLinearOffset = (4f / 29f * LabLinearSlope) + (LabBreakpoint * LabBreakpoint * LabBreakpoint);
 
     private static readonly Matrix4x4 XyzD65ToRgbLinearMatrix = new(
-        3.2406255f,
-        -1.5372080f,
-        -0.4986286f,
-        0f,
-        -0.9689307f,
-        1.8757561f,
-        0.0415175f,
-        0f,
-        0.0557101f,
-        -0.2040211f,
-        1.0569959f,
-        0f,
-        0f,
-        0f,
-        0f,
-        1f);
+        3.2406255f, -1.5372080f, -0.4986286f, 0f, -0.9689307f, 1.8757561f, 0.0415175f, 0f, 0.0557101f, -0.2040211f, 1.0569959f, 0f, 0f, 0f, 0f, 1f);
 
     private static Matrix4x4 BradfordMatrix = new(
-        0.8951f,
-        0.2664f,
-        -0.1614f,
-        0f,
-        -0.7502f,
-        1.7135f,
-        0.0367f,
-        0f,
-        0.0389f,
-        -0.0685f,
-        1.0296f,
-        0f,
-        0f,
-        0f,
-        0f,
-        1f);
+        0.8951f, 0.2664f, -0.1614f, 0f, -0.7502f, 1.7135f, 0.0367f, 0f, 0.0389f, -0.0685f, 1.0296f, 0f, 0f, 0f, 0f, 1f);
 
     private static Matrix4x4 BradfordTransposedMatrix;
     private static Matrix4x4 BradfordInvertedMatrix;
 
     private static Matrix4x4 LabMatrixTransform = new(
-        // column 1 (fx):  X*(100/116), Y*(255/500), Z*0, W*(16/116 - 128/500)
-        100f / 116f,
-        100f / 116f,
-        100f / 116f,
-        0f,
-        // column 2 (fy):  X*(100/116), Y*0,        Z*0,  W*(16/116)
-        255f / 500f,
-        0f,
-        0f,
-        0f,
-        // column 3 (fz):  X*(100/116), Y*0,        Z*(-255/200), W*(16/116 + 128/200)
-        0f,
-        0f,
-        -255f / 200f,
-        0f,
-        // column 4 (w):   X*0,        Y*0,        Z*0,  W*1
-        (16f / 116f) - (128f / 500f),
-        16f / 116f,
-        (16f / 116f) + (128f / 200f),
-        1f);
+        100f / 116f, 100f / 116f, 100f / 116f, 0f, 255f / 500f, 0f, 0f, 0f, 0f, 0f, -255f / 200f, 0f, (16f / 116f) - (128f / 500f), 16f / 116f, (16f / 116f) + (128f / 200f), 1f);
+
+    private static readonly Matrix4x4 LabInverseMatrixTransform = new(
+        0f, 500f / 255f, 0f, 0f, 116f / 100f, -500f / 255f, 200f / 255f, 0f, 0f, 0f, -200f / 255f, 0f, -16f / 100f, NeutralLabEncoded, NeutralLabEncoded, 1f);
+
+    private static readonly Matrix4x4 GrayToRgbMatrix = new(1f, 1f, 1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 1f);
+    private static readonly Matrix4x4 GrayToLabMatrix = new(1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, NeutralLabEncoded, NeutralLabEncoded, 1f);
+    private static readonly Matrix4x4 XyzToLuminanceMatrix = new(0f, 0f, 0f, 0f, 1f, 1f, 1f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 1f);
+
+    private static readonly float[] CubeRootTable = PowTable.Create(1f / 3f);
 
     private static readonly IColorTransform SrgbLinearToSrgbTransform = BuildSrgbLinearToSrgbTransform();
     private static readonly IColorTransform SrgbToSrgbLinearTransform = BuildSrgbToSrgbLinearTransform();
@@ -88,6 +56,8 @@ public static class IccTransforms
         XyzD50ToSrgbGrayTransform = BuildXyzD50ToSrgbGrayTransform();
         LabD50ToXyzTransform = BuildLabD50ToXyzTransform();
         XyzD50ToLabTransform = BuildXyzToLabTransform(D50WhitePoint);
+        GrayToXyzD50Transform = new MatrixColorTransform(
+            GrayToRgbMatrix * Matrix4x4.CreateScale(D50WhitePoint.X, D50WhitePoint.Y, D50WhitePoint.Z));
     }
 
     /// <summary>
@@ -130,12 +100,46 @@ public static class IccTransforms
     /// <summary>
     /// Gets the color transform that converts from gray, in the first component, to RGB of equal components.
     /// </summary>
-    public static FunctionColorTransform GrayToRgbTransform { get; } = new(ConvertGrayToRgb);
+    public static MatrixColorTransform GrayToRgbTransform { get; } = new(GrayToRgbMatrix);
+
+    /// <summary>
+    /// Gets the color transform that converts from gray, in the first component, to the neutral CIE XYZ (D50) of that
+    /// luminance.
+    /// </summary>
+    public static MatrixColorTransform GrayToXyzD50Transform { get; }
+
+    /// <summary>
+    /// Gets the color transform that converts from gray, in the first component, to the neutral CIE Lab of that
+    /// lightness, encoded as <see cref="LabD50ToXyzTransform"/> takes it.
+    /// </summary>
+    public static MatrixColorTransform GrayToLabTransform { get; } = new(GrayToLabMatrix);
 
     /// <summary>
     /// Gets the color transform that converts from CIE XYZ to its luminance, in the first three components.
     /// </summary>
-    public static FunctionColorTransform XyzToLuminanceTransform { get; } = new(ConvertXyzToLuminance);
+    public static MatrixColorTransform XyzToLuminanceTransform { get; } = new(XyzToLuminanceMatrix);
+
+    /// <summary>
+    /// Gets the color transform that converts from the CIE Lab of a lut16 table, L* 100 at 0xFF00, to CIE Lab encoded
+    /// as <see cref="LabD50ToXyzTransform"/> takes it.
+    /// </summary>
+    public static MatrixColorTransform Lut16LabToLabTransform { get; } = new(Matrix4x4.CreateScale(LabMaximum / Lut16LabMaximum));
+
+    /// <summary>
+    /// Gets the color transform that converts from CIE Lab encoded as <see cref="LabD50ToXyzTransform"/> takes it to
+    /// the CIE Lab of a lut16 table, L* 100 at 0xFF00.
+    /// </summary>
+    public static MatrixColorTransform LabToLut16LabTransform { get; } = new(Matrix4x4.CreateScale(Lut16LabMaximum / LabMaximum));
+
+    /// <summary>
+    /// Gets the color transform that converts from the CIE XYZ of a profile's table, 1.0 at half its range, to CIE XYZ.
+    /// </summary>
+    public static MatrixColorTransform LutXyzToXyzTransform { get; } = new(Matrix4x4.CreateScale(2f));
+
+    /// <summary>
+    /// Gets the color transform that converts from CIE XYZ to the CIE XYZ of a profile's table, 1.0 at half its range.
+    /// </summary>
+    public static MatrixColorTransform XyzToLutXyzTransform { get; } = new(Matrix4x4.CreateScale(0.5f));
 
     /// <summary>
     /// Builds a color transform from CIE XYZ (D50) to sRGB.
@@ -190,34 +194,6 @@ public static class IccTransforms
     /// </summary>
     /// <returns>A <see cref="ChainedColorTransform"/> that converts XYZ D50 to sRGB gray.</returns>
     public static ChainedColorTransform BuildXyzD50ToSrgbGrayTransform() => new(XyzToLuminanceTransform, SrgbLinearToSrgbTransform);
-
-#if !NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-    private static void ConvertGrayToRgb(Span<Vector4> colors)
-    {
-        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
-
-        for (int index = 0; index < colors.Length; index++)
-        {
-            color = new Vector4(color.X, color.X, color.X, 1f);
-            color = ref Unsafe.Add(ref color, 1);
-        }
-    }
-
-#if !NETSTANDARD2_0
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-    private static void ConvertXyzToLuminance(Span<Vector4> colors)
-    {
-        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
-
-        for (int index = 0; index < colors.Length; index++)
-        {
-            color = new Vector4(color.Y, color.Y, color.Y, 1f);
-            color = ref Unsafe.Add(ref color, 1);
-        }
-    }
 
     private static IColorTransform BuildSrgbToSrgbLinearTransform()
     {
@@ -276,8 +252,7 @@ public static class IccTransforms
 
         // Adaptation matrix: Minv * D * M
         Matrix4x4 scaledBradfordMatrix = Matrix4x4.Multiply(diagonalScaling, BradfordMatrix);
-        Matrix4x4 result = Matrix4x4.Multiply(BradfordInvertedMatrix, scaledBradfordMatrix);
-        return result;
+        return Matrix4x4.Multiply(BradfordInvertedMatrix, scaledBradfordMatrix);
     }
 
     /// <summary>
@@ -328,47 +303,37 @@ public static class IccTransforms
     /// <returns>A <see cref="ChainedColorTransform"/> that converts XYZ to Lab.</returns>
     public static ChainedColorTransform BuildXyzToLabTransform(Vector4 whitePoint)
     {
-        FunctionColorTransform labTransform = new(
-#if !NETSTANDARD2_0
-            [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
-            (colors) =>
-        {
-            ref Vector4 color = ref MemoryMarshal.GetReference(colors);
+        MatrixColorTransform relativeTransform = new(Matrix4x4.CreateScale(1f / whitePoint.X, 1f / whitePoint.Y, 1f / whitePoint.Z));
+        FunctionColorTransform labFunctionTransform = new(ApplyLabFunction);
+        MatrixColorTransform matrixTransform = new(LabInverseMatrixTransform);
 
-            for (int index = 0; index < colors.Length; index++)
-            {
-                Vector4 relative = color / whitePoint;
-                float fx = GetLabFunction(relative.X);
-                float fy = GetLabFunction(relative.Y);
-                float fz = GetLabFunction(relative.Z);
-
-                color = new Vector4(
-                    ((116f * fy) - 16f) / 100f,
-                    ((500f * (fx - fy)) + 128f) / 255f,
-                    ((200f * (fy - fz)) + 128f) / 255f,
-                    color.W);
-                color = ref Unsafe.Add(ref color, 1);
-            }
-        });
-
-        return new ChainedColorTransform(labTransform);
+        return new ChainedColorTransform(relativeTransform, labFunctionTransform, matrixTransform);
     }
 
     /// <summary>
-    /// Returns f(t) of the CIE Lab definition: the cube root of <paramref name="value"/> above (6/29)³, its linear
+    /// Replaces each component t by f(t) of the CIE Lab definition: the cube root of t from (6/29)³ on, its linear
     /// continuation below.
     /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static float GetLabFunction(float value)
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+    private static void ApplyLabFunction(Span<Vector4> colors)
     {
-        if (value > LabBreakpoint * LabBreakpoint * LabBreakpoint)
+        const float breakpoint = LabBreakpoint * LabBreakpoint * LabBreakpoint;
+        const float slope = 1f / (3f * LabBreakpoint * LabBreakpoint);
+        const float linearOffset = 4f / 29f;
+
+        Vector4 offset = new(linearOffset);
+        ref float table = ref MemoryMarshal.GetReference(CubeRootTable.AsSpan());
+        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
+
+        for (int index = 0; index < colors.Length; index++)
         {
-            return (float)Math.Pow(value, 1.0 / 3.0);
-        }
-        else
-        {
-            return (value / (3f * LabBreakpoint * LabBreakpoint)) + (4f / 29f);
+            Vector4 cubeRoot = PowTable.Evaluate(color, ref table, ref table, ref table);
+            Vector4 linear = (color * slope) + offset;
+
+            color = ColorVectorUtilities.SelectAtLeast(color, breakpoint, cubeRoot, linear);
+            color = ref Unsafe.Add(ref color, 1);
         }
     }
 }

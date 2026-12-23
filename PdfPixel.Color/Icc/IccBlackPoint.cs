@@ -9,11 +9,8 @@ namespace PdfPixel.Color.Icc;
 /// </summary>
 public static class IccBlackPoint
 {
-    private const float CieEpsilon = 216f / 24389f;
-    private const float CieKappa = 24389f / 27f;
-    private const float BlackPointMaxLightness = 50f;
-    private const float NegativeProfileMinLightness = 95f;
-    private const float NeutralLabEncoded = 128f / 255f;
+    private const float BlackPointMaxLightness = 0.5f;
+    private const float NegativeProfileMinLightness = 0.95f;
 
     /// <summary>
     /// Gets the black point of the perceptual reference medium in CIE XYZ (D50).
@@ -50,7 +47,7 @@ public static class IccBlackPoint
                 }
             case IccColorSpace.Lab:
                 {
-                    darkestColorant = new Vector4(0f, NeutralLabEncoded, NeutralLabEncoded, 1f);
+                    darkestColorant = new Vector4(0f, IccTransforms.NeutralLabEncoded, IccTransforms.NeutralLabEncoded, 1f);
                     break;
                 }
             case IccColorSpace.Cmyk:
@@ -65,7 +62,7 @@ public static class IccBlackPoint
                 }
         }
 
-        Vector3 lab = DeviceToLab(header, deviceToPcs, pcsToXyz, darkestColorant);
+        Vector4 lab = DeviceToLab(header, deviceToPcs, pcsToXyz, darkestColorant);
 
         // Non-compliant negative profiles report white as the darkest colorant.
         if (lab.X > NegativeProfileMinLightness || lab.X < 0f)
@@ -77,7 +74,7 @@ public static class IccBlackPoint
             lab.X = BlackPointMaxLightness;
         }
 
-        return LabToXyz(lab);
+        return IccTransforms.LabD50ToXyzTransform.Transform(lab);
     }
 
     /// <summary>
@@ -108,11 +105,11 @@ public static class IccBlackPoint
         Vector4 pcsBlack = Vector4.UnitW;
         if (header.Pcs == IccColorSpace.Lab)
         {
-            pcsBlack = new Vector4(0f, NeutralLabEncoded, NeutralLabEncoded, 1f);
+            pcsBlack = new Vector4(0f, IccTransforms.NeutralLabEncoded, IccTransforms.NeutralLabEncoded, 1f);
         }
 
         Vector4 device = perceptualOutput.Transform(pcsBlack);
-        Vector3 lab = DeviceToLab(header, deviceToPcs, pcsToXyz, device);
+        Vector4 lab = DeviceToLab(header, deviceToPcs, pcsToXyz, device);
 
         return ToNeutralBlackPoint(lab);
     }
@@ -122,7 +119,12 @@ public static class IccBlackPoint
     /// </summary>
     /// <param name="blackPoint">The known black point in CIE XYZ (D50).</param>
     /// <returns>The black point.</returns>
-    public static Vector4 GetNeutralBlackPoint(Vector4 blackPoint) => ToNeutralBlackPoint(XyzToLab(blackPoint));
+    public static Vector4 GetNeutralBlackPoint(Vector4 blackPoint)
+    {
+        blackPoint.W = 1f;
+
+        return ToNeutralBlackPoint(IccTransforms.XyzD50ToLabTransform.Transform(blackPoint));
+    }
 
     /// <summary>
     /// Builds a black point compensation transform that maps the specified black point to zero in CIE XYZ (D50), or,
@@ -130,8 +132,8 @@ public static class IccBlackPoint
     /// </summary>
     /// <param name="blackPoint">The black point in CIE XYZ (D50).</param>
     /// <param name="inverse">Whether the transform maps zero to the black point instead of the black point to zero.</param>
-    /// <returns>An <see cref="IColorTransform"/> that applies black point compensation, or null when the black point is already zero.</returns>
-    public static IColorTransform? BuildBlackPointCompensationTransform(Vector4 blackPoint, bool inverse)
+    /// <returns>A <see cref="MatrixColorTransform"/> that applies black point compensation, or null when the black point is already zero.</returns>
+    public static MatrixColorTransform? BuildBlackPointCompensationTransform(Vector4 blackPoint, bool inverse)
     {
         Vector3 black = new(blackPoint.X, blackPoint.Y, blackPoint.Z);
         if (black == Vector3.Zero)
@@ -186,15 +188,20 @@ public static class IccBlackPoint
             || colorSpaceName.EndsWith("CLR", StringComparison.Ordinal);
     }
 
-    private static Vector4 ToNeutralBlackPoint(Vector3 lab) => LabToXyz(new Vector3(Math.Min(lab.X, BlackPointMaxLightness), 0f, 0f));
+    private static Vector4 ToNeutralBlackPoint(Vector4 lab)
+    {
+        Vector4 neutralLab = new(Math.Min(lab.X, BlackPointMaxLightness), IccTransforms.NeutralLabEncoded, IccTransforms.NeutralLabEncoded, 1f);
 
-    private static Vector3 DeviceToLab(IccProfileHeader header, IColorTransform deviceToPcs, IColorTransform? pcsToXyz, Vector4 color)
+        return IccTransforms.LabD50ToXyzTransform.Transform(neutralLab);
+    }
+
+    private static Vector4 DeviceToLab(IccProfileHeader header, IColorTransform deviceToPcs, IColorTransform? pcsToXyz, Vector4 color)
     {
         Vector4 pcs = deviceToPcs.Transform(color);
 
         if (header.Pcs == IccColorSpace.Lab)
         {
-            return new Vector3(pcs.X * 100f, (pcs.Y * 255f) - 128f, (pcs.Z * 255f) - 128f);
+            return pcs;
         }
 
         if (pcsToXyz != null)
@@ -202,47 +209,6 @@ public static class IccBlackPoint
             pcs = pcsToXyz.Transform(pcs);
         }
 
-        return XyzToLab(pcs);
-    }
-
-    private static Vector3 XyzToLab(Vector4 xyz)
-    {
-        Vector4 white = IccTransforms.D50WhitePoint;
-        float fx = LabForward(xyz.X / white.X);
-        float fy = LabForward(xyz.Y / white.Y);
-        float fz = LabForward(xyz.Z / white.Z);
-
-        return new Vector3((116f * fy) - 16f, 500f * (fx - fy), 200f * (fy - fz));
-    }
-
-    private static Vector4 LabToXyz(Vector3 lab)
-    {
-        Vector4 white = IccTransforms.D50WhitePoint;
-        float fy = (lab.X + 16f) / 116f;
-        float fx = fy + (lab.Y / 500f);
-        float fz = fy - (lab.Z / 200f);
-
-        return new Vector4(LabInverse(fx) * white.X, LabInverse(fy) * white.Y, LabInverse(fz) * white.Z, 1f);
-    }
-
-    private static float LabForward(float ratio)
-    {
-        if (ratio > CieEpsilon)
-        {
-            return (float)Math.Pow(ratio, 1.0 / 3.0);
-        }
-
-        return ((CieKappa * ratio) + 16f) / 116f;
-    }
-
-    private static float LabInverse(float value)
-    {
-        float cube = value * value * value;
-        if (cube > CieEpsilon)
-        {
-            return cube;
-        }
-
-        return ((116f * value) - 16f) / CieKappa;
+        return IccTransforms.XyzD50ToLabTransform.Transform(pcs);
     }
 }
