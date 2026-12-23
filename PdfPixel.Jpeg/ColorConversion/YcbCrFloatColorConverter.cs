@@ -90,9 +90,9 @@ internal sealed class YcbCrFloatColorConverter : IJpegColorConverter
                 Vector4 b = yVec - OffsetB + (cbVec * CbToB);
 
                 // Store clamped results directly back into the original component blocks (now representing R,G,B).
-                Unsafe.Add(ref yVecRef, vectorIndex) = Vector4.Clamp(r, VectorZero, Vector255);
-                Unsafe.Add(ref cbVecRef, vectorIndex) = Vector4.Clamp(g, VectorZero, Vector255);
-                Unsafe.Add(ref crVecRef, vectorIndex) = Vector4.Clamp(b, VectorZero, Vector255);
+                Unsafe.Add(ref yVecRef, vectorIndex) = JpegVectorUtilities.Clamp(r, VectorZero, Vector255);
+                Unsafe.Add(ref cbVecRef, vectorIndex) = JpegVectorUtilities.Clamp(g, VectorZero, Vector255);
+                Unsafe.Add(ref crVecRef, vectorIndex) = JpegVectorUtilities.Clamp(b, VectorZero, Vector255);
             }
         }
     }

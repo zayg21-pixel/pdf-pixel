@@ -11,7 +11,6 @@ namespace PdfPixel.Color.Icc;
 public readonly struct IccOffsetPowerTrc : IIccTrc
 {
     private readonly FastPowSeriesDegree3 _pow;
-    private readonly float _breakpoint;
 
     /// <summary>
     /// Initializes the curve from its parameters.
@@ -27,7 +26,7 @@ public readonly struct IccOffsetPowerTrc : IIccTrc
         Offset = offset;
         OutputOffset = outputOffset;
         _pow = new FastPowSeriesDegree3(gamma);
-        _breakpoint = (scale != 0f) ? -offset / scale : 0f;
+        Breakpoint = (scale != 0f) ? -offset / scale : 0f;
     }
 
     /// <summary>
@@ -50,6 +49,11 @@ public readonly struct IccOffsetPowerTrc : IIccTrc
     /// </summary>
     public float OutputOffset { get; }
 
+    /// <summary>
+    /// Input the power part starts at (-b / a).
+    /// </summary>
+    public float Breakpoint { get; }
+
     /// <inheritdoc />
 #if NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -58,7 +62,7 @@ public readonly struct IccOffsetPowerTrc : IIccTrc
 #endif
     public float Evaluate(float x)
     {
-        return (x < _breakpoint)
+        return (x < Breakpoint)
             ? OutputOffset
             : _pow.Evaluate((Scale * x) + Offset) + OutputOffset;
     }

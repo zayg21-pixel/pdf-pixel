@@ -68,10 +68,10 @@ internal sealed class SampledTrcTransform : IColorTransform
             {
                 for (int i = 0; i < colors.Length; i++)
                 {
-                    Vector4 position = Vector4.Max(color * lastSamplePosition, Vector4.Zero);
-                    Vector4 index = new((int)position.X, (int)position.Y, 0f, 0f);
-                    ref float red = ref trc0.GetSamplePair((int)position.X);
-                    ref float green = ref trc1.GetSamplePair((int)position.Y);
+                    Vector4 position = ColorVectorUtilities.Clamp(color * lastSamplePosition, Vector4.Zero, lastSamplePosition);
+                    Vector4 index = ColorVectorUtilities.Truncate(position);
+                    ref float red = ref trc0.GetSamplePair(ColorVectorUtilities.ToInt32(position.X));
+                    ref float green = ref trc1.GetSamplePair(ColorVectorUtilities.ToInt32(position.Y));
                     Vector4 low = new(red, green, 1f, 1f);
                     Vector4 high = new(Unsafe.Add(ref red, 1), Unsafe.Add(ref green, 1), 1f, 1f);
                     color = low + ((position - index) * (high - low));
@@ -84,11 +84,11 @@ internal sealed class SampledTrcTransform : IColorTransform
             {
                 for (int i = 0; i < colors.Length; i++)
                 {
-                    Vector4 position = Vector4.Max(color * lastSamplePosition, Vector4.Zero);
-                    Vector4 index = new((int)position.X, (int)position.Y, (int)position.Z, 0f);
-                    ref float red = ref trc0.GetSamplePair((int)position.X);
-                    ref float green = ref trc1.GetSamplePair((int)position.Y);
-                    ref float blue = ref trc2.GetSamplePair((int)position.Z);
+                    Vector4 position = ColorVectorUtilities.Clamp(color * lastSamplePosition, Vector4.Zero, lastSamplePosition);
+                    Vector4 index = ColorVectorUtilities.Truncate(position);
+                    ref float red = ref trc0.GetSamplePair(ColorVectorUtilities.ToInt32(position.X));
+                    ref float green = ref trc1.GetSamplePair(ColorVectorUtilities.ToInt32(position.Y));
+                    ref float blue = ref trc2.GetSamplePair(ColorVectorUtilities.ToInt32(position.Z));
                     Vector4 low = new(red, green, blue, 1f);
                     Vector4 high = new(Unsafe.Add(ref red, 1), Unsafe.Add(ref green, 1), Unsafe.Add(ref blue, 1), 1f);
                     color = low + ((position - index) * (high - low));
@@ -101,12 +101,12 @@ internal sealed class SampledTrcTransform : IColorTransform
             {
                 for (int i = 0; i < colors.Length; i++)
                 {
-                    Vector4 position = Vector4.Max(color * lastSamplePosition, Vector4.Zero);
-                    Vector4 index = new((int)position.X, (int)position.Y, (int)position.Z, (int)position.W);
-                    ref float red = ref trc0.GetSamplePair((int)position.X);
-                    ref float green = ref trc1.GetSamplePair((int)position.Y);
-                    ref float blue = ref trc2.GetSamplePair((int)position.Z);
-                    ref float alpha = ref trc3.GetSamplePair((int)position.W);
+                    Vector4 position = ColorVectorUtilities.Clamp(color * lastSamplePosition, Vector4.Zero, lastSamplePosition);
+                    Vector4 index = ColorVectorUtilities.Truncate(position);
+                    ref float red = ref trc0.GetSamplePair(ColorVectorUtilities.ToInt32(position.X));
+                    ref float green = ref trc1.GetSamplePair(ColorVectorUtilities.ToInt32(position.Y));
+                    ref float blue = ref trc2.GetSamplePair(ColorVectorUtilities.ToInt32(position.Z));
+                    ref float alpha = ref trc3.GetSamplePair(ColorVectorUtilities.ToInt32(position.W));
                     Vector4 low = new(red, green, blue, alpha);
                     Vector4 high = new(Unsafe.Add(ref red, 1), Unsafe.Add(ref green, 1), Unsafe.Add(ref blue, 1), Unsafe.Add(ref alpha, 1));
                     color = low + ((position - index) * (high - low));

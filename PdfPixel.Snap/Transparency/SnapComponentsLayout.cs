@@ -1,3 +1,4 @@
+using PdfPixel.Color.Transform;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
@@ -18,7 +19,7 @@ internal readonly struct SnapComponentsLayout : ISnapComponentLayout
     {
         int first = chunk * 4;
 
-        return LoadLanes(ref Unsafe.Add(ref values, first), componentCount - first);
+        return ColorVectorUtilities.LoadWithZeroPadding(ref Unsafe.Add(ref values, first), componentCount - first);
     }
 
     /// <inheritdoc />
@@ -27,7 +28,7 @@ internal readonly struct SnapComponentsLayout : ISnapComponentLayout
     {
         int first = chunk * 4;
 
-        StoreLanes(ref Unsafe.Add(ref values, first), componentCount - first, color);
+        ColorVectorUtilities.Store(color, ref Unsafe.Add(ref values, first), componentCount - first);
     }
 
     /// <inheritdoc />
@@ -37,7 +38,7 @@ internal readonly struct SnapComponentsLayout : ISnapComponentLayout
         int first = chunk * 4;
 
         // The pixel's alpha follows its components, so one lane more may be read as a whole vector.
-        return LoadLanes(ref Unsafe.Add(ref pixel, first), componentCount + 1 - first);
+        return ColorVectorUtilities.LoadWithZeroPadding(ref Unsafe.Add(ref pixel, first), componentCount + 1 - first);
     }
 
     /// <inheritdoc />
@@ -79,65 +80,6 @@ internal readonly struct SnapComponentsLayout : ISnapComponentLayout
             Vector4 sourceValue = LoadPixelColor(ref source, componentCount, chunk) * factor;
 
             StorePixel(ref pixel, componentCount, chunk, SnapCompositing.ComposePremultiplied(LoadPixelColor(ref pixel, componentCount, chunk), sourceValue, sourceAlpha), alpha);
-        }
-    }
-
-    /// <summary>
-    /// Returns the first <paramref name="laneCount"/> values at <paramref name="values"/>, at most four, the other lanes
-    /// zero.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector4 LoadLanes(ref float values, int laneCount)
-    {
-        switch (laneCount)
-        {
-            case 1:
-            {
-                return new Vector4(values, 0, 0, 0);
-            }
-            case 2:
-            {
-                return new Vector4(values, Unsafe.Add(ref values, 1), 0, 0);
-            }
-            case 3:
-            {
-                return new Vector4(values, Unsafe.Add(ref values, 1), Unsafe.Add(ref values, 2), 0);
-            }
-            default:
-            {
-                return Unsafe.As<float, Vector4>(ref values);
-            }
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void StoreLanes(ref float values, int laneCount, Vector4 color)
-    {
-        switch (laneCount)
-        {
-            case 1:
-            {
-                values = color.X;
-                break;
-            }
-            case 2:
-            {
-                values = color.X;
-                Unsafe.Add(ref values, 1) = color.Y;
-                break;
-            }
-            case 3:
-            {
-                values = color.X;
-                Unsafe.Add(ref values, 1) = color.Y;
-                Unsafe.Add(ref values, 2) = color.Z;
-                break;
-            }
-            default:
-            {
-                Unsafe.As<float, Vector4>(ref values) = color;
-                break;
-            }
         }
     }
 }

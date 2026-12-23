@@ -49,94 +49,129 @@ public sealed class PdfChainedColorTransform : IPdfColorTransform
 #endif
     public void Transform(ref float input, int inputStride, ref float output, int outputStride, int count, Span<Vector4> buffer)
     {
-        Span<Vector4> colors = buffer.Slice(0, count);
-        int inputComponentCount = InputComponentCount;
-        int outputComponentCount = OutputComponentCount;
-
-        ref Vector4 loadedColor = ref MemoryMarshal.GetReference(colors);
-
-        for (int index = 0; index < colors.Length; index++)
+        if (count <= 0)
         {
-            loadedColor = LoadWithOnePadding(ref input, inputComponentCount);
-            loadedColor = ref Unsafe.Add(ref loadedColor, 1);
-            input = ref Unsafe.Add(ref input, inputStride);
+            return;
+        }
+
+        Span<Vector4> colors = buffer.Slice(0, count);
+
+        switch (InputComponentCount)
+        {
+            case 1:
+            {
+                LoadColors(ref input, inputStride, componentCount: 1, colors);
+                break;
+            }
+            case 3:
+            {
+                LoadThreeComponentColors(ref input, inputStride, colors);
+                break;
+            }
+            case 4:
+            {
+                LoadColors(ref input, inputStride, componentCount: 4, colors);
+                break;
+            }
+            default:
+            {
+                LoadColors(ref input, inputStride, InputComponentCount, colors);
+                break;
+            }
         }
 
         _colorTransform.Transform(colors);
 
-        ref Vector4 convertedColor = ref MemoryMarshal.GetReference(colors);
+        switch (OutputComponentCount)
+        {
+            case 1:
+            {
+                StoreColors(colors, ref output, outputStride, componentCount: 1);
+                break;
+            }
+            case 3:
+            {
+                if (outputStride == 3)
+                {
+                    StorePackedThreeComponentColors(colors, ref output);
+                }
+                else
+                {
+                    StoreColors(colors, ref output, outputStride, componentCount: 3);
+                }
+
+                break;
+            }
+            case 4:
+            {
+                StoreColors(colors, ref output, outputStride, componentCount: 4);
+                break;
+            }
+            default:
+            {
+                StoreColors(colors, ref output, outputStride, OutputComponentCount);
+                break;
+            }
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void LoadColors(ref float input, int inputStride, int componentCount, in Span<Vector4> colors)
+    {
+        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
 
         for (int index = 0; index < colors.Length; index++)
         {
-            StoreComponents(convertedColor, ref output, outputComponentCount);
-            convertedColor = ref Unsafe.Add(ref convertedColor, 1);
+            color = ColorVectorUtilities.LoadWithOnePadding(ref input, componentCount);
+            color = ref Unsafe.Add(ref color, 1);
+            input = ref Unsafe.Add(ref input, inputStride);
+        }
+    }
+
+    // Every color but the last is followed by another value, so it is read as a whole vector.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void LoadThreeComponentColors(ref float input, int inputStride, in Span<Vector4> colors)
+    {
+        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
+
+        for (int index = 1; index < colors.Length; index++)
+        {
+            Vector4 loaded = Unsafe.As<float, Vector4>(ref input);
+            loaded.W = 1f;
+            color = loaded;
+            color = ref Unsafe.Add(ref color, 1);
+            input = ref Unsafe.Add(ref input, inputStride);
+        }
+
+        color = ColorVectorUtilities.LoadWithOnePadding(ref input, count: 3);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void StoreColors(in Span<Vector4> colors, ref float output, int outputStride, int componentCount)
+    {
+        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
+
+        for (int index = 0; index < colors.Length; index++)
+        {
+            ColorVectorUtilities.Store(color, ref output, componentCount);
+            color = ref Unsafe.Add(ref color, 1);
             output = ref Unsafe.Add(ref output, outputStride);
         }
     }
 
-    /// <summary>
-    /// Returns the <paramref name="count"/> components at <paramref name="input"/> as a vector, the components it
-    /// lacks set to 1.
-    /// </summary>
+    // Every color but the last is written as a whole vector, its fourth value overwritten by the next color.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector4 LoadWithOnePadding(ref float input, int count)
+    private static void StorePackedThreeComponentColors(in Span<Vector4> colors, ref float output)
     {
-        switch (count)
-        {
-            case 0:
-            {
-                return Vector4.One;
-            }
-            case 1:
-            {
-                return new Vector4(input, 1f, 1f, 1f);
-            }
-            case 2:
-            {
-                return new Vector4(input, Unsafe.Add(ref input, 1), 1f, 1f);
-            }
-            case 3:
-            {
-                return new Vector4(input, Unsafe.Add(ref input, 1), Unsafe.Add(ref input, 2), 1f);
-            }
-            default:
-            {
-                return Unsafe.As<float, Vector4>(ref input);
-            }
-        }
-    }
+        ref Vector4 color = ref MemoryMarshal.GetReference(colors);
 
-    /// <summary>
-    /// Writes the first <paramref name="count"/> components of <paramref name="color"/> to <paramref name="output"/>.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void StoreComponents(Vector4 color, ref float output, int count)
-    {
-        switch (count)
+        for (int index = 1; index < colors.Length; index++)
         {
-            case 1:
-            {
-                output = color.X;
-                break;
-            }
-            case 2:
-            {
-                output = color.X;
-                Unsafe.Add(ref output, 1) = color.Y;
-                break;
-            }
-            case 3:
-            {
-                output = color.X;
-                Unsafe.Add(ref output, 1) = color.Y;
-                Unsafe.Add(ref output, 2) = color.Z;
-                break;
-            }
-            default:
-            {
-                Unsafe.As<float, Vector4>(ref output) = color;
-                break;
-            }
+            Unsafe.As<float, Vector4>(ref output) = color;
+            color = ref Unsafe.Add(ref color, 1);
+            output = ref Unsafe.Add(ref output, 3);
         }
+
+        ColorVectorUtilities.Store(color, ref output, count: 3);
     }
 }

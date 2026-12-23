@@ -1,3 +1,4 @@
+using PdfPixel.Color.Transform;
 using System;
 using System.Buffers.Binary;
 using System.Numerics;
@@ -130,9 +131,11 @@ public sealed class PdfImageRowFloatToByteStep : IPdfImageRowProcessingStep
     private static Vector<uint> ConvertVector(ref float source)
     {
         Vector<float> samples = Unsafe.ReadUnaligned<Vector<float>>(ref Unsafe.As<float, byte>(ref source));
-        Vector<float> scaled = (samples * new Vector<float>(MaximumByteValue)) + new Vector<float>(RoundingOffset);
-        Vector<float> clamped = Vector.Min(Vector.Max(scaled, Vector<float>.Zero), new Vector<float>(MaximumByteValue));
+        Vector<float> minimum = Vector<float>.Zero;
+        Vector<float> maximum = new(MaximumByteValue);
+        Vector<float> scaled = (samples * maximum) + new Vector<float>(RoundingOffset);
+        Vector<float> clamped = ColorVectorUtilities.Clamp(in scaled, in minimum, in maximum);
 
-        return Vector.AsVectorUInt32(Vector.ConvertToInt32(clamped));
+        return Vector.AsVectorUInt32(ColorVectorUtilities.ToInt32(in clamped));
     }
 }

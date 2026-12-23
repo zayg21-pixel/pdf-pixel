@@ -1,12 +1,10 @@
+using PdfPixel.Color.Transform;
 using PdfPixel.Snap.Painting;
 using PdfPixel.Transparency;
 using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-#if !NETSTANDARD2_0
-using System.Runtime.Intrinsics;
-#endif
 
 namespace PdfPixel.Snap.Transparency;
 
@@ -190,49 +188,17 @@ internal static partial class SnapBlendFunctions
     {
         Vector4 doubledSource = source * 2;
 
-        return SelectAtMost(source, 0.5f, backdrop * doubledSource, Screen(backdrop, doubledSource - Vector4.One));
+        return ColorVectorUtilities.SelectAtMost(source, 0.5f, backdrop * doubledSource, Screen(backdrop, doubledSource - Vector4.One));
     }
 
     private static Vector4 SoftLight(Vector4 backdrop, Vector4 source)
     {
         Vector4 doubledSource = source * 2;
         Vector4 lightened = backdrop - ((Vector4.One - doubledSource) * backdrop * (Vector4.One - backdrop));
-        Vector4 darkened = SelectAtMost(backdrop, 0.25f, ((((backdrop * 16) - new Vector4(12)) * backdrop) + new Vector4(4)) * backdrop, Vector4.SquareRoot(backdrop));
+        Vector4 darkened = ColorVectorUtilities.SelectAtMost(backdrop, 0.25f, ((((backdrop * 16) - new Vector4(12)) * backdrop) + new Vector4(4)) * backdrop, Vector4.SquareRoot(backdrop));
         Vector4 darkenedResult = backdrop + ((doubledSource - Vector4.One) * (darkened - backdrop));
 
-        return SelectAtMost(source, 0.5f, lightened, darkenedResult);
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector4 SelectAtMost(Vector4 value, float threshold, Vector4 whenTrue, Vector4 whenFalse)
-    {
-#if NETSTANDARD2_0
-        return new(
-            (value.X <= threshold) ? whenTrue.X : whenFalse.X,
-            (value.Y <= threshold) ? whenTrue.Y : whenFalse.Y,
-            (value.Z <= threshold) ? whenTrue.Z : whenFalse.Z,
-            (value.W <= threshold) ? whenTrue.W : whenFalse.W);
-#else
-        Vector128<float> condition = Vector128.LessThanOrEqual(value.AsVector128(), Vector128.Create(threshold));
-
-        return Vector128.ConditionalSelect(condition, whenTrue.AsVector128(), whenFalse.AsVector128()).AsVector4();
-#endif
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector4 SelectAtLeast(Vector4 value, float threshold, Vector4 whenTrue, Vector4 whenFalse)
-    {
-#if NETSTANDARD2_0
-        return new(
-            (value.X >= threshold) ? whenTrue.X : whenFalse.X,
-            (value.Y >= threshold) ? whenTrue.Y : whenFalse.Y,
-            (value.Z >= threshold) ? whenTrue.Z : whenFalse.Z,
-            (value.W >= threshold) ? whenTrue.W : whenFalse.W);
-#else
-        Vector128<float> condition = Vector128.GreaterThanOrEqual(value.AsVector128(), Vector128.Create(threshold));
-
-        return Vector128.ConditionalSelect(condition, whenTrue.AsVector128(), whenFalse.AsVector128()).AsVector4();
-#endif
+        return ColorVectorUtilities.SelectAtMost(source, 0.5f, lightened, darkenedResult);
     }
 
     private readonly struct SourceFunction : ISeparableBlendFunction
@@ -257,22 +223,22 @@ internal static partial class SnapBlendFunctions
 
     private readonly struct DarkenFunction : ISeparableBlendFunction
     {
-        public Vector4 Apply(Vector4 backdrop, Vector4 source) => Vector4.Min(backdrop, source);
+        public Vector4 Apply(Vector4 backdrop, Vector4 source) => ColorVectorUtilities.Min(backdrop, source);
     }
 
     private readonly struct LightenFunction : ISeparableBlendFunction
     {
-        public Vector4 Apply(Vector4 backdrop, Vector4 source) => Vector4.Max(backdrop, source);
+        public Vector4 Apply(Vector4 backdrop, Vector4 source) => ColorVectorUtilities.Max(backdrop, source);
     }
 
     private readonly struct ColorDodgeFunction : ISeparableBlendFunction
     {
         public Vector4 Apply(Vector4 backdrop, Vector4 source)
         {
-            Vector4 dodged = Vector4.Min(Vector4.One, backdrop / (Vector4.One - source));
-            Vector4 saturated = SelectAtLeast(source, 1, Vector4.One, dodged);
+            Vector4 dodged = ColorVectorUtilities.Min(Vector4.One, backdrop / (Vector4.One - source));
+            Vector4 saturated = ColorVectorUtilities.SelectAtLeast(source, 1, Vector4.One, dodged);
 
-            return SelectAtMost(backdrop, 0, Vector4.Zero, saturated);
+            return ColorVectorUtilities.SelectAtMost(backdrop, 0, Vector4.Zero, saturated);
         }
     }
 
@@ -280,10 +246,10 @@ internal static partial class SnapBlendFunctions
     {
         public Vector4 Apply(Vector4 backdrop, Vector4 source)
         {
-            Vector4 burned = Vector4.One - Vector4.Min(Vector4.One, (Vector4.One - backdrop) / source);
-            Vector4 cleared = SelectAtMost(source, 0, Vector4.Zero, burned);
+            Vector4 burned = Vector4.One - ColorVectorUtilities.Min(Vector4.One, (Vector4.One - backdrop) / source);
+            Vector4 cleared = ColorVectorUtilities.SelectAtMost(source, 0, Vector4.Zero, burned);
 
-            return SelectAtLeast(backdrop, 1, Vector4.One, cleared);
+            return ColorVectorUtilities.SelectAtLeast(backdrop, 1, Vector4.One, cleared);
         }
     }
 

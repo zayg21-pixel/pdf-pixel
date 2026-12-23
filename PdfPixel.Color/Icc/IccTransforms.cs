@@ -310,8 +310,8 @@ public static class IccTransforms
 
             for (int index = 0; index < colors.Length; index++)
             {
-                Vector4 cubed = Vector4.Max(color, breakpoint);
-                Vector4 linear = Vector4.Min(color, breakpoint);
+                Vector4 cubed = ColorVectorUtilities.Max(color, breakpoint);
+                Vector4 linear = ColorVectorUtilities.Min(color, breakpoint);
                 color = ((cubed * cubed * cubed) + (linear * LabLinearSlope) - linearOffset) * whitePoint;
                 color = ref Unsafe.Add(ref color, 1);
             }

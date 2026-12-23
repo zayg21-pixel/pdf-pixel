@@ -282,7 +282,7 @@ internal struct Block8x8F
         for (int vectorIndex = 0; vectorIndex < vectorLimit; vectorIndex += vectorStride)
         {
             ref Vector4 lane = ref Unsafe.Add(ref vectorRef, vectorIndex);
-            lane = Vector4.Clamp(lane, Zero, MaxByte);
+            lane = JpegVectorUtilities.Clamp(lane, Zero, MaxByte);
         }
     }
 
@@ -292,22 +292,22 @@ internal struct Block8x8F
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ClampToByte()
     {
-        Row0Left = Vector4.Clamp(Row0Left, Zero, MaxByte);
-        Row0Right = Vector4.Clamp(Row0Right, Zero, MaxByte);
-        Row1Left = Vector4.Clamp(Row1Left, Zero, MaxByte);
-        Row1Right = Vector4.Clamp(Row1Right, Zero, MaxByte);
-        Row2Left = Vector4.Clamp(Row2Left, Zero, MaxByte);
-        Row2Right = Vector4.Clamp(Row2Right, Zero, MaxByte);
-        Row3Left = Vector4.Clamp(Row3Left, Zero, MaxByte);
-        Row3Right = Vector4.Clamp(Row3Right, Zero, MaxByte);
-        Row4Left = Vector4.Clamp(Row4Left, Zero, MaxByte);
-        Row4Right = Vector4.Clamp(Row4Right, Zero, MaxByte);
-        Row5Left = Vector4.Clamp(Row5Left, Zero, MaxByte);
-        Row5Right = Vector4.Clamp(Row5Right, Zero, MaxByte);
-        Row6Left = Vector4.Clamp(Row6Left, Zero, MaxByte);
-        Row6Right = Vector4.Clamp(Row6Right, Zero, MaxByte);
-        Row7Left = Vector4.Clamp(Row7Left, Zero, MaxByte);
-        Row7Right = Vector4.Clamp(Row7Right, Zero, MaxByte);
+        Row0Left = JpegVectorUtilities.Clamp(Row0Left, Zero, MaxByte);
+        Row0Right = JpegVectorUtilities.Clamp(Row0Right, Zero, MaxByte);
+        Row1Left = JpegVectorUtilities.Clamp(Row1Left, Zero, MaxByte);
+        Row1Right = JpegVectorUtilities.Clamp(Row1Right, Zero, MaxByte);
+        Row2Left = JpegVectorUtilities.Clamp(Row2Left, Zero, MaxByte);
+        Row2Right = JpegVectorUtilities.Clamp(Row2Right, Zero, MaxByte);
+        Row3Left = JpegVectorUtilities.Clamp(Row3Left, Zero, MaxByte);
+        Row3Right = JpegVectorUtilities.Clamp(Row3Right, Zero, MaxByte);
+        Row4Left = JpegVectorUtilities.Clamp(Row4Left, Zero, MaxByte);
+        Row4Right = JpegVectorUtilities.Clamp(Row4Right, Zero, MaxByte);
+        Row5Left = JpegVectorUtilities.Clamp(Row5Left, Zero, MaxByte);
+        Row5Right = JpegVectorUtilities.Clamp(Row5Right, Zero, MaxByte);
+        Row6Left = JpegVectorUtilities.Clamp(Row6Left, Zero, MaxByte);
+        Row6Right = JpegVectorUtilities.Clamp(Row6Right, Zero, MaxByte);
+        Row7Left = JpegVectorUtilities.Clamp(Row7Left, Zero, MaxByte);
+        Row7Right = JpegVectorUtilities.Clamp(Row7Right, Zero, MaxByte);
     }
 
     /// <summary>

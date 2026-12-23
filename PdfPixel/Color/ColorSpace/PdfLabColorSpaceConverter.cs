@@ -76,7 +76,7 @@ public sealed class PdfLabColorSpaceConverter : PdfColorSpaceConverter
 
             for (int index = 0; index < colors.Length; index++)
             {
-                color = (Vector4.Clamp(color, labMinVector, labMaxVector) + _labOffset) * _labScale;
+                color = (ColorVectorUtilities.Clamp(color, labMinVector, labMaxVector) + _labOffset) * _labScale;
                 color = ref Unsafe.Add(ref color, 1);
             }
         });
@@ -99,7 +99,7 @@ public sealed class PdfLabColorSpaceConverter : PdfColorSpaceConverter
 
             for (int index = 0; index < colors.Length; index++)
             {
-                color = Vector4.Clamp((color / _labScale) - _labOffset, labMinVector, labMaxVector);
+                color = ColorVectorUtilities.Clamp((color / _labScale) - _labOffset, labMinVector, labMaxVector);
                 color = ref Unsafe.Add(ref color, 1);
             }
         });

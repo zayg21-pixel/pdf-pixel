@@ -1,6 +1,9 @@
 ﻿using System;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+#if !NETSTANDARD2_0
+using System.Runtime.Intrinsics;
+#endif
 
 namespace PdfPixel.Color.Transform;
 
@@ -79,7 +82,7 @@ public static class ColorVectorUtilities
 #endif
     public static void Load01ToRgba(Vector4 source, ref RgbaPacked destination)
     {
-        Vector4 scaled = Vector4.Clamp(source * 255f, Vector4.Zero, MaxByte) + ByteOffset;
+        Vector4 scaled = Clamp(source * 255f, Vector4.Zero, MaxByte) + ByteOffset;
 
         destination.R = (byte)scaled.X;
         destination.G = (byte)scaled.Y;
@@ -100,7 +103,7 @@ public static class ColorVectorUtilities
 #endif
     public static void Load01ToRgb(Vector4 source, ref RgbaPacked destination)
     {
-        Vector4 scaled = Vector4.Clamp(source * 255f, Vector4.Zero, MaxByte) + ByteOffset;
+        Vector4 scaled = Clamp(source * 255f, Vector4.Zero, MaxByte) + ByteOffset;
 
         destination.R = (byte)scaled.X;
         destination.G = (byte)scaled.Y;
@@ -119,7 +122,7 @@ public static class ColorVectorUtilities
 #endif
     public static void Load01ToRgb(Vector4 source, ref RgbPacked destination)
     {
-        Vector4 scaled = Vector4.Clamp(source * 255f, Vector4.Zero, MaxByte) + ByteOffset;
+        Vector4 scaled = Clamp(source * 255f, Vector4.Zero, MaxByte) + ByteOffset;
 
         destination.R = (byte)scaled.X;
         destination.G = (byte)scaled.Y;
@@ -176,5 +179,260 @@ public static class ColorVectorUtilities
         // multiply + manual sum implementation which is surprisingly extremely fast and as fast as VDPPS.
         Vector4 ab = a * b;
         return ab.X + ab.Y + ab.Z + ab.W;
+    }
+
+    /// <summary>
+    /// Returns the smaller of each pair of components. The result for NaN depends on the platform.
+    /// </summary>
+    /// <param name="left">The first vector.</param>
+    /// <param name="right">The second vector.</param>
+    /// <returns>The smaller components.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector4 Min(Vector4 left, Vector4 right)
+    {
+#if NET9_0_OR_GREATER
+        return Vector4.MinNative(left, right);
+#else
+        return Vector4.Min(left, right);
+#endif
+    }
+
+    /// <summary>
+    /// Returns the larger of each pair of components. The result for NaN depends on the platform.
+    /// </summary>
+    /// <param name="left">The first vector.</param>
+    /// <param name="right">The second vector.</param>
+    /// <returns>The larger components.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector4 Max(Vector4 left, Vector4 right)
+    {
+#if NET9_0_OR_GREATER
+        return Vector4.MaxNative(left, right);
+#else
+        return Vector4.Max(left, right);
+#endif
+    }
+
+    /// <summary>
+    /// Restricts each component to a range. The result for NaN depends on the platform.
+    /// </summary>
+    /// <param name="value">The vector to restrict.</param>
+    /// <param name="minimum">The smallest value of each component.</param>
+    /// <param name="maximum">The largest value of each component.</param>
+    /// <returns>The restricted vector.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector4 Clamp(Vector4 value, Vector4 minimum, Vector4 maximum) => Min(Max(value, minimum), maximum);
+
+    /// <summary>
+    /// Restricts each element to a range. The result for NaN depends on the platform.
+    /// </summary>
+    /// <param name="value">The vector to restrict.</param>
+    /// <param name="minimum">The smallest value of each element.</param>
+    /// <param name="maximum">The largest value of each element.</param>
+    /// <returns>The restricted vector.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector<float> Clamp(ref readonly Vector<float> value, ref readonly Vector<float> minimum, ref readonly Vector<float> maximum)
+    {
+#if NET9_0_OR_GREATER
+        return Vector.MinNative(Vector.MaxNative(value, minimum), maximum);
+#else
+        return Vector.Min(Vector.Max(value, minimum), maximum);
+#endif
+    }
+
+    /// <summary>
+    /// Rounds each component toward zero.
+    /// </summary>
+    /// <param name="value">The vector to round, its components in the range of <see cref="int"/>.</param>
+    /// <returns>The whole parts of the components.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector4 Truncate(Vector4 value)
+    {
+#if NET9_0_OR_GREATER
+        return Vector128.ConvertToSingle(Vector128.ConvertToInt32Native(value.AsVector128())).AsVector4();
+#elif NETSTANDARD2_0
+        return new((int)value.X, (int)value.Y, (int)value.Z, (int)value.W);
+#else
+        return Vector128.ConvertToSingle(Vector128.ConvertToInt32(value.AsVector128())).AsVector4();
+#endif
+    }
+
+    /// <summary>
+    /// Converts a value to an integer, rounded toward zero.
+    /// </summary>
+    /// <param name="value">The value, in the range of <see cref="int"/>.</param>
+    /// <returns>The whole part of the value.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static int ToInt32(float value)
+    {
+#if NET9_0_OR_GREATER
+        return float.ConvertToIntegerNative<int>(value);
+#else
+        return (int)value;
+#endif
+    }
+
+    /// <summary>
+    /// Converts each element to an integer, rounded toward zero.
+    /// </summary>
+    /// <param name="value">The vector to convert, its elements in the range of <see cref="int"/>.</param>
+    /// <returns>The whole parts of the elements.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector<int> ToInt32(ref readonly Vector<float> value)
+    {
+#if NET9_0_OR_GREATER
+        return Vector.ConvertToInt32Native(value);
+#else
+        return Vector.ConvertToInt32(value);
+#endif
+    }
+
+    /// <summary>
+    /// Selects each component from one of two vectors by whether a value is at most a threshold.
+    /// </summary>
+    /// <param name="value">The values to compare.</param>
+    /// <param name="threshold">The threshold.</param>
+    /// <param name="whenTrue">The components where the value is at most the threshold.</param>
+    /// <param name="whenFalse">The other components.</param>
+    /// <returns>The selected components.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector4 SelectAtMost(Vector4 value, float threshold, Vector4 whenTrue, Vector4 whenFalse)
+    {
+#if NETSTANDARD2_0
+        return new(
+            (value.X <= threshold) ? whenTrue.X : whenFalse.X,
+            (value.Y <= threshold) ? whenTrue.Y : whenFalse.Y,
+            (value.Z <= threshold) ? whenTrue.Z : whenFalse.Z,
+            (value.W <= threshold) ? whenTrue.W : whenFalse.W);
+#else
+        Vector128<float> condition = Vector128.LessThanOrEqual(value.AsVector128(), Vector128.Create(threshold));
+
+        return Vector128.ConditionalSelect(condition, whenTrue.AsVector128(), whenFalse.AsVector128()).AsVector4();
+#endif
+    }
+
+    /// <summary>
+    /// Selects each component from one of two vectors by whether a value is at least a threshold.
+    /// </summary>
+    /// <param name="value">The values to compare.</param>
+    /// <param name="threshold">The threshold.</param>
+    /// <param name="whenTrue">The components where the value is at least the threshold.</param>
+    /// <param name="whenFalse">The other components.</param>
+    /// <returns>The selected components.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector4 SelectAtLeast(Vector4 value, float threshold, Vector4 whenTrue, Vector4 whenFalse)
+    {
+#if NETSTANDARD2_0
+        return new(
+            (value.X >= threshold) ? whenTrue.X : whenFalse.X,
+            (value.Y >= threshold) ? whenTrue.Y : whenFalse.Y,
+            (value.Z >= threshold) ? whenTrue.Z : whenFalse.Z,
+            (value.W >= threshold) ? whenTrue.W : whenFalse.W);
+#else
+        Vector128<float> condition = Vector128.GreaterThanOrEqual(value.AsVector128(), Vector128.Create(threshold));
+
+        return Vector128.ConditionalSelect(condition, whenTrue.AsVector128(), whenFalse.AsVector128()).AsVector4();
+#endif
+    }
+
+    /// <summary>
+    /// Reads consecutive values as a vector, the components they lack set to 1.
+    /// </summary>
+    /// <param name="values">The first value.</param>
+    /// <param name="count">Number of values, 0 to 4.</param>
+    /// <returns>The vector.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector4 LoadWithOnePadding(ref float values, int count)
+    {
+        switch (count)
+        {
+            case 0:
+            {
+                return Vector4.One;
+            }
+            case 1:
+            {
+                return new Vector4(values, 1f, 1f, 1f);
+            }
+            case 2:
+            {
+                return new Vector4(values, Unsafe.Add(ref values, 1), 1f, 1f);
+            }
+            case 3:
+            {
+                return new Vector4(values, Unsafe.Add(ref values, 1), Unsafe.Add(ref values, 2), 1f);
+            }
+            default:
+            {
+                return Unsafe.As<float, Vector4>(ref values);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Reads consecutive values as a vector, the components they lack set to 0.
+    /// </summary>
+    /// <param name="values">The first value.</param>
+    /// <param name="count">Number of values, 1 or more; the first four are read.</param>
+    /// <returns>The vector.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector4 LoadWithZeroPadding(ref float values, int count)
+    {
+        switch (count)
+        {
+            case 1:
+            {
+                return new Vector4(values, 0f, 0f, 0f);
+            }
+            case 2:
+            {
+                return new Vector4(values, Unsafe.Add(ref values, 1), 0f, 0f);
+            }
+            case 3:
+            {
+                return new Vector4(values, Unsafe.Add(ref values, 1), Unsafe.Add(ref values, 2), 0f);
+            }
+            default:
+            {
+                return Unsafe.As<float, Vector4>(ref values);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Writes the first components of a vector to consecutive values.
+    /// </summary>
+    /// <param name="vector">The vector.</param>
+    /// <param name="values">The first value to write.</param>
+    /// <param name="count">Number of values, 1 or more; at most four are written.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void Store(Vector4 vector, ref float values, int count)
+    {
+        switch (count)
+        {
+            case 1:
+            {
+                values = vector.X;
+                break;
+            }
+            case 2:
+            {
+                values = vector.X;
+                Unsafe.Add(ref values, 1) = vector.Y;
+                break;
+            }
+            case 3:
+            {
+                values = vector.X;
+                Unsafe.Add(ref values, 1) = vector.Y;
+                Unsafe.Add(ref values, 2) = vector.Z;
+                break;
+            }
+            default:
+            {
+                Unsafe.As<float, Vector4>(ref values) = vector;
+                break;
+            }
+        }
     }
 }

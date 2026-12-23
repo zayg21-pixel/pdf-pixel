@@ -94,10 +94,10 @@ internal sealed class YcckFloatColorConverter : IJpegColorConverter
                 Vector4 yRVec = OffsetB - yVec - (CbToB * cbVec);
 
                 // Overwrite source component blocks with CMY derived from provisional RGB.
-                Unsafe.Add(ref yVecRef, vectorIndex) = Vector4.Clamp(cRVec, VectorZero, Vector255); // C
-                Unsafe.Add(ref cbVecRef, vectorIndex) = Vector4.Clamp(mRVec, VectorZero, Vector255); // M
-                Unsafe.Add(ref crVecRef, vectorIndex) = Vector4.Clamp(yRVec, VectorZero, Vector255); // Y
-                Unsafe.Add(ref kVecRef, vectorIndex) = Vector4.Clamp(kVec, VectorZero, Vector255); // K
+                Unsafe.Add(ref yVecRef, vectorIndex) = JpegVectorUtilities.Clamp(cRVec, VectorZero, Vector255); // C
+                Unsafe.Add(ref cbVecRef, vectorIndex) = JpegVectorUtilities.Clamp(mRVec, VectorZero, Vector255); // M
+                Unsafe.Add(ref crVecRef, vectorIndex) = JpegVectorUtilities.Clamp(yRVec, VectorZero, Vector255); // Y
+                Unsafe.Add(ref kVecRef, vectorIndex) = JpegVectorUtilities.Clamp(kVec, VectorZero, Vector255); // K
 
             }
         }

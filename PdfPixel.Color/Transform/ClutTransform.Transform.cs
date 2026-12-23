@@ -23,12 +23,12 @@ public sealed partial class ClutTransform
     private Vector4 Transform1D(Vector4 color)
     {
         Vector4 scaled = color * _scaleFactors;
-        scaled = Vector4.Clamp(scaled, Vector4.Zero, _scaleFactors);
+        scaled = ColorVectorUtilities.Clamp(scaled, Vector4.Zero, _scaleFactors);
 
-        Vector4 floored = new((int)scaled.X, 0f, 0f, 0f);
+        Vector4 floored = ColorVectorUtilities.Truncate(scaled);
         Vector4 frac = scaled - floored;
 
-        var baseOffset = (int)ColorVectorUtilities.CustomDot(floored, _strideVector);
+        int baseOffset = ColorVectorUtilities.ToInt32(ColorVectorUtilities.CustomDot(floored, _strideVector));
 
         float a = frac.X;
         int sa = (floored.X == _scaleX) ? 0 : _strides[0];
@@ -58,12 +58,12 @@ public sealed partial class ClutTransform
     private Vector4 Transform2D(Vector4 color)
     {
         Vector4 scaled = color * _scaleFactors;
-        scaled = Vector4.Clamp(scaled, Vector4.Zero, _scaleFactors);
+        scaled = ColorVectorUtilities.Clamp(scaled, Vector4.Zero, _scaleFactors);
 
-        Vector4 floored = new((int)scaled.X, (int)scaled.Y, 0f, 0f);
+        Vector4 floored = ColorVectorUtilities.Truncate(scaled);
         Vector4 frac = scaled - floored;
 
-        var baseOffset = (int)ColorVectorUtilities.CustomDot(floored, _strideVector);
+        int baseOffset = ColorVectorUtilities.ToInt32(ColorVectorUtilities.CustomDot(floored, _strideVector));
 
         float a = frac.X;
         int sa = (floored.X == _scaleX) ? 0 : _strides[0];
@@ -104,12 +104,12 @@ public sealed partial class ClutTransform
     private Vector4 Transform3D(Vector4 color)
     {
         Vector4 scaled = color * _scaleFactors;
-        scaled = Vector4.Clamp(scaled, Vector4.Zero, _scaleFactors);
+        scaled = ColorVectorUtilities.Clamp(scaled, Vector4.Zero, _scaleFactors);
 
-        Vector4 floored = new((int)scaled.X, (int)scaled.Y, (int)scaled.Z, 0f);
+        Vector4 floored = ColorVectorUtilities.Truncate(scaled);
         Vector4 frac = scaled - floored;
 
-        var baseOffset = (int)ColorVectorUtilities.CustomDot(floored, _strideVector);
+        int baseOffset = ColorVectorUtilities.ToInt32(ColorVectorUtilities.CustomDot(floored, _strideVector));
 
         float a = frac.X;
         int sa = (floored.X == _scaleX) ? 0 : _strides[0];
@@ -167,12 +167,12 @@ public sealed partial class ClutTransform
     private Vector4 Transform4D(Vector4 color)
     {
         Vector4 scaled = color * _scaleFactors;
-        scaled = Vector4.Clamp(scaled, Vector4.Zero, _scaleFactors);
+        scaled = ColorVectorUtilities.Clamp(scaled, Vector4.Zero, _scaleFactors);
 
-        Vector4 floored = new((int)scaled.X, (int)scaled.Y, (int)scaled.Z, (int)scaled.W);
+        Vector4 floored = ColorVectorUtilities.Truncate(scaled);
         Vector4 frac = scaled - floored;
 
-        var baseOffset = (int)ColorVectorUtilities.CustomDot(floored, _strideVector);
+        int baseOffset = ColorVectorUtilities.ToInt32(ColorVectorUtilities.CustomDot(floored, _strideVector));
 
         float a = frac.X;
         int sa = (floored.X == _scaleX) ? 0 : _strides[0];

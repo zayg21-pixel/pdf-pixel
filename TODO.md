@@ -12,6 +12,10 @@ Open items by project. Levels in brackets are the ones given in the code comment
 - ICCBased: take the component count and the Lab scaling from `/N` and the profile, not from the alternate space ([PdfIccColorSpaceConverter.cs](PdfPixel/Color/ColorSpace/PdfIccColorSpaceConverter.cs))
 - Transfer functions: DeviceGray painted into CMYK uses the gray function only and leaves C, M and Y alone ([SnapColorConverter.cs](PdfPixel.Snap/Color/SnapColorConverter.cs))
 
+## PdfPixel.Color
+
+- XYZ to Lab: vectorize `BuildXyzToLabTransform`, which calls `Math.Pow` for each component; its function has the form of `IccLinearPowerTrc`, so try the curve transform between two matrices ([IccTransforms.cs](PdfPixel.Color/Icc/IccTransforms.cs))
+
 ## PdfPixel.Jpx
 
 - [MEDIUM] pclr and cmap boxes, palette-indexed images ([JpxHeaderParser.Boxes.cs](PdfPixel.Jpx/Parsing/JpxHeaderParser.Boxes.cs))

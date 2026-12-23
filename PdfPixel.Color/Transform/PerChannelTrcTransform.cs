@@ -53,7 +53,7 @@ internal sealed class PerChannelTrcTransform<TTrc> : IColorTransform
             {
                 for (int index = 0; index < colors.Length; index++)
                 {
-                    Vector4 clamped = Vector4.Clamp(color, Vector4.Zero, Vector4.One);
+                    Vector4 clamped = ColorVectorUtilities.Clamp(color, Vector4.Zero, Vector4.One);
                     color = new Vector4(trc0.Evaluate(clamped.X), 1f, 1f, 1f);
                     color = ref Unsafe.Add(ref color, 1);
                 }
@@ -64,7 +64,7 @@ internal sealed class PerChannelTrcTransform<TTrc> : IColorTransform
             {
                 for (int index = 0; index < colors.Length; index++)
                 {
-                    Vector4 clamped = Vector4.Clamp(color, Vector4.Zero, Vector4.One);
+                    Vector4 clamped = ColorVectorUtilities.Clamp(color, Vector4.Zero, Vector4.One);
                     color = new Vector4(trc0.Evaluate(clamped.X), trc1.Evaluate(clamped.Y), 1f, 1f);
                     color = ref Unsafe.Add(ref color, 1);
                 }
@@ -75,7 +75,7 @@ internal sealed class PerChannelTrcTransform<TTrc> : IColorTransform
             {
                 for (int index = 0; index < colors.Length; index++)
                 {
-                    Vector4 clamped = Vector4.Clamp(color, Vector4.Zero, Vector4.One);
+                    Vector4 clamped = ColorVectorUtilities.Clamp(color, Vector4.Zero, Vector4.One);
                     color = new Vector4(trc0.Evaluate(clamped.X), trc1.Evaluate(clamped.Y), trc2.Evaluate(clamped.Z), 1f);
                     color = ref Unsafe.Add(ref color, 1);
                 }
@@ -86,7 +86,7 @@ internal sealed class PerChannelTrcTransform<TTrc> : IColorTransform
             {
                 for (int index = 0; index < colors.Length; index++)
                 {
-                    Vector4 clamped = Vector4.Clamp(color, Vector4.Zero, Vector4.One);
+                    Vector4 clamped = ColorVectorUtilities.Clamp(color, Vector4.Zero, Vector4.One);
                     color = new Vector4(trc0.Evaluate(clamped.X), trc1.Evaluate(clamped.Y), trc2.Evaluate(clamped.Z), trc3.Evaluate(clamped.W));
                     color = ref Unsafe.Add(ref color, 1);
                 }
