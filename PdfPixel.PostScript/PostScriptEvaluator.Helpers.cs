@@ -1,6 +1,4 @@
 using PdfPixel.PostScript.Tokens;
-using System;
-using System.Collections.Generic;
 
 namespace PdfPixel.PostScript;
 
@@ -9,37 +7,15 @@ namespace PdfPixel.PostScript;
 /// </summary>
 public partial class PostScriptEvaluator
 {
-    private static void Ensure(Stack<PostScriptToken> stack, int required)
+    private void AccessSetOperator(PostScriptOperandStack stack, PostScriptAccess access)
     {
-        if (stack.Count < required)
-        {
-            throw new InvalidOperationException("Stack underflow");
-        }
-    }
-
-    private static T PopOfType<T>(Stack<PostScriptToken> stack) where T : PostScriptToken
-    {
-        Ensure(stack, 1);
-        PostScriptToken token = stack.Pop();
-        if (token is not T tValue)
-        {
-            throw new InvalidOperationException("Type mismatch: expected " + typeof(T).Name + ", got " + token.GetType().Name);
-        }
-
-        return tValue;
-    }
-
-    private void AccessSetOperator(Stack<PostScriptToken> stack, PostScriptAccess access)
-    {
-        Ensure(stack, 1);
         PostScriptToken top = stack.Pop();
         top.SetAccessLevel(access);
         stack.Push(top);
     }
 
-    private void LoadOperator(Stack<PostScriptToken> stack)
+    private void LoadOperator(PostScriptOperandStack stack)
     {
-        Ensure(stack, 1);
         PostScriptToken nameToken = stack.Pop();
         string? lookupName = null;
         if (nameToken is PostScriptLiteralName litName)
@@ -48,7 +24,7 @@ public partial class PostScriptEvaluator
         }
         else if (nameToken is PostScriptExecutableName execName)
         {
-            lookupName = execName.Name;
+            lookupName = execName.Name.Text;
         }
 
         if (lookupName == null)

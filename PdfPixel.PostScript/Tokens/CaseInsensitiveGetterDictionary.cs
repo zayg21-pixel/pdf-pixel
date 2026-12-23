@@ -146,6 +146,12 @@ public class CaseInsensitiveGetterDictionary<TValue> : IDictionary<string, TValu
     public bool TryGetValue(string key, out TValue? value)
 #pragma warning restore CS8767
     {
+        if (_dictionary.Count == 0)
+        {
+            value = default;
+            return false;
+        }
+
         if (_dictionary.TryGetValue(key, out TValue? dictionaryValue))
         {
             value = dictionaryValue;

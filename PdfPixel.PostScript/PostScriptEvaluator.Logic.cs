@@ -1,61 +1,60 @@
 ﻿using PdfPixel.PostScript.Tokens;
 using System;
-using System.Collections.Generic;
 
 namespace PdfPixel.PostScript;
 
 public partial class PostScriptEvaluator
 {
-    private bool TryProcessLogicOperator(string name, Stack<PostScriptToken> stack)
+    private bool TryProcessLogicOperator(PostScriptOperator operation, PostScriptOperandStack stack)
     {
-        switch (name)
+        switch (operation)
         {
-            case "eq":
+            case PostScriptOperator.Eq:
             {
                 BinaryRelational(stack, (l, r) => l == r);
                 return true;
             }
-            case "ne":
+            case PostScriptOperator.Ne:
             {
                 BinaryRelational(stack, (l, r) => l != r);
                 return true;
             }
-            case "gt":
+            case PostScriptOperator.Gt:
             {
                 BinaryRelational(stack, (l, r) => l > r);
                 return true;
             }
-            case "ge":
+            case PostScriptOperator.Ge:
             {
                 BinaryRelational(stack, (l, r) => l >= r);
                 return true;
             }
-            case "lt":
+            case PostScriptOperator.Lt:
             {
                 BinaryRelational(stack, (l, r) => l < r);
                 return true;
             }
-            case "le":
+            case PostScriptOperator.Le:
             {
                 BinaryRelational(stack, (l, r) => l <= r);
                 return true;
             }
-            case "and":
+            case PostScriptOperator.And:
             {
                 BinaryLogical(stack, (a, b) => a & b);
                 return true;
             }
-            case "or":
+            case PostScriptOperator.Or:
             {
                 BinaryLogical(stack, (a, b) => a | b);
                 return true;
             }
-            case "xor":
+            case PostScriptOperator.Xor:
             {
                 BinaryLogical(stack, (a, b) => a ^ b);
                 return true;
             }
-            case "not":
+            case PostScriptOperator.Not:
             {
                 UnaryLogical(stack);
                 return true;
@@ -65,25 +64,24 @@ public partial class PostScriptEvaluator
         return false;
     }
 
-    private static void UnaryLogical(Stack<PostScriptToken> stack)
+    private static void UnaryLogical(PostScriptOperandStack stack)
     {
-        Ensure(stack, 1);
         PostScriptToken operand = stack.Pop();
         stack.Push(!operand);
     }
 
-    private void BinaryLogical(Stack<PostScriptToken> stack, Func<PostScriptToken, PostScriptToken, PostScriptToken> predicate)
+    private void BinaryLogical(PostScriptOperandStack stack, Func<PostScriptToken, PostScriptToken, PostScriptToken> predicate)
     {
-        Ensure(stack, 2);
+        stack.Ensure(2);
         PostScriptToken right = stack.Pop();
         PostScriptToken left = stack.Pop();
 
         stack.Push(predicate(left, right));
     }
 
-    private void BinaryRelational(Stack<PostScriptToken> stack, Func<PostScriptToken, PostScriptToken, bool> predicate)
+    private void BinaryRelational(PostScriptOperandStack stack, Func<PostScriptToken, PostScriptToken, bool> predicate)
     {
-        Ensure(stack, 2);
+        stack.Ensure(2);
         PostScriptToken right = stack.Pop();
         PostScriptToken left = stack.Pop();
         bool result = predicate(left, right);

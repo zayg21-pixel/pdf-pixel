@@ -1,5 +1,4 @@
 ﻿using PdfPixel.PostScript.Tokens;
-using System.Collections.Generic;
 
 namespace PdfPixel.PostScript;
 
@@ -10,24 +9,24 @@ public partial class PostScriptEvaluator
     /// Upstream font parsing code already splits clear / encrypted sections around the 'currentfile eexec' boundary.
     /// Implementations here intentionally avoid real stream I/O.
     /// </summary>
-    /// <param name="name">Operator name.</param>
+    /// <param name="operation">The operator to execute.</param>
     /// <param name="stack">Operand stack.</param>
     /// <returns>True if the operator was recognized (even if it was a no-op), otherwise false.</returns>
-    public bool TryExecuteIOOperator(string name, Stack<PostScriptToken> stack)
+    public bool TryExecuteIOOperator(PostScriptOperator operation, PostScriptOperandStack stack)
     {
-        switch (name)
+        switch (operation)
         {
-            case "currentfile":
+            case PostScriptOperator.CurrentFile:
             {
                 // no op, no real file handling;
                 return true;
             }
-            case "closefile":
+            case PostScriptOperator.CloseFile:
             {
                 // no op, no real file handling;
                 return true;
             }
-            case "eexec":
+            case PostScriptOperator.Eexec:
             {
                 // Stub: encryption boundary already handled externally. No-op here.
                 return true;

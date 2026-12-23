@@ -1,7 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
 using PdfPixel.PostScript.Tokens;
-using System;
-using System.Collections.Generic;
 
 namespace PdfPixel.PostScript;
 
@@ -14,79 +12,76 @@ namespace PdfPixel.PostScript;
 /// </summary>
 public partial class PostScriptEvaluator
 {
-    private bool TryProcessStackOperator(string name, Stack<PostScriptToken> stack)
+    private bool TryProcessStackOperator(PostScriptOperator operation, PostScriptOperandStack stack)
     {
-        switch (name)
+        switch (operation)
         {
             // Stack manipulation
-            case "dup":
+            case PostScriptOperator.Dup:
             {
-                Ensure(stack, 1);
-                stack.Push(stack.Peek());
+                stack.Duplicate();
                 return true;
             }
-            case "exch":
+            case PostScriptOperator.Exch:
             {
-                Ensure(stack, 2);
-                    PostScriptToken first = stack.Pop();
-                    PostScriptToken second = stack.Pop();
-                stack.Push(first);
-                stack.Push(second);
+                stack.Exchange();
                 return true;
             }
-            case "pop":
+            case PostScriptOperator.Pop:
             {
-                Ensure(stack, 1);
                 stack.Pop();
                 return true;
             }
-            case "roll":
+            case PostScriptOperator.Roll:
             {
-                Roll(stack);
+                stack.Ensure(2);
+                var shift = (int)stack.PopNumber();
+                var count = (int)stack.PopNumber();
+                stack.Roll(count, shift);
                 return true;
             }
-            case "index":
+            case PostScriptOperator.Index:
             {
-                IndexOp(stack);
+                stack.Index((int)stack.PopNumber());
                 return true;
             }
-            case "copy":
+            case PostScriptOperator.Copy:
             {
-                CopyOp(stack);
+                stack.Copy((int)stack.PopNumber());
                 return true;
             }
-            case "clear":
+            case PostScriptOperator.Clear:
             {
                 stack.Clear();
                 return true;
             }
-            case "mark":
+            case PostScriptOperator.Mark:
             {
                 stack.Push(PostScriptMark.Instance);
                 return true;
             }
-            case "count":
+            case PostScriptOperator.Count:
             {
                 stack.Push(new PostScriptNumber(stack.Count));
                 return true;
             }
-            case "counttomark":
+            case PostScriptOperator.CountToMark:
             {
-                CountToMarkOp(stack);
+                stack.Push(new PostScriptNumber(stack.CountToMark()));
                 return true;
             }
-            case "cleartomark":
+            case PostScriptOperator.ClearToMark:
             {
-                ClearToMarkOp(stack);
+                stack.ClearToMark();
                 return true;
             }
-            case "stack":
+            case PostScriptOperator.Stack:
             {
                 // Debug: logs only count (no enumeration to avoid exposing executeonly contents by reference).
                 _logger?.LogInformation("PostScript stack operator invoked. Count={Count}", stack.Count);
                 return true;
             }
-            case "pstack":
+            case PostScriptOperator.Pstack:
             {
                 // Debug: logs only count (full dump omitted intentionally).
                 _logger?.LogInformation("PostScript pstack operator invoked. Count={Count}", stack.Count);
@@ -95,101 +90,5 @@ public partial class PostScriptEvaluator
         }
 
         return false;
-    }
-
-    private void Roll(Stack<PostScriptToken> stack)
-    {
-        // roll <n> <j> (PostScript order: segmentCount then rollCount) but implementation previously popped rollCount first.
-        Ensure(stack, 2);
-        PostScriptNumber rollCountToken = PopOfType<PostScriptNumber>(stack);
-        PostScriptNumber segmentCountToken = PopOfType<PostScriptNumber>(stack);
-        var rollCount = (int)rollCountToken.Number;
-        var segmentCount = (int)segmentCountToken.Number;
-        if (segmentCount <= 0 || segmentCount > stack.Count)
-        {
-            throw new InvalidOperationException("rangecheck: roll segment count out of range");
-        }
-
-        var buffer = new PostScriptToken[segmentCount];
-        for (int i = segmentCount - 1; i >= 0; i--)
-        {
-            buffer[i] = stack.Pop();
-        }
-
-        int normalized = ((rollCount % segmentCount) + segmentCount) % segmentCount;
-        for (int i = 0; i < segmentCount; i++)
-        {
-            stack.Push(buffer[(i + segmentCount - normalized) % segmentCount]);
-        }
-    }
-
-    private void IndexOp(Stack<PostScriptToken> stack)
-    {
-        Ensure(stack, 1);
-        PostScriptNumber indexToken = PopOfType<PostScriptNumber>(stack);
-        var index = (int)indexToken.Number;
-        if (index < 0 || index >= stack.Count)
-        {
-            throw new InvalidOperationException("rangecheck: index operand out of range");
-        }
-
-        PostScriptToken[] snapshot = stack.ToArray(); // Top of stack at snapshot[0]
-        stack.Push(snapshot[index]); // Shallow reference duplication.
-    }
-
-    private void CopyOp(Stack<PostScriptToken> stack)
-    {
-        Ensure(stack, 1);
-        PostScriptNumber countToken = PopOfType<PostScriptNumber>(stack);
-        var count = (int)countToken.Number;
-        if (count < 0 || count > stack.Count)
-        {
-            throw new InvalidOperationException("rangecheck: copy count out of range");
-        }
-
-        PostScriptToken[] snapshot = stack.ToArray(); // Top at index0
-        for (int i = count - 1; i >= 0; i--)
-        {
-            stack.Push(snapshot[i]);
-        }
-    }
-
-    private void CountToMarkOp(Stack<PostScriptToken> stack)
-    {
-        int depthAboveMark = 0;
-        foreach (PostScriptToken token in stack)
-        {
-            if (token is PostScriptMark)
-            {
-                stack.Push(new PostScriptNumber(depthAboveMark));
-                return;
-            }
-
-            depthAboveMark++;
-        }
-
-        // No mark found; PostScript spec: unmatchedmark error.
-        throw new InvalidOperationException("unmatchedmark: counttomark with no mark on stack");
-    }
-
-    private void ClearToMarkOp(Stack<PostScriptToken> stack)
-    {
-        // Pop until mark encountered, then pop mark. If no mark -> raise unmatchedmark error.
-        var found = false;
-        while (stack.Count > 0)
-        {
-            PostScriptToken top = stack.Pop();
-            if (top is PostScriptMark)
-            {
-                found = true;
-                break;
-            }
-            // discard regular tokens
-        }
-
-        if (!found)
-        {
-            throw new InvalidOperationException("unmatchedmark: cleartomark with no mark on stack");
-        }
     }
 }

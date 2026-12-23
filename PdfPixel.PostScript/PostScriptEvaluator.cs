@@ -102,7 +102,7 @@ public partial class PostScriptEvaluator
     /// <summary>
     /// Evaluate the program's root tokens against a stack.
     /// </summary>
-    public void EvaluateTokens(Stack<PostScriptToken> stack)
+    public void EvaluateTokens(PostScriptOperandStack stack)
     {
         if (stack == null)
         {
@@ -120,7 +120,7 @@ public partial class PostScriptEvaluator
     /// <summary>
     /// Evaluate tokens against a stack.
     /// </summary>
-    private void EvaluateTokens(List<PostScriptToken> tokens, Stack<PostScriptToken> stack)
+    private void EvaluateTokens(List<PostScriptToken> tokens, PostScriptOperandStack stack)
     {
         for (int i = 0; i < tokens.Count; i++)
         {
@@ -211,7 +211,7 @@ public partial class PostScriptEvaluator
     /// <summary>
     /// Executes an operator or looks up a defined name/procedure via the dictionary stack.
     /// </summary>
-    private void ExecuteOperator(string name, Stack<PostScriptToken> stack)
+    private void ExecuteOperator(in PostScriptName name, PostScriptOperandStack stack)
     {
         if (_stopRequested && _stoppedDepth == 0)
         {
@@ -220,7 +220,7 @@ public partial class PostScriptEvaluator
         }
 
         // Dictionary stack lookup (system/user and any begin-added dictionaries)
-        if (TryLookupDict(name, out PostScriptToken? dictValue) && dictValue != null)
+        if (TryLookupDict(name.Text, out PostScriptToken? dictValue) && dictValue != null)
         {
             if (dictValue is PostScriptProcedure dictProc)
             {
@@ -234,85 +234,80 @@ public partial class PostScriptEvaluator
             return;
         }
 
-        if (TryProcessMathOperator(name, stack))
+        if (TryProcessMathOperator(name.Operator, stack))
         {
             return;
         }
 
-        if (TryProcessLogicOperator(name, stack))
+        if (TryProcessLogicOperator(name.Operator, stack))
         {
             return;
         }
 
-        if (TryProcessStackOperator(name, stack))
+        if (TryProcessStackOperator(name.Operator, stack))
         {
             return;
         }
 
-        if (TryExecuteFlowControlOperator(name, stack))
+        if (TryExecuteFlowControlOperator(name.Operator, stack))
         {
             return;
         }
 
-        if (TryProcessCollectionOperator(name, stack))
-        {
-            return;
-        }
-
-        if (TryProcessCollectionOperator(name, stack))
+        if (TryProcessCollectionOperator(name.Operator, stack))
         {
             return;
         }
 
         // File-related stub operators (currentfile, closefile, eexec)
-        if (TryExecuteIOOperator(name, stack))
+        if (TryExecuteIOOperator(name.Operator, stack))
         {
             return;
         }
 
-        if (TryProcessResourceOperator(name, stack))
+        if (TryProcessResourceOperator(name.Operator, stack))
         {
             return;
         }
 
-        switch (name)
+        switch (name.Operator)
         {
-            case "systemdict":
+            case PostScriptOperator.SystemDict:
             {
                 stack.Push(_systemDict);
                 break;
             }
-            case "userdict":
+            case PostScriptOperator.UserDict:
             {
                 stack.Push(_userDict);
                 break;
             }
-            case "readonly":
+            case PostScriptOperator.ReadOnly:
             {
                 AccessSetOperator(stack, PostScriptAccess.ReadOnly);
                 break;
             }
-            case "executeonly":
+            case PostScriptOperator.ExecuteOnly:
             {
                 AccessSetOperator(stack, PostScriptAccess.ExecuteOnly);
                 break;
             }
-            case "noaccess":
+            case PostScriptOperator.NoAccess:
             {
                 AccessSetOperator(stack, PostScriptAccess.NoAccess);
                 break;
             }
-            case "load":
+            case PostScriptOperator.Load:
             {
                 LoadOperator(stack);
                 break;
             }
-            case "save":
+            case PostScriptOperator.Save:
             {
                 stack.Push(new PostScriptSave());
                 break;
             }
-            case "restore":
+            case PostScriptOperator.Restore:
             {
                 while (stack.Count > 0)
                 {
@@ -329,9 +324,9 @@ public partial class PostScriptEvaluator
             }
             default:
             {
-                _logger?.LogWarning("Unsupported PostScript operator/name: {Operator}", name);
+                _logger?.LogWarning("Unsupported PostScript operator/name: {Operator}", name.Text);
                 // push as literal name instead
-                stack.Push(new PostScriptLiteralName(name));
+                stack.Push(new PostScriptLiteralName(name.Text));
                 break;
             }
         }

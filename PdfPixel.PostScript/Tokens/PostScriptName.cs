@@ -1,0 +1,163 @@
+using System;
+
+namespace PdfPixel.PostScript.Tokens;
+
+/// <summary>
+/// Executable PostScript name with the built-in operator it names.
+/// </summary>
+public readonly struct PostScriptName : IEquatable<PostScriptName>
+{
+    /// <summary>
+    /// Initializes the name from its text.
+    /// </summary>
+    /// <param name="text">The bare name as it appears in the PostScript source.</param>
+    public PostScriptName(string text)
+    {
+        Text = text;
+        Operator = GetOperator(text);
+    }
+
+    /// <summary>
+    /// Gets the bare name as it appears in the PostScript source.
+    /// </summary>
+    public string Text { get; }
+
+    /// <summary>
+    /// Gets the built-in operator of this name, <see cref="PostScriptOperator.Unknown"/> when there is none.
+    /// </summary>
+    public PostScriptOperator Operator { get; }
+
+    private static PostScriptOperator GetOperator(string text)
+    {
+        return text switch
+        {
+            "add" => PostScriptOperator.Add,
+            "sub" => PostScriptOperator.Sub,
+            "mul" => PostScriptOperator.Mul,
+            "div" => PostScriptOperator.Div,
+            "idiv" => PostScriptOperator.Idiv,
+            "bitshift" => PostScriptOperator.Bitshift,
+            "cvi" => PostScriptOperator.Cvi,
+            "cvr" => PostScriptOperator.Cvr,
+            "srand" => PostScriptOperator.Srand,
+            "rand" => PostScriptOperator.Rand,
+            "mod" => PostScriptOperator.Mod,
+            "abs" => PostScriptOperator.Abs,
+            "neg" => PostScriptOperator.Neg,
+            "sqrt" => PostScriptOperator.Sqrt,
+            "sin" => PostScriptOperator.Sin,
+            "cos" => PostScriptOperator.Cos,
+            "exp" => PostScriptOperator.Exp,
+            "ln" => PostScriptOperator.Ln,
+            "log" => PostScriptOperator.Log,
+            "floor" => PostScriptOperator.Floor,
+            "ceiling" => PostScriptOperator.Ceiling,
+            "round" => PostScriptOperator.Round,
+            "truncate" => PostScriptOperator.Truncate,
+            "min" => PostScriptOperator.Min,
+            "max" => PostScriptOperator.Max,
+            "atan" => PostScriptOperator.Atan,
+            "eq" => PostScriptOperator.Eq,
+            "ne" => PostScriptOperator.Ne,
+            "gt" => PostScriptOperator.Gt,
+            "ge" => PostScriptOperator.Ge,
+            "lt" => PostScriptOperator.Lt,
+            "le" => PostScriptOperator.Le,
+            "and" => PostScriptOperator.And,
+            "or" => PostScriptOperator.Or,
+            "xor" => PostScriptOperator.Xor,
+            "not" => PostScriptOperator.Not,
+            "dup" => PostScriptOperator.Dup,
+            "exch" => PostScriptOperator.Exch,
+            "pop" => PostScriptOperator.Pop,
+            "roll" => PostScriptOperator.Roll,
+            "index" => PostScriptOperator.Index,
+            "copy" => PostScriptOperator.Copy,
+            "clear" => PostScriptOperator.Clear,
+            "mark" => PostScriptOperator.Mark,
+            "count" => PostScriptOperator.Count,
+            "counttomark" => PostScriptOperator.CountToMark,
+            "cleartomark" => PostScriptOperator.ClearToMark,
+            "stack" => PostScriptOperator.Stack,
+            "pstack" => PostScriptOperator.Pstack,
+            "exec" => PostScriptOperator.Exec,
+            "if" => PostScriptOperator.If,
+            "ifelse" => PostScriptOperator.IfElse,
+            "for" => PostScriptOperator.For,
+            "forall" => PostScriptOperator.ForAll,
+            "repeat" => PostScriptOperator.Repeat,
+            "loop" => PostScriptOperator.Loop,
+            "exit" => PostScriptOperator.Exit,
+            "stop" => PostScriptOperator.Stop,
+            "stopped" => PostScriptOperator.Stopped,
+            "bind" => PostScriptOperator.Bind,
+            "array" => PostScriptOperator.Array,
+            "dict" => PostScriptOperator.Dict,
+            "def" => PostScriptOperator.Def,
+            "put" => PostScriptOperator.Put,
+            "begin" => PostScriptOperator.Begin,
+            "get" => PostScriptOperator.Get,
+            "where" => PostScriptOperator.Where,
+            "known" => PostScriptOperator.Known,
+            "currentdict" => PostScriptOperator.CurrentDict,
+            "end" => PostScriptOperator.End,
+            "currentfile" => PostScriptOperator.CurrentFile,
+            "closefile" => PostScriptOperator.CloseFile,
+            "eexec" => PostScriptOperator.Eexec,
+            "findresource" => PostScriptOperator.FindResource,
+            "definefont" => PostScriptOperator.DefineFont,
+            "defineresource" => PostScriptOperator.DefineResource,
+            "undefineresource" => PostScriptOperator.UndefineResource,
+            "resourcestatus" => PostScriptOperator.ResourceStatus,
+            "resourceforall" => PostScriptOperator.ResourceForAll,
+            "systemdict" => PostScriptOperator.SystemDict,
+            "userdict" => PostScriptOperator.UserDict,
+            "readonly" => PostScriptOperator.ReadOnly,
+            "executeonly" => PostScriptOperator.ExecuteOnly,
+            "noaccess" => PostScriptOperator.NoAccess,
+            "load" => PostScriptOperator.Load,
+            "save" => PostScriptOperator.Save,
+            "restore" => PostScriptOperator.Restore,
+            _ => PostScriptOperator.Unknown
+        };
+    }
+
+    /// <inheritdoc />
+    public bool Equals(PostScriptName other)
+    {
+        if (Operator != other.Operator)
+        {
+            return false;
+        }
+
+        return Operator != PostScriptOperator.Unknown
+            || string.Equals(Text, other.Text, StringComparison.Ordinal);
+    }
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is PostScriptName other && Equals(other);
+
+    /// <inheritdoc />
+    public override int GetHashCode()
+    {
+        if (Operator != PostScriptOperator.Unknown)
+        {
+            return (int)Operator;
+        }
+
+        return (Text == null) ? 0 : StringComparer.Ordinal.GetHashCode(Text);
+    }
+
+    /// <inheritdoc />
+    public override string ToString() => Text;
+
+    /// <summary>
+    /// Returns true when both names are equal.
+    /// </summary>
+    public static bool operator ==(in PostScriptName left, in PostScriptName right) => left.Equals(right);
+
+    /// <summary>
+    /// Returns true when the names are not equal.
+    /// </summary>
+    public static bool operator !=(in PostScriptName left, in PostScriptName right) => !left.Equals(right);
+}

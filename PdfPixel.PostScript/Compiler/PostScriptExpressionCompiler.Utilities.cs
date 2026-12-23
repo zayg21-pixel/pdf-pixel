@@ -30,7 +30,7 @@ public sealed partial class PostScriptExpressionCompiler
     {
         foreach (PostScriptToken token in procedure.Tokens)
         {
-            if (token is PostScriptExecutableName operatorName && !FunctionOperators.Contains(operatorName.Name))
+            if (token is PostScriptExecutableName operatorName && !FunctionOperators.Contains(operatorName.Name.Text))
             {
                 return false;
             }

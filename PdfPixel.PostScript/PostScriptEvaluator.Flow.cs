@@ -13,74 +13,74 @@ namespace PdfPixel.PostScript;
 public partial class PostScriptEvaluator
 {
     /// <summary>
-    /// Attempts to handle a flow-control operator by name. Covers conditional execution (if, ifelse),
+    /// Attempts to handle a flow-control operator. Covers conditional execution (if, ifelse),
     /// loop constructs (for, repeat, loop, forall), interpreter control transfers (exec, exit, stop,
     /// stopped), and the bind optimization stub. Returns true if the operator was recognised and handled;
     /// false if it is not a flow-control operator.
     /// </summary>
-    /// <param name="name">Name of the PostScript operator to dispatch.</param>
+    /// <param name="operation">The PostScript operator to dispatch.</param>
     /// <param name="stack">The operand stack used by the current evaluation context.</param>
-    /// <returns>True if <paramref name="name"/> is a flow-control operator; otherwise false.</returns>
-    public bool TryExecuteFlowControlOperator(string name, Stack<PostScriptToken> stack)
+    /// <returns>True if <paramref name="operation"/> is a flow-control operator; otherwise false.</returns>
+    public bool TryExecuteFlowControlOperator(PostScriptOperator operation, PostScriptOperandStack stack)
     {
         if (stack == null)
         {
             throw new ArgumentNullException(nameof(stack));
         }
 
-        switch (name)
+        switch (operation)
         {
-            case "exec":
+            case PostScriptOperator.Exec:
             {
                 ExecProc(stack);
                 return true;
             }
-            case "if":
+            case PostScriptOperator.If:
             {
                 IfOp(stack);
                 return true;
             }
-            case "ifelse":
+            case PostScriptOperator.IfElse:
             {
                 IfElseOp(stack);
                 return true;
             }
-            case "for":
+            case PostScriptOperator.For:
             {
                 ForLoopOperator(stack);
                 return true;
             }
-            case "forall":
+            case PostScriptOperator.ForAll:
             {
                 ForAllOperator(stack);
                 return true;
             }
-            case "repeat":
+            case PostScriptOperator.Repeat:
             {
                 RepeatOperator(stack);
                 return true;
             }
-            case "loop":
+            case PostScriptOperator.Loop:
             {
                 LoopOperator(stack);
                 return true;
             }
-            case "exit":
+            case PostScriptOperator.Exit:
             {
                 ExitOperator();
                 return true;
             }
-            case "stop":
+            case PostScriptOperator.Stop:
             {
                 StopOperator();
                 return true;
             }
-            case "stopped":
+            case PostScriptOperator.Stopped:
             {
                 StoppedOperator(stack);
                 return true;
             }
-            case "bind":
+            case PostScriptOperator.Bind:
             {
                 // bind replaces executable operator names within a procedure with direct references to
                 // those operators, so later redefinitions of the same names no longer affect the procedure.
@@ -117,11 +117,11 @@ public partial class PostScriptEvaluator
         }
     }
 
-    private void StoppedOperator(Stack<PostScriptToken> stack)
+    private void StoppedOperator(PostScriptOperandStack stack)
     {
         // stopped expects: <proc> stopped ; executes proc and pushes true if a stop occurred, else false.
-        Ensure(stack,1);
-        PostScriptProcedure procedure = PopOfType<PostScriptProcedure>(stack);
+        stack.Ensure(1);
+        PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
         procedure.EnsureAccess(PostScriptAccessOperation.Execute);
         int previousStoppedDepth = _stoppedDepth;
         bool previousStopFlag = _stopRequested;
@@ -135,11 +135,11 @@ public partial class PostScriptEvaluator
         stack.Push(new PostScriptBoolean(didStop));
     }
 
-    private void LoopOperator(Stack<PostScriptToken> stack)
+    private void LoopOperator(PostScriptOperandStack stack)
     {
         // loop expects a single procedure operand: proc loop
-        Ensure(stack,1);
-        PostScriptProcedure procedure = PopOfType<PostScriptProcedure>(stack);
+        stack.Ensure(1);
+        PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
         procedure.EnsureAccess(PostScriptAccessOperation.Execute);
         _loopDepth++;
         while (!_exitRequested && !_stopRequested)
@@ -155,9 +155,9 @@ public partial class PostScriptEvaluator
         }
     }
 
-    private void ExecProc(Stack<PostScriptToken> stack)
+    private void ExecProc(PostScriptOperandStack stack)
     {
-        PostScriptProcedure procedure = PopOfType<PostScriptProcedure>(stack);
+        PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
         procedure.EnsureAccess(PostScriptAccessOperation.Execute);
         foreach (PostScriptToken inner in procedure.Tokens)
         {
@@ -183,7 +183,7 @@ public partial class PostScriptEvaluator
         }
     }
 
-    private bool PopCondition(Stack<PostScriptToken> stack)
+    private bool PopCondition(PostScriptOperandStack stack)
     {
         PostScriptToken token = stack.Pop();
         return token switch
@@ -194,10 +194,10 @@ public partial class PostScriptEvaluator
         };
     }
 
-    private void IfOp(Stack<PostScriptToken> stack)
+    private void IfOp(PostScriptOperandStack stack)
     {
-        Ensure(stack,2);
-        PostScriptProcedure procedure = PopOfType<PostScriptProcedure>(stack);
+        stack.Ensure(2);
+        PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
         bool condition = PopCondition(stack);
         if (!condition)
         {
@@ -228,11 +228,11 @@ public partial class PostScriptEvaluator
         }
     }
 
-    private void IfElseOp(Stack<PostScriptToken> stack)
+    private void IfElseOp(PostScriptOperandStack stack)
     {
-        Ensure(stack,3);
-        PostScriptProcedure falseProcedure = PopOfType<PostScriptProcedure>(stack);
-        PostScriptProcedure trueProcedure = PopOfType<PostScriptProcedure>(stack);
+        stack.Ensure(3);
+        PostScriptProcedure falseProcedure = stack.PopOfType<PostScriptProcedure>();
+        PostScriptProcedure trueProcedure = stack.PopOfType<PostScriptProcedure>();
         bool condition = PopCondition(stack);
         PostScriptProcedure chosen = condition ? trueProcedure : falseProcedure;
         chosen.EnsureAccess(PostScriptAccessOperation.Execute);
@@ -259,13 +259,13 @@ public partial class PostScriptEvaluator
         }
     }
 
-    private void ForLoopOperator(Stack<PostScriptToken> stack)
+    private void ForLoopOperator(PostScriptOperandStack stack)
     {
-        Ensure(stack,4);
-        PostScriptProcedure procedure = PopOfType<PostScriptProcedure>(stack);
-        PostScriptNumber limit = PopOfType<PostScriptNumber>(stack);
-        PostScriptNumber increment = PopOfType<PostScriptNumber>(stack);
-        PostScriptNumber initial = PopOfType<PostScriptNumber>(stack);
+        stack.Ensure(4);
+        PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
+        PostScriptNumber limit = stack.PopOfType<PostScriptNumber>();
+        PostScriptNumber increment = stack.PopOfType<PostScriptNumber>();
+        PostScriptNumber initial = stack.PopOfType<PostScriptNumber>();
         procedure.EnsureAccess(PostScriptAccessOperation.Execute);
         float startValue = initial.Number;
         float stepValue = increment.Number;
@@ -310,10 +310,10 @@ public partial class PostScriptEvaluator
         }
     }
 
-    private void ForAllOperator(Stack<PostScriptToken> stack)
+    private void ForAllOperator(PostScriptOperandStack stack)
     {
-        Ensure(stack,2);
-        PostScriptProcedure procedure = PopOfType<PostScriptProcedure>(stack);
+        stack.Ensure(2);
+        PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
         PostScriptToken composite = stack.Pop();
         procedure.EnsureAccess(PostScriptAccessOperation.Execute);
         _loopDepth++;
@@ -396,11 +396,11 @@ public partial class PostScriptEvaluator
         }
     }
 
-    private void RepeatOperator(Stack<PostScriptToken> stack)
+    private void RepeatOperator(PostScriptOperandStack stack)
     {
-        Ensure(stack,2);
-        PostScriptProcedure procedure = PopOfType<PostScriptProcedure>(stack);
-        PostScriptNumber countToken = PopOfType<PostScriptNumber>(stack);
+        stack.Ensure(2);
+        PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
+        PostScriptNumber countToken = stack.PopOfType<PostScriptNumber>();
         var count = (int)countToken.Number;
         if (count <0)
         {

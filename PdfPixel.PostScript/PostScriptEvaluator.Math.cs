@@ -1,143 +1,142 @@
 ﻿using PdfPixel.PostScript.Tokens;
 using System;
-using System.Collections.Generic;
 
 namespace PdfPixel.PostScript;
 
 public partial class PostScriptEvaluator
 {
-    private bool TryProcessMathOperator(string name, Stack<PostScriptToken> stack)
+    private bool TryProcessMathOperator(PostScriptOperator operation, PostScriptOperandStack stack)
     {
-        switch (name)
+        switch (operation)
         {
-            case "add":
+            case PostScriptOperator.Add:
             {
                 BinaryNumeric(stack, (a, b) => a + b);
                 return true;
             }
-            case "sub":
+            case PostScriptOperator.Sub:
             {
                 BinaryNumeric(stack, (a, b) => a - b);
                 return true;
             }
-            case "mul":
+            case PostScriptOperator.Mul:
             {
                 BinaryNumeric(stack, (a, b) => a * b);
                 return true;
             }
-            case "div":
+            case PostScriptOperator.Div:
             {
                 BinaryNumeric(stack, (a, b) => a / b);
                 return true;
             }
-            case "idiv":
+            case PostScriptOperator.Idiv:
             {
                 BinaryNumeric(stack, (a, b) => MathF.Truncate(a / b));
                 return true;
             }
-            case "bitshift":
+            case PostScriptOperator.Bitshift:
             {
                 BinaryNumeric(stack, (a, b) => (b < 0) ? ((int)a >> -(int)b) : ((int)a << (int)b));
                 return true;
             }
-            case "cvi":
+            case PostScriptOperator.Cvi:
             {
                 UnaryNumeric(stack, a => (int)a);
                 return true;
             }
-            case "cvr":
+            case PostScriptOperator.Cvr:
             {
                 UnaryNumeric(stack, a => a);
                 return true;
             }
-            case "srand":
+            case PostScriptOperator.Srand:
             {
-                float seed = PopOfType<PostScriptNumber>(stack).Number;
+                float seed = stack.PopNumber();
                 _random = new Random((int)seed);
                 return true;
             }
-            case "rand":
+            case PostScriptOperator.Rand:
             {
                 var value = (float)_random.NextDouble();
                 stack.Push(new PostScriptNumber(value));
                 return true;
             }
-            case "mod":
+            case PostScriptOperator.Mod:
             {
                 BinaryNumeric(stack, (a, b) => (b == 0f) ? 0f : (a % b));
                 return true;
             }
-            case "abs":
+            case PostScriptOperator.Abs:
             {
                 UnaryNumeric(stack, MathF.Abs);
                 return true;
             }
-            case "neg":
+            case PostScriptOperator.Neg:
             {
                 UnaryNumeric(stack, a => -a);
                 return true;
             }
-            case "sqrt":
+            case PostScriptOperator.Sqrt:
             {
                 UnaryNumeric(stack, MathF.Sqrt);
                 return true;
             }
-            case "sin":
+            case PostScriptOperator.Sin:
             {
                 UnaryNumeric(stack, a => MathF.Sin(a * MathF.PI / 180f));
                 return true;
             }
-            case "cos":
+            case PostScriptOperator.Cos:
             {
                 UnaryNumeric(stack, a => MathF.Cos(a * MathF.PI / 180f));
                 return true;
             }
-            case "exp":
+            case PostScriptOperator.Exp:
             {
                 BinaryNumeric(stack, MathF.Pow);
                 return true;
             }
-            case "ln":
+            case PostScriptOperator.Ln:
             {
                 UnaryNumeric(stack, MathF.Log);
                 return true;
             }
-            case "log":
+            case PostScriptOperator.Log:
             {
                 UnaryNumeric(stack, MathF.Log10);
                 return true;
             }
-            case "floor":
+            case PostScriptOperator.Floor:
             {
                 UnaryNumeric(stack, MathF.Floor);
                 return true;
             }
-            case "ceiling":
+            case PostScriptOperator.Ceiling:
             {
                 UnaryNumeric(stack, MathF.Ceiling);
                 return true;
             }
-            case "round":
+            case PostScriptOperator.Round:
             {
                 UnaryNumeric(stack, a => (float)Math.Floor(a + 0.5));
                 return true;
             }
-            case "truncate":
+            case PostScriptOperator.Truncate:
             {
                 UnaryNumeric(stack, MathF.Truncate);
                 return true;
             }
-            case "min":
+            case PostScriptOperator.Min:
             {
                 BinaryNumeric(stack, MathF.Min);
                 return true;
             }
-            case "max":
+            case PostScriptOperator.Max:
             {
                 BinaryNumeric(stack, MathF.Max);
                 return true;
             }
-            case "atan":
+            case PostScriptOperator.Atan:
             {
                 BinaryNumeric(stack, (y, x) => ((MathF.Atan2(y, x) * 180f / MathF.PI) + 360) % 360);
                 return true;
@@ -147,19 +146,18 @@ public partial class PostScriptEvaluator
         return false;
     }
 
-    private void BinaryNumeric(Stack<PostScriptToken> stack, Func<float, float, float> operation)
+    private void BinaryNumeric(PostScriptOperandStack stack, Func<float, float, float> operation)
     {
-        Ensure(stack, 2);
+        stack.Ensure(2);
 
-        float right = PopOfType<PostScriptNumber>(stack).Number;
-        float left = PopOfType<PostScriptNumber>(stack).Number;
+        float right = stack.PopNumber();
+        float left = stack.PopNumber();
         stack.Push(new PostScriptNumber(operation(left, right)));
     }
 
-    private void UnaryNumeric(Stack<PostScriptToken> stack, Func<float, float> operation)
+    private void UnaryNumeric(PostScriptOperandStack stack, Func<float, float> operation)
     {
-        Ensure(stack, 1);
-        float value = PopOfType<PostScriptNumber>(stack).Number;
+        float value = stack.PopNumber();
         float result = operation(value);
         stack.Push(new PostScriptNumber(result));
     }

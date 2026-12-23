@@ -66,7 +66,7 @@ public sealed class PostScriptPdfFunction : PdfFunction
 
     private void Interpret(ref float output)
     {
-        Stack<PostScriptToken> stack = [];
+        PostScriptOperandStack stack = new();
 
         foreach (float value in _clampedInput)
         {
@@ -88,19 +88,16 @@ public sealed class PostScriptPdfFunction : PdfFunction
             }
         }
 
-        for (int outputIndex = OutputCount - 1; outputIndex >= 0; outputIndex--)
+        int start = stack.Count - OutputCount;
+
+        for (int outputIndex = 0; outputIndex < OutputCount; outputIndex++)
         {
+            int stackIndex = start + outputIndex;
             float result = 0f;
 
-            while (stack.Count > 0)
+            if (stackIndex >= 0 && stack[stackIndex] is PostScriptNumber number)
             {
-                PostScriptToken value = stack.Pop();
-
-                if (value is PostScriptNumber number)
-                {
-                    result = number.Number;
-                    break;
-                }
+                result = number.Number;
             }
 
             Unsafe.Add(ref output, outputIndex) = result;

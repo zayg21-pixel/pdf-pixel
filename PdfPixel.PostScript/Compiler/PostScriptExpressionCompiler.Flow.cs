@@ -150,7 +150,7 @@ public sealed partial class PostScriptExpressionCompiler
 
             if (token is PostScriptExecutableName ex)
             {
-                PostScriptCompilationStatus status = BuildOperator(ex.Name, resultStack, argsParam, parameterNames);
+                PostScriptCompilationStatus status = BuildOperator(ex.Name.Text, resultStack, argsParam, parameterNames);
                 if (status != PostScriptCompilationStatus.Compiled)
                 {
                     return status;

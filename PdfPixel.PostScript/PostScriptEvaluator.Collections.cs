@@ -1,60 +1,59 @@
 ﻿using PdfPixel.PostScript.Tokens;
-using System.Collections.Generic;
 
 namespace PdfPixel.PostScript;
 
 public partial class PostScriptEvaluator
 {
-    private bool TryProcessCollectionOperator(string name, Stack<PostScriptToken> stack)
+    private bool TryProcessCollectionOperator(PostScriptOperator operation, PostScriptOperandStack stack)
     {
-        switch (name)
+        switch (operation)
         {
             // Array / object helpers
-            case "array":
+            case PostScriptOperator.Array:
             {
                 CreateArray(stack);
                 return true;
             }
-            case "dict":
+            case PostScriptOperator.Dict:
             {
                 DictOperator(stack);
                 return true;
             }
-            case "def":
+            case PostScriptOperator.Def:
             {
                 DefOperator(stack);
                 return true;
             }
-            case "put":
+            case PostScriptOperator.Put:
             {
                 SetOperator(stack); // renamed from ArrayPut to reflect generic composite put
                 return true;
             }
             // Dictionary operators
-            case "begin":
+            case PostScriptOperator.Begin:
             {
                     // PostScript: <dict> begin
-                    PostScriptDictionary dictToken = PopOfType<PostScriptDictionary>(stack);
+                    PostScriptDictionary dictToken = stack.PopOfType<PostScriptDictionary>();
                 dictToken.EnsureAccess(PostScriptAccessOperation.Read); // Require readable dictionary (we don't mutate here).
                 _dictStack.Push(dictToken);
                 return true;
             }
-            case "get":
+            case PostScriptOperator.Get:
             {
                 GetOperator(stack);
                 return true;
             }
-            case "where":
+            case PostScriptOperator.Where:
             {
                 WhereOperator(stack);
                 return true;
             }
-            case "known":
+            case PostScriptOperator.Known:
             {
                 KnownOperator(stack);
                 return true;
             }
-            case "currentdict":
+            case PostScriptOperator.CurrentDict:
             {
                 PostScriptDictionary top = _dictStack.Peek();
                 top.EnsureAccess(PostScriptAccessOperation.Read);
@@ -62,7 +61,7 @@ public partial class PostScriptEvaluator
 
                 return true;
             }
-            case "end":
+            case PostScriptOperator.End:
             {
                 _dictStack.Pop();
                 return true;
@@ -72,11 +71,10 @@ public partial class PostScriptEvaluator
         return false;
     }
 
-    private void CreateArray(Stack<PostScriptToken> stack)
+    private void CreateArray(PostScriptOperandStack stack)
     {
         // PostScript: <n> array creates array with length n (filled with default null tokens conceptually).
-        PostScriptNumber capacityNumber = PopOfType<PostScriptNumber>(stack);
-        var capacity = (int)capacityNumber.Number;
+        var capacity = (int)stack.PopNumber();
         if (capacity < 0)
         {
             capacity = 0;
@@ -85,10 +83,10 @@ public partial class PostScriptEvaluator
         stack.Push(new PostScriptArray(capacity));
     }
 
-    private void SetOperator(Stack<PostScriptToken> stack)
+    private void SetOperator(PostScriptOperandStack stack)
     {
         // Generic PostScript put: <composite> <keyOrIndex> <value> put
-        Ensure(stack, 3);
+        stack.Ensure(3);
         PostScriptToken value = stack.Pop();
         PostScriptToken keyOrIndex = stack.Pop();
         PostScriptToken composite = stack.Pop();
@@ -97,28 +95,28 @@ public partial class PostScriptEvaluator
         composite.SetValue(keyOrIndex, value);
     }
 
-    private void DefOperator(Stack<PostScriptToken> stack)
+    private void DefOperator(PostScriptOperandStack stack)
     {
-        Ensure(stack, 2);
+        stack.Ensure(2);
         PostScriptToken valueToken = stack.Pop();
-        PostScriptLiteralName nameToken = PopOfType<PostScriptLiteralName>(stack);
+        PostScriptLiteralName nameToken = stack.PopOfType<PostScriptLiteralName>();
 
         PostScriptDictionary topDict = _dictStack.Peek();
         topDict.EnsureAccess(PostScriptAccessOperation.Modify);
         topDict.Entries[nameToken.Name] = valueToken;
     }
 
-    private void DictOperator(Stack<PostScriptToken> stack)
+    private void DictOperator(PostScriptOperandStack stack)
     {
         // PostScript: <n> dict -> new dictionary with max length hint n (ignored here)
-        PopOfType<PostScriptNumber>(stack); // size hint ignored
+        stack.PopNumber(); // size hint ignored
         stack.Push(new PostScriptDictionary());
     }
 
-    private void GetOperator(Stack<PostScriptToken> stack)
+    private void GetOperator(PostScriptOperandStack stack)
     {
         // PostScript: <composite> <keyOrIndex> get
-        Ensure(stack, 2);
+        stack.Ensure(2);
         PostScriptToken keyOrIndex = stack.Pop();
         PostScriptToken composite = stack.Pop();
         // Directly delegate; unsupported types will throw from GetValue base implementation.
@@ -126,10 +124,10 @@ public partial class PostScriptEvaluator
         stack.Push(value);
     }
 
-    private void WhereOperator(Stack<PostScriptToken> stack)
+    private void WhereOperator(PostScriptOperandStack stack)
     {
         // PostScript: <name> where -> <dict> true | false
-        PostScriptLiteralName nameToken = PopOfType<PostScriptLiteralName>(stack); // Spec-compliant: only literal names.
+        PostScriptLiteralName nameToken = stack.PopOfType<PostScriptLiteralName>(); // Spec-compliant: only literal names.
         string lookup = nameToken.Name;
         foreach (PostScriptDictionary dict in _dictStack)
         {
@@ -145,12 +143,12 @@ public partial class PostScriptEvaluator
         stack.Push(new PostScriptBoolean(false));
     }
 
-    private void KnownOperator(Stack<PostScriptToken> stack)
+    private void KnownOperator(PostScriptOperandStack stack)
     {
         // PostScript: <dict> <name> known -> bool (popping reversed order)
-        Ensure(stack, 2);
-        PostScriptLiteralName nameToken = PopOfType<PostScriptLiteralName>(stack);
-        PostScriptDictionary dict = PopOfType<PostScriptDictionary>(stack);
+        stack.Ensure(2);
+        PostScriptLiteralName nameToken = stack.PopOfType<PostScriptLiteralName>();
+        PostScriptDictionary dict = stack.PopOfType<PostScriptDictionary>();
         dict.EnsureAccess(PostScriptAccessOperation.Read);
         bool exists = dict.Entries.ContainsKey(nameToken.Name);
         stack.Push(new PostScriptBoolean(exists));

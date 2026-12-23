@@ -1,6 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
 using PdfPixel.PostScript.Tokens;
-using System.Collections.Generic;
 
 namespace PdfPixel.PostScript;
 
@@ -12,11 +11,11 @@ public partial class PostScriptEvaluator
     /// </summary>
     public const string FontResourceCategory = "Font";
 
-    private bool TryProcessResourceOperator(string name, Stack<PostScriptToken> stack)
+    private bool TryProcessResourceOperator(PostScriptOperator operation, PostScriptOperandStack stack)
     {
-        switch (name)
+        switch (operation)
         {
-            case "findresource":
+            case PostScriptOperator.FindResource:
             {
                     PostScriptToken category = stack.Pop();
                     PostScriptToken resourceName = stack.Pop();
@@ -34,10 +33,10 @@ public partial class PostScriptEvaluator
 
                 return true;
             }
-            case "definefont":
+            case PostScriptOperator.DefineFont:
             {
                     PostScriptToken value = stack.Pop();
-                    PostScriptLiteralName resourceName = PopOfType<PostScriptLiteralName>(stack);
+                    PostScriptLiteralName resourceName = stack.PopOfType<PostScriptLiteralName>();
 
                 SetResourceValue(FontResourceCategory, resourceName.Name, value);
 
@@ -47,11 +46,11 @@ public partial class PostScriptEvaluator
 
                 return true;
             }
-            case "defineresource":
+            case PostScriptOperator.DefineResource:
             {
-                    PostScriptLiteralName category = PopOfType<PostScriptLiteralName>(stack);
+                    PostScriptLiteralName category = stack.PopOfType<PostScriptLiteralName>();
                     PostScriptToken value = stack.Pop();
-                    PostScriptLiteralName resourceName = PopOfType<PostScriptLiteralName>(stack);
+                    PostScriptLiteralName resourceName = stack.PopOfType<PostScriptLiteralName>();
 
                 SetResourceValue(category.Name, resourceName.Name, value);
 
@@ -61,10 +60,10 @@ public partial class PostScriptEvaluator
 
                 return true;
             }
-            case "undefineresource":
+            case PostScriptOperator.UndefineResource:
             {
-                    PostScriptLiteralName category = PopOfType<PostScriptLiteralName>(stack);
-                    PostScriptLiteralName resourceName = PopOfType<PostScriptLiteralName>(stack);
+                    PostScriptLiteralName category = stack.PopOfType<PostScriptLiteralName>();
+                    PostScriptLiteralName resourceName = stack.PopOfType<PostScriptLiteralName>();
 
                 if (_resources.Entries.TryGetValue(category.Name, out PostScriptToken? categoryToken) && categoryToken is PostScriptDictionary categoryDict)
                 {
@@ -84,12 +83,12 @@ public partial class PostScriptEvaluator
 
                 return true;
             }
-            case "resourcestatus":
+            case PostScriptOperator.ResourceStatus:
             {
                 _logger?.LogWarning("resourcestatus operator is not implemented.");
                 return true;
             }
-            case "resourceforall":
+            case PostScriptOperator.ResourceForAll:
             {
                 _logger?.LogWarning("resourceforall operator is not implemented.");
                 return true;

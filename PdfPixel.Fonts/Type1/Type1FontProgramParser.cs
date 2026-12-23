@@ -3,7 +3,6 @@ using PdfPixel.Fonts.Encodings;
 using PdfPixel.PostScript;
 using PdfPixel.PostScript.Tokens;
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
@@ -57,7 +56,7 @@ public static class Type1FontProgramParser
 
     private static PostScriptDictionary ParseFontProgram(in Type1RawFontProgram program, ILoggerFactory loggerFactory)
     {
-        Stack<PostScriptToken> operandStack = [];
+        PostScriptOperandStack operandStack = new();
         ReadOnlySpan<byte> headerSpan = program.Data.Span.Slice(0, program.Length1);
 
         PostScriptEvaluator headerEvaluator = new(headerSpan, appendExec: false, loggerFactory.CreateLogger<PostScriptEvaluator>());

@@ -11,27 +11,27 @@ public sealed class PostScriptExecutableName : PostScriptToken
     /// Initializes the executable name token with the specified name.
     /// </summary>
     /// <param name="name">The bare name string as it appears in the PostScript source.</param>
-    public PostScriptExecutableName(string name) => Name = name;
+    public PostScriptExecutableName(string name) => Name = new PostScriptName(name);
 
     /// <summary>
-    /// Gets the bare name string that will be looked up in the dictionary stack or dispatched as a builtin operator.
+    /// Gets the bare name that will be looked up in the dictionary stack or dispatched as a builtin operator.
     /// </summary>
-    public string Name { get; }
+    public PostScriptName Name { get; }
 
     /// <summary>
     /// Returns a diagnostic string showing the executable name enclosed in braces.
     /// </summary>
-    public override string ToString() => "ExecutableName: {" + Name + "}";
+    public override string ToString() => "ExecutableName: {" + Name.Text + "}";
 
     /// <summary>
     /// Returns true when <paramref name="other"/> is an executable name token with an identical name (ordinal comparison).
     /// </summary>
-    public override bool EqualsToken(PostScriptToken other) => other is PostScriptExecutableName n && string.Equals(Name, n.Name, StringComparison.Ordinal);
+    public override bool EqualsToken(PostScriptToken other) => other is PostScriptExecutableName n && Name.Equals(n.Name);
 
     /// <summary>
-    /// Returns a hash code derived from the name string using ordinal comparison rules.
+    /// Returns a hash code derived from the name.
     /// </summary>
-    public override int GetHashCode() => (Name == null) ? 0 : StringComparer.Ordinal.GetHashCode(Name);
+    public override int GetHashCode() => Name.GetHashCode();
 
     /// <summary>
     /// Compares this token's name to another executable name's name using ordinal string ordering.
@@ -46,6 +46,6 @@ public sealed class PostScriptExecutableName : PostScriptToken
             throw new InvalidOperationException("Name comparison requires name operand.");
         }
 
-        return string.CompareOrdinal(Name, n.Name);
+        return string.CompareOrdinal(Name.Text, n.Name.Text);
     }
 }

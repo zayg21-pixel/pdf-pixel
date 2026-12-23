@@ -144,7 +144,7 @@ public partial class PostScriptEvaluator
                         for (int i = frame.StartIndex; i < result.Count; i++)
                         {
                             PostScriptToken token = result[i];
-                            if (token is PostScriptExecutableName executableName && executableName.Name == "def")
+                            if (token is PostScriptExecutableName executableName && executableName.Name.Operator == PostScriptOperator.Def)
                             {
                                 continue;
                             }

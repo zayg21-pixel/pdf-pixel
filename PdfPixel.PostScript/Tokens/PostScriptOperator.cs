@@ -1,0 +1,447 @@
+namespace PdfPixel.PostScript.Tokens;
+
+/// <summary>
+/// Built-in PostScript operators.
+/// </summary>
+public enum PostScriptOperator
+{
+    /// <summary>
+    /// Not a built-in operator.
+    /// </summary>
+    Unknown,
+
+    /// <summary>
+    /// The <c>add</c> operator.
+    /// </summary>
+    Add,
+
+    /// <summary>
+    /// The <c>sub</c> operator.
+    /// </summary>
+    Sub,
+
+    /// <summary>
+    /// The <c>mul</c> operator.
+    /// </summary>
+    Mul,
+
+    /// <summary>
+    /// The <c>div</c> operator.
+    /// </summary>
+    Div,
+
+    /// <summary>
+    /// The <c>idiv</c> operator.
+    /// </summary>
+    Idiv,
+
+    /// <summary>
+    /// The <c>bitshift</c> operator.
+    /// </summary>
+    Bitshift,
+
+    /// <summary>
+    /// The <c>cvi</c> operator.
+    /// </summary>
+    Cvi,
+
+    /// <summary>
+    /// The <c>cvr</c> operator.
+    /// </summary>
+    Cvr,
+
+    /// <summary>
+    /// The <c>srand</c> operator.
+    /// </summary>
+    Srand,
+
+    /// <summary>
+    /// The <c>rand</c> operator.
+    /// </summary>
+    Rand,
+
+    /// <summary>
+    /// The <c>mod</c> operator.
+    /// </summary>
+    Mod,
+
+    /// <summary>
+    /// The <c>abs</c> operator.
+    /// </summary>
+    Abs,
+
+    /// <summary>
+    /// The <c>neg</c> operator.
+    /// </summary>
+    Neg,
+
+    /// <summary>
+    /// The <c>sqrt</c> operator.
+    /// </summary>
+    Sqrt,
+
+    /// <summary>
+    /// The <c>sin</c> operator.
+    /// </summary>
+    Sin,
+
+    /// <summary>
+    /// The <c>cos</c> operator.
+    /// </summary>
+    Cos,
+
+    /// <summary>
+    /// The <c>exp</c> operator.
+    /// </summary>
+    Exp,
+
+    /// <summary>
+    /// The <c>ln</c> operator.
+    /// </summary>
+    Ln,
+
+    /// <summary>
+    /// The <c>log</c> operator.
+    /// </summary>
+    Log,
+
+    /// <summary>
+    /// The <c>floor</c> operator.
+    /// </summary>
+    Floor,
+
+    /// <summary>
+    /// The <c>ceiling</c> operator.
+    /// </summary>
+    Ceiling,
+
+    /// <summary>
+    /// The <c>round</c> operator.
+    /// </summary>
+    Round,
+
+    /// <summary>
+    /// The <c>truncate</c> operator.
+    /// </summary>
+    Truncate,
+
+    /// <summary>
+    /// The <c>min</c> operator.
+    /// </summary>
+    Min,
+
+    /// <summary>
+    /// The <c>max</c> operator.
+    /// </summary>
+    Max,
+
+    /// <summary>
+    /// The <c>atan</c> operator.
+    /// </summary>
+    Atan,
+
+    /// <summary>
+    /// The <c>eq</c> operator.
+    /// </summary>
+    Eq,
+
+    /// <summary>
+    /// The <c>ne</c> operator.
+    /// </summary>
+    Ne,
+
+    /// <summary>
+    /// The <c>gt</c> operator.
+    /// </summary>
+    Gt,
+
+    /// <summary>
+    /// The <c>ge</c> operator.
+    /// </summary>
+    Ge,
+
+    /// <summary>
+    /// The <c>lt</c> operator.
+    /// </summary>
+    Lt,
+
+    /// <summary>
+    /// The <c>le</c> operator.
+    /// </summary>
+    Le,
+
+    /// <summary>
+    /// The <c>and</c> operator.
+    /// </summary>
+    And,
+
+    /// <summary>
+    /// The <c>or</c> operator.
+    /// </summary>
+    Or,
+
+    /// <summary>
+    /// The <c>xor</c> operator.
+    /// </summary>
+    Xor,
+
+    /// <summary>
+    /// The <c>not</c> operator.
+    /// </summary>
+    Not,
+
+    /// <summary>
+    /// The <c>dup</c> operator.
+    /// </summary>
+    Dup,
+
+    /// <summary>
+    /// The <c>exch</c> operator.
+    /// </summary>
+    Exch,
+
+    /// <summary>
+    /// The <c>pop</c> operator.
+    /// </summary>
+    Pop,
+
+    /// <summary>
+    /// The <c>roll</c> operator.
+    /// </summary>
+    Roll,
+
+    /// <summary>
+    /// The <c>index</c> operator.
+    /// </summary>
+    Index,
+
+    /// <summary>
+    /// The <c>copy</c> operator.
+    /// </summary>
+    Copy,
+
+    /// <summary>
+    /// The <c>clear</c> operator.
+    /// </summary>
+    Clear,
+
+    /// <summary>
+    /// The <c>mark</c> operator.
+    /// </summary>
+    Mark,
+
+    /// <summary>
+    /// The <c>count</c> operator.
+    /// </summary>
+    Count,
+
+    /// <summary>
+    /// The <c>counttomark</c> operator.
+    /// </summary>
+    CountToMark,
+
+    /// <summary>
+    /// The <c>cleartomark</c> operator.
+    /// </summary>
+    ClearToMark,
+
+    /// <summary>
+    /// The <c>stack</c> operator.
+    /// </summary>
+    Stack,
+
+    /// <summary>
+    /// The <c>pstack</c> operator.
+    /// </summary>
+    Pstack,
+
+    /// <summary>
+    /// The <c>exec</c> operator.
+    /// </summary>
+    Exec,
+
+    /// <summary>
+    /// The <c>if</c> operator.
+    /// </summary>
+    If,
+
+    /// <summary>
+    /// The <c>ifelse</c> operator.
+    /// </summary>
+    IfElse,
+
+    /// <summary>
+    /// The <c>for</c> operator.
+    /// </summary>
+    For,
+
+    /// <summary>
+    /// The <c>forall</c> operator.
+    /// </summary>
+    ForAll,
+
+    /// <summary>
+    /// The <c>repeat</c> operator.
+    /// </summary>
+    Repeat,
+
+    /// <summary>
+    /// The <c>loop</c> operator.
+    /// </summary>
+    Loop,
+
+    /// <summary>
+    /// The <c>exit</c> operator.
+    /// </summary>
+    Exit,
+
+    /// <summary>
+    /// The <c>stop</c> operator.
+    /// </summary>
+    Stop,
+
+    /// <summary>
+    /// The <c>stopped</c> operator.
+    /// </summary>
+    Stopped,
+
+    /// <summary>
+    /// The <c>bind</c> operator.
+    /// </summary>
+    Bind,
+
+    /// <summary>
+    /// The <c>array</c> operator.
+    /// </summary>
+    Array,
+
+    /// <summary>
+    /// The <c>dict</c> operator.
+    /// </summary>
+    Dict,
+
+    /// <summary>
+    /// The <c>def</c> operator.
+    /// </summary>
+    Def,
+
+    /// <summary>
+    /// The <c>put</c> operator.
+    /// </summary>
+    Put,
+
+    /// <summary>
+    /// The <c>begin</c> operator.
+    /// </summary>
+    Begin,
+
+    /// <summary>
+    /// The <c>get</c> operator.
+    /// </summary>
+    Get,
+
+    /// <summary>
+    /// The <c>where</c> operator.
+    /// </summary>
+    Where,
+
+    /// <summary>
+    /// The <c>known</c> operator.
+    /// </summary>
+    Known,
+
+    /// <summary>
+    /// The <c>currentdict</c> operator.
+    /// </summary>
+    CurrentDict,
+
+    /// <summary>
+    /// The <c>end</c> operator.
+    /// </summary>
+    End,
+
+    /// <summary>
+    /// The <c>currentfile</c> operator.
+    /// </summary>
+    CurrentFile,
+
+    /// <summary>
+    /// The <c>closefile</c> operator.
+    /// </summary>
+    CloseFile,
+
+    /// <summary>
+    /// The <c>eexec</c> operator.
+    /// </summary>
+    Eexec,
+
+    /// <summary>
+    /// The <c>findresource</c> operator.
+    /// </summary>
+    FindResource,
+
+    /// <summary>
+    /// The <c>definefont</c> operator.
+    /// </summary>
+    DefineFont,
+
+    /// <summary>
+    /// The <c>defineresource</c> operator.
+    /// </summary>
+    DefineResource,
+
+    /// <summary>
+    /// The <c>undefineresource</c> operator.
+    /// </summary>
+    UndefineResource,
+
+    /// <summary>
+    /// The <c>resourcestatus</c> operator.
+    /// </summary>
+    ResourceStatus,
+
+    /// <summary>
+    /// The <c>resourceforall</c> operator.
+    /// </summary>
+    ResourceForAll,
+
+    /// <summary>
+    /// The <c>systemdict</c> operator.
+    /// </summary>
+    SystemDict,
+
+    /// <summary>
+    /// The <c>userdict</c> operator.
+    /// </summary>
+    UserDict,
+
+    /// <summary>
+    /// The <c>readonly</c> operator.
+    /// </summary>
+    ReadOnly,
+
+    /// <summary>
+    /// The <c>executeonly</c> operator.
+    /// </summary>
+    ExecuteOnly,
+
+    /// <summary>
+    /// The <c>noaccess</c> operator.
+    /// </summary>
+    NoAccess,
+
+    /// <summary>
+    /// The <c>load</c> operator.
+    /// </summary>
+    Load,
+
+    /// <summary>
+    /// The <c>save</c> operator.
+    /// </summary>
+    Save,
+
+    /// <summary>
+    /// The <c>restore</c> operator.
+    /// </summary>
+    Restore
+}
