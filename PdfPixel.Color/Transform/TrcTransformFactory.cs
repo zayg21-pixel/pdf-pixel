@@ -36,15 +36,15 @@ public static class TrcTransformFactory
 
         if (AreAll<IccLinearPowerTrc>(trcs))
         {
-            return new PerChannelTrcTransform<IccLinearPowerTrc>(Array.ConvertAll(trcs, trc => (IccLinearPowerTrc)trc));
+            return new LinearPowerTrcTransform(Array.ConvertAll(trcs, trc => (IccLinearPowerTrc)trc));
         }
 
         if (AreAll<IccOffsetPowerTrc>(trcs))
         {
-            return new PerChannelTrcTransform<IccOffsetPowerTrc>(Array.ConvertAll(trcs, trc => (IccOffsetPowerTrc)trc));
+            return new OffsetPowerTrcTransform(Array.ConvertAll(trcs, trc => (IccOffsetPowerTrc)trc));
         }
 
-        return new PerChannelTrcTransform<IIccTrc>(trcs);
+        return new PerChannelTrcTransform(trcs);
     }
 
     /// <summary>

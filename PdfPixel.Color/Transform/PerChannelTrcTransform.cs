@@ -7,23 +7,21 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Color.Transform;
 
 /// <summary>
-/// Maps each channel through its ICC tone reproduction curve.
+/// Maps each channel through its ICC tone reproduction curve, the curves of any types.
 /// </summary>
-/// <typeparam name="TTrc">The type of the curves, <see cref="IIccTrc"/> for curves of different types.</typeparam>
-internal sealed class PerChannelTrcTransform<TTrc> : IColorTransform
-    where TTrc : IIccTrc
+internal sealed class PerChannelTrcTransform : IColorTransform
 {
     private readonly int _channelCount;
-    private readonly TTrc _trc0;
-    private readonly TTrc _trc1;
-    private readonly TTrc _trc2;
-    private readonly TTrc _trc3;
+    private readonly IIccTrc _trc0;
+    private readonly IIccTrc _trc1;
+    private readonly IIccTrc _trc2;
+    private readonly IIccTrc _trc3;
 
     /// <summary>
     /// Initializes a transform from the curve of each channel.
     /// </summary>
     /// <param name="trcs">The curves, at least one. Maximum 4 channels supported.</param>
-    public PerChannelTrcTransform(TTrc[] trcs)
+    public PerChannelTrcTransform(IIccTrc[] trcs)
     {
         _channelCount = trcs.Length;
         _trc0 = trcs[0];
@@ -41,10 +39,10 @@ internal sealed class PerChannelTrcTransform<TTrc> : IColorTransform
 #endif
     public void Transform(Span<Vector4> colors)
     {
-        TTrc trc0 = _trc0;
-        TTrc trc1 = _trc1;
-        TTrc trc2 = _trc2;
-        TTrc trc3 = _trc3;
+        IIccTrc trc0 = _trc0;
+        IIccTrc trc1 = _trc1;
+        IIccTrc trc2 = _trc2;
+        IIccTrc trc3 = _trc3;
         ref Vector4 color = ref MemoryMarshal.GetReference(colors);
 
         switch (_channelCount)

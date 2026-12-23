@@ -353,6 +353,30 @@ public static class ColorVectorUtilities
     }
 
     /// <summary>
+    /// Selects each component from one of two vectors by whether a value is at least the threshold of its component.
+    /// </summary>
+    /// <param name="value">The values to compare.</param>
+    /// <param name="threshold">The threshold of each component.</param>
+    /// <param name="whenTrue">The components where the value is at least the threshold.</param>
+    /// <param name="whenFalse">The other components.</param>
+    /// <returns>The selected components.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Vector4 SelectAtLeast(Vector4 value, Vector4 threshold, Vector4 whenTrue, Vector4 whenFalse)
+    {
+#if NETSTANDARD2_0
+        return new(
+            (value.X >= threshold.X) ? whenTrue.X : whenFalse.X,
+            (value.Y >= threshold.Y) ? whenTrue.Y : whenFalse.Y,
+            (value.Z >= threshold.Z) ? whenTrue.Z : whenFalse.Z,
+            (value.W >= threshold.W) ? whenTrue.W : whenFalse.W);
+#else
+        Vector128<float> condition = Vector128.GreaterThanOrEqual(value.AsVector128(), threshold.AsVector128());
+
+        return Vector128.ConditionalSelect(condition, whenTrue.AsVector128(), whenFalse.AsVector128()).AsVector4();
+#endif
+    }
+
+    /// <summary>
     /// Reads consecutive values as a vector, the components they lack set to 1.
     /// </summary>
     /// <param name="values">The first value.</param>
