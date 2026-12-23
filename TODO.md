@@ -6,7 +6,6 @@ Open items by project. Levels in brackets are the ones given in the code comment
 
 - Forms and widget annotations: see [FORMS-TODO.md](FORMS-TODO.md)
 - [MEDIUM] File specification: `/CI` collection items, with portable collections ([PdfFileSpecification.cs](PdfPixel/Files/PdfFileSpecification.cs))
-- bug1978317.pdf fails to open: "catalog root not found" ([PdfDocument.cs](PdfPixel/PdfDocument.cs))
 
 ## PdfPixel.Jpx
 

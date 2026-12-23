@@ -61,13 +61,25 @@ internal class PdfObjectStreamParser : IDisposable
         }
 
         int objectIndex = info.ObjectStreamIndex.Value;
-        if (objectIndex >= container.RelativeOffsets.Length)
+        if (objectIndex >= container.Entries.Length || container.Entries[objectIndex].ObjectNumber != reference.ObjectNumber)
         {
-            return null;
+            _logger.LogWarning(
+                "Xref index {Index} in object stream {ObjectStream} does not hold object {Reference}; looking it up by its object number.",
+                objectIndex,
+                containerObjectNumber,
+                reference);
+
+            int? foundIndex = container.FindIndex(reference.ObjectNumber);
+            if (foundIndex == null)
+            {
+                return null;
+            }
+
+            objectIndex = foundIndex.Value;
         }
 
         ReadOnlySpan<byte> span = container.Decoded;
-        int objectStart = container.FirstOffset + container.RelativeOffsets[objectIndex];
+        int objectStart = container.FirstOffset + container.Entries[objectIndex].RelativeOffset;
         if (objectStart < 0 || objectStart >= span.Length)
         {
             return null;
@@ -77,9 +89,9 @@ internal class PdfObjectStreamParser : IDisposable
         // Find next object's relative offset (same container) with a higher index.
         int targetNextIndex = objectIndex + 1;
 
-        if (targetNextIndex < container.RelativeOffsets.Length)
+        if (targetNextIndex < container.Entries.Length)
         {
-            int candidate = container.FirstOffset + container.RelativeOffsets[targetNextIndex];
+            int candidate = container.FirstOffset + container.Entries[targetNextIndex].RelativeOffset;
             if (candidate > objectStart && candidate <= span.Length)
             {
                 objectEnd = candidate;
@@ -166,7 +178,7 @@ internal class PdfObjectStreamParser : IDisposable
         // Unified parsing via PdfParser for header: sequence of objectNumber relativeOffset pairs.
         PdfParser headerParser = new(headerContext, _pdfDocument, PdfParserMode.ObjectStream);
 
-        var relativeOffsets = new int[objectCount];
+        var entries = new ObjectStreamEntry[objectCount];
         int parsedCount = 0;
 
         for (int index = 0; index < objectCount; index++)
@@ -183,7 +195,7 @@ internal class PdfObjectStreamParser : IDisposable
                 break;
             }
 
-            relativeOffsets[index] = offsetValue.Value;
+            entries[index] = new ObjectStreamEntry((uint)objectNumberValue.Value, offsetValue.Value);
             parsedCount = index + 1;
         }
 
@@ -191,10 +203,32 @@ internal class PdfObjectStreamParser : IDisposable
         // are present rather than a placeholder offset standing in for a missing one.
         if (parsedCount < objectCount)
         {
-            Array.Resize(ref relativeOffsets, parsedCount);
+            Array.Resize(ref entries, parsedCount);
         }
 
-        return new ObjectStreamContent(decodedBlock, firstOffset, relativeOffsets);
+        return new ObjectStreamContent(decodedBlock, firstOffset, entries);
+    }
+
+    /// <summary>
+    /// One pair of the container's header.
+    /// </summary>
+    private readonly struct ObjectStreamEntry
+    {
+        public ObjectStreamEntry(uint objectNumber, int relativeOffset)
+        {
+            ObjectNumber = objectNumber;
+            RelativeOffset = relativeOffset;
+        }
+
+        /// <summary>
+        /// Object number of the contained object.
+        /// </summary>
+        public uint ObjectNumber { get; }
+
+        /// <summary>
+        /// Byte offset of the contained object, relative to the first one.
+        /// </summary>
+        public int RelativeOffset { get; }
     }
 
     /// <summary>
@@ -204,11 +238,11 @@ internal class PdfObjectStreamParser : IDisposable
     {
         private readonly PdfMemoryBlock _decodedBlock;
 
-        public ObjectStreamContent(in PdfMemoryBlock decodedBlock, int firstOffset, int[] relativeOffsets)
+        public ObjectStreamContent(in PdfMemoryBlock decodedBlock, int firstOffset, ObjectStreamEntry[] entries)
         {
             _decodedBlock = decodedBlock;
             FirstOffset = firstOffset;
-            RelativeOffsets = relativeOffsets;
+            Entries = entries;
         }
 
         /// <summary>
@@ -222,9 +256,25 @@ internal class PdfObjectStreamParser : IDisposable
         public int FirstOffset { get; }
 
         /// <summary>
-        /// Relative offset of each contained object, indexed by its position in the container.
+        /// Entry of each contained object, indexed by its position in the container.
         /// </summary>
-        public int[] RelativeOffsets { get; }
+        public ObjectStreamEntry[] Entries { get; }
+
+        /// <summary>
+        /// Returns the position of an object in the container, or null when the container does not hold it.
+        /// </summary>
+        public int? FindIndex(uint objectNumber)
+        {
+            for (int index = 0; index < Entries.Length; index++)
+            {
+                if (Entries[index].ObjectNumber == objectNumber)
+                {
+                    return index;
+                }
+            }
+
+            return null;
+        }
 
         /// <inheritdoc />
         public void Dispose() => _decodedBlock.Dispose();
