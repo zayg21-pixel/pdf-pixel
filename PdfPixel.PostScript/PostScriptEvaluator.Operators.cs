@@ -792,7 +792,7 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.Eexec:
             {
-                EexecOperator(stack);
+                EexecOperator(state);
                 break;
             }
             // Resources

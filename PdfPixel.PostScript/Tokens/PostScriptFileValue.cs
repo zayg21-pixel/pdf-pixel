@@ -24,5 +24,5 @@ internal sealed class PostScriptFileValue
     /// <summary>
     /// Returns the data after the current position; none when the file is closed.
     /// </summary>
-    public ReadOnlySpan<byte> GetRemainingData() => IsClosed ? default : Data.Span.Slice(Position);
+    public ReadOnlyMemory<byte> GetRemainingData() => IsClosed ? default : Data.Slice(Position);
 }

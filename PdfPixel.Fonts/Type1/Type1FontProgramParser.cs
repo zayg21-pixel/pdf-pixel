@@ -13,14 +13,11 @@ namespace PdfPixel.Fonts.Type1;
 /// </summary>
 public static class Type1FontProgramParser
 {
-    private static ReadOnlySpan<byte> EexecSignature => "eexec"u8;
-
     /// <summary>
     /// Parses a raw Type1 font program into its font dictionary.
     /// </summary>
     /// <param name="rawProgram">The raw Type1 font program, either PFA-style or (spec violation, but
-    /// tolerated) PFB-wrapped -- for a PFB-wrapped program, <see cref="Type1RawFontProgram.Length1"/>/
-    /// <see cref="Type1RawFontProgram.Length2"/> are ignored in favor of its own segment lengths.</param>
+    /// tolerated) PFB-wrapped. Its lengths are not used: the program itself tells where its parts end.</param>
     /// <param name="loggerFactory">Logger factory for PostScript evaluation diagnostics.</param>
     /// <returns>The font dictionary the program defines.</returns>
     /// <exception cref="InvalidDataException">Invalid font data.</exception>
@@ -31,31 +28,6 @@ public static class Type1FontProgramParser
             throw new InvalidDataException("Empty Type1 font stream.");
         }
 
-        ReadOnlySpan<byte> rawSpan = rawProgram.Data.Span;
-        bool isBinaryPfb = rawSpan.Length >= 6 && rawSpan[0] == 0x80 && rawSpan[1] == 0x01;
-        Type1RawFontProgram program = isBinaryPfb
-            ? Type1PfbSegmentReader.ExtractSegments(rawProgram.Data)
-            : rawProgram;
-
-        program = ResolveEexecBoundary(program);
-
-        if (program.Length1 <= 0 || program.Length1 > program.Data.Length)
-        {
-            throw new InvalidDataException("Invalid Length1 for Type1 font stream (spec compliance required).");
-        }
-
-        program = ResolveMissingLength2(program);
-
-        if (program.Length2 <= 0 || program.Length1 + program.Length2 > program.Data.Length)
-        {
-            throw new InvalidDataException("Invalid Length2 for Type1 font stream (spec compliance required).");
-        }
-
-        return ParseFontProgram(program, loggerFactory);
-    }
-
-    private static PostScriptDictionary ParseFontProgram(in Type1RawFontProgram program, ILoggerFactory loggerFactory)
-    {
         PostScriptEvaluator evaluator = new(loggerFactory.CreateLogger<PostScriptEvaluator>());
         PostScriptDictionary fontDirectory = new();
 
@@ -65,99 +37,20 @@ public static class Type1FontProgramParser
         evaluator.SetSystemValue(Type1FontDictionaryUtilities.MacExpertEncodingName, Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.MacExpertEncoding), isGlobal: true);
         evaluator.SetSystemValue(Type1FontDictionaryUtilities.WinAnsiEncodingName, Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.WinAnsiEncoding), isGlobal: true);
 
-        evaluator.Evaluate(new PostScriptFile(program.Data.Slice(0, program.Length1)));
+        ReadOnlyMemory<byte> program = (Type1PfbSegmentReader.IsPfb(rawProgram.Data.Span))
+            ? Type1PfbSegmentReader.ExtractSegments(rawProgram.Data.Span)
+            : rawProgram.Data;
 
-        ReadOnlySpan<byte> encryptedSpan = program.Data.Span.Slice(program.Length1, program.Length2);
-        ReadOnlyMemory<byte> decryptedData = (Type1Decryptor.IsAsciiHexEncoded(encryptedSpan))
-            ? Type1Decryptor.DecryptEexecAsciiHex(encryptedSpan)
-            : Type1Decryptor.DecryptEexecBinary(encryptedSpan);
-
-        evaluator.Evaluate(new PostScriptFile(decryptedData));
+        evaluator.Evaluate(new PostScriptFile(program));
 
         PostScriptDictionary? fontResources = evaluator.GetResourceCategory(PostScriptEvaluator.FontResourceCategory);
         PostScriptDictionary? fontDictionary = fontResources?.Entries.FirstOrDefault().Value as PostScriptDictionary ?? fontDirectory.Entries.Values.OfType<PostScriptDictionary>().LastOrDefault();
 
         if (fontDictionary == null)
         {
-            throw new InvalidDataException("Font dictionary missing after eexec execution.");
+            throw new InvalidDataException("The Type1 font program defines no font.");
         }
 
         return fontDictionary;
     }
-
-    // Some PDF producers miscount /Length1, landing a few bytes short of where the "eexec" keyword
-    // (plus its trailing whitespace) actually ends. Since eexec is a stream cipher, decrypting from
-    // the wrong offset desyncs the entire rest of the font, so the declared boundary is verified
-    // against where "eexec" is actually found and corrected if they disagree; Length2 shifts by the
-    // same amount so the two lengths still cover exactly the span they did before correction.
-    private static Type1RawFontProgram ResolveEexecBoundary(in Type1RawFontProgram program)
-    {
-        ReadOnlySpan<byte> data = program.Data.Span;
-
-        if (program.Length1 > 0 && program.Length1 <= data.Length && EndsWithEexecSignature(data, program.Length1))
-        {
-            return program;
-        }
-
-        int actualHeaderLength = FindEexecBodyStart(data, 0);
-
-        if (actualHeaderLength < 0)
-        {
-            return program;
-        }
-
-        int delta = actualHeaderLength - program.Length1;
-
-        return new Type1RawFontProgram(program.Data, actualHeaderLength, program.Length2 - delta, program.Length3);
-    }
-
-    // Some PDF producers omit /Length2 (or leave it 0) even though the eexec-encrypted body is
-    // physically present, and /Length3 (the fixed-content trailer length) cannot be trusted either
-    private static Type1RawFontProgram ResolveMissingLength2(in Type1RawFontProgram program)
-    {
-        if (program.Length2 > 0 && program.Length1 + program.Length2 <= program.Data.Length)
-        {
-            return program;
-        }
-
-        int recoveredLength2 = program.Data.Length - program.Length1;
-
-        return new Type1RawFontProgram(program.Data, program.Length1, recoveredLength2, program.Length3);
-    }
-
-    private static bool EndsWithEexecSignature(in ReadOnlySpan<byte> data, int declaredHeaderLength)
-    {
-        ReadOnlySpan<byte> declaredHeader = data.Slice(0, declaredHeaderLength);
-        int windowStart = Math.Max(0, declaredHeaderLength - (2 * EexecSignature.Length));
-
-        return FindEexecBodyStart(declaredHeader, windowStart) == declaredHeaderLength;
-    }
-
-    // Locates the byte immediately following "eexec" and any whitespace after it, starting the
-    // search at startIndex. Returns -1 if the signature isn't present.
-    private static int FindEexecBodyStart(in ReadOnlySpan<byte> data, int startIndex)
-    {
-        if (startIndex >= data.Length)
-        {
-            return -1;
-        }
-
-        int index = data.Slice(startIndex).IndexOf(EexecSignature);
-
-        if (index < 0)
-        {
-            return -1;
-        }
-
-        int position = startIndex + index + EexecSignature.Length;
-
-        while (position < data.Length && IsEexecWhitespace(data[position]))
-        {
-            position++;
-        }
-
-        return position;
-    }
-
-    private static bool IsEexecWhitespace(byte value) => value == 0x20 || value == 0x09 || value == 0x0D || value == 0x0A;
 }

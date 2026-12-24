@@ -52,6 +52,12 @@ internal static class PostScriptCharacters
         return null;
     }
 
+    public static uint? GetHexadecimalValue(byte value)
+    {
+        uint? digit = GetDigitValue((char)value);
+        return (digit < 16) ? digit : null;
+    }
+
     /// <summary>
     /// Skips white space and comments.
     /// </summary>

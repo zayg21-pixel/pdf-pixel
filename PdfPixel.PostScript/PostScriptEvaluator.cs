@@ -205,7 +205,7 @@ public partial class PostScriptEvaluator
         {
             // TODO: [MEDIUM] implement the missing operators that need no graphics.
             // Can be implemented fully:
-            //   Files: eexec that decrypts and runs the rest of the file; file, filter, run, status, bytesavailable,
+            //   Files: executing a file with exec; file, filter, run, status, bytesavailable,
             //     fileposition, setfileposition, resetfile, flushfile, write, writestring, writehexstring,
             //     deletefile, renamefile, filenameforall
             //   Binary objects: printobject, writeobject, setobjectformat, currentobjectformat, defineusername

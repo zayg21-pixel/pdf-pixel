@@ -19,7 +19,7 @@ internal static class PostScriptBinaryBlockRecovery
     /// <returns>The number of skipped bytes.</returns>
     public static int SkipLeftoverData(PostScriptFileValue file)
     {
-        ReadOnlySpan<byte> data = file.GetRemainingData();
+        ReadOnlySpan<byte> data = file.GetRemainingData().Span;
         int tokenEnd = PostScriptCharacters.FindTokenEnd(data, 0);
 
         // The store operator is allowed to follow the block without a delimiter, so what sits between
@@ -43,7 +43,7 @@ internal static class PostScriptBinaryBlockRecovery
     /// </remarks>
     public static bool IsStoreOperatorMissing(PostScriptFileValue file)
     {
-        ReadOnlySpan<byte> data = file.GetRemainingData();
+        ReadOnlySpan<byte> data = file.GetRemainingData().Span;
         int position = 0;
         PostScriptCharacters.SkipWhitespace(data, ref position);
 

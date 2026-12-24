@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using PdfPixel.PostScript;
 using PdfPixel.PostScript.Tokens;
 using PdfPixel.Fonts.Encodings;
 
@@ -16,6 +17,7 @@ internal static class Type1FontDictionaryUtilities
     public const string WinAnsiEncodingName = "WinAnsiEncoding";
     public const string MacExpertEncodingName = "MacExpertEncoding";
     public const string FontDirectoryKey = "FontDirectory";
+    private const ushort CharStringKey = 4330;
     private const string NotdefName = ".notdef"; // Constant for .notdef glyph name.
 
     private const string FontNameKey = "FontName";
@@ -130,7 +132,7 @@ internal static class Type1FontDictionaryUtilities
     }
 
     private static byte[] DecryptCharString(PostScriptString charString, int lenIV)
-        => (lenIV < 0) ? charString.Data.ToArray() : Type1Decryptor.DecryptCharString(charString.Data, lenIV);
+        => (lenIV < 0) ? charString.Data.ToArray() : PostScriptCipher.Decrypt(charString.Data, CharStringKey, lenIV);
 
     /// <summary>
     /// Retrieves the bounding box of a font from the specified PostScript dictionary.

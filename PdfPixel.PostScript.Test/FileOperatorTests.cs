@@ -74,6 +74,16 @@ public class FileOperatorTests
     [InlineData("/X {string currentfile exch readstring pop} def 1 dict begin /A 4 X x}(y def A end", "(x}\\(y)")]
     [InlineData("/RD {string currentfile exch readstring pop} def /RD load 0 get", "string")]
 
+    [InlineData("currentfile eexec \u00d9\u00d6oclT\u0097\u00d9A\u00ea}\u0094B\u00d7t\u00e3} \u00a9>\u00c8SJ\u00b2,\u00dc\u008d\u00db7", "3 7")]
+    [InlineData("currentfile eexec\r\n\u00d9\u00d6ocl", "3")]
+    [InlineData("currentfile eexec\nD9D66F636C5497D941EA7D9442D774E3\n7D20A93EC8534AB22CDC8DDB\n7", "3 7")]
+    [InlineData("currentfile eexec D9D66F633CCA5402F196613145C642CD623BEF8A1A289A99FA95F24BFA", "true")]
+    [InlineData("currentfile eexec D9D66F633A4C3C", "")]
+    [InlineData("<D9D66F636C> eexec 7", "3 7")]
+    [InlineData("(D9D66F636C) eexec 7", "3 7")]
+    [InlineData("{<D9D66F633A5ACB2960> eexec 1} loop currentdict systemdict eq", "false")]
+    [InlineData("() eexec", "")]
+
     [InlineData("(no-such-file*) {} 20 string filenameforall", "", Skip = PostScriptProgram.NotImplemented)]
 
     [InlineData("(abc) print", "", Skip = PostScriptProgram.NotImplemented)]
@@ -109,6 +119,9 @@ public class FileOperatorTests
 
     [InlineData("(no-such-file) run", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("5 eexec")]
+    [InlineData("eexec")]
+    [InlineData("<D9D66F636C> executeonly eexec")]
+    [InlineData("<D9D66F637733D3E117643B> eexec")]
 
     [InlineData("(no-such-file) deletefile", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("(no-such-file) (other-file) renamefile", Skip = PostScriptProgram.NotImplemented)]

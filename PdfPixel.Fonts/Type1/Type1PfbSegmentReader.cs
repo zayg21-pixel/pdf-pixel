@@ -4,67 +4,44 @@ using System.IO;
 namespace PdfPixel.Fonts.Type1;
 
 /// <summary>
-/// Reassembles a PFB-wrapped Type1 font program into the same contiguous (cleartext header, eexec-encrypted
-/// body) layout a PFA-style embedding already has. A PDF's <c>FontFile</c> stream is required to be PFA
-/// (spec section 9.9), but some producers embed PFB instead; this recovers the segment boundaries PFB
-/// stores explicitly, which PFA instead leaves to <c>Length1</c>/<c>Length2</c>.
+/// Unwraps a PFB font program into the program itself, as a PFA-style embedding already has it. A PDF's
+/// <c>FontFile</c> stream is required to be PFA (spec section 9.9), but some producers embed PFB instead.
 /// </summary>
 internal static class Type1PfbSegmentReader
 {
     private const byte SegmentMarker = 0x80;
     private const byte SegmentTypeAscii = 1;
     private const byte SegmentTypeBinary = 2;
-    private const byte SegmentTypeEnd = 3;
     private const int SegmentHeaderLength = 6;
 
+    public static bool IsPfb(in ReadOnlySpan<byte> data)
+        => data.Length >= SegmentHeaderLength && data[0] == SegmentMarker && data[1] == SegmentTypeAscii;
+
     /// <summary>
-    /// Concatenates every ASCII (type 1) segment into a header buffer and every binary (type 2) segment
-    /// into an encrypted-body buffer, then returns them joined as one buffer alongside each part's length --
-    /// the same layout a PFA embedding's <c>Length1</c>/<c>Length2</c> describe.
+    /// Returns the data of the segments joined in their order, up to the end segment or the first invalid one.
     /// </summary>
-    public static Type1RawFontProgram ExtractSegments(in ReadOnlyMemory<byte> pfbData)
+    public static byte[] ExtractSegments(in ReadOnlySpan<byte> data)
     {
-        ReadOnlySpan<byte> span = pfbData.Span;
-        using MemoryStream header = new();
-        using MemoryStream encrypted = new();
-
+        using MemoryStream program = new(data.Length);
         int position = 0;
-        while (position + SegmentHeaderLength <= span.Length && span[position] == SegmentMarker)
-        {
-            byte segmentType = span[position + 1];
-            if (segmentType == SegmentTypeEnd)
-            {
-                break;
-            }
 
-            int length = span[position + 2] | (span[position + 3] << 8) | (span[position + 4] << 16) | (span[position + 5] << 24);
+        while (position + SegmentHeaderLength <= data.Length
+            && data[position] == SegmentMarker
+            && (data[position + 1] == SegmentTypeAscii || data[position + 1] == SegmentTypeBinary))
+        {
+            int length = data[position + 2] | (data[position + 3] << 8) | (data[position + 4] << 16) | (data[position + 5] << 24);
             position += SegmentHeaderLength;
 
-            if (length < 0 || position + length > span.Length)
+            if (length < 0 || length > data.Length - position)
             {
                 break;
             }
 
-            byte[] segmentBytes = span.Slice(position, length).ToArray();
-            if (segmentType == SegmentTypeAscii)
-            {
-                header.Write(segmentBytes, 0, segmentBytes.Length);
-            }
-            else if (segmentType == SegmentTypeBinary)
-            {
-                encrypted.Write(segmentBytes, 0, segmentBytes.Length);
-            }
-
+            byte[] segment = data.Slice(position, length).ToArray();
+            program.Write(segment, 0, segment.Length);
             position += length;
         }
 
-        byte[] headerBytes = header.ToArray();
-        byte[] encryptedBytes = encrypted.ToArray();
-
-        var combined = new byte[headerBytes.Length + encryptedBytes.Length];
-        headerBytes.CopyTo(combined, 0);
-        encryptedBytes.CopyTo(combined, headerBytes.Length);
-
-        return new Type1RawFontProgram(combined, headerBytes.Length, encryptedBytes.Length, length3: 0);
+        return program.ToArray();
     }
 }

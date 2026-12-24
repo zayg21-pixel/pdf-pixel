@@ -9,8 +9,6 @@ namespace PdfPixel.PostScript;
 // File operators needed for font programs. The only files are the programs that are evaluated.
 public partial class PostScriptEvaluator
 {
-    private const int HexadecimalRadix = 16;
-
     private void ExecuteFile(PostScriptFile file, PostScriptExecutionState state)
     {
         PostScriptTokenizer tokenizer = new(_logger);
@@ -93,7 +91,7 @@ public partial class PostScriptEvaluator
     private static void ReadOperator(PostScriptOperandStack stack)
     {
         PostScriptFileValue file = stack.PopReadable<PostScriptFile>().Value;
-        ReadOnlySpan<byte> data = file.GetRemainingData();
+        ReadOnlySpan<byte> data = file.GetRemainingData().Span;
 
         if (data.Length > 0)
         {
@@ -115,7 +113,7 @@ public partial class PostScriptEvaluator
             throw new PostScriptException(PostScriptError.RangeCheck, "string to read into is empty");
         }
 
-        ReadOnlySpan<byte> data = file.GetRemainingData();
+        ReadOnlySpan<byte> data = file.GetRemainingData().Span;
         int count = Math.Min(data.Length, buffer.Length);
         data.Slice(0, count).CopyTo(buffer.Data);
         file.Position += count;
@@ -128,34 +126,11 @@ public partial class PostScriptEvaluator
         stack.Ensure(2);
         PostScriptString buffer = PopWritableString(stack);
         PostScriptFileValue file = stack.PopReadable<PostScriptFile>().Value;
-        ReadOnlySpan<byte> data = file.GetRemainingData();
-        Span<byte> characters = buffer.Data;
-        uint? firstDigit = null;
         int position = 0;
-        int count = 0;
-
-        while (position < data.Length && count < characters.Length)
-        {
-            uint? digit = PostScriptCharacters.GetDigitValue((char)data[position++]);
-
-            // Everything between the digits is skipped.
-            if (digit < HexadecimalRadix)
-            {
-                if (firstDigit == null)
-                {
-                    firstDigit = digit;
-                }
-                else
-                {
-                    characters[count++] = (byte)((firstDigit.Value * HexadecimalRadix) + digit.Value);
-                    firstDigit = null;
-                }
-            }
-        }
-
+        int count = PostScriptStringReader.ReadHexadecimalDigits(file.GetRemainingData().Span, ref position, buffer.Data);
         file.Position += position;
 
-        PushReadPart(stack, buffer, count, isComplete: count == characters.Length);
+        PushReadPart(stack, buffer, count, isComplete: count == buffer.Length);
     }
 
     private static void ReadLineOperator(PostScriptOperandStack stack)
@@ -163,7 +138,7 @@ public partial class PostScriptEvaluator
         stack.Ensure(2);
         PostScriptString buffer = PopWritableString(stack);
         PostScriptFileValue file = stack.PopReadable<PostScriptFile>().Value;
-        ReadOnlySpan<byte> data = file.GetRemainingData();
+        ReadOnlySpan<byte> data = file.GetRemainingData().Span;
         int count = PostScriptCharacters.FindLineEnd(data, 0);
 
         if (count > buffer.Length)
@@ -207,14 +182,47 @@ public partial class PostScriptEvaluator
         }
     }
 
-    // The encrypted part is evaluated as a program of its own.
-    private void EexecOperator(PostScriptOperandStack stack)
+    private void EexecOperator(PostScriptExecutionState state)
     {
-        PostScriptToken source = stack.Pop();
+        PostScriptToken source = state.Stack.PopReadable<PostScriptToken>();
 
-        if (source is not PostScriptFile && source is not PostScriptString)
+        switch (source)
         {
-            EnsureUnsupportedResult(source);
+            case PostScriptFile file:
+            {
+                PostScriptEncryptedProgram program = new(file.Value.GetRemainingData());
+                PostScriptFile decryptedFile = program.Decrypt();
+                ExecuteDecryptedFile(decryptedFile, state);
+
+                // What follows the encrypted part is not encrypted.
+                file.Value.Position += program.GetEncryptedLength(decryptedFile.Position);
+                break;
+            }
+            case PostScriptString text:
+            {
+                PostScriptEncryptedProgram program = new(text.Data.ToArray());
+                ExecuteDecryptedFile(program.Decrypt(), state);
+                break;
+            }
+            default:
+            {
+                EnsureUnsupportedResult(source);
+                break;
+            }
+        }
+    }
+
+    private void ExecuteDecryptedFile(PostScriptFile file, PostScriptExecutionState state)
+    {
+        PostScriptDictionaryStack dictionaries = state.Dictionaries;
+
+        dictionaries.Push(_systemDict);
+        ExecuteFile(file, state);
+
+        // The program can have removed the dictionary itself.
+        if (dictionaries.Peek() == _systemDict)
+        {
+            dictionaries.Pop();
         }
     }
 }

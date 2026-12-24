@@ -77,9 +77,9 @@ internal static class PostScriptStringReader
 
             if (!PostScriptCharacters.IsWhitespace(value))
             {
-                uint? digit = PostScriptCharacters.GetDigitValue((char)value);
+                uint? digit = PostScriptCharacters.GetHexadecimalValue(value);
 
-                if (digit == null || digit.Value > 0xF)
+                if (digit == null)
                 {
                     return null;
                 }
@@ -112,6 +112,37 @@ internal static class PostScriptStringReader
         }
 
         return characters.ToArray();
+    }
+
+    /// <summary>
+    /// Reads pairs of hexadecimal digits and skips everything between the digits, up to the end of the data
+    /// or until the destination is full.
+    /// </summary>
+    /// <returns>The number of bytes written to the destination.</returns>
+    public static int ReadHexadecimalDigits(in ReadOnlySpan<byte> data, ref int position, in Span<byte> destination)
+    {
+        uint? firstDigit = null;
+        int count = 0;
+
+        while (position < data.Length && count < destination.Length)
+        {
+            uint? digit = PostScriptCharacters.GetHexadecimalValue(data[position++]);
+
+            if (digit != null)
+            {
+                if (firstDigit == null)
+                {
+                    firstDigit = digit;
+                }
+                else
+                {
+                    destination[count++] = (byte)((firstDigit.Value << 4) | digit.Value);
+                    firstDigit = null;
+                }
+            }
+        }
+
+        return count;
     }
 
     /// <summary>
