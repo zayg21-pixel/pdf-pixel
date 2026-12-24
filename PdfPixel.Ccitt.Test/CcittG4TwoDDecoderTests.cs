@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using PdfPixel.Ccitt;
 using Xunit;
 
-namespace PdfPixel.Tests.Imaging.Ccitt;
+namespace PdfPixel.Ccitt.Test;
 
 /// <summary>
 /// Covers the reference line search of the Group 4 two-dimensional decoder. ITU-T T.4 4.2.1.3.1, which T.6 uses,

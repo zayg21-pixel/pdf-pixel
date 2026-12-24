@@ -235,10 +235,14 @@ internal static partial class PdfPanelInterop
             resources.Document?.Dispose();
             resources.Document?.Document.Dispose();
 
+#pragma warning disable CA2000 // The panel document owns the queue and disposes it.
+            SequentialWorkQueue processingQueue = new(LoggerFactory.CreateLogger<SequentialWorkQueue>(), isConcurrent: false);
+#pragma warning restore CA2000
+
             resources.Document = PdfPanelDocument.FromDocument(
                 loadedDocument,
                 DocumentLocker,
-                new SequentialWorkQueue(LoggerFactory.CreateLogger<SequentialWorkQueue>(), isConcurrent: false),
+                processingQueue,
                 new PdfYieldingObserverFactory(resources.YieldInterval),
                 SynchronizationContext.Current);
 

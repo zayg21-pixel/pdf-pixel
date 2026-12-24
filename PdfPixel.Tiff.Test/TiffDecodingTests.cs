@@ -6,7 +6,7 @@ using SkiaSharp;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace PdfPixel.Tests.Imaging.Tiff;
+namespace PdfPixel.Tiff.Test;
 
 /// <summary>
 /// Decoding tests for TIFF files. Files sharing a prefix in <c>tiff/</c> store the same image with one

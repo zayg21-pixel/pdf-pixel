@@ -210,7 +210,7 @@ public sealed partial class PdfSnapSurface
 
         // Deliberate deviation from the spec: ISO 32000-2 11.7.5.2 applies the transfer function once to the final color,
         // only where the topmost object is fully opaque, so an object at alpha 0.99 loses its curve. Acrobat in the
-        // browser applies it to each object's color before compositing (PdfPixel.Tests/Snap/SnapTransferFunctionTest.pdf).
+        // browser applies it to each object's color before compositing (PdfPixel.Gold/TestFiles/TransferFunction.pdf).
         if (_executionContext.Parameters.ApplyTransferFunction
             && paint.TransferFunction != null
             && !paint.TransferFunction.IsIdentity)

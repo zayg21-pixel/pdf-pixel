@@ -6,7 +6,7 @@ using SkiaSharp;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace PdfPixel.Tests.Imaging.Jpx;
+namespace PdfPixel.Jpx.Test;
 
 public class JpxDecodingTests
 {

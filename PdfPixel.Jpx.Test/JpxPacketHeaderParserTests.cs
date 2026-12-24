@@ -2,7 +2,7 @@ using PdfPixel.Jpx;
 using PdfPixel.Jpx.Packets;
 using Xunit;
 
-namespace PdfPixel.Tests.Imaging.Jpx;
+namespace PdfPixel.Jpx.Test;
 
 /// <summary>
 /// Covers the byte alignment every packet header ends on. A header that leaves the reader

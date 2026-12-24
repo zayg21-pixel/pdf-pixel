@@ -6,12 +6,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
-      <_Parameter1>PdfPixel.Benchmarks</_Parameter1>
-    </AssemblyAttribute>
-  </ItemGroup>
-
-  <ItemGroup>
     <EmbeddedResource Include="EmbeddedData\**\*.bin" />
     <EmbeddedResource Include="EmbeddedData\Standard14Fonts\*.otf" />
     <None Include="NOTICE.txt" Pack="true" PackagePath="notices\PdfPixel.Fonts.txt" />

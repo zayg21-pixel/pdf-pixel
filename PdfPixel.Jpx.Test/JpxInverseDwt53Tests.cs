@@ -1,26 +1,26 @@
 ﻿using PdfPixel.Jpx;
 using PdfPixel.Jpx.Decoding;
 using System;
+using System.Runtime.CompilerServices;
 using Xunit;
 
-namespace PdfPixel.Tests.Imaging.Jpx;
+namespace PdfPixel.Jpx.Test;
 
 /// <summary>
-/// Exercises the irreversible 9-7 inverse DWT over tile geometries the sample images do not
-/// produce, so both sample parities and the degenerate boundary cases stay covered.
+/// Exercises the reversible 5-3 inverse DWT directly. Every JPX asset in the suite uses the
+/// irreversible 9-7 kernel, so nothing else reaches this code path.
 /// </summary>
-public class JpxInverseDwt97Tests
+public class JpxInverseDwt53Tests
 {
-    private const int BitDepth = 8;
-
     private const int PrimeLevels = 73856093;
     private const int PrimeOriginX = 19349663;
     private const int PrimeOriginY = 83492791;
     private const int PrimeWidth = 15485863;
 
     /// <summary>
-    /// Runs the transform over a spread of tile origins, sizes and decomposition depths and
-    /// pins a digest of every reconstructed sample.
+    /// Runs the transform over a spread of tile origins, sizes and decomposition depths, so
+    /// both sample parities and the odd-size boundary cases are covered, and pins a digest of
+    /// every reconstructed sample.
     /// </summary>
     [Fact]
     public void Transform_ReconstructsExpectedSamples()
@@ -44,38 +44,28 @@ public class JpxInverseDwt97Tests
             }
         }
 
-        Assert.Equal(0xEBFDC3950C725DFFUL, digest);
+        Assert.Equal(0xC4B56F3364EC106BUL, digest);
     }
 
     /// <summary>
-    /// Reduced-resolution decoding stops before the finest levels, so the transform must
-    /// produce the coarser resolution without touching the levels it skips.
+    /// A transform of a single-sample component is the degenerate case of the lifting steps
+    /// and must pass the dequantized coefficient through unchanged.
     /// </summary>
     [Fact]
-    public void Transform_StoppingEarly_ProducesCoarserResolution()
+    public void Transform_SingleSample_PassesCoefficientThrough()
     {
-        JpxSubbandData subbands = new(3);
+        JpxQuantization quantization = CreateQuantization();
+        JpxSubbandData subbands = new(1);
         using JpxScratchBuffer samples = new(JpxArrayAllocator.Instance);
         using JpxScratchBuffer scratch = new(JpxArrayAllocator.Instance);
-        subbands.Reset(new JpxRectangle(0, 0, 64, 48), samples, 1);
+        subbands.Reset(new JpxRectangle(0, 0, 1, 1), samples);
+        subbands.Samples[0] = 1 << 30;
 
-        uint state = 12345;
-        Fill(subbands, 0, subbands.LLWidth, subbands.LLHeight, ref state);
+        JpxInverseDwt53 transform = new(quantization);
+        transform.Transform(subbands, scratch);
 
-        for (int level = 1; level < 3; level++)
-        {
-            Fill(subbands, level, JpxSubbandType.HL, ref state);
-            Fill(subbands, level, JpxSubbandType.LH, ref state);
-            Fill(subbands, level, JpxSubbandType.HH, ref state);
-        }
-
-        JpxInverseDwt97 transform = new(CreateQuantization(), BitDepth);
-        transform.Transform(subbands, scratch, 1);
-
-        Assert.Equal(32, subbands.GetResolutionWidth(1));
-        Assert.Equal(24, subbands.GetResolutionHeight(1));
-        Assert.Equal(32, subbands.Stride);
-        Assert.Equal(32 * 24, subbands.Samples.Length);
+        int expected = JpxDequantizer.DequantizeReversible(1 << 30, JpxDequantizer.ComputeReversibleShift(quantization, 0));
+        Assert.Equal(expected, subbands.Samples[0]);
     }
 
     private static int[] Reconstruct(int levels, int originX, int originY, int width, int height)
@@ -96,7 +86,7 @@ public class JpxInverseDwt97Tests
             Fill(subbands, level, JpxSubbandType.HH, ref state);
         }
 
-        JpxInverseDwt97 transform = new(CreateQuantization(), BitDepth);
+        JpxInverseDwt53 transform = new(CreateQuantization());
         transform.Transform(subbands, scratch);
 
         return subbands.Samples.ToArray();
@@ -127,21 +117,9 @@ public class JpxInverseDwt97Tests
     {
         JpxQuantization quantization = new()
         {
-            QuantizationType = JpxQuantizationType.ScalarExpounded,
+            QuantizationType = JpxQuantizationType.None,
             GuardBits = 2,
-            StepSizes = new ushort[]
-            {
-                (ushort)((8 << 11) | 1024),
-                (ushort)((9 << 11) | 512),
-                (ushort)((9 << 11) | 512),
-                (ushort)((10 << 11) | 256),
-                (ushort)((9 << 11) | 1536),
-                (ushort)((9 << 11) | 1536),
-                (ushort)((10 << 11) | 768),
-                (ushort)((9 << 11) | 128),
-                (ushort)((9 << 11) | 128),
-                (ushort)((10 << 11) | 64),
-            },
+            StepSizes = new ushort[] { 8 << 11, 9 << 11, 9 << 11, 10 << 11, 9 << 11, 9 << 11, 10 << 11, 9 << 11, 9 << 11, 10 << 11 },
         };
 
         return quantization;

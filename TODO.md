@@ -32,6 +32,7 @@ Open items by project. Levels in brackets are the ones given in the code comment
 ## PdfPixel.Snap
 
 - Separations preview: turn individual color components (process and spot) on and off
+- A render cancelled while a colored Type 3 glyph is drawn leaks the glyph's memory block ([PdfSnapSurface.Type3.cs](PdfPixel.Snap/PdfSnapSurface.Type3.cs))
 
 ## PdfPixel.PdfPanel
 
@@ -68,11 +69,18 @@ Open items by project. Levels in brackets are the ones given in the code comment
 
 - Compare snapshots in any pixel layout ([ImageUtilities.cs](PdfPixel.Gold/Utilities/ImageUtilities.cs))
 
+## PdfPixel.ResourceGenerator
+
+- Does not build, which breaks the solution build and CI: `PdfCMapScanner.Scan` takes a span ([CmapSourceParser.cs](PdfPixel.ResourceGenerator/Cmaps/CmapSourceParser.cs), [CidToUnicodeFromPdfCMapGenerator.cs](PdfPixel.ResourceGenerator/Encodings/CidToUnicodeFromPdfCMapGenerator.cs))
+
 ## PdfPixel.Tests
 
-- Split into dedicated test projects, add a script that runs all tests, and use it instead of the individual test commands in the contribution guide and CI ([CONTRIBUTING.md](CONTRIBUTING.md), [ci.yml](.github/workflows/ci.yml))
-- [MEDIUM] JPX: cover RGN ([JpxDecodingTests.cs](PdfPixel.Tests/Imaging/Jpx/JpxDecodingTests.cs))
-- [MEDIUM] JPX: cover grayscale, 4-component, signed and non-8-bit images ([JpxDecodingTests.cs](PdfPixel.Tests/Imaging/Jpx/JpxDecodingTests.cs))
+- Split into dedicated test projects
+
+## PdfPixel.Jpx.Test
+
+- [MEDIUM] Cover RGN ([JpxDecodingTests.cs](PdfPixel.Jpx.Test/JpxDecodingTests.cs))
+- [MEDIUM] Cover grayscale, 4-component, signed and non-8-bit images ([JpxDecodingTests.cs](PdfPixel.Jpx.Test/JpxDecodingTests.cs))
 
 ## Solution
 

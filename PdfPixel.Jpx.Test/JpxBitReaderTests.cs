@@ -1,7 +1,7 @@
 using PdfPixel.Jpx.Packets;
 using Xunit;
 
-namespace PdfPixel.Tests.Imaging.Jpx;
+namespace PdfPixel.Jpx.Test;
 
 /// <summary>
 /// Covers the bit-stuffing rules of ITU-T T.800 B.10.1. Packet headers are written so that

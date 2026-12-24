@@ -5,7 +5,7 @@ using SkiaSharp;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace PdfPixel.Tests.Imaging.Png;
+namespace PdfPixel.Png.Test;
 
 /// <summary>
 /// Decoding tests for PNG files. Files sharing a prefix in <c>png/</c> store the same image with one

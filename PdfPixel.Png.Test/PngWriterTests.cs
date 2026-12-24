@@ -5,7 +5,7 @@ using PdfPixel.Png;
 using SkiaSharp;
 using Xunit;
 
-namespace PdfPixel.Tests.Imaging.Png;
+namespace PdfPixel.Png.Test;
 
 /// <summary>
 /// Encoding tests for the PNG writer. Corpus images are decoded, written back with each filtering choice and

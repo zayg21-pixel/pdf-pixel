@@ -9,6 +9,7 @@
     <IsPdfPixelPackage Condition="$(PdfPixelPackageIds.Contains(';$(MSBuildProjectName);'))">true</IsPdfPixelPackage>
     <IsPdfPixelPackage Condition="'$(IsPdfPixelPackage)' == ''">false</IsPdfPixelPackage>
     <IsPackable>$(IsPdfPixelPackage)</IsPackable>
+    <IsPdfPixelTest Condition="$(MSBuildProjectName.EndsWith('.Test')) OR $(MSBuildProjectName.EndsWith('.Tests'))">true</IsPdfPixelTest>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(IsPdfPixelPackage)' == 'true'">
@@ -60,6 +61,12 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(IsPdfPixelTest)' == 'true'">
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
   </ItemGroup>
 
 </Project>

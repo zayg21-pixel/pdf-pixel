@@ -2,7 +2,7 @@ using System;
 using PdfPixel.Ccitt;
 using Xunit;
 
-namespace PdfPixel.Tests.Imaging.Ccitt;
+namespace PdfPixel.Ccitt.Test;
 
 /// <summary>
 /// Covers how the fax bit reader recognises the end-of-line marker. ITU-T T.4 lets an encoder

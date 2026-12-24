@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using PdfPixel.Jbig2;
 using Xunit;
 using Xunit.Abstractions;
-namespace PdfPixel.Tests.Imaging.Jbig2;
+namespace PdfPixel.Jbig2.Test;
 
 /// <summary>
 /// Decoding tests for JBIG2 standalone (.jb2) files.

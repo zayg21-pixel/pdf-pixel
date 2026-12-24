@@ -31,11 +31,5 @@ jobs:
       - name: Build
         run: dotnet build PdfPixel.slnx --configuration Release --no-restore -warnaserror
 
-      - name: Test PdfPixel.Tests
-        run: dotnet test PdfPixel.Tests/PdfPixel.Tests.csproj --configuration Release --no-build
-
-      - name: Test PdfPixel.Jpeg.Test
-        run: dotnet test PdfPixel.Jpeg.Test/PdfPixel.Jpeg.Test.csproj --configuration Release --no-build
-
-      - name: Test PdfPixel.PostScript.Test
-        run: dotnet test PdfPixel.PostScript.Test/PdfPixel.PostScript.Test.csproj --configuration Release --no-build
+      - name: Test
+        run: dotnet test PdfPixel.slnx --configuration Release --no-build
