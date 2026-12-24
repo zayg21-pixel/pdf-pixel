@@ -45,9 +45,10 @@ public partial class PostScriptEvaluator
         PostScriptDictionary internalDictionary = new(InternalDictionaryCapacity);
         _state = new PostScriptExecutionState(_systemDict, globalDictionary, userDictionary, internalDictionary, CreateUserParameters());
 
-        foreach (string operatorName in PostScriptName.OperatorNames)
+        foreach (PostScriptOperator operation in PostScriptName.Operators)
         {
-            _systemDict.SetValue(operatorName, new PostScriptBuiltInOperator(operatorName));
+            PostScriptBuiltInOperator builtIn = new(operation);
+            _systemDict.SetValue(builtIn.Name.Text, builtIn);
         }
 
         _systemDict.SetValue(PostScriptSystemNames.True, new PostScriptBoolean(true));
@@ -132,13 +133,13 @@ public partial class PostScriptEvaluator
     }
 
     /// <summary>
-    /// Makes the value of a name in systemdict a procedure that executes the operator of this name, so bind leaves
+    /// Makes the value of an operator's name in systemdict a procedure that executes the operator, so bind leaves
     /// the name as it is and a program can replace it.
     /// </summary>
-    private void DefineProcedure(string operatorName)
+    private void DefineProcedure(PostScriptOperator operation)
     {
-        PostScriptProcedure procedure = new([new PostScriptBuiltInOperator(operatorName)]);
-        _systemDict.SetValue(operatorName, procedure);
+        PostScriptBuiltInOperator builtIn = new(operation);
+        _systemDict.SetValue(builtIn.Name.Text, new PostScriptProcedure([builtIn]));
     }
 
     /// <summary>

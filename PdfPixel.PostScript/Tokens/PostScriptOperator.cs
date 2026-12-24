@@ -481,6 +481,36 @@ public enum PostScriptOperator
     ResourceForAll,
 
     /// <summary>
+    /// The <c>.defineinstance</c> operator, the DefineResource procedure of the standard resource categories.
+    /// It is not part of the language.
+    /// </summary>
+    DefineInstance,
+
+    /// <summary>
+    /// The <c>.undefineinstance</c> operator, the UndefineResource procedure of the standard resource categories.
+    /// It is not part of the language.
+    /// </summary>
+    UndefineInstance,
+
+    /// <summary>
+    /// The <c>.findinstance</c> operator, the FindResource procedure of the standard resource categories.
+    /// It is not part of the language.
+    /// </summary>
+    FindInstance,
+
+    /// <summary>
+    /// The <c>.instancestatus</c> operator, the ResourceStatus procedure of the standard resource categories.
+    /// It is not part of the language.
+    /// </summary>
+    InstanceStatus,
+
+    /// <summary>
+    /// The <c>.instanceforall</c> operator, the ResourceForAll procedure of the standard resource categories.
+    /// It is not part of the language.
+    /// </summary>
+    InstanceForAll,
+
+    /// <summary>
     /// The <c>readonly</c> operator.
     /// </summary>
     ReadOnly,

@@ -110,14 +110,28 @@ public sealed class PostScriptResources
             implementation.SetValue(PostScriptResourceKeys.InstanceType, new PostScriptLiteralName(instanceType));
         }
 
+        implementation.SetValue(PostScriptResourceKeys.DefineResource, new PostScriptBuiltInOperator(PostScriptOperator.DefineInstance));
+        implementation.SetValue(PostScriptResourceKeys.UndefineResource, new PostScriptBuiltInOperator(PostScriptOperator.UndefineInstance));
+        implementation.SetValue(PostScriptResourceKeys.FindResource, new PostScriptBuiltInOperator(PostScriptOperator.FindInstance));
+        implementation.SetValue(PostScriptResourceKeys.ResourceStatus, new PostScriptBuiltInOperator(PostScriptOperator.InstanceStatus));
+        implementation.SetValue(PostScriptResourceKeys.ResourceForAll, new PostScriptBuiltInOperator(PostScriptOperator.InstanceForAll));
+
         Define(_categoryCategory, category, implementation, isGlobal: true);
     }
 
     /// <summary>
-    /// Returns the name of the type the instances of a category must have; null when they can have any type.
+    /// Returns the implementation dictionary of a category. Throws when it does not exist.
     /// </summary>
     /// <param name="category">The name of the category.</param>
-    internal PostScriptToken? FindInstanceType(PostScriptToken category) => FindCategory(category)?.Find(PostScriptResourceKeys.InstanceType);
+    internal PostScriptDictionary GetCategory(PostScriptToken category)
+    {
+        if (PostScriptDictionary.GetKey(category) is not PostScriptLiteralName)
+        {
+            throw new PostScriptException(PostScriptError.TypeCheck, "resource category is not a name: " + category);
+        }
+
+        return FindCategory(category) ?? throw new PostScriptException(PostScriptError.Undefined, "resource category not found: " + category);
+    }
 
     /// <summary>
     /// Finds an instance: a local definition first, unless only the global ones are visible.
@@ -182,7 +196,7 @@ public sealed class PostScriptResources
 
         if (!isCategory)
         {
-            EnsureCategory(category);
+            GetCategory(category);
         }
 
         if (isCategory && !isGlobal)
@@ -195,6 +209,8 @@ public sealed class PostScriptResources
 
         if (isCategory && instance is PostScriptDictionary implementation)
         {
+            // The dictionary of an existing category is read-only and cannot get another name.
+            implementation.EnsureAccess(PostScriptAccessOperation.Modify);
             implementation.Store(new PostScriptLiteralName(PostScriptResourceKeys.Category), PostScriptDictionary.GetKey(key));
         }
 
@@ -250,17 +266,6 @@ public sealed class PostScriptResources
 
         PostScriptDictionary fonts = isGlobalOnly ? GetDefinitions(_globalDefinitions, _fontCategory) : _fonts;
         _systemDictionary.Store(new PostScriptLiteralName(PostScriptSystemNames.FontDirectory), fonts);
-    }
-
-    /// <summary>
-    /// Throws when a category does not exist.
-    /// </summary>
-    internal void EnsureCategory(PostScriptToken category)
-    {
-        if (!HasCategory(category))
-        {
-            throw new PostScriptException(PostScriptError.Undefined, "resource category not found: " + category);
-        }
     }
 
     // A program can keep the dictionary, so its entries are replaced and not the dictionary.

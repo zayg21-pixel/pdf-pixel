@@ -95,12 +95,12 @@ internal sealed class PostScriptTokenizer
             case '[':
             {
                 position++;
-                return new PostScriptExecutableName("[");
+                return new PostScriptExecutableName(PostScriptOperator.ArrayStart);
             }
             case ']':
             {
                 position++;
-                return new PostScriptExecutableName("]");
+                return new PostScriptExecutableName(PostScriptOperator.ArrayEnd);
             }
             case '(':
             {
@@ -109,7 +109,7 @@ internal sealed class PostScriptTokenizer
             case '<' when IsDoubled(data, position):
             {
                 position += 2;
-                return new PostScriptExecutableName("<<");
+                return new PostScriptExecutableName(PostScriptOperator.DictionaryStart);
             }
             case '<' when position + 1 < data.Length && data[position + 1] == (byte)'~':
             {
@@ -122,7 +122,7 @@ internal sealed class PostScriptTokenizer
             case '>' when IsDoubled(data, position):
             {
                 position += 2;
-                return new PostScriptExecutableName(">>");
+                return new PostScriptExecutableName(PostScriptOperator.DictionaryEnd);
             }
             case '>':
             case ')':

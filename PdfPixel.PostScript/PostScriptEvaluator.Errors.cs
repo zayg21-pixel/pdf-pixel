@@ -43,7 +43,7 @@ public partial class PostScriptEvaluator
     /// Returns the handler an error has unless the program replaces it.
     /// </summary>
     private static PostScriptProcedure CreateErrorHandler(string errorName)
-        => new([new PostScriptLiteralName(errorName), new PostScriptBuiltInOperator(".error")]);
+        => new([new PostScriptLiteralName(errorName), new PostScriptBuiltInOperator(PostScriptOperator.RecordError)]);
 
     private void DefineErrorDictionaries()
     {
@@ -52,7 +52,9 @@ public partial class PostScriptEvaluator
             _errorHandlers.SetValue(errorName, CreateErrorHandler(errorName));
         }
 
-        _errorHandlers.SetValue(PostScriptSystemNames.HandleError, new PostScriptBuiltInOperator(PostScriptSystemNames.HandleError));
+        PostScriptBuiltInOperator reportError = new(PostScriptOperator.HandleError);
+        PostScriptLiteralName reportErrorName = new(reportError.Name.Text);
+        _errorHandlers.SetValue(reportErrorName, reportError);
 
         _errorRecord.SetValue(PostScriptErrorKeys.NewError, new PostScriptBoolean(false));
         _errorRecord.SetValue(PostScriptErrorKeys.ErrorName, PostScriptNull.Instance);
@@ -68,11 +70,11 @@ public partial class PostScriptEvaluator
         PostScriptProcedure executeHandler = new(
         [
             _errorHandlers,
-            new PostScriptLiteralName(PostScriptSystemNames.HandleError),
-            new PostScriptBuiltInOperator("get"),
-            new PostScriptBuiltInOperator("exec")
+            reportErrorName,
+            new PostScriptBuiltInOperator(PostScriptOperator.Get),
+            new PostScriptBuiltInOperator(PostScriptOperator.Exec)
         ]);
-        _systemDict.SetValue(PostScriptSystemNames.HandleError, executeHandler);
+        _systemDict.SetValue(reportErrorName, executeHandler);
     }
 
     /// <summary>

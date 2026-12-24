@@ -6,12 +6,12 @@ namespace PdfPixel.PostScript.Tokens;
 public sealed class PostScriptBuiltInOperator : PostScriptToken
 {
     /// <summary>
-    /// Initializes the operator with its name.
+    /// Initializes the object of an operator.
     /// </summary>
-    /// <param name="name">Name of the operator.</param>
-    public PostScriptBuiltInOperator(string name)
+    /// <param name="operation">The operator, not <see cref="PostScriptOperator.Unknown"/>.</param>
+    public PostScriptBuiltInOperator(PostScriptOperator operation)
     {
-        Name = new PostScriptName(name);
+        Name = new PostScriptName(operation);
         IsExecutable = true;
     }
 

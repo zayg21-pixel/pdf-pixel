@@ -84,7 +84,8 @@ public partial class PostScriptEvaluator
 
         if (PostScriptBinaryBlockRecovery.IsStoreOperatorMissing(file))
         {
-            ExecuteName(new PostScriptExecutableName((key is PostScriptLiteralName) ? "def" : "put"), state);
+            PostScriptOperator storeOperator = (key is PostScriptLiteralName) ? PostScriptOperator.Def : PostScriptOperator.Put;
+            ExecuteName(new PostScriptExecutableName(storeOperator), state);
         }
     }
 

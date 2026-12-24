@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace PdfPixel.PostScript.Tokens;
 
@@ -104,6 +105,11 @@ public readonly struct PostScriptName : IEquatable<PostScriptName>
         ["undefineresource"] = PostScriptOperator.UndefineResource,
         ["resourcestatus"] = PostScriptOperator.ResourceStatus,
         ["resourceforall"] = PostScriptOperator.ResourceForAll,
+        [".defineinstance"] = PostScriptOperator.DefineInstance,
+        [".undefineinstance"] = PostScriptOperator.UndefineInstance,
+        [".findinstance"] = PostScriptOperator.FindInstance,
+        [".instancestatus"] = PostScriptOperator.InstanceStatus,
+        [".instanceforall"] = PostScriptOperator.InstanceForAll,
         ["readonly"] = PostScriptOperator.ReadOnly,
         ["executeonly"] = PostScriptOperator.ExecuteOnly,
         ["noaccess"] = PostScriptOperator.NoAccess,
@@ -181,6 +187,8 @@ public readonly struct PostScriptName : IEquatable<PostScriptName>
         [".error"] = PostScriptOperator.RecordError
     };
 
+    private static readonly Dictionary<PostScriptOperator, string> _texts = _operators.ToDictionary(entry => entry.Value, entry => entry.Key);
+
     /// <summary>
     /// Initializes the name from its text.
     /// </summary>
@@ -192,9 +200,24 @@ public readonly struct PostScriptName : IEquatable<PostScriptName>
     }
 
     /// <summary>
-    /// Gets the names of the built-in operators.
+    /// Initializes the name of a built-in operator.
     /// </summary>
-    public static IReadOnlyCollection<string> OperatorNames => _operators.Keys;
+    /// <param name="operation">The operator, not <see cref="PostScriptOperator.Unknown"/>.</param>
+    public PostScriptName(PostScriptOperator operation)
+    {
+        if (!_texts.TryGetValue(operation, out string? text))
+        {
+            throw new ArgumentOutOfRangeException(nameof(operation), operation, "The operator has no name.");
+        }
+
+        Text = text;
+        Operator = operation;
+    }
+
+    /// <summary>
+    /// Gets the built-in operators.
+    /// </summary>
+    public static IReadOnlyCollection<PostScriptOperator> Operators => _operators.Values;
 
     /// <summary>
     /// Gets the bare name as it appears in the PostScript source.

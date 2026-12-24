@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Geometry;
 using PdfPixel.PostScript.Graphics;
+using PdfPixel.PostScript.Names;
 using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokens;
 using System;
@@ -822,7 +823,7 @@ public partial class PostScriptEvaluator
             // Resources
             case PostScriptOperator.FindResource:
             {
-                FindResourceOperator(state);
+                ExecuteResourceProcedure(PostScriptResourceKeys.FindResource, state);
                 break;
             }
             case PostScriptOperator.FindFont:
@@ -852,17 +853,43 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.UndefineResource:
             {
-                UndefineResourceOperator(state);
+                ExecuteResourceProcedure(PostScriptResourceKeys.UndefineResource, state);
                 break;
             }
             case PostScriptOperator.ResourceStatus:
             {
-                ResourceStatusOperator(state);
+                ExecuteResourceProcedure(PostScriptResourceKeys.ResourceStatus, state);
                 break;
             }
             case PostScriptOperator.ResourceForAll:
             {
-                ResourceForAllOperator(state);
+                // Unlike the other resource operators, this one does not bring back the stacks after an error.
+                ExecuteCategoryProcedure(PostScriptResourceKeys.ResourceForAll, state);
+                break;
+            }
+            case PostScriptOperator.DefineInstance:
+            {
+                DefineInstanceOperator(state);
+                break;
+            }
+            case PostScriptOperator.UndefineInstance:
+            {
+                UndefineInstanceOperator(state);
+                break;
+            }
+            case PostScriptOperator.FindInstance:
+            {
+                FindInstanceOperator(state);
+                break;
+            }
+            case PostScriptOperator.InstanceStatus:
+            {
+                InstanceStatusOperator(state);
+                break;
+            }
+            case PostScriptOperator.InstanceForAll:
+            {
+                InstanceForAllOperator(state);
                 break;
             }
             default:

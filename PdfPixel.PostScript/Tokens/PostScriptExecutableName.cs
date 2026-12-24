@@ -18,6 +18,16 @@ public sealed class PostScriptExecutableName : PostScriptToken
     }
 
     /// <summary>
+    /// Initializes the executable name token with the name of a built-in operator.
+    /// </summary>
+    /// <param name="operation">The operator, not <see cref="PostScriptOperator.Unknown"/>.</param>
+    public PostScriptExecutableName(PostScriptOperator operation)
+    {
+        Name = new PostScriptName(operation);
+        IsExecutable = true;
+    }
+
+    /// <summary>
     /// Gets the bare name that will be looked up in the dictionary stack or dispatched as a builtin operator.
     /// </summary>
     public PostScriptName Name { get; }

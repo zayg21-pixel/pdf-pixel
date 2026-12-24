@@ -118,6 +118,36 @@ internal abstract class PostScriptStack<T> where T : PostScriptToken
         return tokens;
     }
 
+    /// <summary>
+    /// Returns the objects on the stack for <see cref="RestoreSnapshot"/>.
+    /// </summary>
+    /// <returns>The objects, the bottommost one first.</returns>
+    public T[] TakeSnapshot()
+    {
+        var snapshot = new T[Count];
+
+        for (int i = 0; i < snapshot.Length; i++)
+        {
+            snapshot[i] = Entries[i].Token;
+        }
+
+        return snapshot;
+    }
+
+    /// <summary>
+    /// Replaces the objects on the stack by the ones it held earlier.
+    /// </summary>
+    /// <param name="snapshot">The earlier objects, the bottommost one first.</param>
+    public void RestoreSnapshot(T[] snapshot)
+    {
+        Count = 0;
+
+        foreach (T token in snapshot)
+        {
+            Push(token);
+        }
+    }
+
     // Arrays of a struct are written without the covariance check an array of tokens needs.
     private protected readonly struct Entry
     {

@@ -1,4 +1,3 @@
-using PdfPixel.PostScript.Names;
 using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokens;
 
@@ -8,10 +7,10 @@ public partial class PostScriptEvaluator
 {
     private void DefineOutputProcedures()
     {
-        DefineProcedure(PostScriptSystemNames.PrintText);
-        DefineProcedure(PostScriptSystemNames.PrintSyntax);
-        DefineProcedure(PostScriptSystemNames.Stack);
-        DefineProcedure(PostScriptSystemNames.Pstack);
+        DefineProcedure(PostScriptOperator.PrintText);
+        DefineProcedure(PostScriptOperator.PrintSyntax);
+        DefineProcedure(PostScriptOperator.Stack);
+        DefineProcedure(PostScriptOperator.Pstack);
     }
 
     private void PrintOperator(PostScriptOperandStack stack)
