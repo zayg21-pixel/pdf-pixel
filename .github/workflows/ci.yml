@@ -36,3 +36,6 @@ jobs:
 
       - name: Test PdfPixel.Jpeg.Test
         run: dotnet test PdfPixel.Jpeg.Test/PdfPixel.Jpeg.Test.csproj --configuration Release --no-build
+
+      - name: Test PdfPixel.PostScript.Test
+        run: dotnet test PdfPixel.PostScript.Test/PdfPixel.PostScript.Test.csproj --configuration Release --no-build

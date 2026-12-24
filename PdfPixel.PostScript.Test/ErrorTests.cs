@@ -1,0 +1,52 @@
+using Xunit;
+
+namespace PdfPixel.PostScript.Test;
+
+public class ErrorTests
+{
+    [Theory]
+    [InlineData("errordict /configurationerror known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /dictfull known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /dictstackoverflow known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /dictstackunderflow known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /execstackoverflow known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /interrupt known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /invalidaccess known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /invalidexit known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /invalidfileaccess known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /invalidfont known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /invalidrestore known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /ioerror known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /limitcheck known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /nocurrentpoint known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /rangecheck known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /stackoverflow known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /stackunderflow known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /syntaxerror known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /timeout known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /typecheck known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /undefined known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /undefinedfilename known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /undefinedresource known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /undefinedresult known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /unmatchedmark known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /unregistered known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /VMerror known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict /handleerror known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("systemdict /handleerror known", "true", Skip = PostScriptProgram.NotImplemented)]
+
+    [InlineData("{1 0 idiv} stopped pop $error /errorname get", "1 0 /undefinedresult", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("{1 0 idiv} stopped pop $error /command get", "1 0 --idiv--", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("{1 0 idiv} stopped pop $error /newerror get", "1 0 true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("{end} stopped pop $error /errorname get", "/dictstackunderflow", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("{/f {f 1} def f} stopped clear $error /errorname get", "/execstackoverflow", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("{true exit} stopped pop $error /errorname get", "true /invalidexit", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("{(a) noaccess 0 get} stopped pop $error /errorname get exch pop exch pop", "/invalidaccess", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("{newpath currentpoint} stopped pop $error /errorname get", "/nocurrentpoint", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("{[1] 1 get} stopped pop $error /errorname get exch pop exch pop", "/rangecheck", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("{pop} stopped pop $error /errorname get", "/stackunderflow", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("{true 1 add} stopped pop $error /errorname get", "true 1 /typecheck", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("{nosuchname} stopped pop $error /errorname get", "/undefined", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("{1 counttomark} stopped pop $error /errorname get", "1 /unmatchedmark", Skip = PostScriptProgram.NotImplemented)]
+    public void Result(string program, string operands) => Assert.Equal(operands, PostScriptProgram.Run(program));
+}

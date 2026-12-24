@@ -70,6 +70,7 @@ Open items by project. Levels in brackets are the ones given in the code comment
 
 ## PdfPixel.Tests
 
+- Split into dedicated test projects, add a script that runs all tests, and use it instead of the individual test commands in the contribution guide and CI ([CONTRIBUTING.md](CONTRIBUTING.md), [ci.yml](.github/workflows/ci.yml))
 - [MEDIUM] JPX: cover RGN ([JpxDecodingTests.cs](PdfPixel.Tests/Imaging/Jpx/JpxDecodingTests.cs))
 - [MEDIUM] JPX: cover grayscale, 4-component, signed and non-8-bit images ([JpxDecodingTests.cs](PdfPixel.Tests/Imaging/Jpx/JpxDecodingTests.cs))
 

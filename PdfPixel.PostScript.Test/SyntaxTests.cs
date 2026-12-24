@@ -1,0 +1,62 @@
+using System;
+using Xunit;
+
+namespace PdfPixel.PostScript.Test;
+
+public class SyntaxTests
+{
+    [Theory]
+    [InlineData("123 -98 43445 0 +17", "123 -98 43445 0 17")]
+    [InlineData("-.002 34.5 -3.62 123.6e10 1E-5 -1. 0.0", "-0.002 34.5 -3.62 1.236E+12 1E-05 -1.0 0.0")]
+    [InlineData("8#1777 16#FFFE 2#1000", "1023 65534 8")]
+    [InlineData("36#zZ", "1295")]
+    [InlineData("16#FFFFFFFF", "-1")]
+    [InlineData("2147483647 2147483648", "2147483647 2147483648.0")]
+
+    [InlineData("(This is a string)", "(This is a string)")]
+    [InlineData("(balanced (parentheses) are fine)", "(balanced \\(parentheses\\) are fine)")]
+    [InlineData("(\\101\\102)", "(AB)")]
+    [InlineData("(\\53)", "(+)")]
+    [InlineData("(a\\(b\\)\\\\)", "(a\\(b\\)\\\\)")]
+    [InlineData("(\\n\\r\\t\\b\\f)", "(\n\r\t\b\f)")]
+    [InlineData("(two \\\nlines)", "(two lines)")]
+    [InlineData("(a\\qb)", "(aqb)")]
+
+    [InlineData("<901fa3> length", "3", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("<41 42>", "(AB)")]
+    [InlineData("<414>", "(A@)")]
+
+    [InlineData("<~87cURDZ~>", "(Hello)", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("<~z~> length", "4", Skip = PostScriptProgram.NotImplemented)]
+
+    [InlineData("/abc /Offset /$$ /23A /13-456 /a.b /@pattern", "/abc /Offset /$$ /23A /13-456 /a.b /@pattern")]
+    [InlineData("/ length", "0", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("/a 1 def /A 2 def a A", "1 2")]
+
+    [InlineData("/a 5 def /f {//a} def /a 6 def f", "5", Skip = PostScriptProgram.NotImplemented)]
+
+    [InlineData("{add 2 div}", "{add 2 div}")]
+    [InlineData("{1 {2 3} 4} length", "3", Skip = PostScriptProgram.NotImplemented)]
+
+    [InlineData("1 % comment\n2", "1 2")]
+    [InlineData("1%comment\n2", "1 2")]
+    [InlineData("(%not a comment)", "(%not a comment)")]
+
+    [InlineData("1 dict begin /true 5 def true end", "5")]
+    public void Result(string program, string operands) => Assert.Equal(operands, PostScriptProgram.Run(program));
+
+    [Theory]
+    [InlineData("16#100000000")]
+
+    [InlineData("(abc")]
+
+    [InlineData("<4x>")]
+
+    [InlineData("//nosuchname", Skip = PostScriptProgram.NotImplemented)]
+
+    [InlineData("{1")]
+    [InlineData("1 }")]
+
+    [InlineData("nosuchname", Skip = PostScriptProgram.UnknownNamesAccepted)]
+    public void Error(string program) => Assert.Throws<InvalidOperationException>(() => PostScriptProgram.Run(program));
+}
