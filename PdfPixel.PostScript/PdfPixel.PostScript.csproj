@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Description>PostScript tokenizer, expression compiler and evaluator for .NET. A standalone managed implementation with no rendering dependencies, used by PdfPixel for Type 4 (PostScript calculator) functions and Type 1 font programs.</Description>
+    <Description>PostScript tokenizer and evaluator for .NET. A standalone managed implementation with no rendering dependencies, used by PdfPixel for Type 4 (PostScript calculator) functions and Type 1 font programs.</Description>
     <PackageTags>postscript;interpreter;tokenizer;evaluator</PackageTags>
   </PropertyGroup>
 

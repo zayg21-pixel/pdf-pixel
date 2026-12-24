@@ -15,8 +15,7 @@ Open items by project. Levels in brackets are the ones given in the code comment
 ## PdfPixel.PostScript
 
 - [LOW] Early binding of `bind` ([PostScriptEvaluator.Flow.cs](PdfPixel.PostScript/PostScriptEvaluator.Flow.cs))
-- Interpreter is about 20 times slower than a compiled function: 260 ns against 11 ns for `{ 360 mul sin 2 div exch 360 mul sin 2 div add }`; find out why ([PostScriptEvaluator.cs](PdfPixel.PostScript/PostScriptEvaluator.cs))
-- `bitshift`: a shift by 32 or more gives the wrong result, and a right shift of a negative number shifts in ones instead of zeros; the compiler too ([PostScriptEvaluator.Math.cs](PdfPixel.PostScript/PostScriptEvaluator.Math.cs), [PostScriptExpressionCompiler.Logic.cs](PdfPixel.PostScript/Compiler/PostScriptExpressionCompiler.Logic.cs))
+- `bitshift`: a shift by 32 or more gives the wrong result, and a right shift of a negative number shifts in ones instead of zeros; PDF functions too ([PostScriptEvaluator.Math.cs](PdfPixel.PostScript/PostScriptEvaluator.Math.cs), [PostScriptInstructionEvaluator.cs](PdfPixel.PostScript/Compiler/PostScriptInstructionEvaluator.cs))
 - `exit` and `stop`: the rest of the procedure still runs, and `exit` leaves all nested loops instead of the innermost ([PostScriptEvaluator.Flow.cs](PdfPixel.PostScript/PostScriptEvaluator.Flow.cs))
 - `eq`: a string compared with a name or a number throws ([PostScriptString.cs](PdfPixel.PostScript/Tokens/PostScriptString.cs))
 - `cvi` and `cvr`: a string operand throws instead of being read as a number ([PostScriptEvaluator.Math.cs](PdfPixel.PostScript/PostScriptEvaluator.Math.cs))

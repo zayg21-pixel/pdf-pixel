@@ -4,9 +4,7 @@ using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.PostScript;
 using PdfPixel.PostScript.Compiler;
-using PdfPixel.PostScript.Tokens;
 using System;
-using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -14,31 +12,23 @@ namespace PdfPixel.Functions;
 
 /// <summary>
 /// Represents a PDF PostScript Calculator function (Type 4).
-/// Implements evaluation using a restricted PostScript interpreter.
 /// </summary>
 public sealed class PostScriptPdfFunction : PdfFunction
 {
-    private readonly PostScriptEvaluator _evaluator;
-    private readonly PostScriptFunction? _compiled;
+    private readonly PostScriptInstructionEvaluator _evaluator;
     private readonly float[] _clampedInput;
-    private readonly ILogger<PostScriptPdfFunction> _logger;
-    private bool _isFailureLogged;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PostScriptPdfFunction"/> class.
     /// </summary>
-    /// <param name="evaluator">The PostScript expression evaluator.</param>
     /// <param name="domain">Domain entries.</param>
     /// <param name="range">Range entries.</param>
-    /// <param name="compiled">Compiled function producing all outputs, or null to evaluate by the evaluator.</param>
-    /// <param name="logger">Logger for evaluation failures.</param>
-    private PostScriptPdfFunction(PostScriptEvaluator evaluator, PdfRange[] domain, PdfRange[] range, PostScriptFunction? compiled, ILogger<PostScriptPdfFunction> logger)
+    /// <param name="evaluator">Evaluator producing all outputs.</param>
+    private PostScriptPdfFunction(PdfRange[] domain, PdfRange[] range, PostScriptInstructionEvaluator evaluator)
         : base(domain.Length, range.Length, domain, range)
     {
-        _evaluator = evaluator ?? throw new ArgumentNullException(nameof(evaluator));
-        _compiled = compiled;
+        _evaluator = evaluator;
         _clampedInput = new float[domain.Length];
-        _logger = logger;
     }
 
     /// <inheritdoc />
@@ -51,57 +41,9 @@ public sealed class PostScriptPdfFunction : PdfFunction
             Unsafe.Add(ref clampedInput, inputIndex) = Domain[inputIndex].Clamp(Unsafe.Add(ref input, inputIndex));
         }
 
-        // Fast path: compiled vector function if available.
-        if (_compiled != null)
-        {
-            _compiled(ref clampedInput, ref output);
-        }
-        else
-        {
-            Interpret(ref output);
-        }
+        _evaluator.Evaluate(ref clampedInput, ref output);
 
         ClampOutput(ref output);
-    }
-
-    private void Interpret(ref float output)
-    {
-        PostScriptOperandStack stack = new();
-
-        foreach (float value in _clampedInput)
-        {
-            stack.Push(new PostScriptNumber(value));
-        }
-
-        try
-        {
-            _evaluator.EvaluateTokens(stack);
-        }
-        catch (InvalidOperationException exception)
-        {
-            stack.Clear();
-
-            if (!_isFailureLogged)
-            {
-                _isFailureLogged = true;
-                _logger.LogWarning(exception, "A PostScript function failed for some of its inputs; it gives zeros for them.");
-            }
-        }
-
-        int start = stack.Count - OutputCount;
-
-        for (int outputIndex = 0; outputIndex < OutputCount; outputIndex++)
-        {
-            int stackIndex = start + outputIndex;
-            float result = 0f;
-
-            if (stackIndex >= 0 && stack[stackIndex] is PostScriptNumber number)
-            {
-                result = number.Number;
-            }
-
-            Unsafe.Add(ref output, outputIndex) = result;
-        }
     }
 
     /// <summary>
@@ -138,26 +80,18 @@ public sealed class PostScriptPdfFunction : PdfFunction
             return null;
         }
 
-        PostScriptEvaluator evaulator = new(streamBlock.Span, appendExec: true, functionObject.Document.LoggerFactory.CreateLogger<PostScriptEvaluator>());
+        PostScriptEvaluator program = new(streamBlock.Span, appendExec: true, functionObject.Document.LoggerFactory.CreateLogger<PostScriptEvaluator>());
         PdfRange[] domainRanges = PdfRange.FromArray(domain);
         PdfRange[] outputRanges = PdfRange.FromArray(range);
+        PostScriptInstructionEvaluator? evaluator = program.Compile(domainRanges.Length, outputRanges.Length);
 
-        List<string> parameterNames = new(capacity: domainRanges.Length);
-        for (int i = 0; i < domainRanges.Length; i++)
+        if (evaluator == null)
         {
-            parameterNames.Add((i == 0) ? "x" : "x" + i);
-        }
-
-        PostScriptCompilationResult compilation = evaulator.Compile(parameterNames, outputRanges.Length);
-
-        ILogger<PostScriptPdfFunction> logger = functionObject.Document.LoggerFactory.CreateLogger<PostScriptPdfFunction>();
-
-        if (compilation.Status == PostScriptCompilationStatus.Invalid)
-        {
+            ILogger<PostScriptPdfFunction> logger = functionObject.Document.LoggerFactory.CreateLogger<PostScriptPdfFunction>();
             logger.LogWarning("PostScript function {Reference} is not valid; it is ignored.", functionObject.Reference);
             return null;
         }
 
-        return new PostScriptPdfFunction(evaulator, domainRanges, outputRanges, compilation.Function, logger);
+        return new PostScriptPdfFunction(domainRanges, outputRanges, evaluator);
     }
 }

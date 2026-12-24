@@ -56,13 +56,13 @@ public partial class PostScriptEvaluator
     }
 
     /// <summary>
-    /// Compiles the root tokens (procedure) into a math-only vector delegate using expression trees.
+    /// Compiles the root tokens (procedure) into a math-only function.
     /// Only supports operators used by PDF PostScript functions.
     /// </summary>
-    /// <param name="parameterNames">Input parameter names in order.</param>
+    /// <param name="inputCount">Number of values on the stack when the procedure starts.</param>
     /// <param name="outputCount">Number of values the procedure leaves.</param>
-    /// <returns>The compiled delegate, or the reason there is none.</returns>
-    public PostScriptCompilationResult Compile(IReadOnlyList<string> parameterNames, int outputCount)
+    /// <returns>The evaluator of the function, or null when the procedure is not a valid function.</returns>
+    public PostScriptInstructionEvaluator? Compile(int inputCount, int outputCount)
     {
         // The root program should have a single procedure to execute (due to appended exec).
         // Extract the first procedure or build a synthetic one from tokens.
@@ -82,8 +82,13 @@ public partial class PostScriptEvaluator
             rootProc = new PostScriptProcedure(_tokens.ToList());
         }
 
-        PostScriptExpressionCompiler compiler = new();
-        return compiler.CompileMath(rootProc, parameterNames, outputCount);
+        PostScriptInstructionBuilder builder = new();
+        if (!builder.TryAppend(rootProc))
+        {
+            return null;
+        }
+
+        return new PostScriptInstructionEvaluator(builder.Instructions, inputCount, outputCount, _logger);
     }
 
     /// <summary>
