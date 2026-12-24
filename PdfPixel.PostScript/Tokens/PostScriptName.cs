@@ -60,6 +60,10 @@ public readonly struct PostScriptName : IEquatable<PostScriptName>
         ["cleartomark"] = PostScriptOperator.ClearToMark,
         ["stack"] = PostScriptOperator.Stack,
         ["pstack"] = PostScriptOperator.Pstack,
+        ["="] = PostScriptOperator.PrintText,
+        ["=="] = PostScriptOperator.PrintSyntax,
+        ["print"] = PostScriptOperator.Print,
+        ["flush"] = PostScriptOperator.Flush,
         ["exec"] = PostScriptOperator.Exec,
         ["if"] = PostScriptOperator.If,
         ["ifelse"] = PostScriptOperator.IfElse,
@@ -228,9 +232,6 @@ public readonly struct PostScriptName : IEquatable<PostScriptName>
         return (Text == null) ? 0 : StringComparer.Ordinal.GetHashCode(Text);
     }
 
-    /// <inheritdoc />
-    public override string ToString() => Text;
-
     /// <summary>
     /// Returns true when both names are equal.
     /// </summary>
@@ -240,4 +241,7 @@ public readonly struct PostScriptName : IEquatable<PostScriptName>
     /// Returns true when the names are not equal.
     /// </summary>
     public static bool operator !=(in PostScriptName left, in PostScriptName right) => !left.Equals(right);
+
+    /// <inheritdoc />
+    public override string ToString() => Text;
 }

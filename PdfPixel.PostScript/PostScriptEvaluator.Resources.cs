@@ -21,27 +21,21 @@ public partial class PostScriptEvaluator
 
     private void DefineFontValues()
     {
-        DefineEncoding(PostScriptSystemNames.StandardEncoding, PostScriptEncodings.CreateStandardEncoding());
-        DefineEncoding(PostScriptSystemNames.IsoLatin1Encoding, PostScriptEncodings.CreateIsoLatin1Encoding());
+        DefineEncoding(PostScriptSystemNames.StandardEncoding, PostScriptEncodings.StandardEncoding);
+        DefineEncoding(PostScriptSystemNames.IsoLatin1Encoding, PostScriptEncodings.IsoLatin1Encoding);
 
-        // findfont is a procedure, so bind leaves its name as it is and a program can replace it.
-        PostScriptProcedure findFont = new([new PostScriptBuiltInOperator(PostScriptSystemNames.FindFont)]);
-        _systemDict.SetValue(PostScriptSystemNames.FindFont, findFont);
+        DefineProcedure(PostScriptSystemNames.FindFont);
     }
 
     /// <summary>
     /// Defines an encoding every program can use, as a resource and as a name in systemdict.
     /// </summary>
-    private void DefineEncoding(string name, PostScriptArray encoding)
+    private void DefineEncoding(string name, PostScriptToken encoding)
     {
-        encoding.SharedValue.IsGlobal = true;
+        PostScriptLiteralName key = new(name);
 
-        PostScriptToken resource = Resources.Define(
-            PostScriptResourceCategory.Encoding.ToLiteralName(),
-            new PostScriptLiteralName(name),
-            encoding,
-            isGlobal: true);
-        _systemDict.SetValue(name, resource);
+        Resources.Define(PostScriptResourceCategory.Encoding.ToLiteralName(), key, encoding, isGlobal: true);
+        _systemDict.SetValue(key, encoding);
     }
 
     private static PostScriptToken PopResourceCategory(PostScriptExecutionState state)

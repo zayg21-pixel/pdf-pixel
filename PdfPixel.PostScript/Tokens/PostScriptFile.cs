@@ -32,5 +32,5 @@ public sealed class PostScriptFile : PostScriptToken
     public override int GetHashCode() => RuntimeHelpers.GetHashCode(Value);
 
     /// <inheritdoc />
-    public override string ToString() => "File";
+    public override string ToString() => "-file-";
 }

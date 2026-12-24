@@ -26,11 +26,6 @@ public sealed class PostScriptExecutableName : PostScriptToken
     public override PostScriptToken WithExecutable(bool isExecutable) => isExecutable ? this : new PostScriptLiteralName(Name.Text);
 
     /// <summary>
-    /// Returns a diagnostic string showing the executable name enclosed in braces.
-    /// </summary>
-    public override string ToString() => "ExecutableName: {" + Name.Text + "}";
-
-    /// <summary>
     /// Returns true when <paramref name="other"/> is a name or a string with the same characters.
     /// </summary>
     public override bool EqualsToken(PostScriptToken other)
@@ -47,4 +42,7 @@ public sealed class PostScriptExecutableName : PostScriptToken
     /// Returns a hash code of the characters, the same as that of an equal literal name or string.
     /// </summary>
     public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(Name.Text);
+
+    /// <inheritdoc />
+    public override string ToString() => Name.Text;
 }

@@ -24,6 +24,11 @@ internal static class PostScriptSystemNames
     public const string SharedFontDirectory = "SharedFontDirectory";
     public const string FindFont = "findfont";
 
+    public const string PrintText = "=";
+    public const string PrintSyntax = "==";
+    public const string Stack = "stack";
+    public const string Pstack = "pstack";
+
     public const string StandardEncoding = "StandardEncoding";
     public const string IsoLatin1Encoding = "ISOLatin1Encoding";
 

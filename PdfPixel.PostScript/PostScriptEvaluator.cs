@@ -17,6 +17,7 @@ namespace PdfPixel.PostScript;
 public partial class PostScriptEvaluator
 {
     private readonly ILogger<PostScriptEvaluator> _logger;
+    private readonly IPostScriptOutput? _output;
     private readonly PostScriptExecutionState _state;
 
     private readonly PostScriptDictionary _systemDict = new();
@@ -32,9 +33,11 @@ public partial class PostScriptEvaluator
     /// Initializes the evaluator.
     /// </summary>
     /// <param name="logger">Logger for diagnostic and warning output during evaluation.</param>
-    public PostScriptEvaluator(ILogger<PostScriptEvaluator> logger)
+    /// <param name="output">Receives what the programs print, or null to discard it.</param>
+    public PostScriptEvaluator(ILogger<PostScriptEvaluator> logger, IPostScriptOutput? output = null)
     {
         _logger = logger;
+        _output = output;
 
         PostScriptDictionary globalDictionary = new();
         globalDictionary.SharedValue.IsGlobal = true;
@@ -60,6 +63,7 @@ public partial class PostScriptEvaluator
         DefineSystemValues();
         DefineErrorDictionaries();
         DefineFontValues();
+        DefineOutputProcedures();
     }
 
     /// <summary>
@@ -128,6 +132,16 @@ public partial class PostScriptEvaluator
     }
 
     /// <summary>
+    /// Makes the value of a name in systemdict a procedure that executes the operator of this name, so bind leaves
+    /// the name as it is and a program can replace it.
+    /// </summary>
+    private void DefineProcedure(string operatorName)
+    {
+        PostScriptProcedure procedure = new([new PostScriptBuiltInOperator(operatorName)]);
+        _systemDict.SetValue(operatorName, procedure);
+    }
+
+    /// <summary>
     /// Evaluate the tokens of a procedure.
     /// </summary>
     private void EvaluateTokens(in ReadOnlySpan<PostScriptToken> tokens, PostScriptExecutionState state)
@@ -182,12 +196,12 @@ public partial class PostScriptEvaluator
             //     fileposition, setfileposition, resetfile, flushfile, write, writestring, writehexstring,
             //     deletefile, renamefile, filenameforall
             //   Binary objects: printobject, writeobject, setobjectformat, currentobjectformat, defineusername
-            //   Fonts: scalefont, makefont, composefont
+            //   Fonts: scalefont, makefont, composefont (only with CMaps that are already resources: getting them from
+            //     CMap files, and applying the font matrices a CMap has, needs a CMap parser)
             // Can be implemented with fixed or simple answers:
             //   System: setsystemparams, currentsystemparams, setdevparams, currentdevparams, start, startjob, serverdict,
             //     executive, echo, prompt
             //   Font cache: cachestatus, setcachelimit, setcacheparams, currentcacheparams, ucachestatus, setucacheparams
-            //   Output: =, ==, print, flush
             _logger.LogWarning("Unsupported PostScript operator/name: {Operator}", name.Name.Text);
             // push as literal name instead
             state.Stack.Push(new PostScriptLiteralName(name.Name.Text));

@@ -17,11 +17,6 @@ public sealed class PostScriptBoolean : PostScriptToken
     public bool BooleanValue { get; }
 
     /// <summary>
-    /// Returns a diagnostic string showing the boolean value as "true" or "false".
-    /// </summary>
-    public override string ToString() => "Boolean: " + (BooleanValue ? "true" : "false");
-
-    /// <summary>
     /// Returns true when <paramref name="other"/> is a boolean token with the same value.
     /// </summary>
     public override bool EqualsToken(PostScriptToken other) => other is PostScriptBoolean b && BooleanValue == b.BooleanValue;
@@ -86,4 +81,7 @@ public sealed class PostScriptBoolean : PostScriptToken
     /// </summary>
     /// <returns>A new <see cref="PostScriptBoolean"/> that is the logical negation of this token.</returns>
     public override PostScriptToken LogicalNot() => new PostScriptBoolean(!BooleanValue);
+
+    /// <inheritdoc />
+    public override string ToString() => BooleanValue ? "true" : "false";
 }

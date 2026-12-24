@@ -30,11 +30,6 @@ public sealed class PostScriptSave : PostScriptToken
     internal bool IsGlobalAllocation { get; }
 
     /// <summary>
-    /// Returns the diagnostic string "Save".
-    /// </summary>
-    public override string ToString() => "Save";
-
-    /// <summary>
     /// Returns true only when <paramref name="other"/> is a save object sharing the saved values of this one.
     /// </summary>
     public override bool EqualsToken(PostScriptToken other) => other is PostScriptSave save && ReferenceEquals(Values, save.Values);
@@ -43,4 +38,7 @@ public sealed class PostScriptSave : PostScriptToken
     /// Returns a hash code based on the identity of the saved values.
     /// </summary>
     public override int GetHashCode() => RuntimeHelpers.GetHashCode(Values);
+
+    /// <inheritdoc />
+    public override string ToString() => "-save-";
 }

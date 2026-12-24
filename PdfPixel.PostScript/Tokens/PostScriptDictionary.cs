@@ -46,11 +46,6 @@ public sealed class PostScriptDictionary : PostScriptComposite
     public override PostScriptValue SharedValue => _value;
 
     /// <summary>
-    /// Returns a diagnostic string showing the number of entries and the current access level.
-    /// </summary>
-    public override string ToString() => "Dictionary(count=" + Entries.Count + ", access=" + AccessLevel + ")";
-
-    /// <summary>
     /// Returns true only when <paramref name="other"/> is a dictionary sharing the entries of this one.
     /// </summary>
     public override bool EqualsToken(PostScriptToken other) => other is PostScriptDictionary dictionary && ReferenceEquals(_value, dictionary._value);
@@ -199,4 +194,7 @@ public sealed class PostScriptDictionary : PostScriptComposite
             _value.AddEntries(source._value);
         }
     }
+
+    /// <inheritdoc />
+    public override string ToString() => "-dict-";
 }

@@ -75,53 +75,53 @@ public class ErrorTests
     public void Result(string program, string operands) => Assert.Equal(operands, PostScriptProgram.Run(program));
 
     [Theory]
-    [InlineData("end", "dictstackunderflow", "Operator: --end--")]
+    [InlineData("end", "dictstackunderflow", "--end--")]
 
-    [InlineData("/f {f 1} def f", "execstackoverflow", "Procedure(count=2, access=Normal)")]
+    [InlineData("/f {f 1} def f", "execstackoverflow", "{f 1}")]
 
-    [InlineData("(a) noaccess 0 get", "invalidaccess", "Operator: --get--")]
-    [InlineData("true {1} noaccess if", "invalidaccess", "Operator: --if--")]
-    [InlineData("/f {1} noaccess def f", "invalidaccess", "Procedure(count=1, access=NoAccess)")]
+    [InlineData("(a) noaccess 0 get", "invalidaccess", "--get--")]
+    [InlineData("true {1} noaccess if", "invalidaccess", "--if--")]
+    [InlineData("/f {1} noaccess def f", "invalidaccess", "-array-")]
 
-    [InlineData("exit", "invalidexit", "Operator: --exit--")]
-    [InlineData("{{exit} stopped {end} if} loop", "dictstackunderflow", "Operator: --end--")]
+    [InlineData("exit", "invalidexit", "--exit--")]
+    [InlineData("{{exit} stopped {end} if} loop", "dictstackunderflow", "--end--")]
 
-    [InlineData("save [1] exch restore", "invalidrestore", "Operator: --restore--")]
+    [InlineData("save [1] exch restore", "invalidrestore", "--restore--")]
 
-    [InlineData("2147483647 array", "limitcheck", "Operator: --array--")]
-    [InlineData("(1e400) cvr", "limitcheck", "Operator: --cvr--")]
-    [InlineData("1e400", "limitcheck", "File")]
+    [InlineData("2147483647 array", "limitcheck", "--array--")]
+    [InlineData("(1e400) cvr", "limitcheck", "--cvr--")]
+    [InlineData("1e400", "limitcheck", "-file-")]
 
-    [InlineData("[1] 1 get", "rangecheck", "Operator: --get--")]
-    [InlineData("-1 sqrt", "rangecheck", "Operator: --sqrt--")]
-    [InlineData("0 ln", "rangecheck", "Operator: --ln--")]
-    [InlineData("0 log", "rangecheck", "Operator: --log--")]
+    [InlineData("[1] 1 get", "rangecheck", "--get--")]
+    [InlineData("-1 sqrt", "rangecheck", "--sqrt--")]
+    [InlineData("0 ln", "rangecheck", "--ln--")]
+    [InlineData("0 log", "rangecheck", "--log--")]
 
-    [InlineData("pop", "stackunderflow", "Operator: --pop--")]
-    [InlineData("true {pop} if", "stackunderflow", "Operator: --pop--")]
+    [InlineData("pop", "stackunderflow", "--pop--")]
+    [InlineData("true {pop} if", "stackunderflow", "--pop--")]
 
-    [InlineData("{1", "syntaxerror", "File")]
-    [InlineData("(1 {2) cvx exec", "syntaxerror", "String: \"1 {2\"")]
-    [InlineData("({2) token", "syntaxerror", "Operator: --token--")]
+    [InlineData("{1", "syntaxerror", "-file-")]
+    [InlineData("(1 {2) cvx exec", "syntaxerror", "(1 {2)")]
+    [InlineData("({2) token", "syntaxerror", "--token--")]
 
-    [InlineData("true 1 add", "typecheck", "Operator: --add--")]
-    [InlineData("(abc) cvi", "typecheck", "Operator: --cvi--")]
+    [InlineData("true 1 add", "typecheck", "--add--")]
+    [InlineData("(abc) cvi", "typecheck", "--cvi--")]
 
-    [InlineData("//nosuchname", "undefined", "ExecutableName: {nosuchname}")]
-    [InlineData("{1 {//nosuchname}}", "undefined", "ExecutableName: {nosuchname}")]
-    [InlineData("1 dict /a get", "undefined", "Operator: --get--")]
-    [InlineData("/F /NoSuchCategory findresource", "undefined", "Operator: --findresource--")]
+    [InlineData("//nosuchname", "undefined", "nosuchname")]
+    [InlineData("{1 {//nosuchname}}", "undefined", "nosuchname")]
+    [InlineData("1 dict /a get", "undefined", "--get--")]
+    [InlineData("/F /NoSuchCategory findresource", "undefined", "--findresource--")]
 
-    [InlineData("/NoSuchResource /Generic findresource", "undefinedresource", "Operator: --findresource--")]
+    [InlineData("/NoSuchResource /Generic findresource", "undefinedresource", "--findresource--")]
 
-    [InlineData("1 0 idiv", "undefinedresult", "Operator: --idiv--")]
+    [InlineData("1 0 idiv", "undefinedresult", "--idiv--")]
 
-    [InlineData("1 counttomark", "unmatchedmark", "Operator: --counttomark--")]
+    [InlineData("1 counttomark", "unmatchedmark", "--counttomark--")]
 
-    [InlineData("errordict /typecheck {1 0 idiv} put 1 true add", "undefinedresult", "Operator: --idiv--")]
-    [InlineData("errordict /typecheck /add load put 1 true add", "typecheck", "Operator: --add--")]
-    [InlineData("errordict /execstackoverflow {f 1} put /f {f 1} def f", "execstackoverflow", "Procedure(count=2, access=Normal)")]
-    [InlineData("$error readonly pop true 1 add", "invalidaccess", "Operator: --.error--")]
+    [InlineData("errordict /typecheck {1 0 idiv} put 1 true add", "undefinedresult", "--idiv--")]
+    [InlineData("errordict /typecheck /add load put 1 true add", "typecheck", "--add--")]
+    [InlineData("errordict /execstackoverflow {f 1} put /f {f 1} def f", "execstackoverflow", "{f 1}")]
+    [InlineData("$error readonly pop true 1 add", "invalidaccess", "--.error--")]
     public void Error(string program, string errorName, string command)
     {
         PostScriptException error = Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));
@@ -135,6 +135,16 @@ public class ErrorTests
     {
         PostScriptException error = Assert.Throws<PostScriptException>(() => PostScriptProgram.Run("true 1 add"));
 
-        Assert.Equal("typecheck: expected PostScriptNumber, got Boolean: true (Operator: --add--)", error.Message);
+        Assert.Equal("typecheck: expected PostScriptNumber, got true (--add--)", error.Message);
+    }
+
+    [Fact]
+    public void LongMessage()
+    {
+        PostScriptException error = Assert.Throws<PostScriptException>(() => PostScriptProgram.Run("10000 array 1 add"));
+
+        Assert.StartsWith("typecheck: expected PostScriptNumber, got [null null", error.Message);
+        Assert.EndsWith("... (--add--)", error.Message);
+        Assert.InRange(error.Message.Length, 200, 250);
     }
 }

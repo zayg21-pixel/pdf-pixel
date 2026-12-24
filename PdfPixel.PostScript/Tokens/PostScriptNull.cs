@@ -23,5 +23,5 @@ public sealed class PostScriptNull : PostScriptToken
     public override int GetHashCode() => typeof(PostScriptNull).GetHashCode();
 
     /// <inheritdoc />
-    public override string ToString() => "Null";
+    public override string ToString() => "null";
 }

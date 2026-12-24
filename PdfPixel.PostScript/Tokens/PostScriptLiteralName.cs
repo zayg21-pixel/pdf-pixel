@@ -22,11 +22,6 @@ public sealed class PostScriptLiteralName : PostScriptToken
     public override PostScriptToken WithExecutable(bool isExecutable) => isExecutable ? new PostScriptExecutableName(Name) : this;
 
     /// <summary>
-    /// Returns a diagnostic string showing the literal name enclosed in quotes.
-    /// </summary>
-    public override string ToString() => "LiteralName: {\"" + Name + "\"}";
-
-    /// <summary>
     /// Returns true when <paramref name="other"/> is a name or a string with the same characters.
     /// </summary>
     public override bool EqualsToken(PostScriptToken other)
@@ -44,4 +39,7 @@ public sealed class PostScriptLiteralName : PostScriptToken
     /// Returns a hash code derived from the name string using ordinal comparison rules.
     /// </summary>
     public override int GetHashCode() => (Name == null) ? 0 : StringComparer.Ordinal.GetHashCode(Name);
+
+    /// <inheritdoc />
+    public override string ToString() => "/" + Name;
 }

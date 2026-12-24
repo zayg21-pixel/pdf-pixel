@@ -251,8 +251,7 @@ public abstract class PostScriptToken : IEquatable<PostScriptToken>
     public override abstract int GetHashCode();
 
     /// <summary>
-    /// Returns a diagnostic string representation of the token.
-    /// Derived types override this for specific formatting.
+    /// Returns the object in PostScript syntax. An object without a syntax or without read access gives its type, such as -dict-.
     /// </summary>
-    public override string ToString() => GetType().Name;
+    public override abstract string ToString();
 }

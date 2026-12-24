@@ -76,11 +76,35 @@ public partial class PostScriptEvaluator
                 stack.ClearToMark();
                 break;
             }
+            // Output
             case PostScriptOperator.Stack:
+            {
+                PrintStack(stack, isSyntax: false);
+                break;
+            }
             case PostScriptOperator.Pstack:
             {
-                // Only the count is logged, the operands can have restricted access.
-                _logger.LogInformation("PostScript {Operator} operator invoked. Count={Count}", operation, stack.Count);
+                PrintStack(stack, isSyntax: true);
+                break;
+            }
+            case PostScriptOperator.PrintText:
+            {
+                PrintLine(stack.Pop(), isSyntax: false);
+                break;
+            }
+            case PostScriptOperator.PrintSyntax:
+            {
+                PrintLine(stack.Pop(), isSyntax: true);
+                break;
+            }
+            case PostScriptOperator.Print:
+            {
+                PrintOperator(stack);
+                break;
+            }
+            case PostScriptOperator.Flush:
+            {
+                _output?.Flush();
                 break;
             }
             // Numbers

@@ -261,6 +261,26 @@ public enum PostScriptOperator
     Pstack,
 
     /// <summary>
+    /// The <c>=</c> operator.
+    /// </summary>
+    PrintText,
+
+    /// <summary>
+    /// The <c>==</c> operator.
+    /// </summary>
+    PrintSyntax,
+
+    /// <summary>
+    /// The <c>print</c> operator.
+    /// </summary>
+    Print,
+
+    /// <summary>
+    /// The <c>flush</c> operator.
+    /// </summary>
+    Flush,
+
+    /// <summary>
     /// The <c>exec</c> operator.
     /// </summary>
     Exec,

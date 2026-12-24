@@ -1,3 +1,5 @@
+using PdfPixel.PostScript.Tokenization;
+
 namespace PdfPixel.PostScript.Tokens;
 
 /// <summary>
@@ -18,9 +20,6 @@ public sealed class PostScriptInteger : PostScriptNumber
 
     /// <inheritdoc />
     public override float Number => IntegerValue;
-
-    /// <inheritdoc />
-    public override string ToString() => "Integer: " + IntegerValue.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <inheritdoc />
     public override bool EqualsToken(PostScriptToken other)
@@ -94,4 +93,7 @@ public sealed class PostScriptInteger : PostScriptNumber
     /// </summary>
     /// <returns>A new <see cref="PostScriptInteger"/> containing the bitwise NOT result.</returns>
     public override PostScriptToken LogicalNot() => new PostScriptInteger(~IntegerValue);
+
+    /// <inheritdoc />
+    public override string ToString() => PostScriptNumberFormatter.Format(this);
 }

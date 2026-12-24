@@ -31,7 +31,6 @@ public class FileOperatorTests
 
     [InlineData("(abc) 0 () /SubFileDecode filter dup flushfile read", "false", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("(abc) 0 () /SubFileDecode filter resetfile", "", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("flush", "", Skip = PostScriptProgram.NotImplemented)]
 
     [InlineData("(abc) 0 () /SubFileDecode filter status", "true", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("(no-such-file) status", "false", Skip = PostScriptProgram.NotImplemented)]
@@ -86,12 +85,6 @@ public class FileOperatorTests
 
     [InlineData("(no-such-file*) {} 20 string filenameforall", "", Skip = PostScriptProgram.NotImplemented)]
 
-    [InlineData("(abc) print", "", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("5 =", "", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("[1 2] ==", "", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("1 2 stack", "1 2")]
-    [InlineData("1 2 pstack", "1 2")]
-
     [InlineData("currentobjectformat type", "integertype", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("1 setobjectformat currentobjectformat", "1", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("1 setobjectformat 5 1 printobject", "", Skip = PostScriptProgram.NotImplemented)]
@@ -127,8 +120,6 @@ public class FileOperatorTests
     [InlineData("(no-such-file) (other-file) renamefile", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("5 fileposition", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("5 0 setfileposition", Skip = PostScriptProgram.NotImplemented)]
-
-    [InlineData("5 print", Skip = PostScriptProgram.NotImplemented)]
 
     [InlineData("5 setobjectformat", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("0 setobjectformat 5 1 printobject", Skip = PostScriptProgram.NotImplemented)]

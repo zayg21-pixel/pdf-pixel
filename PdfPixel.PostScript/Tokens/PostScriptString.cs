@@ -36,11 +36,6 @@ public sealed class PostScriptString : PostScriptSequence
     public override PostScriptValue SharedValue => _value;
 
     /// <summary>
-    /// Returns a diagnostic string showing the string content decoded as UTF-8.
-    /// </summary>
-    public override string ToString() => "String: \"" + Encoding.UTF8.GetString(_value.Data, Offset, Length) + "\"";
-
-    /// <summary>
     /// Creates a string from text, one byte per character.
     /// </summary>
     /// <param name="text">The text.</param>
@@ -91,6 +86,55 @@ public sealed class PostScriptString : PostScriptSequence
             PostScriptExecutableName executableName => HasCharacters(executableName.Name.Text),
             _ => false
         };
+    }
+
+    private static void AppendSyntax(StringBuilder builder, byte character)
+    {
+        switch ((char)character)
+        {
+            case '(':
+            case ')':
+            case '\\':
+            {
+                builder.Append('\\').Append((char)character);
+                break;
+            }
+            case '\n':
+            {
+                builder.Append("\\n");
+                break;
+            }
+            case '\r':
+            {
+                builder.Append("\\r");
+                break;
+            }
+            case '\t':
+            {
+                builder.Append("\\t");
+                break;
+            }
+            case '\b':
+            {
+                builder.Append("\\b");
+                break;
+            }
+            case '\f':
+            {
+                builder.Append("\\f");
+                break;
+            }
+            case < ' ' or > '~':
+            {
+                builder.Append('\\').Append(Convert.ToString(character, 8).PadLeft(3, '0'));
+                break;
+            }
+            default:
+            {
+                builder.Append((char)character);
+                break;
+            }
+        }
     }
 
     private bool HasCharacters(string text)
@@ -185,5 +229,25 @@ public sealed class PostScriptString : PostScriptSequence
         }
 
         text.Data.CopyTo(Data.Slice(index));
+    }
+
+    /// <summary>
+    /// Returns the string in PostScript syntax, not its text: in parentheses and with escape sequences.
+    /// </summary>
+    public override string ToString()
+    {
+        if (!IsReadable)
+        {
+            return "-string-";
+        }
+
+        StringBuilder builder = new("(");
+
+        foreach (byte character in Data)
+        {
+            AppendSyntax(builder, character);
+        }
+
+        return builder.Append(')').ToString();
     }
 }

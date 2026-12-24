@@ -31,11 +31,6 @@ public sealed class PostScriptArray : PostScriptCollection
     {
     }
 
-    /// <summary>
-    /// Returns a diagnostic string showing the number of elements in the array.
-    /// </summary>
-    public override string ToString() => "Array(count=" + Length + ")";
-
     /// <inheritdoc />
     public override PostScriptToken WithExecutable(bool isExecutable)
         => isExecutable ? new PostScriptProcedure(this, 0, Length, IsPacked) : this;

@@ -20,9 +20,6 @@ public sealed class PostScriptBuiltInOperator : PostScriptToken
     /// </summary>
     public PostScriptName Name { get; }
 
-    /// <inheritdoc />
-    public override string ToString() => "Operator: --" + Name.Text + "--";
-
     /// <summary>
     /// Returns true when <paramref name="other"/> is the same operator.
     /// </summary>
@@ -30,4 +27,9 @@ public sealed class PostScriptBuiltInOperator : PostScriptToken
 
     /// <inheritdoc />
     public override int GetHashCode() => Name.GetHashCode();
+
+    /// <summary>
+    /// Returns the name of the operator as PostScript prints it, such as --add--.
+    /// </summary>
+    public override string ToString() => "--" + Name.Text + "--";
 }

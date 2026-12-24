@@ -4,11 +4,11 @@ using System;
 namespace PdfPixel.PostScript.Resources;
 
 /// <summary>
-/// Encoding vectors every interpreter has (PLRM, Appendix E.6 and E.7).
+/// Encoding vectors every interpreter has (PLRM, Appendix E.6 and E.7), read-only and in global memory.
 /// </summary>
 internal static class PostScriptEncodings
 {
-    private static readonly string[] _standardNames =
+    public static PostScriptToken StandardEncoding { get; } = CreateEncoding(
     [
         ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
         ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
@@ -42,9 +42,9 @@ internal static class PostScriptEncodings
         "Lslash", "Oslash", "OE", "ordmasculine", ".notdef", ".notdef", ".notdef", ".notdef",
         ".notdef", "ae", ".notdef", ".notdef", ".notdef", "dotlessi", ".notdef", ".notdef",
         "lslash", "oslash", "oe", "germandbls", ".notdef", ".notdef", ".notdef", ".notdef"
-    ];
+    ]);
 
-    private static readonly string[] _isoLatin1Names =
+    public static PostScriptToken IsoLatin1Encoding { get; } = CreateEncoding(
     [
         ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
         ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef", ".notdef",
@@ -78,12 +78,13 @@ internal static class PostScriptEncodings
         "egrave", "eacute", "ecircumflex", "edieresis", "igrave", "iacute", "icircumflex", "idieresis",
         "eth", "ntilde", "ograve", "oacute", "ocircumflex", "otilde", "odieresis", "divide",
         "oslash", "ugrave", "uacute", "ucircumflex", "udieresis", "yacute", "thorn", "ydieresis"
-    ];
+    ]);
 
-    public static PostScriptArray CreateStandardEncoding() => CreateEncoding(_standardNames);
+    private static PostScriptToken CreateEncoding(string[] names)
+    {
+        PostScriptArray encoding = new(Array.ConvertAll<string, PostScriptToken>(names, name => new PostScriptLiteralName(name)));
+        encoding.SharedValue.IsGlobal = true;
 
-    public static PostScriptArray CreateIsoLatin1Encoding() => CreateEncoding(_isoLatin1Names);
-
-    private static PostScriptArray CreateEncoding(string[] names)
-        => new(Array.ConvertAll<string, PostScriptToken>(names, name => new PostScriptLiteralName(name)));
+        return encoding.WithAccess(PostScriptAccess.ReadOnly);
+    }
 }

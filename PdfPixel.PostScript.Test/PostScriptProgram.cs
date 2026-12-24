@@ -28,6 +28,15 @@ internal static class PostScriptProgram
         return FormatAll(evaluator.OperandStack.ToArray());
     }
 
+    public static string RunForOutput(string program)
+    {
+        PostScriptTestOutput output = new();
+        PostScriptEvaluator evaluator = new(NullLogger<PostScriptEvaluator>.Instance, output);
+        evaluator.Evaluate(new PostScriptFile(Encoding.Latin1.GetBytes(program)));
+
+        return output.Text;
+    }
+
     public static float? RunFunction(string program, float input)
     {
         byte[] code = Encoding.Latin1.GetBytes("{" + program + "}");

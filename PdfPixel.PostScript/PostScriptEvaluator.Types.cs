@@ -9,6 +9,7 @@ namespace PdfPixel.PostScript;
 public partial class PostScriptEvaluator
 {
     private const int DecimalRadix = 10;
+    private const string NoTextRepresentation = "--nostringval--";
 
     private static PostScriptExecutableName GetTypeName(PostScriptToken operand)
     {
@@ -122,7 +123,7 @@ public partial class PostScriptEvaluator
             }
             default:
             {
-                return PostScriptString.FromText("--nostringval--");
+                return PostScriptString.FromText(NoTextRepresentation);
             }
         }
     }

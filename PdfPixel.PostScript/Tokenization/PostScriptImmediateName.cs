@@ -19,5 +19,5 @@ internal sealed class PostScriptImmediateName : PostScriptToken
     public override int GetHashCode() => Name.GetHashCode();
 
     /// <inheritdoc />
-    public override string ToString() => "ImmediateName: " + Name.Name.Text;
+    public override string ToString() => "//" + Name.Name.Text;
 }

@@ -1,5 +1,6 @@
 using PdfPixel.PostScript.Tokens;
 using System;
+using System.Text;
 
 namespace PdfPixel.PostScript;
 
@@ -8,6 +9,9 @@ namespace PdfPixel.PostScript;
 /// </summary>
 public sealed class PostScriptException : Exception
 {
+    // The description and the failed object can hold all elements of a large array.
+    private const int MaximumTextLength = 200;
+
     /// <inheritdoc />
     public PostScriptException()
     {
@@ -83,9 +87,20 @@ public sealed class PostScriptException : Exception
     {
         get
         {
-            string message = ErrorName + ": " + base.Message;
+            string message = ErrorName + ": " + Shorten(base.Message);
 
-            return (Command == null) ? message : message + " (" + Command + ")";
+            return (Command == null) ? message : message + " (" + Shorten(Command.ToString()) + ")";
         }
+    }
+
+    private static string Shorten(string text)
+    {
+        if (text.Length > MaximumTextLength)
+        {
+            StringBuilder builder = new();
+            return builder.Append(text, 0, MaximumTextLength).Append("...").ToString();
+        }
+
+        return text;
     }
 }

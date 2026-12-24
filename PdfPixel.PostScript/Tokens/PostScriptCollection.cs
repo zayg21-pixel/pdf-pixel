@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Text;
 
 namespace PdfPixel.PostScript.Tokens;
 
@@ -8,6 +9,10 @@ namespace PdfPixel.PostScript.Tokens;
 /// </summary>
 public abstract class PostScriptCollection : PostScriptSequence
 {
+    // An array can hold itself, or the same array many times.
+    private const int MaximumSyntaxDepth = 64;
+    private const int MaximumSyntaxLength = 1 << 20;
+
     private protected PostScriptCollection(PostScriptToken[] elements)
         : base(elements.Length)
     {
@@ -116,6 +121,42 @@ public abstract class PostScriptCollection : PostScriptSequence
         StoreElements(collection.Elements, index);
     }
 
+    private void AppendSyntax(StringBuilder builder, int depth)
+    {
+        if (!IsReadable || depth > MaximumSyntaxDepth)
+        {
+            builder.Append("-array-");
+            return;
+        }
+
+        builder.Append(IsExecutable ? '{' : '[');
+
+        for (int i = 0; i < Length; i++)
+        {
+            if (i > 0)
+            {
+                builder.Append(' ');
+            }
+
+            if (builder.Length > MaximumSyntaxLength)
+            {
+                builder.Append("...");
+                break;
+            }
+
+            if (Elements[i] is PostScriptCollection collection)
+            {
+                collection.AppendSyntax(builder, depth + 1);
+            }
+            else
+            {
+                builder.Append(Elements[i]);
+            }
+        }
+
+        builder.Append(IsExecutable ? '}' : ']');
+    }
+
     private void StoreElements(in ReadOnlySpan<PostScriptToken> elements, int index)
     {
         foreach (PostScriptToken element in elements)
@@ -124,5 +165,16 @@ public abstract class PostScriptCollection : PostScriptSequence
         }
 
         elements.CopyTo(Elements.Slice(index));
+    }
+
+    /// <summary>
+    /// Returns the object with all its elements in PostScript syntax. Very deep and very long ones are shortened.
+    /// </summary>
+    public override string ToString()
+    {
+        StringBuilder builder = new();
+        AppendSyntax(builder, depth: 1);
+
+        return builder.ToString();
     }
 }

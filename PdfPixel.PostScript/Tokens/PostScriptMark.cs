@@ -23,8 +23,6 @@ public sealed class PostScriptMark : PostScriptToken
     /// <inheritdoc />
     public override int GetHashCode() => typeof(PostScriptMark).GetHashCode();
 
-    /// <summary>
-    /// Returns the diagnostic string "Mark".
-    /// </summary>
-    public override string ToString() => "Mark";
+    /// <inheritdoc />
+    public override string ToString() => "-mark-";
 }

@@ -1,3 +1,5 @@
+using PdfPixel.PostScript.Tokenization;
+
 namespace PdfPixel.PostScript.Tokens;
 
 /// <summary>
@@ -15,5 +17,5 @@ public sealed class PostScriptReal : PostScriptNumber
     public override float Number { get; }
 
     /// <inheritdoc />
-    public override string ToString() => "Real: " + Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    public override string ToString() => PostScriptNumberFormatter.Format(this);
 }

@@ -29,6 +29,8 @@ public abstract class PostScriptSequence : PostScriptComposite
     /// </summary>
     private protected int Offset { get; }
 
+    private protected bool IsReadable => AccessLevel <= PostScriptAccess.ReadOnly;
+
     /// <summary>
     /// Returns a part of this object. Throws when the part is out of range.
     /// </summary>
