@@ -8,7 +8,7 @@ namespace PdfPixel.PostScript.Stacks;
 internal sealed class PostScriptExecutionStack : PostScriptStack<PostScriptToken>
 {
     // Limit of the PostScript Language Reference, Table B.2.
-    private const int MaximumCount = 250;
+    public const int MaximumCount = 250;
 
     // Each running error handler can nest a few more procedures, so that a full stack can be handled.
     private const int ErrorHandlerCount = 10;

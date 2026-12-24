@@ -55,7 +55,7 @@ public class ControlOperatorTests
     [InlineData("countexecstack {countexecstack 1 pop} exec lt", "true")]
     [InlineData("{100 array execstack length countexecstack eq} exec", "true")]
 
-    [InlineData("systemdict /quit known", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("systemdict /quit known", "true")]
     [InlineData("systemdict /start known", "true", Skip = PostScriptProgram.NotImplemented)]
 
     [InlineData("/average {add 2 div} bind def /add {sub} def 4 2 average", "3.0")]

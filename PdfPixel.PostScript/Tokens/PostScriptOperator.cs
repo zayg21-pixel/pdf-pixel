@@ -516,6 +516,31 @@ public enum PostScriptOperator
     ExecUserObject,
 
     /// <summary>
+    /// The <c>quit</c> operator.
+    /// </summary>
+    Quit,
+
+    /// <summary>
+    /// The <c>realtime</c> operator.
+    /// </summary>
+    RealTime,
+
+    /// <summary>
+    /// The <c>usertime</c> operator.
+    /// </summary>
+    UserTime,
+
+    /// <summary>
+    /// The <c>setuserparams</c> operator.
+    /// </summary>
+    SetUserParams,
+
+    /// <summary>
+    /// The <c>currentuserparams</c> operator.
+    /// </summary>
+    CurrentUserParams,
+
+    /// <summary>
     /// The <c>[</c> operator.
     /// </summary>
     ArrayStart,

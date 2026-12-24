@@ -31,6 +31,11 @@ public class EvaluatorBehaviorTests
     [InlineData("save true setpacking", "restore currentpacking", "false")]
     [InlineData("1 currentfile closefile 2", "3", "1 3")]
     [InlineData("1 stop 2", "3", "1 3")]
+    [InlineData("1 quit 2", "3", "1 3")]
+    [InlineData("1 {quit 2} stopped 4", "3", "1 3")]
+    [InlineData("1 {{quit 2} loop 4} exec 5", "3", "1 3")]
+    [InlineData("1 (quit 2) cvx exec 4", "3", "1 3")]
+    [InlineData("errordict /typecheck {pop pop pop quit} put 1 {true 1 add 2} stopped 4", "3", "1 3")]
     public void SecondProgram(string firstProgram, string secondProgram, string operands)
         => Assert.Equal(operands, PostScriptProgram.Run(firstProgram, secondProgram));
 

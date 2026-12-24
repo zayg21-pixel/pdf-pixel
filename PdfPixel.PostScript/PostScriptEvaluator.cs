@@ -5,6 +5,7 @@ using PdfPixel.PostScript.Tokenization;
 using PdfPixel.PostScript.Tokens;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 
 namespace PdfPixel.PostScript;
@@ -28,6 +29,7 @@ public partial class PostScriptEvaluator
 
     private readonly PostScriptRandom _random = new();
     private readonly PostScriptFile _currentFile = new();
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
 
     /// <summary>
     /// Initializes the evaluator.
@@ -41,7 +43,7 @@ public partial class PostScriptEvaluator
         globalDictionary.SharedValue.IsGlobal = true;
         PostScriptDictionary userDictionary = new();
         PostScriptDictionary internalDictionary = new(InternalDictionaryCapacity);
-        _state = new PostScriptExecutionState(_systemDict, globalDictionary, userDictionary, internalDictionary, _resources);
+        _state = new PostScriptExecutionState(_systemDict, globalDictionary, userDictionary, internalDictionary, CreateUserParameters(), _resources);
 
         foreach (string operatorName in PostScriptName.OperatorNames)
         {
@@ -58,6 +60,7 @@ public partial class PostScriptEvaluator
         _systemDict.SetValue("userdict", userDictionary);
         _systemDict.SetValue("statusdict", new PostScriptDictionary());
 
+        DefineSystemValues();
         DefineErrorDictionaries();
 
         foreach (string category in _standardCategories)
@@ -202,14 +205,22 @@ public partial class PostScriptEvaluator
 
         if (value == null)
         {
-            // TODO: [MEDIUM] implement the missing operators that need no files or graphics.
+            // TODO: [MEDIUM] implement the missing operators that need no graphics.
             // Can be implemented fully:
+            //   Files: readstring, readhexstring, readline, read, and token on a file;
+            //     eexec that decrypts and runs the rest of the file; file, filter, run, status, bytesavailable,
+            //     fileposition, setfileposition, resetfile, flushfile, write, writestring, writehexstring,
+            //     deletefile, renamefile, filenameforall
+            //   Binary objects: printobject, writeobject, setobjectformat, currentobjectformat, defineusername
+            //   Tokenizer: remove the RD and -| special case once readstring works
             //   Fonts: findfont, undefinefont, scalefont, makefont, composefont, findencoding, ISOLatin1Encoding,
             //     GlobalFontDirectory, resourceforall
             //   Matrices: matrix, identmatrix, concatmatrix, invertmatrix, and with a matrix operand: scale, rotate, translate,
             //     transform, dtransform, itransform, idtransform
             // Can be implemented with fixed or simple answers:
-            //   System: version, languagelevel, product, revision, serialnumber, realtime, usertime, quit
+            //   System: setsystemparams, currentsystemparams, setdevparams, currentdevparams, start, startjob, serverdict,
+            //     executive, echo, prompt
+            //   Font cache: cachestatus, setcachelimit, setcacheparams, currentcacheparams, ucachestatus, setucacheparams
             //   Output: =, ==, print, flush
             _logger.LogWarning("Unsupported PostScript operator/name: {Operator}", name.Name.Text);
             // push as literal name instead

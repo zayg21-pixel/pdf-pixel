@@ -11,8 +11,9 @@ public partial class PostScriptEvaluator
     private const int MinimumReclaimMode = -2;
     private const int MaximumReclaimMode = 2;
 
-    // Operand of setvmthreshold for the default threshold.
-    private const int DefaultMemoryThreshold = -1;
+    // Operand of setvmthreshold that brings back the default threshold.
+    private const int ResetMemoryThreshold = -1;
+    private const int DefaultMemoryThreshold = 1000000;
 
     /// <summary>
     /// Pushes the save depth, the used and the available memory. The runtime manages memory, so nothing counts as used.
@@ -25,29 +26,37 @@ public partial class PostScriptEvaluator
     }
 
     /// <summary>
-    /// Only checks the operand: a program cannot see when memory is collected.
+    /// Sets the user parameter of the collection mode. An immediate collection does nothing a program can see.
     /// </summary>
-    private static void ReclaimMemoryOperator(PostScriptOperandStack stack)
+    private static void ReclaimMemoryOperator(PostScriptExecutionState state)
     {
-        int mode = stack.PopInteger();
+        int mode = state.Stack.PopInteger();
 
         if (mode < MinimumReclaimMode || mode > MaximumReclaimMode)
         {
             throw new PostScriptException(PostScriptError.RangeCheck, "unknown garbage collection mode: " + mode);
         }
+
+        if (mode <= 0)
+        {
+            state.UserParameters.SetValue(MemoryReclaimKey, new PostScriptInteger(mode));
+        }
     }
 
-    /// <summary>
-    /// Only checks the operand: a program cannot see when memory is collected.
-    /// </summary>
-    private static void SetMemoryThresholdOperator(PostScriptOperandStack stack)
+    private static void SetMemoryThresholdOperator(PostScriptExecutionState state)
     {
-        int threshold = stack.PopInteger();
+        PostScriptInteger threshold = CreateMemoryThreshold(state.Stack.PopInteger());
+        state.UserParameters.SetValue(MemoryThresholdKey, threshold);
+    }
 
-        if (threshold < DefaultMemoryThreshold)
+    private static PostScriptInteger CreateMemoryThreshold(int threshold)
+    {
+        if (threshold < ResetMemoryThreshold)
         {
             throw new PostScriptException(PostScriptError.RangeCheck, "negative garbage collection threshold: " + threshold);
         }
+
+        return new PostScriptInteger((threshold == ResetMemoryThreshold) ? DefaultMemoryThreshold : threshold);
     }
 
     private static void DefineUserObjectOperator(PostScriptExecutionState state)

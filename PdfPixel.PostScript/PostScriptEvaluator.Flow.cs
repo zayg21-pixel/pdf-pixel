@@ -92,8 +92,12 @@ public partial class PostScriptEvaluator
 
         state.LoopDepth = outerLoopDepth;
         state.Error = outerError;
-        state.Status = PostScriptExecutionStatus.Running;
-        state.Stack.Push(new PostScriptBoolean(isStopped));
+
+        if (state.Status != PostScriptExecutionStatus.Quit)
+        {
+            state.Status = PostScriptExecutionStatus.Running;
+            state.Stack.Push(new PostScriptBoolean(isStopped));
+        }
     }
 
     /// <summary>

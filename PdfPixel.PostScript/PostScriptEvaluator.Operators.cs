@@ -327,6 +327,11 @@ public partial class PostScriptEvaluator
                 state.Status = PostScriptExecutionStatus.Stop;
                 break;
             }
+            case PostScriptOperator.Quit:
+            {
+                state.Status = PostScriptExecutionStatus.Quit;
+                break;
+            }
             case PostScriptOperator.Stopped:
             {
                 StoppedOperator(state);
@@ -611,12 +616,12 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.VmReclaim:
             {
-                ReclaimMemoryOperator(stack);
+                ReclaimMemoryOperator(state);
                 break;
             }
             case PostScriptOperator.SetVmThreshold:
             {
-                SetMemoryThresholdOperator(stack);
+                SetMemoryThresholdOperator(state);
                 break;
             }
             case PostScriptOperator.DefineUserObject:
@@ -632,6 +637,27 @@ public partial class PostScriptEvaluator
             case PostScriptOperator.ExecUserObject:
             {
                 ExecuteUserObjectOperator(state);
+                break;
+            }
+            // System
+            case PostScriptOperator.RealTime:
+            {
+                stack.Push(new PostScriptInteger(Environment.TickCount));
+                break;
+            }
+            case PostScriptOperator.UserTime:
+            {
+                stack.Push(new PostScriptInteger(unchecked((int)_clock.ElapsedMilliseconds)));
+                break;
+            }
+            case PostScriptOperator.SetUserParams:
+            {
+                SetUserParametersOperator(state);
+                break;
+            }
+            case PostScriptOperator.CurrentUserParams:
+            {
+                CurrentUserParametersOperator(state);
                 break;
             }
             // Files
