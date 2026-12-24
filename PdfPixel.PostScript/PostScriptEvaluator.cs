@@ -59,6 +59,7 @@ public partial class PostScriptEvaluator
 
         DefineSystemValues();
         DefineErrorDictionaries();
+        DefineFontValues();
     }
 
     /// <summary>
@@ -93,29 +94,6 @@ public partial class PostScriptEvaluator
         }
 
         return new PostScriptInstructionEvaluator(builder.Instructions, inputCount, outputCount, logger);
-    }
-
-    /// <summary>
-    /// Inject or override a value in the system dictionary (e.g., StandardEncoding).
-    /// Throws after a program is evaluated.
-    /// </summary>
-    /// <param name="name">The name.</param>
-    /// <param name="value">The value; null is ignored.</param>
-    /// <param name="isGlobal">Whether a composite value is in global memory: programs can then store it in global objects,
-    /// and it can hold only global and simple objects itself.</param>
-    public void SetSystemValue(string name, PostScriptToken? value, bool isGlobal)
-    {
-        if (string.IsNullOrWhiteSpace(name) || value == null)
-        {
-            return;
-        }
-
-        if (value is PostScriptComposite composite)
-        {
-            composite.SharedValue.IsGlobal = isGlobal;
-        }
-
-        _systemDict.SetValue(name, value);
     }
 
     /// <summary>
@@ -204,8 +182,7 @@ public partial class PostScriptEvaluator
             //     fileposition, setfileposition, resetfile, flushfile, write, writestring, writehexstring,
             //     deletefile, renamefile, filenameforall
             //   Binary objects: printobject, writeobject, setobjectformat, currentobjectformat, defineusername
-            //   Fonts: findfont, undefinefont, scalefont, makefont, composefont, findencoding, StandardEncoding,
-            //     ISOLatin1Encoding
+            //   Fonts: scalefont, makefont, composefont
             // Can be implemented with fixed or simple answers:
             //   System: setsystemparams, currentsystemparams, setdevparams, currentdevparams, start, startjob, serverdict,
             //     executive, echo, prompt

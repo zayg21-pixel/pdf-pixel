@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Logging;
-using PdfPixel.Fonts.Encodings;
 using PdfPixel.PostScript;
+using PdfPixel.PostScript.Resources;
 using PdfPixel.PostScript.Tokens;
 using System;
 using System.IO;
@@ -29,11 +29,6 @@ public static class Type1FontProgramParser
         }
 
         PostScriptEvaluator evaluator = new(loggerFactory.CreateLogger<PostScriptEvaluator>());
-
-        evaluator.SetSystemValue(nameof(PdfFontEncoding.StandardEncoding), Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.StandardEncoding), isGlobal: true);
-        evaluator.SetSystemValue(nameof(PdfFontEncoding.MacRomanEncoding), Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.MacRomanEncoding), isGlobal: true);
-        evaluator.SetSystemValue(nameof(PdfFontEncoding.MacExpertEncoding), Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.MacExpertEncoding), isGlobal: true);
-        evaluator.SetSystemValue(nameof(PdfFontEncoding.WinAnsiEncoding), Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.WinAnsiEncoding), isGlobal: true);
 
         ReadOnlyMemory<byte> program = (Type1PfbSegmentReader.IsPfb(rawProgram.Data.Span))
             ? Type1PfbSegmentReader.ExtractSegments(rawProgram.Data.Span)

@@ -1,4 +1,5 @@
-﻿using PdfPixel.PostScript.Resources;
+﻿using PdfPixel.PostScript.Names;
+using PdfPixel.PostScript.Resources;
 using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokens;
 using System.Collections.Generic;
@@ -18,6 +19,31 @@ public partial class PostScriptEvaluator
     /// </summary>
     public PostScriptResources Resources => _state.Resources;
 
+    private void DefineFontValues()
+    {
+        DefineEncoding(PostScriptSystemNames.StandardEncoding, PostScriptEncodings.CreateStandardEncoding());
+        DefineEncoding(PostScriptSystemNames.IsoLatin1Encoding, PostScriptEncodings.CreateIsoLatin1Encoding());
+
+        // findfont is a procedure, so bind leaves its name as it is and a program can replace it.
+        PostScriptProcedure findFont = new([new PostScriptBuiltInOperator(PostScriptSystemNames.FindFont)]);
+        _systemDict.SetValue(PostScriptSystemNames.FindFont, findFont);
+    }
+
+    /// <summary>
+    /// Defines an encoding every program can use, as a resource and as a name in systemdict.
+    /// </summary>
+    private void DefineEncoding(string name, PostScriptArray encoding)
+    {
+        encoding.SharedValue.IsGlobal = true;
+
+        PostScriptToken resource = Resources.Define(
+            PostScriptResourceCategory.Encoding.ToLiteralName(),
+            new PostScriptLiteralName(name),
+            encoding,
+            isGlobal: true);
+        _systemDict.SetValue(name, resource);
+    }
+
     private static PostScriptToken PopResourceCategory(PostScriptExecutionState state)
     {
         PostScriptToken category = state.Stack.Pop();
@@ -30,6 +56,17 @@ public partial class PostScriptEvaluator
     {
         state.Stack.Ensure(2);
         PostScriptToken category = PopResourceCategory(state);
+        PushResource(category, state);
+    }
+
+    private static void FindEncodingOperator(PostScriptExecutionState state)
+        => PushResource(PostScriptResourceCategory.Encoding.ToLiteralName(), state);
+
+    /// <summary>
+    /// Replaces the key on the stack by its instance of a category.
+    /// </summary>
+    private static void PushResource(PostScriptToken category, PostScriptExecutionState state)
+    {
         PostScriptToken key = state.Stack.Pop();
         PostScriptToken? instance = state.Resources.Find(category, key, state.IsGlobalAllocation);
 
@@ -40,6 +77,22 @@ public partial class PostScriptEvaluator
 
         state.Stack.Push(instance);
     }
+
+    private static void FindFontOperator(PostScriptExecutionState state)
+    {
+        PostScriptToken key = state.Stack.Pop();
+        PostScriptToken? font = state.Resources.Find(PostScriptResourceCategory.Font.ToLiteralName(), key, state.IsGlobalAllocation);
+
+        if (font == null)
+        {
+            throw new PostScriptException(PostScriptError.InvalidFont, "font not found: " + key);
+        }
+
+        state.Stack.Push(font);
+    }
+
+    private static void UndefineFontOperator(PostScriptExecutionState state)
+        => state.Resources.Undefine(PostScriptResourceCategory.Font.ToLiteralName(), state.Stack.Pop(), state.IsGlobalAllocation);
 
     private void DefineFontOperator(PostScriptExecutionState state)
     {

@@ -1,4 +1,5 @@
 using PdfPixel.PostScript.Graphics;
+using PdfPixel.PostScript.Resources;
 using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokens;
 using System.Collections.Generic;

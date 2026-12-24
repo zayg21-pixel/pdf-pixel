@@ -55,6 +55,7 @@ public sealed class PostScriptException : Exception
                 PostScriptError.ExecStackOverflow => "execstackoverflow",
                 PostScriptError.InvalidAccess => "invalidaccess",
                 PostScriptError.InvalidExit => "invalidexit",
+                PostScriptError.InvalidFont => "invalidfont",
                 PostScriptError.InvalidRestore => "invalidrestore",
                 PostScriptError.LimitCheck => "limitcheck",
                 PostScriptError.RangeCheck => "rangecheck",

@@ -1,7 +1,6 @@
-using PdfPixel.PostScript.Tokens;
 using System;
 
-namespace PdfPixel.PostScript;
+namespace PdfPixel.PostScript.Tokens;
 
 /// <summary>
 /// Conversion of enums whose members are spelled as names in PostScript.

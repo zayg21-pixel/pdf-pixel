@@ -1,4 +1,4 @@
-namespace PdfPixel.PostScript;
+namespace PdfPixel.PostScript.Resources;
 
 /// <summary>
 /// Standard resource categories (PLRM, Tables 3.7 to 3.9), spelled as in PostScript.

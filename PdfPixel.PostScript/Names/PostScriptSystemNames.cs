@@ -22,6 +22,10 @@ internal static class PostScriptSystemNames
     public const string FontDirectory = "FontDirectory";
     public const string GlobalFontDirectory = "GlobalFontDirectory";
     public const string SharedFontDirectory = "SharedFontDirectory";
+    public const string FindFont = "findfont";
+
+    public const string StandardEncoding = "StandardEncoding";
+    public const string IsoLatin1Encoding = "ISOLatin1Encoding";
 
     public const string LanguageLevel = "languagelevel";
     public const string Version = "version";

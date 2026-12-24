@@ -31,6 +31,11 @@ public enum PostScriptError
     InvalidExit,
 
     /// <summary>
+    /// A font does not exist or is malformed.
+    /// </summary>
+    InvalidFont,
+
+    /// <summary>
     /// A save object cannot be restored.
     /// </summary>
     InvalidRestore,

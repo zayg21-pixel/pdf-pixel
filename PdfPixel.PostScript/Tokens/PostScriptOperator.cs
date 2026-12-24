@@ -421,9 +421,24 @@ public enum PostScriptOperator
     FindResource,
 
     /// <summary>
+    /// The <c>findfont</c> operator.
+    /// </summary>
+    FindFont,
+
+    /// <summary>
+    /// The <c>findencoding</c> operator.
+    /// </summary>
+    FindEncoding,
+
+    /// <summary>
     /// The <c>definefont</c> operator.
     /// </summary>
     DefineFont,
+
+    /// <summary>
+    /// The <c>undefinefont</c> operator.
+    /// </summary>
+    UndefineFont,
 
     /// <summary>
     /// The <c>defineresource</c> operator.

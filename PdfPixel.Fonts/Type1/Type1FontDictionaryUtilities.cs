@@ -241,31 +241,4 @@ internal static class Type1FontDictionaryUtilities
     // The names of the encodings are the names of the enum members.
     private static PdfFontEncoding MapEncodingName(string name)
         => (Enum.TryParse(name, ignoreCase: false, out PdfFontEncoding encoding)) ? encoding : PdfFontEncoding.Unknown;
-
-    public static PostScriptArray? GetEncodingArray(PdfFontEncoding pdfEncoding)
-    {
-        PdfFontString[]? encodingSet = SingleByteEncodings.GetEncodingSet(pdfEncoding);
-
-        if (encodingSet == null)
-        {
-            return null;
-        }
-
-        PostScriptArray encodingArray = new(encodingSet.Length);
-
-        for (int i = 0; i < encodingSet.Length; i++)
-        {
-            PdfFontString glyphName = encodingSet[i];
-            if (glyphName == PdfFontString.Empty)
-            {
-                encodingArray.Elements[i] = new PostScriptLiteralName(NotdefName);
-            }
-            else
-            {
-                encodingArray.Elements[i] = new PostScriptLiteralName(glyphName.ToString());
-            }
-        }
-
-        return encodingArray;
-    }
 }

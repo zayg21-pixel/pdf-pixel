@@ -801,9 +801,24 @@ public partial class PostScriptEvaluator
                 FindResourceOperator(state);
                 break;
             }
+            case PostScriptOperator.FindFont:
+            {
+                FindFontOperator(state);
+                break;
+            }
+            case PostScriptOperator.FindEncoding:
+            {
+                FindEncodingOperator(state);
+                break;
+            }
             case PostScriptOperator.DefineFont:
             {
                 DefineFontOperator(state);
+                break;
+            }
+            case PostScriptOperator.UndefineFont:
+            {
+                UndefineFontOperator(state);
                 break;
             }
             case PostScriptOperator.DefineResource:

@@ -2,7 +2,7 @@ using PdfPixel.PostScript.Names;
 using PdfPixel.PostScript.Tokens;
 using System;
 
-namespace PdfPixel.PostScript;
+namespace PdfPixel.PostScript.Resources;
 
 /// <summary>
 /// Named resources by their categories, the local definitions apart from the global ones.
