@@ -6,31 +6,44 @@ namespace PdfPixel.PostScript.Tokens;
 /// <summary>
 /// String literal token.
 /// </summary>
-public sealed class PostScriptString : PostScriptToken
+public sealed class PostScriptString : PostScriptComposite
 {
+    private readonly PostScriptStringValue _value;
+    private readonly int _length;
+
     /// <summary>
     /// Initializes the string token wrapping the supplied byte array.
     /// </summary>
     /// <param name="value">The raw byte data representing the PostScript string contents.</param>
-    public PostScriptString(byte[] value) => Data = value;
+    public PostScriptString(byte[] value)
+    {
+        if (value == null)
+        {
+            throw new ArgumentNullException(nameof(value));
+        }
+
+        _value = new PostScriptStringValue(value);
+        _length = value.Length;
+    }
+
+    private PostScriptString(PostScriptStringValue value, int length)
+    {
+        _value = value;
+        _length = length;
+    }
 
     /// <summary>
     /// Gets the raw byte data of this PostScript string.
     /// </summary>
-    public byte[] Data { get; }
+    public Span<byte> Data => _value.Data.AsSpan(0, _length);
+
+    /// <inheritdoc />
+    public override PostScriptValue SharedValue => _value;
 
     /// <summary>
     /// Returns a diagnostic string showing the string content decoded as UTF-8.
     /// </summary>
-    public override string ToString()
-    {
-        if (Data == null)
-        {
-            return "String: (null)";
-        }
-
-        return "String: \"" + Encoding.UTF8.GetString(Data) + "\"";
-    }
+    public override string ToString() => "String: \"" + Encoding.UTF8.GetString(_value.Data, 0, _length) + "\"";
 
     /// <summary>
     /// Converts the string to text, one character per byte.
@@ -38,19 +51,37 @@ public sealed class PostScriptString : PostScriptToken
     /// <returns>A new string.</returns>
     public string ToText()
     {
-        if (Data == null)
-        {
-            return string.Empty;
-        }
-
-        var characters = new char[Data.Length];
+        var characters = new char[_length];
 
         for (int i = 0; i < characters.Length; i++)
         {
-            characters[i] = (char)Data[i];
+            characters[i] = (char)_value.Data[i];
         }
 
         return new string(characters);
+    }
+
+    /// <summary>
+    /// Replaces the first bytes by those of another string. Throws when this string is shorter.
+    /// </summary>
+    /// <param name="source">The string to copy.</param>
+    /// <returns>The replaced part, sharing its bytes with this string.</returns>
+    public PostScriptString CopyFrom(PostScriptString source)
+    {
+        if (source == null)
+        {
+            throw new ArgumentNullException(nameof(source));
+        }
+
+        EnsureAccess(PostScriptAccessOperation.Modify);
+
+        if (source._length > _length)
+        {
+            throw new InvalidOperationException("rangecheck: string to copy into is too short");
+        }
+
+        source.Data.CopyTo(Data);
+        return new PostScriptString(_value, source._length);
     }
 
     /// <summary>
@@ -69,14 +100,14 @@ public sealed class PostScriptString : PostScriptToken
 
     private bool HasCharacters(string text)
     {
-        if (Data == null || text == null || Data.Length != text.Length)
+        if (text == null || _length != text.Length)
         {
             return false;
         }
 
-        for (int i = 0; i < Data.Length; i++)
+        for (int i = 0; i < _length; i++)
         {
-            if (Data[i] != text[i])
+            if (_value.Data[i] != text[i])
             {
                 return false;
             }
@@ -108,37 +139,7 @@ public sealed class PostScriptString : PostScriptToken
             throw new InvalidOperationException("String comparison requires string operand.");
         }
 
-        byte[] a = Data;
-        byte[] b = otherString.Data;
-
-        if (ReferenceEquals(a, b))
-        {
-            return 0;
-        }
-
-        if (a == null)
-        {
-            return -1;
-        }
-
-        if (b == null)
-        {
-            return 1;
-        }
-
-        int minLength = Math.Min(a.Length, b.Length);
-
-        for (int i = 0; i < minLength; i++)
-        {
-            int difference = a[i].CompareTo(b[i]);
-
-            if (difference != 0)
-            {
-                return difference;
-            }
-        }
-
-        return a.Length.CompareTo(b.Length);
+        return Data.SequenceCompareTo(otherString.Data);
     }
 
     /// <summary>
@@ -153,11 +154,6 @@ public sealed class PostScriptString : PostScriptToken
         if (keyOrIndex is not PostScriptInteger integer)
         {
             throw new InvalidOperationException("typecheck: string index must be integer");
-        }
-
-        if (Data == null)
-        {
-            throw new InvalidOperationException("rangecheck: string is null");
         }
 
         int index = integer.IntegerValue;
@@ -181,11 +177,6 @@ public sealed class PostScriptString : PostScriptToken
         if (keyOrIndex is not PostScriptInteger integer || value is not PostScriptInteger replacement)
         {
             throw new InvalidOperationException("typecheck: string set expects integer index and integer value");
-        }
-
-        if (Data == null)
-        {
-            throw new InvalidOperationException("rangecheck: string is null");
         }
 
         int index = integer.IntegerValue;

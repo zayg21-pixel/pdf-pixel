@@ -20,9 +20,12 @@ public class SyntaxTests
     [InlineData("(a\\(b\\)\\\\)", "(a\\(b\\)\\\\)")]
     [InlineData("(\\n\\r\\t\\b\\f)", "(\n\r\t\b\f)")]
     [InlineData("(two \\\nlines)", "(two lines)")]
+    [InlineData("(two \\\r\nlines)", "(two lines)")]
+    [InlineData("(a\rb\r\nc\nd)", "(a\nb\nc\nd)")]
+    [InlineData("(\\0533)", "(+3)")]
     [InlineData("(a\\qb)", "(aqb)")]
 
-    [InlineData("<901fa3> length", "3", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("<901fa3> length", "3")]
     [InlineData("<41 42>", "(AB)")]
     [InlineData("<414>", "(A@)")]
 
@@ -30,13 +33,13 @@ public class SyntaxTests
     [InlineData("<~z~> length", "4", Skip = PostScriptProgram.NotImplemented)]
 
     [InlineData("/abc /Offset /$$ /23A /13-456 /a.b /@pattern", "/abc /Offset /$$ /23A /13-456 /a.b /@pattern")]
-    [InlineData("/ length", "0", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("/ length", "0")]
     [InlineData("/a 1 def /A 2 def a A", "1 2")]
 
     [InlineData("/a 5 def /f {//a} def /a 6 def f", "5", Skip = PostScriptProgram.NotImplemented)]
 
     [InlineData("{add 2 div}", "{add 2 div}")]
-    [InlineData("{1 {2 3} 4} length", "3", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("{1 {2 3} 4} length", "3")]
 
     [InlineData("1 % comment\n2", "1 2")]
     [InlineData("1%comment\n2", "1 2")]
@@ -47,10 +50,12 @@ public class SyntaxTests
 
     [Theory]
     [InlineData("16#100000000")]
+    [InlineData("1e400")]
 
     [InlineData("(abc")]
 
     [InlineData("<4x>")]
+    [InlineData("<41")]
 
     [InlineData("//nosuchname", Skip = PostScriptProgram.NotImplemented)]
 

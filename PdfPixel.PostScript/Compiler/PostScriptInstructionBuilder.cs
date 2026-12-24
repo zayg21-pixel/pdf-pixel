@@ -32,10 +32,10 @@ public sealed class PostScriptInstructionBuilder
             throw new ArgumentNullException(nameof(procedure));
         }
 
-        List<PostScriptToken> tokens = procedure.Tokens;
+        ReadOnlySpan<PostScriptToken> tokens = procedure.Tokens;
         int tokenIndex = 0;
 
-        while (tokenIndex < tokens.Count)
+        while (tokenIndex < tokens.Length)
         {
             PostScriptToken token = tokens[tokenIndex];
             tokenIndex++;
@@ -52,9 +52,14 @@ public sealed class PostScriptInstructionBuilder
                     _instructions.Add(new PostScriptInstruction(PostScriptInstructionOperand.FromReal(real.Number)));
                     break;
                 }
-                case PostScriptBoolean boolean:
+                case PostScriptExecutableName { Name.Operator: PostScriptOperator.True }:
                 {
-                    _instructions.Add(new PostScriptInstruction(PostScriptInstructionOperand.FromBoolean(boolean.BooleanValue)));
+                    _instructions.Add(new PostScriptInstruction(PostScriptInstructionOperand.FromBoolean(true)));
+                    break;
+                }
+                case PostScriptExecutableName { Name.Operator: PostScriptOperator.False }:
+                {
+                    _instructions.Add(new PostScriptInstruction(PostScriptInstructionOperand.FromBoolean(false)));
                     break;
                 }
                 case PostScriptExecutableName executableName:
@@ -78,7 +83,7 @@ public sealed class PostScriptInstructionBuilder
                             return false;
                         }
                     }
-                    else if (tokenIndex < tokens.Count
+                    else if (tokenIndex < tokens.Length
                         && tokens[tokenIndex] is PostScriptProcedure falseProcedure
                         && IsOperator(tokens, tokenIndex + 1, PostScriptOperator.IfElse))
                     {
@@ -106,9 +111,9 @@ public sealed class PostScriptInstructionBuilder
         return true;
     }
 
-    private static bool IsOperator(List<PostScriptToken> tokens, int index, PostScriptOperator expected)
+    private static bool IsOperator(in ReadOnlySpan<PostScriptToken> tokens, int index, PostScriptOperator expected)
     {
-        return index < tokens.Count
+        return index < tokens.Length
             && tokens[index] is PostScriptExecutableName executableName
             && executableName.Name.Operator == expected;
     }

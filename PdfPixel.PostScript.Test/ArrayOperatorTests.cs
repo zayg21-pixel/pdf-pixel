@@ -13,10 +13,10 @@ public class ArrayOperatorTests
     [InlineData("[1 2 add]", "[3]")]
     [InlineData("[", "mark")]
 
-    [InlineData("[1 2 4] length", "3", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("[ ] length", "0", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("/ar 20 array def ar length", "20", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("{1 2 add} length", "3", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("[1 2 4] length", "3")]
+    [InlineData("[ ] length", "0")]
+    [InlineData("/ar 20 array def ar length", "20")]
+    [InlineData("{1 2 add} length", "3")]
 
     [InlineData("[31 41 59] 0 get", "31")]
     [InlineData("[0 (string1) [ ] {add 2 div}] 2 get", "[]")]
@@ -32,7 +32,7 @@ public class ArrayOperatorTests
 
     [InlineData("[23 (ab) -6] aload", "23 (ab) -6 [23 (ab) -6]", Skip = PostScriptProgram.NotImplemented)]
 
-    [InlineData("/a1 [1 2 3] def a1 dup length array copy", "[1 2 3]", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("/a1 [1 2 3] def a1 dup length array copy", "[1 2 3]")]
     [InlineData("[1 2] [7 8 9] copy", "[1 2]")]
     [InlineData("/a [7 8 9] def [1 2] a copy pop a", "[1 2 9]")]
 

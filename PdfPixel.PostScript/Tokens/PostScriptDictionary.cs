@@ -7,53 +7,48 @@ namespace PdfPixel.PostScript.Tokens;
 /// <summary>
 /// PostScript dictionary object (literal &lt;&lt; ... &gt;&gt; or created via 'dict').
 /// </summary>
-public sealed class PostScriptDictionary : PostScriptToken
+public sealed class PostScriptDictionary : PostScriptComposite
 {
-    private readonly CaseInsensitiveGetterDictionary<PostScriptToken> _entries = [];
+    private readonly PostScriptDictionaryValue _value = new();
+    private readonly int _capacity;
 
     /// <summary>
-    /// Initializes an empty PostScript dictionary with a case-insensitive getter backing store.
+    /// Initializes an empty dictionary.
     /// </summary>
     public PostScriptDictionary()
     {
     }
 
     /// <summary>
-    /// Initializes a PostScript dictionary populated with the entries from <paramref name="entries"/>.
-    /// Keys are copied using their original casing into a case-insensitive getter backing store.
+    /// Initializes an empty dictionary with a capacity.
     /// </summary>
-    /// <param name="entries">Initial key-value pairs to populate the dictionary.</param>
-    public PostScriptDictionary(IDictionary<string, PostScriptToken> entries)
+    /// <param name="capacity">The number of entries expected; the dictionary can hold more.</param>
+    public PostScriptDictionary(int capacity) => _capacity = capacity;
+
+    /// <summary>
+    /// Gets the number of entries the dictionary can hold before it grows.
+    /// </summary>
+    public int Capacity => Math.Max(_capacity, Entries.Count);
+
+    /// <inheritdoc />
+    public override PostScriptAccess AccessLevel
     {
-        if (entries != null)
-        {
-            foreach (KeyValuePair<string, PostScriptToken> entry in entries)
-            {
-                _entries[entry.Key] = entry.Value;
-            }
-        }
+        get => _value.AccessLevel;
+        private protected set => _value.AccessLevel = value;
     }
 
     /// <summary>
-    /// Gets the key-value store backing this PostScript dictionary. Keys support case-insensitive lookup.
+    /// Gets the entries. A name or a string used as a key is a literal name here.
     /// </summary>
-    public IDictionary<string, PostScriptToken> Entries => _entries;
+    public IReadOnlyDictionary<PostScriptToken, PostScriptToken> Entries => _value.Entries;
 
-    /// <summary>
-    /// Determines whether the dictionary contains the specified key in the same casing.
-    /// </summary>
-    /// <param name="key">The key to locate.</param>
-    /// <returns>True if the key is found; otherwise false.</returns>
-    public bool ContainsExactKey(string key) => _entries.ContainsExactKey(key);
+    /// <inheritdoc />
+    public override PostScriptValue SharedValue => _value;
 
     /// <summary>
     /// Returns a diagnostic string showing the number of entries and the current access level.
     /// </summary>
-    public override string ToString()
-    {
-        int count = (Entries?.Count) ?? 0;
-        return "Dictionary(count=" + count + ", access=" + AccessLevel + ")";
-    }
+    public override string ToString() => "Dictionary(count=" + Entries.Count + ", access=" + AccessLevel + ")";
 
     /// <summary>
     /// Returns true only when <paramref name="other"/> is the same object instance, matching PostScript dictionary identity semantics.
@@ -66,49 +61,103 @@ public sealed class PostScriptDictionary : PostScriptToken
     public override int GetHashCode() => RuntimeHelpers.GetHashCode(this);
 
     /// <summary>
-    /// Returns the key a token stands for. Names and strings are interchangeable as keys.
-    /// Throws if the token is neither.
+    /// Returns the object a key is stored as. Names and strings are interchangeable as keys.
     /// </summary>
-    /// <param name="token">A name or a string.</param>
-    /// <returns>The key in <see cref="Entries"/>.</returns>
-    public static string GetKey(PostScriptToken token)
+    /// <param name="key">Any object.</param>
+    /// <returns>A literal name for a name or a string; any other object itself.</returns>
+    public static PostScriptToken GetKey(PostScriptToken key)
     {
-        return token switch
+        return key switch
         {
-            PostScriptLiteralName literalName => literalName.Name,
-            PostScriptExecutableName executableName => executableName.Name.Text,
-            PostScriptString text => text.ToText(),
-            _ => throw new InvalidOperationException("typecheck: dictionary key must be a name or a string")
+            PostScriptExecutableName executableName => new PostScriptLiteralName(executableName.Name.Text),
+            PostScriptString text => new PostScriptLiteralName(text.ToText()),
+            _ => key
         };
     }
 
     /// <summary>
-    /// Retrieves the value associated with a key. Throws if the key is not a name or a string,
-    /// or is not present in the dictionary.
+    /// Finds the value of a key, whatever the access level is.
     /// </summary>
-    /// <param name="keyOrIndex">A name or a string used as the lookup key.</param>
+    /// <param name="key">Any object.</param>
+    /// <returns>The value; null when the dictionary does not have the key.</returns>
+    public PostScriptToken? Find(PostScriptToken key)
+    {
+        _value.Entries.TryGetValue(key, out PostScriptToken? value);
+        return value;
+    }
+
+    /// <summary>
+    /// Finds the value of a name, whatever the access level is.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The value; null when the dictionary does not have the name.</returns>
+    public PostScriptToken? Find(string name) => Find(new PostScriptLiteralName(name));
+
+    /// <summary>
+    /// Retrieves the value associated with a key. Throws if the key is not present in the dictionary.
+    /// </summary>
+    /// <param name="keyOrIndex">Any object used as the lookup key.</param>
     /// <returns>The token stored under the specified key.</returns>
     public override PostScriptToken GetValue(PostScriptToken keyOrIndex)
     {
         EnsureAccess(PostScriptAccessOperation.Read);
 
-        if (!Entries.TryGetValue(GetKey(keyOrIndex), out PostScriptToken? value))
-        {
-            throw new InvalidOperationException("undefined: key not found in dictionary");
-        }
-
-        return value;
+        return Find(keyOrIndex) ?? throw new InvalidOperationException("undefined: key not found in dictionary");
     }
 
     /// <summary>
-    /// Stores or replaces the value of a key. Throws if the key is not a name or a string,
+    /// Stores or replaces the value of a key. Throws if the key is the null object
     /// or if the access level prohibits modification.
     /// </summary>
-    /// <param name="keyOrIndex">A name or a string used as the storage key.</param>
+    /// <param name="keyOrIndex">Any object except the null object, used as the storage key.</param>
     /// <param name="value">The token value to store.</param>
     public override void SetValue(PostScriptToken keyOrIndex, PostScriptToken value)
     {
         EnsureAccess(PostScriptAccessOperation.Modify);
-        Entries[GetKey(keyOrIndex)] = value;
+
+        if (keyOrIndex is PostScriptNull)
+        {
+            throw new InvalidOperationException("typecheck: dictionary key cannot be null");
+        }
+
+        _value.Entries[GetKey(keyOrIndex)] = value;
+    }
+
+    /// <summary>
+    /// Stores or replaces the value of a name. Throws if the access level prohibits modification.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="value">The token value to store.</param>
+    public void SetValue(string name, PostScriptToken value) => SetValue(new PostScriptLiteralName(name), value);
+
+    /// <summary>
+    /// Removes a key and its value.
+    /// </summary>
+    /// <param name="key">Any object.</param>
+    /// <returns>True when the dictionary had the key.</returns>
+    public bool Remove(PostScriptToken key)
+    {
+        EnsureAccess(PostScriptAccessOperation.Modify);
+        return _value.Entries.Remove(key);
+    }
+
+    /// <summary>
+    /// Stores the entries of another dictionary, replacing the values of the keys both have.
+    /// </summary>
+    /// <param name="source">The dictionary to copy.</param>
+    public void CopyFrom(PostScriptDictionary source)
+    {
+        if (source == null)
+        {
+            throw new ArgumentNullException(nameof(source));
+        }
+
+        EnsureAccess(PostScriptAccessOperation.Modify);
+
+        // A dictionary copied into itself already has all entries.
+        if (!ReferenceEquals(this, source))
+        {
+            _value.AddEntries(source._value);
+        }
     }
 }

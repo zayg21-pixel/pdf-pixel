@@ -7,18 +7,23 @@ namespace PdfPixel.PostScript.Tokens;
 /// Binary string token representing raw byte data (e.g. charstring / subr bodies) captured after RD/-|/|- operators.
 /// Immutable wrapper over byte[] to avoid accidental mutation.
 /// </summary>
-public sealed class PostScriptBinaryString : PostScriptToken
+public sealed class PostScriptBinaryString : PostScriptComposite
 {
+    private readonly PostScriptStringValue _value;
+
     /// <summary>
     /// Initializes the binary string with the supplied byte array. A null argument is treated as an empty array.
     /// </summary>
     /// <param name="data">The raw byte data to wrap.</param>
-    public PostScriptBinaryString(byte[] data) => Data = data ?? Array.Empty<byte>();
+    public PostScriptBinaryString(byte[] data) => _value = new PostScriptStringValue(data ?? Array.Empty<byte>());
 
     /// <summary>
     /// Gets the raw byte data stored in this binary string.
     /// </summary>
-    public byte[] Data { get; }
+    public byte[] Data => _value.Data;
+
+    /// <inheritdoc />
+    public override PostScriptValue SharedValue => _value;
 
     /// <summary>
     /// Returns true only when <paramref name="other"/> wraps the same <see cref="Data"/> array instance.

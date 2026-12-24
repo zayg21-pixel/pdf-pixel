@@ -3,44 +3,49 @@ using PdfPixel.PostScript.Tokens;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 
 namespace PdfPixel.PostScript;
 
 /// <summary>
 /// Tokenization helpers for PostScriptExpressionEvaluator (split for clarity).
-/// Single-pass scanner building nested procedures and arrays using a stack.
+/// Single-pass scanner building nested procedures using a stack.
 /// Span-based to allow binary-safe parsing for Type1 font streams.
 /// </summary>
 public partial class PostScriptEvaluator
 {
-    private enum FrameKind
+    /// <summary>
+    /// Tells how far the program is read.
+    /// </summary>
+    private enum TokenizationStatus
     {
-        Procedure,
-        Dictionary,
-        Array
-    }
+        /// <summary>
+        /// The next token is read.
+        /// </summary>
+        Reading,
 
-    private struct Frame
-    {
-        public FrameKind Kind;
-        public int StartIndex;
+        /// <summary>
+        /// The whole program is read.
+        /// </summary>
+        Completed,
 
-        public Frame(FrameKind kind, int startIndex)
-        {
-            Kind = kind;
-            StartIndex = startIndex;
-        }
+        /// <summary>
+        /// An error ended the reading.
+        /// </summary>
+        Error
     }
 
     private List<PostScriptToken> Tokenize(in ReadOnlySpan<byte> data)
     {
         List<PostScriptToken> result = [];
-        Stack<Frame> frames = [];
+
+        // The index in the result where the contents of each open procedure start.
+        Stack<int> procedureStarts = [];
         int position = 0;
         int length = data.Length;
 
-        while (position < length)
+        while (position < length && _tokenizationStatus == TokenizationStatus.Reading)
         {
             SkipWhitespace(data, ref position);
             if (position >= length)
@@ -56,67 +61,32 @@ public partial class PostScriptEvaluator
                 case '{':
                 {
                     position++;
-                    frames.Push(new Frame(FrameKind.Procedure, result.Count));
+                    procedureStarts.Push(result.Count);
                     continue;
                 }
                 case '}':
                 {
                     position++;
-                    if (frames.Count == 0 || frames.Peek().Kind != FrameKind.Procedure)
+                    if (procedureStarts.Count == 0)
                     {
-                        _logger.LogWarning("Unexpected closing brace '}}' with no matching '{{'.");
+                        FailTokenization("syntaxerror: closing brace without an opening one");
                         continue;
                     }
 
-                    Frame frame = frames.Pop();
-                    int count = result.Count - frame.StartIndex;
-                    if (count < 0)
-                    {
-                        _logger.LogWarning("Internal tokenizer frame error for procedure.");
-                        continue;
-                    }
+                    int startIndex = procedureStarts.Pop();
+                    int count = result.Count - startIndex;
+                    var innerTokens = new PostScriptToken[count];
 
-                    List<PostScriptToken> innerTokens = new(count);
-                    for (int i = frame.StartIndex; i < result.Count; i++)
-                    {
-                        innerTokens.Add(result[i]);
-                    }
-
-                    result.RemoveRange(frame.StartIndex, count);
+                    result.CopyTo(startIndex, innerTokens, 0, count);
+                    result.RemoveRange(startIndex, count);
                     result.Add(new PostScriptProcedure(innerTokens));
                     continue;
                 }
                 case '[':
-                {
-                    position++;
-                    frames.Push(new Frame(FrameKind.Array, result.Count));
-                    continue;
-                }
                 case ']':
                 {
                     position++;
-                    if (frames.Count == 0 || frames.Peek().Kind != FrameKind.Array)
-                    {
-                        _logger.LogWarning("Unexpected closing bracket ']' with no matching '['.");
-                        continue;
-                    }
-
-                    Frame frame = frames.Pop();
-                    int count = result.Count - frame.StartIndex;
-                    if (count < 0)
-                    {
-                        _logger.LogWarning("Internal tokenizer frame error for array.");
-                        continue;
-                    }
-
-                    var inner = new PostScriptToken[count];
-                    for (int i = 0; i < count; i++)
-                    {
-                        inner[i] = result[frame.StartIndex + i];
-                    }
-
-                    result.RemoveRange(frame.StartIndex, count);
-                    result.Add(new PostScriptArray(inner));
+                    result.Add(new PostScriptExecutableName((c == '[') ? "[" : "]"));
                     continue;
                 }
                 case '>':
@@ -124,57 +94,8 @@ public partial class PostScriptEvaluator
                     position++;
                     if (position < length && data[position] == (byte)'>')
                     {
-                        // Dictionary end '>>'
                         position++;
-                        if (frames.Count == 0 || frames.Peek().Kind != FrameKind.Dictionary)
-                        {
-                            _logger.LogWarning("Unexpected closing dictionary '>>' with no matching '<<'.");
-                            continue;
-                        }
-
-                        Frame frame = frames.Pop();
-                        int count = result.Count - frame.StartIndex;
-                        if (count < 0)
-                        {
-                            _logger.LogWarning("Internal tokenizer frame error for dictionary.");
-                            continue;
-                        }
-
-                        Dictionary<string, PostScriptToken> dict = [];
-                        PostScriptLiteralName? pendingKey = null;
-                        for (int i = frame.StartIndex; i < result.Count; i++)
-                        {
-                            PostScriptToken token = result[i];
-                            if (token is PostScriptExecutableName executableName && executableName.Name.Operator == PostScriptOperator.Def)
-                            {
-                                continue;
-                            }
-
-                            if (pendingKey == null)
-                            {
-                                if (token is not PostScriptLiteralName keyName)
-                                {
-                                    _logger.LogWarning("Invalid dictionary key type.");
-                                    continue;
-                                }
-
-                                pendingKey = keyName;
-                            }
-                            else
-                            {
-                                dict[pendingKey.Name] = token;
-                                pendingKey = null;
-                            }
-                        }
-
-                        if (pendingKey != null)
-                        {
-                            _logger.LogWarning("Odd number of elements in PostScript dictionary.");
-                            continue;
-                        }
-
-                        result.RemoveRange(frame.StartIndex, count);
-                        result.Add(new PostScriptDictionary(dict));
+                        result.Add(new PostScriptExecutableName(">>"));
                         continue;
                     }
                     else
@@ -185,22 +106,33 @@ public partial class PostScriptEvaluator
                 }
                 case '(':
                 {
-                    byte[] str = ReadLiteralString(data, ref position);
-                    result.Add(new PostScriptString(str));
+                    byte[]? text = ReadLiteralString(data, ref position);
+                    if (text == null)
+                    {
+                        FailTokenization("syntaxerror: string without a closing parenthesis");
+                        continue;
+                    }
+
+                    result.Add(new PostScriptString(text));
                     continue;
                 }
                 case '<':
                 {
                     if (position + 1 < length && data[position + 1] == (byte)'<')
                     {
-                        // Dictionary start '<<'
                         position += 2;
-                        frames.Push(new Frame(FrameKind.Dictionary, result.Count));
+                        result.Add(new PostScriptExecutableName("<<"));
                         continue;
                     }
                     else
                     {
-                        byte[] hex = ReadHexString(data, ref position);
+                        byte[]? hex = ReadHexString(data, ref position);
+                        if (hex == null)
+                        {
+                            FailTokenization("syntaxerror: invalid hexadecimal string");
+                            continue;
+                        }
+
                         result.Add(new PostScriptString(hex));
                         continue;
                     }
@@ -273,18 +205,19 @@ public partial class PostScriptEvaluator
                         continue;
                     }
 
-                    if (string.Equals(raw, "true", StringComparison.Ordinal))
+                    PostScriptNumber? number = ParseNumber(raw);
+
+                    if (number != null)
                     {
-                        result.Add(new PostScriptBoolean(true));
+                        result.Add(number);
                     }
-                    else if (string.Equals(raw, "false", StringComparison.Ordinal))
+                    else if (IsNumberTooLarge(raw))
                     {
-                        result.Add(new PostScriptBoolean(false));
+                        FailTokenization("limitcheck: number too large: " + raw);
                     }
                     else
                     {
-                        PostScriptToken token = ParseNumber(raw) ?? (PostScriptToken)new PostScriptExecutableName(raw);
-                        result.Add(token);
+                        result.Add(new PostScriptExecutableName(raw));
                     }
 
                     continue;
@@ -292,14 +225,35 @@ public partial class PostScriptEvaluator
             }
         }
 
-        if (frames.Count > 0)
+        if (procedureStarts.Count > 0)
         {
-            Frame open = frames.Peek();
-            string kind = (open.Kind == FrameKind.Procedure) ? "{" : "[";
-            _logger.LogWarning("Unclosed PostScript {Kind} starting with '{OpenChar}' at token index {StartIndex}.", open.Kind, kind, open.StartIndex);
+            // An error before the end of the data is the reason why the procedure is not closed.
+            if (_tokenizationStatus == TokenizationStatus.Reading)
+            {
+                FailTokenization("syntaxerror: procedure without a closing brace");
+            }
+
+            // A procedure is an object only once it is closed.
+            int outermostStart = procedureStarts.Last();
+            result.RemoveRange(outermostStart, result.Count - outermostStart);
+        }
+
+        if (_tokenizationStatus == TokenizationStatus.Error)
+        {
+            _logger.LogWarning("PostScript is read only up to an error at byte {Position}: {Error}", position, _tokenizationMessage);
+        }
+        else
+        {
+            _tokenizationStatus = TokenizationStatus.Completed;
         }
 
         return result;
+    }
+
+    private void FailTokenization(string message)
+    {
+        _tokenizationStatus = TokenizationStatus.Error;
+        _tokenizationMessage = message;
     }
 
     private static string GetAsciiText(in ReadOnlySpan<byte> data)
@@ -350,7 +304,9 @@ public partial class PostScriptEvaluator
         }
 
         // Integers outside the integer range are real numbers too.
-        if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float real))
+        if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float real)
+            && !float.IsInfinity(real)
+            && !float.IsNaN(real))
         {
             return new PostScriptReal(real);
         }
@@ -359,18 +315,61 @@ public partial class PostScriptEvaluator
     }
 
     /// <summary>
-    /// Parses a number in the form base#digits. The digits are an unsigned number, whose bits are those of the integer.
+    /// Returns whether a text that is not a number has the form of one, so only its value is out of range.
     /// </summary>
-    private static PostScriptInteger? ParseRadixNumber(string text)
+    private static bool IsNumberTooLarge(string text)
+    {
+        if (IsRadixNumber(text))
+        {
+            return true;
+        }
+
+        // The words for infinity are parsed as well, but they are names.
+        return float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float real)
+            && float.IsInfinity(real)
+            && !char.IsLetter(text[text.Length - 1]);
+    }
+
+    private static bool IsRadixNumber(string text)
     {
         int separator = text.IndexOf('#');
-        if (separator < 0)
+        if (separator < 0 || separator == text.Length - 1)
         {
-            return null;
+            return false;
         }
 
         uint? radix = ParseUnsignedNumber(text, 0, separator, 10);
         if (radix == null || radix.Value < 2 || radix.Value > 36)
+        {
+            return false;
+        }
+
+        for (int i = separator + 1; i < text.Length; i++)
+        {
+            uint? digit = GetDigitValue(text[i]);
+
+            if (digit == null || digit.Value >= radix.Value)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Parses a number in the form base#digits. The digits are an unsigned number, whose bits are those of the integer.
+    /// </summary>
+    private static PostScriptInteger? ParseRadixNumber(string text)
+    {
+        if (!IsRadixNumber(text))
+        {
+            return null;
+        }
+
+        int separator = text.IndexOf('#');
+        uint? radix = ParseUnsignedNumber(text, 0, separator, 10);
+        if (radix == null)
         {
             return null;
         }
@@ -570,13 +569,12 @@ public partial class PostScriptEvaluator
             && (remaining.Length == token.Length || IsTokenTerminator(remaining[token.Length]));
     }
 
-    private static byte[] ReadLiteralString(in ReadOnlySpan<byte> data, ref int position)
+    /// <summary>
+    /// Reads a string in parentheses.
+    /// </summary>
+    /// <returns>The characters; null when the string is not closed.</returns>
+    private static byte[]? ReadLiteralString(in ReadOnlySpan<byte> data, ref int position)
     {
-        if (position >= data.Length || data[position] != (byte)'(')
-        {
-            return Array.Empty<byte>();
-        }
-
         position++; // consume '('
         List<byte> builder = [];
         int depth = 1;
@@ -597,10 +595,15 @@ public partial class PostScriptEvaluator
                     builder.Add(b);
                 }
             }
-            else if (b == '\\' && position < length)
+            else if (b == '\\')
             {
-                byte escaped = data[position++];
-                builder.Add(escaped);
+                ReadEscapeSequence(data, ref position, builder);
+            }
+            else if (b == '\r')
+            {
+                // Every end of line in a string is a line feed.
+                SkipLineFeed(data, ref position);
+                builder.Add((byte)'\n');
             }
             else
             {
@@ -608,28 +611,105 @@ public partial class PostScriptEvaluator
             }
         }
 
-        return builder.ToArray();
+        return (depth == 0) ? builder.ToArray() : null;
     }
 
-    private byte[] ReadHexString(in ReadOnlySpan<byte> data, ref int position)
+    /// <summary>
+    /// Reads what follows a backslash and adds the character it stands for, if any.
+    /// </summary>
+    private static void ReadEscapeSequence(in ReadOnlySpan<byte> data, ref int position, List<byte> builder)
     {
-        if (position >= data.Length || data[position] != (byte)'<')
+        if (position >= data.Length)
         {
-            return Array.Empty<byte>();
+            return;
         }
 
+        byte escaped = data[position++];
+
+        switch ((char)escaped)
+        {
+            case 'n':
+            {
+                builder.Add((byte)'\n');
+                break;
+            }
+            case 'r':
+            {
+                builder.Add((byte)'\r');
+                break;
+            }
+            case 't':
+            {
+                builder.Add((byte)'\t');
+                break;
+            }
+            case 'b':
+            {
+                builder.Add((byte)'\b');
+                break;
+            }
+            case 'f':
+            {
+                builder.Add((byte)'\f');
+                break;
+            }
+            case '\n':
+            {
+                // The string continues on the next line.
+                break;
+            }
+            case '\r':
+            {
+                SkipLineFeed(data, ref position);
+                break;
+            }
+            default:
+            {
+                if (!IsOctalDigit(escaped))
+                {
+                    // The backslash is ignored.
+                    builder.Add(escaped);
+                    break;
+                }
+
+                int value = escaped - '0';
+                int end = Math.Min(position + 2, data.Length);
+
+                while (position < end && IsOctalDigit(data[position]))
+                {
+                    value = (value * 8) + data[position] - '0';
+                    position++;
+                }
+
+                builder.Add(unchecked((byte)value));
+                break;
+            }
+        }
+    }
+
+    private static bool IsOctalDigit(byte value) => value >= '0' && value <= '7';
+
+    private static void SkipLineFeed(in ReadOnlySpan<byte> data, ref int position)
+    {
+        if (position < data.Length && data[position] == '\n')
+        {
+            position++;
+        }
+    }
+
+    /// <summary>
+    /// Reads a string of hexadecimal digits in angle brackets.
+    /// </summary>
+    /// <returns>The characters; null when the string is not closed or has other characters than digits.</returns>
+    private static byte[]? ReadHexString(in ReadOnlySpan<byte> data, ref int position)
+    {
         position++; // consume '<'
         List<byte> bytes = [];
         int firstNibble = -1;
         int length = data.Length;
-        while (position < length)
+        while (position < length && data[position] != (byte)'>')
         {
             byte b = data[position];
-            if (b == (byte)'>')
-            {
-                position++; // consume '>'
-                break;
-            }
 
             if (IsPsWhitespace(b))
             {
@@ -640,9 +720,7 @@ public partial class PostScriptEvaluator
             int value = HexCharToInt((char)b);
             if (value == -1)
             {
-                _logger.LogWarning("Invalid hex character '{Character}' in PostScript hex string.", (char)b);
-                position++;
-                continue;
+                return null;
             }
 
             if (firstNibble == -1)
@@ -657,6 +735,13 @@ public partial class PostScriptEvaluator
 
             position++;
         }
+
+        if (position == length)
+        {
+            return null;
+        }
+
+        position++; // consume '>'
 
         if (firstNibble != -1)
         {

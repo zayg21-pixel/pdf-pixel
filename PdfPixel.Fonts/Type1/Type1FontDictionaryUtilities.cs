@@ -40,15 +40,12 @@ internal static class Type1FontDictionaryUtilities
             return 4; // Default
         }
 
-        if (fontDict.Entries.TryGetValue(PrivateKey, out PostScriptToken? privateToken) && privateToken is PostScriptDictionary privateDict)
+        if (fontDict.Find(PrivateKey) is PostScriptDictionary privateDict && privateDict.Find(LenIVKey) is PostScriptNumber num)
         {
-            if (privateDict.Entries.TryGetValue(LenIVKey, out PostScriptToken? lenIvToken) && lenIvToken is PostScriptNumber num)
+            var candidate = (int)num.Number;
+            if (candidate >= -1 && candidate <= 32)
             {
-                var candidate = (int)num.Number;
-                if (candidate >= -1 && candidate <= 32)
-                {
-                    return candidate;
-                }
+                return candidate;
             }
         }
 
@@ -61,17 +58,7 @@ internal static class Type1FontDictionaryUtilities
     /// <param name="fontDict">The PostScript dictionary from which to extract the font name. Cannot be null.</param>
     /// <returns>The font name as a string if found; otherwise, <see langword="null"/>.</returns>
     public static string? GetFontName(PostScriptDictionary fontDict)
-    {
-        if (fontDict.Entries.TryGetValue(FontNameKey, out PostScriptToken? token))
-        {
-            if (token is PostScriptLiteralName ln)
-            {
-                return ln.Name;
-            }
-        }
-
-        return null;
-    }
+        => (fontDict.Find(FontNameKey) as PostScriptLiteralName)?.Name;
 
     /// <summary>
     /// Extract decrypted CharStrings from /CharStrings dictionary. Each value is obtained from a PostScriptBinaryString
@@ -87,19 +74,19 @@ internal static class Type1FontDictionaryUtilities
             return results;
         }
 
-        if (!fontDict.Entries.TryGetValue(CharStringsKey, out PostScriptToken? csToken) || csToken is not PostScriptDictionary csDict)
+        if (fontDict.Find(CharStringsKey) is not PostScriptDictionary csDict)
         {
             return results;
         }
 
         int lenIV = GetLenIV(fontDict);
-        foreach (KeyValuePair<string, PostScriptToken> entry in csDict.Entries)
+        foreach (KeyValuePair<PostScriptToken, PostScriptToken> entry in csDict.Entries)
         {
-            if (entry.Value is PostScriptBinaryString bin)
+            if (entry.Key is PostScriptLiteralName glyphName && entry.Value is PostScriptBinaryString bin)
             {
                 byte[] data = bin.Data ?? Array.Empty<byte>();
                 byte[] decrypted = (lenIV < 0) ? data : Type1Decryptor.DecryptCharString(data, lenIV);
-                results[(PdfFontString)entry.Key] = decrypted;
+                results[(PdfFontString)glyphName.Name] = decrypted;
             }
         }
 
@@ -121,12 +108,12 @@ internal static class Type1FontDictionaryUtilities
             return subrs;
         }
 
-        if (!fontDict.Entries.TryGetValue(PrivateKey, out PostScriptToken? privateToken) || privateToken is not PostScriptDictionary privateDict)
+        if (fontDict.Find(PrivateKey) is not PostScriptDictionary privateDict)
         {
             return subrs;
         }
 
-        if (!privateDict.Entries.TryGetValue(SubrsKey, out PostScriptToken? subrsToken) || subrsToken is not IPostScriptCollection subrsArray)
+        if (privateDict.Find(SubrsKey) is not IPostScriptCollection subrsArray)
         {
             return subrs;
         }
@@ -159,7 +146,7 @@ internal static class Type1FontDictionaryUtilities
             return null;
         }
 
-        if (dict.Entries.TryGetValue(FontBboxKey, out PostScriptToken? token) && token is IPostScriptCollection arr && arr.Items?.Count >= 4)
+        if (dict.Find(FontBboxKey) is IPostScriptCollection arr && arr.Items.Count >= 4)
         {
             var result = new float[4];
             for (int i = 0; i < 4; i++)
@@ -192,12 +179,12 @@ internal static class Type1FontDictionaryUtilities
             return null;
         }
 
-        if (!fontDict.Entries.TryGetValue(FontMatrixKey, out PostScriptToken? fmToken) || fmToken is not PostScriptArray array)
+        if (fontDict.Find(FontMatrixKey) is not PostScriptArray array)
         {
             return null;
         }
 
-        if (array.Elements == null || array.Elements.Length < 6)
+        if (array.Elements.Length < 6)
         {
             return null;
         }
@@ -230,10 +217,7 @@ internal static class Type1FontDictionaryUtilities
             return null;
         }
 
-        if (!fontDict.Entries.TryGetValue(EncodingKey, out PostScriptToken? encToken))
-        {
-            return null;
-        }
+        PostScriptToken? encToken = fontDict.Find(EncodingKey);
 
         if (encToken is PostScriptLiteralName litName)
         {
@@ -243,7 +227,7 @@ internal static class Type1FontDictionaryUtilities
             return predefined; // May be null if unknown (caller handles null).
         }
 
-        if (encToken is PostScriptArray arr && arr.Elements != null)
+        if (encToken is PostScriptArray arr)
         {
             var vector = new PdfFontString[256];
             int limit = Math.Min(arr.Elements.Length, 256);

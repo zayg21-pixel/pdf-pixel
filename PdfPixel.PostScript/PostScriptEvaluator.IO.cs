@@ -5,30 +5,48 @@ namespace PdfPixel.PostScript;
 public partial class PostScriptEvaluator
 {
     /// <summary>
-    /// Handles file-related operators needed for font headers. Currently provides no-op stubs only.
+    /// Handles the file operators needed for font programs. The only file is the program that is evaluated.
     /// Upstream font parsing code already splits clear / encrypted sections around the 'currentfile eexec' boundary.
-    /// Implementations here intentionally avoid real stream I/O.
     /// </summary>
     /// <param name="operation">The operator to execute.</param>
-    /// <param name="stack">Operand stack.</param>
-    /// <returns>True if the operator was recognized (even if it was a no-op), otherwise false.</returns>
-    public bool TryExecuteIOOperator(PostScriptOperator operation, PostScriptOperandStack stack)
+    /// <param name="state">The state of the evaluation.</param>
+    /// <returns>True if the operator was recognized, otherwise false.</returns>
+    private bool TryExecuteIOOperator(PostScriptOperator operation, PostScriptExecutionState state)
     {
+        PostScriptOperandStack stack = state.Stack;
+
         switch (operation)
         {
             case PostScriptOperator.CurrentFile:
             {
-                // no op, no real file handling;
+                stack.Push(_currentFile);
                 return true;
             }
             case PostScriptOperator.CloseFile:
             {
-                // no op, no real file handling;
+                PostScriptToken file = stack.Pop();
+
+                if (file is PostScriptFile)
+                {
+                    state.IsFileClosed = true;
+                }
+                else
+                {
+                    EnsureUnsupportedResult(file);
+                }
+
                 return true;
             }
             case PostScriptOperator.Eexec:
             {
-                // Stub: encryption boundary already handled externally. No-op here.
+                // The encrypted part is evaluated as a program of its own.
+                PostScriptToken source = stack.Pop();
+
+                if (source is not PostScriptFile && source is not PostScriptString)
+                {
+                    EnsureUnsupportedResult(source);
+                }
+
                 return true;
             }
         }

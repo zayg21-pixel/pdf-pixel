@@ -6,7 +6,6 @@ namespace PdfPixel.PostScript.Test;
 public class EvaluatorBehaviorTests
 {
     [Theory]
-    [InlineData("/MyKey 5 def mykey", "5")]
     [InlineData("/a 1 def /A 2 def a", "1")]
     [InlineData("/A 2 def 1 dict begin /a 1 def A", "2")]
     [InlineData("/Add where", "false")]

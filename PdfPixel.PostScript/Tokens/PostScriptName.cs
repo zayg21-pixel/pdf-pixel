@@ -97,7 +97,17 @@ public readonly struct PostScriptName : IEquatable<PostScriptName>
         ["noaccess"] = PostScriptOperator.NoAccess,
         ["load"] = PostScriptOperator.Load,
         ["save"] = PostScriptOperator.Save,
-        ["restore"] = PostScriptOperator.Restore
+        ["restore"] = PostScriptOperator.Restore,
+        ["true"] = PostScriptOperator.True,
+        ["false"] = PostScriptOperator.False,
+        ["["] = PostScriptOperator.ArrayStart,
+        ["]"] = PostScriptOperator.ArrayEnd,
+        ["<<"] = PostScriptOperator.DictionaryStart,
+        [">>"] = PostScriptOperator.DictionaryEnd,
+        ["length"] = PostScriptOperator.Length,
+        ["maxlength"] = PostScriptOperator.MaxLength,
+        ["cvx"] = PostScriptOperator.Cvx,
+        ["internaldict"] = PostScriptOperator.InternalDict
     };
 
     /// <summary>

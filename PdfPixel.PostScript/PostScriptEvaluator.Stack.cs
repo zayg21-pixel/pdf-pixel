@@ -47,7 +47,7 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.Copy:
             {
-                stack.Copy(stack.PopInteger());
+                CopyOperator(stack);
                 return true;
             }
             case PostScriptOperator.Clear:

@@ -9,7 +9,7 @@ public class ControlOperatorTests
     [InlineData("{3 2 add} exec", "5")]
     [InlineData("(3 2 add) cvx exec", "5", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("3 2 /add exec", "3 2 /add")]
-    [InlineData("3 2 /add cvx exec", "5", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("3 2 /add cvx exec", "5")]
 
     [InlineData("3 4 lt {(3 is less than 4)} if", "(3 is less than 4)")]
     [InlineData("false {5} if", "")]

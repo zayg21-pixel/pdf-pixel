@@ -11,7 +11,7 @@ public abstract class PostScriptToken : IEquatable<PostScriptToken>
     /// <summary>
     /// Access level for this token.
     /// </summary>
-    public PostScriptAccess AccessLevel { get; private set; }
+    public virtual PostScriptAccess AccessLevel { get; private protected set; }
 
     /// <summary>
     /// Performs a comparison (like IComparable) returning negative for less, zero for equal, positive for greater.

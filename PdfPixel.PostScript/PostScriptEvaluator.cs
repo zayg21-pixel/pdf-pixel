@@ -22,13 +22,14 @@ public partial class PostScriptEvaluator
     private readonly PostScriptDictionary _systemDict = new();
     private readonly PostScriptDictionary _resources = new();
     private readonly PostScriptDictionary _userDict = new();
+    private readonly PostScriptDictionary _internalDict = new(InternalDictionaryCapacity);
 
     private readonly PostScriptRandom _random = new();
-    private int _executionDepth;
-    private int _loopDepth;
-    private bool _exitRequested;
-    private bool _stopRequested;
-    private int _stoppedDepth;
+    private readonly PostScriptFile _currentFile = new();
+
+    // An error in reading the program is raised after the tokens before it are evaluated.
+    private TokenizationStatus _tokenizationStatus;
+    private string? _tokenizationMessage;
 
     /// <summary>
     /// Initializes the evaluator by tokenizing the supplied PostScript byte sequence and setting up the
@@ -50,15 +51,16 @@ public partial class PostScriptEvaluator
 
         foreach (string operatorName in PostScriptName.OperatorNames)
         {
-            _systemDict.Entries[operatorName] = new PostScriptBuiltInOperator(operatorName);
+            _systemDict.SetValue(operatorName, new PostScriptBuiltInOperator(operatorName));
+        }
+
+        foreach (string category in _standardCategories)
+        {
+            _resources.SetValue(category, new PostScriptDictionary());
         }
 
         _dictStack.Push(_systemDict); // systemdict bottom
         _dictStack.Push(_userDict); // userdict top
-        _loopDepth = 0;
-        _exitRequested = false;
-        _stopRequested = false;
-        _stoppedDepth = 0;
     }
 
     /// <summary>
@@ -85,7 +87,7 @@ public partial class PostScriptEvaluator
         if (rootProc == null)
         {
             // Fallback: wrap all tokens as a procedure (common for simple streams).
-            rootProc = new PostScriptProcedure(_tokens.ToList());
+            rootProc = new PostScriptProcedure(_tokens.ToArray());
         }
 
         PostScriptInstructionBuilder builder = new();
@@ -107,7 +109,7 @@ public partial class PostScriptEvaluator
             return;
         }
 
-        _systemDict.Entries[name] = value;
+        _systemDict.SetValue(name, value);
     }
 
     /// <summary>
@@ -120,70 +122,76 @@ public partial class PostScriptEvaluator
             throw new ArgumentNullException(nameof(stack));
         }
 
-        _executionDepth = 0;
-        _loopDepth = 0;
-        _exitRequested = false;
-        _stopRequested = false;
-        _stoppedDepth = 0;
+        PostScriptExecutionState state = new(stack);
 
-        EvaluateTokens(_tokens, stack);
+        for (int i = 0; i < _tokens.Count && !state.IsFileClosed && state.Status == PostScriptExecutionStatus.Running; i++)
+        {
+            EvaluateToken(_tokens[i], state);
+        }
+
+        if (state.Status == PostScriptExecutionStatus.Error)
+        {
+            state.Error?.Throw();
+        }
+
+        if (_tokenizationStatus == TokenizationStatus.Error && !state.IsFileClosed)
+        {
+            throw new InvalidOperationException(_tokenizationMessage);
+        }
     }
 
     /// <summary>
-    /// Evaluate tokens against a stack.
+    /// Evaluate the tokens of a procedure.
     /// </summary>
-    private void EvaluateTokens(List<PostScriptToken> tokens, PostScriptOperandStack stack)
+    private void EvaluateTokens(in ReadOnlySpan<PostScriptToken> tokens, PostScriptExecutionState state)
     {
-        for (int i = 0; i < tokens.Count; i++)
+        foreach (PostScriptToken token in tokens)
         {
-            PostScriptToken token = tokens[i];
-            switch (token)
-            {
-                case PostScriptExecutableName executableName:
-                {
-                    ExecuteName(executableName.Name.Text, stack);
-                    break;
-                }
-                case PostScriptBuiltInOperator builtIn:
-                {
-                    ExecuteOperator(builtIn.Name.Operator, stack);
-                    break;
-                }
-                default:
-                {
-                    // Every other object is literal here, a procedure included.
-                    stack.Push(token);
-                    break;
-                }
-            }
+            EvaluateToken(token, state);
 
             // The rest of the procedure is skipped, up to the enclosing loop or stopped context.
-            if (_exitRequested || _stopRequested)
+            if (state.Status != PostScriptExecutionStatus.Running)
             {
                 return;
             }
         }
     }
 
+    private void EvaluateToken(PostScriptToken token, PostScriptExecutionState state)
+    {
+        switch (token)
+        {
+            case PostScriptExecutableName executableName:
+            {
+                ExecuteName(executableName, state);
+                break;
+            }
+            case PostScriptBuiltInOperator builtIn:
+            {
+                ExecuteOperator(builtIn.Name.Operator, state);
+                break;
+            }
+            default:
+            {
+                // Every other object is literal here, a procedure included.
+                state.Stack.Push(token);
+                break;
+            }
+        }
+    }
+
     /// <summary>
-    /// Finds the topmost dictionary of the dictionary stack that holds a name.
-    /// A name in another casing counts only when no dictionary holds the exact name.
+    /// Finds the value of a key in the topmost dictionary of the dictionary stack that holds it.
     /// </summary>
-    private PostScriptDictionary? FindDictionary(string name)
+    private PostScriptToken? FindValue(PostScriptToken key)
     {
         foreach (PostScriptDictionary dictionary in _dictStack)
         {
-            if (dictionary.ContainsExactKey(name))
-            {
-                return dictionary;
-            }
-        }
+            PostScriptToken? value = dictionary.Find(key);
 
-        foreach (PostScriptDictionary dictionary in _dictStack)
-        {
-            if (dictionary.Entries.ContainsKey(name))
+            if (value != null)
             {
-                return dictionary;
+                return value;
             }
         }
 
@@ -193,22 +201,21 @@ public partial class PostScriptEvaluator
     /// <summary>
     /// Executes the value of a name in the dictionary stack.
     /// </summary>
-    private void ExecuteName(string name, PostScriptOperandStack stack)
+    private void ExecuteName(PostScriptExecutableName name, PostScriptExecutionState state)
     {
-        PostScriptDictionary? dictionary = FindDictionary(name);
+        PostScriptToken? value = FindValue(name);
 
-        if (dictionary == null)
+        if (value == null)
         {
             // TODO: [MEDIUM] implement the missing operators that need no files or graphics.
             // Can be implemented fully:
-            //   Strings: string, length, getinterval, putinterval, search, anchorsearch, token (on a string)
-            //   Arrays: aload, astore, packedarray, setpacking, currentpacking, copy (on arrays, strings and dictionaries),
-            //     [ ] and << >> that execute their contents
-            //   Dictionaries: maxlength, store, undef, countdictstack, dictstack, cleardictstack, globaldict, statusdict,
+            //   Strings: string, getinterval, putinterval, search, anchorsearch, token (on a string)
+            //   Arrays: aload, astore, packedarray, setpacking, currentpacking
+            //   Dictionaries: store, undef, countdictstack, dictstack, cleardictstack, globaldict, statusdict,
             //     errordict, $error
-            //   Types: type, cvlit, cvx, cvn, cvs, cvrs, xcheck, rcheck, wcheck, null
+            //   Types: type, cvlit, cvx (on a string), cvn, cvs, cvrs, xcheck, rcheck, wcheck, null
             //   Fonts: findfont, undefinefont, scalefont, makefont, composefont, findencoding, ISOLatin1Encoding,
-            //     GlobalFontDirectory, internaldict, resourceforall
+            //     GlobalFontDirectory, resourceforall
             //   Matrices: matrix, identmatrix, concatmatrix, invertmatrix, and with a matrix operand: scale, rotate, translate,
             //     transform, dtransform, itransform, idtransform
             // Can be implemented with fixed or simple answers:
@@ -217,17 +224,37 @@ public partial class PostScriptEvaluator
             //   System: version, languagelevel, product, revision, serialnumber, realtime, usertime, countexecstack,
             //     execstack, quit
             //   Output: =, ==, print, flush
-            _logger?.LogWarning("Unsupported PostScript operator/name: {Operator}", name);
+            _logger?.LogWarning("Unsupported PostScript operator/name: {Operator}", name.Name.Text);
             // push as literal name instead
-            stack.Push(new PostScriptLiteralName(name));
+            state.Stack.Push(new PostScriptLiteralName(name.Name.Text));
             return;
         }
 
-        ExecuteObject(dictionary.Entries[name], stack);
+        ExecuteGuarded(value, state);
     }
 
-    private void ExecuteOperator(PostScriptOperator operation, PostScriptOperandStack stack)
+    /// <summary>
+    /// Executes an operator. When it fails, its operands are on the stack again.
+    /// </summary>
+    private void ExecuteOperator(PostScriptOperator operation, PostScriptExecutionState state)
     {
+        int operandCount = state.Stack.Count;
+
+        try
+        {
+            ProcessOperator(operation, state);
+        }
+        catch (InvalidOperationException error)
+        {
+            state.Stack.Restore(operandCount);
+            state.Fail(error);
+        }
+    }
+
+    private void ProcessOperator(PostScriptOperator operation, PostScriptExecutionState state)
+    {
+        PostScriptOperandStack stack = state.Stack;
+
         if (TryProcessMathOperator(operation, stack))
         {
             return;
@@ -243,7 +270,7 @@ public partial class PostScriptEvaluator
             return;
         }
 
-        if (TryExecuteFlowControlOperator(operation, stack))
+        if (TryExecuteFlowControlOperator(operation, state))
         {
             return;
         }
@@ -254,7 +281,7 @@ public partial class PostScriptEvaluator
         }
 
         // File-related stub operators (currentfile, closefile, eexec)
-        if (TryExecuteIOOperator(operation, stack))
+        if (TryExecuteIOOperator(operation, state))
         {
             return;
         }
@@ -298,12 +325,12 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.Save:
             {
-                stack.Push(new PostScriptSave());
+                SaveOperator(state);
                 break;
             }
             case PostScriptOperator.Restore:
             {
-                stack.PopOfType<PostScriptSave>();
+                RestoreOperator(state);
                 break;
             }
             default:

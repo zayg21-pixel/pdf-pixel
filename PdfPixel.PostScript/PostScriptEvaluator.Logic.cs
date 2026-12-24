@@ -9,6 +9,16 @@ public partial class PostScriptEvaluator
     {
         switch (operation)
         {
+            case PostScriptOperator.True:
+            {
+                stack.Push(new PostScriptBoolean(true));
+                return true;
+            }
+            case PostScriptOperator.False:
+            {
+                stack.Push(new PostScriptBoolean(false));
+                return true;
+            }
             case PostScriptOperator.Eq:
             {
                 BinaryRelational(stack, (l, r) => l == r);

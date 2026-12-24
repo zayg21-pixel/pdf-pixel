@@ -29,9 +29,10 @@ public class TypeOperatorTests
     [InlineData("/add cvx cvlit", "/add", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("{1 2} cvlit", "[1 2]", Skip = PostScriptProgram.NotImplemented)]
 
-    [InlineData("/abc cvx", "abc", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("[1 2 /add cvx] cvx exec", "3", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("5 cvx", "5", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("/abc cvx", "abc")]
+    [InlineData("[1 2 /add cvx] cvx exec", "3")]
+    [InlineData("/a [1 2] def /p a cvx def a 0 7 put p", "7 2")]
+    [InlineData("5 cvx", "5")]
 
     [InlineData("{} xcheck", "true", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("[] xcheck", "false", Skip = PostScriptProgram.NotImplemented)]

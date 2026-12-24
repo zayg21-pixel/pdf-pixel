@@ -448,5 +448,55 @@ public enum PostScriptOperator
     /// <summary>
     /// The <c>restore</c> operator.
     /// </summary>
-    Restore
+    Restore,
+
+    /// <summary>
+    /// The <c>true</c> operator.
+    /// </summary>
+    True,
+
+    /// <summary>
+    /// The <c>false</c> operator.
+    /// </summary>
+    False,
+
+    /// <summary>
+    /// The <c>[</c> operator.
+    /// </summary>
+    ArrayStart,
+
+    /// <summary>
+    /// The <c>]</c> operator.
+    /// </summary>
+    ArrayEnd,
+
+    /// <summary>
+    /// The <c>&lt;&lt;</c> operator.
+    /// </summary>
+    DictionaryStart,
+
+    /// <summary>
+    /// The <c>&gt;&gt;</c> operator.
+    /// </summary>
+    DictionaryEnd,
+
+    /// <summary>
+    /// The <c>length</c> operator.
+    /// </summary>
+    Length,
+
+    /// <summary>
+    /// The <c>maxlength</c> operator.
+    /// </summary>
+    MaxLength,
+
+    /// <summary>
+    /// The <c>cvx</c> operator.
+    /// </summary>
+    Cvx,
+
+    /// <summary>
+    /// The <c>internaldict</c> operator.
+    /// </summary>
+    InternalDict
 }

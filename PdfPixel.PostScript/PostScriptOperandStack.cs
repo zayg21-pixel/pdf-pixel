@@ -201,7 +201,24 @@ public sealed class PostScriptOperandStack
             }
         }
 
-        throw new InvalidOperationException("unmatchedmark: counttomark with no mark on stack");
+        throw new InvalidOperationException("unmatchedmark: no mark on stack");
+    }
+
+    /// <summary>
+    /// Removes the operands above the topmost mark, and the mark.
+    /// </summary>
+    /// <returns>The removed operands above the mark, the lowest one first.</returns>
+    public PostScriptToken[] PopToMark()
+    {
+        var operands = new PostScriptToken[CountToMark()];
+
+        for (int i = operands.Length - 1; i >= 0; i--)
+        {
+            operands[i] = Pop();
+        }
+
+        Pop();
+        return operands;
     }
 
     /// <summary>
@@ -224,6 +241,13 @@ public sealed class PostScriptOperandStack
     /// Removes all operands.
     /// </summary>
     public void Clear() => Count = 0;
+
+    /// <summary>
+    /// Brings back the operands an operator has removed before it failed.
+    /// Only valid when the operator has not pushed anything in their place.
+    /// </summary>
+    /// <param name="count">Number of operands before the operator was executed.</param>
+    public void Restore(int count) => Count = count;
 
     private static InvalidOperationException CreateTypeMismatch(Type expected, PostScriptToken token)
         => new("Type mismatch: expected " + expected.Name + ", got " + token.GetType().Name);

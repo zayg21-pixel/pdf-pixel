@@ -42,12 +42,13 @@ public class FontOperatorTests
     [InlineData("/F << /FontType 3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 1 1] /Encoding StandardEncoding /BuildGlyph {pop pop 1 0 0 0 1 1 0 1 0 0 setcachedevice2} /BuildChar {pop pop 1 0 0 0 1 1 0 1 0 0 setcachedevice2} >> definefont setfont (ab) stringwidth", "2.0 0.0", Skip = PostScriptProgram.NotImplemented)]
 
     [InlineData("1183615869 internaldict type", "dicttype", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("1183615869 internaldict /a 5 put 1183615869 internaldict /a get", "5")]
     public void Result(string program, string operands) => Assert.Equal(operands, PostScriptProgram.Run(program));
 
     [Theory]
     [InlineData("/F 5 definefont")]
     [InlineData("/F /NoSuchMap [] composefont", Skip = PostScriptProgram.NotImplemented)]
 
-    [InlineData("5 internaldict", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("5 internaldict")]
     public void Error(string program) => Assert.Throws<InvalidOperationException>(() => PostScriptProgram.Run(program));
 }

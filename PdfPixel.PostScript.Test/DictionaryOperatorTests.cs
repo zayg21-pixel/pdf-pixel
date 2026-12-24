@@ -6,16 +6,16 @@ namespace PdfPixel.PostScript.Test;
 public class DictionaryOperatorTests
 {
     [Theory]
-    [InlineData("5 dict length", "0", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("5 dict length", "0")]
     [InlineData("5 dict type", "dicttype", Skip = PostScriptProgram.NotImplemented)]
 
     [InlineData("<< /a 1 /b (x) >> /b get", "(x)")]
     [InlineData("<< /a 1 2 add >> /a get", "3")]
-    [InlineData("<< /a 1 >> length", "1", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("<< /a 1 >> length", "1")]
 
-    [InlineData("/mydict 5 dict def mydict length mydict maxlength", "0 5", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("/mydict 5 dict def mydict /firstkey (firstvalue) put mydict length", "1", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("1 dict dup /a 1 put dup /b 2 put dup maxlength exch length ge", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("/mydict 5 dict def mydict length mydict maxlength", "0 5")]
+    [InlineData("/mydict 5 dict def mydict /firstkey (firstvalue) put mydict length", "1")]
+    [InlineData("1 dict dup /a 1 put dup /b 2 put dup maxlength exch length ge", "true")]
 
     [InlineData("5 dict begin /a 1 def a end", "1")]
     [InlineData("5 dict begin /a 1 def end /a where", "false")]

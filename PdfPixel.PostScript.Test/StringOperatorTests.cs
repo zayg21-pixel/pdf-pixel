@@ -9,8 +9,8 @@ public class StringOperatorTests
     [InlineData("4 string length", "4", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("2 string 0 get", "0", Skip = PostScriptProgram.NotImplemented)]
 
-    [InlineData("(abc\\n) length", "4", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("() length", "0", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("(abc\\n) length", "4")]
+    [InlineData("() length", "0")]
 
     [InlineData("(abc) 1 get", "98")]
     [InlineData("(a) 0 get", "97")]

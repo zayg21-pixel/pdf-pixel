@@ -5,45 +5,68 @@ using System.Runtime.CompilerServices;
 namespace PdfPixel.PostScript.Tokens;
 
 /// <summary>
-/// Procedure ( { ... } ) token; holds nested token list.
-/// Access level currently unused (future: executeonly / noaccess for hiding contents).
+/// Procedure ( { ... } ): an executable array.
 /// </summary>
-public sealed class PostScriptProcedure : PostScriptToken, IPostScriptCollection
+public sealed class PostScriptProcedure : PostScriptComposite, IPostScriptCollection
 {
-    /// <summary>
-    /// Initializes the procedure token with the given list of body tokens.
-    /// </summary>
-    /// <param name="tokens">The ordered list of tokens that form the procedure body.</param>
-    public PostScriptProcedure(List<PostScriptToken> tokens) => Tokens = tokens;
+    private readonly PostScriptArrayValue _value;
+    private readonly int _length;
 
     /// <summary>
-    /// Gets the mutable list of tokens that make up the body of this procedure.
+    /// Initializes the procedure with the tokens of its body.
     /// </summary>
-    public List<PostScriptToken> Tokens { get; }
+    /// <param name="tokens">The tokens in their order, not copied.</param>
+    public PostScriptProcedure(PostScriptToken[] tokens)
+    {
+        if (tokens == null)
+        {
+            throw new ArgumentNullException(nameof(tokens));
+        }
+
+        _value = new PostScriptArrayValue(tokens);
+        _length = tokens.Length;
+        Items = tokens;
+    }
+
+    internal PostScriptProcedure(PostScriptArrayValue value, int length)
+    {
+        _value = value;
+        _length = length;
+        Items = new ArraySegment<PostScriptToken>(value.Elements, 0, length);
+    }
+
+    /// <summary>
+    /// Gets the tokens that make up the body of this procedure.
+    /// </summary>
+    public Span<PostScriptToken> Tokens => _value.Elements.AsSpan(0, _length);
 
     /// <summary>
     /// Gets the procedure body as a read-only list, satisfying <see cref="IPostScriptCollection"/>.
     /// </summary>
-    public IReadOnlyList<PostScriptToken> Items => Tokens;
+    public IReadOnlyList<PostScriptToken> Items { get; }
+
+    /// <inheritdoc />
+    public override PostScriptValue SharedValue => _value;
 
     /// <summary>
     /// Returns a diagnostic string showing the token count and current access level.
     /// </summary>
-    public override string ToString()
+    public override string ToString() => "Procedure(count=" + _length + ", access=" + AccessLevel + ")";
+
+    /// <summary>
+    /// Returns true only when <paramref name="other"/> is a procedure of the same length sharing the tokens of this one.
+    /// </summary>
+    public override bool EqualsToken(PostScriptToken other)
     {
-        int count = (Tokens?.Count) ?? 0;
-        return "Procedure(count=" + count + ", access=" + AccessLevel + ")";
+        return other is PostScriptProcedure procedure
+            && ReferenceEquals(_value, procedure._value)
+            && _length == procedure._length;
     }
 
     /// <summary>
-    /// Returns true only when <paramref name="other"/> is the same object instance, matching PostScript procedure identity semantics.
+    /// Returns a hash code based on the identity of the tokens.
     /// </summary>
-    public override bool EqualsToken(PostScriptToken other) => ReferenceEquals(this, other);
-
-    /// <summary>
-    /// Returns a hash code based on object identity.
-    /// </summary>
-    public override int GetHashCode() => RuntimeHelpers.GetHashCode(this);
+    public override int GetHashCode() => RuntimeHelpers.GetHashCode(_value);
 
     /// <summary>
     /// Returns the token at an index of the body.
@@ -75,7 +98,7 @@ public sealed class PostScriptProcedure : PostScriptToken, IPostScriptCollection
         }
 
         int index = integer.IntegerValue;
-        if (index < 0 || index >= Tokens.Count)
+        if (index < 0 || index >= _length)
         {
             throw new InvalidOperationException("rangecheck: procedure index out of range");
         }
