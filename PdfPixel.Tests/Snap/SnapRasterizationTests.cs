@@ -108,7 +108,7 @@ public class SnapRasterizationTests
         using SnapEdgeList edges = new(memoryPool);
         edges.AddPath(path, PdfMatrix.Identity);
 
-        SnapRasterizer rasterizer = new(memoryPool);
+        using SnapRasterizer rasterizer = new(memoryPool);
         CoverageSink sink = new(new float[LimitSize, LimitSize]);
         rasterizer.Rasterize(edges, fillType, areaCoverage, Limits, ref sink);
 

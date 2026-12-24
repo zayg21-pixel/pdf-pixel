@@ -92,12 +92,7 @@ public static class Profiler
         int gen0Before = GC.CollectionCount(0);
         int gen1Before = GC.CollectionCount(1);
         int gen2Before = GC.CollectionCount(2);
-        MemorySampler? memorySampler = null;
-
-        if (mode == ProfileMode.Memory && memoryPool != null)
-        {
-            memorySampler = MemorySampler.Start(memoryPool);
-        }
+        using MemorySampler? memorySampler = StartMemorySampler(mode, memoryPool);
 
         Stopwatch stopwatch = Stopwatch.StartNew();
 
@@ -128,6 +123,16 @@ public static class Profiler
         memorySampler?.Finish(outputDirectory);
 
         PrintMemoryReport(tracePath, allocatedBytes);
+    }
+
+    private static MemorySampler? StartMemorySampler(ProfileMode mode, PdfMemoryPool? memoryPool)
+    {
+        if (mode != ProfileMode.Memory || memoryPool == null)
+        {
+            return null;
+        }
+
+        return MemorySampler.Start(memoryPool);
     }
 
     /// <summary>

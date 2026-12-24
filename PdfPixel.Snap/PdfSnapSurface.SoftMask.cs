@@ -106,29 +106,37 @@ public sealed partial class PdfSnapSurface
         try
         {
             DrawSoftMaskGroup(source);
-
-            PdfIntegerRectangle painted = layer.PaintedBounds;
-            SnapSoftMask mask = new(painted, outsideValue, Scratch);
-
-            try
-            {
-                if (painted.Width > 0)
-                {
-                    WriteMaskValues(source, layer, painted, mask);
-                }
-            }
-            catch
-            {
-                mask.Dispose();
-                throw;
-            }
-
-            return mask;
         }
         finally
         {
             EndLocalDrawing();
         }
+
+        return CreateSoftMask(source, layer, outsideValue);
+    }
+
+    /// <summary>
+    /// Returns the values of the mask group drawn into <paramref name="layer"/> over the pixels it painted.
+    /// </summary>
+    private SnapSoftMask CreateSoftMask(PdfSoftMaskSource source, SnapLayer layer, float outsideValue)
+    {
+        PdfIntegerRectangle painted = layer.PaintedBounds;
+        SnapSoftMask mask = new(painted, outsideValue, Scratch);
+
+        try
+        {
+            if (painted.Width > 0)
+            {
+                WriteMaskValues(source, layer, painted, mask);
+            }
+        }
+        catch
+        {
+            mask.Dispose();
+            throw;
+        }
+
+        return mask;
     }
 
     private void WriteMaskValues(PdfSoftMaskSource source, SnapLayer layer, in PdfIntegerRectangle painted, SnapSoftMask mask)

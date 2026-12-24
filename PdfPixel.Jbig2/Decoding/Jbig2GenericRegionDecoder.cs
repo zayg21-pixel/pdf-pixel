@@ -162,7 +162,8 @@ internal static class Jbig2GenericRegionDecoder
 
         try
         {
-            DecodeArithmeticRows(templateId, typicalPrediction, codedData, new Jbig2RegionBand(bitmap), height, atPixels, observer);
+            using Jbig2RegionBand band = new(bitmap);
+            DecodeArithmeticRows(templateId, typicalPrediction, codedData, band, height, atPixels, observer);
         }
         catch
         {

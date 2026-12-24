@@ -128,7 +128,9 @@ public sealed partial class PdfSnapSurface
             SnapGlyphPlacement placement = PdfSnapGrid.GetGlyphPlacement(glyphToDevice, origin);
 
             SnapGlyphStencilKey key = new(glyph.CharacterInfo.Typeface, glyphId.Value, placement.SubpixelPlacement, areaCoverage);
+#pragma warning disable CA2000 // The cache owns the stencil and disposes it.
             SnapStencil? stencil = glyphStencils.GetStencil(key, Rasterizer, Scratch.MemoryPool);
+#pragma warning restore CA2000
 
             if (stencil != null)
             {

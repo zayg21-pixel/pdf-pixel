@@ -67,12 +67,7 @@ internal sealed class PdfPageThumbnailWorkItem : IWorkItem
 
             await _observer.YieldAsync().ConfigureAwait(false);
 
-            raster = DecodePageThumbnail();
-
-            if (raster == null)
-            {
-                raster = await RenderPageAsync().ConfigureAwait(false);
-            }
+            raster = await ProduceRasterAsync().ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -90,11 +85,23 @@ internal sealed class PdfPageThumbnailWorkItem : IWorkItem
         }
     }
 
+    private async ValueTask<PdfPageRaster> ProduceRasterAsync()
+    {
+        PdfImageSamples? pageThumbnail = DecodePageThumbnail();
+
+        if (pageThumbnail != null)
+        {
+            return CreateRaster(pageThumbnail);
+        }
+
+        return await RenderPageAsync().ConfigureAwait(false);
+    }
+
     /// <summary>
-    /// Decodes the page's thumbnail image, fitted within the rasterizer's maximum size, into a raster of the rasterizer, or returns
+    /// Decodes the page's thumbnail image, fitted within the rasterizer's maximum size, or returns
     /// <see langword="null"/> when no thumbnail image is used or none is decoded, so the page is rendered instead.
     /// </summary>
-    private PdfPageRaster? DecodePageThumbnail()
+    private PdfImageSamples? DecodePageThumbnail()
     {
         if (_pageThumbnail == null)
         {
@@ -106,26 +113,33 @@ internal sealed class PdfPageThumbnailWorkItem : IWorkItem
             MaximumSize = _rasterizer.MaximumSize,
             ImageCacheParameters = _imageCacheParameters
         };
-        PdfImageSamples? decoded;
-        PdfPageRaster raster;
 
         lock (_page.PanelDocument.DocumentLocker)
         {
-            decoded = _pageThumbnail.DecodePixels(decodingParameters, _observer);
-
-            if (decoded == null)
-            {
-                return null;
-            }
-
-            raster = _rasterizer.RentRaster(decoded.Width, decoded.Height);
+            return _pageThumbnail.DecodePixels(decodingParameters, _observer);
         }
+    }
 
-        PdfImageSamplesConverter converter = new(decoded, raster.Samples);
+    /// <summary>
+    /// Returns <paramref name="decoded"/> converted into a raster of the rasterizer.
+    /// </summary>
+    private PdfPageRaster CreateRaster(PdfImageSamples decoded)
+    {
+        PdfPageRaster raster = _rasterizer.RentRaster(decoded.Width, decoded.Height);
 
-        for (int row = 0; row < decoded.Height; row++)
+        try
         {
-            converter.Convert(decoded.GetRow(row), raster.Samples.GetRow(row));
+            PdfImageSamplesConverter converter = new(decoded, raster.Samples);
+
+            for (int row = 0; row < decoded.Height; row++)
+            {
+                converter.Convert(decoded.GetRow(row), raster.Samples.GetRow(row));
+            }
+        }
+        catch
+        {
+            raster.Dispose();
+            throw;
         }
 
         return raster;

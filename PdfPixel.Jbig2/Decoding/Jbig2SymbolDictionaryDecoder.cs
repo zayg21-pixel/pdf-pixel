@@ -195,35 +195,14 @@ internal static class Jbig2SymbolDictionaryDecoder
             int bitmapSize = huffDecoder.DecodeValue(bmSizeTable);
             huffDecoder.ByteAlign();
 
-            Jbig2Bitmap collectiveBitmap;
-            if (bitmapSize == 0)
-            {
-                // Uncompressed collective bitmap
-                collectiveBitmap = ReadUncompressedBitmap(huffDecoder, totalWidth, currentHeight);
-            }
-            else
-            {
-                // MMR-coded collective bitmap
-                int startBytePos = huffDecoder.BitPosition / 8;
-                int bitmapEnd = startBytePos + bitmapSize;
-
-                collectiveBitmap = Jbig2MmrDecoder.Decode(
-                    codedData.Slice(startBytePos, bitmapSize),
-                    totalWidth,
-                    currentHeight,
-                    out _,
-                    Jbig2ArrayAllocator.Instance);
-
-                huffDecoder.SetBytePosition(bitmapEnd);
-            }
-
             // Split collective bitmap into individual symbols
             if (heightClassCount == 1)
             {
-                newSymbols.Add(collectiveBitmap);
+                newSymbols.Add(DecodeCollectiveBitmap(huffDecoder, codedData, bitmapSize, totalWidth, currentHeight));
             }
             else
             {
+                using Jbig2Bitmap collectiveBitmap = DecodeCollectiveBitmap(huffDecoder, codedData, bitmapSize, totalWidth, currentHeight);
                 int xOffset = 0;
                 for (int sw = firstSymbol; sw < symbolWidths.Count; sw++)
                 {
@@ -251,6 +230,24 @@ internal static class Jbig2SymbolDictionaryDecoder
 
         // 6.5.10 Export symbols
         return ExportSymbols(huffDecoder, Jbig2StandardHuffmanTables.TableB1, referredSymbols, newSymbols);
+    }
+
+    /// <summary>
+    /// Decodes the collective bitmap of a height class at the reader's position (ITU-T T.88 Section 6.5.9), MMR-coded in
+    /// <paramref name="bitmapSize"/> bytes, or uncompressed when that is 0, and moves the reader past it.
+    /// </summary>
+    private static Jbig2Bitmap DecodeCollectiveBitmap(Jbig2HuffmanDecoder reader, in ReadOnlySpan<byte> codedData, int bitmapSize, int width, int height)
+    {
+        if (bitmapSize == 0)
+        {
+            return ReadUncompressedBitmap(reader, width, height);
+        }
+
+        int startBytePos = reader.BitPosition / 8;
+        Jbig2Bitmap bitmap = Jbig2MmrDecoder.Decode(codedData.Slice(startBytePos, bitmapSize), width, height, out _, Jbig2ArrayAllocator.Instance);
+        reader.SetBytePosition(startBytePos + bitmapSize);
+
+        return bitmap;
     }
 
     /// <summary>

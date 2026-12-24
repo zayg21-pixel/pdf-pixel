@@ -29,7 +29,8 @@ internal static class Jbig2MmrDecoder
 
         try
         {
-            bytesConsumed = Decode(data, new Jbig2RegionBand(bitmap), height, observer);
+            using Jbig2RegionBand band = new(bitmap);
+            bytesConsumed = Decode(data, band, height, observer);
         }
         catch
         {

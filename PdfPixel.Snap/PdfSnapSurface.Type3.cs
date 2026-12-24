@@ -117,7 +117,9 @@ public sealed partial class PdfSnapSurface
                 DrawType3RasterLayer(layer, drawBounds);
             }
 
+#pragma warning disable CA2000 // The cache owns the raster and disposes it.
             SnapType3Raster rasterized = new(rasterBounds, painted.Offset(-glyphPlacement.OriginX, -glyphPlacement.OriginY), block);
+#pragma warning restore CA2000
             _cache.Type3Rasters.Set(key, rasterized, rasterized.Size, _cache.GlyphStencilCapacity, acquire: false);
         }
         else

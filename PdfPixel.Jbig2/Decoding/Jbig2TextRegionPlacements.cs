@@ -61,7 +61,8 @@ internal sealed class Jbig2TextRegionPlacements
     public Jbig2Bitmap CreateRegion(IJbig2MemoryAllocator allocator)
     {
         Jbig2Bitmap region = new(_width, _height, allocator, DefaultPixel);
-        Compose(new Jbig2RegionBand(region));
+        using Jbig2RegionBand band = new(region);
+        Compose(band);
 
         return region;
     }

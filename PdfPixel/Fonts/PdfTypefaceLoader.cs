@@ -82,8 +82,26 @@ public sealed class PdfTypefaceLoader
     private IPdfTypeface LoadTypeface()
     {
         Stream decodedStream = _fontFile.Stream.DecodeAsStream((int)PdfMemoryCategory.Fonts, GetDeclaredLength(_fontFile));
+#pragma warning disable CA2000 // The typeface returned owns the stream and disposes it.
         ReadOnlyFontStream fontStream = ReadOnlyFontStream.Create(decodedStream, leaveOpen: false);
+#pragma warning restore CA2000
 
+        try
+        {
+            return LoadTypeface(fontStream);
+        }
+        catch
+        {
+            fontStream.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Parses the font program in <paramref name="fontStream"/>, whose ownership passes to the typeface this returns.
+    /// </summary>
+    private IPdfTypeface LoadTypeface(ReadOnlyFontStream fontStream)
+    {
         PdfFontProgramLayout detectedLayout = DetectLayout(fontStream);
         IPdfTypeface? typeface = TryLoad(detectedLayout, fontStream);
 
@@ -112,8 +130,6 @@ public sealed class PdfTypefaceLoader
                 return typeface;
             }
         }
-
-        fontStream.Dispose();
 
         throw new InvalidDataException("Data is not a valid font program.");
     }

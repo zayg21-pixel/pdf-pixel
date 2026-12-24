@@ -82,52 +82,9 @@ internal static class Jbig2HalftoneRegionDecoder
             bitsPerValue = 1;
         }
 
-        // Compute HSKIP bitmap (ITU-T T.88 Section 6.6.5.1)
-        // Marks grid cells whose pattern falls entirely outside the region.
-        Jbig2Bitmap? skipBitmap = null;
-        if (enableSkip)
-        {
-            skipBitmap = new Jbig2Bitmap(gridWidth, gridHeight);
-            Jbig2BitmapSpan skipPixels = skipBitmap.GetSpan();
-            int hpw = patterns[0].Width;
-            int hph = patterns[0].Height;
-
-            for (int mg = 0; mg < gridHeight; mg++)
-            {
-                Span<byte> skipRow = skipPixels.GetRow(mg);
-                for (int ng = 0; ng < gridWidth; ng++)
-                {
-                    long x = (gridOffsetX + ((long)mg * gridVectorY) + ((long)ng * gridVectorX)) >> 8;
-                    long y = (gridOffsetY + ((long)mg * gridVectorX) - ((long)ng * gridVectorY)) >> 8;
-
-                    if (x + hpw <= 0
-                        || x >= regionInfo.Width
-                        || y + hph <= 0
-                        || y >= regionInfo.Height)
-                    {
-                        skipRow[ng >> 3] |= (byte)(0x80 >> (ng & 7));
-                    }
-                }
-            }
-        }
-
         ReadOnlySpan<byte> codedData = segmentData.Slice(headerSize);
-
-        // Decode gray-scale bit planes sequentially (Annex C)
         var grayScaleBitPlanes = new Jbig2Bitmap[bitsPerValue];
-
-        if (mmr)
-        {
-            // MMR: planes are in one continuous stream, separated by EOFB codes
-            DecodeMmrPlanes(codedData, gridWidth, gridHeight, bitsPerValue, grayScaleBitPlanes);
-        }
-        else
-        {
-            // Arithmetic: single sequential decoder for all planes
-            DecodeArithmeticPlanes(codedData, gridWidth, gridHeight, bitsPerValue, templateId, skipBitmap, grayScaleBitPlanes);
-        }
-
-        return new Jbig2HalftoneRegion(
+        Jbig2HalftoneRegion region = new(
             regionInfo.Width,
             regionInfo.Height,
             defaultPixel,
@@ -140,6 +97,24 @@ internal static class Jbig2HalftoneRegionDecoder
             gridOffsetY,
             gridVectorX,
             gridVectorY);
+
+        // Decode gray-scale bit planes sequentially (Annex C)
+        if (mmr)
+        {
+            // MMR: planes are in one continuous stream, separated by EOFB codes
+            DecodeMmrPlanes(codedData, gridWidth, gridHeight, bitsPerValue, grayScaleBitPlanes);
+        }
+        else if (enableSkip)
+        {
+            using Jbig2Bitmap skipBitmap = region.CreateSkipBitmap();
+            DecodeArithmeticPlanes(codedData, gridWidth, gridHeight, bitsPerValue, templateId, skipBitmap, grayScaleBitPlanes);
+        }
+        else
+        {
+            DecodeArithmeticPlanes(codedData, gridWidth, gridHeight, bitsPerValue, templateId, skipBitmap: null, grayScaleBitPlanes);
+        }
+
+        return region;
     }
 
     /// <summary>

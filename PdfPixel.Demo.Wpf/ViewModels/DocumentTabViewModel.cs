@@ -472,7 +472,9 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
     /// </summary>
     internal IPdfDocument ReadDocumentWithPasswordPrompt(DocumentTabRequest request)
     {
+#pragma warning disable CA2000 // The document returned owns the stream and disposes it.
         Stream stream = request.OpenStream();
+#pragma warning restore CA2000
 
         try
         {
@@ -485,6 +487,11 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
         {
             stream.Dispose();
             return null;
+        }
+        catch
+        {
+            stream.Dispose();
+            throw;
         }
     }
 

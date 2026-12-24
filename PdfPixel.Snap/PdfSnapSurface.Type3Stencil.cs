@@ -35,7 +35,9 @@ public sealed partial class PdfSnapSurface
         SnapType3StencilKey key = new(glyph.Recording, glyphPlacement.SubpixelPlacement, _executionContext.Parameters.Antialias);
         if (!_cache.Type3Stencils.TryGetValue(key, out SnapStencil? stencil))
         {
+#pragma warning disable CA2000 // The cache owns the stencil and disposes it.
             stencil = RasterizeType3Stencil(glyph, key, glyphBounds.Value, _cache.MaximumGlyphStencilArea);
+#pragma warning restore CA2000
 
             if (stencil != null)
             {

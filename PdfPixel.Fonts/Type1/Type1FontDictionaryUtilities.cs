@@ -167,7 +167,7 @@ internal static class Type1FontDictionaryUtilities
             return null;
         }
 
-        if (fontDict.Find(PostScriptFontKey.FontMatrix.ToLiteralName()) is not PostScriptArray array)
+        if (fontDict.Find(PostScriptFontKey.FontMatrix.ToLiteralName()) is not PostScriptCollection array)
         {
             return null;
         }

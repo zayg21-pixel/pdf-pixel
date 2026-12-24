@@ -21,13 +21,8 @@ public sealed class Jbig2Bitmap : IDisposable
     /// <param name="width">Width in pixels.</param>
     /// <param name="height">Height in pixels.</param>
     /// <param name="memory">The packed rows, at least the stride times the height in bytes.</param>
-    public Jbig2Bitmap(int width, int height, IJbig2Memory memory)
+    public Jbig2Bitmap(int width, int height, ref readonly ArraySegment<byte> memory)
     {
-        if (memory == null)
-        {
-            throw new ArgumentNullException(nameof(memory));
-        }
-
         if (width < 0)
         {
             throw new ArgumentOutOfRangeException(nameof(width));
@@ -40,7 +35,7 @@ public sealed class Jbig2Bitmap : IDisposable
 
         int length = GetStride(width) * height;
 
-        if (memory.Length < length)
+        if (memory.Count < length)
         {
             throw new ArgumentOutOfRangeException(nameof(memory));
         }
@@ -48,7 +43,7 @@ public sealed class Jbig2Bitmap : IDisposable
         Width = width;
         Height = height;
         Stride = GetStride(width);
-        _data = memory.Segment;
+        _data = memory;
         _length = length;
     }
 

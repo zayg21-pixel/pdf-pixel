@@ -89,12 +89,24 @@ public sealed partial class PdfSnapSurface
     private void ApplyClip(PdfPath outline, in PdfMatrix deviceMatrix)
     {
         SnapClip? current = _state.Clip;
-        PdfIntegerRectangle? pixels = null;
 
         if (current == null)
         {
-            current = SnapClip.CreateRectangle(_state.Target.Bounds);
+            using SnapClip targetClip = SnapClip.CreateRectangle(_state.Target.Bounds);
+            IntersectClip(targetClip, outline, deviceMatrix);
         }
+        else
+        {
+            IntersectClip(current, outline, deviceMatrix);
+        }
+    }
+
+    /// <summary>
+    /// Sets the state's clip to the region inside both <paramref name="current"/> and <paramref name="outline"/>.
+    /// </summary>
+    private void IntersectClip(SnapClip current, PdfPath outline, in PdfMatrix deviceMatrix)
+    {
+        PdfIntegerRectangle? pixels = null;
 
         if (!_state.Host.IsType3GlyphContent)
         {

@@ -172,7 +172,9 @@ public sealed class PdfObjectStream
             return _streamDecoder.MemoryPool.Rent(0, category);
         }
 
-        return _streamDecoder.DecodeContentStream(GetRawStream(), GetInitialLength(expectedLength), Filters, category, observer);
+        using Stream rawStream = GetRawStream();
+
+        return _streamDecoder.DecodeContentStream(rawStream, GetInitialLength(expectedLength), Filters, category, observer);
     }
 
     /// <summary>

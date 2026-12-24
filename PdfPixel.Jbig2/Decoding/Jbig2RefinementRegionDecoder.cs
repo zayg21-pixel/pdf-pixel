@@ -48,7 +48,8 @@ internal static class Jbig2RefinementRegionDecoder
 
         try
         {
-            DecodeSegmentRegion(data, flags, atPixels, new Jbig2RegionBand(bitmap), regionHeader.Height, reference, referenceOffsetX, referenceOffsetY);
+            using Jbig2RegionBand band = new(bitmap);
+            DecodeSegmentRegion(data, flags, atPixels, band, regionHeader.Height, reference, referenceOffsetX, referenceOffsetY);
         }
         catch
         {
@@ -142,11 +143,12 @@ internal static class Jbig2RefinementRegionDecoder
         int referenceOffsetY)
     {
         Jbig2Bitmap bitmap = new(width, height);
+        using Jbig2RegionBand band = new(bitmap);
         Span<byte> contexts = context.Gr;
 
         DecodeRegion(
             ref decoder,
-            new Jbig2RegionBand(bitmap),
+            band,
             contexts,
             height,
             context.RefinementTemplate,

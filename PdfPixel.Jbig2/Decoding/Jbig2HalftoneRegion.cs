@@ -69,6 +69,38 @@ internal sealed class Jbig2HalftoneRegion
     public byte DefaultPixel { get; }
 
     /// <summary>
+    /// Returns the HSKIP bitmap (ITU-T T.88 Section 6.6.5.1), which marks the grid cells whose pattern falls entirely
+    /// outside the region.
+    /// </summary>
+    public Jbig2Bitmap CreateSkipBitmap()
+    {
+        Jbig2Bitmap skipBitmap = new(_gridWidth, _gridHeight);
+        Jbig2BitmapSpan skipPixels = skipBitmap.GetSpan();
+        int patternWidth = _patterns[0].Width;
+        int patternHeight = _patterns[0].Height;
+
+        for (int mg = 0; mg < _gridHeight; mg++)
+        {
+            Span<byte> skipRow = skipPixels.GetRow(mg);
+            for (int ng = 0; ng < _gridWidth; ng++)
+            {
+                long x = (_gridOffsetX + ((long)mg * _gridVectorY) + ((long)ng * _gridVectorX)) >> 8;
+                long y = (_gridOffsetY + ((long)mg * _gridVectorX) - ((long)ng * _gridVectorY)) >> 8;
+
+                if (x + patternWidth <= 0
+                    || x >= _width
+                    || y + patternHeight <= 0
+                    || y >= _height)
+                {
+                    skipRow[ng >> 3] |= (byte)(0x80 >> (ng & 7));
+                }
+            }
+        }
+
+        return skipBitmap;
+    }
+
+    /// <summary>
     /// Composites the pattern of every grid cell in order onto the region's rows in <paramref name="band"/>, which start
     /// as <see cref="DefaultPixel"/>, a band at a time.
     /// </summary>
@@ -128,7 +160,8 @@ internal sealed class Jbig2HalftoneRegion
     public Jbig2Bitmap CreateRegion(IJbig2MemoryAllocator allocator)
     {
         Jbig2Bitmap region = new(_width, _height, allocator, DefaultPixel);
-        Compose(new Jbig2RegionBand(region));
+        using Jbig2RegionBand band = new(region);
+        Compose(band);
 
         return region;
     }

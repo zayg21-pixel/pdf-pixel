@@ -45,7 +45,8 @@ internal sealed class Jbig2ImageDecoder : PdfBitmapImageDecoder
 
         try
         {
-            Jbig2Bitmap target = new(page.Width, page.Height, new Jbig2Memory(bitmap));
+            ArraySegment<byte> bitmapRows = bitmap.Segment;
+            using Jbig2Bitmap target = new(page.Width, page.Height, in bitmapRows);
             Jbig2Allocator allocator = new(Image.Document.MemoryPool, (int)PdfMemoryCategory.ImageDecoding);
             pageDecoder.Decode(page, imageData, target, allocator, globalCache, new Jbig2Observer(observer));
         }
