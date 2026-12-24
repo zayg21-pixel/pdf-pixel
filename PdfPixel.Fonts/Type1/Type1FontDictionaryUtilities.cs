@@ -12,21 +12,9 @@ namespace PdfPixel.Fonts.Type1;
 /// </summary>
 internal static class Type1FontDictionaryUtilities
 {
-    public const string StandardEncodingName = "StandardEncoding";
-    public const string MacRomanEncodingName = "MacRomanEncoding";
-    public const string WinAnsiEncodingName = "WinAnsiEncoding";
-    public const string MacExpertEncodingName = "MacExpertEncoding";
     private const ushort CharStringKey = 4330;
     private const string NotdefName = ".notdef"; // Constant for .notdef glyph name.
-
-    private const string FontNameKey = "FontName";
-    private const string PrivateKey = "Private";
     private const string LenIVKey = "lenIV";
-    private const string CharStringsKey = "CharStrings";
-    private const string FontMatrixKey = "FontMatrix";
-    private const string EncodingKey = "Encoding";
-    private const string SubrsKey = "Subrs";
-    private const string FontBboxKey = "FontBBox";
 
     /// <summary>
     /// Extract the LenIV value from a font dictionary's /Private sub-dictionary if present.
@@ -41,7 +29,7 @@ internal static class Type1FontDictionaryUtilities
             return 4; // Default
         }
 
-        if (fontDict.Find(PrivateKey) is PostScriptDictionary privateDict && privateDict.Find(LenIVKey) is PostScriptNumber num)
+        if (fontDict.Find(PostScriptFontKey.Private.ToLiteralName()) is PostScriptDictionary privateDict && privateDict.Find(LenIVKey) is PostScriptNumber num)
         {
             var candidate = (int)num.Number;
             if (candidate >= -1 && candidate <= 32)
@@ -59,7 +47,7 @@ internal static class Type1FontDictionaryUtilities
     /// <param name="fontDict">The PostScript dictionary from which to extract the font name. Cannot be null.</param>
     /// <returns>The font name as a string if found; otherwise, <see langword="null"/>.</returns>
     public static string? GetFontName(PostScriptDictionary fontDict)
-        => (fontDict.Find(FontNameKey) as PostScriptLiteralName)?.Name;
+        => (fontDict.Find(PostScriptFontKey.FontName.ToLiteralName()) as PostScriptLiteralName)?.Name;
 
     /// <summary>
     /// Extract decrypted CharStrings from /CharStrings dictionary. Each value is obtained from a PostScriptString
@@ -75,7 +63,7 @@ internal static class Type1FontDictionaryUtilities
             return results;
         }
 
-        if (fontDict.Find(CharStringsKey) is not PostScriptDictionary csDict)
+        if (fontDict.Find(PostScriptFontKey.CharStrings.ToLiteralName()) is not PostScriptDictionary csDict)
         {
             return results;
         }
@@ -107,12 +95,12 @@ internal static class Type1FontDictionaryUtilities
             return subrs;
         }
 
-        if (fontDict.Find(PrivateKey) is not PostScriptDictionary privateDict)
+        if (fontDict.Find(PostScriptFontKey.Private.ToLiteralName()) is not PostScriptDictionary privateDict)
         {
             return subrs;
         }
 
-        if (privateDict.Find(SubrsKey) is not PostScriptCollection subrsArray)
+        if (privateDict.Find(PostScriptFontKey.Subrs.ToLiteralName()) is not PostScriptCollection subrsArray)
         {
             return subrs;
         }
@@ -146,7 +134,7 @@ internal static class Type1FontDictionaryUtilities
             return null;
         }
 
-        if (dict.Find(FontBboxKey) is PostScriptCollection arr && arr.Elements.Length >= 4)
+        if (dict.Find(PostScriptFontKey.FontBBox.ToLiteralName()) is PostScriptCollection arr && arr.Elements.Length >= 4)
         {
             var result = new float[4];
             for (int i = 0; i < 4; i++)
@@ -179,7 +167,7 @@ internal static class Type1FontDictionaryUtilities
             return null;
         }
 
-        if (fontDict.Find(FontMatrixKey) is not PostScriptArray array)
+        if (fontDict.Find(PostScriptFontKey.FontMatrix.ToLiteralName()) is not PostScriptArray array)
         {
             return null;
         }
@@ -217,7 +205,7 @@ internal static class Type1FontDictionaryUtilities
             return null;
         }
 
-        PostScriptToken? encToken = fontDict.Find(EncodingKey);
+        PostScriptToken? encToken = fontDict.Find(PostScriptFontKey.Encoding.ToLiteralName());
 
         if (encToken is PostScriptLiteralName litName)
         {
@@ -250,38 +238,9 @@ internal static class Type1FontDictionaryUtilities
         return null;
     }
 
+    // The names of the encodings are the names of the enum members.
     private static PdfFontEncoding MapEncodingName(string name)
-    {
-        if (string.IsNullOrEmpty(name))
-        {
-            return PdfFontEncoding.Unknown;
-        }
-
-        // Try direct enum parse first (names match enum identifiers for known encodings).
-        if (Enum.TryParse(name, ignoreCase: false, out PdfFontEncoding parsed))
-        {
-            return parsed;
-        }
-
-        // Common PostScript variants that may differ (add mappings as needed).
-        switch (name)
-        {
-            case StandardEncodingName:
-                return PdfFontEncoding.StandardEncoding;
-
-            case MacRomanEncodingName:
-                return PdfFontEncoding.MacRomanEncoding;
-
-            case WinAnsiEncodingName:
-                return PdfFontEncoding.WinAnsiEncoding;
-
-            case MacExpertEncodingName:
-                return PdfFontEncoding.MacExpertEncoding;
-
-            default:
-                return PdfFontEncoding.Unknown;
-        }
-    }
+        => (Enum.TryParse(name, ignoreCase: false, out PdfFontEncoding encoding)) ? encoding : PdfFontEncoding.Unknown;
 
     public static PostScriptArray? GetEncodingArray(PdfFontEncoding pdfEncoding)
     {

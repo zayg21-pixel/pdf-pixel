@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Fonts.Encodings;
 using PdfPixel.PostScript;
-using PdfPixel.PostScript.Resources;
 using PdfPixel.PostScript.Tokens;
 using System;
 using System.IO;
@@ -31,10 +30,10 @@ public static class Type1FontProgramParser
 
         PostScriptEvaluator evaluator = new(loggerFactory.CreateLogger<PostScriptEvaluator>());
 
-        evaluator.SetSystemValue(Type1FontDictionaryUtilities.StandardEncodingName, Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.StandardEncoding), isGlobal: true);
-        evaluator.SetSystemValue(Type1FontDictionaryUtilities.MacRomanEncodingName, Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.MacRomanEncoding), isGlobal: true);
-        evaluator.SetSystemValue(Type1FontDictionaryUtilities.MacExpertEncodingName, Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.MacExpertEncoding), isGlobal: true);
-        evaluator.SetSystemValue(Type1FontDictionaryUtilities.WinAnsiEncodingName, Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.WinAnsiEncoding), isGlobal: true);
+        evaluator.SetSystemValue(nameof(PdfFontEncoding.StandardEncoding), Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.StandardEncoding), isGlobal: true);
+        evaluator.SetSystemValue(nameof(PdfFontEncoding.MacRomanEncoding), Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.MacRomanEncoding), isGlobal: true);
+        evaluator.SetSystemValue(nameof(PdfFontEncoding.MacExpertEncoding), Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.MacExpertEncoding), isGlobal: true);
+        evaluator.SetSystemValue(nameof(PdfFontEncoding.WinAnsiEncoding), Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.WinAnsiEncoding), isGlobal: true);
 
         ReadOnlyMemory<byte> program = (Type1PfbSegmentReader.IsPfb(rawProgram.Data.Span))
             ? Type1PfbSegmentReader.ExtractSegments(rawProgram.Data.Span)
@@ -42,8 +41,7 @@ public static class Type1FontProgramParser
 
         evaluator.Evaluate(new PostScriptFile(program));
 
-        PostScriptLiteralName fontCategory = new(PostScriptResourceCategories.Font);
-        PostScriptDictionary fonts = evaluator.Resources.GetInstances(fontCategory, isGlobalOnly: false);
+        PostScriptDictionary fonts = evaluator.Resources.GetInstances(PostScriptResourceCategory.Font.ToLiteralName(), isGlobalOnly: false);
         var fontDictionary = fonts.Entries.Values.FirstOrDefault() as PostScriptDictionary;
 
         if (fontDictionary == null)

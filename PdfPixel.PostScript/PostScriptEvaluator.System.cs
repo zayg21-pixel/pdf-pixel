@@ -35,23 +35,23 @@ public partial class PostScriptEvaluator
     {
         PostScriptDictionary parameters = new();
 
-        parameters.SetValue(PostScriptUserParameterKeys.AccurateScreens, new PostScriptBoolean(false));
-        parameters.SetValue(PostScriptUserParameterKeys.HalftoneMode, new PostScriptInteger(0));
-        parameters.SetValue(PostScriptUserParameterKeys.IdiomRecognition, new PostScriptBoolean(false));
-        parameters.SetValue(PostScriptUserParameterKeys.JobName, CreateSystemText(string.Empty));
-        parameters.SetValue(PostScriptUserParameterKeys.MaximumDictionaryStack, new PostScriptInteger(int.MaxValue));
-        parameters.SetValue(PostScriptUserParameterKeys.MaximumExecutionStack, new PostScriptInteger(PostScriptExecutionStack.MaximumCount));
-        parameters.SetValue(PostScriptUserParameterKeys.MaximumFontItem, new PostScriptInteger(0));
-        parameters.SetValue(PostScriptUserParameterKeys.MaximumFormItem, new PostScriptInteger(0));
-        parameters.SetValue(PostScriptUserParameterKeys.MaximumLocalMemory, new PostScriptInteger(int.MaxValue));
-        parameters.SetValue(PostScriptUserParameterKeys.MaximumOperandStack, new PostScriptInteger(int.MaxValue));
-        parameters.SetValue(PostScriptUserParameterKeys.MaximumPatternItem, new PostScriptInteger(0));
-        parameters.SetValue(PostScriptUserParameterKeys.MaximumScreenItem, new PostScriptInteger(0));
-        parameters.SetValue(PostScriptUserParameterKeys.MaximumSuperScreen, new PostScriptInteger(0));
-        parameters.SetValue(PostScriptUserParameterKeys.MaximumUserPathItem, new PostScriptInteger(0));
-        parameters.SetValue(PostScriptUserParameterKeys.MinimumFontCompress, new PostScriptInteger(0));
-        parameters.SetValue(PostScriptUserParameterKeys.MemoryReclaim, new PostScriptInteger(0));
-        parameters.SetValue(PostScriptUserParameterKeys.MemoryThreshold, new PostScriptInteger(DefaultMemoryThreshold));
+        parameters.SetValue(PostScriptUserParameter.AccurateScreens.ToLiteralName(), new PostScriptBoolean(false));
+        parameters.SetValue(PostScriptUserParameter.HalftoneMode.ToLiteralName(), new PostScriptInteger(0));
+        parameters.SetValue(PostScriptUserParameter.IdiomRecognition.ToLiteralName(), new PostScriptBoolean(false));
+        parameters.SetValue(PostScriptUserParameter.JobName.ToLiteralName(), CreateSystemText(string.Empty));
+        parameters.SetValue(PostScriptUserParameter.MaxDictStack.ToLiteralName(), new PostScriptInteger(int.MaxValue));
+        parameters.SetValue(PostScriptUserParameter.MaxExecStack.ToLiteralName(), new PostScriptInteger(PostScriptExecutionStack.MaximumCount));
+        parameters.SetValue(PostScriptUserParameter.MaxFontItem.ToLiteralName(), new PostScriptInteger(0));
+        parameters.SetValue(PostScriptUserParameter.MaxFormItem.ToLiteralName(), new PostScriptInteger(0));
+        parameters.SetValue(PostScriptUserParameter.MaxLocalVM.ToLiteralName(), new PostScriptInteger(int.MaxValue));
+        parameters.SetValue(PostScriptUserParameter.MaxOpStack.ToLiteralName(), new PostScriptInteger(int.MaxValue));
+        parameters.SetValue(PostScriptUserParameter.MaxPatternItem.ToLiteralName(), new PostScriptInteger(0));
+        parameters.SetValue(PostScriptUserParameter.MaxScreenItem.ToLiteralName(), new PostScriptInteger(0));
+        parameters.SetValue(PostScriptUserParameter.MaxSuperScreen.ToLiteralName(), new PostScriptInteger(0));
+        parameters.SetValue(PostScriptUserParameter.MaxUPathItem.ToLiteralName(), new PostScriptInteger(0));
+        parameters.SetValue(PostScriptUserParameter.MinFontCompress.ToLiteralName(), new PostScriptInteger(0));
+        parameters.SetValue(PostScriptUserParameter.VMReclaim.ToLiteralName(), new PostScriptInteger(0));
+        parameters.SetValue(PostScriptUserParameter.VMThreshold.ToLiteralName(), new PostScriptInteger(DefaultMemoryThreshold));
 
         return parameters;
     }
@@ -109,21 +109,21 @@ public partial class PostScriptEvaluator
 
         switch (key)
         {
-            case PostScriptUserParameterKeys.JobName:
+            case nameof(PostScriptUserParameter.JobName):
             {
                 return CreateJobName((PostScriptString)value);
             }
-            case PostScriptUserParameterKeys.MaximumExecutionStack:
+            case nameof(PostScriptUserParameter.MaxExecStack):
             {
                 // The limit is fixed, so it is the nearest value to any other.
                 return currentValue;
             }
-            case PostScriptUserParameterKeys.MemoryReclaim:
+            case nameof(PostScriptUserParameter.VMReclaim):
             {
                 int mode = ((PostScriptInteger)value).IntegerValue;
                 return new PostScriptInteger(Math.Min(Math.Max(mode, MinimumReclaimMode), 0));
             }
-            case PostScriptUserParameterKeys.MemoryThreshold:
+            case nameof(PostScriptUserParameter.VMThreshold):
             {
                 return CreateMemoryThreshold(((PostScriptInteger)value).IntegerValue);
             }

@@ -40,14 +40,14 @@ public partial class PostScriptEvaluator
 
         if (mode <= 0)
         {
-            state.UserParameters.SetValue(PostScriptUserParameterKeys.MemoryReclaim, new PostScriptInteger(mode));
+            state.UserParameters.SetValue(PostScriptUserParameter.VMReclaim.ToLiteralName(), new PostScriptInteger(mode));
         }
     }
 
     private static void SetMemoryThresholdOperator(PostScriptExecutionState state)
     {
         PostScriptInteger threshold = CreateMemoryThreshold(state.Stack.PopInteger());
-        state.UserParameters.SetValue(PostScriptUserParameterKeys.MemoryThreshold, threshold);
+        state.UserParameters.SetValue(PostScriptUserParameter.VMThreshold.ToLiteralName(), threshold);
     }
 
     private static PostScriptInteger CreateMemoryThreshold(int threshold)

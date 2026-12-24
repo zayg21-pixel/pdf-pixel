@@ -54,7 +54,7 @@ public partial class PostScriptEvaluator
             return;
         }
 
-        state.Stack.Push(state.Resources.Define(new PostScriptLiteralName(PostScriptResourceCategories.Font), key, font, state.IsGlobalAllocation));
+        state.Stack.Push(state.Resources.Define(PostScriptResourceCategory.Font.ToLiteralName(), key, font, state.IsGlobalAllocation));
     }
 
     private static void DefineResourceOperator(PostScriptExecutionState state)

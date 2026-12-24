@@ -2,7 +2,7 @@ using PdfPixel.PostScript.Names;
 using PdfPixel.PostScript.Tokens;
 using System;
 
-namespace PdfPixel.PostScript.Resources;
+namespace PdfPixel.PostScript;
 
 /// <summary>
 /// Named resources by their categories, the local definitions apart from the global ones.
@@ -10,9 +10,9 @@ namespace PdfPixel.PostScript.Resources;
 /// </summary>
 public sealed class PostScriptResources
 {
-    private static readonly PostScriptLiteralName _categoryCategory = new(PostScriptResourceCategories.Category);
+    private static readonly PostScriptLiteralName _categoryCategory = PostScriptResourceCategory.Category.ToLiteralName();
 
-    private static readonly PostScriptLiteralName _fontCategory = new(PostScriptResourceCategories.Font);
+    private static readonly PostScriptLiteralName _fontCategory = PostScriptResourceCategory.Font.ToLiteralName();
 
     private readonly PostScriptDictionary _systemDictionary;
 
@@ -31,45 +31,45 @@ public sealed class PostScriptResources
         _globalDefinitions.SharedValue.IsGlobal = true;
 
         // PLRM, Table 3.7.
-        AddCategory(PostScriptResourceCategories.Font, PostScriptTypeNames.Dictionary);
-        AddCategory(PostScriptResourceCategories.CidFont, PostScriptTypeNames.Dictionary);
-        AddCategory(PostScriptResourceCategories.CMap, PostScriptTypeNames.Dictionary);
-        AddCategory(PostScriptResourceCategories.FontSet, PostScriptTypeNames.Dictionary);
-        AddCategory(PostScriptResourceCategories.Encoding, PostScriptTypeNames.Array);
-        AddCategory(PostScriptResourceCategories.Form, PostScriptTypeNames.Dictionary);
-        AddCategory(PostScriptResourceCategories.Pattern, PostScriptTypeNames.Dictionary);
-        AddCategory(PostScriptResourceCategories.ProcedureSet, PostScriptTypeNames.Dictionary);
-        AddCategory(PostScriptResourceCategories.ColorSpace, PostScriptTypeNames.Array);
-        AddCategory(PostScriptResourceCategories.Halftone, PostScriptTypeNames.Dictionary);
-        AddCategory(PostScriptResourceCategories.ColorRendering, PostScriptTypeNames.Dictionary);
-        AddCategory(PostScriptResourceCategories.IdiomSet, PostScriptTypeNames.Dictionary);
-        AddCategory(PostScriptResourceCategories.InkParameters, PostScriptTypeNames.Dictionary);
-        AddCategory(PostScriptResourceCategories.TrapParameters, PostScriptTypeNames.Dictionary);
-        AddCategory(PostScriptResourceCategories.OutputDevice, PostScriptTypeNames.Dictionary);
-        AddCategory(PostScriptResourceCategories.ControlLanguage, PostScriptTypeNames.Dictionary);
-        AddCategory(PostScriptResourceCategories.Localization, PostScriptTypeNames.Dictionary);
-        AddCategory(PostScriptResourceCategories.PageDescriptionLanguage, PostScriptTypeNames.Dictionary);
-        AddCategory(PostScriptResourceCategories.HardwareOptions, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategory.Font, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategory.CIDFont, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategory.CMap, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategory.FontSet, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategory.Encoding, PostScriptTypeNames.Array);
+        AddCategory(PostScriptResourceCategory.Form, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategory.Pattern, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategory.ProcSet, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategory.ColorSpace, PostScriptTypeNames.Array);
+        AddCategory(PostScriptResourceCategory.Halftone, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategory.ColorRendering, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategory.IdiomSet, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategory.InkParams, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategory.TrapParams, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategory.OutputDevice, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategory.ControlLanguage, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategory.Localization, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategory.PDL, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategory.HWOptions, PostScriptTypeNames.Dictionary);
 
         // PLRM, Table 3.8.
-        AddCategory(PostScriptResourceCategories.Filter, PostScriptTypeNames.Name);
-        AddCategory(PostScriptResourceCategories.ColorSpaceFamily, PostScriptTypeNames.Name);
-        AddCategory(PostScriptResourceCategories.Emulator, PostScriptTypeNames.Name);
-        AddCategory(PostScriptResourceCategories.IODevice, PostScriptTypeNames.String);
-        AddCategory(PostScriptResourceCategories.ColorRenderingType, PostScriptTypeNames.Integer);
-        AddCategory(PostScriptResourceCategories.FMapType, PostScriptTypeNames.Integer);
-        AddCategory(PostScriptResourceCategories.FontType, PostScriptTypeNames.Integer);
-        AddCategory(PostScriptResourceCategories.FormType, PostScriptTypeNames.Integer);
-        AddCategory(PostScriptResourceCategories.HalftoneType, PostScriptTypeNames.Integer);
-        AddCategory(PostScriptResourceCategories.ImageType, PostScriptTypeNames.Integer);
-        AddCategory(PostScriptResourceCategories.PatternType, PostScriptTypeNames.Integer);
-        AddCategory(PostScriptResourceCategories.FunctionType, PostScriptTypeNames.Integer);
-        AddCategory(PostScriptResourceCategories.ShadingType, PostScriptTypeNames.Integer);
-        AddCategory(PostScriptResourceCategories.TrappingType, PostScriptTypeNames.Integer);
+        AddCategory(PostScriptResourceCategory.Filter, PostScriptTypeNames.Name);
+        AddCategory(PostScriptResourceCategory.ColorSpaceFamily, PostScriptTypeNames.Name);
+        AddCategory(PostScriptResourceCategory.Emulator, PostScriptTypeNames.Name);
+        AddCategory(PostScriptResourceCategory.IODevice, PostScriptTypeNames.String);
+        AddCategory(PostScriptResourceCategory.ColorRenderingType, PostScriptTypeNames.Integer);
+        AddCategory(PostScriptResourceCategory.FMapType, PostScriptTypeNames.Integer);
+        AddCategory(PostScriptResourceCategory.FontType, PostScriptTypeNames.Integer);
+        AddCategory(PostScriptResourceCategory.FormType, PostScriptTypeNames.Integer);
+        AddCategory(PostScriptResourceCategory.HalftoneType, PostScriptTypeNames.Integer);
+        AddCategory(PostScriptResourceCategory.ImageType, PostScriptTypeNames.Integer);
+        AddCategory(PostScriptResourceCategory.PatternType, PostScriptTypeNames.Integer);
+        AddCategory(PostScriptResourceCategory.FunctionType, PostScriptTypeNames.Integer);
+        AddCategory(PostScriptResourceCategory.ShadingType, PostScriptTypeNames.Integer);
+        AddCategory(PostScriptResourceCategory.TrappingType, PostScriptTypeNames.Integer);
 
         // PLRM, Table 3.9.
-        AddCategory(PostScriptResourceCategories.Category, PostScriptTypeNames.Dictionary);
-        AddCategory(PostScriptResourceCategories.Generic, instanceType: null);
+        AddCategory(PostScriptResourceCategory.Category, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategory.Generic, instanceType: null);
 
         PostScriptToken globalFonts = GetDefinitions(_globalDefinitions, _fontCategory).WithAccess(PostScriptAccess.ReadOnly);
         _systemDictionary.SetValue(PostScriptSystemNames.GlobalFontDirectory, globalFonts);
@@ -91,11 +91,11 @@ public sealed class PostScriptResources
     /// <summary>
     /// Adds a category unless it exists.
     /// </summary>
-    /// <param name="name">The name of the category.</param>
+    /// <param name="standardCategory">The category.</param>
     /// <param name="instanceType">The name of the type of its instances; null for any type.</param>
-    internal void AddCategory(string name, string? instanceType)
+    internal void AddCategory(PostScriptResourceCategory standardCategory, string? instanceType)
     {
-        PostScriptLiteralName category = new(name);
+        PostScriptLiteralName category = standardCategory.ToLiteralName();
 
         if (HasCategory(category))
         {
