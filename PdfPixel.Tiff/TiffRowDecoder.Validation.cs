@@ -44,9 +44,8 @@ public sealed partial class TiffRowDecoder
         {
             int bits = sampleBits[sample];
 
-            // TODO: [LOW] 24-bit floating-point samples. No available writer produces a correct one to test against.
             bool isSupported = isFloat
-                ? bits == 16 || bits == 32 || bits == 64
+                ? bits == 16 || bits == 24 || bits == 32 || bits == 64
                 : bits >= 1 && bits <= MaxBitsPerSample;
 
             if (!isSupported)

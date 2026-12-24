@@ -95,15 +95,17 @@ public sealed partial class PdfSnapSurface
             PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(deviceBounds, resolvedGroup), (int)PdfSnapMemoryCategory.GlyphStencils);
             PdfIntegerRectangle painted;
 
-            using (SnapLayer layer = SnapLayer.OpenElement(
-                SnapLayer.CreateResult(deviceBounds, resolvedGroup, block.Segment),
-                deviceBounds,
-                resolvedGroup,
-                target,
-                keepsShape: false,
-                Scratch,
-                _cache))
+            try
             {
+                using SnapLayer layer = SnapLayer.OpenElement(
+                    SnapLayer.CreateResult(deviceBounds, resolvedGroup, block.Segment),
+                    deviceBounds,
+                    resolvedGroup,
+                    target,
+                    keepsShape: false,
+                    Scratch,
+                    _cache);
+
                 BeginGroupContent(layer);
                 Save();
                 _state.DeviceMatrix = devicePlacement;
@@ -115,6 +117,11 @@ public sealed partial class PdfSnapSurface
 
                 painted = layer.PaintedBounds;
                 DrawType3RasterLayer(layer, drawBounds);
+            }
+            catch
+            {
+                block.Dispose();
+                throw;
             }
 
 #pragma warning disable CA2000 // The cache owns the raster and disposes it.

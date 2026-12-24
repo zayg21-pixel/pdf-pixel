@@ -16,7 +16,6 @@ Open items by project. Levels in brackets are the ones given in the code comment
 
 - [LOW] Old-style JPEG: interchange streams holding tables only ([TiffOldJpegStreamBuilder.cs](PdfPixel.Tiff/Decoding/TiffOldJpegStreamBuilder.cs))
 - [LOW] Old-style lossless JPEG, JPEGProc 14 ([TiffRowDecoder.Validation.cs](PdfPixel.Tiff/TiffRowDecoder.Validation.cs))
-- [LOW] 24-bit floating-point samples ([TiffRowDecoder.Validation.cs](PdfPixel.Tiff/TiffRowDecoder.Validation.cs))
 - [LOW] Planar YCbCr with subsampled chroma ([TiffRowDecoder.Validation.cs](PdfPixel.Tiff/TiffRowDecoder.Validation.cs))
 
 ## Printing
@@ -31,7 +30,6 @@ Open items by project. Levels in brackets are the ones given in the code comment
 ## PdfPixel.Snap
 
 - Separations preview: turn individual color components (process and spot) on and off
-- A render cancelled while a colored Type 3 glyph is drawn leaks the glyph's memory block ([PdfSnapSurface.Type3.cs](PdfPixel.Snap/PdfSnapSurface.Type3.cs))
 
 ## PdfPixel.PdfPanel
 

@@ -146,11 +146,15 @@ public class TiffDecodingTests
     public void SignedSamples_DecodeToGolden(string fileName) => AssertDecodesToGolden(fileName);
 
     /// <summary>
-    /// Half, single and double precision samples clamped to 0 to 1, under the floating-point predictor in either
+    /// Half, 24-bit, single and double precision samples clamped to 0 to 1, under the floating-point predictor in either
     /// byte order, and with values outside 0 to 1.
     /// </summary>
     [Theory]
     [InlineData("baboon-float16.tif")]
+    [InlineData("baboon-float24.tif")]
+    [InlineData("baboon-float24-msb.tif")]
+    [InlineData("baboon-float24-deflate-fp.tif")]
+    [InlineData("floatrange-float24.tif")]
     [InlineData("baboon-float32.tif")]
     [InlineData("baboon-float64.tif")]
     [InlineData("baboon-float16-deflate-fp.tif")]

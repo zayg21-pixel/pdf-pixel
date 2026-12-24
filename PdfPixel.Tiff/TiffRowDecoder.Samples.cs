@@ -81,7 +81,12 @@ public sealed partial class TiffRowDecoder
         {
             case 16:
                 {
-                    return HalfToDouble(BinaryPrimitives.ReadUInt16BigEndian(bytes));
+                    return SmallFloatToDouble(BinaryPrimitives.ReadUInt16BigEndian(bytes), exponentBits: 5, mantissaBits: 10);
+                }
+            case 24:
+                {
+                    int value = (bytes[0] << 16) | (bytes[1] << 8) | bytes[2];
+                    return SmallFloatToDouble(value, exponentBits: 7, mantissaBits: 16);
                 }
             case 32:
                 {
@@ -95,23 +100,30 @@ public sealed partial class TiffRowDecoder
         }
     }
 
-    private static double HalfToDouble(ushort half)
+    /// <summary>
+    /// Converts a floating-point value made of a sign bit, <paramref name="exponentBits"/> and
+    /// <paramref name="mantissaBits"/>, laid out as in IEEE 754.
+    /// </summary>
+    private static double SmallFloatToDouble(int value, int exponentBits, int mantissaBits)
     {
-        int exponent = (half >> 10) & 0x1F;
-        int mantissa = half & 0x3FF;
-        double sign = ((half & 0x8000) != 0) ? -1 : 1;
+        int maximumExponent = (1 << exponentBits) - 1;
+        int bias = maximumExponent >> 1;
+        int exponent = (value >> mantissaBits) & maximumExponent;
+        int mantissa = value & ((1 << mantissaBits) - 1);
+        double sign = ((value >> (exponentBits + mantissaBits)) != 0) ? -1 : 1;
 
         if (exponent == 0)
         {
-            return sign * mantissa * Math.Pow(2, -24);
+            return sign * mantissa * Math.Pow(2, 1 - bias - mantissaBits);
         }
 
-        if (exponent == 0x1F)
+        if (exponent == maximumExponent)
         {
             return (mantissa == 0) ? sign * double.PositiveInfinity : double.NaN;
         }
 
-        return sign * (1 + (mantissa / 1024.0)) * Math.Pow(2, exponent - 15);
+        double significand = 1 + (mantissa / (double)(1 << mantissaBits));
+        return sign * significand * Math.Pow(2, exponent - bias);
     }
 
     /// <summary>
