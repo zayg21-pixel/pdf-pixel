@@ -42,8 +42,9 @@ internal static partial class PdfPanelInterop
 
     private static readonly object DocumentLocker = new();
 
-    // TODO [MEDIUM]: The browser has no system fonts; fonts to substitute are still to be supplied.
-    private static readonly PdfDocumentReader DocumentReader = new(LoggerFactory, new PdfFontSubstitutor([], "Helvetica", LoggerFactory), MemoryPool);
+    private static readonly PdfFontSubstitutor FontSubstitutor = new([], "Helvetica", LoggerFactory);
+
+    private static readonly PdfDocumentReader DocumentReader = new(LoggerFactory, FontSubstitutor, MemoryPool);
 
     private static bool _isInitialized;
 
@@ -59,6 +60,13 @@ internal static partial class PdfPanelInterop
 
         _isInitialized = true;
     }
+
+    /// <summary>
+    /// Registers the fonts of a font file for the documents of every panel, and returns whether it holds a font that can
+    /// be read.
+    /// </summary>
+    [JSExport]
+    public static bool RegisterFont(byte[] fontData) => FontSubstitutor.RegisterFont(new MemoryStream(fontData));
 
     [JSExport]
     public static void RegisterPanel(string containerId, JSObject configuration)

@@ -39,10 +39,6 @@ Open items by project. Levels in brackets are the ones given in the code comment
 
 - Draw the user graphics of `PanelInterface` as native overlays, also on `RequestRedraw` and `RequestPresent` ([WpfPdfPanel.cs](PdfPixel.PdfPanel.Wpf/WpfPdfPanel.cs))
 
-## PdfPixel.PdfPanel.Web
-
-- [MEDIUM] Supply fonts to substitute; the browser has no system fonts ([PdfPanelInterop.cs](PdfPixel.PdfPanel.Web/PdfPanelInterop.cs))
-
 ## PdfPixel.PdfPanel.Maui, PdfPixel.Demo.Maui
 
 - Migrate to raster targets (does not build now)

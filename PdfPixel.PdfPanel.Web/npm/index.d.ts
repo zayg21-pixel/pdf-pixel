@@ -375,6 +375,12 @@ export function initialize(runtime?: PdfPixelRuntime): Promise<void>;
 /** Resource loader for `dotnet.withResourceLoader` that loads the gzip-compressed runtime resources. */
 export function loadGzipResource(type: string, name: string, defaultUri: string): Promise<Response> | undefined;
 
+/**
+ * Registers the fonts of a font file for the documents of every panel, used for text whose font a document does not
+ * embed. Returns false when the file holds no font that can be read. Call before `setDocument`.
+ */
+export function registerFont(fontData: Uint8Array): boolean;
+
 export function registerPanel(id: string, containerElement: HTMLElement, configuration?: PdfPixelConfiguration): boolean;
 export function unregisterPanel(id: string): boolean;
 export function setDocument(id: string, documentData: Uint8Array): Promise<PdfPixelDocumentResult>;

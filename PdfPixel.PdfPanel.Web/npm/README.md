@@ -131,6 +131,7 @@ Every key is optional; keys that are not set keep their defaults. Colors are hex
 | --- | --- |
 | `initialize(runtime?)` | Starts the .NET runtime, or uses `runtime` created with `dotnet`. Call once before any other function; later calls return the same promise. |
 | `dotnet` | The .NET runtime builder, for a custom runtime configuration. |
+| `registerFont(bytes)` | Registers a TrueType or OpenType font file or collection from a `Uint8Array`, for text whose font a document does not embed; the browser gives no access to its own fonts. Returns `false` when it holds no readable font. Call before `setDocument`. |
 | `registerPanel(id, container, configuration?)` | Creates a panel in the container element with the id `id`. |
 | `unregisterPanel(id)` | Disposes the panel. |
 | `loadGzipResource` | Resource loader for `dotnet.withResourceLoader` that loads the gzip-compressed runtime files. |

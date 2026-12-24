@@ -19,6 +19,7 @@ public sealed class PanelContextScriptExecutor : PanelScriptExecutor
     private const int DefaultPanelHeight = 960;
 
     private readonly ILoggerFactory _loggerFactory;
+    private readonly PdfFontSubstitutor _fontSubstitutor;
     private readonly PdfMemoryPool _memoryPool = new(isThreadSafe: true);
     private readonly object _documentLocker = new();
     private readonly PdfDocumentReader _reader;
@@ -36,7 +37,8 @@ public sealed class PanelContextScriptExecutor : PanelScriptExecutor
     public PanelContextScriptExecutor(bool placeholders, DirectoryInfo? thumbnailDirectory)
     {
         _loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-        _reader = new PdfDocumentReader(_loggerFactory, PdfFontSubstitutorFactory.Create(_loggerFactory), _memoryPool);
+        _fontSubstitutor = PdfFontSubstitutorFactory.Create(_loggerFactory);
+        _reader = new PdfDocumentReader(_loggerFactory, _fontSubstitutor, _memoryPool);
         _synchronizationContext = new PanelSynchronizationContext(Clock);
         SynchronizationContext.SetSynchronizationContext(_synchronizationContext);
         _placeholders = placeholders;
@@ -188,6 +190,7 @@ public sealed class PanelContextScriptExecutor : PanelScriptExecutor
         {
             _openDocument?.Dispose();
             _synchronizationContext.Dispose();
+            _fontSubstitutor.Dispose();
             _memoryPool.Dispose();
             _loggerFactory.Dispose();
         }

@@ -65,7 +65,7 @@ internal static class PdfExamples
         ILoggerFactory loggerFactory = NullLoggerFactory.Instance;
 
         // ...and a font substitutor, which supplies system fonts for fonts not embedded in the PDF.
-        PdfFontSubstitutor fontSubstitutor = PdfFontSubstitutorFactory.Create(loggerFactory);
+        using PdfFontSubstitutor fontSubstitutor = PdfFontSubstitutorFactory.Create(loggerFactory);
 
         // ...and a memory pool, which the documents it reads rent their working memory from.
         using PdfMemoryPool memoryPool = new();

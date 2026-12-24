@@ -533,6 +533,7 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         CloseDocument();
+        _fontSubstitutor.Dispose();
         _memoryPool.Dispose();
     }
 }

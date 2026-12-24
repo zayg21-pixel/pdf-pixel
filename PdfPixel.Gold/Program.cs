@@ -49,7 +49,9 @@ internal sealed class Program
 
         if (command == "add")
         {
-            return await AddCommand.RunAsync(paths, PdfFontSubstitutorFactory.Create(NullLoggerFactory.Instance), workingMapping, manifest, commandArguments);
+            using PdfFontSubstitutor addSubstitutor = PdfFontSubstitutorFactory.Create(NullLoggerFactory.Instance);
+
+            return await AddCommand.RunAsync(paths, addSubstitutor, workingMapping, manifest, commandArguments);
         }
 
         if (command == "remove")
@@ -71,7 +73,7 @@ internal sealed class Program
         }
 
         // Substitutes system fonts for fonts not embedded in the PDF; the system fonts are loaded once for the whole run.
-        PdfFontSubstitutor fontSubstitutor = PdfFontSubstitutorFactory.Create(NullLoggerFactory.Instance);
+        using PdfFontSubstitutor fontSubstitutor = PdfFontSubstitutorFactory.Create(NullLoggerFactory.Instance);
 
         if (command == "generate")
         {

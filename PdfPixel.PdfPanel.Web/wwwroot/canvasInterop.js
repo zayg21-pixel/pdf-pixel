@@ -746,6 +746,17 @@ export async function initialize(setModuleImports, getAssemblyExports) {
 }
 
 /**
+ * Register the fonts of a font file for the documents of every view, used for text whose font a document does not embed.
+ * Fonts are matched by the names and styles they declare, then by the characters they have. Register them before
+ * `setDocument`: a document keeps the fonts it already uses.
+ * @param {Uint8Array} fontData TrueType or OpenType font file or collection.
+ * @returns {boolean} True if the file holds a font that can be read.
+ */
+export function registerFont(fontData) {
+    return interop.RegisterFont(fontData);
+}
+
+/**
  * Register a PDF panel view bound to a container element.
  * @param {string} id Unique view id.
  * @param {HTMLElement} containerElement The container element with the id `id`; the panel adds its canvases and scroll host to it.

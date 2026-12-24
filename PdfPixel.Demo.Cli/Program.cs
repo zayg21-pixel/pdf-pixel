@@ -37,7 +37,7 @@ internal sealed class Program
         ILogger logger = loggerFactory.CreateLogger<Program>();
 
         // ...and a font substitutor, used to substitute system fonts for fonts not embedded in the PDF.
-        PdfFontSubstitutor fontSubstitutor = PdfFontSubstitutorFactory.Create(loggerFactory);
+        using PdfFontSubstitutor fontSubstitutor = PdfFontSubstitutorFactory.Create(loggerFactory);
 
         // ...and a memory pool, which the documents it reads rent their working memory from.
         using PdfMemoryPool memoryPool = new();

@@ -56,6 +56,7 @@ export function loadGzipResource(type, name, defaultUri) {
 export { dotnet };
 
 export {
+    registerFont,
     registerPanel,
     unregisterPanel,
     setDocument,
