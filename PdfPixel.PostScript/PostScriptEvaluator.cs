@@ -23,7 +23,8 @@ public partial class PostScriptEvaluator
     private readonly PostScriptDictionary _resources = new();
     private readonly PostScriptDictionary _userDict = new();
 
-    private Random _random = new();
+    private readonly PostScriptRandom _random = new();
+    private int _executionDepth;
     private int _loopDepth;
     private bool _exitRequested;
     private bool _stopRequested;
@@ -45,6 +46,11 @@ public partial class PostScriptEvaluator
         if (appendExec)
         {
             _tokens.Add(new PostScriptExecutableName("exec"));
+        }
+
+        foreach (string operatorName in PostScriptName.OperatorNames)
+        {
+            _systemDict.Entries[operatorName] = new PostScriptBuiltInOperator(operatorName);
         }
 
         _dictStack.Push(_systemDict); // systemdict bottom
@@ -114,6 +120,7 @@ public partial class PostScriptEvaluator
             throw new ArgumentNullException(nameof(stack));
         }
 
+        _executionDepth = 0;
         _loopDepth = 0;
         _exitRequested = false;
         _stopRequested = false;
@@ -129,153 +136,117 @@ public partial class PostScriptEvaluator
     {
         for (int i = 0; i < tokens.Count; i++)
         {
-            if (_stopRequested && _stoppedDepth == 0)
-            {
-                // Hard stop outside any stopped handler: terminate evaluation early.
-                break;
-            }
-
             PostScriptToken token = tokens[i];
             switch (token)
             {
-                case PostScriptNumber number:
+                case PostScriptExecutableName executableName:
                 {
-                    stack.Push(number);
+                    ExecuteName(executableName.Name.Text, stack);
                     break;
                 }
-                case PostScriptString textString:
+                case PostScriptBuiltInOperator builtIn:
                 {
-                    stack.Push(textString);
+                    ExecuteOperator(builtIn.Name.Operator, stack);
                     break;
                 }
-                case PostScriptDictionary dictionary:
+                default:
                 {
-                    stack.Push(dictionary);
-                    break;
-                }
-                case PostScriptBinaryString binaryString:
-                {
-                    stack.Push(binaryString);
-                    break;
-                }
-                case PostScriptLiteralName literalName:
-                {
-                    stack.Push(literalName);
-                    break;
-                }
-                case PostScriptArray array:
-                {
-                    stack.Push(array);
-                    break;
-                }
-                case PostScriptProcedure procedure:
-                {
-                    stack.Push(procedure);
-                    break;
-                }
-                case PostScriptExecutableName exec:
-                {
-                    ExecuteOperator(exec.Name, stack);
-                    break;
-                }
-                case PostScriptBoolean b:
-                {
-                    stack.Push(b);
+                    // Every other object is literal here, a procedure included.
+                    stack.Push(token);
                     break;
                 }
             }
 
-            // Early exit propagation: if exit requested outside any loop just clear flag (defensive).
-            if (_exitRequested && _loopDepth <= 0)
+            // The rest of the procedure is skipped, up to the enclosing loop or stopped context.
+            if (_exitRequested || _stopRequested)
             {
-                _exitRequested = false;
-            }
-
-            // Clear stray stop if no handler active (left set for outer abort semantics).
-            if (_stopRequested && _stoppedDepth == 0)
-            {
-                // Intentionally left as is.
+                return;
             }
         }
-    }
-
-    private bool TryLookupDict(string name, out PostScriptToken? value)
-    {
-        foreach (PostScriptDictionary dict in _dictStack)
-        {
-            if (dict.Entries.TryGetValue(name, out value))
-            {
-                return true;
-            }
-        }
-
-        value = null;
-        return false;
     }
 
     /// <summary>
-    /// Executes an operator or looks up a defined name/procedure via the dictionary stack.
+    /// Finds the topmost dictionary of the dictionary stack that holds a name.
+    /// A name in another casing counts only when no dictionary holds the exact name.
     /// </summary>
-    private void ExecuteOperator(in PostScriptName name, PostScriptOperandStack stack)
+    private PostScriptDictionary? FindDictionary(string name)
     {
-        if (_stopRequested && _stoppedDepth == 0)
+        foreach (PostScriptDictionary dictionary in _dictStack)
         {
-            // Hard stop: ignore further operators.
-            return;
-        }
-
-        // Dictionary stack lookup (system/user and any begin-added dictionaries)
-        if (TryLookupDict(name.Text, out PostScriptToken? dictValue) && dictValue != null)
-        {
-            if (dictValue is PostScriptProcedure dictProc)
+            if (dictionary.ContainsExactKey(name))
             {
-                EvaluateTokens(dictProc.Tokens, stack);
+                return dictionary;
             }
-            else
+        }
+
+        foreach (PostScriptDictionary dictionary in _dictStack)
+        {
+            if (dictionary.Entries.ContainsKey(name))
             {
-                stack.Push(dictValue);
+                return dictionary;
             }
+        }
 
+        return null;
+    }
+
+    /// <summary>
+    /// Executes the value of a name in the dictionary stack.
+    /// </summary>
+    private void ExecuteName(string name, PostScriptOperandStack stack)
+    {
+        PostScriptDictionary? dictionary = FindDictionary(name);
+
+        if (dictionary == null)
+        {
+            _logger?.LogWarning("Unsupported PostScript operator/name: {Operator}", name);
+            // push as literal name instead
+            stack.Push(new PostScriptLiteralName(name));
             return;
         }
 
-        if (TryProcessMathOperator(name.Operator, stack))
+        ExecuteObject(dictionary.Entries[name], stack);
+    }
+
+    private void ExecuteOperator(PostScriptOperator operation, PostScriptOperandStack stack)
+    {
+        if (TryProcessMathOperator(operation, stack))
         {
             return;
         }
 
-        if (TryProcessLogicOperator(name.Operator, stack))
+        if (TryProcessLogicOperator(operation, stack))
         {
             return;
         }
 
-        if (TryProcessStackOperator(name.Operator, stack))
+        if (TryProcessStackOperator(operation, stack))
         {
             return;
         }
 
-        if (TryExecuteFlowControlOperator(name.Operator, stack))
+        if (TryExecuteFlowControlOperator(operation, stack))
         {
             return;
         }
 
-        if (TryProcessCollectionOperator(name.Operator, stack))
+        if (TryProcessCollectionOperator(operation, stack))
         {
             return;
         }
 
         // File-related stub operators (currentfile, closefile, eexec)
-        if (TryExecuteIOOperator(name.Operator, stack))
+        if (TryExecuteIOOperator(operation, stack))
         {
             return;
         }
 
-        if (TryProcessResourceOperator(name.Operator, stack))
+        if (TryProcessResourceOperator(operation, stack))
         {
             return;
         }
 
-        switch (name.Operator)
+        switch (operation)
         {
             case PostScriptOperator.SystemDict:
             {
@@ -314,25 +285,12 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.Restore:
             {
-                while (stack.Count > 0)
-                {
-                    PostScriptToken top = stack.Pop();
-                    if (top is PostScriptSave)
-                    {
-                        break;
-                    }
-                    // Discard non-marker tokens above save.
-                }
-
-                // If no marker found, nothing else to do.
+                stack.PopOfType<PostScriptSave>();
                 break;
             }
             default:
             {
-                _logger?.LogWarning("Unsupported PostScript operator/name: {Operator}", name.Text);
-                // push as literal name instead
-                stack.Push(new PostScriptLiteralName(name.Text));
-                break;
+                throw new InvalidOperationException("Unknown operator: " + operation);
             }
         }
     }

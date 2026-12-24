@@ -61,6 +61,11 @@ public enum PostScriptOperator
     Rand,
 
     /// <summary>
+    /// The <c>rrand</c> operator.
+    /// </summary>
+    Rrand,
+
+    /// <summary>
     /// The <c>mod</c> operator.
     /// </summary>
     Mod,

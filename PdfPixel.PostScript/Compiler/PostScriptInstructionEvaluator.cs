@@ -150,8 +150,14 @@ public sealed class PostScriptInstructionEvaluator
                     }
 
                     count--;
+                    ref PostScriptInstructionOperand condition = ref Unsafe.Add(ref stack, count);
 
-                    if (!Unsafe.Add(ref stack, count).IsTrue)
+                    if (condition.Type != PostScriptInstructionOperandType.Boolean)
+                    {
+                        return null;
+                    }
+
+                    if (!condition.IsTrue)
                     {
                         instructionIndex = instruction.Index;
                     }
@@ -396,12 +402,16 @@ public sealed class PostScriptInstructionEvaluator
                     int rollCount = below.Integer;
                     count -= 2;
 
-                    if (!PostScriptInstructionOperand.AreIntegers(below, top) || rollCount <= 0 || rollCount > count)
+                    if (!PostScriptInstructionOperand.AreIntegers(below, top) || rollCount < 0 || rollCount > count)
                     {
                         return null;
                     }
 
-                    Roll(ref Unsafe.Add(ref stack, count - rollCount), rollCount, shift);
+                    if (rollCount > 0)
+                    {
+                        Roll(ref Unsafe.Add(ref stack, count - rollCount), rollCount, shift);
+                    }
+
                     continue;
                 }
                 default:

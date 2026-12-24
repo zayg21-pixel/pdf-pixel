@@ -44,17 +44,22 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.Cvi:
             {
-                stack.Push(new PostScriptInteger((int)stack.PopOfType<PostScriptNumber>()));
+                stack.Push(new PostScriptInteger((int)PopNumberOrString(stack)));
                 return true;
             }
             case PostScriptOperator.Cvr:
             {
-                UnaryReal(stack, a => a);
+                stack.Push(new PostScriptReal(PopNumberOrString(stack).Number));
                 return true;
             }
             case PostScriptOperator.Srand:
             {
-                _random = new Random(stack.PopInteger());
+                _random.SetSeed(stack.PopInteger());
+                return true;
+            }
+            case PostScriptOperator.Rrand:
+            {
+                stack.Push(new PostScriptInteger(_random.State));
                 return true;
             }
             case PostScriptOperator.Rand:
@@ -139,12 +144,45 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.Atan:
             {
-                BinaryReal(stack, (y, x) => ((MathF.Atan2(y, x) * 180f / MathF.PI) + 360) % 360);
+                BinaryReal(stack, ArcTangent);
                 return true;
             }
         }
 
         return false;
+    }
+
+    private static float ArcTangent(float numerator, float denominator)
+    {
+        if (numerator == 0f && denominator == 0f)
+        {
+            return float.NaN;
+        }
+
+        return ((MathF.Atan2(numerator, denominator) * 180f / MathF.PI) + 360f) % 360f;
+    }
+
+    private static PostScriptNumber PopNumberOrString(PostScriptOperandStack stack)
+    {
+        if (stack.Peek() is not PostScriptString)
+        {
+            return stack.PopOfType<PostScriptNumber>();
+        }
+
+        PostScriptString text = stack.PopOfType<PostScriptString>();
+        text.EnsureAccess(PostScriptAccessOperation.Read);
+
+        return ReadNumber(text.Data) ?? throw new InvalidOperationException("typecheck: string is not a number");
+    }
+
+    private static void PushReal(PostScriptOperandStack stack, float result)
+    {
+        if (float.IsNaN(result) || float.IsInfinity(result))
+        {
+            throw new InvalidOperationException("undefinedresult: no real number result");
+        }
+
+        stack.Push(new PostScriptReal(result));
     }
 
     private static void BinaryNumeric(PostScriptOperandStack stack, Func<PostScriptNumber, PostScriptNumber, PostScriptNumber> operation)
@@ -153,7 +191,16 @@ public partial class PostScriptEvaluator
 
         PostScriptNumber right = stack.PopOfType<PostScriptNumber>();
         PostScriptNumber left = stack.PopOfType<PostScriptNumber>();
-        stack.Push(operation(left, right));
+        PostScriptNumber result = operation(left, right);
+
+        if (result is PostScriptReal real)
+        {
+            PushReal(stack, real.Number);
+        }
+        else
+        {
+            stack.Push(result);
+        }
     }
 
     private static void BinaryInteger(PostScriptOperandStack stack, Func<int, int, int?> operation)
@@ -178,7 +225,7 @@ public partial class PostScriptEvaluator
 
         float right = stack.PopNumber();
         float left = stack.PopNumber();
-        stack.Push(new PostScriptReal(operation(left, right)));
+        PushReal(stack, operation(left, right));
     }
 
     // An integer operation gives null when its result is outside the integer range; the result is then a real number.
@@ -205,6 +252,6 @@ public partial class PostScriptEvaluator
     private static void UnaryReal(PostScriptOperandStack stack, Func<float, float> operation)
     {
         float value = stack.PopNumber();
-        stack.Push(new PostScriptReal(operation(value)));
+        PushReal(stack, operation(value));
     }
 }

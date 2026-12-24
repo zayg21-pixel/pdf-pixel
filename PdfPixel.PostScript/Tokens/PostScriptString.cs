@@ -33,29 +33,62 @@ public sealed class PostScriptString : PostScriptToken
     }
 
     /// <summary>
-    /// Returns true when <paramref name="other"/> is a string token with identical byte contents.
+    /// Converts the string to text, one character per byte.
     /// </summary>
-    public override bool EqualsToken(PostScriptToken other) => CompareToToken(other) == 0;
-
-    /// <summary>
-    /// Returns a hash code computed from the individual bytes of the string data.
-    /// </summary>
-    public override int GetHashCode()
+    /// <returns>A new string.</returns>
+    public string ToText()
     {
         if (Data == null)
         {
-            return 0;
+            return string.Empty;
         }
 
-        HashCode hash = new();
+        var characters = new char[Data.Length];
 
-        foreach (byte b in Data)
+        for (int i = 0; i < characters.Length; i++)
         {
-            hash.Add(b);
+            characters[i] = (char)Data[i];
         }
 
-        return hash.ToHashCode();
+        return new string(characters);
     }
+
+    /// <summary>
+    /// Returns true when <paramref name="other"/> is a string or a name with the same characters.
+    /// </summary>
+    public override bool EqualsToken(PostScriptToken other)
+    {
+        return other switch
+        {
+            PostScriptString => CompareToToken(other) == 0,
+            PostScriptLiteralName literalName => HasCharacters(literalName.Name),
+            PostScriptExecutableName executableName => HasCharacters(executableName.Name.Text),
+            _ => false
+        };
+    }
+
+    private bool HasCharacters(string text)
+    {
+        if (Data == null || text == null || Data.Length != text.Length)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < Data.Length; i++)
+        {
+            if (Data[i] != text[i])
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Returns a hash code of the characters, the same as that of an equal name.
+    /// </summary>
+    public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(ToText());
 
     /// <summary>
     /// Compares this string's bytes lexicographically to another string token's bytes.

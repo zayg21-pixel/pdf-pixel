@@ -27,20 +27,14 @@ public class CaseInsensitiveGetterDictionary<TValue> : IDictionary<string, TValu
     {
         get
         {
-            if (_dictionary.TryGetValue(key, out TValue? value))
+            string? storedKey = FindKey(key);
+
+            if (storedKey == null)
             {
-                return value;
+                throw new KeyNotFoundException();
             }
 
-            foreach (KeyValuePair<string, TValue> pair in _dictionary)
-            {
-                if (string.Equals(pair.Key, key, StringComparison.OrdinalIgnoreCase))
-                {
-                    return pair.Value;
-                }
-            }
-
-            throw new KeyNotFoundException();
+            return _dictionary[storedKey];
         }
 
         set => _dictionary[key] = value;
@@ -94,23 +88,14 @@ public class CaseInsensitiveGetterDictionary<TValue> : IDictionary<string, TValu
     /// <summary>
     /// Determines whether the dictionary contains the specified key. Prioritizes case-sensitive match, then falls back to case-insensitive scan.
     /// </summary>
-    public bool ContainsKey(string key)
-    {
-        if (_dictionary.ContainsKey(key))
-        {
-            return true;
-        }
+    public bool ContainsKey(string key) => FindKey(key) != null;
 
-        foreach (string dictKey in _dictionary.Keys)
-        {
-            if (string.Equals(dictKey, key, StringComparison.OrdinalIgnoreCase))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    /// <summary>
+    /// Determines whether the dictionary contains the specified key in the same casing.
+    /// </summary>
+    /// <param name="key">The key to locate.</param>
+    /// <returns>True if the key is found; otherwise false.</returns>
+    public bool ContainsExactKey(string key) => _dictionary.ContainsKey(key);
 
     /// <summary>
     /// Copies all key-value pairs to the specified array starting at <paramref name="arrayIndex"/>.
@@ -146,30 +131,36 @@ public class CaseInsensitiveGetterDictionary<TValue> : IDictionary<string, TValu
     public bool TryGetValue(string key, out TValue? value)
 #pragma warning restore CS8767
     {
-        if (_dictionary.Count == 0)
+        string? storedKey = FindKey(key);
+
+        if (storedKey == null)
         {
             value = default;
             return false;
         }
 
-        if (_dictionary.TryGetValue(key, out TValue? dictionaryValue))
+        value = _dictionary[storedKey];
+        return true;
+    }
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+    // Operators are found by their exact name only.
+    private string? FindKey(string key)
+    {
+        if (_dictionary.ContainsKey(key))
         {
-            value = dictionaryValue;
-            return true;
+            return key;
         }
 
         foreach (KeyValuePair<string, TValue> pair in _dictionary)
         {
-            if (string.Equals(pair.Key, key, StringComparison.OrdinalIgnoreCase))
+            if (pair.Value is not PostScriptBuiltInOperator && string.Equals(pair.Key, key, StringComparison.OrdinalIgnoreCase))
             {
-                value = pair.Value;
-                return true;
+                return pair.Key;
             }
         }
 
-        value = default;
-        return false;
+        return null;
     }
-
-    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }

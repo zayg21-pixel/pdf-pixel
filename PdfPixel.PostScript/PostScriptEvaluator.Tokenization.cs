@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using PdfPixel.PostScript.Tokens;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 
 namespace PdfPixel.PostScript;
@@ -213,11 +214,7 @@ public partial class PostScriptEvaluator
                         position++;
                     }
 
-#if NETSTANDARD2_0
-                    string name = Encoding.ASCII.GetString(data.Slice(startName, position - startName).ToArray());
-#else
-                    string name = Encoding.ASCII.GetString(data.Slice(startName, position - startName));
-#endif
+                    string name = GetAsciiText(data.Slice(startName, position - startName));
                     result.Add(new PostScriptLiteralName(name));
                     continue;
                 }
@@ -236,11 +233,7 @@ public partial class PostScriptEvaluator
                         continue;
                     }
 
-#if NETSTANDARD2_0
-                    string raw = Encoding.ASCII.GetString(data.Slice(tokenStart, tokenLength).ToArray());
-#else
-                    string raw = Encoding.ASCII.GetString(data.Slice(tokenStart, tokenLength));
-#endif
+                    string raw = GetAsciiText(data.Slice(tokenStart, tokenLength));
 
                     // Binary block gate detection (RD / -|).
                     if (raw == "RD" || raw == "-|")
@@ -280,9 +273,6 @@ public partial class PostScriptEvaluator
                         continue;
                     }
 
-                    char firstChar = raw[0];
-                    bool numericStart = firstChar == '+' || firstChar == '-' || firstChar == '.' || (firstChar >= '0' && firstChar <= '9');
-
                     if (string.Equals(raw, "true", StringComparison.Ordinal))
                     {
                         result.Add(new PostScriptBoolean(true));
@@ -291,18 +281,10 @@ public partial class PostScriptEvaluator
                     {
                         result.Add(new PostScriptBoolean(false));
                     }
-                    else if (numericStart && int.TryParse(raw, System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out int integer))
-                    {
-                        result.Add(new PostScriptInteger(integer));
-                    }
-                    else if (numericStart && float.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float real))
-                    {
-                        // Integers outside the integer range are real numbers too.
-                        result.Add(new PostScriptReal(real));
-                    }
                     else
                     {
-                        result.Add(new PostScriptExecutableName(raw));
+                        PostScriptToken token = ParseNumber(raw) ?? (PostScriptToken)new PostScriptExecutableName(raw);
+                        result.Add(token);
                     }
 
                     continue;
@@ -318,6 +300,131 @@ public partial class PostScriptEvaluator
         }
 
         return result;
+    }
+
+    private static string GetAsciiText(in ReadOnlySpan<byte> data)
+    {
+#if NETSTANDARD2_0
+        return Encoding.ASCII.GetString(data.ToArray());
+#else
+        return Encoding.ASCII.GetString(data);
+#endif
+    }
+
+    /// <summary>
+    /// Reads the first token of the data as a number.
+    /// </summary>
+    /// <returns>The number; null when the token is not one.</returns>
+    private static PostScriptNumber? ReadNumber(in ReadOnlySpan<byte> data)
+    {
+        int start = 0;
+        SkipWhitespace(data, ref start);
+
+        int end = start;
+        while (end < data.Length && !IsTokenTerminator(data[end]))
+        {
+            end++;
+        }
+
+        return ParseNumber(GetAsciiText(data.Slice(start, end - start)));
+    }
+
+    private static PostScriptNumber? ParseNumber(string text)
+    {
+        if (text.Length == 0)
+        {
+            return null;
+        }
+
+        char first = text[0];
+        bool isNumericStart = first == '+' || first == '-' || first == '.' || (first >= '0' && first <= '9');
+
+        if (!isNumericStart)
+        {
+            return null;
+        }
+
+        if (int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int integer))
+        {
+            return new PostScriptInteger(integer);
+        }
+
+        // Integers outside the integer range are real numbers too.
+        if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float real))
+        {
+            return new PostScriptReal(real);
+        }
+
+        return ParseRadixNumber(text);
+    }
+
+    /// <summary>
+    /// Parses a number in the form base#digits. The digits are an unsigned number, whose bits are those of the integer.
+    /// </summary>
+    private static PostScriptInteger? ParseRadixNumber(string text)
+    {
+        int separator = text.IndexOf('#');
+        if (separator < 0)
+        {
+            return null;
+        }
+
+        uint? radix = ParseUnsignedNumber(text, 0, separator, 10);
+        if (radix == null || radix.Value < 2 || radix.Value > 36)
+        {
+            return null;
+        }
+
+        uint? value = ParseUnsignedNumber(text, separator + 1, text.Length, radix.Value);
+        if (value == null)
+        {
+            return null;
+        }
+
+        return new PostScriptInteger(unchecked((int)value.Value));
+    }
+
+    private static uint? ParseUnsignedNumber(string text, int start, int end, uint radix)
+    {
+        if (start == end)
+        {
+            return null;
+        }
+
+        uint value = 0;
+        for (int i = start; i < end; i++)
+        {
+            uint? digit = GetDigitValue(text[i]);
+
+            if (digit == null || digit.Value >= radix || value > (uint.MaxValue - digit.Value) / radix)
+            {
+                return null;
+            }
+
+            value = (value * radix) + digit.Value;
+        }
+
+        return value;
+    }
+
+    private static uint? GetDigitValue(char character)
+    {
+        if (character >= '0' && character <= '9')
+        {
+            return (uint)(character - '0');
+        }
+
+        if (character >= 'A' && character <= 'Z')
+        {
+            return (uint)(character - 'A' + 10);
+        }
+
+        if (character >= 'a' && character <= 'z')
+        {
+            return (uint)(character - 'a' + 10);
+        }
+
+        return null;
     }
 
     private static bool IsPsWhitespace(byte b) => b == 0x20 || b == 0x09 || b == 0x0D || b == 0x0A || b == 0x0C || b == 0x00;

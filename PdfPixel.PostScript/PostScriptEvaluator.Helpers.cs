@@ -1,4 +1,5 @@
 using PdfPixel.PostScript.Tokens;
+using System;
 
 namespace PdfPixel.PostScript;
 
@@ -16,37 +17,14 @@ public partial class PostScriptEvaluator
 
     private void LoadOperator(PostScriptOperandStack stack)
     {
-        PostScriptToken nameToken = stack.Pop();
-        string? lookupName = null;
-        if (nameToken is PostScriptLiteralName litName)
+        string key = PostScriptDictionary.GetKey(stack.Pop());
+        PostScriptDictionary? dictionary = FindDictionary(key);
+
+        if (dictionary == null)
         {
-            lookupName = litName.Name;
-        }
-        else if (nameToken is PostScriptExecutableName execName)
-        {
-            lookupName = execName.Name.Text;
+            throw new InvalidOperationException("undefined: " + key);
         }
 
-        if (lookupName == null)
-        {
-            stack.Push(nameToken);
-            return;
-        }
-
-        if (TryLookupDict(lookupName, out PostScriptToken? valueToken) && valueToken != null)
-        {
-            if (valueToken is PostScriptDictionary d && d.AccessLevel == PostScriptAccess.NoAccess)
-            {
-                // Cannot load from noaccess dictionary.
-                stack.Push(nameToken);
-                return;
-            }
-
-            stack.Push(valueToken);
-        }
-        else
-        {
-            stack.Push(nameToken);
-        }
+        stack.Push(dictionary.Entries[key]);
     }
 }

@@ -9,10 +9,14 @@ namespace PdfPixel.PostScript.Tokens;
 /// </summary>
 public sealed class PostScriptDictionary : PostScriptToken
 {
+    private readonly CaseInsensitiveGetterDictionary<PostScriptToken> _entries = [];
+
     /// <summary>
     /// Initializes an empty PostScript dictionary with a case-insensitive getter backing store.
     /// </summary>
-    public PostScriptDictionary() => Entries = new CaseInsensitiveGetterDictionary<PostScriptToken>();
+    public PostScriptDictionary()
+    {
+    }
 
     /// <summary>
     /// Initializes a PostScript dictionary populated with the entries from <paramref name="entries"/>.
@@ -21,24 +25,26 @@ public sealed class PostScriptDictionary : PostScriptToken
     /// <param name="entries">Initial key-value pairs to populate the dictionary.</param>
     public PostScriptDictionary(IDictionary<string, PostScriptToken> entries)
     {
-        CaseInsensitiveGetterDictionary<PostScriptToken> caseInsensitiveEntries = [];
-
         if (entries != null)
         {
             foreach (KeyValuePair<string, PostScriptToken> entry in entries)
             {
-                caseInsensitiveEntries[entry.Key] = entry.Value;
+                _entries[entry.Key] = entry.Value;
             }
-
         }
-
-        Entries = caseInsensitiveEntries;
     }
 
     /// <summary>
     /// Gets the key-value store backing this PostScript dictionary. Keys support case-insensitive lookup.
     /// </summary>
-    public IDictionary<string, PostScriptToken> Entries { get; }
+    public IDictionary<string, PostScriptToken> Entries => _entries;
+
+    /// <summary>
+    /// Determines whether the dictionary contains the specified key in the same casing.
+    /// </summary>
+    /// <param name="key">The key to locate.</param>
+    /// <returns>True if the key is found; otherwise false.</returns>
+    public bool ContainsExactKey(string key) => _entries.ContainsExactKey(key);
 
     /// <summary>
     /// Returns a diagnostic string showing the number of entries and the current access level.
@@ -60,20 +66,33 @@ public sealed class PostScriptDictionary : PostScriptToken
     public override int GetHashCode() => RuntimeHelpers.GetHashCode(this);
 
     /// <summary>
-    /// Retrieves the value associated with a literal name key. Throws if the key is not a literal name
+    /// Returns the key a token stands for. Names and strings are interchangeable as keys.
+    /// Throws if the token is neither.
+    /// </summary>
+    /// <param name="token">A name or a string.</param>
+    /// <returns>The key in <see cref="Entries"/>.</returns>
+    public static string GetKey(PostScriptToken token)
+    {
+        return token switch
+        {
+            PostScriptLiteralName literalName => literalName.Name,
+            PostScriptExecutableName executableName => executableName.Name.Text,
+            PostScriptString text => text.ToText(),
+            _ => throw new InvalidOperationException("typecheck: dictionary key must be a name or a string")
+        };
+    }
+
+    /// <summary>
+    /// Retrieves the value associated with a key. Throws if the key is not a name or a string,
     /// or is not present in the dictionary.
     /// </summary>
-    /// <param name="keyOrIndex">A <see cref="PostScriptLiteralName"/> token used as the lookup key.</param>
+    /// <param name="keyOrIndex">A name or a string used as the lookup key.</param>
     /// <returns>The token stored under the specified key.</returns>
     public override PostScriptToken GetValue(PostScriptToken keyOrIndex)
     {
         EnsureAccess(PostScriptAccessOperation.Read);
-        if (keyOrIndex is not PostScriptLiteralName literalName)
-        {
-            throw new InvalidOperationException("typecheck: dictionary key must be literal name");
-        }
 
-        if (!Entries.TryGetValue(literalName.Name, out PostScriptToken? value))
+        if (!Entries.TryGetValue(GetKey(keyOrIndex), out PostScriptToken? value))
         {
             throw new InvalidOperationException("undefined: key not found in dictionary");
         }
@@ -82,19 +101,14 @@ public sealed class PostScriptDictionary : PostScriptToken
     }
 
     /// <summary>
-    /// Stores or replaces a value under a literal name key. Throws if the key is not a literal name
+    /// Stores or replaces the value of a key. Throws if the key is not a name or a string,
     /// or if the access level prohibits modification.
     /// </summary>
-    /// <param name="keyOrIndex">A <see cref="PostScriptLiteralName"/> token used as the storage key.</param>
+    /// <param name="keyOrIndex">A name or a string used as the storage key.</param>
     /// <param name="value">The token value to store.</param>
     public override void SetValue(PostScriptToken keyOrIndex, PostScriptToken value)
     {
         EnsureAccess(PostScriptAccessOperation.Modify);
-        if (keyOrIndex is not PostScriptLiteralName literalName)
-        {
-            throw new InvalidOperationException("typecheck: dictionary key must be literal name");
-        }
-
-        Entries[literalName.Name] = value;
+        Entries[GetKey(keyOrIndex)] = value;
     }
 }

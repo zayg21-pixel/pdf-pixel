@@ -36,9 +36,9 @@ public partial class PostScriptEvaluator
             case PostScriptOperator.DefineFont:
             {
                     PostScriptToken value = stack.Pop();
-                    PostScriptLiteralName resourceName = stack.PopOfType<PostScriptLiteralName>();
+                string resourceName = PostScriptDictionary.GetKey(stack.Pop());
 
-                SetResourceValue(FontResourceCategory, resourceName.Name, value);
+                SetResourceValue(FontResourceCategory, resourceName, value);
 
                 value.SetAccessLevel(PostScriptAccess.ReadOnly);
 
@@ -50,9 +50,9 @@ public partial class PostScriptEvaluator
             {
                     PostScriptLiteralName category = stack.PopOfType<PostScriptLiteralName>();
                     PostScriptToken value = stack.Pop();
-                    PostScriptLiteralName resourceName = stack.PopOfType<PostScriptLiteralName>();
+                string resourceName = PostScriptDictionary.GetKey(stack.Pop());
 
-                SetResourceValue(category.Name, resourceName.Name, value);
+                SetResourceValue(category.Name, resourceName, value);
 
                 value.SetAccessLevel(PostScriptAccess.ReadOnly);
 
@@ -63,17 +63,17 @@ public partial class PostScriptEvaluator
             case PostScriptOperator.UndefineResource:
             {
                     PostScriptLiteralName category = stack.PopOfType<PostScriptLiteralName>();
-                    PostScriptLiteralName resourceName = stack.PopOfType<PostScriptLiteralName>();
+                string resourceName = PostScriptDictionary.GetKey(stack.Pop());
 
                 if (_resources.Entries.TryGetValue(category.Name, out PostScriptToken? categoryToken) && categoryToken is PostScriptDictionary categoryDict)
                 {
-                    if (categoryDict.Entries.Remove(resourceName.Name))
+                    if (categoryDict.Entries.Remove(resourceName))
                     {
                         // Resource removed
                     }
                     else
                     {
-                        _logger?.LogWarning("Resource '{ResourceName}' not found in category '{Category}' for undefineresource.", resourceName.Name, category.Name);
+                        _logger?.LogWarning("Resource '{ResourceName}' not found in category '{Category}' for undefineresource.", resourceName, category.Name);
                     }
                 }
                 else
@@ -85,7 +85,19 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.ResourceStatus:
             {
-                _logger?.LogWarning("resourcestatus operator is not implemented.");
+                stack.Ensure(2);
+                PostScriptLiteralName category = stack.PopOfType<PostScriptLiteralName>();
+                string resourceName = PostScriptDictionary.GetKey(stack.Pop());
+                bool exists = GetResourceValue(category.Name, resourceName) != null;
+
+                if (exists)
+                {
+                    // Status 0 is a resource defined explicitly, size -1 an unknown size.
+                    stack.Push(new PostScriptInteger(0));
+                    stack.Push(new PostScriptInteger(-1));
+                }
+
+                stack.Push(new PostScriptBoolean(exists));
                 return true;
             }
             case PostScriptOperator.ResourceForAll:

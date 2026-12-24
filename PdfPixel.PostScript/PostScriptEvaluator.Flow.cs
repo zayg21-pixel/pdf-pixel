@@ -1,7 +1,7 @@
-﻿using Microsoft.Extensions.Logging;
-using PdfPixel.PostScript.Tokens;
+﻿using PdfPixel.PostScript.Tokens;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace PdfPixel.PostScript;
 
@@ -12,10 +12,13 @@ namespace PdfPixel.PostScript;
 /// </summary>
 public partial class PostScriptEvaluator
 {
+    // Execution stack limit of the PostScript Language Reference, Table B.2.
+    private const int MaximumExecutionDepth = 250;
+
     /// <summary>
     /// Attempts to handle a flow-control operator. Covers conditional execution (if, ifelse),
     /// loop constructs (for, repeat, loop, forall), interpreter control transfers (exec, exit, stop,
-    /// stopped), and the bind optimization stub. Returns true if the operator was recognised and handled;
+    /// stopped), and bind. Returns true if the operator was recognised and handled;
     /// false if it is not a flow-control operator.
     /// </summary>
     /// <param name="operation">The PostScript operator to dispatch.</param>
@@ -32,7 +35,7 @@ public partial class PostScriptEvaluator
         {
             case PostScriptOperator.Exec:
             {
-                ExecProc(stack);
+                ExecuteObject(stack.Pop(), stack);
                 return true;
             }
             case PostScriptOperator.If:
@@ -82,13 +85,7 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.Bind:
             {
-                // bind replaces executable operator names within a procedure with direct references to
-                // those operators, so later redefinitions of the same names no longer affect the procedure.
-                // Names are always resolved dynamically here instead, so a redefined operator would be
-                // picked up where real PostScript would keep the original. This only matters for inputs
-                // that redefine built-in operator names, which does not occur in Type1 font or
-                // PDF function PostScript in practice.
-                // TODO: [LOW] implement bind's early-binding semantics, can be found in fit11-talk.pdf
+                BindOperator(stack);
                 return true;
             }
         }
@@ -96,11 +93,54 @@ public partial class PostScriptEvaluator
         return false;
     }
 
+    /// <summary>
+    /// Replaces the names of operators in a procedure, and in the procedures nested in it, by the operators,
+    /// so that a later definition of the same name does not change the procedure.
+    /// </summary>
+    private void BindOperator(PostScriptOperandStack stack)
+    {
+        if (stack.Peek() is not IPostScriptCollection)
+        {
+            throw new InvalidOperationException("typecheck: bind operand is not a procedure");
+        }
+
+        Stack<PostScriptProcedure> pending = [];
+
+        // Procedures with reduced access are left as they are.
+        if (stack.Peek() is PostScriptProcedure { AccessLevel: PostScriptAccess.Normal } operand)
+        {
+            pending.Push(operand);
+        }
+
+        while (pending.Count > 0)
+        {
+            List<PostScriptToken> tokens = pending.Pop().Tokens;
+
+            for (int i = 0; i < tokens.Count; i++)
+            {
+                if (tokens[i] is PostScriptExecutableName executableName)
+                {
+                    string name = executableName.Name.Text;
+
+                    if (FindDictionary(name)?.Entries[name] is PostScriptBuiltInOperator builtIn)
+                    {
+                        tokens[i] = builtIn;
+                    }
+                }
+                else if (tokens[i] is PostScriptProcedure { AccessLevel: PostScriptAccess.Normal } nested)
+                {
+                    nested.SetAccessLevel(PostScriptAccess.ReadOnly);
+                    pending.Push(nested);
+                }
+            }
+        }
+    }
+
     private void ExitOperator()
     {
-        if (_loopDepth <=0)
+        if (_loopDepth == 0)
         {
-            throw new System.InvalidOperationException("exit: no active loop to exit");
+            throw new InvalidOperationException("invalidexit: no enclosing loop to exit");
         }
 
         _exitRequested = true;
@@ -108,123 +148,122 @@ public partial class PostScriptEvaluator
 
     private void StopOperator()
     {
-        // 'stop' signals an early termination; if inside a 'stopped' handler it is captured, else hard-aborts evaluation.
-        _stopRequested = true;
-        if (_stoppedDepth <=0)
+        if (_stoppedDepth == 0)
         {
-            // Outside stopped context: throw for visibility but retain flag so outer dispatch halts.
-            throw new System.InvalidOperationException("stop: no active stopped context");
+            throw new InvalidOperationException("stop: no enclosing stopped context");
         }
+
+        _stopRequested = true;
     }
 
     private void StoppedOperator(PostScriptOperandStack stack)
     {
-        // stopped expects: <proc> stopped ; executes proc and pushes true if a stop occurred, else false.
-        stack.Ensure(1);
-        PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
-        procedure.EnsureAccess(PostScriptAccessOperation.Execute);
-        int previousStoppedDepth = _stoppedDepth;
-        bool previousStopFlag = _stopRequested;
+        PostScriptToken operand = stack.Pop();
+        int outerExecutionDepth = _executionDepth;
+        int outerLoopDepth = _loopDepth;
+        int outerStoppedDepth = _stoppedDepth;
+        bool isStopped;
+
+        // The loops around stopped cannot be exited from inside it.
+        _loopDepth = 0;
         _stoppedDepth++;
-        _stopRequested = false; // clear for inner scope
-        EvaluateTokens(procedure.Tokens, stack);
-        bool didStop = _stopRequested;
-        // Restore outer state
-        _stopRequested = previousStopFlag;
-        _stoppedDepth = previousStoppedDepth;
-        stack.Push(new PostScriptBoolean(didStop));
-    }
 
-    private void LoopOperator(PostScriptOperandStack stack)
-    {
-        // loop expects a single procedure operand: proc loop
-        stack.Ensure(1);
-        PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
-        procedure.EnsureAccess(PostScriptAccessOperation.Execute);
-        _loopDepth++;
-        while (!_exitRequested && !_stopRequested)
+        try
         {
-
-            EvaluateTokens(procedure.Tokens, stack);
+            ExecuteObject(operand, stack);
+            isStopped = _stopRequested;
+        }
+        catch (InvalidOperationException)
+        {
+            // An error executes stop.
+            isStopped = true;
         }
 
-        _loopDepth--;
-        if (_loopDepth ==0 && _exitRequested)
-        {
-            _exitRequested = false;
-        }
+        _executionDepth = outerExecutionDepth;
+        _loopDepth = outerLoopDepth;
+        _stoppedDepth = outerStoppedDepth;
+        _stopRequested = false;
+        _exitRequested = false;
+
+        stack.Push(new PostScriptBoolean(isStopped));
     }
 
-    private void ExecProc(PostScriptOperandStack stack)
+    /// <summary>
+    /// Executes a procedure, an operator or an executable name; any other object is literal and is pushed back.
+    /// </summary>
+    private void ExecuteObject(PostScriptToken token, PostScriptOperandStack stack)
     {
-        PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
-        procedure.EnsureAccess(PostScriptAccessOperation.Execute);
-        foreach (PostScriptToken inner in procedure.Tokens)
+        switch (token)
         {
-            if (inner is PostScriptExecutableName exec)
+            case PostScriptProcedure procedure:
             {
-                ExecuteOperator(exec.Name, stack);
+                ExecuteProcedure(procedure, stack);
+                break;
             }
-            else
+            case PostScriptBuiltInOperator builtIn:
             {
-                stack.Push(inner);
+                ExecuteOperator(builtIn.Name.Operator, stack);
+                break;
             }
-
-            if (_exitRequested && _loopDepth <=0)
+            case PostScriptExecutableName executableName:
             {
-                _exitRequested = false;
+                // The value of the name can be the name itself.
+                EnterExecution();
+                ExecuteName(executableName.Name.Text, stack);
+                _executionDepth--;
+                break;
             }
-
-            if (_stopRequested && _stoppedDepth <=0)
+            default:
             {
-                // Hard stop outside handler: cease early.
+                stack.Push(token);
                 break;
             }
         }
     }
 
-    private bool PopCondition(PostScriptOperandStack stack)
+    private void ExecuteProcedure(PostScriptProcedure procedure, PostScriptOperandStack stack)
     {
-        PostScriptToken token = stack.Pop();
-        return token switch
+        procedure.EnsureAccess(PostScriptAccessOperation.Execute);
+        EnterExecution();
+        EvaluateTokens(procedure.Tokens, stack);
+        _executionDepth--;
+    }
+
+    private void EnterExecution()
+    {
+        if (_executionDepth == MaximumExecutionDepth)
         {
-            PostScriptBoolean b => b.BooleanValue,
-            PostScriptNumber n => n.Number !=0f,
-            _ => false
-        };
+            throw new InvalidOperationException("execstackoverflow: procedures nested too deep");
+        }
+
+        _executionDepth++;
+    }
+
+    /// <summary>
+    /// Executes the procedure of a loop once.
+    /// </summary>
+    /// <returns>False when the procedure ended the loop.</returns>
+    private bool ExecuteIteration(PostScriptProcedure procedure, PostScriptOperandStack stack)
+    {
+        ExecuteProcedure(procedure, stack);
+        return !_exitRequested && !_stopRequested;
+    }
+
+    private void EndLoop()
+    {
+        _loopDepth--;
+        _exitRequested = false;
     }
 
     private void IfOp(PostScriptOperandStack stack)
     {
         stack.Ensure(2);
         PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
-        bool condition = PopCondition(stack);
-        if (!condition)
+        PostScriptBoolean condition = stack.PopOfType<PostScriptBoolean>();
+
+        if (condition.BooleanValue)
         {
-            return;
-        }
-
-        procedure.EnsureAccess(PostScriptAccessOperation.Execute);
-        foreach (PostScriptToken inner in procedure.Tokens)
-        {
-            if (inner is PostScriptExecutableName exec)
-            {
-                ExecuteOperator(exec.Name, stack);
-            }
-            else
-            {
-                stack.Push(inner);
-            }
-
-            if (_exitRequested && _loopDepth <=0)
-            {
-                _exitRequested = false;
-            }
-
-            if (_stopRequested && _stoppedDepth <=0)
-            {
-                break;
-            }
+            ExecuteProcedure(procedure, stack);
         }
     }
 
@@ -233,30 +272,22 @@ public partial class PostScriptEvaluator
         stack.Ensure(3);
         PostScriptProcedure falseProcedure = stack.PopOfType<PostScriptProcedure>();
         PostScriptProcedure trueProcedure = stack.PopOfType<PostScriptProcedure>();
-        bool condition = PopCondition(stack);
-        PostScriptProcedure chosen = condition ? trueProcedure : falseProcedure;
-        chosen.EnsureAccess(PostScriptAccessOperation.Execute);
-        foreach (PostScriptToken inner in chosen.Tokens)
+        PostScriptBoolean condition = stack.PopOfType<PostScriptBoolean>();
+
+        ExecuteProcedure((condition.BooleanValue) ? trueProcedure : falseProcedure, stack);
+    }
+
+    private void LoopOperator(PostScriptOperandStack stack)
+    {
+        PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
+
+        _loopDepth++;
+        while (ExecuteIteration(procedure, stack))
         {
-            if (inner is PostScriptExecutableName exec)
-            {
-                ExecuteOperator(exec.Name, stack);
-            }
-            else
-            {
-                stack.Push(inner);
-            }
-
-            if (_exitRequested && _loopDepth <=0)
-            {
-                _exitRequested = false;
-            }
-
-            if (_stopRequested && _stoppedDepth <=0)
-            {
-                break;
-            }
+            // The procedure ends the loop.
         }
+
+        EndLoop();
     }
 
     private void ForLoopOperator(PostScriptOperandStack stack)
@@ -266,8 +297,7 @@ public partial class PostScriptEvaluator
         PostScriptNumber limit = stack.PopOfType<PostScriptNumber>();
         PostScriptNumber increment = stack.PopOfType<PostScriptNumber>();
         PostScriptNumber initial = stack.PopOfType<PostScriptNumber>();
-        procedure.EnsureAccess(PostScriptAccessOperation.Execute);
-        if (increment.Number ==0f)
+        if (increment.Number == 0f)
         {
             return;
         }
@@ -279,13 +309,13 @@ public partial class PostScriptEvaluator
         _loopDepth++;
         while (isAscending ? (current <= limit) : (current >= limit))
         {
-            if (_exitRequested || _stopRequested)
+            stack.Push(current);
+
+            if (!ExecuteIteration(procedure, stack))
             {
                 break;
             }
 
-            stack.Push(current);
-            EvaluateTokens(procedure.Tokens, stack);
             current += increment;
 
             // Past the integer range is past any integer limit, which a comparison as real numbers can miss.
@@ -295,11 +325,7 @@ public partial class PostScriptEvaluator
             }
         }
 
-        _loopDepth--;
-        if (_loopDepth ==0 && _exitRequested)
-        {
-            _exitRequested = false;
-        }
+        EndLoop();
     }
 
     private void ForAllOperator(PostScriptOperandStack stack)
@@ -307,84 +333,79 @@ public partial class PostScriptEvaluator
         stack.Ensure(2);
         PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
         PostScriptToken composite = stack.Pop();
-        procedure.EnsureAccess(PostScriptAccessOperation.Execute);
+        composite.EnsureAccess(PostScriptAccessOperation.Read);
+
         _loopDepth++;
         switch (composite)
         {
-            case PostScriptArray array:
+            case IPostScriptCollection collection:
             {
-                foreach (PostScriptToken element in array.Elements)
-                {
-                    if (_exitRequested || _stopRequested)
-                    {
-                        break;
-                    }
-
-                    stack.Push(element);
-                    EvaluateTokens(procedure.Tokens, stack);
-                }
-
+                ForAllElements(collection.Items, procedure, stack);
                 break;
             }
-            case PostScriptDictionary dict:
+            case PostScriptDictionary dictionary:
             {
-                foreach (KeyValuePair<string, PostScriptToken> kvp in dict.Entries)
-                {
-                    if (_exitRequested || _stopRequested)
-                    {
-                        break;
-                    }
-
-                    stack.Push(new PostScriptLiteralName(kvp.Key));
-                    stack.Push(kvp.Value);
-                    EvaluateTokens(procedure.Tokens, stack);
-                }
-
+                ForAllEntries(dictionary, procedure, stack);
                 break;
             }
-            case PostScriptString str:
+            case PostScriptString textString:
             {
-                for (int i =0; i < str.Data.Length; i++)
-                {
-                    if (_exitRequested || _stopRequested)
-                    {
-                        break;
-                    }
-
-                    int code = str.Data[i];
-                    stack.Push(new PostScriptInteger(code));
-                    EvaluateTokens(procedure.Tokens, stack);
-                }
-
+                ForAllBytes(textString.Data, procedure, stack);
                 break;
             }
-            case PostScriptBinaryString bin:
+            case PostScriptBinaryString binaryString:
             {
-                byte[] data = bin.Data;
-                for (int i =0; i < data.Length; i++)
-                {
-                    if (_exitRequested || _stopRequested)
-                    {
-                        break;
-                    }
-
-                    stack.Push(new PostScriptInteger(data[i]));
-                    EvaluateTokens(procedure.Tokens, stack);
-                }
-
+                ForAllBytes(binaryString.Data, procedure, stack);
                 break;
             }
             default:
             {
-                _loopDepth--;
-                throw new System.InvalidOperationException("typecheck: forall operand not iterable");
+                throw new InvalidOperationException("typecheck: forall operand not iterable");
             }
         }
 
-        _loopDepth--;
-        if (_loopDepth ==0 && _exitRequested)
+        EndLoop();
+    }
+
+    private void ForAllElements(IReadOnlyList<PostScriptToken> elements, PostScriptProcedure procedure, PostScriptOperandStack stack)
+    {
+        // The procedure can replace elements, which ends an enumerator of a list.
+        for (int i = 0; i < elements.Count; i++)
         {
-            _exitRequested = false;
+            stack.Push(elements[i]);
+
+            if (!ExecuteIteration(procedure, stack))
+            {
+                return;
+            }
+        }
+    }
+
+    private void ForAllEntries(PostScriptDictionary dictionary, PostScriptProcedure procedure, PostScriptOperandStack stack)
+    {
+        // The procedure can add entries, which ends an enumerator of a dictionary.
+        foreach (KeyValuePair<string, PostScriptToken> entry in dictionary.Entries.ToArray())
+        {
+            stack.Push(new PostScriptLiteralName(entry.Key));
+            stack.Push(entry.Value);
+
+            if (!ExecuteIteration(procedure, stack))
+            {
+                return;
+            }
+        }
+    }
+
+    private void ForAllBytes(byte[] data, PostScriptProcedure procedure, PostScriptOperandStack stack)
+    {
+        foreach (byte value in data)
+        {
+            stack.Push(new PostScriptInteger(value));
+
+            if (!ExecuteIteration(procedure, stack))
+            {
+                return;
+            }
         }
     }
 
@@ -393,27 +414,20 @@ public partial class PostScriptEvaluator
         stack.Ensure(2);
         PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
         int count = stack.PopInteger();
-        if (count <0)
+        if (count < 0)
         {
-            throw new System.InvalidOperationException("rangecheck: repeat count negative");
+            throw new InvalidOperationException("rangecheck: repeat count negative");
         }
 
-        procedure.EnsureAccess(PostScriptAccessOperation.Execute);
         _loopDepth++;
-        for (int i =0; i < count; i++)
+        for (int i = 0; i < count; i++)
         {
-            if (_exitRequested || _stopRequested)
+            if (!ExecuteIteration(procedure, stack))
             {
                 break;
             }
-
-            EvaluateTokens(procedure.Tokens, stack);
         }
 
-        _loopDepth--;
-        if (_loopDepth ==0 && _exitRequested)
-        {
-            _exitRequested = false;
-        }
+        EndLoop();
     }
 }

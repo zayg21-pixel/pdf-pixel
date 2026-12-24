@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
@@ -43,4 +44,42 @@ public sealed class PostScriptProcedure : PostScriptToken, IPostScriptCollection
     /// Returns a hash code based on object identity.
     /// </summary>
     public override int GetHashCode() => RuntimeHelpers.GetHashCode(this);
+
+    /// <summary>
+    /// Returns the token at an index of the body.
+    /// </summary>
+    /// <param name="keyOrIndex">The zero-based index, an integer.</param>
+    /// <returns>The token.</returns>
+    public override PostScriptToken GetValue(PostScriptToken keyOrIndex)
+    {
+        EnsureAccess(PostScriptAccessOperation.Read);
+        return Tokens[GetIndex(keyOrIndex)];
+    }
+
+    /// <summary>
+    /// Replaces the token at an index of the body.
+    /// </summary>
+    /// <param name="keyOrIndex">The zero-based index, an integer.</param>
+    /// <param name="value">The new token.</param>
+    public override void SetValue(PostScriptToken keyOrIndex, PostScriptToken value)
+    {
+        EnsureAccess(PostScriptAccessOperation.Modify);
+        Tokens[GetIndex(keyOrIndex)] = value;
+    }
+
+    private int GetIndex(PostScriptToken token)
+    {
+        if (token is not PostScriptInteger integer)
+        {
+            throw new InvalidOperationException("typecheck: procedure index must be integer");
+        }
+
+        int index = integer.IntegerValue;
+        if (index < 0 || index >= Tokens.Count)
+        {
+            throw new InvalidOperationException("rangecheck: procedure index out of range");
+        }
+
+        return index;
+    }
 }

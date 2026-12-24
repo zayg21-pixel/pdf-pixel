@@ -1,9 +1,13 @@
 ﻿using PdfPixel.PostScript.Tokens;
+using System;
 
 namespace PdfPixel.PostScript;
 
 public partial class PostScriptEvaluator
 {
+    // systemdict and userdict, which are never removed from the dictionary stack.
+    private const int PermanentDictionaryCount = 2;
+
     private bool TryProcessCollectionOperator(PostScriptOperator operation, PostScriptOperandStack stack)
     {
         switch (operation)
@@ -63,6 +67,11 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.End:
             {
+                if (_dictStack.Count == PermanentDictionaryCount)
+                {
+                    throw new InvalidOperationException("dictstackunderflow: end without begin");
+                }
+
                 _dictStack.Pop();
                 return true;
             }
@@ -77,7 +86,7 @@ public partial class PostScriptEvaluator
         int capacity = stack.PopInteger();
         if (capacity < 0)
         {
-            capacity = 0;
+            throw new InvalidOperationException("rangecheck: array length negative");
         }
 
         stack.Push(new PostScriptArray(capacity));
@@ -99,11 +108,9 @@ public partial class PostScriptEvaluator
     {
         stack.Ensure(2);
         PostScriptToken valueToken = stack.Pop();
-        PostScriptLiteralName nameToken = stack.PopOfType<PostScriptLiteralName>();
+        PostScriptToken keyToken = stack.Pop();
 
-        PostScriptDictionary topDict = _dictStack.Peek();
-        topDict.EnsureAccess(PostScriptAccessOperation.Modify);
-        topDict.Entries[nameToken.Name] = valueToken;
+        _dictStack.Peek().SetValue(keyToken, valueToken);
     }
 
     private void DictOperator(PostScriptOperandStack stack)
@@ -127,30 +134,25 @@ public partial class PostScriptEvaluator
     private void WhereOperator(PostScriptOperandStack stack)
     {
         // PostScript: <name> where -> <dict> true | false
-        PostScriptLiteralName nameToken = stack.PopOfType<PostScriptLiteralName>(); // Spec-compliant: only literal names.
-        string lookup = nameToken.Name;
-        foreach (PostScriptDictionary dict in _dictStack)
+        PostScriptDictionary? dictionary = FindDictionary(PostScriptDictionary.GetKey(stack.Pop()));
+
+        if (dictionary != null)
         {
-            dict.EnsureAccess(PostScriptAccessOperation.Read);
-            if (dict.Entries.ContainsKey(lookup))
-            {
-                stack.Push(dict);
-                stack.Push(new PostScriptBoolean(true));
-                return;
-            }
+            dictionary.EnsureAccess(PostScriptAccessOperation.Read);
+            stack.Push(dictionary);
         }
 
-        stack.Push(new PostScriptBoolean(false));
+        stack.Push(new PostScriptBoolean(dictionary != null));
     }
 
     private void KnownOperator(PostScriptOperandStack stack)
     {
         // PostScript: <dict> <name> known -> bool (popping reversed order)
         stack.Ensure(2);
-        PostScriptLiteralName nameToken = stack.PopOfType<PostScriptLiteralName>();
+        string key = PostScriptDictionary.GetKey(stack.Pop());
         PostScriptDictionary dict = stack.PopOfType<PostScriptDictionary>();
         dict.EnsureAccess(PostScriptAccessOperation.Read);
-        bool exists = dict.Entries.ContainsKey(nameToken.Name);
+        bool exists = dict.Entries.ContainsKey(key);
         stack.Push(new PostScriptBoolean(exists));
     }
 }

@@ -168,9 +168,14 @@ public sealed class PostScriptOperandStack
     /// <param name="shift">Number of positions to move them by.</param>
     public void Roll(int count, int shift)
     {
-        if (count <= 0 || count > Count)
+        if (count < 0 || count > Count)
         {
             throw new InvalidOperationException("rangecheck: roll segment count out of range");
+        }
+
+        if (count == 0)
+        {
+            return;
         }
 
         int start = Count - count;

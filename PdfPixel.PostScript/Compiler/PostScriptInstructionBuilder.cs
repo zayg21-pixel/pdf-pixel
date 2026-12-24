@@ -10,7 +10,10 @@ namespace PdfPixel.PostScript.Compiler;
 /// </summary>
 public sealed class PostScriptInstructionBuilder
 {
+    private const int MaximumNesting = 250;
+
     private readonly List<PostScriptInstruction> _instructions = [];
+    private int _nesting;
 
     /// <summary>
     /// Gets the instructions of the appended procedures.
@@ -166,11 +169,25 @@ public sealed class PostScriptInstructionBuilder
         }
     }
 
+    private bool TryAppendNested(PostScriptProcedure procedure)
+    {
+        if (_nesting == MaximumNesting)
+        {
+            return false;
+        }
+
+        _nesting++;
+        bool isAppended = TryAppend(procedure);
+        _nesting--;
+
+        return isAppended;
+    }
+
     private bool TryAppendIf(PostScriptProcedure trueProcedure)
     {
         int conditionIndex = ReserveJump();
 
-        if (!TryAppend(trueProcedure))
+        if (!TryAppendNested(trueProcedure))
         {
             return false;
         }
@@ -183,7 +200,7 @@ public sealed class PostScriptInstructionBuilder
     {
         int conditionIndex = ReserveJump();
 
-        if (!TryAppend(trueProcedure))
+        if (!TryAppendNested(trueProcedure))
         {
             return false;
         }
@@ -191,7 +208,7 @@ public sealed class PostScriptInstructionBuilder
         int endIndex = ReserveJump();
         SetJump(conditionIndex, PostScriptInstructionKind.JumpIfFalse);
 
-        if (!TryAppend(falseProcedure))
+        if (!TryAppendNested(falseProcedure))
         {
             return false;
         }

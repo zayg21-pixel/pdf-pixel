@@ -42,10 +42,16 @@ public abstract class PostScriptToken : IEquatable<PostScriptToken>
     public virtual PostScriptToken LogicalNot() => throw new InvalidOperationException("NOT not supported for this token type.");
 
     /// <summary>
-    /// Updates the access level for this token.
+    /// Reduces the access level of this token. A stricter level the token already has is kept.
     /// </summary>
     /// <param name="access">New access level.</param>
-    public void SetAccessLevel(PostScriptAccess access) => AccessLevel = access;
+    public void SetAccessLevel(PostScriptAccess access)
+    {
+        if (access > AccessLevel)
+        {
+            AccessLevel = access;
+        }
+    }
 
     /// <summary>
     /// Ensures the requested access operation is permitted for this token's current <see cref="AccessLevel"/>.

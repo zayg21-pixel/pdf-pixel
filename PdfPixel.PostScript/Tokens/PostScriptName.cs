@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace PdfPixel.PostScript.Tokens;
 
@@ -7,6 +8,98 @@ namespace PdfPixel.PostScript.Tokens;
 /// </summary>
 public readonly struct PostScriptName : IEquatable<PostScriptName>
 {
+    private static readonly Dictionary<string, PostScriptOperator> _operators = new(StringComparer.Ordinal)
+    {
+        ["add"] = PostScriptOperator.Add,
+        ["sub"] = PostScriptOperator.Sub,
+        ["mul"] = PostScriptOperator.Mul,
+        ["div"] = PostScriptOperator.Div,
+        ["idiv"] = PostScriptOperator.Idiv,
+        ["bitshift"] = PostScriptOperator.Bitshift,
+        ["cvi"] = PostScriptOperator.Cvi,
+        ["cvr"] = PostScriptOperator.Cvr,
+        ["srand"] = PostScriptOperator.Srand,
+        ["rand"] = PostScriptOperator.Rand,
+        ["rrand"] = PostScriptOperator.Rrand,
+        ["mod"] = PostScriptOperator.Mod,
+        ["abs"] = PostScriptOperator.Abs,
+        ["neg"] = PostScriptOperator.Neg,
+        ["sqrt"] = PostScriptOperator.Sqrt,
+        ["sin"] = PostScriptOperator.Sin,
+        ["cos"] = PostScriptOperator.Cos,
+        ["exp"] = PostScriptOperator.Exp,
+        ["ln"] = PostScriptOperator.Ln,
+        ["log"] = PostScriptOperator.Log,
+        ["floor"] = PostScriptOperator.Floor,
+        ["ceiling"] = PostScriptOperator.Ceiling,
+        ["round"] = PostScriptOperator.Round,
+        ["truncate"] = PostScriptOperator.Truncate,
+        ["min"] = PostScriptOperator.Min,
+        ["max"] = PostScriptOperator.Max,
+        ["atan"] = PostScriptOperator.Atan,
+        ["eq"] = PostScriptOperator.Eq,
+        ["ne"] = PostScriptOperator.Ne,
+        ["gt"] = PostScriptOperator.Gt,
+        ["ge"] = PostScriptOperator.Ge,
+        ["lt"] = PostScriptOperator.Lt,
+        ["le"] = PostScriptOperator.Le,
+        ["and"] = PostScriptOperator.And,
+        ["or"] = PostScriptOperator.Or,
+        ["xor"] = PostScriptOperator.Xor,
+        ["not"] = PostScriptOperator.Not,
+        ["dup"] = PostScriptOperator.Dup,
+        ["exch"] = PostScriptOperator.Exch,
+        ["pop"] = PostScriptOperator.Pop,
+        ["roll"] = PostScriptOperator.Roll,
+        ["index"] = PostScriptOperator.Index,
+        ["copy"] = PostScriptOperator.Copy,
+        ["clear"] = PostScriptOperator.Clear,
+        ["mark"] = PostScriptOperator.Mark,
+        ["count"] = PostScriptOperator.Count,
+        ["counttomark"] = PostScriptOperator.CountToMark,
+        ["cleartomark"] = PostScriptOperator.ClearToMark,
+        ["stack"] = PostScriptOperator.Stack,
+        ["pstack"] = PostScriptOperator.Pstack,
+        ["exec"] = PostScriptOperator.Exec,
+        ["if"] = PostScriptOperator.If,
+        ["ifelse"] = PostScriptOperator.IfElse,
+        ["for"] = PostScriptOperator.For,
+        ["forall"] = PostScriptOperator.ForAll,
+        ["repeat"] = PostScriptOperator.Repeat,
+        ["loop"] = PostScriptOperator.Loop,
+        ["exit"] = PostScriptOperator.Exit,
+        ["stop"] = PostScriptOperator.Stop,
+        ["stopped"] = PostScriptOperator.Stopped,
+        ["bind"] = PostScriptOperator.Bind,
+        ["array"] = PostScriptOperator.Array,
+        ["dict"] = PostScriptOperator.Dict,
+        ["def"] = PostScriptOperator.Def,
+        ["put"] = PostScriptOperator.Put,
+        ["begin"] = PostScriptOperator.Begin,
+        ["get"] = PostScriptOperator.Get,
+        ["where"] = PostScriptOperator.Where,
+        ["known"] = PostScriptOperator.Known,
+        ["currentdict"] = PostScriptOperator.CurrentDict,
+        ["end"] = PostScriptOperator.End,
+        ["currentfile"] = PostScriptOperator.CurrentFile,
+        ["closefile"] = PostScriptOperator.CloseFile,
+        ["eexec"] = PostScriptOperator.Eexec,
+        ["findresource"] = PostScriptOperator.FindResource,
+        ["definefont"] = PostScriptOperator.DefineFont,
+        ["defineresource"] = PostScriptOperator.DefineResource,
+        ["undefineresource"] = PostScriptOperator.UndefineResource,
+        ["resourcestatus"] = PostScriptOperator.ResourceStatus,
+        ["resourceforall"] = PostScriptOperator.ResourceForAll,
+        ["systemdict"] = PostScriptOperator.SystemDict,
+        ["userdict"] = PostScriptOperator.UserDict,
+        ["readonly"] = PostScriptOperator.ReadOnly,
+        ["executeonly"] = PostScriptOperator.ExecuteOnly,
+        ["noaccess"] = PostScriptOperator.NoAccess,
+        ["load"] = PostScriptOperator.Load,
+        ["save"] = PostScriptOperator.Save,
+        ["restore"] = PostScriptOperator.Restore
+    };
+
     /// <summary>
     /// Initializes the name from its text.
     /// </summary>
@@ -14,8 +107,13 @@ public readonly struct PostScriptName : IEquatable<PostScriptName>
     public PostScriptName(string text)
     {
         Text = text;
-        Operator = GetOperator(text);
+        Operator = (_operators.TryGetValue(text, out PostScriptOperator operation)) ? operation : PostScriptOperator.Unknown;
     }
+
+    /// <summary>
+    /// Gets the names of the built-in operators.
+    /// </summary>
+    public static IReadOnlyCollection<string> OperatorNames => _operators.Keys;
 
     /// <summary>
     /// Gets the bare name as it appears in the PostScript source.
@@ -26,101 +124,6 @@ public readonly struct PostScriptName : IEquatable<PostScriptName>
     /// Gets the built-in operator of this name, <see cref="PostScriptOperator.Unknown"/> when there is none.
     /// </summary>
     public PostScriptOperator Operator { get; }
-
-    private static PostScriptOperator GetOperator(string text)
-    {
-        return text switch
-        {
-            "add" => PostScriptOperator.Add,
-            "sub" => PostScriptOperator.Sub,
-            "mul" => PostScriptOperator.Mul,
-            "div" => PostScriptOperator.Div,
-            "idiv" => PostScriptOperator.Idiv,
-            "bitshift" => PostScriptOperator.Bitshift,
-            "cvi" => PostScriptOperator.Cvi,
-            "cvr" => PostScriptOperator.Cvr,
-            "srand" => PostScriptOperator.Srand,
-            "rand" => PostScriptOperator.Rand,
-            "mod" => PostScriptOperator.Mod,
-            "abs" => PostScriptOperator.Abs,
-            "neg" => PostScriptOperator.Neg,
-            "sqrt" => PostScriptOperator.Sqrt,
-            "sin" => PostScriptOperator.Sin,
-            "cos" => PostScriptOperator.Cos,
-            "exp" => PostScriptOperator.Exp,
-            "ln" => PostScriptOperator.Ln,
-            "log" => PostScriptOperator.Log,
-            "floor" => PostScriptOperator.Floor,
-            "ceiling" => PostScriptOperator.Ceiling,
-            "round" => PostScriptOperator.Round,
-            "truncate" => PostScriptOperator.Truncate,
-            "min" => PostScriptOperator.Min,
-            "max" => PostScriptOperator.Max,
-            "atan" => PostScriptOperator.Atan,
-            "eq" => PostScriptOperator.Eq,
-            "ne" => PostScriptOperator.Ne,
-            "gt" => PostScriptOperator.Gt,
-            "ge" => PostScriptOperator.Ge,
-            "lt" => PostScriptOperator.Lt,
-            "le" => PostScriptOperator.Le,
-            "and" => PostScriptOperator.And,
-            "or" => PostScriptOperator.Or,
-            "xor" => PostScriptOperator.Xor,
-            "not" => PostScriptOperator.Not,
-            "dup" => PostScriptOperator.Dup,
-            "exch" => PostScriptOperator.Exch,
-            "pop" => PostScriptOperator.Pop,
-            "roll" => PostScriptOperator.Roll,
-            "index" => PostScriptOperator.Index,
-            "copy" => PostScriptOperator.Copy,
-            "clear" => PostScriptOperator.Clear,
-            "mark" => PostScriptOperator.Mark,
-            "count" => PostScriptOperator.Count,
-            "counttomark" => PostScriptOperator.CountToMark,
-            "cleartomark" => PostScriptOperator.ClearToMark,
-            "stack" => PostScriptOperator.Stack,
-            "pstack" => PostScriptOperator.Pstack,
-            "exec" => PostScriptOperator.Exec,
-            "if" => PostScriptOperator.If,
-            "ifelse" => PostScriptOperator.IfElse,
-            "for" => PostScriptOperator.For,
-            "forall" => PostScriptOperator.ForAll,
-            "repeat" => PostScriptOperator.Repeat,
-            "loop" => PostScriptOperator.Loop,
-            "exit" => PostScriptOperator.Exit,
-            "stop" => PostScriptOperator.Stop,
-            "stopped" => PostScriptOperator.Stopped,
-            "bind" => PostScriptOperator.Bind,
-            "array" => PostScriptOperator.Array,
-            "dict" => PostScriptOperator.Dict,
-            "def" => PostScriptOperator.Def,
-            "put" => PostScriptOperator.Put,
-            "begin" => PostScriptOperator.Begin,
-            "get" => PostScriptOperator.Get,
-            "where" => PostScriptOperator.Where,
-            "known" => PostScriptOperator.Known,
-            "currentdict" => PostScriptOperator.CurrentDict,
-            "end" => PostScriptOperator.End,
-            "currentfile" => PostScriptOperator.CurrentFile,
-            "closefile" => PostScriptOperator.CloseFile,
-            "eexec" => PostScriptOperator.Eexec,
-            "findresource" => PostScriptOperator.FindResource,
-            "definefont" => PostScriptOperator.DefineFont,
-            "defineresource" => PostScriptOperator.DefineResource,
-            "undefineresource" => PostScriptOperator.UndefineResource,
-            "resourcestatus" => PostScriptOperator.ResourceStatus,
-            "resourceforall" => PostScriptOperator.ResourceForAll,
-            "systemdict" => PostScriptOperator.SystemDict,
-            "userdict" => PostScriptOperator.UserDict,
-            "readonly" => PostScriptOperator.ReadOnly,
-            "executeonly" => PostScriptOperator.ExecuteOnly,
-            "noaccess" => PostScriptOperator.NoAccess,
-            "load" => PostScriptOperator.Load,
-            "save" => PostScriptOperator.Save,
-            "restore" => PostScriptOperator.Restore,
-            _ => PostScriptOperator.Unknown
-        };
-    }
 
     /// <inheritdoc />
     public bool Equals(PostScriptName other)

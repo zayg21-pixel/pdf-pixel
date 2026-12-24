@@ -24,28 +24,20 @@ public sealed class PostScriptExecutableName : PostScriptToken
     public override string ToString() => "ExecutableName: {" + Name.Text + "}";
 
     /// <summary>
-    /// Returns true when <paramref name="other"/> is an executable name token with an identical name (ordinal comparison).
+    /// Returns true when <paramref name="other"/> is a name or a string with the same characters.
     /// </summary>
-    public override bool EqualsToken(PostScriptToken other) => other is PostScriptExecutableName n && Name.Equals(n.Name);
-
-    /// <summary>
-    /// Returns a hash code derived from the name.
-    /// </summary>
-    public override int GetHashCode() => Name.GetHashCode();
-
-    /// <summary>
-    /// Compares this token's name to another executable name's name using ordinal string ordering.
-    /// Throws if <paramref name="other"/> is not an executable name token.
-    /// </summary>
-    /// <param name="other">The token to compare against.</param>
-    /// <returns>A negative value, zero, or a positive value indicating relative ordering.</returns>
-    public override int CompareToToken(PostScriptToken? other)
+    public override bool EqualsToken(PostScriptToken other)
     {
-        if (other is not PostScriptExecutableName n)
+        return other switch
         {
-            throw new InvalidOperationException("Name comparison requires name operand.");
-        }
-
-        return string.CompareOrdinal(Name.Text, n.Name.Text);
+            PostScriptExecutableName executableName => Name.Equals(executableName.Name),
+            PostScriptLiteralName or PostScriptString => other.EqualsToken(this),
+            _ => false
+        };
     }
+
+    /// <summary>
+    /// Returns a hash code of the characters, the same as that of an equal literal name or string.
+    /// </summary>
+    public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(Name.Text);
 }
