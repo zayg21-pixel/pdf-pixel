@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
+using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokens;
 
 namespace PdfPixel.PostScript;

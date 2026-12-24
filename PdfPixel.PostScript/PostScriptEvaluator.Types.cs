@@ -1,3 +1,4 @@
+using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokenization;
 using PdfPixel.PostScript.Tokens;
 using System;

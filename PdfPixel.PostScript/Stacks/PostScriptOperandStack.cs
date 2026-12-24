@@ -1,64 +1,16 @@
 using PdfPixel.PostScript.Tokens;
 using System;
 
-namespace PdfPixel.PostScript;
+namespace PdfPixel.PostScript.Stacks;
 
 /// <summary>
 /// Operand stack of a PostScript program. Operands are indexed from the bottom of the stack.
 /// </summary>
-public sealed class PostScriptOperandStack
+internal sealed class PostScriptOperandStack : PostScriptStack<PostScriptToken>
 {
-    private const int InitialCapacity = 16;
-
-    private Operand[] _operands = new Operand[InitialCapacity];
-
-    /// <summary>
-    /// Gets the number of operands on the stack.
-    /// </summary>
-    public int Count { get; private set; }
-
-    /// <summary>
-    /// Gets the operand at the specified index, 0 being the bottom of the stack.
-    /// </summary>
-    /// <param name="index">Index of the operand.</param>
-    public PostScriptToken this[int index]
+    public PostScriptOperandStack()
+        : base(PostScriptError.StackUnderflow, "too few operands")
     {
-        get
-        {
-            if ((uint)index >= (uint)Count)
-            {
-                throw new ArgumentOutOfRangeException(nameof(index));
-            }
-
-            return _operands[index].Token;
-        }
-    }
-
-    /// <summary>
-    /// Pushes an operand onto the top of the stack.
-    /// </summary>
-    /// <param name="token">The operand to push.</param>
-    public void Push(PostScriptToken token)
-    {
-        if (Count == _operands.Length)
-        {
-            Array.Resize(ref _operands, _operands.Length * 2);
-        }
-
-        _operands[Count] = new Operand(token);
-        Count++;
-    }
-
-    /// <summary>
-    /// Removes and returns the operand on the top of the stack.
-    /// </summary>
-    /// <returns>The removed operand.</returns>
-    public PostScriptToken Pop()
-    {
-        PostScriptToken token = Peek();
-        Count--;
-
-        return token;
     }
 
     /// <summary>
@@ -123,29 +75,6 @@ public sealed class PostScriptOperandStack
     }
 
     /// <summary>
-    /// Returns the operand on the top of the stack.
-    /// </summary>
-    /// <returns>The top operand.</returns>
-    public PostScriptToken Peek()
-    {
-        Ensure(1);
-
-        return _operands[Count - 1].Token;
-    }
-
-    /// <summary>
-    /// Throws when the stack holds fewer operands than required.
-    /// </summary>
-    /// <param name="required">Number of operands required.</param>
-    public void Ensure(int required)
-    {
-        if (Count < required)
-        {
-            throw new PostScriptException(PostScriptError.StackUnderflow, "too few operands");
-        }
-    }
-
-    /// <summary>
     /// Pushes the top operand again.
     /// </summary>
     public void Duplicate() => Push(Peek());
@@ -157,9 +86,9 @@ public sealed class PostScriptOperandStack
     {
         Ensure(2);
 
-        Operand top = _operands[Count - 1];
-        _operands[Count - 1] = _operands[Count - 2];
-        _operands[Count - 2] = top;
+        Entry top =Entries[Count - 1];
+        Entries[Count - 1] = Entries[Count - 2];
+        Entries[Count - 2] = top;
     }
 
     /// <summary>
@@ -173,7 +102,7 @@ public sealed class PostScriptOperandStack
             throw new PostScriptException(PostScriptError.RangeCheck, "index operand out of range");
         }
 
-        Push(_operands[Count - 1 - depth].Token);
+        Push(Entries[Count - 1 - depth].Token);
     }
 
     /// <summary>
@@ -190,7 +119,7 @@ public sealed class PostScriptOperandStack
         int start = Count - count;
         for (int i = 0; i < count; i++)
         {
-            Push(_operands[start + i].Token);
+            Push(Entries[start + i].Token);
         }
     }
 
@@ -214,9 +143,9 @@ public sealed class PostScriptOperandStack
         int start = Count - count;
         int normalized = ((shift % count) + count) % count;
 
-        Array.Reverse(_operands, start, count);
-        Array.Reverse(_operands, start, normalized);
-        Array.Reverse(_operands, start + normalized, count - normalized);
+        Array.Reverse(Entries, start, count);
+        Array.Reverse(Entries, start, normalized);
+        Array.Reverse(Entries, start + normalized, count - normalized);
     }
 
     /// <summary>
@@ -228,7 +157,7 @@ public sealed class PostScriptOperandStack
         int top = Count - 1;
         for (int i = top; i >= 0; i--)
         {
-            if (_operands[i].Token is PostScriptMark)
+            if (Entries[i].Token is PostScriptMark)
             {
                 return top - i;
             }
@@ -279,12 +208,4 @@ public sealed class PostScriptOperandStack
 
     private static PostScriptException CreateTypeMismatch(Type expected, PostScriptToken token)
         => new(PostScriptError.TypeCheck, "expected " + expected.Name + ", got " + token);
-
-    // Arrays of a struct are written without the covariance check an array of tokens needs.
-    private readonly struct Operand
-    {
-        public Operand(PostScriptToken token) => Token = token;
-
-        public PostScriptToken Token { get; }
-    }
 }

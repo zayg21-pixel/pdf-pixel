@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokens;
 using System;
 
@@ -301,6 +302,26 @@ public partial class PostScriptEvaluator
                 ExitOperator(state);
                 break;
             }
+            case PostScriptOperator.CountExecStack:
+            {
+                stack.Push(new PostScriptInteger(state.ExecutedObjects.Count));
+                break;
+            }
+            case PostScriptOperator.ExecStack:
+            {
+                StoreObjects(stack, state.ExecutedObjects.ToArray());
+                break;
+            }
+            case PostScriptOperator.HandleError:
+            {
+                HandleErrorOperator();
+                break;
+            }
+            case PostScriptOperator.RecordError:
+            {
+                RecordErrorOperator(state);
+                break;
+            }
             case PostScriptOperator.Stop:
             {
                 state.Status = PostScriptExecutionStatus.Stop;
@@ -379,7 +400,7 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.End:
             {
-                EndOperator(state);
+                state.Dictionaries.Pop();
                 break;
             }
             case PostScriptOperator.Def:
@@ -395,6 +416,16 @@ public partial class PostScriptEvaluator
             case PostScriptOperator.Where:
             {
                 WhereOperator(state);
+                break;
+            }
+            case PostScriptOperator.CountDictStack:
+            {
+                stack.Push(new PostScriptInteger(state.Dictionaries.Count));
+                break;
+            }
+            case PostScriptOperator.DictStack:
+            {
+                StoreObjects(stack, state.Dictionaries.ToArray());
                 break;
             }
             case PostScriptOperator.CurrentDict:

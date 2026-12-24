@@ -80,14 +80,13 @@ public sealed class PostScriptPdfFunction : PdfFunction
             return null;
         }
 
-        PostScriptEvaluator program = new(streamBlock.Span, appendExec: true, functionObject.Document.LoggerFactory.CreateLogger<PostScriptEvaluator>());
+        ILogger<PostScriptPdfFunction> logger = functionObject.Document.LoggerFactory.CreateLogger<PostScriptPdfFunction>();
         PdfRange[] domainRanges = PdfRange.FromArray(domain);
         PdfRange[] outputRanges = PdfRange.FromArray(range);
-        PostScriptInstructionEvaluator? evaluator = program.Compile(domainRanges.Length, outputRanges.Length);
+        PostScriptInstructionEvaluator? evaluator = PostScriptEvaluator.Compile(streamBlock.Span, domainRanges.Length, outputRanges.Length, logger);
 
         if (evaluator == null)
         {
-            ILogger<PostScriptPdfFunction> logger = functionObject.Document.LoggerFactory.CreateLogger<PostScriptPdfFunction>();
             logger.LogWarning("PostScript function {Reference} is not valid; it is ignored.", functionObject.Reference);
             return null;
         }

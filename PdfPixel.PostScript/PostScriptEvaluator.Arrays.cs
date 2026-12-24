@@ -1,3 +1,4 @@
+using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokens;
 using System;
 using System.Collections.Generic;
@@ -37,11 +38,24 @@ public partial class PostScriptEvaluator
     }
 
     /// <summary>
+    /// Stores objects into the array on the stack and replaces it by the part of it that holds them.
+    /// </summary>
+    private static void StoreObjects(PostScriptOperandStack stack, PostScriptToken[] objects)
+    {
+        PostScriptCollection array = stack.PopOfType<PostScriptCollection>();
+        array.EnsureAccess(PostScriptAccessOperation.Modify);
+        PostScriptSequence part = array.GetInterval(0, objects.Length);
+
+        objects.CopyTo(array.Elements);
+        stack.Push(part);
+    }
+
+    /// <summary>
     /// Returns an object read from program text as the current packing mode requires.
     /// </summary>
     private static PostScriptToken ApplyPacking(PostScriptToken token, PostScriptExecutionState state)
     {
-        if (!state.ArrayPacking|| token is not PostScriptProcedure procedure)
+        if (!state.ArrayPacking || token is not PostScriptProcedure procedure)
         {
             return token;
         }

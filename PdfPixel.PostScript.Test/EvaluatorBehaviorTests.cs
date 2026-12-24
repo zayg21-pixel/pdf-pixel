@@ -24,6 +24,17 @@ public class EvaluatorBehaviorTests
     public void Result(string program, string operands) => Assert.Equal(operands, PostScriptProgram.Run(program));
 
     [Theory]
+    [InlineData("1 2", "add", "3")]
+    [InlineData("/a 5 def", "a", "5")]
+    [InlineData("1 dict begin /a 5 def", "a currentdict userdict eq", "5 false")]
+    [InlineData("/F << >> /Font defineresource pop", "/F /Font findresource type", "dicttype")]
+    [InlineData("save true setpacking", "restore currentpacking", "false")]
+    [InlineData("1 currentfile closefile 2", "3", "1 3")]
+    [InlineData("1 stop 2", "3", "1 3")]
+    public void SecondProgram(string firstProgram, string secondProgram, string operands)
+        => Assert.Equal(operands, PostScriptProgram.Run(firstProgram, secondProgram));
+
+    [Theory]
     [InlineData("/f {f} def f")]
     [InlineData("/f {true {f} if} def f")]
     [InlineData("/a {a} 0 get def a")]

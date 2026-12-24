@@ -124,7 +124,13 @@ public readonly struct PostScriptName : IEquatable<PostScriptName>
         ["astore"] = PostScriptOperator.Astore,
         ["packedarray"] = PostScriptOperator.PackedArray,
         ["setpacking"] = PostScriptOperator.SetPacking,
-        ["currentpacking"] = PostScriptOperator.CurrentPacking
+        ["currentpacking"] = PostScriptOperator.CurrentPacking,
+        ["countdictstack"] = PostScriptOperator.CountDictStack,
+        ["dictstack"] = PostScriptOperator.DictStack,
+        ["countexecstack"] = PostScriptOperator.CountExecStack,
+        ["execstack"] = PostScriptOperator.ExecStack,
+        ["handleerror"] = PostScriptOperator.HandleError,
+        [".error"] = PostScriptOperator.RecordError
     };
 
     /// <summary>

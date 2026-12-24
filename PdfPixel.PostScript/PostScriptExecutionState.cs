@@ -1,53 +1,49 @@
+using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokens;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace PdfPixel.PostScript;
 
 /// <summary>
-/// State of one evaluation of a program.
+/// State of an evaluator, which its programs change one after the other.
 /// </summary>
 internal sealed class PostScriptExecutionState
 {
-    // Execution stack limit of the PostScript Language Reference, Table B.2.
-    private const int MaximumExecutionDepth = 250;
-
-    private readonly List<PostScriptToken> _executionStack = [];
-
     // The save objects that can be restored, the oldest one first.
     private readonly List<PostScriptSave> _saves = [];
 
     /// <summary>
-    /// Initializes the state of a program that is not started.
+    /// Initializes the state before the first program.
     /// </summary>
-    /// <param name="stack">The operand stack of the program.</param>
     /// <param name="systemDictionary">The dictionary at the bottom of the dictionary stack.</param>
     /// <param name="userDictionary">The dictionary above it.</param>
     /// <param name="internalDictionary">The dictionary of the internaldict operator.</param>
     /// <param name="resources">The resource categories, each a dictionary of its instances.</param>
     public PostScriptExecutionState(
-        PostScriptOperandStack stack,
         PostScriptDictionary systemDictionary,
         PostScriptDictionary userDictionary,
         PostScriptDictionary internalDictionary,
         PostScriptDictionary resources)
     {
-        Stack = stack;
         InternalDictionary = internalDictionary;
         Resources = resources;
-        Dictionaries.Push(systemDictionary);
-        Dictionaries.Push(userDictionary);
+        Dictionaries = new PostScriptDictionaryStack(systemDictionary, userDictionary);
     }
 
     /// <summary>
     /// Gets the operand stack.
     /// </summary>
-    public PostScriptOperandStack Stack { get; }
+    public PostScriptOperandStack Stack { get; } = new();
 
     /// <summary>
-    /// Gets the dictionary stack, in which names are looked up.
+    /// Gets the dictionary stack.
     /// </summary>
-    public Stack<PostScriptDictionary> Dictionaries { get; } = [];
+    public PostScriptDictionaryStack Dictionaries { get; }
+
+    /// <summary>
+    /// Gets the execution stack.
+    /// </summary>
+    public PostScriptExecutionStack ExecutedObjects { get; } = new();
 
     public PostScriptDictionary InternalDictionary { get; }
 
@@ -59,11 +55,14 @@ internal sealed class PostScriptExecutionState
     public PostScriptExecutionStatus Status { get; set; }
 
     /// <summary>
+    /// Gets or sets the error that is being handled or has stopped the program; null when there is none.
+    /// </summary>
+    public PostScriptException? Error { get; set; }
+
+    /// <summary>
     /// Gets or sets the number of loops that can be exited.
     /// </summary>
     public int LoopDepth { get; set; }
-
-    public int ExecutionDepth => _executionStack.Count;
 
     /// <summary>
     /// Gets or sets whether procedures in program text are read as packed arrays.
@@ -76,18 +75,14 @@ internal sealed class PostScriptExecutionState
     public bool IsFileClosed { get; set; }
 
     /// <summary>
-    /// Finds the topmost dictionary of the dictionary stack that holds a key.
+    /// Prepares the state for the next program, whatever has ended the one before it.
     /// </summary>
-    /// <param name="key">Any object.</param>
-    /// <returns>The dictionary; null when none holds the key.</returns>
-    public PostScriptDictionary? FindDictionary(PostScriptToken key) => Dictionaries.FirstOrDefault(dictionary => dictionary.Find(key) != null);
-
-    /// <summary>
-    /// Finds the value of a key in the topmost dictionary of the dictionary stack that holds it.
-    /// </summary>
-    /// <param name="key">Any object.</param>
-    /// <returns>The value; null when no dictionary holds the key.</returns>
-    public PostScriptToken? FindValue(PostScriptToken key) => FindDictionary(key)?.Find(key);
+    public void StartProgram()
+    {
+        Status = PostScriptExecutionStatus.Running;
+        Error = null;
+        IsFileClosed = false;
+    }
 
     /// <summary>
     /// Creates a snapshot of everything <see cref="Restore"/> resets.
@@ -131,30 +126,6 @@ internal sealed class PostScriptExecutionState
         ArrayPacking = save.ArrayPacking;
         _saves.RemoveRange(index, _saves.Count - index);
     }
-
-    /// <summary>
-    /// Adds an object to the execution stack. Throws when the stack is full.
-    /// </summary>
-    /// <param name="token">The procedure or name to execute.</param>
-    public void EnterExecution(PostScriptToken token)
-    {
-        if (_executionStack.Count == MaximumExecutionDepth)
-        {
-            throw new PostScriptException(PostScriptError.ExecStackOverflow, "procedures nested too deep");
-        }
-
-        _executionStack.Add(token);
-    }
-
-    /// <summary>
-    /// Removes the innermost object from the execution stack.
-    /// </summary>
-    public void LeaveExecution() => _executionStack.RemoveAt(_executionStack.Count - 1);
-
-    /// <summary>
-    /// Removes the innermost objects from the execution stack, down to an earlier depth.
-    /// </summary>
-    public void UnwindExecution(int depth) => _executionStack.RemoveRange(depth, _executionStack.Count - depth);
 
     /// <summary>
     /// Leaves a loop and continues the program after it when the loop was exited.
@@ -208,21 +179,5 @@ internal sealed class PostScriptExecutionState
     /// <summary>
     /// Returns the objects on the operand, dictionary and execution stacks.
     /// </summary>
-    private IEnumerable<PostScriptToken> GetStackObjects()
-    {
-        for (int i = 0; i < Stack.Count; i++)
-        {
-            yield return Stack[i];
-        }
-
-        foreach (PostScriptDictionary dictionary in Dictionaries)
-        {
-            yield return dictionary;
-        }
-
-        foreach (PostScriptToken token in _executionStack)
-        {
-            yield return token;
-        }
-    }
+    private PostScriptToken[] GetStackObjects() => [.. Stack.ToArray(), .. Dictionaries.ToArray(), .. ExecutedObjects.ToArray()];
 }

@@ -16,17 +16,22 @@ internal static class PostScriptProgram
 
     private const float MaximumExactReal = 1e10f;
 
-    public static string Run(string program)
+    public static string Run(params string[] programs)
     {
-        PostScriptOperandStack stack = new();
-        CreateEvaluator(program, appendExec: false).EvaluateTokens(stack);
+        PostScriptEvaluator evaluator = new(NullLogger<PostScriptEvaluator>.Instance);
 
-        return FormatAll(Enumerable.Range(0, stack.Count).Select(index => stack[index]));
+        foreach (string program in programs)
+        {
+            evaluator.Evaluate(Encoding.Latin1.GetBytes(program));
+        }
+
+        return FormatAll(evaluator.OperandStack.ToArray());
     }
 
     public static float? RunFunction(string program, float input)
     {
-        PostScriptInstructionEvaluator? function = CreateEvaluator("{" + program + "}", appendExec: true).Compile(1, 1);
+        byte[] code = Encoding.Latin1.GetBytes("{" + program + "}");
+        PostScriptInstructionEvaluator? function = PostScriptEvaluator.Compile(code, 1, 1, NullLogger.Instance);
 
         if (function == null)
         {
@@ -37,9 +42,6 @@ internal static class PostScriptProgram
         function.Evaluate(ref input, ref output);
         return output;
     }
-
-    private static PostScriptEvaluator CreateEvaluator(string program, bool appendExec)
-        => new(Encoding.Latin1.GetBytes(program), appendExec, NullLogger<PostScriptEvaluator>.Instance);
 
     private static string FormatAll(IEnumerable<PostScriptToken> tokens) => string.Join(" ", tokens.Select(Format));
 

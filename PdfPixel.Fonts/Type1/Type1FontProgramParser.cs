@@ -56,30 +56,25 @@ public static class Type1FontProgramParser
 
     private static PostScriptDictionary ParseFontProgram(in Type1RawFontProgram program, ILoggerFactory loggerFactory)
     {
-        PostScriptOperandStack operandStack = new();
-        ReadOnlySpan<byte> headerSpan = program.Data.Span.Slice(0, program.Length1);
-
-        PostScriptEvaluator headerEvaluator = new(headerSpan, appendExec: false, loggerFactory.CreateLogger<PostScriptEvaluator>());
+        PostScriptEvaluator evaluator = new(loggerFactory.CreateLogger<PostScriptEvaluator>());
         PostScriptDictionary fontDirectory = new();
 
-        headerEvaluator.SetSystemValue(Type1FontDictionaryUtilities.FontDirectoryKey, fontDirectory);
-        headerEvaluator.SetSystemValue(Type1FontDictionaryUtilities.StandardEncodingName, Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.StandardEncoding));
-        headerEvaluator.SetSystemValue(Type1FontDictionaryUtilities.MacRomanEncodingName, Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.MacRomanEncoding));
-        headerEvaluator.SetSystemValue(Type1FontDictionaryUtilities.MacExpertEncodingName, Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.MacExpertEncoding));
-        headerEvaluator.SetSystemValue(Type1FontDictionaryUtilities.WinAnsiEncodingName, Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.WinAnsiEncoding));
+        evaluator.SetSystemValue(Type1FontDictionaryUtilities.FontDirectoryKey, fontDirectory);
+        evaluator.SetSystemValue(Type1FontDictionaryUtilities.StandardEncodingName, Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.StandardEncoding));
+        evaluator.SetSystemValue(Type1FontDictionaryUtilities.MacRomanEncodingName, Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.MacRomanEncoding));
+        evaluator.SetSystemValue(Type1FontDictionaryUtilities.MacExpertEncodingName, Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.MacExpertEncoding));
+        evaluator.SetSystemValue(Type1FontDictionaryUtilities.WinAnsiEncodingName, Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.WinAnsiEncoding));
 
-        headerEvaluator.EvaluateTokens(operandStack);
+        evaluator.Evaluate(program.Data.Span.Slice(0, program.Length1));
 
         ReadOnlySpan<byte> encryptedSpan = program.Data.Span.Slice(program.Length1, program.Length2);
         ReadOnlySpan<byte> decryptedSpan = (Type1Decryptor.IsAsciiHexEncoded(encryptedSpan))
             ? Type1Decryptor.DecryptEexecAsciiHex(encryptedSpan)
             : Type1Decryptor.DecryptEexecBinary(encryptedSpan);
 
-        PostScriptEvaluator eexecEvaluator = new(decryptedSpan, appendExec: false, loggerFactory.CreateLogger<PostScriptEvaluator>());
-        eexecEvaluator.SetSystemValue(Type1FontDictionaryUtilities.FontDirectoryKey, fontDirectory);
-        eexecEvaluator.EvaluateTokens(operandStack);
+        evaluator.Evaluate(decryptedSpan);
 
-        PostScriptDictionary? fontResources = eexecEvaluator.GetResourceCategory(PostScriptEvaluator.FontResourceCategory);
+        PostScriptDictionary? fontResources = evaluator.GetResourceCategory(PostScriptEvaluator.FontResourceCategory);
         PostScriptDictionary? fontDictionary = fontResources?.Entries.FirstOrDefault().Value as PostScriptDictionary ?? fontDirectory.Entries.Values.OfType<PostScriptDictionary>().LastOrDefault();
 
         if (fontDictionary == null)

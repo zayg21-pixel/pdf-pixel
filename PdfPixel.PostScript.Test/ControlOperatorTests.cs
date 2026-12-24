@@ -50,8 +50,10 @@ public class ControlOperatorTests
     [InlineData("300 {{end} stopped pop} repeat count", "0")]
     [InlineData("{[7] {5} noaccess forall} stopped", "[7] {5} true")]
 
-    [InlineData("countexecstack type", "integertype", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("countexecstack array execstack type", "arraytype", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("countexecstack type", "integertype")]
+    [InlineData("countexecstack array execstack type", "arraytype")]
+    [InlineData("countexecstack {countexecstack 1 pop} exec lt", "true")]
+    [InlineData("{100 array execstack length countexecstack eq} exec", "true")]
 
     [InlineData("systemdict /quit known", "true", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("systemdict /start known", "true", Skip = PostScriptProgram.NotImplemented)]
@@ -72,7 +74,7 @@ public class ControlOperatorTests
 
     [InlineData("exit")]
 
-    [InlineData("0 array execstack", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("{0 array execstack} exec")]
 
     [InlineData("5 bind")]
     public void Error(string program) => Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));

@@ -26,7 +26,7 @@ public sealed class PostScriptException : Exception
     }
 
     /// <summary>
-    /// Initializes the exception of an object that is not known yet.
+    /// Initializes the exception of an error.
     /// </summary>
     /// <param name="error">The error.</param>
     /// <param name="description">What is wrong.</param>
@@ -34,18 +34,6 @@ public sealed class PostScriptException : Exception
         : base(description)
     {
         Error = error;
-    }
-
-    /// <summary>
-    /// Initializes the exception of an object that failed.
-    /// </summary>
-    /// <param name="error">The error.</param>
-    /// <param name="description">What is wrong.</param>
-    /// <param name="command">The object that was executed.</param>
-    public PostScriptException(PostScriptError error, string description, PostScriptToken command)
-        : this(error, description)
-    {
-        Command = command;
     }
 
     /// <summary>

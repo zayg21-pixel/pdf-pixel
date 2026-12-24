@@ -583,5 +583,35 @@ public enum PostScriptOperator
     /// <summary>
     /// The <c>currentpacking</c> operator.
     /// </summary>
-    CurrentPacking
+    CurrentPacking,
+
+    /// <summary>
+    /// The <c>countdictstack</c> operator.
+    /// </summary>
+    CountDictStack,
+
+    /// <summary>
+    /// The <c>dictstack</c> operator.
+    /// </summary>
+    DictStack,
+
+    /// <summary>
+    /// The <c>countexecstack</c> operator.
+    /// </summary>
+    CountExecStack,
+
+    /// <summary>
+    /// The <c>execstack</c> operator.
+    /// </summary>
+    ExecStack,
+
+    /// <summary>
+    /// The <c>handleerror</c> operator.
+    /// </summary>
+    HandleError,
+
+    /// <summary>
+    /// The <c>.error</c> operator, which the standard error handlers consist of. It is not part of the language.
+    /// </summary>
+    RecordError
 }

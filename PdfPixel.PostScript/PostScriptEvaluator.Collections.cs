@@ -1,12 +1,10 @@
-﻿using PdfPixel.PostScript.Tokens;
+﻿using PdfPixel.PostScript.Stacks;
+using PdfPixel.PostScript.Tokens;
 
 namespace PdfPixel.PostScript;
 
 public partial class PostScriptEvaluator
 {
-    // systemdict and userdict, which are never removed from the dictionary stack.
-    private const int PermanentDictionaryCount = 2;
-
     private const int InternalDictionaryKey = 1183615869;
     private const int InternalDictionaryCapacity = 100;
 
@@ -51,16 +49,6 @@ public partial class PostScriptEvaluator
         PostScriptToken key = stack.Pop();
 
         state.Dictionaries.Peek().SetValue(key, value);
-    }
-
-    private static void EndOperator(PostScriptExecutionState state)
-    {
-        if (state.Dictionaries.Count == PermanentDictionaryCount)
-        {
-            throw new PostScriptException(PostScriptError.DictStackUnderflow, "end without begin");
-        }
-
-        state.Dictionaries.Pop();
     }
 
     private static void InternalDictOperator(PostScriptExecutionState state)
@@ -133,7 +121,7 @@ public partial class PostScriptEvaluator
 
     private static void WhereOperator(PostScriptExecutionState state)
     {
-        PostScriptDictionary? dictionary = state.FindDictionary(state.Stack.Pop());
+        PostScriptDictionary? dictionary = state.Dictionaries.FindDictionary(state.Stack.Pop());
 
         if (dictionary != null)
         {

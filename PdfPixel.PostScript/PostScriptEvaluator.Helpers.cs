@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokens;
 
 namespace PdfPixel.PostScript;
@@ -37,7 +38,7 @@ public partial class PostScriptEvaluator
     private void LoadOperator(PostScriptExecutionState state)
     {
         PostScriptToken key = state.Stack.Pop();
-        PostScriptToken? value = state.FindValue(key);
+        PostScriptToken? value = state.Dictionaries.FindValue(key);
 
         if (value == null)
         {

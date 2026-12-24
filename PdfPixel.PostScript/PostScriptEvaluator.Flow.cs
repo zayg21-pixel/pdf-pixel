@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
+using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokenization;
 using PdfPixel.PostScript.Tokens;
 using System;
@@ -42,7 +43,7 @@ public partial class PostScriptEvaluator
             {
                 if (tokens[i] is PostScriptExecutableName executableName)
                 {
-                    if (state.FindValue(executableName) is PostScriptBuiltInOperator builtIn)
+                    if (state.Dictionaries.FindValue(executableName) is PostScriptBuiltInOperator builtIn)
                     {
                         tokens[i] = builtIn;
                     }
@@ -75,46 +76,51 @@ public partial class PostScriptEvaluator
     {
         PostScriptToken operand = state.Stack.Pop();
         int outerLoopDepth = state.LoopDepth;
-        int outerExecutionDepth = state.ExecutionDepth;
-        bool isStopped;
+        PostScriptException? outerError = state.Error;
 
         // The loops around stopped cannot be exited from inside it.
         state.LoopDepth = 0;
+        state.Error = null;
 
-        try
+        ExecuteObject(operand, state);
+        bool isStopped = state.Status == PostScriptExecutionStatus.Stop;
+
+        if (state.Error != null)
         {
-            ExecuteObject(operand, state);
-            isStopped = state.Status == PostScriptExecutionStatus.Stop;
-        }
-        catch (PostScriptException error)
-        {
-            _logger.LogDebug(error, "PostScript error handled by a stopped operator.");
-            isStopped = true;
+            _logger.LogDebug(state.Error, "PostScript error handled by a stopped operator.");
         }
 
-        state.UnwindExecution(outerExecutionDepth);
         state.LoopDepth = outerLoopDepth;
+        state.Error = outerError;
         state.Status = PostScriptExecutionStatus.Running;
         state.Stack.Push(new PostScriptBoolean(isStopped));
     }
 
     /// <summary>
-    /// Executes an object. When it fails, its operands are on the stack again.
+    /// Executes an object. When it fails, its operands are on the stack again and the handler of the error is executed.
     /// </summary>
     private void ExecuteObject(PostScriptToken token, PostScriptExecutionState state)
     {
         int operandCount = state.Stack.Count;
+        int executedCount = state.ExecutedObjects.Count;
+        int loopDepth = state.LoopDepth;
+        PostScriptException? error = null;
 
         try
         {
             ProcessObject(token, state);
         }
-        catch (PostScriptException error) when (error.Command == null)
+        catch (PostScriptException exception)
         {
-            // An error that has a command comes from an object executed by this one.
-            error.Command = token;
+            error = exception;
+        }
+
+        if (error != null)
+        {
             state.Stack.Restore(operandCount);
-            throw;
+            state.ExecutedObjects.Unwind(executedCount);
+            state.LoopDepth = loopDepth;
+            HandleError(error, token, state);
         }
     }
 
@@ -147,9 +153,9 @@ public partial class PostScriptEvaluator
             case PostScriptExecutableName executableName:
             {
                 // The value of the name can be the name itself.
-                state.EnterExecution(executableName);
+                state.ExecutedObjects.Push(executableName);
                 ExecuteName(executableName, state);
-                state.LeaveExecution();
+                state.ExecutedObjects.Pop();
                 break;
             }
             default:
@@ -163,15 +169,15 @@ public partial class PostScriptEvaluator
     private void ExecuteProcedure(PostScriptProcedure procedure, PostScriptExecutionState state)
     {
         procedure.EnsureAccess(PostScriptAccessOperation.Execute);
-        state.EnterExecution(procedure);
+        state.ExecutedObjects.Push(procedure);
         EvaluateTokens(procedure.Elements, state);
-        state.LeaveExecution();
+        state.ExecutedObjects.Pop();
     }
 
     private void ExecuteString(PostScriptString text, PostScriptExecutionState state)
     {
         text.EnsureAccess(PostScriptAccessOperation.Execute);
-        state.EnterExecution(text);
+        state.ExecutedObjects.Push(text);
 
         PostScriptTokenizer tokenizer = new(_logger);
         List<PostScriptToken> tokens = tokenizer.Tokenize(text.Data);
@@ -181,9 +187,9 @@ public partial class PostScriptEvaluator
             EvaluateToken(ApplyPacking(tokens[i], state), state);
         }
 
-        RaiseTokenizationError(tokenizer, text, state);
+        HandleTokenizationError(tokenizer, text, state);
 
-        state.LeaveExecution();
+        state.ExecutedObjects.Pop();
     }
 
     /// <summary>

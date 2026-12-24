@@ -51,16 +51,19 @@ public class DictionaryOperatorTests
     [InlineData("/d 1 dict def d begin currentdict d eq end", "true")]
     [InlineData("currentdict userdict eq", "true")]
 
-    [InlineData("errordict type", "dicttype", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("$error type", "dicttype", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("errordict type", "dicttype")]
+    [InlineData("$error type", "dicttype")]
     [InlineData("systemdict type", "dicttype")]
     [InlineData("systemdict wcheck", "false")]
     [InlineData("userdict type", "dicttype")]
     [InlineData("globaldict type", "dicttype", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("statusdict type", "dicttype", Skip = PostScriptProgram.NotImplemented)]
 
-    [InlineData("countdictstack 1 dict begin countdictstack end exch sub", "1", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("countdictstack array dictstack length countdictstack eq", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("countdictstack 1 dict begin countdictstack end exch sub", "1")]
+    [InlineData("countdictstack array dictstack length countdictstack eq", "true")]
+    [InlineData("10 array dictstack length countdictstack eq", "true")]
+    [InlineData("10 array dictstack 0 get systemdict eq", "true")]
+    [InlineData("3 dict dup begin 10 array dictstack end dup length 1 sub get eq", "true")]
     [InlineData("countdictstack 1 dict begin cleardictstack countdictstack ge", "true", Skip = PostScriptProgram.NotImplemented)]
     public void Result(string program, string operands) => Assert.Equal(operands, PostScriptProgram.Run(program));
 
