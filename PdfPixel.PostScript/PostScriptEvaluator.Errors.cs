@@ -7,38 +7,6 @@ namespace PdfPixel.PostScript;
 
 public partial class PostScriptEvaluator
 {
-    // PLRM, section 8.1.
-    private static readonly string[] _errorNames =
-    [
-        "configurationerror",
-        "dictfull",
-        "dictstackoverflow",
-        "dictstackunderflow",
-        "execstackoverflow",
-        "interrupt",
-        "invalidaccess",
-        "invalidexit",
-        "invalidfileaccess",
-        "invalidfont",
-        "invalidrestore",
-        "ioerror",
-        "limitcheck",
-        "nocurrentpoint",
-        "rangecheck",
-        "stackoverflow",
-        "stackunderflow",
-        "syntaxerror",
-        "timeout",
-        "typecheck",
-        "undefined",
-        "undefinedfilename",
-        "undefinedresource",
-        "undefinedresult",
-        "unmatchedmark",
-        "unregistered",
-        "VMerror"
-    ];
-
     /// <summary>
     /// Returns the handler an error has unless the program replaces it.
     /// </summary>
@@ -47,7 +15,7 @@ public partial class PostScriptEvaluator
 
     private void DefineErrorDictionaries()
     {
-        foreach (string errorName in _errorNames)
+        foreach (string errorName in PostScriptErrorNames.All)
         {
             _errorHandlers.SetValue(errorName, CreateErrorHandler(errorName));
         }

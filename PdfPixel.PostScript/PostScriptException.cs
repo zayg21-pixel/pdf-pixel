@@ -1,3 +1,4 @@
+using PdfPixel.PostScript.Names;
 using PdfPixel.PostScript.Tokens;
 using System;
 using System.Text;
@@ -48,32 +49,7 @@ public sealed class PostScriptException : Exception
     /// <summary>
     /// Gets the name of the error in PostScript, such as typecheck.
     /// </summary>
-    public string ErrorName
-    {
-        get
-        {
-            return Error switch
-            {
-                PostScriptError.Unregistered => "unregistered",
-                PostScriptError.DictStackUnderflow => "dictstackunderflow",
-                PostScriptError.ExecStackOverflow => "execstackoverflow",
-                PostScriptError.InvalidAccess => "invalidaccess",
-                PostScriptError.InvalidExit => "invalidexit",
-                PostScriptError.InvalidFont => "invalidfont",
-                PostScriptError.InvalidRestore => "invalidrestore",
-                PostScriptError.LimitCheck => "limitcheck",
-                PostScriptError.RangeCheck => "rangecheck",
-                PostScriptError.StackUnderflow => "stackunderflow",
-                PostScriptError.SyntaxError => "syntaxerror",
-                PostScriptError.TypeCheck => "typecheck",
-                PostScriptError.Undefined => "undefined",
-                PostScriptError.UndefinedResource => "undefinedresource",
-                PostScriptError.UndefinedResult => "undefinedresult",
-                PostScriptError.UnmatchedMark => "unmatchedmark",
-                _ => throw new InvalidOperationException("Unknown PostScript error: " + Error)
-            };
-        }
-    }
+    public string ErrorName => PostScriptErrorNames.GetName(Error);
 
     /// <summary>
     /// Gets the operator or other object that failed; null when no program was executed.
