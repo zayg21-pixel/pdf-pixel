@@ -26,7 +26,6 @@ public partial class PostScriptEvaluator
     private readonly PostScriptDictionary _errorRecord = new();
 
     private readonly PostScriptRandom _random = new();
-    private readonly PostScriptBinaryBlockReader _binaryBlockReader;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
 
     /// <summary>
@@ -36,7 +35,6 @@ public partial class PostScriptEvaluator
     public PostScriptEvaluator(ILogger<PostScriptEvaluator> logger)
     {
         _logger = logger;
-        _binaryBlockReader = new PostScriptBinaryBlockReader(logger);
 
         PostScriptDictionary globalDictionary = new();
         globalDictionary.SharedValue.IsGlobal = true;
@@ -207,12 +205,10 @@ public partial class PostScriptEvaluator
         {
             // TODO: [MEDIUM] implement the missing operators that need no graphics.
             // Can be implemented fully:
-            //   Files: readstring, readhexstring, readline, read, and token on a file;
-            //     eexec that decrypts and runs the rest of the file; file, filter, run, status, bytesavailable,
+            //   Files: eexec that decrypts and runs the rest of the file; file, filter, run, status, bytesavailable,
             //     fileposition, setfileposition, resetfile, flushfile, write, writestring, writehexstring,
             //     deletefile, renamefile, filenameforall
             //   Binary objects: printobject, writeobject, setobjectformat, currentobjectformat, defineusername
-            //   Tokenizer: remove the RD and -| special case once readstring works
             //   Fonts: findfont, undefinefont, scalefont, makefont, composefont, findencoding, ISOLatin1Encoding,
             //     GlobalFontDirectory, resourceforall
             // Can be implemented with fixed or simple answers:

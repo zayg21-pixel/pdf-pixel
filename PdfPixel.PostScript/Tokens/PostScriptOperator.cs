@@ -391,6 +391,26 @@ public enum PostScriptOperator
     CloseFile,
 
     /// <summary>
+    /// The <c>read</c> operator.
+    /// </summary>
+    Read,
+
+    /// <summary>
+    /// The <c>readstring</c> operator.
+    /// </summary>
+    ReadString,
+
+    /// <summary>
+    /// The <c>readhexstring</c> operator.
+    /// </summary>
+    ReadHexString,
+
+    /// <summary>
+    /// The <c>readline</c> operator.
+    /// </summary>
+    ReadLine,
+
+    /// <summary>
     /// The <c>eexec</c> operator.
     /// </summary>
     Eexec,

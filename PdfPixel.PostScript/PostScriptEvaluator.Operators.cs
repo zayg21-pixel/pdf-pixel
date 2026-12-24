@@ -770,6 +770,26 @@ public partial class PostScriptEvaluator
                 CloseFileOperator(stack);
                 break;
             }
+            case PostScriptOperator.Read:
+            {
+                ReadOperator(stack);
+                break;
+            }
+            case PostScriptOperator.ReadString:
+            {
+                ReadStringOperator(stack);
+                break;
+            }
+            case PostScriptOperator.ReadHexString:
+            {
+                ReadHexStringOperator(stack);
+                break;
+            }
+            case PostScriptOperator.ReadLine:
+            {
+                ReadLineOperator(stack);
+                break;
+            }
             case PostScriptOperator.Eexec:
             {
                 EexecOperator(stack);

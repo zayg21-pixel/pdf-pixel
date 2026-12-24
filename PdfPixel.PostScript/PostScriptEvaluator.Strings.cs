@@ -80,10 +80,30 @@ public partial class PostScriptEvaluator
     private void TokenOperator(PostScriptExecutionState state)
     {
         PostScriptOperandStack stack = state.Stack;
-        PostScriptString text = stack.PopReadable<PostScriptString>();
+        PostScriptToken source = stack.PopReadable<PostScriptToken>();
         PostScriptTokenizer tokenizer = new(_logger);
-        int position = 0;
-        PostScriptToken? token = tokenizer.ReadObject(text.Data, ref position);
+        PostScriptToken? token;
+        PostScriptSequence? remainingText = null;
+
+        switch (source)
+        {
+            case PostScriptFile file:
+            {
+                token = ReadObject(tokenizer, file.Value);
+                break;
+            }
+            case PostScriptString text:
+            {
+                int position = 0;
+                token = tokenizer.ReadObject(text.Data, ref position);
+                remainingText = text.GetInterval(position, text.Length - position);
+                break;
+            }
+            default:
+            {
+                throw new PostScriptException(PostScriptError.TypeCheck, "operand is neither a file nor a string: " + source);
+            }
+        }
 
         if (tokenizer.Error != null && tokenizer.ErrorMessage != null)
         {
@@ -92,8 +112,14 @@ public partial class PostScriptEvaluator
 
         if (token != null)
         {
-            stack.Push(text.GetInterval(position, text.Length - position));
-            stack.Push(CompleteReadObject(token, state));
+            PostScriptToken completedToken = CompleteReadObject(token, state);
+
+            if (remainingText != null)
+            {
+                stack.Push(remainingText);
+            }
+
+            stack.Push(completedToken);
         }
 
         stack.Push(new PostScriptBoolean(token != null));

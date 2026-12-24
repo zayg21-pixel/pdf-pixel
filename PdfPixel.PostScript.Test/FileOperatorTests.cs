@@ -40,11 +40,39 @@ public class FileOperatorTests
     [InlineData("currentfile currentfile eq", "true")]
     [InlineData("currentfile {currentfile} exec eq", "true")]
     [InlineData("currentfile (currentfile) cvx exec eq", "true")]
-    [InlineData("1 dict begin /A 4 RD x}(y def A length", "4")]
-    [InlineData("1 dict begin /A 4 -| x}(y def A length", "4")]
-    [InlineData("1 dict begin /A 4 RD x}(y /B pop A length", "4")]
-    [InlineData("1 dict begin /A 4 RD x}(y\u0001\u0002 def A length", "4")]
-    [InlineData("2 array dup 0 4 RD x}(y dup 1 3 RD abc put {length} forall", "4 3")]
+
+    [InlineData("currentfile 3 string readstring abc 7", "(abc) true 7")]
+    [InlineData("currentfile 3 string readstring\r\nabc 7", "(abc) true 7")]
+    [InlineData("currentfile 4 string readstring a\r\n) 7", "(a\r\n\\)) true 7")]
+    [InlineData("currentfile 5 string readstring abc", "(abc) false")]
+    [InlineData("/s 3 string def currentfile s readstring abc pop 0 65 put s", "(Abc)")]
+    [InlineData("{currentfile dup closefile 3 string readstring} exec", "() false")]
+
+    [InlineData("currentfile 2 string readhexstring 4x1\n4 2 7", "(AB) true 7")]
+    [InlineData("currentfile 3 string readhexstring 41 4", "(A) false")]
+
+    [InlineData("currentfile 9 string readline ab\n7", "(ab) true 7")]
+    [InlineData("currentfile 9 string readline ab\r7", "(ab) true 7")]
+    [InlineData("currentfile 9 string readline ab\r\n7", "(ab) true 7")]
+    [InlineData("currentfile 9 string readline\r\nab\n7", "(ab) true 7")]
+    [InlineData("currentfile 2 string readline ab\n7", "(ab) true 7")]
+    [InlineData("currentfile 0 string readline \n7", "() true 7")]
+    [InlineData("currentfile 9 string readline ab", "(ab) false")]
+    [InlineData("{currentfile dup closefile 3 string readline} exec", "() false")]
+
+    [InlineData("currentfile read A 7", "65 true 7")]
+    [InlineData("currentfile read", "false")]
+    [InlineData("{currentfile dup closefile read} exec", "false")]
+
+    [InlineData("currentfile token abc 7", "abc true 7")]
+    [InlineData("currentfile token {1 2} 7", "{1 2} true 7")]
+    [InlineData("currentfile token   ", "false")]
+    [InlineData("{currentfile dup closefile token} exec", "false")]
+
+    [InlineData("1 dict begin /A 4 {string currentfile exch readstring pop} exec x}(y def A end", "(x}\\(y)")]
+    [InlineData("/RD {string currentfile exch readstring pop} def 1 dict begin /A 4 RD x}(y def A end", "(x}\\(y)")]
+    [InlineData("/X {string currentfile exch readstring pop} def 1 dict begin /A 4 X x}(y def A end", "(x}\\(y)")]
+    [InlineData("/RD {string currentfile exch readstring pop} def /RD load 0 get", "string")]
 
     [InlineData("(no-such-file*) {} 20 string filenameforall", "", Skip = PostScriptProgram.NotImplemented)]
 
@@ -66,6 +94,16 @@ public class FileOperatorTests
     [InlineData("(no-such-file) (r) file", Skip = PostScriptProgram.NotImplemented)]
 
     [InlineData("5 closefile")]
+
+    [InlineData("currentfile 0 string readstring ")]
+    [InlineData("currentfile 3 string readonly readstring abc")]
+    [InlineData("currentfile executeonly 3 string readstring abc")]
+    [InlineData("5 3 string readstring")]
+    [InlineData("currentfile 3 readstring")]
+    [InlineData("3 string readstring")]
+    [InlineData("currentfile 1 string readline ab\n")]
+    [InlineData("5 read")]
+    [InlineData("currentfile token (abc")]
 
     [InlineData("(abc\\n) 0 () /SubFileDecode filter 2 string readline", Skip = PostScriptProgram.NotImplemented)]
 

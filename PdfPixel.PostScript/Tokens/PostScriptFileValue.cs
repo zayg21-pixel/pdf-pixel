@@ -20,4 +20,9 @@ internal sealed class PostScriptFileValue
     /// Gets or sets whether the program has closed the file. Nothing more is read from it then.
     /// </summary>
     public bool IsClosed { get; set; }
+
+    /// <summary>
+    /// Returns the data after the current position; none when the file is closed.
+    /// </summary>
+    public ReadOnlySpan<byte> GetRemainingData() => IsClosed ? default : Data.Span.Slice(Position);
 }

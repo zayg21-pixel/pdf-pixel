@@ -57,38 +57,51 @@ internal static class PostScriptCharacters
     /// </summary>
     public static void SkipWhitespace(in ReadOnlySpan<byte> data, ref int position)
     {
-        var isComment = false;
-
-        while (position < data.Length)
+        while (position < data.Length && (IsWhitespace(data[position]) || data[position] == (byte)'%'))
         {
-            byte value = data[position];
+            position = (data[position] == (byte)'%') ? FindLineEnd(data, position) : position + 1;
+        }
+    }
 
-            if (isComment)
-            {
-                isComment = value != (byte)'\n' && value != (byte)'\r';
-            }
-            else if (value == (byte)'%')
-            {
-                isComment = true;
-            }
-            else if (!IsWhitespace(value))
-            {
-                return;
-            }
-
+    /// <summary>
+    /// Skips one white space character or end of line, if there is one.
+    /// </summary>
+    public static void SkipSeparator(in ReadOnlySpan<byte> data, ref int position)
+    {
+        if (!SkipLineEnd(data, ref position) && position < data.Length && IsWhitespace(data[position]))
+        {
             position++;
         }
     }
 
     /// <summary>
-    /// Skips one white space character, if there is one.
+    /// Skips one end of line, if there is one: a carriage return, a line feed, or both in this order.
     /// </summary>
-    public static void SkipSeparator(in ReadOnlySpan<byte> data, ref int position)
+    /// <returns>True when there was one.</returns>
+    public static bool SkipLineEnd(in ReadOnlySpan<byte> data, ref int position)
     {
-        if (position < data.Length && IsWhitespace(data[position]))
+        int start = position;
+
+        if (position < data.Length && data[position] == (byte)'\r')
         {
             position++;
         }
+
+        if (position < data.Length && data[position] == (byte)'\n')
+        {
+            position++;
+        }
+
+        return position > start;
+    }
+
+    /// <summary>
+    /// Returns the position of the next end of line, or the end of the data when there is none.
+    /// </summary>
+    public static int FindLineEnd(in ReadOnlySpan<byte> data, int start)
+    {
+        int length = data.Slice(start).IndexOfAny((byte)'\r', (byte)'\n');
+        return (length >= 0) ? start + length : data.Length;
     }
 
     public static int FindTokenEnd(in ReadOnlySpan<byte> data, int start)

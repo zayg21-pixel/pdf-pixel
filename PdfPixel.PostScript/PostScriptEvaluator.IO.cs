@@ -2,12 +2,15 @@
 using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokenization;
 using PdfPixel.PostScript.Tokens;
+using System;
 
 namespace PdfPixel.PostScript;
 
 // File operators needed for font programs. The only files are the programs that are evaluated.
 public partial class PostScriptEvaluator
 {
+    private const int HexadecimalRadix = 16;
+
     private void ExecuteFile(PostScriptFile file, PostScriptExecutionState state)
     {
         PostScriptTokenizer tokenizer = new(_logger);
@@ -21,13 +24,12 @@ public partial class PostScriptEvaluator
 
             if (token != null)
             {
-                if (PostScriptBinaryBlockReader.IsBlockOperator(token))
+                int position = file.Value.Position;
+                EvaluateReadObject(token, state);
+
+                if (file.Value.Position != position && state.Status == PostScriptExecutionStatus.Running)
                 {
-                    ReadBinaryBlock(file.Value, state);
-                }
-                else
-                {
-                    EvaluateReadObject(token, state);
+                    RecoverBinaryBlock(file.Value, state);
                 }
             }
         }
@@ -53,42 +55,142 @@ public partial class PostScriptEvaluator
     }
 
     /// <summary>
-    /// Replaces the length on the stack by the binary data of a charstring or a subroutine, and stores
-    /// the data when the program does not do that itself.
+    /// Continues after the binary data of a charstring or a subroutine, which the program has read as a string
+    /// above its key, when the font is invalid there.
     /// </summary>
-    private void ReadBinaryBlock(PostScriptFileValue file, PostScriptExecutionState state)
+    private void RecoverBinaryBlock(PostScriptFileValue file, PostScriptExecutionState state)
     {
         PostScriptOperandStack stack = state.Stack;
 
-        if (stack.Count == 0 || stack.Peek() is not PostScriptInteger length)
-        {
-            _logger.LogWarning("Binary block encountered without preceding length number.");
-            return;
-        }
-
-        byte[]? data = _binaryBlockReader.Read(file, length.IntegerValue);
-
-        if (data == null)
+        if (stack.Count < 2 || stack.Peek() is not PostScriptString)
         {
             return;
         }
 
-        stack.Pop();
-        PostScriptToken? key = (stack.Count > 0) ? stack.Peek() : null;
-        stack.Push(state.Allocate(new PostScriptBinaryString(data)));
+        PostScriptToken block = stack.Pop();
+        PostScriptToken key = stack.Peek();
+        stack.Push(block);
 
-        if (PostScriptBinaryBlockReader.IsStoreOperatorMissing(file))
+        // The key of a charstring is a glyph name, that of a subroutine an index into an array.
+        if (key is not PostScriptLiteralName && key is not PostScriptInteger)
         {
-            // The key of a charstring is a glyph name, that of a subroutine an index into an array.
-            if (key is PostScriptLiteralName)
+            return;
+        }
+
+        int skippedCount = PostScriptBinaryBlockRecovery.SkipLeftoverData(file);
+
+        if (skippedCount > 0)
+        {
+            _logger.LogWarning("Binary block declared length falls {ByteCount} bytes short of its data.", skippedCount);
+        }
+
+        if (PostScriptBinaryBlockRecovery.IsStoreOperatorMissing(file))
+        {
+            ExecuteName(new PostScriptExecutableName((key is PostScriptLiteralName) ? "def" : "put"), state);
+        }
+    }
+
+    private static void ReadOperator(PostScriptOperandStack stack)
+    {
+        PostScriptFileValue file = stack.PopReadable<PostScriptFile>().Value;
+        ReadOnlySpan<byte> data = file.GetRemainingData();
+
+        if (data.Length > 0)
+        {
+            file.Position++;
+            stack.Push(new PostScriptInteger(data[0]));
+        }
+
+        stack.Push(new PostScriptBoolean(data.Length > 0));
+    }
+
+    private static void ReadStringOperator(PostScriptOperandStack stack)
+    {
+        stack.Ensure(2);
+        PostScriptString buffer = PopWritableString(stack);
+        PostScriptFileValue file = stack.PopReadable<PostScriptFile>().Value;
+
+        if (buffer.Length == 0)
+        {
+            throw new PostScriptException(PostScriptError.RangeCheck, "string to read into is empty");
+        }
+
+        ReadOnlySpan<byte> data = file.GetRemainingData();
+        int count = Math.Min(data.Length, buffer.Length);
+        data.Slice(0, count).CopyTo(buffer.Data);
+        file.Position += count;
+
+        PushReadPart(stack, buffer, count, isComplete: count == buffer.Length);
+    }
+
+    private static void ReadHexStringOperator(PostScriptOperandStack stack)
+    {
+        stack.Ensure(2);
+        PostScriptString buffer = PopWritableString(stack);
+        PostScriptFileValue file = stack.PopReadable<PostScriptFile>().Value;
+        ReadOnlySpan<byte> data = file.GetRemainingData();
+        Span<byte> characters = buffer.Data;
+        uint? firstDigit = null;
+        int position = 0;
+        int count = 0;
+
+        while (position < data.Length && count < characters.Length)
+        {
+            uint? digit = PostScriptCharacters.GetDigitValue((char)data[position++]);
+
+            // Everything between the digits is skipped.
+            if (digit < HexadecimalRadix)
             {
-                ExecuteName(new PostScriptExecutableName("def"), state);
-            }
-            else if (key is PostScriptInteger)
-            {
-                ExecuteName(new PostScriptExecutableName("put"), state);
+                if (firstDigit == null)
+                {
+                    firstDigit = digit;
+                }
+                else
+                {
+                    characters[count++] = (byte)((firstDigit.Value * HexadecimalRadix) + digit.Value);
+                    firstDigit = null;
+                }
             }
         }
+
+        file.Position += position;
+
+        PushReadPart(stack, buffer, count, isComplete: count == characters.Length);
+    }
+
+    private static void ReadLineOperator(PostScriptOperandStack stack)
+    {
+        stack.Ensure(2);
+        PostScriptString buffer = PopWritableString(stack);
+        PostScriptFileValue file = stack.PopReadable<PostScriptFile>().Value;
+        ReadOnlySpan<byte> data = file.GetRemainingData();
+        int count = PostScriptCharacters.FindLineEnd(data, 0);
+
+        if (count > buffer.Length)
+        {
+            throw new PostScriptException(PostScriptError.RangeCheck, "line is longer than the string to read into");
+        }
+
+        data.Slice(0, count).CopyTo(buffer.Data);
+        int position = count;
+        bool isComplete = PostScriptCharacters.SkipLineEnd(data, ref position);
+        file.Position += position;
+
+        PushReadPart(stack, buffer, count, isComplete);
+    }
+
+    private static PostScriptString PopWritableString(PostScriptOperandStack stack)
+    {
+        PostScriptString text = stack.PopOfType<PostScriptString>();
+        text.EnsureAccess(PostScriptAccessOperation.Modify);
+
+        return text;
+    }
+
+    private static void PushReadPart(PostScriptOperandStack stack, PostScriptString buffer, int count, bool isComplete)
+    {
+        stack.Push(buffer.GetInterval(0, count));
+        stack.Push(new PostScriptBoolean(isComplete));
     }
 
     private void CloseFileOperator(PostScriptOperandStack stack)

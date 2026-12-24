@@ -19,6 +19,13 @@ internal static class PostScriptStringReader
 
         while (position < data.Length && depth > 0)
         {
+            if (PostScriptCharacters.SkipLineEnd(data, ref position))
+            {
+                // Every end of line in a string is a line feed.
+                characters.Add((byte)'\n');
+                continue;
+            }
+
             byte value = data[position++];
 
             switch ((char)value)
@@ -42,13 +49,6 @@ internal static class PostScriptStringReader
                 case '\\':
                 {
                     ReadEscapeSequence(data, ref position, characters);
-                    break;
-                }
-                case '\r':
-                {
-                    // Every end of line in a string is a line feed.
-                    SkipLineFeed(data, ref position);
-                    characters.Add((byte)'\n');
                     break;
                 }
                 default:
@@ -209,7 +209,8 @@ internal static class PostScriptStringReader
 
     private static void ReadEscapeSequence(in ReadOnlySpan<byte> data, ref int position, List<byte> characters)
     {
-        if (position >= data.Length)
+        // The string continues on the next line.
+        if (position >= data.Length || PostScriptCharacters.SkipLineEnd(data, ref position))
         {
             return;
         }
@@ -243,16 +244,6 @@ internal static class PostScriptStringReader
                 characters.Add((byte)'\f');
                 break;
             }
-            case '\n':
-            {
-                // The string continues on the next line.
-                break;
-            }
-            case '\r':
-            {
-                SkipLineFeed(data, ref position);
-                break;
-            }
             default:
             {
                 if (!IsOctalDigit(escaped))
@@ -278,12 +269,4 @@ internal static class PostScriptStringReader
     }
 
     private static bool IsOctalDigit(byte value) => value >= '0' && value <= '7';
-
-    private static void SkipLineFeed(in ReadOnlySpan<byte> data, ref int position)
-    {
-        if (position < data.Length && data[position] == '\n')
-        {
-            position++;
-        }
-    }
 }

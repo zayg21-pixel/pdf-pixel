@@ -20,7 +20,7 @@ public partial class PostScriptEvaluator
             PostScriptBoolean => "booleantype",
             PostScriptCollection { IsPacked: true } => "packedarraytype",
             PostScriptCollection => "arraytype",
-            PostScriptString or PostScriptBinaryString => "stringtype",
+            PostScriptString => "stringtype",
             PostScriptDictionary => "dicttype",
             PostScriptLiteralName or PostScriptExecutableName => "nametype",
             PostScriptBuiltInOperator => "operatortype",
@@ -100,11 +100,6 @@ public partial class PostScriptEvaluator
             {
                 text.EnsureAccess(PostScriptAccessOperation.Read);
                 return text;
-            }
-            case PostScriptBinaryString binaryString:
-            {
-                binaryString.EnsureAccess(PostScriptAccessOperation.Read);
-                return new PostScriptString(binaryString.Data);
             }
             case PostScriptNumber number:
             {

@@ -173,7 +173,6 @@ public partial class PostScriptEvaluator
         int length = operand switch
         {
             PostScriptSequence sequence => sequence.Length,
-            PostScriptBinaryString binaryString => binaryString.Data.Length,
             PostScriptDictionary dictionary => dictionary.Entries.Count,
             PostScriptLiteralName literalName => literalName.Name.Length,
             PostScriptExecutableName executableName => executableName.Name.Text.Length,

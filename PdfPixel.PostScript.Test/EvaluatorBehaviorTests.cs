@@ -42,6 +42,15 @@ public class EvaluatorBehaviorTests
         => Assert.Equal(operands, PostScriptProgram.Run(firstProgram, secondProgram));
 
     [Theory]
+    [InlineData("1 dict begin /A 4 RD x}(y /B pop A end", "(x}\\(y)")]
+    [InlineData("1 dict begin /A 4 RD x}(y\u0001\u0002 def A end", "(x}\\(y)")]
+    [InlineData("2 array dup 0 4 RD x}(y dup 1 3 RD abc put aload pop", "(x}\\(y) (abc)")]
+    [InlineData("2 array dup 0 4 RD x}(y\u0001 put 0 get", "(x}\\(y)")]
+    [InlineData("4 RD x}(y /B", "(x}\\(y) /B")]
+    public void BinaryBlockRecovery(string program, string operands)
+        => Assert.Equal(operands, PostScriptProgram.Run("/RD {string currentfile exch readstring pop} def " + program));
+
+    [Theory]
     [InlineData("/f {f} def f")]
     [InlineData("/f {true {f} if} def f")]
     [InlineData("/a {a} 0 get def a")]

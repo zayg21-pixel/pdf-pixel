@@ -409,11 +409,6 @@ public partial class PostScriptEvaluator
                 ForAllBytes(textString.Data, procedure, state);
                 break;
             }
-            case PostScriptBinaryString binaryString:
-            {
-                ForAllBytes(binaryString.Data, procedure, state);
-                break;
-            }
             default:
             {
                 throw new PostScriptException(PostScriptError.TypeCheck, "forall operand not iterable: " + composite);

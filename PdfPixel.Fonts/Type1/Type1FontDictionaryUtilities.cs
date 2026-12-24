@@ -61,7 +61,7 @@ internal static class Type1FontDictionaryUtilities
         => (fontDict.Find(FontNameKey) as PostScriptLiteralName)?.Name;
 
     /// <summary>
-    /// Extract decrypted CharStrings from /CharStrings dictionary. Each value is obtained from a PostScriptBinaryString
+    /// Extract decrypted CharStrings from /CharStrings dictionary. Each value is obtained from a PostScriptString
     /// token (raw encrypted bytes) and decrypted immediately using LenIV. Returns empty dictionary if /CharStrings absent.
     /// </summary>
     /// <param name="fontDict">Top-level font dictionary.</param>
@@ -82,11 +82,9 @@ internal static class Type1FontDictionaryUtilities
         int lenIV = GetLenIV(fontDict);
         foreach (KeyValuePair<PostScriptToken, PostScriptToken> entry in csDict.Entries)
         {
-            if (entry.Key is PostScriptLiteralName glyphName && entry.Value is PostScriptBinaryString bin)
+            if (entry.Key is PostScriptLiteralName glyphName && entry.Value is PostScriptString charString)
             {
-                byte[] data = bin.Data ?? Array.Empty<byte>();
-                byte[] decrypted = (lenIV < 0) ? data : Type1Decryptor.DecryptCharString(data, lenIV);
-                results[(PdfFontString)glyphName.Name] = decrypted;
+                results[(PdfFontString)glyphName.Name] = DecryptCharString(charString, lenIV);
             }
         }
 
@@ -122,16 +120,17 @@ internal static class Type1FontDictionaryUtilities
         for (int i = 0; i < subrsArray.Elements.Length; i++)
         {
             PostScriptToken element = subrsArray.Elements[i];
-            if (element is PostScriptBinaryString bin)
+            if (element is PostScriptString charString)
             {
-                byte[] data = bin.Data ?? Array.Empty<byte>();
-                byte[] decrypted = (lenIV < 0) ? data : Type1Decryptor.DecryptCharString(data, lenIV);
-                subrs[i] = decrypted;
+                subrs[i] = DecryptCharString(charString, lenIV);
             }
         }
 
         return subrs;
     }
+
+    private static byte[] DecryptCharString(PostScriptString charString, int lenIV)
+        => (lenIV < 0) ? charString.Data.ToArray() : Type1Decryptor.DecryptCharString(charString.Data, lenIV);
 
     /// <summary>
     /// Retrieves the bounding box of a font from the specified PostScript dictionary.
