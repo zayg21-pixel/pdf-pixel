@@ -26,7 +26,7 @@ namespace PdfPixel;
 /// <summary>
 /// Represents a parsed PDF document, exposing its pages and providing resource management for PDF processing.
 /// </summary>
-internal class PdfDocument : IPdfDocumentInternal
+internal sealed class PdfDocument : IPdfDocumentInternal
 {
     private readonly ILogger<PdfDocument> _logger;
     private readonly PdfDocumentObjectCache _objectCache;

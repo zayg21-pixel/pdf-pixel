@@ -9,7 +9,7 @@ namespace PdfPixel.Rendering.Shading;
 /// <summary>
 /// Draws shadings using parsed <see cref="PdfShading"/> model.
 /// </summary>
-internal class PdfShadingRenderer
+internal sealed class PdfShadingRenderer
 {
     private readonly ILogger<PdfShadingRenderer> _logger;
 

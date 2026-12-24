@@ -8,7 +8,7 @@ namespace PdfPixel.Parsing;
 /// Handles parsing of PDF objects and object streams.
 /// Performs a single forward scan that can also detect trailer dictionaries to set the document RootRef when present.
 /// </summary>
-internal class PdfObjectParser : IDisposable
+internal sealed class PdfObjectParser : IDisposable
 {
     private readonly IPdfDocumentInternal _document;
     private readonly PdfObjectStreamParser _objectStreamParser;

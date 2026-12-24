@@ -13,7 +13,7 @@ namespace PdfPixel;
 /// Holds the PDF object index and the document-wide caches of the resources parsed out of it, and
 /// resolves objects from the index.
 /// </summary>
-internal class PdfDocumentObjectCache : IDisposable
+internal sealed class PdfDocumentObjectCache : IDisposable
 {
     private readonly IPdfDocumentInternal _document;
     private readonly PdfXrefRecoveryScanner _recoveryScanner;

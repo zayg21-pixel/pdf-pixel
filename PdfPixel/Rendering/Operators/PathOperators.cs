@@ -12,7 +12,7 @@ namespace PdfPixel.Rendering.Operators;
 /// Handles path construction, clipping, and painting operators.
 /// Converted to an instance implementation that conforms to <see cref="IOperatorProcessor"/>.
 /// </summary>
-internal class PathOperators : IOperatorProcessor
+internal sealed class PathOperators : IOperatorProcessor
 {
     private readonly PdfRenderer _renderer;
     private readonly PdfValueList<PdfContentStreamValue> _operandStack;

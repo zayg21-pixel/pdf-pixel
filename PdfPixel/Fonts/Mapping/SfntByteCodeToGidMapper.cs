@@ -9,7 +9,7 @@ namespace PdfPixel.Fonts.Mapping;
 /// <summary>
 /// Provides mapping from PDF character codes to glyph IDs (GIDs) for SFNT-based fonts (TrueType/OpenType).
 /// </summary>
-internal class SfntByteCodeToGidMapper : IByteCodeToGidMapper
+internal sealed class SfntByteCodeToGidMapper : IByteCodeToGidMapper
 {
     private readonly ushort?[] _codeToGid = new ushort?[256];
     private readonly float?[] _codeToWidth = new float?[256];

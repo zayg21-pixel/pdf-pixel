@@ -11,7 +11,7 @@ namespace PdfPixel.Rendering.Path;
 /// <summary>
 /// Standard path renderer supporting stroke, fill and combined operations, including pattern paints.
 /// </summary>
-internal class PdfPathRenderer
+internal sealed class PdfPathRenderer
 {
     private readonly ILoggerFactory _factory;
     private readonly ILogger<PdfPathRenderer> _logger;

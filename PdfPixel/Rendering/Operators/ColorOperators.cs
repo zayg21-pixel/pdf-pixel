@@ -13,7 +13,7 @@ namespace PdfPixel.Rendering.Operators;
 /// Handles color space and color setting operators (stroking and non-stroking).
 /// Converted to instance implementation conforming to <see cref="IOperatorProcessor"/>.
 /// </summary>
-internal class ColorOperators : IOperatorProcessor
+internal sealed class ColorOperators : IOperatorProcessor
 {
     private readonly PdfValueList<PdfContentStreamValue> _operandStack;
     private readonly IPdfContentHost _host;

@@ -12,7 +12,7 @@ namespace PdfPixel.Rendering;
 /// Handles PDF operator processing and execution for content streams
 /// Delegates to specialized operator classes for better organization
 /// </summary>
-internal class PdfOperatorProcessor
+internal sealed class PdfOperatorProcessor
 {
     private readonly PdfRenderer _renderer;
     private readonly IPdfContentHost _host;

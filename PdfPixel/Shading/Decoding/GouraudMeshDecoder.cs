@@ -15,7 +15,7 @@ namespace PdfPixel.Shading.Decoding;
 /// Provides decoding of PDF Gouraud-shaded triangle meshes (Type 4 and Type 5).
 /// Extracts triangle vertices and their associated colors from the shading stream.
 /// </summary>
-internal class GouraudMeshDecoder
+internal sealed class GouraudMeshDecoder
 {
     private readonly PdfShadingDictionary _shading;
     private readonly MeshColorResolver _colorResolver;

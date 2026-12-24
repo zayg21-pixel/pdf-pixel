@@ -14,7 +14,7 @@ namespace PdfPixel.Rendering.Text;
 /// <summary>
 /// Manages text drawing with proper selection and positioning.
 /// </summary>
-internal class PdfTextRenderer
+internal sealed class PdfTextRenderer
 {
     private readonly PdfRenderer _renderer;
     private readonly ILogger<PdfTextRenderer> _logger;

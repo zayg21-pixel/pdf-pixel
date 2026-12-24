@@ -11,7 +11,7 @@ namespace PdfPixel.Rendering.Operators;
 /// Handles the inline image operator EI, which reads the image from its two operands, the entries and the data the parser
 /// reads between BI, ID and EI, with <see cref="PdfImage.FromInline"/> and draws it.
 /// </summary>
-internal class InlineImageOperators : IOperatorProcessor
+internal sealed class InlineImageOperators : IOperatorProcessor
 {
     private readonly PdfRenderer _renderer;
     private readonly PdfValueList<PdfContentStreamValue> _operandStack;

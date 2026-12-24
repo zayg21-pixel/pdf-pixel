@@ -12,7 +12,7 @@ namespace PdfPixel.Parsing;
 /// Responsible for enumerating object streams and materializing the contained indirect objects.
 /// Also provides lazy single-object extraction support used by the general object parser.
 /// </summary>
-internal class PdfObjectStreamParser : IDisposable
+internal sealed class PdfObjectStreamParser : IDisposable
 {
     private readonly ILogger<PdfObjectStreamParser> _logger;
     private readonly IPdfDocumentInternal _pdfDocument;

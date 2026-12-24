@@ -11,7 +11,7 @@ using System.Collections.Generic;
 
 namespace PdfPixel.Rendering.Operators;
 
-internal class GraphicsStateOperators : IOperatorProcessor
+internal sealed class GraphicsStateOperators : IOperatorProcessor
 {
     private readonly PdfRenderer _renderer;
     private readonly IPdfContentHost _host;

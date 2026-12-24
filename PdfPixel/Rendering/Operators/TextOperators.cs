@@ -14,7 +14,7 @@ namespace PdfPixel.Rendering.Operators;
 /// Handles text-related PDF operators.
 /// Converted to instance implementation for consistency with other operator processors.
 /// </summary>
-internal class TextOperators : IOperatorProcessor
+internal sealed class TextOperators : IOperatorProcessor
 {
     private readonly PdfValueList<ShapedGlyph> _glyphBuffer = new();
 

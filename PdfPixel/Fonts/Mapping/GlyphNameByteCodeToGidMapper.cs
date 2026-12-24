@@ -9,7 +9,7 @@ namespace PdfPixel.Fonts.Mapping;
 /// font's glyph-name table.
 /// Name-to-GID is the only mapping available for these fonts; code-to-GID is achieved through encoding-to-name resolution.
 /// </summary>
-internal class GlyphNameByteCodeToGidMapper : IByteCodeToGidMapper
+internal sealed class GlyphNameByteCodeToGidMapper : IByteCodeToGidMapper
 {
     private readonly ushort?[] _codeToGid = new ushort?[256];
     private readonly float?[] _codeToWidth = new float?[256];

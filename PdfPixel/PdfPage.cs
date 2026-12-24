@@ -25,7 +25,7 @@ namespace PdfPixel;
 /// All geometry (MediaBox, CropBox, Rotation) and the resource dictionary are resolved beforehand
 /// by <see cref="Parsing.PdfPageExtractor"/>. This class is a pure data model with minimal logic.
 /// </summary>
-internal class PdfPage : IPdfPageInternal
+internal sealed class PdfPage : IPdfPageInternal
 {
     private static readonly PdfRectangle DefaultMediaBox = new(0, 0, 612, 792);
 

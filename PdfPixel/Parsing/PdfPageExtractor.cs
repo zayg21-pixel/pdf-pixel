@@ -11,7 +11,7 @@ namespace PdfPixel.Parsing;
 /// (Resources, MediaBox, CropBox, Rotate) prior to constructing <see cref="PdfPage"/> instances.
 /// Instance based to enable structured logging.
 /// </summary>
-internal class PdfPageExtractor
+internal sealed class PdfPageExtractor
 {
     private readonly IPdfDocumentInternal _document;
     private readonly ILogger<PdfPageExtractor> _logger;

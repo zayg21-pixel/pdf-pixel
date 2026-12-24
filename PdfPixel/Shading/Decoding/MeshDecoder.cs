@@ -15,7 +15,7 @@ namespace PdfPixel.Shading.Decoding;
 /// Provides decoding of PDF mesh shading patches, extracting normalized control points and corner colors.
 /// Supports both Coons patch mesh (Type 6) and Tensor-product patch mesh (Type 7).
 /// </summary>
-internal class MeshDecoder
+internal sealed class MeshDecoder
 {
     private const int CoonsTermCount = 8;
     private const int SharedEdgePointCount = 4;

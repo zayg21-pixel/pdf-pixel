@@ -14,7 +14,7 @@ namespace PdfPixel.Imaging.Decoding;
 /// Decodes JPEG 2000 images tile by tile, on the codestream's own tile grid: the color components through one tile
 /// reader and, for /SMaskInData, the opacity component through another.
 /// </summary>
-internal class JpxImageDecoder : PdfTiledImageDecoder
+internal sealed class JpxImageDecoder : PdfTiledImageDecoder
 {
     private readonly JpxTileSource _colorTiles;
     private readonly JpxTileSource _alphaTiles;

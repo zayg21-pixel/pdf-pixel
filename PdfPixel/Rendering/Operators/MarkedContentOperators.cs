@@ -12,7 +12,7 @@ namespace PdfPixel.Rendering.Operators;
 /// <summary>
 /// Handles marked content PDF operators (MP, DP, BMC, BDC, EMC).
 /// </summary>
-internal class MarkedContentOperators : IOperatorProcessor
+internal sealed class MarkedContentOperators : IOperatorProcessor
 {
     private readonly PdfValueList<PdfContentStreamValue> _operandStack;
     private readonly IPdfContentHost _host;

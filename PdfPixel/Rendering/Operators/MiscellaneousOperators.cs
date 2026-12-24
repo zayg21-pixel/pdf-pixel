@@ -16,7 +16,7 @@ namespace PdfPixel.Rendering.Operators;
 /// Handles miscellaneous PDF operators that don't fit into other specialized categories.
 /// Includes XObject invocation, compatibility, Type 3 font metrics, and shading.
 /// </summary>
-internal class MiscellaneousOperators : IOperatorProcessor
+internal sealed class MiscellaneousOperators : IOperatorProcessor
 {
     private readonly PdfRenderer _renderer;
     private readonly PdfValueList<PdfContentStreamValue> _operandStack;

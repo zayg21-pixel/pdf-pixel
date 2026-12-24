@@ -15,7 +15,7 @@ namespace PdfPixel.Rendering.Form;
 /// <summary>
 /// Standard implementation of Form renderer for rendering PDF Form XObjects.
 /// </summary>
-internal class PdfFormRenderer
+internal sealed class PdfFormRenderer
 {
     // The paint a form without a transparency group is drawn with: its content paints with its own paints.
     private static readonly PdfPaint FormPaint = new(PdfPaintStyle.Fill);

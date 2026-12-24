@@ -12,7 +12,7 @@ namespace PdfPixel.Rendering.Image;
 /// <summary>
 /// Standard PDF image renderer supporting normal images, image masks, and soft masks.
 /// </summary>
-internal class PdfImageRenderer
+internal sealed class PdfImageRenderer
 {
     /// <summary>
     /// Renders a PDF image using the provided command processor and graphics state.

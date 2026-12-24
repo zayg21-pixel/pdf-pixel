@@ -15,7 +15,7 @@ namespace PdfPixel.Rendering;
 /// <summary>
 /// Handles PDF content stream parsing and rendering coordination
 /// </summary>
-internal class PdfContentStreamRenderer
+internal sealed class PdfContentStreamRenderer
 {
     private readonly IPdfContentHost _host;
     private readonly ILogger<PdfContentStreamRenderer> _logger;

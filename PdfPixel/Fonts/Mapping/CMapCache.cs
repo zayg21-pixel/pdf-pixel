@@ -9,7 +9,7 @@ namespace PdfPixel.Fonts.Mapping;
 /// <summary>
 /// Manages CMap caches and provides CMap loading for a PDF document.
 /// </summary>
-internal class CMapCache
+internal sealed class CMapCache
 {
     private readonly ILogger _logger;
 
