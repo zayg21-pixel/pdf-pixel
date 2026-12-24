@@ -11,8 +11,6 @@ namespace PdfPixel.PostScript.Test;
 
 internal static class PostScriptProgram
 {
-    public const string UnknownNamesAccepted = "Unknown names are accepted on purpose";
-
     private const float MaximumExactReal = 1e10f;
 
     public static string Run(params string[] programs)

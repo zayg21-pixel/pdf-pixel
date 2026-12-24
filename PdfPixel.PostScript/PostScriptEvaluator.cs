@@ -183,8 +183,14 @@ public partial class PostScriptEvaluator
     }
 
     /// <summary>
-    /// Executes the value of a name in the dictionary stack.
+    /// Executes the value of a name in the dictionary stack. A name without a value is pushed as a literal name.
     /// </summary>
+    /// <remarks>
+    /// Recovery case for embedded fonts, where a name without a value should be an <c>undefined</c> error. Some fonts
+    /// have binary data after the font, or use names that nothing defines, and an error would lose a font that is
+    /// otherwise usable. The operands of an unknown operator stay on the stack, so what follows can fail or give a
+    /// wrong result; the warning tells where that started.
+    /// </remarks>
     private void ExecuteName(PostScriptExecutableName name, PostScriptExecutionState state)
     {
         PostScriptToken? value = state.Dictionaries.FindValue(name);
@@ -192,7 +198,6 @@ public partial class PostScriptEvaluator
         if (value == null)
         {
             _logger.LogWarning("Unsupported PostScript operator/name: {Operator}", name.Name.Text);
-            // push as literal name instead
             state.Stack.Push(new PostScriptLiteralName(name.Name.Text));
             return;
         }

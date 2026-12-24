@@ -15,6 +15,7 @@ public partial class PostScriptEvaluator
 
         if (operand is not PostScriptComposite && operand is not PostScriptFile)
         {
+            // Some fonts make the font name read-only. A name can't be modified, so it stays as it is.
             EnsureUnsupportedResult(operand);
         }
 
@@ -22,9 +23,12 @@ public partial class PostScriptEvaluator
     }
 
     /// <summary>
-    /// Accepts a literal name as an operand of any type: an operator that is not supported leaves its name in place
-    /// of its result. Throws for any other object.
+    /// Accepts a literal name as an operand of any type. Throws for any other object.
     /// </summary>
+    /// <remarks>
+    /// Recovery case for embedded fonts, where a name should be a <c>typecheck</c> error. An unknown operator leaves
+    /// its name in place of its result, so that name can be the operand of the operators that define the font.
+    /// </remarks>
     private void EnsureUnsupportedResult(PostScriptToken operand)
     {
         if (operand is not PostScriptLiteralName name)
@@ -47,7 +51,7 @@ public partial class PostScriptEvaluator
                 throw new PostScriptException(PostScriptError.Undefined, "key not found in the dictionary stack: " + key);
             }
 
-            // The name can be an operator that is not supported, so it stands for itself, as when it is executed.
+            // Recovery case: a name without a value stands for itself, as when it is executed.
             _logger.LogWarning("Unsupported PostScript operator/name: {Operator}", name.Name);
             value = name;
         }

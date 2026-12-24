@@ -60,6 +60,7 @@ public partial class PostScriptEvaluator
 
         if (state.Stack.Peek() is not PostScriptDictionary)
         {
+            // Recovery case: the name an unknown operator has left is not a font, so nothing is defined.
             PostScriptToken font = state.Stack.Pop();
             EnsureUnsupportedResult(font);
             state.Stack.Pop();

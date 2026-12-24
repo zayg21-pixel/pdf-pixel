@@ -45,7 +45,6 @@ public class ErrorTests
     [InlineData("{[1] 1 get} stopped pop $error /errorname get exch pop exch pop", "/rangecheck")]
     [InlineData("{pop} stopped pop $error /errorname get", "/stackunderflow")]
     [InlineData("{true 1 add} stopped pop $error /errorname get", "true 1 /typecheck")]
-    [InlineData("{nosuchname} stopped pop $error /errorname get", "/undefined", Skip = PostScriptProgram.UnknownNamesAccepted)]
     [InlineData("{1 counttomark} stopped pop $error /errorname get", "1 /unmatchedmark")]
 
     [InlineData("$error /newerror get $error /errorname get", "false null")]

@@ -90,8 +90,6 @@ public class DictionaryOperatorTests
     [InlineData("5 begin")]
     [InlineData("end")]
 
-    [InlineData("/nosuchname load", Skip = PostScriptProgram.UnknownNamesAccepted)]
-
     [InlineData("1 dict /nosuchname get")]
 
     [InlineData("1 dict readonly /a 1 put")]

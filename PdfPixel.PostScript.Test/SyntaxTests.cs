@@ -89,7 +89,5 @@ public class SyntaxTests
 
     [InlineData("{1")]
     [InlineData("1 }")]
-
-    [InlineData("nosuchname", Skip = PostScriptProgram.UnknownNamesAccepted)]
     public void Error(string program) => Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));
 }
