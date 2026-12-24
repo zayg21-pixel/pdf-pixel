@@ -22,7 +22,7 @@ internal static class PostScriptProgram
 
         foreach (string program in programs)
         {
-            evaluator.Evaluate(Encoding.Latin1.GetBytes(program));
+            evaluator.Evaluate(new PostScriptFile(Encoding.Latin1.GetBytes(program)));
         }
 
         return FormatAll(evaluator.OperandStack.ToArray());

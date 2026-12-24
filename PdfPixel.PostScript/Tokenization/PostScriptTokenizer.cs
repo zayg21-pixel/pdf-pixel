@@ -3,27 +3,21 @@ using PdfPixel.PostScript.Tokens;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 
 namespace PdfPixel.PostScript.Tokenization;
 
 /// <summary>
-/// Converts the characters of one program to tokens. A procedure is one token.
+/// Reads the objects of one program from its characters, one after the other. A procedure is one object.
 /// </summary>
 internal sealed class PostScriptTokenizer
 {
     private readonly ILogger _logger;
-    private readonly PostScriptBinaryBlockReader _binaryBlockReader;
-    private readonly List<PostScriptToken> _tokens = [];
 
-    // The indices in the tokens where the contents of each open procedure start.
+    // The elements of all open procedures, and the indices where those of each one start.
+    private readonly List<PostScriptToken> _elements = [];
     private readonly Stack<int> _procedureStarts = [];
 
-    public PostScriptTokenizer(ILogger logger)
-    {
-        _logger = logger;
-        _binaryBlockReader = new PostScriptBinaryBlockReader(logger);
-    }
+    public PostScriptTokenizer(ILogger logger) => _logger = logger;
 
     public PostScriptTokenizationStatus Status { get; private set; }
 
@@ -32,36 +26,25 @@ internal sealed class PostScriptTokenizer
     public string? ErrorMessage { get; private set; }
 
     /// <summary>
-    /// Reads a program up to its end or to the first error.
-    /// </summary>
-    public List<PostScriptToken> Tokenize(in ReadOnlySpan<byte> data)
-    {
-        int position = 0;
-
-        while (ReadObject(data, ref position) != null)
-        {
-            // Every object is kept in the tokens.
-        }
-
-        return _tokens;
-    }
-
-    /// <summary>
     /// Reads the next object, and the white space character that ends a name or a number.
     /// </summary>
     /// <returns>The object, or null at the end of the program or after an error.</returns>
     public PostScriptToken? ReadObject(in ReadOnlySpan<byte> data, ref int position)
     {
-        int start = _tokens.Count;
         PostScriptCharacters.SkipWhitespace(data, ref position);
 
         while (position < data.Length && Status == PostScriptTokenizationStatus.Reading)
         {
-            ReadToken(data, ref position);
+            PostScriptToken? token = ReadToken(data, ref position);
 
-            if (_procedureStarts.Count == 0 && _tokens.Count > start)
+            if (token != null)
             {
-                return _tokens[_tokens.Count - 1];
+                if (_procedureStarts.Count == 0)
+                {
+                    return token;
+                }
+
+                _elements.Add(token);
             }
 
             PostScriptCharacters.SkipWhitespace(data, ref position);
@@ -73,9 +56,10 @@ internal sealed class PostScriptTokenizer
 
     private void EndReading(int position)
     {
-        if (_procedureStarts.Count > 0)
+        // An error before the end of the data is the reason why a procedure is not closed.
+        if (_procedureStarts.Count > 0 && Status == PostScriptTokenizationStatus.Reading)
         {
-            DropOpenProcedures();
+            Fail(PostScriptError.SyntaxError, "procedure without a closing brace");
         }
 
         if (Status == PostScriptTokenizationStatus.Error)
@@ -89,155 +73,132 @@ internal sealed class PostScriptTokenizer
         }
     }
 
-    private void ReadToken(in ReadOnlySpan<byte> data, ref int position)
+    /// <summary>
+    /// Reads up to the end of the next token.
+    /// </summary>
+    /// <returns>The object the token completes; null when it completes none.</returns>
+    private PostScriptToken? ReadToken(in ReadOnlySpan<byte> data, ref int position)
     {
         switch ((char)data[position])
         {
             case '{':
             {
                 position++;
-                _procedureStarts.Push(_tokens.Count);
-                break;
+                _procedureStarts.Push(_elements.Count);
+                return null;
             }
             case '}':
             {
                 position++;
-                CloseProcedure();
-                break;
+                return CloseProcedure();
             }
             case '[':
             {
                 position++;
-                _tokens.Add(new PostScriptExecutableName("["));
-                break;
+                return new PostScriptExecutableName("[");
             }
             case ']':
             {
                 position++;
-                _tokens.Add(new PostScriptExecutableName("]"));
-                break;
+                return new PostScriptExecutableName("]");
             }
             case '(':
             {
-                AddString(PostScriptStringReader.ReadLiteral(data, ref position), "string without a closing parenthesis");
-                break;
+                return CreateString(PostScriptStringReader.ReadLiteral(data, ref position), "string without a closing parenthesis");
             }
             case '<' when IsDoubled(data, position):
             {
                 position += 2;
-                _tokens.Add(new PostScriptExecutableName("<<"));
-                break;
+                return new PostScriptExecutableName("<<");
             }
             case '<' when position + 1 < data.Length && data[position + 1] == (byte)'~':
             {
-                AddString(PostScriptStringReader.ReadBase85(data, ref position), "invalid base-85 string");
-                break;
+                return CreateString(PostScriptStringReader.ReadBase85(data, ref position), "invalid base-85 string");
             }
             case '<':
             {
-                AddString(PostScriptStringReader.ReadHexadecimal(data, ref position), "invalid hexadecimal string");
-                break;
+                return CreateString(PostScriptStringReader.ReadHexadecimal(data, ref position), "invalid hexadecimal string");
             }
             case '>' when IsDoubled(data, position):
             {
                 position += 2;
-                _tokens.Add(new PostScriptExecutableName(">>"));
-                break;
+                return new PostScriptExecutableName(">>");
             }
             case '>':
             case ')':
             {
                 _logger.LogWarning("Unexpected closing character in PostScript data at byte {Position}.", position);
                 position++;
-                break;
+                return null;
             }
             case '/' when IsDoubled(data, position):
             {
                 position += 2;
-                _tokens.Add(new PostScriptImmediateName(PostScriptCharacters.ReadText(data, ref position)));
+                PostScriptImmediateName name = new(PostScriptCharacters.ReadText(data, ref position));
                 PostScriptCharacters.SkipSeparator(data, ref position);
-                break;
+                return name;
             }
             case '/':
             {
                 position++;
-                _tokens.Add(new PostScriptLiteralName(PostScriptCharacters.ReadText(data, ref position)));
+                PostScriptLiteralName name = new(PostScriptCharacters.ReadText(data, ref position));
                 PostScriptCharacters.SkipSeparator(data, ref position);
-                break;
+                return name;
             }
             default:
             {
-                ReadNameOrNumber(data, ref position);
-                break;
+                return ReadNameOrNumber(data, ref position);
             }
         }
     }
 
-    private void ReadNameOrNumber(in ReadOnlySpan<byte> data, ref int position)
+    private PostScriptToken? ReadNameOrNumber(in ReadOnlySpan<byte> data, ref int position)
     {
         string text = PostScriptCharacters.ReadText(data, ref position);
         PostScriptNumber? number = PostScriptNumberParser.Parse(text);
 
-        if (PostScriptBinaryBlockReader.IsBlockOperator(text))
-        {
-            _binaryBlockReader.Read(data, ref position, _tokens);
-        }
-        else if (number != null)
-        {
-            _tokens.Add(number);
-            PostScriptCharacters.SkipSeparator(data, ref position);
-        }
-        else if (PostScriptNumberParser.IsTooLarge(text))
+        if (number == null && PostScriptNumberParser.IsTooLarge(text))
         {
             Fail(PostScriptError.LimitCheck, "number too large: " + text);
+            return null;
         }
-        else
+
+        PostScriptCharacters.SkipSeparator(data, ref position);
+
+        if (number != null)
         {
-            _tokens.Add(new PostScriptExecutableName(text));
-            PostScriptCharacters.SkipSeparator(data, ref position);
+            return number;
         }
+
+        return new PostScriptExecutableName(text);
     }
 
-    private void AddString(byte[]? characters, string errorMessage)
+    private PostScriptString? CreateString(byte[]? characters, string errorMessage)
     {
         if (characters == null)
         {
             Fail(PostScriptError.SyntaxError, errorMessage);
+            return null;
         }
-        else
-        {
-            _tokens.Add(new PostScriptString(characters));
-        }
+
+        return new PostScriptString(characters);
     }
 
-    private void CloseProcedure()
+    private PostScriptProcedure? CloseProcedure()
     {
         if (_procedureStarts.Count == 0)
         {
             Fail(PostScriptError.SyntaxError, "closing brace without an opening one");
-        }
-        else
-        {
-            int start = _procedureStarts.Pop();
-            var body = new PostScriptToken[_tokens.Count - start];
-
-            _tokens.CopyTo(start, body, 0, body.Length);
-            _tokens.RemoveRange(start, body.Length);
-            _tokens.Add(new PostScriptProcedure(body));
-        }
-    }
-
-    // A procedure is an object only once it is closed.
-    private void DropOpenProcedures()
-    {
-        // An error before the end of the data is the reason why the procedure is not closed.
-        if (Status == PostScriptTokenizationStatus.Reading)
-        {
-            Fail(PostScriptError.SyntaxError, "procedure without a closing brace");
+            return null;
         }
 
-        int start = _procedureStarts.Last();
-        _tokens.RemoveRange(start, _tokens.Count - start);
+        int start = _procedureStarts.Pop();
+        var body = new PostScriptToken[_elements.Count - start];
+
+        _elements.CopyTo(start, body, 0, body.Length);
+        _elements.RemoveRange(start, body.Length);
+
+        return new PostScriptProcedure(body);
     }
 
     private void Fail(PostScriptError error, string message)

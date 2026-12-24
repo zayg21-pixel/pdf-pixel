@@ -65,14 +65,14 @@ public static class Type1FontProgramParser
         evaluator.SetSystemValue(Type1FontDictionaryUtilities.MacExpertEncodingName, Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.MacExpertEncoding), isGlobal: true);
         evaluator.SetSystemValue(Type1FontDictionaryUtilities.WinAnsiEncodingName, Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.WinAnsiEncoding), isGlobal: true);
 
-        evaluator.Evaluate(program.Data.Span.Slice(0, program.Length1));
+        evaluator.Evaluate(new PostScriptFile(program.Data.Slice(0, program.Length1)));
 
         ReadOnlySpan<byte> encryptedSpan = program.Data.Span.Slice(program.Length1, program.Length2);
-        ReadOnlySpan<byte> decryptedSpan = (Type1Decryptor.IsAsciiHexEncoded(encryptedSpan))
+        ReadOnlyMemory<byte> decryptedData = (Type1Decryptor.IsAsciiHexEncoded(encryptedSpan))
             ? Type1Decryptor.DecryptEexecAsciiHex(encryptedSpan)
             : Type1Decryptor.DecryptEexecBinary(encryptedSpan);
 
-        evaluator.Evaluate(decryptedSpan);
+        evaluator.Evaluate(new PostScriptFile(decryptedData));
 
         PostScriptDictionary? fontResources = evaluator.GetResourceCategory(PostScriptEvaluator.FontResourceCategory);
         PostScriptDictionary? fontDictionary = fontResources?.Entries.FirstOrDefault().Value as PostScriptDictionary ?? fontDirectory.Entries.Values.OfType<PostScriptDictionary>().LastOrDefault();

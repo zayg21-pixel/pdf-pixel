@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.PostScript.Tokens;
 using System;
-using System.Collections.Generic;
 
 namespace PdfPixel.PostScript.Tokenization;
 
@@ -14,79 +13,60 @@ internal sealed class PostScriptBinaryBlockReader
 
     public PostScriptBinaryBlockReader(ILogger logger) => _logger = logger;
 
-    public static bool IsBlockOperator(string name) => name == "RD" || name == "-|";
+    public static bool IsBlockOperator(PostScriptToken token) => token is PostScriptExecutableName { Name.Text: "RD" or "-|" };
 
     /// <summary>
-    /// Replaces the last token, the length of the data, by the data.
+    /// Reads the data after the operator and the white space character that ends it.
     /// </summary>
-    public void Read(in ReadOnlySpan<byte> data, ref int position, List<PostScriptToken> tokens)
+    /// <returns>The data; null when the file does not hold that many bytes.</returns>
+    public byte[]? Read(PostScriptFileValue file, int byteCount)
     {
-        if (tokens.Count == 0 || tokens[tokens.Count - 1] is not PostScriptInteger length)
-        {
-            _logger.LogWarning("Binary block encountered without preceding length number.");
-            return;
-        }
+        ReadOnlySpan<byte> data = file.Data.Span;
 
-        // Exactly one white space character stands between the operator and the data.
-        int start = position;
-        if (start < data.Length && PostScriptCharacters.IsWhitespace(data[start]))
-        {
-            start++;
-        }
-
-        int byteCount = length.IntegerValue;
-        if (byteCount < 0 || byteCount > data.Length - start)
+        if (byteCount < 0 || byteCount > data.Length - file.Position)
         {
             _logger.LogWarning("Binary block length out of range: {ByteCount}", byteCount);
-            return;
+            return null;
         }
 
-        tokens[tokens.Count - 1] = new PostScriptBinaryString(data.Slice(start, byteCount).ToArray());
-        position = start + byteCount;
+        byte[] block = data.Slice(file.Position, byteCount).ToArray();
+        file.Position += byteCount;
+        SkipLeftoverData(file);
 
-        Resynchronize(data, ref position, tokens);
+        return block;
     }
 
     /// <summary>
-    /// Restores what a binary block's surroundings are required to look like: the declared length ends
-    /// on a delimiter, and a single store operator -- <c>ND</c>/<c>|-</c> for a charstring, <c>NP</c>/
-    /// <c>|</c> for a subroutine -- stands between the block and the entry after it. A length that
-    /// falls short leaves the rest of the block's own data where that operator belongs, and producers
-    /// that drop the operator leave the block and its key stranded on the operand stack; either one
-    /// desynchronizes every entry that follows, so both are repaired here.
+    /// Returns whether the next entry follows the block at once. A single operator that stores the block
+    /// (<c>ND</c> or <c>|-</c> for a charstring, <c>NP</c> or <c>|</c> for a subroutine) belongs between them.
     /// </summary>
-    private void Resynchronize(in ReadOnlySpan<byte> data, ref int position, List<PostScriptToken> tokens)
+    /// <remarks>
+    /// Recovery case for invalid fonts that leave out the operator that stores the block.
+    /// </remarks>
+    public static bool IsStoreOperatorMissing(PostScriptFileValue file)
     {
-        int tokenEnd = PostScriptCharacters.FindTokenEnd(data, position);
+        ReadOnlySpan<byte> data = file.Data.Span;
+        int position = file.Position;
+        PostScriptCharacters.SkipWhitespace(data, ref position);
+
+        return IsEntryBoundary(data, position);
+    }
+
+    // Recovery case for invalid fonts whose blocks are longer than their declared lengths, for example because
+    // the binary data was converted as if it were text. The rest of the block is then where the store operator
+    // belongs, and has to be skipped for the block to be stored.
+    private void SkipLeftoverData(PostScriptFileValue file)
+    {
+        ReadOnlySpan<byte> data = file.Data.Span;
+        int tokenEnd = PostScriptCharacters.FindTokenEnd(data, file.Position);
 
         // The store operator is allowed to follow the block without a delimiter, so what sits between
         // the two is leftover data only when it cannot be an operator name at all. A byte outside
         // printable ASCII gives that away: the declared length ended inside the block's own data.
-        if (ContainsNonPrintableByte(data.Slice(position, tokenEnd - position)))
+        if (ContainsNonPrintableByte(data.Slice(file.Position, tokenEnd - file.Position)))
         {
-            _logger.LogWarning("Binary block declared length falls {ByteCount} bytes short of its data.", tokenEnd - position);
-            position = tokenEnd;
-        }
-
-        int nextTokenStart = position;
-        PostScriptCharacters.SkipWhitespace(data, ref nextTokenStart);
-
-        if (!IsEntryBoundary(data, nextTokenStart) || tokens.Count < 2)
-        {
-            return;
-        }
-
-        // A charstring is keyed by its glyph name and a subroutine by its index, which is what tells
-        // the two store operators apart: the first wraps def, the second put.
-        PostScriptToken key = tokens[tokens.Count - 2];
-
-        if (key is PostScriptLiteralName)
-        {
-            tokens.Add(new PostScriptExecutableName("def"));
-        }
-        else if (key is PostScriptInteger)
-        {
-            tokens.Add(new PostScriptExecutableName("put"));
+            _logger.LogWarning("Binary block declared length falls {ByteCount} bytes short of its data.", tokenEnd - file.Position);
+            file.Position = tokenEnd;
         }
     }
 

@@ -96,18 +96,12 @@ internal sealed class PostScriptExecutionState
     public int SaveDepth => _saves.Count;
 
     /// <summary>
-    /// Gets or sets whether the program has closed its own file, which ends it.
-    /// </summary>
-    public bool IsFileClosed { get; set; }
-
-    /// <summary>
     /// Prepares the state for the next program, whatever has ended the one before it.
     /// </summary>
     public void StartProgram()
     {
         Status = PostScriptExecutionStatus.Running;
         Error = null;
-        IsFileClosed = false;
     }
 
     /// <summary>

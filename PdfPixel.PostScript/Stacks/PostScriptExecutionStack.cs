@@ -1,9 +1,10 @@
 using PdfPixel.PostScript.Tokens;
+using System;
 
 namespace PdfPixel.PostScript.Stacks;
 
 /// <summary>
-/// Execution stack of a PostScript program: the procedures, strings and names being executed.
+/// Execution stack of a PostScript program: the file it is read from, and the procedures, strings and names being executed.
 /// </summary>
 internal sealed class PostScriptExecutionStack : PostScriptStack<PostScriptToken>
 {
@@ -33,6 +34,23 @@ internal sealed class PostScriptExecutionStack : PostScriptStack<PostScriptToken
         }
 
         base.Push(token);
+    }
+
+    /// <summary>
+    /// Returns the topmost file, the one the program is read from.
+    /// </summary>
+    /// <returns>The file.</returns>
+    public PostScriptFile FindFile()
+    {
+        for (int i = Count - 1; i >= 0; i--)
+        {
+            if (Entries[i].Token is PostScriptFile file)
+            {
+                return file;
+            }
+        }
+
+        throw new InvalidOperationException("No program is executed.");
     }
 
     /// <summary>

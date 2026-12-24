@@ -18,13 +18,13 @@ internal static class Type1Decryptor
     /// excluding the initial4 random seed bytes per the specification.
     /// </summary>
     /// <param name="encryptedData">Encrypted eexec data.</param>
-    /// <returns>Decrypted cleartext span skipping the4-byte seed; may be empty.</returns>
-    public static ReadOnlySpan<byte> DecryptEexecBinary(in ReadOnlySpan<byte> encryptedData)
+    /// <returns>Decrypted cleartext skipping the 4-byte seed; may be empty.</returns>
+    public static ReadOnlyMemory<byte> DecryptEexecBinary(in ReadOnlySpan<byte> encryptedData)
     {
         int r = EexecSeed;
         if (encryptedData.Length == 0)
         {
-            return ReadOnlySpan<byte>.Empty;
+            return ReadOnlyMemory<byte>.Empty;
         }
 
         var plain = new byte[encryptedData.Length];
@@ -38,10 +38,10 @@ internal static class Type1Decryptor
 
         if (plain.Length <= 4)
         {
-            return ReadOnlySpan<byte>.Empty;
+            return ReadOnlyMemory<byte>.Empty;
         }
 
-        return new ReadOnlySpan<byte>(plain, 4, plain.Length - 4);
+        return new ReadOnlyMemory<byte>(plain, 4, plain.Length - 4);
     }
 
     /// <summary>
@@ -80,8 +80,8 @@ internal static class Type1Decryptor
     /// whitespace) and discarding the initial4 decrypted seed bytes per the specification.
     /// </summary>
     /// <param name="encryptedHexData">ASCII-hex encoded eexec data.</param>
-    /// <returns>Decrypted cleartext span skipping the4-byte seed; may be empty.</returns>
-    public static ReadOnlySpan<byte> DecryptEexecAsciiHex(in ReadOnlySpan<byte> encryptedHexData)
+    /// <returns>Decrypted cleartext skipping the 4-byte seed; may be empty.</returns>
+    public static ReadOnlyMemory<byte> DecryptEexecAsciiHex(in ReadOnlySpan<byte> encryptedHexData)
     {
         int r = EexecSeed;
         var decoded = new byte[encryptedHexData.Length >> 1];
@@ -121,10 +121,10 @@ internal static class Type1Decryptor
 
         if (decodedCount <= 4)
         {
-            return ReadOnlySpan<byte>.Empty;
+            return ReadOnlyMemory<byte>.Empty;
         }
 
-        return new ReadOnlySpan<byte>(decoded, 4, decodedCount - 4);
+        return new ReadOnlyMemory<byte>(decoded, 4, decodedCount - 4);
     }
 
     private static bool IsHexDigit(byte value)

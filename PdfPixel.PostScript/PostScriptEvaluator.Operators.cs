@@ -762,12 +762,12 @@ public partial class PostScriptEvaluator
             // Files
             case PostScriptOperator.CurrentFile:
             {
-                stack.Push(_currentFile);
+                stack.Push(state.ExecutedObjects.FindFile());
                 break;
             }
             case PostScriptOperator.CloseFile:
             {
-                CloseFileOperator(state);
+                CloseFileOperator(stack);
                 break;
             }
             case PostScriptOperator.Eexec:

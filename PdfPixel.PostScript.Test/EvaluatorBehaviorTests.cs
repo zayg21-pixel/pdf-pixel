@@ -30,6 +30,8 @@ public class EvaluatorBehaviorTests
     [InlineData("/F << >> /Font defineresource pop", "/F /Font findresource type", "dicttype")]
     [InlineData("save true setpacking", "restore currentpacking", "false")]
     [InlineData("1 currentfile closefile 2", "3", "1 3")]
+    [InlineData("currentfile", "closefile 3", "3")]
+    [InlineData("currentfile", "currentfile eq", "false")]
     [InlineData("1 stop 2", "3", "1 3")]
     [InlineData("1 quit 2", "3", "1 3")]
     [InlineData("1 {quit 2} stopped 4", "3", "1 3")]

@@ -4,9 +4,7 @@ using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokenization;
 using PdfPixel.PostScript.Tokens;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 
 namespace PdfPixel.PostScript;
 
@@ -28,7 +26,7 @@ public partial class PostScriptEvaluator
     private readonly PostScriptDictionary _errorRecord = new();
 
     private readonly PostScriptRandom _random = new();
-    private readonly PostScriptFile _currentFile = new();
+    private readonly PostScriptBinaryBlockReader _binaryBlockReader;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
 
     /// <summary>
@@ -38,6 +36,7 @@ public partial class PostScriptEvaluator
     public PostScriptEvaluator(ILogger<PostScriptEvaluator> logger)
     {
         _logger = logger;
+        _binaryBlockReader = new PostScriptBinaryBlockReader(logger);
 
         PostScriptDictionary globalDictionary = new();
         globalDictionary.SharedValue.IsGlobal = true;
@@ -86,10 +85,16 @@ public partial class PostScriptEvaluator
     public static PostScriptInstructionEvaluator? Compile(in ReadOnlySpan<byte> code, int inputCount, int outputCount, ILogger logger)
     {
         PostScriptTokenizer tokenizer = new(logger);
-        PostScriptProcedure? procedure = tokenizer.Tokenize(code).OfType<PostScriptProcedure>().FirstOrDefault();
         PostScriptInstructionBuilder builder = new();
+        int position = 0;
+        PostScriptToken? token = tokenizer.ReadObject(code, ref position);
 
-        if (procedure == null || !builder.TryAppend(procedure))
+        while (token != null && token is not PostScriptProcedure)
+        {
+            token = tokenizer.ReadObject(code, ref position);
+        }
+
+        if (token is not PostScriptProcedure procedure || !builder.TryAppend(procedure))
         {
             return null;
         }
@@ -121,29 +126,24 @@ public partial class PostScriptEvaluator
     }
 
     /// <summary>
-    /// Evaluates a program. It continues with the operands and definitions the programs before it have left.
+    /// Evaluates a program from the current position of its file, up to the end unless the program ends earlier.
+    /// It continues with the operands and definitions the programs before it have left.
     /// </summary>
-    /// <param name="code">The program text.</param>
+    /// <param name="file">The file of the program.</param>
     /// <exception cref="PostScriptException">The program failed outside a stopped context.</exception>
-    public void Evaluate(in ReadOnlySpan<byte> code)
+    public void Evaluate(PostScriptFile file)
     {
-        PostScriptTokenizer tokenizer = new(_logger);
-        List<PostScriptToken> tokens = tokenizer.Tokenize(code);
+        if (file == null)
+        {
+            throw new ArgumentNullException(nameof(file));
+        }
 
         // Programs only read the system dictionary. It is global, though some dictionaries it holds are local.
         _systemDict.WithAccess(PostScriptAccess.ReadOnly);
         _systemDict.SharedValue.IsGlobal = true;
         _state.StartProgram();
 
-        for (int i = 0; i < tokens.Count && !_state.IsFileClosed && _state.Status == PostScriptExecutionStatus.Running; i++)
-        {
-            EvaluateReadObject(tokens[i], _state);
-        }
-
-        if (!_state.IsFileClosed)
-        {
-            HandleTokenizationError(tokenizer, _currentFile, _state);
-        }
+        ExecuteFile(file, _state);
 
         if (_state.Status == PostScriptExecutionStatus.Stop)
         {

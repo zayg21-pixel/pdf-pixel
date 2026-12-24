@@ -37,6 +37,14 @@ public class FileOperatorTests
     [InlineData("(no-such-file) status", "false", Skip = PostScriptProgram.NotImplemented)]
 
     [InlineData("currentfile type", "filetype")]
+    [InlineData("currentfile currentfile eq", "true")]
+    [InlineData("currentfile {currentfile} exec eq", "true")]
+    [InlineData("currentfile (currentfile) cvx exec eq", "true")]
+    [InlineData("1 dict begin /A 4 RD x}(y def A length", "4")]
+    [InlineData("1 dict begin /A 4 -| x}(y def A length", "4")]
+    [InlineData("1 dict begin /A 4 RD x}(y /B pop A length", "4")]
+    [InlineData("1 dict begin /A 4 RD x}(y\u0001\u0002 def A length", "4")]
+    [InlineData("2 array dup 0 4 RD x}(y dup 1 3 RD abc put {length} forall", "4 3")]
 
     [InlineData("(no-such-file*) {} 20 string filenameforall", "", Skip = PostScriptProgram.NotImplemented)]
 

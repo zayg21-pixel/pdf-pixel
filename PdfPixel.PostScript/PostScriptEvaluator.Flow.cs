@@ -184,12 +184,19 @@ public partial class PostScriptEvaluator
         state.ExecutedObjects.Push(text);
 
         PostScriptTokenizer tokenizer = new(_logger);
-        List<PostScriptToken> tokens = tokenizer.Tokenize(text.Data);
+        PostScriptToken? token;
+        int position = 0;
 
-        for (int i = 0; i < tokens.Count && state.Status == PostScriptExecutionStatus.Running; i++)
+        do
         {
-            EvaluateReadObject(tokens[i], state);
+            token = tokenizer.ReadObject(text.Data, ref position);
+
+            if (token != null)
+            {
+                EvaluateReadObject(token, state);
+            }
         }
+        while (token != null && state.Status == PostScriptExecutionStatus.Running);
 
         HandleTokenizationError(tokenizer, text, state);
 
