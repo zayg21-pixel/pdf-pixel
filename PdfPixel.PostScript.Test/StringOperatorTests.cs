@@ -6,8 +6,8 @@ namespace PdfPixel.PostScript.Test;
 public class StringOperatorTests
 {
     [Theory]
-    [InlineData("4 string length", "4", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("2 string 0 get", "0", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("4 string length", "4")]
+    [InlineData("2 string 0 get", "0")]
 
     [InlineData("(abc\\n) length", "4")]
     [InlineData("() length", "0")]
@@ -23,7 +23,7 @@ public class StringOperatorTests
 
     [InlineData("/st (abc) def st 1 (de) putinterval st", "(ade)", Skip = PostScriptProgram.NotImplemented)]
 
-    [InlineData("(abc) 5 string copy", "(abc)", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("(abc) 5 string copy", "(abc)")]
 
     [InlineData("0 (abc) {add} forall", "294")]
 
@@ -44,7 +44,8 @@ public class StringOperatorTests
     public void Result(string program, string operands) => Assert.Equal(operands, PostScriptProgram.Run(program));
 
     [Theory]
-    [InlineData("-1 string", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("-1 string")]
+    [InlineData("2147483647 string")]
 
     [InlineData("(a) 1 get")]
 
@@ -55,7 +56,7 @@ public class StringOperatorTests
 
     [InlineData("(abc) 2 (de) putinterval", Skip = PostScriptProgram.NotImplemented)]
 
-    [InlineData("(abc) 2 string copy", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("(abc) 2 string copy")]
 
     [InlineData("(\\(abc) token", Skip = PostScriptProgram.NotImplemented)]
     public void Error(string program) => Assert.Throws<InvalidOperationException>(() => PostScriptProgram.Run(program));

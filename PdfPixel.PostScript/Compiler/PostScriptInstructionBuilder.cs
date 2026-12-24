@@ -52,12 +52,12 @@ public sealed class PostScriptInstructionBuilder
                     _instructions.Add(new PostScriptInstruction(PostScriptInstructionOperand.FromReal(real.Number)));
                     break;
                 }
-                case PostScriptExecutableName { Name.Operator: PostScriptOperator.True }:
+                case PostScriptExecutableName { Name.Text: "true" }:
                 {
                     _instructions.Add(new PostScriptInstruction(PostScriptInstructionOperand.FromBoolean(true)));
                     break;
                 }
-                case PostScriptExecutableName { Name.Operator: PostScriptOperator.False }:
+                case PostScriptExecutableName { Name.Text: "false" }:
                 {
                     _instructions.Add(new PostScriptInstruction(PostScriptInstructionOperand.FromBoolean(false)));
                     break;

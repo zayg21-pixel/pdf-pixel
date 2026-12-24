@@ -451,16 +451,6 @@ public enum PostScriptOperator
     Restore,
 
     /// <summary>
-    /// The <c>true</c> operator.
-    /// </summary>
-    True,
-
-    /// <summary>
-    /// The <c>false</c> operator.
-    /// </summary>
-    False,
-
-    /// <summary>
     /// The <c>[</c> operator.
     /// </summary>
     ArrayStart,
@@ -491,9 +481,54 @@ public enum PostScriptOperator
     MaxLength,
 
     /// <summary>
+    /// The <c>string</c> operator.
+    /// </summary>
+    String,
+
+    /// <summary>
+    /// The <c>type</c> operator.
+    /// </summary>
+    Type,
+
+    /// <summary>
+    /// The <c>cvlit</c> operator.
+    /// </summary>
+    Cvlit,
+
+    /// <summary>
     /// The <c>cvx</c> operator.
     /// </summary>
     Cvx,
+
+    /// <summary>
+    /// The <c>xcheck</c> operator.
+    /// </summary>
+    Xcheck,
+
+    /// <summary>
+    /// The <c>rcheck</c> operator.
+    /// </summary>
+    Rcheck,
+
+    /// <summary>
+    /// The <c>wcheck</c> operator.
+    /// </summary>
+    Wcheck,
+
+    /// <summary>
+    /// The <c>cvn</c> operator.
+    /// </summary>
+    Cvn,
+
+    /// <summary>
+    /// The <c>cvs</c> operator.
+    /// </summary>
+    Cvs,
+
+    /// <summary>
+    /// The <c>cvrs</c> operator.
+    /// </summary>
+    Cvrs,
 
     /// <summary>
     /// The <c>internaldict</c> operator.

@@ -15,7 +15,7 @@ public class LogicOperatorTests
     [InlineData("true 1 eq", "false")]
     [InlineData("(5) 5 eq", "false")]
     [InlineData("16777217 16777216 eq", "false")]
-    [InlineData("null null eq", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("null null eq", "true")]
     [InlineData("mark mark eq", "true")]
 
     [InlineData("4.0 4 ne", "false")]

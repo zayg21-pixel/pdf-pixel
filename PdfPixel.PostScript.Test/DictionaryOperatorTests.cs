@@ -7,7 +7,7 @@ public class DictionaryOperatorTests
 {
     [Theory]
     [InlineData("5 dict length", "0")]
-    [InlineData("5 dict type", "dicttype", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("5 dict type", "dicttype")]
 
     [InlineData("<< /a 1 /b (x) >> /b get", "(x)")]
     [InlineData("<< /a 1 2 add >> /a get", "3")]
@@ -54,9 +54,9 @@ public class DictionaryOperatorTests
 
     [InlineData("errordict type", "dicttype", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("$error type", "dicttype", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("systemdict type", "dicttype", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("systemdict wcheck", "false", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("userdict type", "dicttype", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("systemdict type", "dicttype")]
+    [InlineData("systemdict wcheck", "false")]
+    [InlineData("userdict type", "dicttype")]
     [InlineData("globaldict type", "dicttype", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("statusdict type", "dicttype", Skip = PostScriptProgram.NotImplemented)]
 

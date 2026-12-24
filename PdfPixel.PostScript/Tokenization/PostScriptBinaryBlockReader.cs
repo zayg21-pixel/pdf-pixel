@@ -12,25 +12,13 @@ internal sealed class PostScriptBinaryBlockReader
 {
     private readonly ILogger _logger;
 
-    /// <summary>
-    /// Initializes the reader.
-    /// </summary>
-    /// <param name="logger">Logger for malformed data.</param>
     public PostScriptBinaryBlockReader(ILogger logger) => _logger = logger;
 
-    /// <summary>
-    /// Returns whether a name is one of those that binary data follows.
-    /// </summary>
-    /// <param name="name">The name.</param>
-    /// <returns>True when binary data follows.</returns>
     public static bool IsBlockOperator(string name) => name == "RD" || name == "-|";
 
     /// <summary>
-    /// Reads the data after the operator. It takes the place of its length, the last token.
+    /// Replaces the last token, the length of the data, by the data.
     /// </summary>
-    /// <param name="data">The characters of the program.</param>
-    /// <param name="position">The position after the operator, moved past the data.</param>
-    /// <param name="tokens">The tokens before the operator.</param>
     public void Read(in ReadOnlySpan<byte> data, ref int position, List<PostScriptToken> tokens)
     {
         if (tokens.Count == 0 || tokens[tokens.Count - 1] is not PostScriptInteger length)

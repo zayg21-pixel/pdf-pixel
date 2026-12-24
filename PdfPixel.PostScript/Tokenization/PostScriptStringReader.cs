@@ -3,17 +3,11 @@ using System.Collections.Generic;
 
 namespace PdfPixel.PostScript.Tokenization;
 
-/// <summary>
-/// Reads strings in parentheses and in angle brackets.
-/// </summary>
 internal static class PostScriptStringReader
 {
     /// <summary>
-    /// Reads a string in parentheses.
+    /// Reads a string in parentheses. Returns null when it is not closed.
     /// </summary>
-    /// <param name="data">The characters of the program.</param>
-    /// <param name="position">The position of the opening parenthesis, moved past the string.</param>
-    /// <returns>The characters; null when the string is not closed.</returns>
     public static byte[]? ReadLiteral(in ReadOnlySpan<byte> data, ref int position)
     {
         position++;
@@ -66,11 +60,8 @@ internal static class PostScriptStringReader
     }
 
     /// <summary>
-    /// Reads a string of hexadecimal digits in angle brackets.
+    /// Reads a string in angle brackets. Returns null when it is not closed or has other characters than digits.
     /// </summary>
-    /// <param name="data">The characters of the program.</param>
-    /// <param name="position">The position of the opening bracket, moved past the string.</param>
-    /// <returns>The characters; null when the string is not closed or has other characters than digits.</returns>
     public static byte[]? ReadHexadecimal(in ReadOnlySpan<byte> data, ref int position)
     {
         position++;
@@ -120,9 +111,6 @@ internal static class PostScriptStringReader
         return characters.ToArray();
     }
 
-    /// <summary>
-    /// Reads what follows a backslash and adds the character it stands for, if any.
-    /// </summary>
     private static void ReadEscapeSequence(in ReadOnlySpan<byte> data, ref int position, List<byte> characters)
     {
         if (position >= data.Length)

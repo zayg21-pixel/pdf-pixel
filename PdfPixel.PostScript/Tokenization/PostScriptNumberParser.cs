@@ -4,20 +4,16 @@ using System.Globalization;
 
 namespace PdfPixel.PostScript.Tokenization;
 
-/// <summary>
-/// Parses integers, real numbers and radix numbers.
-/// </summary>
 internal static class PostScriptNumberParser
 {
+    public const int MinimumRadix = 2;
+    public const int MaximumRadix = 36;
+
     private const char RadixSeparator = '#';
-    private const uint MinimumRadix = 2;
-    private const uint MaximumRadix = 36;
 
     /// <summary>
     /// Reads the first token of the data as a number.
     /// </summary>
-    /// <param name="data">The characters to read.</param>
-    /// <returns>The number; null when the token is not one.</returns>
     public static PostScriptNumber? Read(in ReadOnlySpan<byte> data)
     {
         int position = 0;
@@ -26,11 +22,6 @@ internal static class PostScriptNumberParser
         return Parse(PostScriptCharacters.ReadText(data, ref position));
     }
 
-    /// <summary>
-    /// Parses the text of a token.
-    /// </summary>
-    /// <param name="text">The text.</param>
-    /// <returns>The number; null when the text is not one or its value is out of range.</returns>
     public static PostScriptNumber? Parse(string text)
     {
         if (text.Length == 0)
@@ -63,10 +54,8 @@ internal static class PostScriptNumberParser
     }
 
     /// <summary>
-    /// Returns whether a text that is not a number has the form of one, so only its value is out of range.
+    /// Returns whether a text has the form of a number with a value out of range.
     /// </summary>
-    /// <param name="text">The text.</param>
-    /// <returns>True when the value is out of range.</returns>
     public static bool IsTooLarge(string text)
     {
         if (IsRadixNumber(text))

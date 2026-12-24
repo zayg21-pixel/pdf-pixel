@@ -18,31 +18,19 @@ internal sealed class PostScriptTokenizer
     // The indices in the tokens where the contents of each open procedure start.
     private readonly Stack<int> _procedureStarts = [];
 
-    /// <summary>
-    /// Initializes the tokenizer.
-    /// </summary>
-    /// <param name="logger">Logger for malformed data.</param>
     public PostScriptTokenizer(ILogger logger)
     {
         _logger = logger;
         _binaryBlockReader = new PostScriptBinaryBlockReader(logger);
     }
 
-    /// <summary>
-    /// Gets how far the program is read.
-    /// </summary>
     public PostScriptTokenizationStatus Status { get; private set; }
 
-    /// <summary>
-    /// Gets the message of the error that ended the reading; null when there is none.
-    /// </summary>
     public string? ErrorMessage { get; private set; }
 
     /// <summary>
     /// Reads a program up to its end or to the first error.
     /// </summary>
-    /// <param name="data">The characters of the program.</param>
-    /// <returns>The tokens before the error, or all of them.</returns>
     public List<PostScriptToken> Tokenize(in ReadOnlySpan<byte> data)
     {
         int position = 0;

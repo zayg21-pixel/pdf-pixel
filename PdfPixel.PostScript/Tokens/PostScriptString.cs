@@ -46,6 +46,28 @@ public sealed class PostScriptString : PostScriptComposite
     public override string ToString() => "String: \"" + Encoding.UTF8.GetString(_value.Data, 0, _length) + "\"";
 
     /// <summary>
+    /// Creates a string from text, one byte per character.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>A new string.</returns>
+    public static PostScriptString FromText(string text)
+    {
+        if (text == null)
+        {
+            throw new ArgumentNullException(nameof(text));
+        }
+
+        var data = new byte[text.Length];
+
+        for (int i = 0; i < data.Length; i++)
+        {
+            data[i] = unchecked((byte)text[i]);
+        }
+
+        return new PostScriptString(data);
+    }
+
+    /// <summary>
     /// Converts the string to text, one character per byte.
     /// </summary>
     /// <returns>A new string.</returns>

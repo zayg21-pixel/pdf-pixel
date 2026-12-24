@@ -6,7 +6,7 @@ namespace PdfPixel.PostScript.Test;
 public class FontOperatorTests
 {
     [Theory]
-    [InlineData("/F << /FontType 3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 1 1] /Encoding StandardEncoding /BuildGlyph {pop pop 1 0 setcharwidth} /BuildChar {pop pop 1 0 setcharwidth} >> definefont type", "dicttype", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("/F << /FontType 3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 1 1] /Encoding StandardEncoding /BuildGlyph {pop pop 1 0 setcharwidth} /BuildChar {pop pop 1 0 setcharwidth} >> definefont type", "dicttype")]
     [InlineData("/F << /FontType 3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 1 1] /Encoding StandardEncoding /BuildGlyph {pop pop 1 0 setcharwidth} /BuildChar {pop pop 1 0 setcharwidth} >> definefont pop /F findfont /FontType get", "3", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("/F << /FontType 3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 1 1] /Encoding StandardEncoding /BuildGlyph {pop pop 1 0 setcharwidth} /BuildChar {pop pop 1 0 setcharwidth} >> definefont pop /F undefinefont /F /Font resourcestatus", "false", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("/F << /FontType 3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 1 1] /Encoding StandardEncoding /BuildGlyph {pop pop 1 0 setcharwidth} /BuildChar {pop pop 1 0 setcharwidth} >> definefont pop FontDirectory /F known", "true", Skip = PostScriptProgram.NotImplemented)]
@@ -41,7 +41,7 @@ public class FontOperatorTests
     [InlineData("/F << /FontType 3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 1 1] /Encoding StandardEncoding /BuildGlyph {pop pop 1 0 0 0 1 1 setcachedevice} /BuildChar {pop pop 1 0 0 0 1 1 setcachedevice} >> definefont setfont (ab) stringwidth", "2.0 0.0", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("/F << /FontType 3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 1 1] /Encoding StandardEncoding /BuildGlyph {pop pop 1 0 0 0 1 1 0 1 0 0 setcachedevice2} /BuildChar {pop pop 1 0 0 0 1 1 0 1 0 0 setcachedevice2} >> definefont setfont (ab) stringwidth", "2.0 0.0", Skip = PostScriptProgram.NotImplemented)]
 
-    [InlineData("1183615869 internaldict type", "dicttype", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("1183615869 internaldict type", "dicttype")]
     [InlineData("1183615869 internaldict /a 5 put 1183615869 internaldict /a get", "5")]
     public void Result(string program, string operands) => Assert.Equal(operands, PostScriptProgram.Run(program));
 

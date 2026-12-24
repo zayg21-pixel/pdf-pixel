@@ -85,9 +85,9 @@ public class MathOperatorTests
     [InlineData("100 log", "2.0")]
 
     [InlineData("rand 0 ge", "true")]
-    [InlineData("rand type", "integertype", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("rand type", "integertype")]
     [InlineData("5 srand rand 5 srand rand eq", "true")]
-    [InlineData("rrand type", "integertype", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("rrand type", "integertype")]
     [InlineData("rand pop rrand rand exch srand rand eq", "true")]
     public void Result(string program, string operands) => Assert.Equal(operands, PostScriptProgram.Run(program));
 

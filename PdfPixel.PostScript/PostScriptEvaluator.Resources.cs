@@ -157,10 +157,6 @@ public partial class PostScriptEvaluator
         stack.Push(new PostScriptBoolean(exists));
     }
 
-    /// <summary>
-    /// Stores an instance of a resource category.
-    /// </summary>
-    /// <returns>The stored object, which is read-only.</returns>
     private PostScriptToken DefineResource(string category, PostScriptToken key, PostScriptToken value)
     {
         PostScriptDictionary instances = GetResourceCategory(category)

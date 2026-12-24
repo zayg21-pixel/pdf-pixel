@@ -3,24 +3,11 @@ using System.Text;
 
 namespace PdfPixel.PostScript.Tokenization;
 
-/// <summary>
-/// Character classes of the PostScript syntax.
-/// </summary>
 internal static class PostScriptCharacters
 {
-    /// <summary>
-    /// Returns whether a character is white space.
-    /// </summary>
-    /// <param name="value">The character.</param>
-    /// <returns>True for white space.</returns>
     public static bool IsWhitespace(byte value)
         => value == 0x20 || value == 0x09 || value == 0x0D || value == 0x0A || value == 0x0C || value == 0x00;
 
-    /// <summary>
-    /// Returns whether a character ends a name or a number.
-    /// </summary>
-    /// <param name="value">The character.</param>
-    /// <returns>True for white space and delimiters.</returns>
     public static bool IsTokenTerminator(byte value)
     {
         switch ((char)value)
@@ -45,11 +32,6 @@ internal static class PostScriptCharacters
         }
     }
 
-    /// <summary>
-    /// Returns the value of a digit in a radix up to 36.
-    /// </summary>
-    /// <param name="character">A decimal digit or a letter.</param>
-    /// <returns>The value; null for any other character.</returns>
     public static uint? GetDigitValue(char character)
     {
         if (character >= '0' && character <= '9')
@@ -71,10 +53,8 @@ internal static class PostScriptCharacters
     }
 
     /// <summary>
-    /// Moves a position past white space and comments.
+    /// Skips white space and comments.
     /// </summary>
-    /// <param name="data">The characters of the program.</param>
-    /// <param name="position">The position to move.</param>
     public static void SkipWhitespace(in ReadOnlySpan<byte> data, ref int position)
     {
         var isComment = false;
@@ -100,12 +80,6 @@ internal static class PostScriptCharacters
         }
     }
 
-    /// <summary>
-    /// Returns the end of the name or number that starts at a position.
-    /// </summary>
-    /// <param name="data">The characters of the program.</param>
-    /// <param name="start">The position of its first character.</param>
-    /// <returns>The position after its last character.</returns>
     public static int FindTokenEnd(in ReadOnlySpan<byte> data, int start)
     {
         int end = start;
@@ -117,12 +91,6 @@ internal static class PostScriptCharacters
         return end;
     }
 
-    /// <summary>
-    /// Reads the characters up to the next white space or delimiter.
-    /// </summary>
-    /// <param name="data">The characters of the program.</param>
-    /// <param name="position">The position to read from, moved past the text.</param>
-    /// <returns>The text, empty when there is none.</returns>
     public static string ReadText(in ReadOnlySpan<byte> data, ref int position)
     {
         int start = position;

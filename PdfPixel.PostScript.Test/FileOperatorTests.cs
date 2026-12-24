@@ -37,7 +37,7 @@ public class FileOperatorTests
     [InlineData("(abc) 0 () /SubFileDecode filter status", "true", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("(no-such-file) status", "false", Skip = PostScriptProgram.NotImplemented)]
 
-    [InlineData("currentfile type", "filetype", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("currentfile type", "filetype")]
 
     [InlineData("(no-such-file*) {} 20 string filenameforall", "", Skip = PostScriptProgram.NotImplemented)]
 

@@ -51,6 +51,10 @@ public partial class PostScriptEvaluator
             _systemDict.SetValue(operatorName, new PostScriptBuiltInOperator(operatorName));
         }
 
+        _systemDict.SetValue("true", new PostScriptBoolean(true));
+        _systemDict.SetValue("false", new PostScriptBoolean(false));
+        _systemDict.SetValue("null", PostScriptNull.Instance);
+
         foreach (string category in _standardCategories)
         {
             _resources.SetValue(category, new PostScriptDictionary());
@@ -95,6 +99,7 @@ public partial class PostScriptEvaluator
 
     /// <summary>
     /// Inject or override a value in the system dictionary (e.g., FontDirectory).
+    /// Throws after the program is evaluated.
     /// </summary>
     public void SetSystemValue(string name, PostScriptToken? value)
     {
@@ -116,6 +121,8 @@ public partial class PostScriptEvaluator
             throw new ArgumentNullException(nameof(stack));
         }
 
+        // Programs only read the system dictionary.
+        _systemDict.WithAccess(PostScriptAccess.ReadOnly);
         PostScriptExecutionState state = new(stack, _systemDict, _userDict);
 
         for (int i = 0; i < _tokens.Count && !state.IsFileClosed && state.Status == PostScriptExecutionStatus.Running; i++)
@@ -194,11 +201,10 @@ public partial class PostScriptEvaluator
         {
             // TODO: [MEDIUM] implement the missing operators that need no files or graphics.
             // Can be implemented fully:
-            //   Strings: string, getinterval, putinterval, search, anchorsearch, token (on a string)
+            //   Strings: getinterval, putinterval, search, anchorsearch, token (on a string)
             //   Arrays: aload, astore, packedarray, setpacking, currentpacking
             //   Dictionaries: store, undef, countdictstack, dictstack, cleardictstack, globaldict, statusdict,
             //     errordict, $error
-            //   Types: type, cvlit, cvn, cvs, cvrs, xcheck, rcheck, wcheck, null
             //   Fonts: findfont, undefinefont, scalefont, makefont, composefont, findencoding, ISOLatin1Encoding,
             //     GlobalFontDirectory, resourceforall
             //   Matrices: matrix, identmatrix, concatmatrix, invertmatrix, and with a matrix operand: scale, rotate, translate,

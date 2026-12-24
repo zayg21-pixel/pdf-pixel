@@ -228,16 +228,6 @@ public partial class PostScriptEvaluator
                 break;
             }
             // Comparison and logic
-            case PostScriptOperator.True:
-            {
-                stack.Push(new PostScriptBoolean(true));
-                break;
-            }
-            case PostScriptOperator.False:
-            {
-                stack.Push(new PostScriptBoolean(false));
-                break;
-            }
             case PostScriptOperator.Eq:
             {
                 BinaryRelational(stack, (left, right) => left == right);
@@ -355,6 +345,11 @@ public partial class PostScriptEvaluator
                 stack.Push(new PostScriptArray(stack.PopToMark()));
                 break;
             }
+            case PostScriptOperator.String:
+            {
+                StringOperator(stack);
+                break;
+            }
             case PostScriptOperator.Dict:
             {
                 stack.Push(new PostScriptDictionary(stack.PopNonNegativeInteger()));
@@ -443,6 +438,46 @@ public partial class PostScriptEvaluator
                 break;
             }
             // Types and access
+            case PostScriptOperator.Type:
+            {
+                TypeOperator(stack);
+                break;
+            }
+            case PostScriptOperator.Cvn:
+            {
+                ConvertToNameOperator(stack);
+                break;
+            }
+            case PostScriptOperator.Cvs:
+            {
+                ConvertToStringOperator(stack);
+                break;
+            }
+            case PostScriptOperator.Cvrs:
+            {
+                ConvertToRadixStringOperator(stack);
+                break;
+            }
+            case PostScriptOperator.Cvlit:
+            {
+                stack.Push(stack.Pop().WithExecutable(isExecutable: false));
+                break;
+            }
+            case PostScriptOperator.Xcheck:
+            {
+                stack.Push(new PostScriptBoolean(stack.Pop().IsExecutable));
+                break;
+            }
+            case PostScriptOperator.Rcheck:
+            {
+                ReadCheckOperator(stack);
+                break;
+            }
+            case PostScriptOperator.Wcheck:
+            {
+                WriteCheckOperator(stack);
+                break;
+            }
             case PostScriptOperator.Cvi:
             {
                 stack.Push(new PostScriptInteger((int)PopNumberOrString(stack)));
