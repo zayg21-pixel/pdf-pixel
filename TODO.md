@@ -14,7 +14,6 @@ Open items by project. Levels in brackets are the ones given in the code comment
 
 ## PdfPixel.Tiff
 
-- [LOW] Aperio YCbCr JPEG 2000, compression 33003 ([TiffChunkDecoder.cs](PdfPixel.Tiff/Decoding/TiffChunkDecoder.cs))
 - [LOW] Old-style JPEG: interchange streams holding tables only ([TiffOldJpegStreamBuilder.cs](PdfPixel.Tiff/Decoding/TiffOldJpegStreamBuilder.cs))
 - [LOW] Old-style lossless JPEG, JPEGProc 14 ([TiffRowDecoder.Validation.cs](PdfPixel.Tiff/TiffRowDecoder.Validation.cs))
 - [LOW] 24-bit floating-point samples ([TiffRowDecoder.Validation.cs](PdfPixel.Tiff/TiffRowDecoder.Validation.cs))

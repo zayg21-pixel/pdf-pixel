@@ -70,7 +70,7 @@ public sealed partial class TiffRowDecoder
     private readonly bool _isFloat;
 
     /// <summary>
-    /// Converter of YCbCr samples outside JPEG, or null for every other color model.
+    /// Converter of YCbCr samples the chunks do not decode to RGB, or null for every other color model.
     /// </summary>
     private readonly TiffYCbCrConverter? _yCbCrConverter;
 
@@ -122,7 +122,7 @@ public sealed partial class TiffRowDecoder
         bool isSigned = directory.SampleFormat == TiffSampleFormat.SignedInteger;
         _planeCount = isPlanar ? ComponentCount : 1;
 
-        if (directory.Photometric == TiffPhotometric.YCbCr && !IsJpeg(directory.Compression))
+        if (directory.Photometric == TiffPhotometric.YCbCr && !DecodesToRgb(directory))
         {
             _yCbCrConverter = new TiffYCbCrConverter(directory);
             _hasDataUnits = !isPlanar;

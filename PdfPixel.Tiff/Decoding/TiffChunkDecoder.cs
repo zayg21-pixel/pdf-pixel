@@ -81,15 +81,23 @@ internal sealed class TiffChunkDecoder
                     return;
                 }
             case TiffCompression.Jpeg2000:
+                {
+                    JpxYccMode yccMode = (_directory.Photometric == TiffPhotometric.YCbCr) ? JpxYccMode.ForceYcc : JpxYccMode.Default;
+                    DecodeJpeg2000(encoded, chunkWidth, chunkRows, sampleBits, rowBytes, yccMode, destination);
+                    return;
+                }
             case TiffCompression.AperioJpeg2000Rgb:
                 {
-                    DecodeJpeg2000(encoded, chunkWidth, chunkRows, sampleBits, rowBytes, destination);
+                    DecodeJpeg2000(encoded, chunkWidth, chunkRows, sampleBits, rowBytes, JpxYccMode.Default, destination);
+                    return;
+                }
+            case TiffCompression.AperioJpeg2000YCbCr:
+                {
+                    DecodeJpeg2000(encoded, chunkWidth, chunkRows, sampleBits, rowBytes, JpxYccMode.ForceYcc, destination);
                     return;
                 }
             default:
                 {
-                    // TODO: [LOW] Aperio YCbCr JPEG 2000 (compression 33003). Its codestreams subsample chroma, which
-                    // PdfPixel.Jpx does not decode yet, and no redistributable sample is available to test against.
                     throw new NotSupportedException($"TIFF compression {_directory.Compression} is not supported.");
                 }
         }
@@ -228,10 +236,18 @@ internal sealed class TiffChunkDecoder
         return rows;
     }
 
-    private static void DecodeJpeg2000(in ReadOnlyMemory<byte> encoded, int chunkWidth, int chunkRows, int[] sampleBits, int rowBytes, byte[] destination)
+    private static void DecodeJpeg2000(
+        in ReadOnlyMemory<byte> encoded,
+        int chunkWidth,
+        int chunkRows,
+        int[] sampleBits,
+        int rowBytes,
+        JpxYccMode yccMode,
+        byte[] destination)
     {
         var header = JpxHeader.Parse(encoded.Span);
-        JpxTileReader tileReader = new(header, encoded.Slice(header.CodestreamOffset), JpxArrayAllocator.Instance);
+        JpxDecodingParameters parameters = new(descaleFactor: 1, yccMode: yccMode);
+        JpxTileReader tileReader = new(header, encoded.Slice(header.CodestreamOffset), JpxArrayAllocator.Instance, parameters);
         JpxTileToRowConverter rowConverter = new(header, tileReader);
 
         if (rowConverter.Width != chunkWidth

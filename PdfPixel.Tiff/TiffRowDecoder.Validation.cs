@@ -67,7 +67,7 @@ public sealed partial class TiffRowDecoder
             throw new NotSupportedException("TIFF floating-point predictor requires floating-point samples of one depth.");
         }
 
-        if (directory.Photometric == TiffPhotometric.YCbCr && !IsJpeg(directory.Compression))
+        if (directory.Photometric == TiffPhotometric.YCbCr && !DecodesToRgb(directory))
         {
             ValidateYCbCr(directory, sampleBits, isUniform);
         }
@@ -142,7 +142,31 @@ public sealed partial class TiffRowDecoder
         }
     }
 
-    private static bool IsJpeg(TiffCompression compression) => compression == TiffCompression.Jpeg || compression == TiffCompression.OldJpeg;
+    /// <summary>
+    /// Whether the chunks of a YCbCr image decode to RGB samples. A planar JPEG 2000 chunk holds one component, so it
+    /// decodes to the samples of its plane.
+    /// </summary>
+    private static bool DecodesToRgb(TiffDirectory directory)
+    {
+        switch (directory.Compression)
+        {
+            case TiffCompression.Jpeg:
+            case TiffCompression.OldJpeg:
+                {
+                    return true;
+                }
+            case TiffCompression.Jpeg2000:
+            case TiffCompression.AperioJpeg2000Rgb:
+            case TiffCompression.AperioJpeg2000YCbCr:
+                {
+                    return directory.PlanarConfiguration != TiffPlanarConfiguration.Planar;
+                }
+            default:
+                {
+                    return false;
+                }
+        }
+    }
 
     private static bool IsSubsamplingFactor(int factor) => factor == 1 || factor == 2 || factor == 4;
 

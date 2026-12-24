@@ -13,8 +13,9 @@ namespace PdfPixel.Tiff.Test;
 /// Decoding tests for TIFF files. Files sharing a prefix in <c>tiff/</c> store the same image with one
 /// layout or compression feature varied, so a failure names the feature that broke. Each decode is
 /// compared against a golden PNG in <c>tiff/golden/</c> produced by libtiff through ImageMagick, except the
-/// JPEG files, whose goldens are PdfPixel's own decodes. Each decode is written to <c>tiff/decoded/</c> in
-/// the test output directory so it can be inspected by eye afterwards.
+/// Aperio YCbCr files, whose goldens OpenJPEG decoded, and the JPEG files, whose goldens are PdfPixel's own decodes.
+/// Each decode is written to <c>tiff/decoded/</c> in the test output directory so it can be inspected by eye
+/// afterwards.
 /// </summary>
 public class TiffDecodingTests
 {
@@ -26,6 +27,8 @@ public class TiffDecodingTests
     /// Bytes per pixel of the buffers compared, which hold straight RGBA.
     /// </summary>
     private const int BytesPerPixel = 4;
+
+    private const int YccRoundingTolerance = 1;
 
     private readonly ITestOutputHelper _output;
 
@@ -51,6 +54,23 @@ public class TiffDecodingTests
     [InlineData("baboon-jpeg2000-aperio-tiles.tif")]
     [InlineData("baboon-jpeg2000-strips.tif")]
     public void Jpeg2000_DecodesToGolden(string fileName) => AssertDecodesToGolden(fileName);
+
+    [Theory]
+    [InlineData("baboon-jpeg2000-aperio-ycbcr.tif")]
+    [InlineData("baboon-jpeg2000-aperio-ycbcr-422.tif")]
+    public void AperioJpeg2000YCbCr_DecodesCloseToGolden(string fileName) => AssertDecodesToGolden(fileName, YccRoundingTolerance);
+
+    [Theory]
+    [InlineData("baboon-jpeg2000-ycbcr.tif", "baboon-jpeg2000-aperio-ycbcr.tif")]
+    [InlineData("baboon-jpeg2000-ycbcr-422.tif", "baboon-jpeg2000-aperio-ycbcr-422.tif")]
+    [InlineData("baboon-jpeg2000-ycbcr-planar.tif", "baboon-jpeg2000-aperio-ycbcr.tif")]
+    public void Jpeg2000YCbCr_DecodesCloseToAperioGolden(string fileName, string aperioFileName)
+    {
+        byte[] data = File.ReadAllBytes(Path.Combine(TiffFolder, fileName));
+        IReadOnlyList<TiffDirectory> directories = TiffDirectory.ParseAll(data);
+
+        AssertMatchesGolden(fileName, Decode(directories[0], data), ResolveGolden(aperioFileName), YccRoundingTolerance);
+    }
 
     /// <summary>
     /// Strip heights from one row to the whole image, and a last strip shorter than the others.
@@ -293,18 +313,19 @@ public class TiffDecodingTests
     }
 
     /// <summary>
-    /// Decodes the first image of a corpus file and requires it to reproduce its golden image sample for sample.
+    /// Decodes the first image of a corpus file and requires it to reproduce its golden image.
     /// </summary>
     /// <param name="fileName">Corpus file to decode.</param>
-    private void AssertDecodesToGolden(string fileName)
+    /// <param name="maximumChannelDifference">Largest difference allowed in any channel.</param>
+    private void AssertDecodesToGolden(string fileName, int maximumChannelDifference = 0)
     {
         byte[] data = File.ReadAllBytes(Path.Combine(TiffFolder, fileName));
         IReadOnlyList<TiffDirectory> directories = TiffDirectory.ParseAll(data);
 
-        AssertMatchesGolden(fileName, Decode(directories[0], data), ResolveGolden(fileName));
+        AssertMatchesGolden(fileName, Decode(directories[0], data), ResolveGolden(fileName), maximumChannelDifference);
     }
 
-    private void AssertMatchesGolden(string fileName, DecodedImage decoded, string goldenPath)
+    private void AssertMatchesGolden(string fileName, DecodedImage decoded, string goldenPath, int maximumChannelDifference = 0)
     {
         string decodedPath = SaveDecoded(fileName, decoded);
         _output.WriteLine($"Decoded {decoded.Width}x{decoded.Height} to {decodedPath}");
@@ -320,7 +341,7 @@ public class TiffDecodingTests
             $"Difference from golden: max {maximumDifference}, mean {meanDifference:F4}, {differingPixels} pixel(s) differ.");
 
         Assert.True(
-            maximumDifference == 0,
+            maximumDifference <= maximumChannelDifference,
             $"File '{fileName}' differs from its golden image by up to {maximumDifference} per channel, "
                 + $"mean {meanDifference:F4} over {differingPixels} pixel(s). "
                 + $"Inspect {decodedPath} against {goldenPath}.");
