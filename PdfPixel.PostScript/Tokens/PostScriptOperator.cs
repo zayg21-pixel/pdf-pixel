@@ -456,6 +456,66 @@ public enum PostScriptOperator
     Restore,
 
     /// <summary>
+    /// The <c>setglobal</c> operator.
+    /// </summary>
+    SetGlobal,
+
+    /// <summary>
+    /// The <c>currentglobal</c> operator.
+    /// </summary>
+    CurrentGlobal,
+
+    /// <summary>
+    /// The <c>gcheck</c> operator.
+    /// </summary>
+    Gcheck,
+
+    /// <summary>
+    /// The <c>setshared</c> operator, an older name of <c>setglobal</c>.
+    /// </summary>
+    SetShared,
+
+    /// <summary>
+    /// The <c>currentshared</c> operator, an older name of <c>currentglobal</c>.
+    /// </summary>
+    CurrentShared,
+
+    /// <summary>
+    /// The <c>scheck</c> operator, an older name of <c>gcheck</c>.
+    /// </summary>
+    Scheck,
+
+    /// <summary>
+    /// The <c>vmstatus</c> operator.
+    /// </summary>
+    VmStatus,
+
+    /// <summary>
+    /// The <c>vmreclaim</c> operator.
+    /// </summary>
+    VmReclaim,
+
+    /// <summary>
+    /// The <c>setvmthreshold</c> operator.
+    /// </summary>
+    SetVmThreshold,
+
+    /// <summary>
+    /// The <c>defineuserobject</c> operator.
+    /// </summary>
+    DefineUserObject,
+
+    /// <summary>
+    /// The <c>undefineuserobject</c> operator.
+    /// </summary>
+    UndefineUserObject,
+
+    /// <summary>
+    /// The <c>execuserobject</c> operator.
+    /// </summary>
+    ExecUserObject,
+
+    /// <summary>
     /// The <c>[</c> operator.
     /// </summary>
     ArrayStart,

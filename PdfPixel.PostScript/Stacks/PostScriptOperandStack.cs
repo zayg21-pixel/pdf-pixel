@@ -48,6 +48,19 @@ internal sealed class PostScriptOperandStack : PostScriptStack<PostScriptToken>
     }
 
     /// <summary>
+    /// Removes and returns the top operand, which must be of the specified type and allow reading.
+    /// </summary>
+    /// <typeparam name="T">Type of the operand.</typeparam>
+    /// <returns>The removed operand.</returns>
+    public T PopReadable<T>() where T : PostScriptToken
+    {
+        T operand = PopOfType<T>();
+        operand.EnsureAccess(PostScriptAccessOperation.Read);
+
+        return operand;
+    }
+
+    /// <summary>
     /// Removes the top operand, which must be a number, and returns its value as a real number.
     /// </summary>
     /// <returns>The value of the removed number.</returns>

@@ -24,9 +24,7 @@ public partial class PostScriptEvaluator
             return stack.PopOfType<PostScriptNumber>();
         }
 
-        PostScriptString text = stack.PopOfType<PostScriptString>();
-        text.EnsureAccess(PostScriptAccessOperation.Read);
-
+        PostScriptString text = stack.PopReadable<PostScriptString>();
         PostScriptNumber? number = PostScriptNumberParser.Read(text.Data);
 
         if (number == null)

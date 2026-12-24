@@ -38,6 +38,7 @@ public partial class PostScriptEvaluator
         _logger = logger;
 
         PostScriptDictionary globalDictionary = new();
+        globalDictionary.SharedValue.IsGlobal = true;
         PostScriptDictionary userDictionary = new();
         PostScriptDictionary internalDictionary = new(InternalDictionaryCapacity);
         _state = new PostScriptExecutionState(_systemDict, globalDictionary, userDictionary, internalDictionary, _resources);
@@ -53,6 +54,7 @@ public partial class PostScriptEvaluator
 
         _systemDict.SetValue("systemdict", _systemDict);
         _systemDict.SetValue("globaldict", globalDictionary);
+        _systemDict.SetValue("shareddict", globalDictionary);
         _systemDict.SetValue("userdict", userDictionary);
         _systemDict.SetValue("statusdict", new PostScriptDictionary());
 
@@ -96,11 +98,20 @@ public partial class PostScriptEvaluator
     /// Inject or override a value in the system dictionary (e.g., FontDirectory).
     /// Throws after a program is evaluated.
     /// </summary>
-    public void SetSystemValue(string name, PostScriptToken? value)
+    /// <param name="name">The name.</param>
+    /// <param name="value">The value; null is ignored.</param>
+    /// <param name="isGlobal">Whether a composite value is in global memory: programs can then store it in global objects,
+    /// and it can hold only global and simple objects itself.</param>
+    public void SetSystemValue(string name, PostScriptToken? value, bool isGlobal)
     {
         if (string.IsNullOrWhiteSpace(name) || value == null)
         {
             return;
+        }
+
+        if (value is PostScriptComposite composite)
+        {
+            composite.SharedValue.IsGlobal = isGlobal;
         }
 
         _systemDict.SetValue(name, value);
@@ -116,8 +127,9 @@ public partial class PostScriptEvaluator
         PostScriptTokenizer tokenizer = new(_logger);
         List<PostScriptToken> tokens = tokenizer.Tokenize(code);
 
-        // Programs only read the system dictionary.
+        // Programs only read the system dictionary. It is global, though some dictionaries it holds are local.
         _systemDict.WithAccess(PostScriptAccess.ReadOnly);
+        _systemDict.SharedValue.IsGlobal = true;
         _state.StartProgram();
 
         for (int i = 0; i < tokens.Count && !_state.IsFileClosed && _state.Status == PostScriptExecutionStatus.Running; i++)
@@ -197,8 +209,6 @@ public partial class PostScriptEvaluator
             //   Matrices: matrix, identmatrix, concatmatrix, invertmatrix, and with a matrix operand: scale, rotate, translate,
             //     transform, dtransform, itransform, idtransform
             // Can be implemented with fixed or simple answers:
-            //   Memory: setglobal, currentglobal, gcheck, vmstatus, vmreclaim, setvmthreshold, defineuserobject,
-            //     execuserobject, undefineuserobject, UserObjects
             //   System: version, languagelevel, product, revision, serialnumber, realtime, usertime, quit
             //   Output: =, ==, print, flush
             _logger.LogWarning("Unsupported PostScript operator/name: {Operator}", name.Name.Text);

@@ -30,8 +30,8 @@ public partial class PostScriptEvaluator
     private static void SearchOperator(PostScriptOperandStack stack)
     {
         stack.Ensure(2);
-        PostScriptString pattern = PopReadableString(stack);
-        PostScriptString text = PopReadableString(stack);
+        PostScriptString pattern = stack.PopReadable<PostScriptString>();
+        PostScriptString text = stack.PopReadable<PostScriptString>();
         int matchStart = text.Data.IndexOf(pattern.Data);
 
         if (matchStart >= 0)
@@ -50,8 +50,8 @@ public partial class PostScriptEvaluator
     private static void AnchorSearchOperator(PostScriptOperandStack stack)
     {
         stack.Ensure(2);
-        PostScriptString pattern = PopReadableString(stack);
-        PostScriptString text = PopReadableString(stack);
+        PostScriptString pattern = stack.PopReadable<PostScriptString>();
+        PostScriptString text = stack.PopReadable<PostScriptString>();
         bool isMatch = text.Data.StartsWith(pattern.Data);
 
         if (isMatch)
@@ -80,7 +80,7 @@ public partial class PostScriptEvaluator
     private void TokenOperator(PostScriptExecutionState state)
     {
         PostScriptOperandStack stack = state.Stack;
-        PostScriptString text = PopReadableString(stack);
+        PostScriptString text = stack.PopReadable<PostScriptString>();
         PostScriptTokenizer tokenizer = new(_logger);
         int position = 0;
         PostScriptToken? token = tokenizer.ReadObject(text.Data, ref position);
@@ -97,13 +97,5 @@ public partial class PostScriptEvaluator
         }
 
         stack.Push(new PostScriptBoolean(token != null));
-    }
-
-    private static PostScriptString PopReadableString(PostScriptOperandStack stack)
-    {
-        PostScriptString text = stack.PopOfType<PostScriptString>();
-        text.EnsureAccess(PostScriptAccessOperation.Read);
-
-        return text;
     }
 }

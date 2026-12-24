@@ -60,7 +60,7 @@ public partial class PostScriptEvaluator
 
     private static void ConvertToNameOperator(PostScriptOperandStack stack)
     {
-        PostScriptString text = PopReadableString(stack);
+        PostScriptString text = stack.PopReadable<PostScriptString>();
         stack.Push(new PostScriptLiteralName(text.ToText()).WithExecutable(text.IsExecutable));
     }
 

@@ -84,15 +84,17 @@ public partial class PostScriptEvaluator
         state.Stack.Push(state.InternalDictionary);
     }
 
-    private static void DictionaryEndOperator(PostScriptOperandStack stack)
+    private static void DictionaryEndOperator(PostScriptExecutionState state)
     {
+        PostScriptOperandStack stack = state.Stack;
+
         if (stack.CountToMark() % 2 != 0)
         {
             throw new PostScriptException(PostScriptError.RangeCheck, "dictionary key without a value");
         }
 
         PostScriptToken[] operands = stack.PopToMark();
-        PostScriptDictionary dictionary = new();
+        PostScriptDictionary dictionary = state.Allocate(new PostScriptDictionary());
 
         for (int i = 0; i < operands.Length; i += 2)
         {
@@ -159,16 +161,14 @@ public partial class PostScriptEvaluator
     {
         stack.Ensure(2);
         PostScriptToken key = stack.Pop();
-        PostScriptDictionary dictionary = stack.PopOfType<PostScriptDictionary>();
-        dictionary.EnsureAccess(PostScriptAccessOperation.Read);
+        PostScriptDictionary dictionary = stack.PopReadable<PostScriptDictionary>();
 
         stack.Push(new PostScriptBoolean(dictionary.Find(key) != null));
     }
 
     private static void LengthOperator(PostScriptOperandStack stack)
     {
-        PostScriptToken operand = stack.Pop();
-        operand.EnsureAccess(PostScriptAccessOperation.Read);
+        PostScriptToken operand = stack.PopReadable<PostScriptToken>();
 
         int length = operand switch
         {

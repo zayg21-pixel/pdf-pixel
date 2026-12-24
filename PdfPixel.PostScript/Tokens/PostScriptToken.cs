@@ -19,6 +19,11 @@ public abstract class PostScriptToken : IEquatable<PostScriptToken>
     public bool IsExecutable { get; private protected set; }
 
     /// <summary>
+    /// Gets whether global objects can hold this one: it is a simple object or its value is in global memory.
+    /// </summary>
+    public virtual bool IsGlobal => true;
+
+    /// <summary>
     /// Performs a comparison (like IComparable) returning negative for less, zero for equal, positive for greater.
     /// Implementations must throw <see cref="PostScriptException"/> if comparison with the supplied token type is not supported.
     /// </summary>

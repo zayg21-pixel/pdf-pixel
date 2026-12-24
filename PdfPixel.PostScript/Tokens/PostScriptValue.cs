@@ -8,6 +8,11 @@ namespace PdfPixel.PostScript.Tokens;
 public abstract class PostScriptValue
 {
     /// <summary>
+    /// Gets whether the value is in global memory, which save and restore leave as it is.
+    /// </summary>
+    public bool IsGlobal { get; internal set; }
+
+    /// <summary>
     /// Gets the objects the value holds.
     /// </summary>
     public abstract IEnumerable<PostScriptToken> Children { get; }

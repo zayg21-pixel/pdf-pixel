@@ -86,7 +86,20 @@ public abstract class PostScriptCollection : PostScriptSequence
     public override void SetValue(PostScriptToken keyOrIndex, PostScriptToken value)
     {
         EnsureAccess(PostScriptAccessOperation.Modify);
-        Elements[GetIndex(keyOrIndex)] = value;
+        int index = GetIndex(keyOrIndex);
+        EnsureCanHold(value);
+
+        Elements[index] = value;
+    }
+
+    /// <summary>
+    /// Replaces the first elements.
+    /// </summary>
+    /// <param name="elements">The new elements, not more than there are.</param>
+    public void SetElements(in ReadOnlySpan<PostScriptToken> elements)
+    {
+        EnsureAccess(PostScriptAccessOperation.Modify);
+        StoreElements(elements, 0);
     }
 
     private protected abstract PostScriptCollection CreatePart(int index, int count, bool isPacked);
@@ -100,6 +113,16 @@ public abstract class PostScriptCollection : PostScriptSequence
             throw new PostScriptException(PostScriptError.TypeCheck, "object to copy into an array is not an array: " + source);
         }
 
-        collection.Elements.CopyTo(Elements.Slice(index));
+        StoreElements(collection.Elements, index);
+    }
+
+    private void StoreElements(in ReadOnlySpan<PostScriptToken> elements, int index)
+    {
+        foreach (PostScriptToken element in elements)
+        {
+            EnsureCanHold(element);
+        }
+
+        elements.CopyTo(Elements.Slice(index));
     }
 }

@@ -211,42 +211,54 @@ public partial class PostScriptEvaluator
 
     /// <summary>
     /// Completes an object of program text with what depends on the state in which the program reaches it:
-    /// the values of immediately evaluated names and the packing of procedures.
+    /// the values of immediately evaluated names, the packing of procedures and the memory of composite objects.
     /// </summary>
     private static PostScriptToken CompleteReadObject(PostScriptToken token, PostScriptExecutionState state)
     {
-        if (token is PostScriptImmediateName name)
-        {
-            return FindImmediateValue(name, state);
-        }
-
-        if (token is not PostScriptProcedure procedure)
-        {
-            return token;
-        }
-
         Stack<PostScriptProcedure> pending = [];
-        pending.Push(procedure);
+        PostScriptToken completedToken = CompleteReadElement(token, pending, state);
 
         while (pending.Count > 0)
         {
-            Span<PostScriptToken> elements = pending.Pop().Elements;
+            PostScriptProcedure procedure = pending.Pop();
+            Span<PostScriptToken> elements = procedure.Elements;
 
             for (int i = 0; i < elements.Length; i++)
             {
-                if (elements[i] is PostScriptImmediateName elementName)
-                {
-                    elements[i] = FindImmediateValue(elementName, state);
-                }
-                else if (elements[i] is PostScriptProcedure nested)
-                {
-                    elements[i] = (state.ArrayPacking) ? nested.ToPacked() : nested;
-                    pending.Push(nested);
-                }
+                PostScriptToken element = CompleteReadElement(elements[i], pending, state);
+                procedure.EnsureCanHold(element);
+                elements[i] = element;
             }
         }
 
-        return (state.ArrayPacking) ? procedure.ToPacked() : procedure;
+        return completedToken;
+    }
+
+    /// <summary>
+    /// Completes an object without the elements of a procedure, which it adds to the pending ones.
+    /// </summary>
+    private static PostScriptToken CompleteReadElement(PostScriptToken token, Stack<PostScriptProcedure> pending, PostScriptExecutionState state)
+    {
+        switch (token)
+        {
+            case PostScriptImmediateName name:
+            {
+                return FindImmediateValue(name, state);
+            }
+            case PostScriptProcedure procedure:
+            {
+                pending.Push(state.Allocate(procedure));
+                return (state.ArrayPacking) ? procedure.ToPacked() : procedure;
+            }
+            case PostScriptComposite composite:
+            {
+                return state.Allocate(composite);
+            }
+            default:
+            {
+                return token;
+            }
+        }
     }
 
     private static PostScriptToken FindImmediateValue(PostScriptImmediateName name, PostScriptExecutionState state)
@@ -366,8 +378,7 @@ public partial class PostScriptEvaluator
         PostScriptOperandStack stack = state.Stack;
         stack.Ensure(2);
         PostScriptProcedure procedure = PopExecutableProcedure(stack);
-        PostScriptToken composite = stack.Pop();
-        composite.EnsureAccess(PostScriptAccessOperation.Read);
+        PostScriptToken composite = stack.PopReadable<PostScriptToken>();
 
         state.LoopDepth++;
         switch (composite)

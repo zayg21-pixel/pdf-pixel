@@ -8,8 +8,7 @@ public partial class PostScriptEvaluator
 {
     private static void LoadElementsOperator(PostScriptOperandStack stack)
     {
-        PostScriptCollection array = stack.PopOfType<PostScriptCollection>();
-        array.EnsureAccess(PostScriptAccessOperation.Read);
+        PostScriptCollection array = stack.PopReadable<PostScriptCollection>();
 
         foreach (PostScriptToken element in array.Elements)
         {
@@ -22,18 +21,24 @@ public partial class PostScriptEvaluator
     private static void StoreElementsOperator(PostScriptOperandStack stack)
     {
         PostScriptCollection array = stack.PopOfType<PostScriptCollection>();
-        array.EnsureAccess(PostScriptAccessOperation.Modify);
-
-        stack.Pop(array.Length).CopyTo(array.Elements);
+        array.SetElements(stack.Pop(array.Length));
         stack.Push(array);
     }
 
-    private static void PackedArrayOperator(PostScriptOperandStack stack)
+    private static void PackedArrayOperator(PostScriptExecutionState state)
     {
-        int count = stack.PopNonNegativeInteger();
-        PostScriptArray array = new(stack.Pop(count));
+        int count = state.Stack.PopNonNegativeInteger();
+        PostScriptToken[] elements = state.Stack.Pop(count);
 
-        stack.Push(array.ToPacked());
+        state.Stack.Push(CreateArray(elements, state).ToPacked());
+    }
+
+    private static PostScriptArray CreateArray(PostScriptToken[] elements, PostScriptExecutionState state)
+    {
+        PostScriptArray array = state.Allocate(new PostScriptArray(elements.Length));
+        array.SetElements(elements);
+
+        return array;
     }
 
     /// <summary>
@@ -42,10 +47,9 @@ public partial class PostScriptEvaluator
     private static void StoreObjects(PostScriptOperandStack stack, PostScriptToken[] objects)
     {
         PostScriptCollection array = stack.PopOfType<PostScriptCollection>();
-        array.EnsureAccess(PostScriptAccessOperation.Modify);
         PostScriptSequence part = array.GetInterval(0, objects.Length);
 
-        objects.CopyTo(array.Elements);
+        array.SetElements(objects);
         stack.Push(part);
     }
 }

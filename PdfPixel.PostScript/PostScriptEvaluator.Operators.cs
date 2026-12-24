@@ -340,27 +340,27 @@ public partial class PostScriptEvaluator
             // Arrays, strings and dictionaries
             case PostScriptOperator.Array:
             {
-                stack.Push(new PostScriptArray(PopLength(stack)));
+                stack.Push(state.Allocate(new PostScriptArray(PopLength(stack))));
                 break;
             }
             case PostScriptOperator.ArrayEnd:
             {
-                stack.Push(new PostScriptArray(stack.PopToMark()));
+                stack.Push(CreateArray(stack.PopToMark(), state));
                 break;
             }
             case PostScriptOperator.String:
             {
-                stack.Push(new PostScriptString(new byte[PopLength(stack)]));
+                stack.Push(state.Allocate(new PostScriptString(new byte[PopLength(stack)])));
                 break;
             }
             case PostScriptOperator.Dict:
             {
-                stack.Push(new PostScriptDictionary(stack.PopNonNegativeInteger()));
+                stack.Push(state.Allocate(new PostScriptDictionary(stack.PopNonNegativeInteger())));
                 break;
             }
             case PostScriptOperator.DictionaryEnd:
             {
-                DictionaryEndOperator(stack);
+                DictionaryEndOperator(state);
                 break;
             }
             case PostScriptOperator.Get:
@@ -380,8 +380,7 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.MaxLength:
             {
-                PostScriptDictionary dictionary = stack.PopOfType<PostScriptDictionary>();
-                dictionary.EnsureAccess(PostScriptAccessOperation.Read);
+                PostScriptDictionary dictionary = stack.PopReadable<PostScriptDictionary>();
                 stack.Push(new PostScriptInteger(dictionary.Capacity));
                 break;
             }
@@ -393,9 +392,7 @@ public partial class PostScriptEvaluator
             // Dictionary stack
             case PostScriptOperator.Begin:
             {
-                PostScriptDictionary dictionary = stack.PopOfType<PostScriptDictionary>();
-                dictionary.EnsureAccess(PostScriptAccessOperation.Read);
-                state.Dictionaries.Push(dictionary);
+                state.Dictionaries.Push(stack.PopReadable<PostScriptDictionary>());
                 break;
             }
             case PostScriptOperator.End:
@@ -494,7 +491,7 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.PackedArray:
             {
-                PackedArrayOperator(stack);
+                PackedArrayOperator(state);
                 break;
             }
             case PostScriptOperator.SetPacking:
@@ -587,6 +584,54 @@ public partial class PostScriptEvaluator
             case PostScriptOperator.Restore:
             {
                 state.Restore(stack.PopOfType<PostScriptSave>());
+                break;
+            }
+            case PostScriptOperator.SetGlobal:
+            case PostScriptOperator.SetShared:
+            {
+                state.IsGlobalAllocation = stack.PopOfType<PostScriptBoolean>().BooleanValue;
+                break;
+            }
+            case PostScriptOperator.CurrentGlobal:
+            case PostScriptOperator.CurrentShared:
+            {
+                stack.Push(new PostScriptBoolean(state.IsGlobalAllocation));
+                break;
+            }
+            case PostScriptOperator.Gcheck:
+            case PostScriptOperator.Scheck:
+            {
+                stack.Push(new PostScriptBoolean(stack.Pop().IsGlobal));
+                break;
+            }
+            case PostScriptOperator.VmStatus:
+            {
+                MemoryStatusOperator(state);
+                break;
+            }
+            case PostScriptOperator.VmReclaim:
+            {
+                ReclaimMemoryOperator(stack);
+                break;
+            }
+            case PostScriptOperator.SetVmThreshold:
+            {
+                SetMemoryThresholdOperator(stack);
+                break;
+            }
+            case PostScriptOperator.DefineUserObject:
+            {
+                DefineUserObjectOperator(state);
+                break;
+            }
+            case PostScriptOperator.UndefineUserObject:
+            {
+                UndefineUserObjectOperator(state);
+                break;
+            }
+            case PostScriptOperator.ExecUserObject:
+            {
+                ExecuteUserObjectOperator(state);
                 break;
             }
             // Files

@@ -8,18 +8,26 @@ namespace PdfPixel.PostScript.Tokens;
 /// </summary>
 public sealed class PostScriptSave : PostScriptToken
 {
-    internal PostScriptSave(Dictionary<PostScriptValue, PostScriptValue> values, bool arrayPacking)
+    internal PostScriptSave(Dictionary<PostScriptValue, PostScriptValue> values, bool arrayPacking, bool isGlobalAllocation)
     {
         Values = values;
         ArrayPacking = arrayPacking;
+        IsGlobalAllocation = isGlobalAllocation;
     }
 
     /// <summary>
-    /// Gets the values of the composite objects that existed, each with its copy.
+    /// Returns false: a save object is always in local memory.
+    /// </summary>
+    public override bool IsGlobal => false;
+
+    /// <summary>
+    /// Gets the values of the local composite objects that existed, each with its copy.
     /// </summary>
     internal Dictionary<PostScriptValue, PostScriptValue> Values { get; }
 
     internal bool ArrayPacking { get; }
+
+    internal bool IsGlobalAllocation { get; }
 
     /// <summary>
     /// Returns the diagnostic string "Save".

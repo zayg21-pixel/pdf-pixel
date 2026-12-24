@@ -135,7 +135,11 @@ public sealed class PostScriptDictionary : PostScriptComposite
             throw new PostScriptException(PostScriptError.TypeCheck, "dictionary key is the null object");
         }
 
-        _value.Entries[GetKey(keyOrIndex)] = value;
+        PostScriptToken key = GetKey(keyOrIndex);
+        EnsureCanHold(key);
+        EnsureCanHold(value);
+
+        _value.Entries[key] = value;
     }
 
     /// <summary>
@@ -168,6 +172,11 @@ public sealed class PostScriptDictionary : PostScriptComposite
         }
 
         EnsureAccess(PostScriptAccessOperation.Modify);
+
+        foreach (PostScriptToken child in source._value.Children)
+        {
+            EnsureCanHold(child);
+        }
 
         // A dictionary copied into itself already has all entries.
         if (!ReferenceEquals(_value, source._value))

@@ -27,6 +27,7 @@ internal sealed class PostScriptExecutionState
         PostScriptDictionary internalDictionary,
         PostScriptDictionary resources)
     {
+        UserDictionary = userDictionary;
         InternalDictionary = internalDictionary;
         Resources = resources;
         Dictionaries = new PostScriptDictionaryStack(systemDictionary, globalDictionary, userDictionary);
@@ -46,6 +47,8 @@ internal sealed class PostScriptExecutionState
     /// Gets the execution stack.
     /// </summary>
     public PostScriptExecutionStack ExecutedObjects { get; } = new();
+
+    public PostScriptDictionary UserDictionary { get; }
 
     public PostScriptDictionary InternalDictionary { get; }
 
@@ -72,6 +75,16 @@ internal sealed class PostScriptExecutionState
     public bool ArrayPacking { get; set; }
 
     /// <summary>
+    /// Gets or sets whether new composite objects are global.
+    /// </summary>
+    public bool IsGlobalAllocation { get; set; }
+
+    /// <summary>
+    /// Gets the number of save objects that can be restored.
+    /// </summary>
+    public int SaveDepth => _saves.Count;
+
+    /// <summary>
     /// Gets or sets whether the program has closed its own file, which ends it.
     /// </summary>
     public bool IsFileClosed { get; set; }
@@ -87,12 +100,24 @@ internal sealed class PostScriptExecutionState
     }
 
     /// <summary>
+    /// Makes a new object global or local, as the allocation mode requires. Objects are stored in it only after that.
+    /// </summary>
+    /// <typeparam name="T">Type of the object.</typeparam>
+    /// <param name="composite">The new object.</param>
+    /// <returns>The same object.</returns>
+    public T Allocate<T>(T composite) where T : PostScriptComposite
+    {
+        composite.SharedValue.IsGlobal = IsGlobalAllocation;
+        return composite;
+    }
+
+    /// <summary>
     /// Creates a snapshot of everything <see cref="Restore"/> resets.
     /// </summary>
     /// <returns>The save object.</returns>
     public PostScriptSave Save()
     {
-        PostScriptSave save = new(CopyValues(), ArrayPacking);
+        PostScriptSave save = new(CopyLocalValues(), ArrayPacking, IsGlobalAllocation);
         _saves.Add(save);
 
         return save;
@@ -126,6 +151,7 @@ internal sealed class PostScriptExecutionState
         }
 
         ArrayPacking = save.ArrayPacking;
+        IsGlobalAllocation = save.IsGlobalAllocation;
         _saves.RemoveRange(index, _saves.Count - index);
     }
 
@@ -143,21 +169,26 @@ internal sealed class PostScriptExecutionState
     }
 
     /// <summary>
-    /// Copies the values of all composite objects the program can reach.
+    /// Copies the values of all local composite objects the program can reach.
     /// </summary>
-    private Dictionary<PostScriptValue, PostScriptValue> CopyValues()
+    private Dictionary<PostScriptValue, PostScriptValue> CopyLocalValues()
     {
         Dictionary<PostScriptValue, PostScriptValue> values = [];
+        HashSet<PostScriptValue> visited = [];
         Stack<PostScriptToken> pending = new(GetStackObjects());
         pending.Push(Resources);
         pending.Push(InternalDictionary);
 
         while (pending.Count > 0)
         {
-            if (pending.Pop() is PostScriptComposite composite && !values.ContainsKey(composite.SharedValue))
+            if (pending.Pop() is PostScriptComposite composite && visited.Add(composite.SharedValue))
             {
-                values.Add(composite.SharedValue, composite.SharedValue.Clone());
+                if (!composite.IsGlobal)
+                {
+                    values.Add(composite.SharedValue, composite.SharedValue.Clone());
+                }
 
+                // The system dictionary is global and still holds local dictionaries.
                 foreach (PostScriptToken child in composite.SharedValue.Children)
                 {
                     pending.Push(child);
@@ -173,7 +204,7 @@ internal sealed class PostScriptExecutionState
         return token switch
         {
             PostScriptSave save => _saves.IndexOf(save) > saveIndex,
-            PostScriptComposite composite => !_saves[saveIndex].Values.ContainsKey(composite.SharedValue),
+            PostScriptComposite composite => !composite.IsGlobal && !_saves[saveIndex].Values.ContainsKey(composite.SharedValue),
             _ => false
         };
     }
