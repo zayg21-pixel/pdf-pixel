@@ -14,11 +14,25 @@ public abstract class PostScriptCollection : PostScriptSequence
         Value = new PostScriptArrayValue(elements);
     }
 
-    private protected PostScriptCollection(PostScriptCollection source)
-        : base(source)
+    /// <summary>
+    /// Initializes a part of another object, sharing its elements. A packed array is at least read-only.
+    /// </summary>
+    private protected PostScriptCollection(PostScriptCollection source, int index, int count, bool isPacked)
+        : base(source, index, count)
     {
         Value = source.Value;
+        IsPacked = isPacked;
+
+        if (isPacked && AccessLevel < PostScriptAccess.ReadOnly)
+        {
+            AccessLevel = PostScriptAccess.ReadOnly;
+        }
     }
+
+    /// <summary>
+    /// Gets whether this is a packed array, which cannot be modified.
+    /// </summary>
+    public bool IsPacked { get; }
 
     /// <summary>
     /// Gets the elements.
@@ -29,6 +43,12 @@ public abstract class PostScriptCollection : PostScriptSequence
     public override PostScriptValue SharedValue => Value;
 
     private protected PostScriptArrayValue Value { get; }
+
+    /// <summary>
+    /// Returns this object as a packed array. The objects in it are left as they are.
+    /// </summary>
+    /// <returns>The packed array, sharing its elements with this object.</returns>
+    public PostScriptCollection ToPacked() => CreatePart(0, Length, isPacked: true);
 
     /// <summary>
     /// Returns true only when <paramref name="other"/> is the same part of the same shared elements.
@@ -68,6 +88,10 @@ public abstract class PostScriptCollection : PostScriptSequence
         EnsureAccess(PostScriptAccessOperation.Modify);
         Elements[GetIndex(keyOrIndex)] = value;
     }
+
+    private protected abstract PostScriptCollection CreatePart(int index, int count, bool isPacked);
+
+    private protected override PostScriptSequence CreateInterval(int index, int count) => CreatePart(index, count, IsPacked);
 
     private protected override void CopyElements(PostScriptSequence source, int index)
     {

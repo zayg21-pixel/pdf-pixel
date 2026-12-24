@@ -17,6 +17,7 @@ public partial class PostScriptEvaluator
             PostScriptInteger => "integertype",
             PostScriptReal => "realtype",
             PostScriptBoolean => "booleantype",
+            PostScriptCollection { IsPacked: true } => "packedarraytype",
             PostScriptCollection => "arraytype",
             PostScriptString or PostScriptBinaryString => "stringtype",
             PostScriptDictionary => "dicttype",

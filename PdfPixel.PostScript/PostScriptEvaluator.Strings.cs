@@ -76,8 +76,9 @@ public partial class PostScriptEvaluator
         stack.Push(text.GetInterval(start, length));
     }
 
-    private void TokenOperator(PostScriptOperandStack stack)
+    private void TokenOperator(PostScriptExecutionState state)
     {
+        PostScriptOperandStack stack = state.Stack;
         PostScriptString text = PopReadableString(stack);
         PostScriptTokenizer tokenizer = new(_logger);
         int position = 0;
@@ -91,7 +92,7 @@ public partial class PostScriptEvaluator
         if (token != null)
         {
             stack.Push(text.GetInterval(position, text.Length - position));
-            stack.Push(token);
+            stack.Push(ApplyPacking(token, state));
         }
 
         stack.Push(new PostScriptBoolean(token != null));

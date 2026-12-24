@@ -8,7 +8,7 @@ public class ArrayOperatorTests
     [InlineData("3 array", "[null null null]")]
 
     [InlineData("[5 4 3]", "[5 4 3]")]
-    [InlineData("mark 5 4 3 counttomark array astore exch pop", "[5 4 3]", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("mark 5 4 3 counttomark array astore exch pop", "[5 4 3]")]
     [InlineData("[1 2 add]", "[3]")]
     [InlineData("[", "mark")]
 
@@ -36,9 +36,17 @@ public class ArrayOperatorTests
     [InlineData("/ar [5 8 2 7 3] def ar 1 [(a) (b) (c)] putinterval ar", "[5 (a) (b) (c) 3]")]
     [InlineData("/ar [1 2 3] def ar 0 {4 5} putinterval ar", "[4 5 3]")]
 
-    [InlineData("(a) (bcd) (ef) 3 array astore", "[(a) (bcd) (ef)]", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("(a) (bcd) (ef) 3 array astore", "[(a) (bcd) (ef)]")]
+    [InlineData("1 2 3 2 array astore", "1 [2 3]")]
+    [InlineData("1 0 array astore", "1 []")]
+    [InlineData("/a [1 2 3] def 8 9 a 1 2 getinterval astore pop a", "[1 8 9]")]
+    [InlineData("1 2 {3 4} astore", "{1 2}")]
 
-    [InlineData("[23 (ab) -6] aload", "23 (ab) -6 [23 (ab) -6]", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("[23 (ab) -6] aload", "23 (ab) -6 [23 (ab) -6]")]
+    [InlineData("5 [] aload", "5 []")]
+    [InlineData("{1 add} aload", "1 add {1 add}")]
+    [InlineData("[1 2 3 4] 1 2 getinterval aload", "2 3 [2 3]")]
+    [InlineData("[1 2] readonly aload pop", "1 2")]
 
     [InlineData("/a1 [1 2 3] def a1 dup length array copy", "[1 2 3]")]
     [InlineData("[1 2] [7 8 9] copy", "[1 2]")]
@@ -47,13 +55,33 @@ public class ArrayOperatorTests
     [InlineData("0 [13 29 3 -8 21] {add} forall", "58")]
     [InlineData("[1 2 3] {dup 2 eq {exit} if} forall", "1 2")]
 
-    [InlineData("1 2 3 3 packedarray aload pop", "1 2 3", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("1 2 3 3 packedarray type", "packedarraytype", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("1 2 2 packedarray length", "2", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("1 2 2 packedarray 1 get", "2", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("0 1 2 2 packedarray {add} forall", "3", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("currentpacking", "false", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("true setpacking currentpacking", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("1 2 3 3 packedarray aload pop", "1 2 3")]
+    [InlineData("1 2 3 3 packedarray type", "packedarraytype")]
+    [InlineData("1 2 2 packedarray length", "2")]
+    [InlineData("1 2 2 packedarray 1 get", "2")]
+    [InlineData("0 1 2 2 packedarray {add} forall", "3")]
+    [InlineData("1 2 3 2 packedarray", "1 [2 3]")]
+    [InlineData("1 1 packedarray dup xcheck exch dup rcheck exch wcheck", "false true false")]
+    [InlineData("1 2 3 3 packedarray 1 2 getinterval dup type", "[2 3] packedarraytype")]
+    [InlineData("1 2 2 packedarray cvx dup type exch exec", "packedarraytype 1 2")]
+    [InlineData("1 2 2 packedarray 3 array copy", "[1 2]")]
+    [InlineData("/a [1 2 3] def a 0 8 9 2 packedarray putinterval a", "[8 9 3]")]
+
+    [InlineData("currentpacking", "false")]
+    [InlineData("true setpacking currentpacking", "true")]
+    [InlineData("save true setpacking restore currentpacking", "false")]
+    [InlineData("true setpacking {1} type", "packedarraytype")]
+    [InlineData("true setpacking {1 {2}} 1 get type", "packedarraytype")]
+    [InlineData("true setpacking {1} wcheck", "false")]
+    [InlineData("true setpacking {1 2} exec", "1 2")]
+    [InlineData("true setpacking [1] type", "arraytype")]
+    [InlineData("true setpacking {1} false setpacking {2} type exch type", "arraytype packedarraytype")]
+    [InlineData("/f {true setpacking {1} type} def f", "arraytype")]
+    [InlineData("true setpacking ({1} type) cvx exec", "packedarraytype")]
+    [InlineData("(true setpacking {1} type) cvx exec", "packedarraytype")]
+    [InlineData("true setpacking ({1}) token pop type exch pop", "packedarraytype")]
+    [InlineData("true setpacking /f {{1 2 add} exec} bind def /add {sub} def f", "3")]
+    [InlineData("/f {1 2 add} readonly bind def /add {sub} def f", "-1")]
     public void Result(string program, string operands) => Assert.Equal(operands, PostScriptProgram.Run(program));
 
     [Theory]
@@ -74,13 +102,24 @@ public class ArrayOperatorTests
     [InlineData("[1 2] 1 [3 4] putinterval")]
     [InlineData("[1 2] 0 (a) putinterval")]
 
-    [InlineData("1 3 array astore", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("1 3 array astore")]
+    [InlineData("1 2 2 array readonly astore")]
+    [InlineData("1 2 3 4 2 packedarray astore")]
+    [InlineData("1 (a) astore")]
+
+    [InlineData("(ab) aload")]
+    [InlineData("[1] noaccess aload")]
 
     [InlineData("[1 2] 1 array copy")]
 
     [InlineData("5 {} forall")]
 
-    [InlineData("1 2 2 packedarray 0 5 put", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("5 setpacking", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("1 2 2 packedarray 0 5 put")]
+    [InlineData("1 2 packedarray")]
+    [InlineData("1 -1 packedarray")]
+    [InlineData("1 1.0 packedarray")]
+    [InlineData("[1] 2 1 packedarray copy")]
+    [InlineData("true setpacking {1} 0 2 put")]
+    [InlineData("5 setpacking")]
     public void Error(string program) => Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));
 }

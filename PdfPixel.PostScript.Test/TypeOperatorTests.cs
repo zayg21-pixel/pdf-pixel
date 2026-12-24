@@ -18,7 +18,7 @@ public class TypeOperatorTests
     [InlineData("mark type", "marktype")]
     [InlineData("save type", "savetype")]
     [InlineData("/add load type", "operatortype")]
-    [InlineData("0 packedarray type", "packedarraytype", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("0 packedarray type", "packedarraytype")]
     [InlineData("currentfile type", "filetype")]
     [InlineData("gstate type", "gstatetype", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("5 type xcheck", "true")]

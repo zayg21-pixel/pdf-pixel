@@ -17,17 +17,21 @@ public sealed class PostScriptProcedure : PostScriptCollection
         IsExecutable = true;
     }
 
-    internal PostScriptProcedure(PostScriptArray array)
-        : base(array)
+    internal PostScriptProcedure(PostScriptCollection source, int index, int count, bool isPacked)
+        : base(source, index, count, isPacked)
     {
         IsExecutable = true;
     }
 
     /// <inheritdoc />
-    public override PostScriptToken WithExecutable(bool isExecutable) => isExecutable ? this : new PostScriptArray(this);
+    public override PostScriptToken WithExecutable(bool isExecutable)
+        => isExecutable ? this : new PostScriptArray(this, 0, Length, IsPacked);
 
     /// <summary>
     /// Returns a diagnostic string showing the token count and current access level.
     /// </summary>
     public override string ToString() => "Procedure(count=" + Length + ", access=" + AccessLevel + ")";
+
+    private protected override PostScriptCollection CreatePart(int index, int count, bool isPacked)
+        => new PostScriptProcedure(this, index, count, isPacked);
 }

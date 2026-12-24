@@ -26,8 +26,8 @@ public sealed class PostScriptArray : PostScriptCollection
     {
     }
 
-    internal PostScriptArray(PostScriptProcedure procedure)
-        : base(procedure)
+    internal PostScriptArray(PostScriptCollection source, int index, int count, bool isPacked)
+        : base(source, index, count, isPacked)
     {
     }
 
@@ -37,5 +37,9 @@ public sealed class PostScriptArray : PostScriptCollection
     public override string ToString() => "Array(count=" + Length + ")";
 
     /// <inheritdoc />
-    public override PostScriptToken WithExecutable(bool isExecutable) => isExecutable ? new PostScriptProcedure(this) : this;
+    public override PostScriptToken WithExecutable(bool isExecutable)
+        => isExecutable ? new PostScriptProcedure(this, 0, Length, IsPacked) : this;
+
+    private protected override PostScriptCollection CreatePart(int index, int count, bool isPacked)
+        => new PostScriptArray(this, index, count, isPacked);
 }

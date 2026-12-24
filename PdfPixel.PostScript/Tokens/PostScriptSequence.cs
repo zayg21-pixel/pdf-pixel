@@ -9,22 +9,25 @@ public abstract class PostScriptSequence : PostScriptComposite
 {
     private protected PostScriptSequence(int length) => Length = length;
 
-    private protected PostScriptSequence(PostScriptSequence source)
+    /// <summary>
+    /// Initializes a part of another object, with the same access.
+    /// </summary>
+    private protected PostScriptSequence(PostScriptSequence source, int index, int count)
     {
-        Offset = source.Offset;
-        Length = source.Length;
+        Offset = source.Offset + index;
+        Length = count;
         AccessLevel = source.AccessLevel;
     }
 
     /// <summary>
     /// Gets the number of elements.
     /// </summary>
-    public int Length { get; private set; }
+    public int Length { get; }
 
     /// <summary>
     /// Gets the index of the first element in the shared value.
     /// </summary>
-    private protected int Offset { get; private set; }
+    private protected int Offset { get; }
 
     /// <summary>
     /// Returns a part of this object. Throws when the part is out of range.
@@ -37,11 +40,7 @@ public abstract class PostScriptSequence : PostScriptComposite
         EnsureAccess(PostScriptAccessOperation.Read);
         EnsureInterval(index, count);
 
-        var interval = (PostScriptSequence)MemberwiseClone();
-        interval.Offset += index;
-        interval.Length = count;
-
-        return interval;
+        return CreateInterval(index, count);
     }
 
     /// <summary>
@@ -73,6 +72,8 @@ public abstract class PostScriptSequence : PostScriptComposite
         PutInterval(0, source);
         return GetInterval(0, source.Length);
     }
+
+    private protected abstract PostScriptSequence CreateInterval(int index, int count);
 
     /// <summary>
     /// Copies elements that fit. Throws when the elements of the source are of another kind.

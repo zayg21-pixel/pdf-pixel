@@ -63,14 +63,14 @@ public partial class PostScriptEvaluator
         state.Dictionaries.Pop();
     }
 
-    private void InternalDictOperator(PostScriptOperandStack stack)
+    private static void InternalDictOperator(PostScriptExecutionState state)
     {
-        if (stack.PopInteger() != InternalDictionaryKey)
+        if (state.Stack.PopInteger() != InternalDictionaryKey)
         {
             throw new PostScriptException(PostScriptError.InvalidAccess, "wrong key of the internal dictionary");
         }
 
-        stack.Push(_internalDict);
+        state.Stack.Push(state.InternalDictionary);
     }
 
     private static void DictionaryEndOperator(PostScriptOperandStack stack)

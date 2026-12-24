@@ -14,15 +14,27 @@ internal sealed class PostScriptExecutionState
 
     private readonly List<PostScriptToken> _executionStack = [];
 
+    // The save objects that can be restored, the oldest one first.
+    private readonly List<PostScriptSave> _saves = [];
+
     /// <summary>
     /// Initializes the state of a program that is not started.
     /// </summary>
     /// <param name="stack">The operand stack of the program.</param>
     /// <param name="systemDictionary">The dictionary at the bottom of the dictionary stack.</param>
     /// <param name="userDictionary">The dictionary above it.</param>
-    public PostScriptExecutionState(PostScriptOperandStack stack, PostScriptDictionary systemDictionary, PostScriptDictionary userDictionary)
+    /// <param name="internalDictionary">The dictionary of the internaldict operator.</param>
+    /// <param name="resources">The resource categories, each a dictionary of its instances.</param>
+    public PostScriptExecutionState(
+        PostScriptOperandStack stack,
+        PostScriptDictionary systemDictionary,
+        PostScriptDictionary userDictionary,
+        PostScriptDictionary internalDictionary,
+        PostScriptDictionary resources)
     {
         Stack = stack;
+        InternalDictionary = internalDictionary;
+        Resources = resources;
         Dictionaries.Push(systemDictionary);
         Dictionaries.Push(userDictionary);
     }
@@ -37,10 +49,9 @@ internal sealed class PostScriptExecutionState
     /// </summary>
     public Stack<PostScriptDictionary> Dictionaries { get; } = [];
 
-    /// <summary>
-    /// Gets the save objects that can be restored, the oldest one first.
-    /// </summary>
-    public List<PostScriptSave> Saves { get; } = [];
+    public PostScriptDictionary InternalDictionary { get; }
+
+    public PostScriptDictionary Resources { get; }
 
     /// <summary>
     /// Gets or sets whether the program is continued.
@@ -53,6 +64,11 @@ internal sealed class PostScriptExecutionState
     public int LoopDepth { get; set; }
 
     public int ExecutionDepth => _executionStack.Count;
+
+    /// <summary>
+    /// Gets or sets whether procedures in program text are read as packed arrays.
+    /// </summary>
+    public bool ArrayPacking { get; set; }
 
     /// <summary>
     /// Gets or sets whether the program has closed its own file, which ends it.
@@ -74,25 +90,46 @@ internal sealed class PostScriptExecutionState
     public PostScriptToken? FindValue(PostScriptToken key) => FindDictionary(key)?.Find(key);
 
     /// <summary>
-    /// Returns the objects on the operand, dictionary and execution stacks.
+    /// Creates a snapshot of everything <see cref="Restore"/> resets.
     /// </summary>
-    /// <returns>The objects of all stacks.</returns>
-    public IEnumerable<PostScriptToken> GetStackObjects()
+    /// <returns>The save object.</returns>
+    public PostScriptSave Save()
     {
-        for (int i = 0; i < Stack.Count; i++)
+        PostScriptSave save = new(CopyValues(), ArrayPacking);
+        _saves.Add(save);
+
+        return save;
+    }
+
+    /// <summary>
+    /// Resets the state to a snapshot. The snapshot and the newer ones cannot be used again.
+    /// Throws when that already happened, or when a stack holds an object newer than the snapshot.
+    /// </summary>
+    /// <param name="save">The save object, not on the operand stack any more.</param>
+    public void Restore(PostScriptSave save)
+    {
+        int index = _saves.IndexOf(save);
+
+        if (index < 0)
         {
-            yield return Stack[i];
+            throw new PostScriptException(PostScriptError.InvalidRestore, "save object is not valid any more");
         }
 
-        foreach (PostScriptDictionary dictionary in Dictionaries)
+        foreach (PostScriptToken token in GetStackObjects())
         {
-            yield return dictionary;
+            if (IsNewer(token, index))
+            {
+                throw new PostScriptException(PostScriptError.InvalidRestore, "a stack holds an object newer than the save object: " + token);
+            }
         }
 
-        foreach (PostScriptToken token in _executionStack)
+        foreach (KeyValuePair<PostScriptValue, PostScriptValue> entry in save.Values)
         {
-            yield return token;
+            entry.Key.Restore(entry.Value);
         }
+
+        ArrayPacking = save.ArrayPacking;
+        _saves.RemoveRange(index, _saves.Count - index);
     }
 
     /// <summary>
@@ -129,6 +166,63 @@ internal sealed class PostScriptExecutionState
         if (Status == PostScriptExecutionStatus.Exit)
         {
             Status = PostScriptExecutionStatus.Running;
+        }
+    }
+
+    /// <summary>
+    /// Copies the values of all composite objects the program can reach.
+    /// </summary>
+    private Dictionary<PostScriptValue, PostScriptValue> CopyValues()
+    {
+        Dictionary<PostScriptValue, PostScriptValue> values = [];
+        Stack<PostScriptToken> pending = new(GetStackObjects());
+        pending.Push(Resources);
+        pending.Push(InternalDictionary);
+
+        while (pending.Count > 0)
+        {
+            if (pending.Pop() is PostScriptComposite composite && !values.ContainsKey(composite.SharedValue))
+            {
+                values.Add(composite.SharedValue, composite.SharedValue.Clone());
+
+                foreach (PostScriptToken child in composite.SharedValue.Children)
+                {
+                    pending.Push(child);
+                }
+            }
+        }
+
+        return values;
+    }
+
+    private bool IsNewer(PostScriptToken token, int saveIndex)
+    {
+        return token switch
+        {
+            PostScriptSave save => _saves.IndexOf(save) > saveIndex,
+            PostScriptComposite composite => !_saves[saveIndex].Values.ContainsKey(composite.SharedValue),
+            _ => false
+        };
+    }
+
+    /// <summary>
+    /// Returns the objects on the operand, dictionary and execution stacks.
+    /// </summary>
+    private IEnumerable<PostScriptToken> GetStackObjects()
+    {
+        for (int i = 0; i < Stack.Count; i++)
+        {
+            yield return Stack[i];
+        }
+
+        foreach (PostScriptDictionary dictionary in Dictionaries)
+        {
+            yield return dictionary;
+        }
+
+        foreach (PostScriptToken token in _executionStack)
+        {
+            yield return token;
         }
     }
 }

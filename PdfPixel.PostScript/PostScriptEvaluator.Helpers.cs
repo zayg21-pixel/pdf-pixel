@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.PostScript.Tokens;
-using System.Collections.Generic;
 
 namespace PdfPixel.PostScript;
 
@@ -53,52 +52,5 @@ public partial class PostScriptEvaluator
         }
 
         state.Stack.Push(value);
-    }
-
-    private void SaveOperator(PostScriptExecutionState state)
-    {
-        PostScriptSave save = new();
-        save.Add(_resources);
-        save.Add(_internalDict);
-
-        foreach (PostScriptToken token in state.GetStackObjects())
-        {
-            save.Add(token);
-        }
-
-        state.Saves.Add(save);
-        state.Stack.Push(save);
-    }
-
-    private static void RestoreOperator(PostScriptExecutionState state)
-    {
-        List<PostScriptSave> saves = state.Saves;
-        PostScriptSave save = state.Stack.PopOfType<PostScriptSave>();
-        int saveIndex = saves.IndexOf(save);
-
-        if (saveIndex < 0)
-        {
-            throw new PostScriptException(PostScriptError.InvalidRestore, "save object is not valid any more");
-        }
-
-        foreach (PostScriptToken token in state.GetStackObjects())
-        {
-            EnsureNotNewer(token, saves, saveIndex);
-        }
-
-        save.Restore();
-        saves.RemoveRange(saveIndex, saves.Count - saveIndex);
-    }
-
-    private static void EnsureNotNewer(PostScriptToken token, List<PostScriptSave> saves, int saveIndex)
-    {
-        bool isNewer = (token is PostScriptSave save)
-            ? saves.IndexOf(save) >= saveIndex
-            : !saves[saveIndex].Contains(token);
-
-        if (isNewer)
-        {
-            throw new PostScriptException(PostScriptError.InvalidRestore, "a stack holds an object newer than the save object: " + token);
-        }
     }
 }

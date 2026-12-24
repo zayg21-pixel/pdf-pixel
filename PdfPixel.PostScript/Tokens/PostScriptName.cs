@@ -119,7 +119,12 @@ public readonly struct PostScriptName : IEquatable<PostScriptName>
         ["putinterval"] = PostScriptOperator.PutInterval,
         ["search"] = PostScriptOperator.Search,
         ["anchorsearch"] = PostScriptOperator.AnchorSearch,
-        ["token"] = PostScriptOperator.Token
+        ["token"] = PostScriptOperator.Token,
+        ["aload"] = PostScriptOperator.Aload,
+        ["astore"] = PostScriptOperator.Astore,
+        ["packedarray"] = PostScriptOperator.PackedArray,
+        ["setpacking"] = PostScriptOperator.SetPacking,
+        ["currentpacking"] = PostScriptOperator.CurrentPacking
     };
 
     /// <summary>

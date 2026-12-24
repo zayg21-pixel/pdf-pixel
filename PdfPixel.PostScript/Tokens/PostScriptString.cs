@@ -20,6 +20,13 @@ public sealed class PostScriptString : PostScriptSequence
         _value = new PostScriptStringValue(value);
     }
 
+    private PostScriptString(PostScriptString source, int index, int count)
+        : base(source, index, count)
+    {
+        _value = source._value;
+        IsExecutable = source.IsExecutable;
+    }
+
     /// <summary>
     /// Gets the raw byte data of this PostScript string.
     /// </summary>
@@ -167,6 +174,8 @@ public sealed class PostScriptString : PostScriptSequence
 
         Data[index] = (byte)item;
     }
+
+    private protected override PostScriptSequence CreateInterval(int index, int count) => new PostScriptString(this, index, count);
 
     private protected override void CopyElements(PostScriptSequence source, int index)
     {

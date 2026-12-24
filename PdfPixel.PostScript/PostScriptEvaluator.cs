@@ -125,11 +125,11 @@ public partial class PostScriptEvaluator
 
         // Programs only read the system dictionary.
         _systemDict.WithAccess(PostScriptAccess.ReadOnly);
-        PostScriptExecutionState state = new(stack, _systemDict, _userDict);
+        PostScriptExecutionState state = new(stack, _systemDict, _userDict, _internalDict, _resources);
 
         for (int i = 0; i < _tokens.Count && !state.IsFileClosed && state.Status == PostScriptExecutionStatus.Running; i++)
         {
-            EvaluateToken(_tokens[i], state);
+            EvaluateToken(ApplyPacking(_tokens[i], state), state);
         }
 
         if (!state.IsFileClosed)
@@ -203,7 +203,6 @@ public partial class PostScriptEvaluator
         {
             // TODO: [MEDIUM] implement the missing operators that need no files or graphics.
             // Can be implemented fully:
-            //   Arrays: aload, astore, packedarray, setpacking, currentpacking
             //   Dictionaries: store, undef, countdictstack, dictstack, cleardictstack, globaldict, statusdict,
             //     errordict, $error
             //   Fonts: findfont, undefinefont, scalefont, makefont, composefont, findencoding, ISOLatin1Encoding,

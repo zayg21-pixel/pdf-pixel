@@ -416,7 +416,7 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.InternalDict:
             {
-                InternalDictOperator(stack);
+                InternalDictOperator(state);
                 break;
             }
             // Parts of strings and arrays
@@ -442,7 +442,33 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.Token:
             {
-                TokenOperator(stack);
+                TokenOperator(state);
+                break;
+            }
+            // Whole arrays and packed arrays
+            case PostScriptOperator.Aload:
+            {
+                LoadElementsOperator(stack);
+                break;
+            }
+            case PostScriptOperator.Astore:
+            {
+                StoreElementsOperator(stack);
+                break;
+            }
+            case PostScriptOperator.PackedArray:
+            {
+                PackedArrayOperator(stack);
+                break;
+            }
+            case PostScriptOperator.SetPacking:
+            {
+                state.ArrayPacking = stack.PopOfType<PostScriptBoolean>().BooleanValue;
+                break;
+            }
+            case PostScriptOperator.CurrentPacking:
+            {
+                stack.Push(new PostScriptBoolean(state.ArrayPacking));
                 break;
             }
             // Types and access
@@ -519,12 +545,12 @@ public partial class PostScriptEvaluator
             // Memory
             case PostScriptOperator.Save:
             {
-                SaveOperator(state);
+                stack.Push(state.Save());
                 break;
             }
             case PostScriptOperator.Restore:
             {
-                RestoreOperator(state);
+                state.Restore(stack.PopOfType<PostScriptSave>());
                 break;
             }
             // Files

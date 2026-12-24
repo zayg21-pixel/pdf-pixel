@@ -29,8 +29,7 @@ public partial class PostScriptEvaluator
 
         Stack<PostScriptProcedure> pending = [];
 
-        // Procedures with reduced access are left as they are.
-        if (operand is PostScriptProcedure { AccessLevel: PostScriptAccess.Normal } procedure)
+        if (operand is PostScriptProcedure procedure && CanBind(procedure))
         {
             pending.Push(procedure);
         }
@@ -48,7 +47,7 @@ public partial class PostScriptEvaluator
                         tokens[i] = builtIn;
                     }
                 }
-                else if (tokens[i] is PostScriptProcedure { AccessLevel: PostScriptAccess.Normal } nested)
+                else if (tokens[i] is PostScriptProcedure nested && CanBind(nested))
                 {
                     tokens[i] = nested.WithAccess(PostScriptAccess.ReadOnly);
                     pending.Push(nested);
@@ -56,6 +55,11 @@ public partial class PostScriptEvaluator
             }
         }
     }
+
+    /// <summary>
+    /// Returns whether bind changes a procedure. The access of packed arrays does not matter.
+    /// </summary>
+    private static bool CanBind(PostScriptProcedure procedure) => procedure.IsPacked || procedure.AccessLevel == PostScriptAccess.Normal;
 
     private static void ExitOperator(PostScriptExecutionState state)
     {
@@ -170,7 +174,13 @@ public partial class PostScriptEvaluator
         state.EnterExecution(text);
 
         PostScriptTokenizer tokenizer = new(_logger);
-        EvaluateTokens(tokenizer.Tokenize(text.Data).ToArray(), state);
+        List<PostScriptToken> tokens = tokenizer.Tokenize(text.Data);
+
+        for (int i = 0; i < tokens.Count && state.Status == PostScriptExecutionStatus.Running; i++)
+        {
+            EvaluateToken(ApplyPacking(tokens[i], state), state);
+        }
+
         RaiseTokenizationError(tokenizer, text, state);
 
         state.LeaveExecution();

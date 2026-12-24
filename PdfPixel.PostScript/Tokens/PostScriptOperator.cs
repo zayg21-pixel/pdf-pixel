@@ -558,5 +558,30 @@ public enum PostScriptOperator
     /// <summary>
     /// The <c>token</c> operator.
     /// </summary>
-    Token
+    Token,
+
+    /// <summary>
+    /// The <c>aload</c> operator.
+    /// </summary>
+    Aload,
+
+    /// <summary>
+    /// The <c>astore</c> operator.
+    /// </summary>
+    Astore,
+
+    /// <summary>
+    /// The <c>packedarray</c> operator.
+    /// </summary>
+    PackedArray,
+
+    /// <summary>
+    /// The <c>setpacking</c> operator.
+    /// </summary>
+    SetPacking,
+
+    /// <summary>
+    /// The <c>currentpacking</c> operator.
+    /// </summary>
+    CurrentPacking
 }

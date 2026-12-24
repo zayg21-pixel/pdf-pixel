@@ -62,6 +62,24 @@ public sealed class PostScriptOperandStack
     }
 
     /// <summary>
+    /// Removes and returns the top operands.
+    /// </summary>
+    /// <param name="count">Number of operands to remove.</param>
+    /// <returns>The removed operands, the lowest one first.</returns>
+    public PostScriptToken[] Pop(int count)
+    {
+        Ensure(count);
+        var operands = new PostScriptToken[count];
+
+        for (int i = count - 1; i >= 0; i--)
+        {
+            operands[i] = Pop();
+        }
+
+        return operands;
+    }
+
+    /// <summary>
     /// Removes and returns the top operand, which must be of the specified type.
     /// </summary>
     /// <typeparam name="T">Type of the operand.</typeparam>
@@ -225,14 +243,9 @@ public sealed class PostScriptOperandStack
     /// <returns>The removed operands above the mark, the lowest one first.</returns>
     public PostScriptToken[] PopToMark()
     {
-        var operands = new PostScriptToken[CountToMark()];
-
-        for (int i = operands.Length - 1; i >= 0; i--)
-        {
-            operands[i] = Pop();
-        }
-
+        PostScriptToken[] operands = Pop(CountToMark());
         Pop();
+
         return operands;
     }
 
