@@ -26,14 +26,43 @@ public partial class PostScriptEvaluator
         PostScriptString text = stack.PopOfType<PostScriptString>();
         text.EnsureAccess(PostScriptAccessOperation.Read);
 
-        return PostScriptNumberParser.Read(text.Data) ?? throw new InvalidOperationException("typecheck: string is not a number");
+        PostScriptNumber? number = PostScriptNumberParser.Read(text.Data);
+
+        if (number == null)
+        {
+            throw (PostScriptNumberParser.IsTooLarge(text.ToText().Trim()))
+                ? new PostScriptException(PostScriptError.LimitCheck, "number too large: " + text)
+                : new PostScriptException(PostScriptError.TypeCheck, "string is not a number: " + text);
+        }
+
+        return number;
+    }
+
+    private static float SquareRoot(float value)
+    {
+        if (value < 0f)
+        {
+            throw new PostScriptException(PostScriptError.RangeCheck, "operand is negative");
+        }
+
+        return MathF.Sqrt(value);
+    }
+
+    private static float EnsurePositive(float value)
+    {
+        if (value <= 0f)
+        {
+            throw new PostScriptException(PostScriptError.RangeCheck, "operand is not positive");
+        }
+
+        return value;
     }
 
     private static void PushReal(PostScriptOperandStack stack, float result)
     {
         if (float.IsNaN(result) || float.IsInfinity(result))
         {
-            throw new InvalidOperationException("undefinedresult: no real number result");
+            throw new PostScriptException(PostScriptError.UndefinedResult, "no real number result");
         }
 
         stack.Push(new PostScriptReal(result));
@@ -49,7 +78,7 @@ public partial class PostScriptEvaluator
 
         if (result == null)
         {
-            throw new InvalidOperationException("undefinedresult: no integer result");
+            throw new PostScriptException(PostScriptError.UndefinedResult, "no integer result");
         }
 
         stack.Push(new PostScriptInteger(result.Value));

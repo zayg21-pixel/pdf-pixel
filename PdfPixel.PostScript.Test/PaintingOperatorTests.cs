@@ -1,4 +1,3 @@
-using System;
 using Xunit;
 
 namespace PdfPixel.PostScript.Test;
@@ -35,5 +34,5 @@ public class PaintingOperatorTests
     [InlineData("newpath 0 0 moveto 10 10 lineto fill currentpoint", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("newpath 0 0 moveto 10 10 lineto eofill currentpoint", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("5 shfill", Skip = PostScriptProgram.NotImplemented)]
-    public void Error(string program) => Assert.Throws<InvalidOperationException>(() => PostScriptProgram.Run(program));
+    public void Error(string program) => Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));
 }

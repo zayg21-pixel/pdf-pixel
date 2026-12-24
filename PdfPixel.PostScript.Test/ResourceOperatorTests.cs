@@ -1,4 +1,3 @@
-using System;
 using Xunit;
 
 namespace PdfPixel.PostScript.Test;
@@ -63,5 +62,5 @@ public class ResourceOperatorTests
 
     [InlineData("/NoSuchResource /Generic findresource")]
     [InlineData("/F /NoSuchCategory findresource")]
-    public void Error(string program) => Assert.Throws<InvalidOperationException>(() => PostScriptProgram.Run(program));
+    public void Error(string program) => Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));
 }

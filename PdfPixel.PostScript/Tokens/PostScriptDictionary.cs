@@ -117,7 +117,7 @@ public sealed class PostScriptDictionary : PostScriptComposite
     {
         EnsureAccess(PostScriptAccessOperation.Read);
 
-        return Find(keyOrIndex) ?? throw new InvalidOperationException("undefined: key not found in dictionary");
+        return Find(keyOrIndex) ?? throw new PostScriptException(PostScriptError.Undefined, "key not found in the dictionary: " + keyOrIndex);
     }
 
     /// <summary>
@@ -132,7 +132,7 @@ public sealed class PostScriptDictionary : PostScriptComposite
 
         if (keyOrIndex is PostScriptNull)
         {
-            throw new InvalidOperationException("typecheck: dictionary key cannot be null");
+            throw new PostScriptException(PostScriptError.TypeCheck, "dictionary key is the null object");
         }
 
         _value.Entries[GetKey(keyOrIndex)] = value;

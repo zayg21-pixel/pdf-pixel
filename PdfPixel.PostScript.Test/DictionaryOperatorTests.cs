@@ -1,4 +1,3 @@
-using System;
 using Xunit;
 
 namespace PdfPixel.PostScript.Test;
@@ -80,5 +79,5 @@ public class DictionaryOperatorTests
     [InlineData("1 dict /nosuchname get")]
 
     [InlineData("1 dict readonly /a 1 put")]
-    public void Error(string program) => Assert.Throws<InvalidOperationException>(() => PostScriptProgram.Run(program));
+    public void Error(string program) => Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));
 }

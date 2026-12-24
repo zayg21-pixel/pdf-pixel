@@ -1,5 +1,4 @@
 ﻿using PdfPixel.PostScript.Tokens;
-using System;
 
 namespace PdfPixel.PostScript;
 
@@ -10,6 +9,20 @@ public partial class PostScriptEvaluator
 
     private const int InternalDictionaryKey = 1183615869;
     private const int InternalDictionaryCapacity = 100;
+
+    // Limit of arrays and strings in the PostScript Language Reference, Table B.1.
+    private const int MaximumLength = 65535;
+
+    private static int PopLength(PostScriptOperandStack stack)
+    {
+        int length = stack.PopNonNegativeInteger();
+        if (length > MaximumLength)
+        {
+            throw new PostScriptException(PostScriptError.LimitCheck, "array or string too long");
+        }
+
+        return length;
+    }
 
     private static void PutOperator(PostScriptOperandStack stack)
     {
@@ -44,7 +57,7 @@ public partial class PostScriptEvaluator
     {
         if (state.Dictionaries.Count == PermanentDictionaryCount)
         {
-            throw new InvalidOperationException("dictstackunderflow: end without begin");
+            throw new PostScriptException(PostScriptError.DictStackUnderflow, "end without begin");
         }
 
         state.Dictionaries.Pop();
@@ -54,7 +67,7 @@ public partial class PostScriptEvaluator
     {
         if (stack.PopInteger() != InternalDictionaryKey)
         {
-            throw new InvalidOperationException("invalidaccess: wrong key of the internal dictionary");
+            throw new PostScriptException(PostScriptError.InvalidAccess, "wrong key of the internal dictionary");
         }
 
         stack.Push(_internalDict);
@@ -64,7 +77,7 @@ public partial class PostScriptEvaluator
     {
         if (stack.CountToMark() % 2 != 0)
         {
-            throw new InvalidOperationException("rangecheck: dictionary key without a value");
+            throw new PostScriptException(PostScriptError.RangeCheck, "dictionary key without a value");
         }
 
         PostScriptToken[] operands = stack.PopToMark();
@@ -117,7 +130,7 @@ public partial class PostScriptEvaluator
             }
             default:
             {
-                throw new InvalidOperationException("typecheck: copy operands are not composite objects of the same type");
+                throw new PostScriptException(PostScriptError.TypeCheck, "copy operands are not composite objects of the same type: " + source + ", " + destination);
             }
         }
     }
@@ -158,7 +171,7 @@ public partial class PostScriptEvaluator
             PostScriptDictionary dictionary => dictionary.Entries.Count,
             PostScriptLiteralName literalName => literalName.Name.Length,
             PostScriptExecutableName executableName => executableName.Name.Text.Length,
-            _ => throw new InvalidOperationException("typecheck: operand has no length: " + operand.GetType().Name)
+            _ => throw new PostScriptException(PostScriptError.TypeCheck, "operand has no length: " + operand)
         };
 
         stack.Push(new PostScriptInteger(length));

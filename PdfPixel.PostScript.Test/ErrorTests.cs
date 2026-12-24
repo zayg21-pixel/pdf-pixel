@@ -49,4 +49,60 @@ public class ErrorTests
     [InlineData("{nosuchname} stopped pop $error /errorname get", "/undefined", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("{1 counttomark} stopped pop $error /errorname get", "1 /unmatchedmark", Skip = PostScriptProgram.NotImplemented)]
     public void Result(string program, string operands) => Assert.Equal(operands, PostScriptProgram.Run(program));
+
+    [Theory]
+    [InlineData("end", "dictstackunderflow", "Operator: --end--")]
+
+    [InlineData("/f {f 1} def f", "execstackoverflow", "Procedure(count=2, access=Normal)")]
+
+    [InlineData("(a) noaccess 0 get", "invalidaccess", "Operator: --get--")]
+    [InlineData("true {1} noaccess if", "invalidaccess", "Operator: --if--")]
+    [InlineData("/f {1} noaccess def f", "invalidaccess", "Procedure(count=1, access=NoAccess)")]
+
+    [InlineData("exit", "invalidexit", "Operator: --exit--")]
+    [InlineData("{{exit} stopped {end} if} loop", "dictstackunderflow", "Operator: --end--")]
+
+    [InlineData("save [1] exch restore", "invalidrestore", "Operator: --restore--")]
+
+    [InlineData("2147483647 array", "limitcheck", "Operator: --array--")]
+    [InlineData("(1e400) cvr", "limitcheck", "Operator: --cvr--")]
+    [InlineData("1e400", "limitcheck", "File")]
+
+    [InlineData("[1] 1 get", "rangecheck", "Operator: --get--")]
+    [InlineData("-1 sqrt", "rangecheck", "Operator: --sqrt--")]
+    [InlineData("0 ln", "rangecheck", "Operator: --ln--")]
+    [InlineData("0 log", "rangecheck", "Operator: --log--")]
+
+    [InlineData("pop", "stackunderflow", "Operator: --pop--")]
+    [InlineData("true {pop} if", "stackunderflow", "Operator: --pop--")]
+
+    [InlineData("{1", "syntaxerror", "File")]
+    [InlineData("(1 {2) cvx exec", "syntaxerror", "String: \"1 {2\"")]
+
+    [InlineData("true 1 add", "typecheck", "Operator: --add--")]
+    [InlineData("(abc) cvi", "typecheck", "Operator: --cvi--")]
+
+    [InlineData("1 dict /a get", "undefined", "Operator: --get--")]
+    [InlineData("/F /NoSuchCategory findresource", "undefined", "Operator: --findresource--")]
+
+    [InlineData("/NoSuchResource /Generic findresource", "undefinedresource", "Operator: --findresource--")]
+
+    [InlineData("1 0 idiv", "undefinedresult", "Operator: --idiv--")]
+
+    [InlineData("1 counttomark", "unmatchedmark", "Operator: --counttomark--")]
+    public void Error(string program, string errorName, string command)
+    {
+        PostScriptException error = Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));
+
+        Assert.Equal(errorName, error.ErrorName);
+        Assert.Equal(command, error.Command?.ToString());
+    }
+
+    [Fact]
+    public void Message()
+    {
+        PostScriptException error = Assert.Throws<PostScriptException>(() => PostScriptProgram.Run("true 1 add"));
+
+        Assert.Equal("typecheck: expected PostScriptNumber, got Boolean: true (Operator: --add--)", error.Message);
+    }
 }

@@ -1,4 +1,3 @@
-using System;
 using Xunit;
 
 namespace PdfPixel.PostScript.Test;
@@ -35,5 +34,5 @@ public class SystemOperatorTests
     [InlineData("5 setsystemparams", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("(%nosuchdevice%) currentdevparams", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("(%nosuchdevice%) << >> setdevparams", Skip = PostScriptProgram.NotImplemented)]
-    public void Error(string program) => Assert.Throws<InvalidOperationException>(() => PostScriptProgram.Run(program));
+    public void Error(string program) => Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));
 }

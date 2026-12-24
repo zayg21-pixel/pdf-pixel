@@ -1,5 +1,3 @@
-using System;
-
 namespace PdfPixel.PostScript.Tokens;
 
 /// <summary>
@@ -45,7 +43,7 @@ public sealed class PostScriptBoolean : PostScriptToken
     {
         if (other is not PostScriptBoolean right)
         {
-            throw new InvalidOperationException("Logical AND requires boolean right operand.");
+            throw new PostScriptException(PostScriptError.TypeCheck, "logical AND of a boolean and another type: " + other);
         }
 
         return new PostScriptBoolean(BooleanValue && right.BooleanValue);
@@ -61,7 +59,7 @@ public sealed class PostScriptBoolean : PostScriptToken
     {
         if (other is not PostScriptBoolean right)
         {
-            throw new InvalidOperationException("Logical OR requires boolean right operand.");
+            throw new PostScriptException(PostScriptError.TypeCheck, "logical OR of a boolean and another type: " + other);
         }
 
         return new PostScriptBoolean(BooleanValue || right.BooleanValue);
@@ -77,7 +75,7 @@ public sealed class PostScriptBoolean : PostScriptToken
     {
         if (other is not PostScriptBoolean right)
         {
-            throw new InvalidOperationException("Logical XOR requires boolean right operand.");
+            throw new PostScriptException(PostScriptError.TypeCheck, "logical XOR of a boolean and another type: " + other);
         }
 
         return new PostScriptBoolean(BooleanValue ^ right.BooleanValue);

@@ -1,5 +1,3 @@
-using System;
-
 namespace PdfPixel.PostScript.Tokens;
 
 /// <summary>
@@ -19,13 +17,13 @@ public abstract class PostScriptComposite : PostScriptToken
     {
         if (token is not PostScriptInteger integer)
         {
-            throw new InvalidOperationException("typecheck: index must be integer");
+            throw new PostScriptException(PostScriptError.TypeCheck, "index is not an integer: " + token);
         }
 
         int index = integer.IntegerValue;
         if (index < 0 || index >= length)
         {
-            throw new InvalidOperationException("rangecheck: index out of range");
+            throw new PostScriptException(PostScriptError.RangeCheck, "index out of range: " + token);
         }
 
         return index;

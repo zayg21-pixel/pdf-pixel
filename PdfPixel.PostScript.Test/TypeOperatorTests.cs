@@ -1,4 +1,3 @@
-using System;
 using Xunit;
 
 namespace PdfPixel.PostScript.Test;
@@ -120,5 +119,5 @@ public class TypeOperatorTests
 
     [InlineData("123 2 string cvs")]
     [InlineData("123 5 string readonly cvs")]
-    public void Error(string program) => Assert.Throws<InvalidOperationException>(() => PostScriptProgram.Run(program));
+    public void Error(string program) => Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));
 }

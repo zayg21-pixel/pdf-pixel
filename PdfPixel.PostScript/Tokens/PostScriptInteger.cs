@@ -1,5 +1,3 @@
-using System;
-
 namespace PdfPixel.PostScript.Tokens;
 
 /// <summary>
@@ -55,7 +53,7 @@ public sealed class PostScriptInteger : PostScriptNumber
     {
         if (other is not PostScriptInteger right)
         {
-            throw new InvalidOperationException("Bitwise AND requires integer right operand.");
+            throw new PostScriptException(PostScriptError.TypeCheck, "bitwise AND of an integer and another type: " + other);
         }
 
         return new PostScriptInteger(IntegerValue & right.IntegerValue);
@@ -70,7 +68,7 @@ public sealed class PostScriptInteger : PostScriptNumber
     {
         if (other is not PostScriptInteger right)
         {
-            throw new InvalidOperationException("Bitwise OR requires integer right operand.");
+            throw new PostScriptException(PostScriptError.TypeCheck, "bitwise OR of an integer and another type: " + other);
         }
 
         return new PostScriptInteger(IntegerValue | right.IntegerValue);
@@ -85,7 +83,7 @@ public sealed class PostScriptInteger : PostScriptNumber
     {
         if (other is not PostScriptInteger right)
         {
-            throw new InvalidOperationException("Bitwise XOR requires integer right operand.");
+            throw new PostScriptException(PostScriptError.TypeCheck, "bitwise XOR of an integer and another type: " + other);
         }
 
         return new PostScriptInteger(IntegerValue ^ right.IntegerValue);

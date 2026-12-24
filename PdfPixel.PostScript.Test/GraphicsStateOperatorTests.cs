@@ -1,4 +1,3 @@
-using System;
 using Xunit;
 
 namespace PdfPixel.PostScript.Test;
@@ -49,5 +48,5 @@ public class GraphicsStateOperatorTests
     [InlineData("[0 0] 0 setdash", Skip = PostScriptProgram.NotImplemented)]
 
     [InlineData("5 setcolorrendering", Skip = PostScriptProgram.NotImplemented)]
-    public void Error(string program) => Assert.Throws<InvalidOperationException>(() => PostScriptProgram.Run(program));
+    public void Error(string program) => Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));
 }

@@ -6,21 +6,7 @@ namespace PdfPixel.PostScript;
 
 public partial class PostScriptEvaluator
 {
-    // Limit of the PostScript Language Reference, Table B.1.
-    private const int MaximumStringLength = 65535;
-
     private const int DecimalRadix = 10;
-
-    private static void StringOperator(PostScriptOperandStack stack)
-    {
-        int length = stack.PopNonNegativeInteger();
-        if (length > MaximumStringLength)
-        {
-            throw new InvalidOperationException("limitcheck: string too long");
-        }
-
-        stack.Push(new PostScriptString(new byte[length]));
-    }
 
     private static void TypeOperator(PostScriptOperandStack stack)
     {
@@ -40,7 +26,7 @@ public partial class PostScriptEvaluator
             PostScriptMark => "marktype",
             PostScriptNull => "nulltype",
             PostScriptSave => "savetype",
-            _ => throw new InvalidOperationException("typecheck: object of an unknown type: " + operand.GetType().Name)
+            _ => throw new InvalidOperationException("Unknown object type: " + operand.GetType().Name)
         };
 
         stack.Push(new PostScriptExecutableName(typeName));
@@ -64,7 +50,7 @@ public partial class PostScriptEvaluator
 
         if (operand is not PostScriptComposite && operand is not PostScriptFile)
         {
-            throw new InvalidOperationException("typecheck: operand has no access: " + operand.GetType().Name);
+            throw new PostScriptException(PostScriptError.TypeCheck, "operand has no access: " + operand);
         }
 
         return operand.AccessLevel;
@@ -96,7 +82,7 @@ public partial class PostScriptEvaluator
 
         if (radix < PostScriptNumberParser.MinimumRadix || radix > PostScriptNumberParser.MaximumRadix)
         {
-            throw new InvalidOperationException("rangecheck: radix out of range");
+            throw new PostScriptException(PostScriptError.RangeCheck, "radix out of range");
         }
 
         string text = (radix == DecimalRadix)

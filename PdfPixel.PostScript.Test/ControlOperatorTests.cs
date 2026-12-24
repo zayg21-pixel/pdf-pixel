@@ -1,4 +1,3 @@
-using System;
 using Xunit;
 
 namespace PdfPixel.PostScript.Test;
@@ -34,12 +33,22 @@ public class ControlOperatorTests
 
     [InlineData("0 2 {{1 add exit 100 add} loop} repeat", "2")]
 
+    [InlineData("300 {{exit} loop} repeat count", "0")]
+    [InlineData("{1 (exit }) cvx exec 2} loop", "1")]
+
     [InlineData("{1 stop 2} stopped", "1 true")]
+    [InlineData("1 stop 2", "1")]
+    [InlineData("{1 stop} loop 2", "1")]
+    [InlineData("{{stop} loop} stopped", "true")]
 
     [InlineData("{1 2} stopped", "1 2 false")]
     [InlineData("(1 {2) cvx stopped", "1 true")]
     [InlineData("{1 0 idiv} stopped {(handled)} if", "1 0 (handled)")]
     [InlineData("{{stop} stopped} stopped", "true false")]
+    [InlineData("{{exit} stopped exit} loop", "true")]
+    [InlineData("300 {{stop} stopped pop} repeat count", "0")]
+    [InlineData("300 {{end} stopped pop} repeat count", "0")]
+    [InlineData("{[7] {5} noaccess forall} stopped", "[7] {5} true")]
 
     [InlineData("countexecstack type", "integertype", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("countexecstack array execstack type", "arraytype", Skip = PostScriptProgram.NotImplemented)]
@@ -66,5 +75,5 @@ public class ControlOperatorTests
     [InlineData("0 array execstack", Skip = PostScriptProgram.NotImplemented)]
 
     [InlineData("5 bind")]
-    public void Error(string program) => Assert.Throws<InvalidOperationException>(() => PostScriptProgram.Run(program));
+    public void Error(string program) => Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));
 }

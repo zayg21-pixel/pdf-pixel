@@ -1,4 +1,3 @@
-using System;
 using Xunit;
 
 namespace PdfPixel.PostScript.Test;
@@ -74,5 +73,5 @@ public class FileOperatorTests
 
     [InlineData("5 setobjectformat", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("0 setobjectformat 5 1 printobject", Skip = PostScriptProgram.NotImplemented)]
-    public void Error(string program) => Assert.Throws<InvalidOperationException>(() => PostScriptProgram.Run(program));
+    public void Error(string program) => Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));
 }

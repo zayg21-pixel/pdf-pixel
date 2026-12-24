@@ -56,7 +56,7 @@ public sealed class PostScriptArray : PostScriptCollection
 
         if (source.Elements.Length > Elements.Length)
         {
-            throw new InvalidOperationException("rangecheck: array to copy into is too short");
+            throw new PostScriptException(PostScriptError.RangeCheck, "array to copy into is too short");
         }
 
         source.Elements.CopyTo(Elements);

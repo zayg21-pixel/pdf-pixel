@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using PdfPixel.PostScript.Tokens;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace PdfPixel.PostScript.Tokenization;
@@ -25,6 +26,8 @@ internal sealed class PostScriptTokenizer
     }
 
     public PostScriptTokenizationStatus Status { get; private set; }
+
+    public PostScriptError? Error { get; private set; }
 
     public string? ErrorMessage { get; private set; }
 
@@ -50,6 +53,7 @@ internal sealed class PostScriptTokenizer
         if (Status == PostScriptTokenizationStatus.Error)
         {
             _logger.LogWarning("PostScript is read only up to an error at byte {Position}: {Error}", position, ErrorMessage);
+            ErrorMessage += ", at byte " + position.ToString(CultureInfo.InvariantCulture);
         }
         else
         {
@@ -89,7 +93,7 @@ internal sealed class PostScriptTokenizer
             }
             case '(':
             {
-                AddString(PostScriptStringReader.ReadLiteral(data, ref position), "syntaxerror: string without a closing parenthesis");
+                AddString(PostScriptStringReader.ReadLiteral(data, ref position), "string without a closing parenthesis");
                 break;
             }
             case '<' when IsDoubled(data, position):
@@ -100,7 +104,7 @@ internal sealed class PostScriptTokenizer
             }
             case '<':
             {
-                AddString(PostScriptStringReader.ReadHexadecimal(data, ref position), "syntaxerror: invalid hexadecimal string");
+                AddString(PostScriptStringReader.ReadHexadecimal(data, ref position), "invalid hexadecimal string");
                 break;
             }
             case '>' when IsDoubled(data, position):
@@ -145,7 +149,7 @@ internal sealed class PostScriptTokenizer
         }
         else if (PostScriptNumberParser.IsTooLarge(text))
         {
-            Fail("limitcheck: number too large: " + text);
+            Fail(PostScriptError.LimitCheck, "number too large: " + text);
         }
         else
         {
@@ -157,7 +161,7 @@ internal sealed class PostScriptTokenizer
     {
         if (characters == null)
         {
-            Fail(errorMessage);
+            Fail(PostScriptError.SyntaxError, errorMessage);
         }
         else
         {
@@ -169,7 +173,7 @@ internal sealed class PostScriptTokenizer
     {
         if (_procedureStarts.Count == 0)
         {
-            Fail("syntaxerror: closing brace without an opening one");
+            Fail(PostScriptError.SyntaxError, "closing brace without an opening one");
         }
         else
         {
@@ -188,16 +192,17 @@ internal sealed class PostScriptTokenizer
         // An error before the end of the data is the reason why the procedure is not closed.
         if (Status == PostScriptTokenizationStatus.Reading)
         {
-            Fail("syntaxerror: procedure without a closing brace");
+            Fail(PostScriptError.SyntaxError, "procedure without a closing brace");
         }
 
         int start = _procedureStarts.Last();
         _tokens.RemoveRange(start, _tokens.Count - start);
     }
 
-    private void Fail(string message)
+    private void Fail(PostScriptError error, string message)
     {
         Status = PostScriptTokenizationStatus.Error;
+        Error = error;
         ErrorMessage = message;
     }
 

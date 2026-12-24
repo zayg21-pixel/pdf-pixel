@@ -1,4 +1,3 @@
-using System;
 using Xunit;
 
 namespace PdfPixel.PostScript.Test;
@@ -51,6 +50,7 @@ public class ArrayOperatorTests
     [Theory]
     [InlineData("-1 array")]
     [InlineData("3.0 array")]
+    [InlineData("2147483647 array")]
 
     [InlineData("1 2 ]")]
 
@@ -72,5 +72,5 @@ public class ArrayOperatorTests
 
     [InlineData("1 2 2 packedarray 0 5 put", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("5 setpacking", Skip = PostScriptProgram.NotImplemented)]
-    public void Error(string program) => Assert.Throws<InvalidOperationException>(() => PostScriptProgram.Run(program));
+    public void Error(string program) => Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));
 }

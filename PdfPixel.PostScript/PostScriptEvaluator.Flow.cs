@@ -1,4 +1,5 @@
-﻿using PdfPixel.PostScript.Tokenization;
+﻿using Microsoft.Extensions.Logging;
+using PdfPixel.PostScript.Tokenization;
 using PdfPixel.PostScript.Tokens;
 using System;
 using System.Collections.Generic;
@@ -23,7 +24,7 @@ public partial class PostScriptEvaluator
 
         if (operand is not PostScriptCollection)
         {
-            throw new InvalidOperationException("typecheck: bind operand is not a procedure");
+            throw new PostScriptException(PostScriptError.TypeCheck, "bind operand is not a procedure");
         }
 
         Stack<PostScriptProcedure> pending = [];
@@ -60,58 +61,63 @@ public partial class PostScriptEvaluator
     {
         if (state.LoopDepth == 0)
         {
-            throw new InvalidOperationException("invalidexit: no enclosing loop to exit");
+            throw new PostScriptException(PostScriptError.InvalidExit, "no enclosing loop to exit");
         }
 
         state.Status = PostScriptExecutionStatus.Exit;
-    }
-
-    private static void StopOperator(PostScriptExecutionState state)
-    {
-        if (state.StoppedDepth == 0)
-        {
-            throw new InvalidOperationException("stop: no enclosing stopped context");
-        }
-
-        state.Status = PostScriptExecutionStatus.Stop;
     }
 
     private void StoppedOperator(PostScriptExecutionState state)
     {
         PostScriptToken operand = state.Stack.Pop();
         int outerLoopDepth = state.LoopDepth;
+        int outerExecutionDepth = state.ExecutionDepth;
+        bool isStopped;
 
         // The loops around stopped cannot be exited from inside it.
         state.LoopDepth = 0;
-        state.StoppedDepth++;
 
-        ExecuteGuarded(operand, state);
-        state.Stack.Push(new PostScriptBoolean(state.Status != PostScriptExecutionStatus.Running));
+        try
+        {
+            ExecuteObject(operand, state);
+            isStopped = state.Status == PostScriptExecutionStatus.Stop;
+        }
+        catch (PostScriptException error)
+        {
+            _logger.LogDebug(error, "PostScript error handled by a stopped operator.");
+            isStopped = true;
+        }
 
+        state.UnwindExecution(outerExecutionDepth);
         state.LoopDepth = outerLoopDepth;
-        state.StoppedDepth--;
-        state.Resume();
+        state.Status = PostScriptExecutionStatus.Running;
+        state.Stack.Push(new PostScriptBoolean(isStopped));
     }
 
     /// <summary>
-    /// Executes an object. An error sets the status and does not reach the caller.
+    /// Executes an object. When it fails, its operands are on the stack again.
     /// </summary>
-    private void ExecuteGuarded(PostScriptToken token, PostScriptExecutionState state)
+    private void ExecuteObject(PostScriptToken token, PostScriptExecutionState state)
     {
+        int operandCount = state.Stack.Count;
+
         try
         {
-            ExecuteObject(token, state);
+            ProcessObject(token, state);
         }
-        catch (InvalidOperationException error)
+        catch (PostScriptException error) when (error.Command == null)
         {
-            state.Fail(error);
+            // An error that has a command comes from an object executed by this one.
+            error.Command = token;
+            state.Stack.Restore(operandCount);
+            throw;
         }
     }
 
     /// <summary>
     /// Executes an object. A literal object, and an object of a type for which executing means nothing, is pushed.
     /// </summary>
-    private void ExecuteObject(PostScriptToken token, PostScriptExecutionState state)
+    private void ProcessObject(PostScriptToken token, PostScriptExecutionState state)
     {
         switch (token)
         {
@@ -165,7 +171,7 @@ public partial class PostScriptEvaluator
 
         PostScriptTokenizer tokenizer = new(_logger);
         EvaluateTokens(tokenizer.Tokenize(text.Data).ToArray(), state);
-        RaiseTokenizationError(tokenizer, state);
+        RaiseTokenizationError(tokenizer, text, state);
 
         state.LeaveExecution();
     }
@@ -176,20 +182,28 @@ public partial class PostScriptEvaluator
     /// <returns>False when the procedure ended the loop.</returns>
     private bool ExecuteIteration(PostScriptProcedure procedure, PostScriptExecutionState state)
     {
-        ExecuteProcedure(procedure, state);
+        ExecuteObject(procedure, state);
         return state.Status == PostScriptExecutionStatus.Running;
+    }
+
+    private static PostScriptProcedure PopExecutableProcedure(PostScriptOperandStack stack)
+    {
+        PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
+        procedure.EnsureAccess(PostScriptAccessOperation.Execute);
+
+        return procedure;
     }
 
     private void IfOperator(PostScriptExecutionState state)
     {
         PostScriptOperandStack stack = state.Stack;
         stack.Ensure(2);
-        PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
+        PostScriptProcedure procedure = PopExecutableProcedure(stack);
         PostScriptBoolean condition = stack.PopOfType<PostScriptBoolean>();
 
         if (condition.BooleanValue)
         {
-            ExecuteProcedure(procedure, state);
+            ExecuteObject(procedure, state);
         }
     }
 
@@ -197,16 +211,16 @@ public partial class PostScriptEvaluator
     {
         PostScriptOperandStack stack = state.Stack;
         stack.Ensure(3);
-        PostScriptProcedure falseProcedure = stack.PopOfType<PostScriptProcedure>();
-        PostScriptProcedure trueProcedure = stack.PopOfType<PostScriptProcedure>();
+        PostScriptProcedure falseProcedure = PopExecutableProcedure(stack);
+        PostScriptProcedure trueProcedure = PopExecutableProcedure(stack);
         PostScriptBoolean condition = stack.PopOfType<PostScriptBoolean>();
 
-        ExecuteProcedure((condition.BooleanValue) ? trueProcedure : falseProcedure, state);
+        ExecuteObject((condition.BooleanValue) ? trueProcedure : falseProcedure, state);
     }
 
     private void LoopOperator(PostScriptExecutionState state)
     {
-        PostScriptProcedure procedure = state.Stack.PopOfType<PostScriptProcedure>();
+        PostScriptProcedure procedure = PopExecutableProcedure(state.Stack);
 
         state.LoopDepth++;
         while (ExecuteIteration(procedure, state))
@@ -221,7 +235,7 @@ public partial class PostScriptEvaluator
     {
         PostScriptOperandStack stack = state.Stack;
         stack.Ensure(4);
-        PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
+        PostScriptProcedure procedure = PopExecutableProcedure(stack);
         PostScriptNumber limit = stack.PopOfType<PostScriptNumber>();
         PostScriptNumber increment = stack.PopOfType<PostScriptNumber>();
         PostScriptNumber initial = stack.PopOfType<PostScriptNumber>();
@@ -266,7 +280,7 @@ public partial class PostScriptEvaluator
     {
         PostScriptOperandStack stack = state.Stack;
         stack.Ensure(2);
-        PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
+        PostScriptProcedure procedure = PopExecutableProcedure(stack);
         PostScriptToken composite = stack.Pop();
         composite.EnsureAccess(PostScriptAccessOperation.Read);
 
@@ -295,7 +309,7 @@ public partial class PostScriptEvaluator
             }
             default:
             {
-                throw new InvalidOperationException("typecheck: forall operand not iterable");
+                throw new PostScriptException(PostScriptError.TypeCheck, "forall operand not iterable: " + composite);
             }
         }
 
@@ -347,7 +361,7 @@ public partial class PostScriptEvaluator
     {
         PostScriptOperandStack stack = state.Stack;
         stack.Ensure(2);
-        PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
+        PostScriptProcedure procedure = PopExecutableProcedure(stack);
         int count = stack.PopNonNegativeInteger();
 
         state.LoopDepth++;

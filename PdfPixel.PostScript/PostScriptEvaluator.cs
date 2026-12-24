@@ -114,6 +114,8 @@ public partial class PostScriptEvaluator
     /// <summary>
     /// Evaluate the program's root tokens against a stack.
     /// </summary>
+    /// <param name="stack">The operand stack of the program.</param>
+    /// <exception cref="PostScriptException">The program failed outside a stopped context.</exception>
     public void EvaluateTokens(PostScriptOperandStack stack)
     {
         if (stack == null)
@@ -132,21 +134,21 @@ public partial class PostScriptEvaluator
 
         if (!state.IsFileClosed)
         {
-            RaiseTokenizationError(_tokenizer, state);
+            RaiseTokenizationError(_tokenizer, _currentFile, state);
         }
 
-        if (state.Status == PostScriptExecutionStatus.Error)
+        if (state.Status == PostScriptExecutionStatus.Stop)
         {
-            state.Error?.Throw();
+            _logger.LogWarning("PostScript program ended by a stop operator without an enclosing stopped context.");
         }
     }
 
     // An error in reading a program is raised after the tokens before it are evaluated.
-    private static void RaiseTokenizationError(PostScriptTokenizer tokenizer, PostScriptExecutionState state)
+    private static void RaiseTokenizationError(PostScriptTokenizer tokenizer, PostScriptToken source, PostScriptExecutionState state)
     {
-        if (tokenizer.Status == PostScriptTokenizationStatus.Error && state.Status == PostScriptExecutionStatus.Running)
+        if (state.Status == PostScriptExecutionStatus.Running && tokenizer.Error != null && tokenizer.ErrorMessage != null)
         {
-            state.Fail(new InvalidOperationException(tokenizer.ErrorMessage));
+            throw new PostScriptException(tokenizer.Error.Value, tokenizer.ErrorMessage, source);
         }
     }
 
@@ -221,6 +223,6 @@ public partial class PostScriptEvaluator
             return;
         }
 
-        ExecuteGuarded(value, state);
+        ExecuteObject(value, state);
     }
 }

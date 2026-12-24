@@ -6,25 +6,7 @@ namespace PdfPixel.PostScript;
 
 public partial class PostScriptEvaluator
 {
-    /// <summary>
-    /// Executes an operator. When it fails, its operands are on the stack again.
-    /// </summary>
     private void ExecuteOperator(PostScriptOperator operation, PostScriptExecutionState state)
-    {
-        int operandCount = state.Stack.Count;
-
-        try
-        {
-            ProcessOperator(operation, state);
-        }
-        catch (InvalidOperationException error)
-        {
-            state.Stack.Restore(operandCount);
-            state.Fail(error);
-        }
-    }
-
-    private void ProcessOperator(PostScriptOperator operation, PostScriptExecutionState state)
     {
         PostScriptOperandStack stack = state.Stack;
 
@@ -179,7 +161,7 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.Sqrt:
             {
-                UnaryReal(stack, MathF.Sqrt);
+                UnaryReal(stack, SquareRoot);
                 break;
             }
             case PostScriptOperator.Sin:
@@ -204,12 +186,12 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.Ln:
             {
-                UnaryReal(stack, MathF.Log);
+                UnaryReal(stack, value => MathF.Log(EnsurePositive(value)));
                 break;
             }
             case PostScriptOperator.Log:
             {
-                UnaryReal(stack, MathF.Log10);
+                UnaryReal(stack, value => MathF.Log10(EnsurePositive(value)));
                 break;
             }
             case PostScriptOperator.Srand:
@@ -321,7 +303,7 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.Stop:
             {
-                StopOperator(state);
+                state.Status = PostScriptExecutionStatus.Stop;
                 break;
             }
             case PostScriptOperator.Stopped:
@@ -337,7 +319,7 @@ public partial class PostScriptEvaluator
             // Arrays, strings and dictionaries
             case PostScriptOperator.Array:
             {
-                stack.Push(new PostScriptArray(stack.PopNonNegativeInteger()));
+                stack.Push(new PostScriptArray(PopLength(stack)));
                 break;
             }
             case PostScriptOperator.ArrayEnd:
@@ -347,7 +329,7 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.String:
             {
-                StringOperator(stack);
+                stack.Push(new PostScriptString(new byte[PopLength(stack)]));
                 break;
             }
             case PostScriptOperator.Dict:

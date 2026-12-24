@@ -1,4 +1,3 @@
-using System;
 using Xunit;
 
 namespace PdfPixel.PostScript.Test;
@@ -28,5 +27,5 @@ public class EvaluatorBehaviorTests
     [InlineData("/f {f} def f")]
     [InlineData("/f {true {f} if} def f")]
     [InlineData("/a {a} 0 get def a")]
-    public void Error(string program) => Assert.Throws<InvalidOperationException>(() => PostScriptProgram.Run(program));
+    public void Error(string program) => Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));
 }

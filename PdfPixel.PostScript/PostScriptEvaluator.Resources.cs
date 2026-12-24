@@ -1,6 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
 using PdfPixel.PostScript.Tokens;
-using System;
 
 namespace PdfPixel.PostScript;
 
@@ -104,7 +103,12 @@ public partial class PostScriptEvaluator
         PostScriptToken category = stack.Pop();
         PostScriptToken key = stack.Pop();
 
-        stack.Push(_resources.GetValue(category).GetValue(key));
+        if (_resources.GetValue(category) is not PostScriptDictionary instances)
+        {
+            throw new PostScriptException(PostScriptError.TypeCheck, "resource category is not a dictionary: " + category);
+        }
+
+        stack.Push(instances.Find(key) ?? throw new PostScriptException(PostScriptError.UndefinedResource, "resource not found: " + key));
     }
 
     private void DefineFontOperator(PostScriptOperandStack stack)
@@ -160,7 +164,7 @@ public partial class PostScriptEvaluator
     private PostScriptToken DefineResource(string category, PostScriptToken key, PostScriptToken value)
     {
         PostScriptDictionary instances = GetResourceCategory(category)
-            ?? throw new InvalidOperationException("undefined: resource category " + category);
+            ?? throw new PostScriptException(PostScriptError.Undefined, "resource category not found: " + category);
 
         PostScriptToken instance = value.WithAccess(PostScriptAccess.ReadOnly);
         instances.SetValue(key, instance);

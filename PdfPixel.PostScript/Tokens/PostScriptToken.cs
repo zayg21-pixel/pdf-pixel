@@ -20,31 +20,31 @@ public abstract class PostScriptToken : IEquatable<PostScriptToken>
 
     /// <summary>
     /// Performs a comparison (like IComparable) returning negative for less, zero for equal, positive for greater.
-    /// Implementations must throw InvalidOperationException if comparison with the supplied token type is not supported.
+    /// Implementations must throw <see cref="PostScriptException"/> if comparison with the supplied token type is not supported.
     /// </summary>
     /// <param name="other">Other token.</param>
     /// <returns>Comparison result.</returns>
-    public virtual int CompareToToken(PostScriptToken? other) => throw new InvalidOperationException("Relational comparison not supported for these token types.");
+    public virtual int CompareToToken(PostScriptToken? other) => throw new PostScriptException(PostScriptError.TypeCheck, "objects cannot be compared: " + this + ", " + other);
 
     /// <summary>
     /// Logical AND (boolean) or bitwise AND (integral numeric). Override in supported types.
     /// </summary>
-    public virtual PostScriptToken? LogicalAnd(PostScriptToken? other) => throw new InvalidOperationException("AND not supported for these token types.");
+    public virtual PostScriptToken? LogicalAnd(PostScriptToken? other) => throw new PostScriptException(PostScriptError.TypeCheck, "AND not supported for the object: " + this);
 
     /// <summary>
     /// Logical OR (boolean) or bitwise OR (integral numeric). Override in supported types.
     /// </summary>
-    public virtual PostScriptToken? LogicalOr(PostScriptToken? other) => throw new InvalidOperationException("OR not supported for these token types.");
+    public virtual PostScriptToken? LogicalOr(PostScriptToken? other) => throw new PostScriptException(PostScriptError.TypeCheck, "OR not supported for the object: " + this);
 
     /// <summary>
     /// Logical XOR (boolean) or bitwise XOR (integral numeric). Override in supported types.
     /// </summary>
-    public virtual PostScriptToken? LogicalXor(PostScriptToken? other) => throw new InvalidOperationException("XOR not supported for these token types.");
+    public virtual PostScriptToken? LogicalXor(PostScriptToken? other) => throw new PostScriptException(PostScriptError.TypeCheck, "XOR not supported for the object: " + this);
 
     /// <summary>
     /// Logical NOT (boolean) or bitwise complement (integral numeric). Override in supported types.
     /// </summary>
-    public virtual PostScriptToken LogicalNot() => throw new InvalidOperationException("NOT not supported for this token type.");
+    public virtual PostScriptToken LogicalNot() => throw new PostScriptException(PostScriptError.TypeCheck, "NOT not supported for the object: " + this);
 
     /// <summary>
     /// Returns this object with its access reduced. A stricter level it already has is kept.
@@ -84,7 +84,7 @@ public abstract class PostScriptToken : IEquatable<PostScriptToken>
 
     /// <summary>
     /// Ensures the requested access operation is permitted for this token's current <see cref="AccessLevel"/>.
-    /// Throws <see cref="InvalidOperationException"/> if the operation is not allowed.
+    /// Throws <see cref="PostScriptException"/> if the operation is not allowed.
     /// Normal: all operations permitted.
     /// ReadOnly: Read permitted; Modify prohibited; Execute permitted only for procedures (caller decides applicability).
     /// ExecuteOnly: Execute permitted (for procedures); Read and Modify prohibited.
@@ -103,7 +103,7 @@ public abstract class PostScriptToken : IEquatable<PostScriptToken>
             {
                 if (operationType == PostScriptAccessOperation.Modify)
                 {
-                    throw new InvalidOperationException("Modify operation not permitted on readonly PostScript object.");
+                    throw new PostScriptException(PostScriptError.InvalidAccess, "read-only object cannot be modified: " + this);
                 }
 
                 return;
@@ -112,14 +112,14 @@ public abstract class PostScriptToken : IEquatable<PostScriptToken>
             {
                 if (operationType != PostScriptAccessOperation.Execute)
                 {
-                    throw new InvalidOperationException("Access denied: execute-only PostScript object (read/modify not permitted).");
+                    throw new PostScriptException(PostScriptError.InvalidAccess, "execute-only object cannot be read or modified: " + GetType().Name);
                 }
 
                 return;
             }
             case PostScriptAccess.NoAccess:
             {
-                throw new InvalidOperationException("Access denied: noaccess PostScript object.");
+                throw new PostScriptException(PostScriptError.InvalidAccess, "object without access: " + GetType().Name);
             }
             default:
             {
@@ -134,8 +134,8 @@ public abstract class PostScriptToken : IEquatable<PostScriptToken>
     /// </summary>
     /// <param name="keyOrIndex">Index (numeric) for arrays/strings or literal name for dictionaries.</param>
     /// <returns>The retrieved element token.</returns>
-    /// <exception cref="InvalidOperationException">Always thrown in base class.</exception>
-    public virtual PostScriptToken GetValue(PostScriptToken keyOrIndex) => throw new InvalidOperationException("getvalue: operation not supported on this token type");
+    /// <exception cref="PostScriptException">Always thrown in base class.</exception>
+    public virtual PostScriptToken GetValue(PostScriptToken keyOrIndex) => throw new PostScriptException(PostScriptError.TypeCheck, "object has no elements: " + this);
 
     /// <summary>
     /// Set a value within a composite PostScript object. Base implementation throws; overrides will validate
@@ -143,8 +143,8 @@ public abstract class PostScriptToken : IEquatable<PostScriptToken>
     /// </summary>
     /// <param name="keyOrIndex">Index (numeric) or literal name key.</param>
     /// <param name="value">Value token to assign.</param>
-    /// <exception cref="InvalidOperationException">Always thrown in base class.</exception>
-    public virtual void SetValue(PostScriptToken keyOrIndex, PostScriptToken value) => throw new InvalidOperationException("setvalue: operation not supported on this token type");
+    /// <exception cref="PostScriptException">Always thrown in base class.</exception>
+    public virtual void SetValue(PostScriptToken keyOrIndex, PostScriptToken value) => throw new PostScriptException(PostScriptError.TypeCheck, "object has no elements: " + this);
 
     /// <summary>
     /// Determines whether this token is equal to another token of the same concrete type.

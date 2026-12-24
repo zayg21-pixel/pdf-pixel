@@ -1,4 +1,3 @@
-using System;
 using Xunit;
 
 namespace PdfPixel.PostScript.Test;
@@ -50,5 +49,5 @@ public class FontOperatorTests
     [InlineData("/F /NoSuchMap [] composefont", Skip = PostScriptProgram.NotImplemented)]
 
     [InlineData("5 internaldict")]
-    public void Error(string program) => Assert.Throws<InvalidOperationException>(() => PostScriptProgram.Run(program));
+    public void Error(string program) => Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));
 }

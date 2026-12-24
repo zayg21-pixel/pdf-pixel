@@ -37,7 +37,7 @@ public abstract class PostScriptNumber : PostScriptToken
 
         if (other is not PostScriptNumber number)
         {
-            throw new InvalidOperationException("Numeric comparison requires numeric right operand.");
+            throw new PostScriptException(PostScriptError.TypeCheck, "comparison of a number and another type: " + other);
         }
 
         return Number.CompareTo(number.Number);
@@ -109,14 +109,14 @@ public abstract class PostScriptNumber : PostScriptToken
     {
         if (left is not PostScriptInteger leftInteger || right is not PostScriptInteger rightInteger)
         {
-            throw new InvalidOperationException("typecheck: mod requires integer operands");
+            throw new PostScriptException(PostScriptError.TypeCheck, "operands are not integers: " + left + ", " + right);
         }
 
         int? remainder = PostScriptMath.Remainder(leftInteger.IntegerValue, rightInteger.IntegerValue);
 
         if (remainder == null)
         {
-            throw new InvalidOperationException("undefinedresult: division by zero");
+            throw new PostScriptException(PostScriptError.UndefinedResult, "division by zero");
         }
 
         return new PostScriptInteger(remainder.Value);
@@ -155,7 +155,7 @@ public abstract class PostScriptNumber : PostScriptToken
 
         if (value == null)
         {
-            throw new InvalidOperationException("rangecheck: real number outside the integer range");
+            throw new PostScriptException(PostScriptError.RangeCheck, "real number outside the integer range: " + operand);
         }
 
         return value.Value;

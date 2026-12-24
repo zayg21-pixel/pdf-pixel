@@ -99,7 +99,7 @@ public sealed class PostScriptString : PostScriptComposite
 
         if (source._length > _length)
         {
-            throw new InvalidOperationException("rangecheck: string to copy into is too short");
+            throw new PostScriptException(PostScriptError.RangeCheck, "string to copy into is too short");
         }
 
         source.Data.CopyTo(Data);
@@ -158,7 +158,7 @@ public sealed class PostScriptString : PostScriptComposite
 
         if (other is not PostScriptString otherString)
         {
-            throw new InvalidOperationException("String comparison requires string operand.");
+            throw new PostScriptException(PostScriptError.TypeCheck, "comparison of a string and another type: " + other);
         }
 
         return Data.SequenceCompareTo(otherString.Data);
@@ -187,7 +187,7 @@ public sealed class PostScriptString : PostScriptComposite
         EnsureAccess(PostScriptAccessOperation.Modify);
         if (value is not PostScriptInteger replacement)
         {
-            throw new InvalidOperationException("typecheck: string set expects integer value");
+            throw new PostScriptException(PostScriptError.TypeCheck, "character code is not an integer: " + value);
         }
 
         int index = GetIndex(keyOrIndex, _length);
@@ -195,7 +195,7 @@ public sealed class PostScriptString : PostScriptComposite
         int item = replacement.IntegerValue;
         if (item < 0 || item > 255)
         {
-            throw new InvalidOperationException("rangecheck: replacement code outside 0-255");
+            throw new PostScriptException(PostScriptError.RangeCheck, "character code outside 0-255: " + value);
         }
 
         Data[index] = (byte)item;

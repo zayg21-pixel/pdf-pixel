@@ -1,4 +1,3 @@
-using System;
 using Xunit;
 
 namespace PdfPixel.PostScript.Test;
@@ -50,5 +49,5 @@ public class PathOperatorTests
     [InlineData("newpath 1 2 lineto", Skip = PostScriptProgram.NotImplemented)]
 
     [InlineData("newpath pathbbox", Skip = PostScriptProgram.NotImplemented)]
-    public void Error(string program) => Assert.Throws<InvalidOperationException>(() => PostScriptProgram.Run(program));
+    public void Error(string program) => Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));
 }

@@ -16,12 +16,7 @@ internal enum PostScriptExecutionStatus
     Exit,
 
     /// <summary>
-    /// The program skips to the enclosing stopped context.
+    /// The program skips to the enclosing stopped context, or ends when there is none.
     /// </summary>
-    Stop,
-
-    /// <summary>
-    /// An object failed. The program skips to the enclosing stopped context, or ends when there is none.
-    /// </summary>
-    Error
+    Stop
 }

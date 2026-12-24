@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.PostScript.Tokens;
-using System;
 using System.Collections.Generic;
 
 namespace PdfPixel.PostScript;
@@ -30,7 +29,7 @@ public partial class PostScriptEvaluator
     {
         if (operand is not PostScriptLiteralName name)
         {
-            throw new InvalidOperationException("typecheck: operand type not expected: " + operand.GetType().Name);
+            throw new PostScriptException(PostScriptError.TypeCheck, "operand type not expected: " + operand);
         }
 
         _logger.LogWarning("PostScript name used as an operand of another type: {Name}", name.Name);
@@ -45,7 +44,7 @@ public partial class PostScriptEvaluator
         {
             if (PostScriptDictionary.GetKey(key) is not PostScriptLiteralName name)
             {
-                throw new InvalidOperationException("undefined: key not found in the dictionary stack");
+                throw new PostScriptException(PostScriptError.Undefined, "key not found in the dictionary stack: " + key);
             }
 
             // The name can be an operator that is not supported, so it stands for itself, as when it is executed.
@@ -79,7 +78,7 @@ public partial class PostScriptEvaluator
 
         if (saveIndex < 0)
         {
-            throw new InvalidOperationException("invalidrestore: save object is not valid any more");
+            throw new PostScriptException(PostScriptError.InvalidRestore, "save object is not valid any more");
         }
 
         foreach (PostScriptToken token in state.GetStackObjects())
@@ -99,7 +98,7 @@ public partial class PostScriptEvaluator
 
         if (isNewer)
         {
-            throw new InvalidOperationException("invalidrestore: a stack holds an object newer than the save object");
+            throw new PostScriptException(PostScriptError.InvalidRestore, "a stack holds an object newer than the save object: " + token);
         }
     }
 }

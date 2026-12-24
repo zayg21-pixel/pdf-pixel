@@ -1,4 +1,3 @@
-using System;
 using Xunit;
 
 namespace PdfPixel.PostScript.Test;
@@ -38,5 +37,5 @@ public class MemoryOperatorTests
     [InlineData("5 setglobal", Skip = PostScriptProgram.NotImplemented)]
 
     [InlineData("5 startjob", Skip = PostScriptProgram.NotImplemented)]
-    public void Error(string program) => Assert.Throws<InvalidOperationException>(() => PostScriptProgram.Run(program));
+    public void Error(string program) => Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));
 }

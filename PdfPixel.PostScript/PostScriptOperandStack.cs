@@ -98,7 +98,7 @@ public sealed class PostScriptOperandStack
         int value = PopInteger();
         if (value < 0)
         {
-            throw new InvalidOperationException("rangecheck: operand is negative");
+            throw new PostScriptException(PostScriptError.RangeCheck, "operand is negative");
         }
 
         return value;
@@ -123,7 +123,7 @@ public sealed class PostScriptOperandStack
     {
         if (Count < required)
         {
-            throw new InvalidOperationException("Stack underflow");
+            throw new PostScriptException(PostScriptError.StackUnderflow, "too few operands");
         }
     }
 
@@ -152,7 +152,7 @@ public sealed class PostScriptOperandStack
     {
         if (depth < 0 || depth >= Count)
         {
-            throw new InvalidOperationException("rangecheck: index operand out of range");
+            throw new PostScriptException(PostScriptError.RangeCheck, "index operand out of range");
         }
 
         Push(_operands[Count - 1 - depth].Token);
@@ -166,7 +166,7 @@ public sealed class PostScriptOperandStack
     {
         if (count < 0 || count > Count)
         {
-            throw new InvalidOperationException("rangecheck: copy count out of range");
+            throw new PostScriptException(PostScriptError.RangeCheck, "copy count out of range");
         }
 
         int start = Count - count;
@@ -185,7 +185,7 @@ public sealed class PostScriptOperandStack
     {
         if (count < 0 || count > Count)
         {
-            throw new InvalidOperationException("rangecheck: roll segment count out of range");
+            throw new PostScriptException(PostScriptError.RangeCheck, "roll segment count out of range");
         }
 
         if (count == 0)
@@ -216,7 +216,7 @@ public sealed class PostScriptOperandStack
             }
         }
 
-        throw new InvalidOperationException("unmatchedmark: no mark on stack");
+        throw new PostScriptException(PostScriptError.UnmatchedMark, "no mark on the stack");
     }
 
     /// <summary>
@@ -249,7 +249,7 @@ public sealed class PostScriptOperandStack
             }
         }
 
-        throw new InvalidOperationException("unmatchedmark: cleartomark with no mark on stack");
+        throw new PostScriptException(PostScriptError.UnmatchedMark, "no mark on the stack");
     }
 
     /// <summary>
@@ -264,8 +264,8 @@ public sealed class PostScriptOperandStack
     /// <param name="count">Number of operands before the operator was executed.</param>
     public void Restore(int count) => Count = count;
 
-    private static InvalidOperationException CreateTypeMismatch(Type expected, PostScriptToken token)
-        => new("Type mismatch: expected " + expected.Name + ", got " + token.GetType().Name);
+    private static PostScriptException CreateTypeMismatch(Type expected, PostScriptToken token)
+        => new(PostScriptError.TypeCheck, "expected " + expected.Name + ", got " + token);
 
     // Arrays of a struct are written without the covariance check an array of tokens needs.
     private readonly struct Operand
