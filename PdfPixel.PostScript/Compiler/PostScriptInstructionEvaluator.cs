@@ -20,7 +20,7 @@ public sealed class PostScriptInstructionEvaluator
     private readonly int _inputCount;
     private readonly int _outputCount;
     private readonly ILogger _logger;
-    private readonly Operand[] _stack;
+    private readonly PostScriptInstructionOperand[] _stack;
     private bool _isFailureLogged;
 
     /// <summary>
@@ -36,7 +36,7 @@ public sealed class PostScriptInstructionEvaluator
         _inputCount = inputCount;
         _outputCount = outputCount;
         _logger = logger;
-        _stack = new Operand[inputCount + StackCapacity];
+        _stack = new PostScriptInstructionOperand[inputCount + StackCapacity];
     }
 
     /// <summary>
@@ -59,11 +59,11 @@ public sealed class PostScriptInstructionEvaluator
         for (int outputIndex = 0; outputIndex < _outputCount; outputIndex++)
         {
             int stackIndex = start + outputIndex;
-            Unsafe.Add(ref output, outputIndex) = (stackIndex >= 0) ? _stack[stackIndex].Value : 0f;
+            Unsafe.Add(ref output, outputIndex) = (stackIndex >= 0) ? _stack[stackIndex].Real : 0f;
         }
     }
 
-    private static void Roll(ref Operand first, int count, int shift)
+    private static void Roll(ref PostScriptInstructionOperand first, int count, int shift)
     {
         int last = count - 1;
         int upSteps = ((shift % count) + count) % count;
@@ -73,7 +73,7 @@ public sealed class PostScriptInstructionEvaluator
         {
             for (int step = 0; step < upSteps; step++)
             {
-                Operand top = Unsafe.Add(ref first, last);
+                PostScriptInstructionOperand top = Unsafe.Add(ref first, last);
 
                 for (int i = last; i > 0; i--)
                 {
@@ -87,7 +87,7 @@ public sealed class PostScriptInstructionEvaluator
         {
             for (int step = 0; step < downSteps; step++)
             {
-                Operand bottom = first;
+                PostScriptInstructionOperand bottom = first;
 
                 for (int i = 0; i < last; i++)
                 {
@@ -99,28 +99,18 @@ public sealed class PostScriptInstructionEvaluator
         }
     }
 
-    private static float Shift(int value, int shift)
-    {
-        if (shift < 0)
-        {
-            return value >> -shift;
-        }
-
-        return value << shift;
-    }
-
     // Returns the number of operands left, or null when the function fails.
     private int? Execute(ref float input)
     {
         ref PostScriptInstruction instructions = ref MemoryMarshal.GetReference(_instructions.AsSpan());
-        ref Operand stack = ref MemoryMarshal.GetReference(_stack.AsSpan());
+        ref PostScriptInstructionOperand stack = ref MemoryMarshal.GetReference(_stack.AsSpan());
         int instructionCount = _instructions.Length;
         int capacity = _stack.Length;
         int count = 0;
 
         for (; count < _inputCount; count++)
         {
-            Unsafe.Add(ref stack, count) = new Operand(Unsafe.Add(ref input, count));
+            Unsafe.Add(ref stack, count) = PostScriptInstructionOperand.FromReal(Unsafe.Add(ref input, count));
         }
 
         int instructionIndex = 0;
@@ -136,36 +126,14 @@ public sealed class PostScriptInstructionEvaluator
                 {
                     break;
                 }
-                case PostScriptInstructionKind.PushNumber:
+                case PostScriptInstructionKind.Push:
                 {
                     if (count == capacity)
                     {
                         return null;
                     }
 
-                    Unsafe.Add(ref stack, count) = new Operand(instruction.Number);
-                    count++;
-                    continue;
-                }
-                case PostScriptInstructionKind.PushTrue:
-                {
-                    if (count == capacity)
-                    {
-                        return null;
-                    }
-
-                    Unsafe.Add(ref stack, count) = new Operand(true);
-                    count++;
-                    continue;
-                }
-                case PostScriptInstructionKind.PushFalse:
-                {
-                    if (count == capacity)
-                    {
-                        return null;
-                    }
-
-                    Unsafe.Add(ref stack, count) = new Operand(false);
+                    Unsafe.Add(ref stack, count) = instruction.Operand;
                     count++;
                     continue;
                 }
@@ -202,198 +170,179 @@ public sealed class PostScriptInstructionEvaluator
             }
 
             // Operators with one operand do not access the one below it.
-            ref Operand top = ref Unsafe.Add(ref stack, count - 1);
-            ref Operand below = ref Unsafe.Add(ref stack, count - 2);
+            ref PostScriptInstructionOperand top = ref Unsafe.Add(ref stack, count - 1);
+            ref PostScriptInstructionOperand below = ref Unsafe.Add(ref stack, count - 2);
+            PostScriptInstructionOperand result;
 
+            // Operators giving one result leave it to be stored below; stack operators continue.
             switch (instruction.Operator)
             {
                 case PostScriptOperator.Abs:
                 {
-                    top = new Operand(MathF.Abs(top.Value));
+                    result = top.Absolute();
                     break;
                 }
                 case PostScriptOperator.Add:
                 {
-                    below = new Operand(below.Value + top.Value);
-                    count--;
+                    result = below + top;
                     break;
                 }
                 case PostScriptOperator.Atan:
                 {
-                    float degrees = MathF.Atan2(below.Value, top.Value) * (180f / MathF.PI);
-                    below = new Operand((degrees + 360f) % 360f);
-                    count--;
+                    result = PostScriptInstructionOperand.ArcTangent(below, top);
                     break;
                 }
                 case PostScriptOperator.Ceiling:
                 {
-                    top = new Operand(MathF.Ceiling(top.Value));
+                    result = top.Ceiling();
                     break;
                 }
                 case PostScriptOperator.Cos:
                 {
-                    top = new Operand(MathF.Cos(top.Value * (MathF.PI / 180f)));
+                    result = top.Cosine();
+                    break;
+                }
+                case PostScriptOperator.Cvi:
+                {
+                    result = top.ToInteger();
+                    break;
+                }
+                case PostScriptOperator.Cvr:
+                {
+                    result = top.ToReal();
                     break;
                 }
                 case PostScriptOperator.Div:
                 {
-                    below = new Operand(below.Value / top.Value);
-                    count--;
+                    result = below / top;
                     break;
                 }
                 case PostScriptOperator.Exp:
                 {
-                    below = new Operand(MathF.Pow(below.Value, top.Value));
-                    count--;
+                    result = PostScriptInstructionOperand.Power(below, top);
                     break;
                 }
                 case PostScriptOperator.Floor:
                 {
-                    top = new Operand(MathF.Floor(top.Value));
+                    result = top.Floor();
                     break;
                 }
                 case PostScriptOperator.Idiv:
                 {
-                    below = new Operand(MathF.Truncate(below.Value / top.Value));
-                    count--;
+                    result = PostScriptInstructionOperand.DivideIntegers(below, top);
                     break;
                 }
                 case PostScriptOperator.Ln:
                 {
-                    top = new Operand(MathF.Log(top.Value));
+                    result = top.NaturalLogarithm();
                     break;
                 }
                 case PostScriptOperator.Log:
                 {
-                    top = new Operand(MathF.Log10(top.Value));
+                    result = top.CommonLogarithm();
                     break;
                 }
                 case PostScriptOperator.Mod:
                 {
-                    var dividend = (int)below.Value;
-                    var divisor = (int)top.Value;
-                    bool hasNoRemainder = divisor == 0 || divisor == -1;
-                    below = new Operand(hasNoRemainder ? 0f : (dividend % divisor));
-                    count--;
+                    result = below % top;
                     break;
                 }
                 case PostScriptOperator.Mul:
                 {
-                    below = new Operand(below.Value * top.Value);
-                    count--;
+                    result = below * top;
                     break;
                 }
                 case PostScriptOperator.Neg:
                 {
-                    top = new Operand(-top.Value);
+                    result = -top;
                     break;
                 }
                 case PostScriptOperator.Round:
                 {
-                    top = new Operand((float)Math.Floor(top.Value + 0.5));
+                    result = top.Round();
                     break;
                 }
                 case PostScriptOperator.Sin:
                 {
-                    top = new Operand(MathF.Sin(top.Value * (MathF.PI / 180f)));
+                    result = top.Sine();
                     break;
                 }
                 case PostScriptOperator.Sqrt:
                 {
-                    top = new Operand(MathF.Sqrt(top.Value));
+                    result = top.SquareRoot();
                     break;
                 }
                 case PostScriptOperator.Sub:
                 {
-                    below = new Operand(below.Value - top.Value);
-                    count--;
+                    result = below - top;
                     break;
                 }
-                case PostScriptOperator.Cvi:
                 case PostScriptOperator.Truncate:
                 {
-                    top = new Operand(MathF.Truncate(top.Value));
+                    result = top.Truncate();
                     break;
                 }
                 case PostScriptOperator.And:
                 {
-                    below = (below.IsBoolean || top.IsBoolean)
-                        ? new Operand(below.IsTrue && top.IsTrue)
-                        : new Operand((float)((int)below.Value & (int)top.Value));
-                    count--;
+                    result = below & top;
                     break;
                 }
                 case PostScriptOperator.Bitshift:
                 {
-                    below = new Operand(Shift((int)below.Value, (int)top.Value));
-                    count--;
+                    result = PostScriptInstructionOperand.Shift(below, top);
                     break;
                 }
                 case PostScriptOperator.Eq:
                 {
-                    below = new Operand(below.Value == top.Value);
-                    count--;
+                    result = PostScriptInstructionOperand.FromBoolean(below == top);
                     break;
                 }
                 case PostScriptOperator.Ge:
                 {
-                    below = new Operand(below.Value >= top.Value);
-                    count--;
+                    result = below >= top;
                     break;
                 }
                 case PostScriptOperator.Gt:
                 {
-                    below = new Operand(below.Value > top.Value);
-                    count--;
+                    result = below > top;
                     break;
                 }
                 case PostScriptOperator.Le:
                 {
-                    below = new Operand(below.Value <= top.Value);
-                    count--;
+                    result = below <= top;
                     break;
                 }
                 case PostScriptOperator.Lt:
                 {
-                    below = new Operand(below.Value < top.Value);
-                    count--;
+                    result = below < top;
                     break;
                 }
                 case PostScriptOperator.Ne:
                 {
-                    below = new Operand(below.Value != top.Value);
-                    count--;
+                    result = PostScriptInstructionOperand.FromBoolean(below != top);
                     break;
                 }
                 case PostScriptOperator.Not:
                 {
-                    top = (top.IsBoolean)
-                        ? new Operand(!top.IsTrue)
-                        : new Operand((float)~(int)top.Value);
+                    result = !top;
                     break;
                 }
                 case PostScriptOperator.Or:
                 {
-                    below = (below.IsBoolean || top.IsBoolean)
-                        ? new Operand(below.IsTrue || top.IsTrue)
-                        : new Operand((float)((int)below.Value | (int)top.Value));
-                    count--;
+                    result = below | top;
                     break;
                 }
                 case PostScriptOperator.Xor:
                 {
-                    below = (below.IsBoolean || top.IsBoolean)
-                        ? new Operand(below.IsTrue != top.IsTrue)
-                        : new Operand((float)((int)below.Value ^ (int)top.Value));
-                    count--;
+                    result = below ^ top;
                     break;
                 }
                 case PostScriptOperator.Copy:
                 {
-                    var copyCount = (int)top.Value;
+                    int copyCount = top.Integer;
                     count--;
 
-                    if (copyCount < 0 || copyCount > count || copyCount > capacity - count)
+                    if (top.Type != PostScriptInstructionOperandType.Integer || copyCount < 0 || copyCount > count || copyCount > capacity - count)
                     {
                         return null;
                     }
@@ -404,7 +353,7 @@ public sealed class PostScriptInstructionEvaluator
                         count++;
                     }
 
-                    break;
+                    continue;
                 }
                 case PostScriptOperator.Dup:
                 {
@@ -415,82 +364,61 @@ public sealed class PostScriptInstructionEvaluator
 
                     Unsafe.Add(ref stack, count) = top;
                     count++;
-                    break;
+                    continue;
                 }
                 case PostScriptOperator.Exch:
                 {
-                    Operand value = top;
+                    PostScriptInstructionOperand value = top;
                     top = below;
                     below = value;
-                    break;
+                    continue;
                 }
                 case PostScriptOperator.Index:
                 {
-                    var depth = (int)top.Value;
+                    int depth = top.Integer;
 
-                    if (depth < 0 || depth >= count - 1)
+                    if (top.Type != PostScriptInstructionOperandType.Integer || depth < 0 || depth >= count - 1)
                     {
                         return null;
                     }
 
                     top = Unsafe.Add(ref stack, count - 2 - depth);
-                    break;
+                    continue;
                 }
                 case PostScriptOperator.Pop:
                 {
                     count--;
-                    break;
+                    continue;
                 }
                 case PostScriptOperator.Roll:
                 {
-                    var shift = (int)top.Value;
-                    var rollCount = (int)below.Value;
+                    int shift = top.Integer;
+                    int rollCount = below.Integer;
                     count -= 2;
 
-                    if (rollCount <= 0 || rollCount > count)
+                    if (!PostScriptInstructionOperand.AreIntegers(below, top) || rollCount <= 0 || rollCount > count)
                     {
                         return null;
                     }
 
                     Roll(ref Unsafe.Add(ref stack, count - rollCount), rollCount, shift);
-                    break;
+                    continue;
                 }
                 default:
                 {
                     throw new InvalidOperationException("Unknown operator: " + instruction.Operator);
                 }
             }
+
+            if (result.Type == PostScriptInstructionOperandType.Invalid)
+            {
+                return null;
+            }
+
+            count -= instruction.OperandCount - 1;
+            Unsafe.Add(ref stack, count - 1) = result;
         }
 
         return count;
-    }
-
-    // Number in the low half, its bits as a float, and a flag for booleans, which are 1 and 0, in the high half.
-    private readonly struct Operand
-    {
-        private const long BooleanFlag = 1L << 32;
-
-        private readonly long _bits;
-
-        public Operand(float value) => _bits = Unsafe.As<float, uint>(ref value);
-
-        public Operand(bool value)
-        {
-            float number = value ? 1f : 0f;
-            _bits = BooleanFlag | Unsafe.As<float, uint>(ref number);
-        }
-
-        public float Value
-        {
-            get
-            {
-                var numberBits = (int)_bits;
-                return Unsafe.As<int, float>(ref numberBits);
-            }
-        }
-
-        public bool IsBoolean => (_bits & BooleanFlag) != 0;
-
-        public bool IsTrue => Value != 0f;
     }
 }

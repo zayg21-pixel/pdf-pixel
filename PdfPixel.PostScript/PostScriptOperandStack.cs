@@ -78,19 +78,16 @@ public sealed class PostScriptOperandStack
     }
 
     /// <summary>
-    /// Removes the top operand, which must be a number, and returns its value.
+    /// Removes the top operand, which must be a number, and returns its value as a real number.
     /// </summary>
     /// <returns>The value of the removed number.</returns>
-    public float PopNumber()
-    {
-        PostScriptToken token = Pop();
-        if (token is not PostScriptNumber number)
-        {
-            throw CreateTypeMismatch(typeof(PostScriptNumber), token);
-        }
+    public float PopNumber() => PopOfType<PostScriptNumber>().Number;
 
-        return number.Number;
-    }
+    /// <summary>
+    /// Removes the top operand, which must be an integer, and returns its value.
+    /// </summary>
+    /// <returns>The value of the removed integer.</returns>
+    public int PopInteger() => PopOfType<PostScriptInteger>().IntegerValue;
 
     /// <summary>
     /// Returns the operand on the top of the stack.

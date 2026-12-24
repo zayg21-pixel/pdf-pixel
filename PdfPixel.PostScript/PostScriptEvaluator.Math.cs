@@ -31,114 +31,115 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.Idiv:
             {
-                BinaryNumeric(stack, (a, b) => MathF.Truncate(a / b));
+                BinaryInteger(stack, PostScriptMath.Divide);
                 return true;
             }
             case PostScriptOperator.Bitshift:
             {
-                BinaryNumeric(stack, (a, b) => (b < 0) ? ((int)a >> -(int)b) : ((int)a << (int)b));
+                stack.Ensure(2);
+                int shift = stack.PopInteger();
+                int value = stack.PopInteger();
+                stack.Push(new PostScriptInteger(PostScriptMath.Shift(value, shift)));
                 return true;
             }
             case PostScriptOperator.Cvi:
             {
-                UnaryNumeric(stack, a => (int)a);
+                stack.Push(new PostScriptInteger((int)stack.PopOfType<PostScriptNumber>()));
                 return true;
             }
             case PostScriptOperator.Cvr:
             {
-                UnaryNumeric(stack, a => a);
+                UnaryReal(stack, a => a);
                 return true;
             }
             case PostScriptOperator.Srand:
             {
-                float seed = stack.PopNumber();
-                _random = new Random((int)seed);
+                _random = new Random(stack.PopInteger());
                 return true;
             }
             case PostScriptOperator.Rand:
             {
-                var value = (float)_random.NextDouble();
-                stack.Push(new PostScriptNumber(value));
+                stack.Push(new PostScriptInteger(_random.Next()));
                 return true;
             }
             case PostScriptOperator.Mod:
             {
-                BinaryNumeric(stack, (a, b) => (b == 0f) ? 0f : (a % b));
+                BinaryNumeric(stack, (a, b) => a % b);
                 return true;
             }
             case PostScriptOperator.Abs:
             {
-                UnaryNumeric(stack, MathF.Abs);
+                UnaryNumeric(stack, PostScriptMath.Absolute, MathF.Abs);
                 return true;
             }
             case PostScriptOperator.Neg:
             {
-                UnaryNumeric(stack, a => -a);
+                stack.Push(-stack.PopOfType<PostScriptNumber>());
                 return true;
             }
             case PostScriptOperator.Sqrt:
             {
-                UnaryNumeric(stack, MathF.Sqrt);
+                UnaryReal(stack, MathF.Sqrt);
                 return true;
             }
             case PostScriptOperator.Sin:
             {
-                UnaryNumeric(stack, a => MathF.Sin(a * MathF.PI / 180f));
+                UnaryReal(stack, a => MathF.Sin(a * MathF.PI / 180f));
                 return true;
             }
             case PostScriptOperator.Cos:
             {
-                UnaryNumeric(stack, a => MathF.Cos(a * MathF.PI / 180f));
+                UnaryReal(stack, a => MathF.Cos(a * MathF.PI / 180f));
                 return true;
             }
             case PostScriptOperator.Exp:
             {
-                BinaryNumeric(stack, MathF.Pow);
+                BinaryReal(stack, MathF.Pow);
                 return true;
             }
             case PostScriptOperator.Ln:
             {
-                UnaryNumeric(stack, MathF.Log);
+                UnaryReal(stack, MathF.Log);
                 return true;
             }
             case PostScriptOperator.Log:
             {
-                UnaryNumeric(stack, MathF.Log10);
+                UnaryReal(stack, MathF.Log10);
                 return true;
             }
             case PostScriptOperator.Floor:
             {
-                UnaryNumeric(stack, MathF.Floor);
+                UnaryNumeric(stack, a => a, MathF.Floor);
                 return true;
             }
             case PostScriptOperator.Ceiling:
             {
-                UnaryNumeric(stack, MathF.Ceiling);
+                UnaryNumeric(stack, a => a, MathF.Ceiling);
                 return true;
             }
             case PostScriptOperator.Round:
             {
-                UnaryNumeric(stack, a => (float)Math.Floor(a + 0.5));
+                UnaryNumeric(stack, a => a, PostScriptMath.Round);
                 return true;
             }
             case PostScriptOperator.Truncate:
             {
-                UnaryNumeric(stack, MathF.Truncate);
+                UnaryNumeric(stack, a => a, MathF.Truncate);
                 return true;
             }
             case PostScriptOperator.Min:
             {
-                BinaryNumeric(stack, MathF.Min);
+                BinaryNumeric(stack, (a, b) => (a <= b) ? a : b);
                 return true;
             }
             case PostScriptOperator.Max:
             {
-                BinaryNumeric(stack, MathF.Max);
+                BinaryNumeric(stack, (a, b) => (a >= b) ? a : b);
                 return true;
             }
             case PostScriptOperator.Atan:
             {
-                BinaryNumeric(stack, (y, x) => ((MathF.Atan2(y, x) * 180f / MathF.PI) + 360) % 360);
+                BinaryReal(stack, (y, x) => ((MathF.Atan2(y, x) * 180f / MathF.PI) + 360) % 360);
                 return true;
             }
         }
@@ -146,19 +147,64 @@ public partial class PostScriptEvaluator
         return false;
     }
 
-    private void BinaryNumeric(PostScriptOperandStack stack, Func<float, float, float> operation)
+    private static void BinaryNumeric(PostScriptOperandStack stack, Func<PostScriptNumber, PostScriptNumber, PostScriptNumber> operation)
+    {
+        stack.Ensure(2);
+
+        PostScriptNumber right = stack.PopOfType<PostScriptNumber>();
+        PostScriptNumber left = stack.PopOfType<PostScriptNumber>();
+        stack.Push(operation(left, right));
+    }
+
+    private static void BinaryInteger(PostScriptOperandStack stack, Func<int, int, int?> operation)
+    {
+        stack.Ensure(2);
+
+        int right = stack.PopInteger();
+        int left = stack.PopInteger();
+        int? result = operation(left, right);
+
+        if (result == null)
+        {
+            throw new InvalidOperationException("undefinedresult: no integer result");
+        }
+
+        stack.Push(new PostScriptInteger(result.Value));
+    }
+
+    private static void BinaryReal(PostScriptOperandStack stack, Func<float, float, float> operation)
     {
         stack.Ensure(2);
 
         float right = stack.PopNumber();
         float left = stack.PopNumber();
-        stack.Push(new PostScriptNumber(operation(left, right)));
+        stack.Push(new PostScriptReal(operation(left, right)));
     }
 
-    private void UnaryNumeric(PostScriptOperandStack stack, Func<float, float> operation)
+    // An integer operation gives null when its result is outside the integer range; the result is then a real number.
+    private static void UnaryNumeric(PostScriptOperandStack stack, Func<int, int?> integerOperation, Func<float, float> realOperation)
+    {
+        PostScriptNumber number = stack.PopOfType<PostScriptNumber>();
+        int? integerResult = null;
+
+        if (number is PostScriptInteger integer)
+        {
+            integerResult = integerOperation(integer.IntegerValue);
+        }
+
+        if (integerResult != null)
+        {
+            stack.Push(new PostScriptInteger(integerResult.Value));
+        }
+        else
+        {
+            stack.Push(new PostScriptReal(realOperation(number.Number)));
+        }
+    }
+
+    private static void UnaryReal(PostScriptOperandStack stack, Func<float, float> operation)
     {
         float value = stack.PopNumber();
-        float result = operation(value);
-        stack.Push(new PostScriptNumber(result));
+        stack.Push(new PostScriptReal(operation(value)));
     }
 }

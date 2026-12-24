@@ -246,14 +246,14 @@ public partial class PostScriptEvaluator
                     if (raw == "RD" || raw == "-|")
                     {
                         // Must have preceding length number token.
-                        if (result.Count == 0 || result[result.Count - 1] is not PostScriptNumber lenToken)
+                        if (result.Count == 0 || result[result.Count - 1] is not PostScriptInteger lenToken)
                         {
                             _logger.LogWarning("Binary block operator '{Operator}' encountered without preceding length number.", raw);
                             continue;
                         }
 
-                        var byteCount = (int)lenToken.Number;
-                        if (byteCount < 0 || position + byteCount > length)
+                        int byteCount = lenToken.IntegerValue;
+                        if (byteCount < 0 || byteCount > length - position)
                         {
                             _logger.LogWarning("Binary block length out of range: {ByteCount}", byteCount);
                             continue;
@@ -291,9 +291,14 @@ public partial class PostScriptEvaluator
                     {
                         result.Add(new PostScriptBoolean(false));
                     }
-                    else if (numericStart && float.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float number))
+                    else if (numericStart && int.TryParse(raw, System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out int integer))
                     {
-                        result.Add(new PostScriptNumber(number));
+                        result.Add(new PostScriptInteger(integer));
+                    }
+                    else if (numericStart && float.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float real))
+                    {
+                        // Integers outside the integer range are real numbers too.
+                        result.Add(new PostScriptReal(real));
                     }
                     else
                     {
@@ -417,7 +422,7 @@ public partial class PostScriptEvaluator
         {
             result.Add(new PostScriptExecutableName("def"));
         }
-        else if (key is PostScriptNumber)
+        else if (key is PostScriptInteger)
         {
             result.Add(new PostScriptExecutableName("put"));
         }

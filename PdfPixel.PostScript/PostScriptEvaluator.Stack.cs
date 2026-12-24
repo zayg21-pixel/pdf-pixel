@@ -35,19 +35,19 @@ public partial class PostScriptEvaluator
             case PostScriptOperator.Roll:
             {
                 stack.Ensure(2);
-                var shift = (int)stack.PopNumber();
-                var count = (int)stack.PopNumber();
+                int shift = stack.PopInteger();
+                int count = stack.PopInteger();
                 stack.Roll(count, shift);
                 return true;
             }
             case PostScriptOperator.Index:
             {
-                stack.Index((int)stack.PopNumber());
+                stack.Index(stack.PopInteger());
                 return true;
             }
             case PostScriptOperator.Copy:
             {
-                stack.Copy((int)stack.PopNumber());
+                stack.Copy(stack.PopInteger());
                 return true;
             }
             case PostScriptOperator.Clear:
@@ -62,12 +62,12 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.Count:
             {
-                stack.Push(new PostScriptNumber(stack.Count));
+                stack.Push(new PostScriptInteger(stack.Count));
                 return true;
             }
             case PostScriptOperator.CountToMark:
             {
-                stack.Push(new PostScriptNumber(stack.CountToMark()));
+                stack.Push(new PostScriptInteger(stack.CountToMark()));
                 return true;
             }
             case PostScriptOperator.ClearToMark:

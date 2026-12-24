@@ -11,19 +11,9 @@ public enum PostScriptInstructionKind
     Operator,
 
     /// <summary>
-    /// Pushes a number.
+    /// Pushes a number or a boolean.
     /// </summary>
-    PushNumber,
-
-    /// <summary>
-    /// Pushes true.
-    /// </summary>
-    PushTrue,
-
-    /// <summary>
-    /// Pushes false.
-    /// </summary>
-    PushFalse,
+    Push,
 
     /// <summary>
     /// Continues at another instruction.

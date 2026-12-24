@@ -267,39 +267,31 @@ public partial class PostScriptEvaluator
         PostScriptNumber increment = stack.PopOfType<PostScriptNumber>();
         PostScriptNumber initial = stack.PopOfType<PostScriptNumber>();
         procedure.EnsureAccess(PostScriptAccessOperation.Execute);
-        float startValue = initial.Number;
-        float stepValue = increment.Number;
-        float endValue = limit.Number;
-        if (stepValue ==0f)
+        if (increment.Number ==0f)
         {
             return;
         }
 
+        bool isAscending = increment.Number > 0f;
+        bool isIntegerLoop = initial is PostScriptInteger && increment is PostScriptInteger && limit is PostScriptInteger;
+        PostScriptNumber current = initial;
+
         _loopDepth++;
-        if (stepValue >0f)
+        while (isAscending ? (current <= limit) : (current >= limit))
         {
-            for (float current = startValue; current <= endValue; current += stepValue)
+            if (_exitRequested || _stopRequested)
             {
-                if (_exitRequested || _stopRequested)
-                {
-                    break;
-                }
-
-                stack.Push(new PostScriptNumber(current));
-                EvaluateTokens(procedure.Tokens, stack);
+                break;
             }
-        }
-        else
-        {
-            for (float current = startValue; current >= endValue; current += stepValue)
-            {
-                if (_exitRequested || _stopRequested)
-                {
-                    break;
-                }
 
-                stack.Push(new PostScriptNumber(current));
-                EvaluateTokens(procedure.Tokens, stack);
+            stack.Push(current);
+            EvaluateTokens(procedure.Tokens, stack);
+            current += increment;
+
+            // Past the integer range is past any integer limit, which a comparison as real numbers can miss.
+            if (isIntegerLoop && current is PostScriptReal)
+            {
+                break;
             }
         }
 
@@ -360,7 +352,7 @@ public partial class PostScriptEvaluator
                     }
 
                     int code = str.Data[i];
-                    stack.Push(new PostScriptNumber(code));
+                    stack.Push(new PostScriptInteger(code));
                     EvaluateTokens(procedure.Tokens, stack);
                 }
 
@@ -376,7 +368,7 @@ public partial class PostScriptEvaluator
                         break;
                     }
 
-                    stack.Push(new PostScriptNumber(data[i]));
+                    stack.Push(new PostScriptInteger(data[i]));
                     EvaluateTokens(procedure.Tokens, stack);
                 }
 
@@ -400,8 +392,7 @@ public partial class PostScriptEvaluator
     {
         stack.Ensure(2);
         PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
-        PostScriptNumber countToken = stack.PopOfType<PostScriptNumber>();
-        var count = (int)countToken.Number;
+        int count = stack.PopInteger();
         if (count <0)
         {
             throw new System.InvalidOperationException("rangecheck: repeat count negative");

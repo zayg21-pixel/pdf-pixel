@@ -39,17 +39,19 @@ public sealed class PostScriptInstructionBuilder
 
             switch (token)
             {
-                case PostScriptNumber number:
+                case PostScriptInteger integer:
                 {
-                    _instructions.Add(new PostScriptInstruction(number.Number));
+                    _instructions.Add(new PostScriptInstruction(PostScriptInstructionOperand.FromInteger(integer.IntegerValue)));
+                    break;
+                }
+                case PostScriptReal real:
+                {
+                    _instructions.Add(new PostScriptInstruction(PostScriptInstructionOperand.FromReal(real.Number)));
                     break;
                 }
                 case PostScriptBoolean boolean:
                 {
-                    PostScriptInstructionKind kind = (boolean.BooleanValue)
-                        ? PostScriptInstructionKind.PushTrue
-                        : PostScriptInstructionKind.PushFalse;
-                    _instructions.Add(new PostScriptInstruction(kind, index: 0));
+                    _instructions.Add(new PostScriptInstruction(PostScriptInstructionOperand.FromBoolean(boolean.BooleanValue)));
                     break;
                 }
                 case PostScriptExecutableName executableName:
@@ -216,12 +218,7 @@ public sealed class PostScriptInstructionBuilder
             return false;
         }
 
-        // All numbers are real already.
-        if (operation != PostScriptOperator.Cvr)
-        {
-            _instructions.Add(new PostScriptInstruction(operation, operandCount.Value));
-        }
-
+        _instructions.Add(new PostScriptInstruction(operation, operandCount.Value));
         return true;
     }
 }

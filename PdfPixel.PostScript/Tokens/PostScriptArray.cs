@@ -56,12 +56,12 @@ public sealed class PostScriptArray : PostScriptToken, IPostScriptCollection
     public override PostScriptToken GetValue(PostScriptToken keyOrIndex)
     {
         EnsureAccess(PostScriptAccessOperation.Read);
-        if (keyOrIndex is not PostScriptNumber number)
+        if (keyOrIndex is not PostScriptInteger integer)
         {
-            throw new InvalidOperationException("typecheck: array index must be number");
+            throw new InvalidOperationException("typecheck: array index must be integer");
         }
 
-        var index = (int)number.Number;
+        int index = integer.IntegerValue;
         if (index < 0 || index >= Elements.Length)
         {
             throw new InvalidOperationException("rangecheck: array index out of range");
@@ -76,12 +76,12 @@ public sealed class PostScriptArray : PostScriptToken, IPostScriptCollection
     public override void SetValue(PostScriptToken keyOrIndex, PostScriptToken value)
     {
         EnsureAccess(PostScriptAccessOperation.Modify);
-        if (keyOrIndex is not PostScriptNumber number)
+        if (keyOrIndex is not PostScriptInteger integer)
         {
-            throw new InvalidOperationException("typecheck: array index must be number");
+            throw new InvalidOperationException("typecheck: array index must be integer");
         }
 
-        var index = (int)number.Number;
+        int index = integer.IntegerValue;
         if (index < 0 || index >= Elements.Length)
         {
             throw new InvalidOperationException("rangecheck: array index out of range");

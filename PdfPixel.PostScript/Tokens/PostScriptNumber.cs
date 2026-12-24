@@ -3,30 +3,20 @@ using System;
 namespace PdfPixel.PostScript.Tokens;
 
 /// <summary>
-/// Numeric literal token.
+/// Base class of the number tokens, <see cref="PostScriptInteger"/> and <see cref="PostScriptReal"/>.
+/// An integer and a real number of the same value are equal.
 /// </summary>
-public sealed class PostScriptNumber : PostScriptToken
+public abstract class PostScriptNumber : PostScriptToken
 {
     /// <summary>
-    /// Initializes the numeric token with the specified floating-point value.
+    /// Gets the value as a real number. Integers above 16777216 are rounded.
     /// </summary>
-    /// <param name="value">The numeric value to represent.</param>
-    public PostScriptNumber(float value) => Number = value;
+    public abstract float Number { get; }
 
     /// <summary>
-    /// Gets the floating-point value held by this token. Integer values are stored as whole-number floats.
+    /// Returns true when <paramref name="other"/> is a number of the same value.
     /// </summary>
-    public float Number { get; }
-
-    /// <summary>
-    /// Returns a diagnostic string showing the numeric value in invariant culture format.
-    /// </summary>
-    public override string ToString() => "Number: " + Number.ToString(System.Globalization.CultureInfo.InvariantCulture);
-
-    /// <summary>
-    /// Returns true when <paramref name="other"/> is a numeric token with an equal floating-point value.
-    /// </summary>
-    public override bool EqualsToken(PostScriptToken other) => other is PostScriptNumber n && Number.Equals(n.Number);
+    public override bool EqualsToken(PostScriptToken other) => other is PostScriptNumber number && Number.Equals(number.Number);
 
     /// <summary>
     /// Returns a hash code derived from the numeric value.
@@ -45,93 +35,131 @@ public sealed class PostScriptNumber : PostScriptToken
             return 1;
         }
 
-        if (other is not PostScriptNumber n)
+        if (other is not PostScriptNumber number)
         {
             throw new InvalidOperationException("Numeric comparison requires numeric right operand.");
         }
 
-        return Number.CompareTo(n.Number);
+        return Number.CompareTo(number.Number);
     }
 
     /// <summary>
-    /// Applies the PostScript 'and' operator to two integral numeric operands using bitwise AND.
-    /// Both operands must have whole-number values; throws otherwise.
+    /// Applies the PostScript 'add' operator. The sum of two integers is an integer when it is within the integer range.
     /// </summary>
-    /// <param name="other">The right-hand integral numeric operand.</param>
-    /// <returns>A new <see cref="PostScriptNumber"/> containing the bitwise AND result.</returns>
-    public override PostScriptToken? LogicalAnd(PostScriptToken? other)
+    public static PostScriptNumber operator +(PostScriptNumber left, PostScriptNumber right)
     {
-        if (other is not PostScriptNumber right)
+        if (left is PostScriptInteger leftInteger && right is PostScriptInteger rightInteger)
         {
-            throw new InvalidOperationException("Bitwise AND requires numeric right operand.");
+            int? sum = PostScriptMath.Add(leftInteger.IntegerValue, rightInteger.IntegerValue);
+
+            if (sum != null)
+            {
+                return new PostScriptInteger(sum.Value);
+            }
         }
 
-        if (Number != (int)Number || right.Number != (int)right.Number)
-        {
-            throw new InvalidOperationException("Bitwise AND requires integral operands.");
-        }
-
-        int result = (int)Number & (int)right.Number;
-        return new PostScriptNumber(result);
+        return new PostScriptReal(GetReal(left) + GetReal(right));
     }
 
     /// <summary>
-    /// Applies the PostScript 'or' operator to two integral numeric operands using bitwise OR.
-    /// Both operands must have whole-number values; throws otherwise.
+    /// Applies the PostScript 'sub' operator. The difference of two integers is an integer when it is within the integer range.
     /// </summary>
-    /// <param name="other">The right-hand integral numeric operand.</param>
-    /// <returns>A new <see cref="PostScriptNumber"/> containing the bitwise OR result.</returns>
-    public override PostScriptToken? LogicalOr(PostScriptToken? other)
+    public static PostScriptNumber operator -(PostScriptNumber left, PostScriptNumber right)
     {
-        if (other is not PostScriptNumber right)
+        if (left is PostScriptInteger leftInteger && right is PostScriptInteger rightInteger)
         {
-            throw new InvalidOperationException("Bitwise OR requires numeric right operand.");
+            int? difference = PostScriptMath.Subtract(leftInteger.IntegerValue, rightInteger.IntegerValue);
+
+            if (difference != null)
+            {
+                return new PostScriptInteger(difference.Value);
+            }
         }
 
-        if (Number != (int)Number || right.Number != (int)right.Number)
-        {
-            throw new InvalidOperationException("Bitwise OR requires integral operands.");
-        }
-
-        int result = (int)Number | (int)right.Number;
-        return new PostScriptNumber(result);
+        return new PostScriptReal(GetReal(left) - GetReal(right));
     }
 
     /// <summary>
-    /// Applies the PostScript 'xor' operator to two integral numeric operands using bitwise XOR.
-    /// Both operands must have whole-number values; throws otherwise.
+    /// Applies the PostScript 'mul' operator. The product of two integers is an integer when it is within the integer range.
     /// </summary>
-    /// <param name="other">The right-hand integral numeric operand.</param>
-    /// <returns>A new <see cref="PostScriptNumber"/> containing the bitwise XOR result.</returns>
-    public override PostScriptToken? LogicalXor(PostScriptToken? other)
+    public static PostScriptNumber operator *(PostScriptNumber left, PostScriptNumber right)
     {
-        if (other is not PostScriptNumber right)
+        if (left is PostScriptInteger leftInteger && right is PostScriptInteger rightInteger)
         {
-            throw new InvalidOperationException("Bitwise XOR requires numeric right operand.");
+            int? product = PostScriptMath.Multiply(leftInteger.IntegerValue, rightInteger.IntegerValue);
+
+            if (product != null)
+            {
+                return new PostScriptInteger(product.Value);
+            }
         }
 
-        if (Number != (int)Number || right.Number != (int)right.Number)
-        {
-            throw new InvalidOperationException("Bitwise XOR requires integral operands.");
-        }
-
-        int result = (int)Number ^ (int)right.Number;
-        return new PostScriptNumber(result);
+        return new PostScriptReal(GetReal(left) * GetReal(right));
     }
 
     /// <summary>
-    /// Applies the PostScript 'not' operator, returning the bitwise complement of this integral numeric value.
-    /// The value must have a whole-number value; throws otherwise.
+    /// Applies the PostScript 'div' operator. The quotient is a real number, also for two integers.
     /// </summary>
-    /// <returns>A new <see cref="PostScriptNumber"/> containing the bitwise NOT result.</returns>
-    public override PostScriptToken LogicalNot()
+    public static PostScriptNumber operator /(PostScriptNumber left, PostScriptNumber right) => new PostScriptReal(GetReal(left) / GetReal(right));
+
+    /// <summary>
+    /// Applies the PostScript 'mod' operator. Throws when an operand is not an integer or <paramref name="right"/> is zero.
+    /// </summary>
+    public static PostScriptNumber operator %(PostScriptNumber left, PostScriptNumber right)
     {
-        if (Number != (int)Number)
+        if (left is not PostScriptInteger leftInteger || right is not PostScriptInteger rightInteger)
         {
-            throw new InvalidOperationException("Bitwise NOT requires integral operand.");
+            throw new InvalidOperationException("typecheck: mod requires integer operands");
         }
 
-        int result = ~(int)Number;
-        return new PostScriptNumber(result);
+        int? remainder = PostScriptMath.Remainder(leftInteger.IntegerValue, rightInteger.IntegerValue);
+
+        if (remainder == null)
+        {
+            throw new InvalidOperationException("undefinedresult: division by zero");
+        }
+
+        return new PostScriptInteger(remainder.Value);
     }
+
+    /// <summary>
+    /// Applies the PostScript 'neg' operator. The negative of an integer is an integer when it is within the integer range.
+    /// </summary>
+    public static PostScriptNumber operator -(PostScriptNumber operand)
+    {
+        if (operand is PostScriptInteger integer)
+        {
+            int? negative = PostScriptMath.Negate(integer.IntegerValue);
+
+            if (negative != null)
+            {
+                return new PostScriptInteger(negative.Value);
+            }
+        }
+
+        return new PostScriptReal(-GetReal(operand));
+    }
+
+    /// <summary>
+    /// Applies the PostScript 'cvi' operator, removing the fractional part of a real number.
+    /// Throws when the number is outside the integer range.
+    /// </summary>
+    public static explicit operator int(PostScriptNumber operand)
+    {
+        if (operand is PostScriptInteger integer)
+        {
+            return integer.IntegerValue;
+        }
+
+        int? value = PostScriptMath.ToInteger(GetReal(operand));
+
+        if (value == null)
+        {
+            throw new InvalidOperationException("rangecheck: real number outside the integer range");
+        }
+
+        return value.Value;
+    }
+
+    private static float GetReal(PostScriptNumber? operand) => operand?.Number ?? throw new ArgumentNullException(nameof(operand));
 }

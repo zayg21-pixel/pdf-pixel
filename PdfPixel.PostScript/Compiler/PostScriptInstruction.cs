@@ -20,17 +20,17 @@ public readonly struct PostScriptInstruction
     }
 
     /// <summary>
-    /// Initializes an instruction pushing a number.
+    /// Initializes an instruction pushing a number or a boolean.
     /// </summary>
-    /// <param name="number">The number to push.</param>
-    public PostScriptInstruction(float number)
+    /// <param name="operand">The operand to push.</param>
+    public PostScriptInstruction(in PostScriptInstructionOperand operand)
     {
-        Kind = PostScriptInstructionKind.PushNumber;
-        Number = number;
+        Kind = PostScriptInstructionKind.Push;
+        Operand = operand;
     }
 
     /// <summary>
-    /// Initializes an instruction pushing a boolean or continuing at another instruction.
+    /// Initializes an instruction continuing at another instruction.
     /// </summary>
     /// <param name="kind">Kind of the instruction.</param>
     /// <param name="index">Index of the instruction to continue at.</param>
@@ -56,9 +56,9 @@ public readonly struct PostScriptInstruction
     public int OperandCount { get; }
 
     /// <summary>
-    /// Gets the number to push.
+    /// Gets the operand to push.
     /// </summary>
-    public float Number { get; }
+    public PostScriptInstructionOperand Operand { get; }
 
     /// <summary>
     /// Gets the index of the instruction to continue at.

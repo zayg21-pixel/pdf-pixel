@@ -74,7 +74,7 @@ public partial class PostScriptEvaluator
     private void CreateArray(PostScriptOperandStack stack)
     {
         // PostScript: <n> array creates array with length n (filled with default null tokens conceptually).
-        var capacity = (int)stack.PopNumber();
+        int capacity = stack.PopInteger();
         if (capacity < 0)
         {
             capacity = 0;
@@ -109,7 +109,7 @@ public partial class PostScriptEvaluator
     private void DictOperator(PostScriptOperandStack stack)
     {
         // PostScript: <n> dict -> new dictionary with max length hint n (ignored here)
-        stack.PopNumber(); // size hint ignored
+        stack.PopInteger(); // size hint ignored
         stack.Push(new PostScriptDictionary());
     }
 

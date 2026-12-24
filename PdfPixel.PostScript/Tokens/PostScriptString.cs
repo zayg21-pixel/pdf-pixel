@@ -109,17 +109,17 @@ public sealed class PostScriptString : PostScriptToken
     }
 
     /// <summary>
-    /// Returns the byte at the specified numeric index as a <see cref="PostScriptNumber"/>.
-    /// Throws if the index is out of range or the key is not numeric.
+    /// Returns the byte at the specified index as a <see cref="PostScriptInteger"/>.
+    /// Throws if the index is out of range or the key is not an integer.
     /// </summary>
-    /// <param name="keyOrIndex">A <see cref="PostScriptNumber"/> token containing the zero-based index.</param>
-    /// <returns>A <see cref="PostScriptNumber"/> holding the byte value at the specified position.</returns>
+    /// <param name="keyOrIndex">A <see cref="PostScriptInteger"/> token containing the zero-based index.</param>
+    /// <returns>A <see cref="PostScriptInteger"/> holding the byte value at the specified position.</returns>
     public override PostScriptToken GetValue(PostScriptToken keyOrIndex)
     {
         EnsureAccess(PostScriptAccessOperation.Read);
-        if (keyOrIndex is not PostScriptNumber number)
+        if (keyOrIndex is not PostScriptInteger integer)
         {
-            throw new InvalidOperationException("typecheck: string index must be number");
+            throw new InvalidOperationException("typecheck: string index must be integer");
         }
 
         if (Data == null)
@@ -127,28 +127,27 @@ public sealed class PostScriptString : PostScriptToken
             throw new InvalidOperationException("rangecheck: string is null");
         }
 
-        var index = (int)number.Number;
+        int index = integer.IntegerValue;
         if (index < 0 || index >= Data.Length)
         {
             throw new InvalidOperationException("rangecheck: string index out of range");
         }
 
-        int code = Data[index];
-        return new PostScriptNumber(code);
+        return new PostScriptInteger(Data[index]);
     }
 
     /// <summary>
-    /// Writes a byte value (0-255) at the specified numeric index within the string data.
-    /// Throws if the key or value is not numeric, the index is out of range, or the replacement code is out of range.
+    /// Writes a byte value (0-255) at the specified index within the string data.
+    /// Throws if the key or value is not an integer, the index is out of range, or the replacement code is out of range.
     /// </summary>
-    /// <param name="keyOrIndex">A <see cref="PostScriptNumber"/> token containing the zero-based index.</param>
-    /// <param name="value">A <see cref="PostScriptNumber"/> token whose integer value (0-255) is written to the string.</param>
+    /// <param name="keyOrIndex">A <see cref="PostScriptInteger"/> token containing the zero-based index.</param>
+    /// <param name="value">A <see cref="PostScriptInteger"/> token whose value (0-255) is written to the string.</param>
     public override void SetValue(PostScriptToken keyOrIndex, PostScriptToken value)
     {
         EnsureAccess(PostScriptAccessOperation.Modify);
-        if (keyOrIndex is not PostScriptNumber number || value is not PostScriptNumber repl)
+        if (keyOrIndex is not PostScriptInteger integer || value is not PostScriptInteger replacement)
         {
-            throw new InvalidOperationException("typecheck: string set expects numeric index and numeric value");
+            throw new InvalidOperationException("typecheck: string set expects integer index and integer value");
         }
 
         if (Data == null)
@@ -156,13 +155,13 @@ public sealed class PostScriptString : PostScriptToken
             throw new InvalidOperationException("rangecheck: string is null");
         }
 
-        var index = (int)number.Number;
+        int index = integer.IntegerValue;
         if (index < 0 || index >= Data.Length)
         {
             throw new InvalidOperationException("rangecheck: string index out of range");
         }
 
-        float item = repl.Number;
+        int item = replacement.IntegerValue;
         if (item < 0 || item > 255)
         {
             throw new InvalidOperationException("rangecheck: replacement code outside 0-255");
