@@ -10,7 +10,7 @@ namespace PdfPixel.PostScript;
 /// </summary>
 public partial class PostScriptEvaluator
 {
-    private void AccessSetOperator(PostScriptOperandStack stack, PostScriptAccess access)
+    private void ReduceAccess(PostScriptOperandStack stack, PostScriptAccess access)
     {
         PostScriptToken top = stack.Peek();
 
@@ -35,13 +35,13 @@ public partial class PostScriptEvaluator
             throw new InvalidOperationException("typecheck: operand type not expected: " + operand.GetType().Name);
         }
 
-        _logger?.LogWarning("PostScript name used as an operand of another type: {Name}", name.Name);
+        _logger.LogWarning("PostScript name used as an operand of another type: {Name}", name.Name);
     }
 
-    private void LoadOperator(PostScriptOperandStack stack)
+    private void LoadOperator(PostScriptExecutionState state)
     {
-        PostScriptToken key = stack.Pop();
-        PostScriptToken? value = FindValue(key);
+        PostScriptToken key = state.Stack.Pop();
+        PostScriptToken? value = state.FindValue(key);
 
         if (value == null)
         {
@@ -51,44 +51,32 @@ public partial class PostScriptEvaluator
             }
 
             // The name can be an operator that is not supported, so it stands for itself, as when it is executed.
-            _logger?.LogWarning("Unsupported PostScript operator/name: {Operator}", name.Name);
+            _logger.LogWarning("Unsupported PostScript operator/name: {Operator}", name.Name);
             value = name;
         }
 
-        stack.Push(value);
+        state.Stack.Push(value);
     }
 
     private void SaveOperator(PostScriptExecutionState state)
     {
-        PostScriptOperandStack stack = state.Stack;
         PostScriptSave save = new();
         save.Add(_resources);
         save.Add(_internalDict);
 
-        foreach (PostScriptDictionary dictionary in _dictStack)
-        {
-            save.Add(dictionary);
-        }
-
-        foreach (PostScriptToken token in state.ExecutionStack)
+        foreach (PostScriptToken token in state.GetStackObjects())
         {
             save.Add(token);
         }
 
-        for (int i = 0; i < stack.Count; i++)
-        {
-            save.Add(stack[i]);
-        }
-
         state.Saves.Add(save);
-        stack.Push(save);
+        state.Stack.Push(save);
     }
 
-    private void RestoreOperator(PostScriptExecutionState state)
+    private static void RestoreOperator(PostScriptExecutionState state)
     {
-        PostScriptOperandStack stack = state.Stack;
         List<PostScriptSave> saves = state.Saves;
-        PostScriptSave save = stack.PopOfType<PostScriptSave>();
+        PostScriptSave save = state.Stack.PopOfType<PostScriptSave>();
         int saveIndex = saves.IndexOf(save);
 
         if (saveIndex < 0)
@@ -96,17 +84,7 @@ public partial class PostScriptEvaluator
             throw new InvalidOperationException("invalidrestore: save object is not valid any more");
         }
 
-        for (int i = 0; i < stack.Count; i++)
-        {
-            EnsureNotNewer(stack[i], saves, saveIndex);
-        }
-
-        foreach (PostScriptDictionary dictionary in _dictStack)
-        {
-            EnsureNotNewer(dictionary, saves, saveIndex);
-        }
-
-        foreach (PostScriptToken token in state.ExecutionStack)
+        foreach (PostScriptToken token in state.GetStackObjects())
         {
             EnsureNotNewer(token, saves, saveIndex);
         }

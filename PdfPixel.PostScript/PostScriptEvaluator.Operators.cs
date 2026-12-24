@@ -1,0 +1,540 @@
+using Microsoft.Extensions.Logging;
+using PdfPixel.PostScript.Tokens;
+using System;
+
+namespace PdfPixel.PostScript;
+
+public partial class PostScriptEvaluator
+{
+    /// <summary>
+    /// Executes an operator. When it fails, its operands are on the stack again.
+    /// </summary>
+    private void ExecuteOperator(PostScriptOperator operation, PostScriptExecutionState state)
+    {
+        int operandCount = state.Stack.Count;
+
+        try
+        {
+            ProcessOperator(operation, state);
+        }
+        catch (InvalidOperationException error)
+        {
+            state.Stack.Restore(operandCount);
+            state.Fail(error);
+        }
+    }
+
+    private void ProcessOperator(PostScriptOperator operation, PostScriptExecutionState state)
+    {
+        PostScriptOperandStack stack = state.Stack;
+
+        switch (operation)
+        {
+            // Operand stack
+            case PostScriptOperator.Dup:
+            {
+                stack.Duplicate();
+                break;
+            }
+            case PostScriptOperator.Exch:
+            {
+                stack.Exchange();
+                break;
+            }
+            case PostScriptOperator.Pop:
+            {
+                stack.Pop();
+                break;
+            }
+            case PostScriptOperator.Roll:
+            {
+                stack.Ensure(2);
+                int shift = stack.PopInteger();
+                int count = stack.PopInteger();
+                stack.Roll(count, shift);
+                break;
+            }
+            case PostScriptOperator.Index:
+            {
+                stack.Index(stack.PopInteger());
+                break;
+            }
+            case PostScriptOperator.Copy:
+            {
+                CopyOperator(stack);
+                break;
+            }
+            case PostScriptOperator.Clear:
+            {
+                stack.Clear();
+                break;
+            }
+            case PostScriptOperator.Mark:
+            case PostScriptOperator.ArrayStart:
+            case PostScriptOperator.DictionaryStart:
+            {
+                stack.Push(PostScriptMark.Instance);
+                break;
+            }
+            case PostScriptOperator.Count:
+            {
+                stack.Push(new PostScriptInteger(stack.Count));
+                break;
+            }
+            case PostScriptOperator.CountToMark:
+            {
+                stack.Push(new PostScriptInteger(stack.CountToMark()));
+                break;
+            }
+            case PostScriptOperator.ClearToMark:
+            {
+                stack.ClearToMark();
+                break;
+            }
+            case PostScriptOperator.Stack:
+            case PostScriptOperator.Pstack:
+            {
+                // Only the count is logged, the operands can have restricted access.
+                _logger.LogInformation("PostScript {Operator} operator invoked. Count={Count}", operation, stack.Count);
+                break;
+            }
+            // Numbers
+            case PostScriptOperator.Add:
+            {
+                BinaryNumeric(stack, (left, right) => left + right);
+                break;
+            }
+            case PostScriptOperator.Sub:
+            {
+                BinaryNumeric(stack, (left, right) => left - right);
+                break;
+            }
+            case PostScriptOperator.Mul:
+            {
+                BinaryNumeric(stack, (left, right) => left * right);
+                break;
+            }
+            case PostScriptOperator.Div:
+            {
+                BinaryNumeric(stack, (left, right) => left / right);
+                break;
+            }
+            case PostScriptOperator.Mod:
+            {
+                BinaryNumeric(stack, (left, right) => left % right);
+                break;
+            }
+            case PostScriptOperator.Min:
+            {
+                BinaryNumeric(stack, (left, right) => (left <= right) ? left : right);
+                break;
+            }
+            case PostScriptOperator.Max:
+            {
+                BinaryNumeric(stack, (left, right) => (left >= right) ? left : right);
+                break;
+            }
+            case PostScriptOperator.Idiv:
+            {
+                IntegerDivideOperator(stack);
+                break;
+            }
+            case PostScriptOperator.Bitshift:
+            {
+                stack.Ensure(2);
+                int shift = stack.PopInteger();
+                int value = stack.PopInteger();
+                stack.Push(new PostScriptInteger(PostScriptMath.Shift(value, shift)));
+                break;
+            }
+            case PostScriptOperator.Abs:
+            {
+                UnaryNumeric(stack, PostScriptMath.Absolute, MathF.Abs);
+                break;
+            }
+            case PostScriptOperator.Neg:
+            {
+                stack.Push(-stack.PopOfType<PostScriptNumber>());
+                break;
+            }
+            case PostScriptOperator.Floor:
+            {
+                UnaryNumeric(stack, value => value, MathF.Floor);
+                break;
+            }
+            case PostScriptOperator.Ceiling:
+            {
+                UnaryNumeric(stack, value => value, MathF.Ceiling);
+                break;
+            }
+            case PostScriptOperator.Round:
+            {
+                UnaryNumeric(stack, value => value, PostScriptMath.Round);
+                break;
+            }
+            case PostScriptOperator.Truncate:
+            {
+                UnaryNumeric(stack, value => value, MathF.Truncate);
+                break;
+            }
+            case PostScriptOperator.Sqrt:
+            {
+                UnaryReal(stack, MathF.Sqrt);
+                break;
+            }
+            case PostScriptOperator.Sin:
+            {
+                UnaryReal(stack, angle => MathF.Sin(angle * MathF.PI / 180f));
+                break;
+            }
+            case PostScriptOperator.Cos:
+            {
+                UnaryReal(stack, angle => MathF.Cos(angle * MathF.PI / 180f));
+                break;
+            }
+            case PostScriptOperator.Atan:
+            {
+                BinaryReal(stack, ArcTangent);
+                break;
+            }
+            case PostScriptOperator.Exp:
+            {
+                BinaryReal(stack, MathF.Pow);
+                break;
+            }
+            case PostScriptOperator.Ln:
+            {
+                UnaryReal(stack, MathF.Log);
+                break;
+            }
+            case PostScriptOperator.Log:
+            {
+                UnaryReal(stack, MathF.Log10);
+                break;
+            }
+            case PostScriptOperator.Srand:
+            {
+                _random.SetSeed(stack.PopInteger());
+                break;
+            }
+            case PostScriptOperator.Rrand:
+            {
+                stack.Push(new PostScriptInteger(_random.State));
+                break;
+            }
+            case PostScriptOperator.Rand:
+            {
+                stack.Push(new PostScriptInteger(_random.Next()));
+                break;
+            }
+            // Comparison and logic
+            case PostScriptOperator.True:
+            {
+                stack.Push(new PostScriptBoolean(true));
+                break;
+            }
+            case PostScriptOperator.False:
+            {
+                stack.Push(new PostScriptBoolean(false));
+                break;
+            }
+            case PostScriptOperator.Eq:
+            {
+                BinaryRelational(stack, (left, right) => left == right);
+                break;
+            }
+            case PostScriptOperator.Ne:
+            {
+                BinaryRelational(stack, (left, right) => left != right);
+                break;
+            }
+            case PostScriptOperator.Gt:
+            {
+                BinaryRelational(stack, (left, right) => left > right);
+                break;
+            }
+            case PostScriptOperator.Ge:
+            {
+                BinaryRelational(stack, (left, right) => left >= right);
+                break;
+            }
+            case PostScriptOperator.Lt:
+            {
+                BinaryRelational(stack, (left, right) => left < right);
+                break;
+            }
+            case PostScriptOperator.Le:
+            {
+                BinaryRelational(stack, (left, right) => left <= right);
+                break;
+            }
+            case PostScriptOperator.And:
+            {
+                BinaryLogical(stack, (left, right) => left & right);
+                break;
+            }
+            case PostScriptOperator.Or:
+            {
+                BinaryLogical(stack, (left, right) => left | right);
+                break;
+            }
+            case PostScriptOperator.Xor:
+            {
+                BinaryLogical(stack, (left, right) => left ^ right);
+                break;
+            }
+            case PostScriptOperator.Not:
+            {
+                stack.Push(!stack.Pop());
+                break;
+            }
+            // Control
+            case PostScriptOperator.Exec:
+            {
+                ExecuteObject(stack.Pop(), state);
+                break;
+            }
+            case PostScriptOperator.If:
+            {
+                IfOperator(state);
+                break;
+            }
+            case PostScriptOperator.IfElse:
+            {
+                IfElseOperator(state);
+                break;
+            }
+            case PostScriptOperator.For:
+            {
+                ForLoopOperator(state);
+                break;
+            }
+            case PostScriptOperator.ForAll:
+            {
+                ForAllOperator(state);
+                break;
+            }
+            case PostScriptOperator.Repeat:
+            {
+                RepeatOperator(state);
+                break;
+            }
+            case PostScriptOperator.Loop:
+            {
+                LoopOperator(state);
+                break;
+            }
+            case PostScriptOperator.Exit:
+            {
+                ExitOperator(state);
+                break;
+            }
+            case PostScriptOperator.Stop:
+            {
+                StopOperator(state);
+                break;
+            }
+            case PostScriptOperator.Stopped:
+            {
+                StoppedOperator(state);
+                break;
+            }
+            case PostScriptOperator.Bind:
+            {
+                BindOperator(state);
+                break;
+            }
+            // Arrays, strings and dictionaries
+            case PostScriptOperator.Array:
+            {
+                stack.Push(new PostScriptArray(stack.PopNonNegativeInteger()));
+                break;
+            }
+            case PostScriptOperator.ArrayEnd:
+            {
+                stack.Push(new PostScriptArray(stack.PopToMark()));
+                break;
+            }
+            case PostScriptOperator.Dict:
+            {
+                stack.Push(new PostScriptDictionary(stack.PopNonNegativeInteger()));
+                break;
+            }
+            case PostScriptOperator.DictionaryEnd:
+            {
+                DictionaryEndOperator(stack);
+                break;
+            }
+            case PostScriptOperator.Get:
+            {
+                GetOperator(stack);
+                break;
+            }
+            case PostScriptOperator.Put:
+            {
+                PutOperator(stack);
+                break;
+            }
+            case PostScriptOperator.Length:
+            {
+                LengthOperator(stack);
+                break;
+            }
+            case PostScriptOperator.MaxLength:
+            {
+                PostScriptDictionary dictionary = stack.PopOfType<PostScriptDictionary>();
+                dictionary.EnsureAccess(PostScriptAccessOperation.Read);
+                stack.Push(new PostScriptInteger(dictionary.Capacity));
+                break;
+            }
+            case PostScriptOperator.Known:
+            {
+                KnownOperator(stack);
+                break;
+            }
+            // Dictionary stack
+            case PostScriptOperator.Begin:
+            {
+                PostScriptDictionary dictionary = stack.PopOfType<PostScriptDictionary>();
+                dictionary.EnsureAccess(PostScriptAccessOperation.Read);
+                state.Dictionaries.Push(dictionary);
+                break;
+            }
+            case PostScriptOperator.End:
+            {
+                EndOperator(state);
+                break;
+            }
+            case PostScriptOperator.Def:
+            {
+                DefOperator(state);
+                break;
+            }
+            case PostScriptOperator.Load:
+            {
+                LoadOperator(state);
+                break;
+            }
+            case PostScriptOperator.Where:
+            {
+                WhereOperator(state);
+                break;
+            }
+            case PostScriptOperator.CurrentDict:
+            {
+                PostScriptDictionary dictionary = state.Dictionaries.Peek();
+                dictionary.EnsureAccess(PostScriptAccessOperation.Read);
+                stack.Push(dictionary);
+                break;
+            }
+            case PostScriptOperator.SystemDict:
+            {
+                stack.Push(_systemDict);
+                break;
+            }
+            case PostScriptOperator.UserDict:
+            {
+                stack.Push(_userDict);
+                break;
+            }
+            case PostScriptOperator.InternalDict:
+            {
+                InternalDictOperator(stack);
+                break;
+            }
+            // Types and access
+            case PostScriptOperator.Cvi:
+            {
+                stack.Push(new PostScriptInteger((int)PopNumberOrString(stack)));
+                break;
+            }
+            case PostScriptOperator.Cvr:
+            {
+                stack.Push(new PostScriptReal(PopNumberOrString(stack).Number));
+                break;
+            }
+            case PostScriptOperator.Cvx:
+            {
+                CvxOperator(stack);
+                break;
+            }
+            case PostScriptOperator.ReadOnly:
+            {
+                ReduceAccess(stack, PostScriptAccess.ReadOnly);
+                break;
+            }
+            case PostScriptOperator.ExecuteOnly:
+            {
+                ReduceAccess(stack, PostScriptAccess.ExecuteOnly);
+                break;
+            }
+            case PostScriptOperator.NoAccess:
+            {
+                ReduceAccess(stack, PostScriptAccess.NoAccess);
+                break;
+            }
+            // Memory
+            case PostScriptOperator.Save:
+            {
+                SaveOperator(state);
+                break;
+            }
+            case PostScriptOperator.Restore:
+            {
+                RestoreOperator(state);
+                break;
+            }
+            // Files
+            case PostScriptOperator.CurrentFile:
+            {
+                stack.Push(_currentFile);
+                break;
+            }
+            case PostScriptOperator.CloseFile:
+            {
+                CloseFileOperator(state);
+                break;
+            }
+            case PostScriptOperator.Eexec:
+            {
+                EexecOperator(stack);
+                break;
+            }
+            // Resources
+            case PostScriptOperator.FindResource:
+            {
+                FindResourceOperator(stack);
+                break;
+            }
+            case PostScriptOperator.DefineFont:
+            {
+                DefineFontOperator(stack);
+                break;
+            }
+            case PostScriptOperator.DefineResource:
+            {
+                DefineResourceOperator(stack);
+                break;
+            }
+            case PostScriptOperator.UndefineResource:
+            {
+                UndefineResourceOperator(stack);
+                break;
+            }
+            case PostScriptOperator.ResourceStatus:
+            {
+                ResourceStatusOperator(stack);
+                break;
+            }
+            case PostScriptOperator.ResourceForAll:
+            {
+                _logger.LogWarning("resourceforall operator is not implemented.");
+                break;
+            }
+            default:
+            {
+                throw new InvalidOperationException("Unknown operator: " + operation);
+            }
+        }
+    }
+}

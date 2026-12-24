@@ -11,6 +11,7 @@ public class LogicOperatorTests
     [InlineData("(abc) /abc eq", "true")]
     [InlineData("[1 2 3] dup eq", "true")]
     [InlineData("[1 2 3] [1 2 3] eq", "false")]
+    [InlineData("[1 2 3] dup cvx eq", "true")]
     [InlineData("true 1 eq", "false")]
     [InlineData("(5) 5 eq", "false")]
     [InlineData("16777217 16777216 eq", "false")]

@@ -32,7 +32,7 @@ public sealed class PostScriptInstructionBuilder
             throw new ArgumentNullException(nameof(procedure));
         }
 
-        ReadOnlySpan<PostScriptToken> tokens = procedure.Tokens;
+        ReadOnlySpan<PostScriptToken> tokens = procedure.Elements;
         int tokenIndex = 0;
 
         while (tokenIndex < tokens.Length)

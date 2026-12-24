@@ -151,18 +151,7 @@ public sealed class PostScriptString : PostScriptComposite
     public override PostScriptToken GetValue(PostScriptToken keyOrIndex)
     {
         EnsureAccess(PostScriptAccessOperation.Read);
-        if (keyOrIndex is not PostScriptInteger integer)
-        {
-            throw new InvalidOperationException("typecheck: string index must be integer");
-        }
-
-        int index = integer.IntegerValue;
-        if (index < 0 || index >= Data.Length)
-        {
-            throw new InvalidOperationException("rangecheck: string index out of range");
-        }
-
-        return new PostScriptInteger(Data[index]);
+        return new PostScriptInteger(Data[GetIndex(keyOrIndex, _length)]);
     }
 
     /// <summary>
@@ -174,16 +163,12 @@ public sealed class PostScriptString : PostScriptComposite
     public override void SetValue(PostScriptToken keyOrIndex, PostScriptToken value)
     {
         EnsureAccess(PostScriptAccessOperation.Modify);
-        if (keyOrIndex is not PostScriptInteger integer || value is not PostScriptInteger replacement)
+        if (value is not PostScriptInteger replacement)
         {
-            throw new InvalidOperationException("typecheck: string set expects integer index and integer value");
+            throw new InvalidOperationException("typecheck: string set expects integer value");
         }
 
-        int index = integer.IntegerValue;
-        if (index < 0 || index >= Data.Length)
-        {
-            throw new InvalidOperationException("rangecheck: string index out of range");
-        }
+        int index = GetIndex(keyOrIndex, _length);
 
         int item = replacement.IntegerValue;
         if (item < 0 || item > 255)

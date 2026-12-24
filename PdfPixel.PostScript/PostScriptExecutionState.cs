@@ -1,6 +1,7 @@
 using PdfPixel.PostScript.Tokens;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.ExceptionServices;
 
 namespace PdfPixel.PostScript;
@@ -19,7 +20,14 @@ internal sealed class PostScriptExecutionState
     /// Initializes the state of a program that is not started.
     /// </summary>
     /// <param name="stack">The operand stack of the program.</param>
-    public PostScriptExecutionState(PostScriptOperandStack stack) => Stack = stack;
+    /// <param name="systemDictionary">The dictionary at the bottom of the dictionary stack.</param>
+    /// <param name="userDictionary">The dictionary above it.</param>
+    public PostScriptExecutionState(PostScriptOperandStack stack, PostScriptDictionary systemDictionary, PostScriptDictionary userDictionary)
+    {
+        Stack = stack;
+        Dictionaries.Push(systemDictionary);
+        Dictionaries.Push(userDictionary);
+    }
 
     /// <summary>
     /// Gets the operand stack.
@@ -27,9 +35,9 @@ internal sealed class PostScriptExecutionState
     public PostScriptOperandStack Stack { get; }
 
     /// <summary>
-    /// Gets the procedures and names that are executed, the outermost one first.
+    /// Gets the dictionary stack, in which names are looked up.
     /// </summary>
-    public IReadOnlyList<PostScriptToken> ExecutionStack => _executionStack;
+    public Stack<PostScriptDictionary> Dictionaries { get; } = [];
 
     /// <summary>
     /// Gets the save objects that can be restored, the oldest one first.
@@ -60,6 +68,42 @@ internal sealed class PostScriptExecutionState
     /// Gets or sets whether the program has closed its own file, which ends it.
     /// </summary>
     public bool IsFileClosed { get; set; }
+
+    /// <summary>
+    /// Finds the topmost dictionary of the dictionary stack that holds a key.
+    /// </summary>
+    /// <param name="key">Any object.</param>
+    /// <returns>The dictionary; null when none holds the key.</returns>
+    public PostScriptDictionary? FindDictionary(PostScriptToken key) => Dictionaries.FirstOrDefault(dictionary => dictionary.Find(key) != null);
+
+    /// <summary>
+    /// Finds the value of a key in the topmost dictionary of the dictionary stack that holds it.
+    /// </summary>
+    /// <param name="key">Any object.</param>
+    /// <returns>The value; null when no dictionary holds the key.</returns>
+    public PostScriptToken? FindValue(PostScriptToken key) => FindDictionary(key)?.Find(key);
+
+    /// <summary>
+    /// Returns the objects on the operand, dictionary and execution stacks.
+    /// </summary>
+    /// <returns>The objects of all stacks.</returns>
+    public IEnumerable<PostScriptToken> GetStackObjects()
+    {
+        for (int i = 0; i < Stack.Count; i++)
+        {
+            yield return Stack[i];
+        }
+
+        foreach (PostScriptDictionary dictionary in Dictionaries)
+        {
+            yield return dictionary;
+        }
+
+        foreach (PostScriptToken token in _executionStack)
+        {
+            yield return token;
+        }
+    }
 
     /// <summary>
     /// Adds an object to the execution stack. Throws when the stack is full.

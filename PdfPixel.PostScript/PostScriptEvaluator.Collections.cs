@@ -1,7 +1,6 @@
 ﻿using Microsoft.Extensions.Logging;
 using PdfPixel.PostScript.Tokens;
 using System;
-using System.Linq;
 
 namespace PdfPixel.PostScript;
 
@@ -13,164 +12,53 @@ public partial class PostScriptEvaluator
     private const int InternalDictionaryKey = 1183615869;
     private const int InternalDictionaryCapacity = 100;
 
-    private bool TryProcessCollectionOperator(PostScriptOperator operation, PostScriptOperandStack stack)
+    private static void PutOperator(PostScriptOperandStack stack)
     {
-        switch (operation)
-        {
-            case PostScriptOperator.ArrayStart:
-            case PostScriptOperator.DictionaryStart:
-            {
-                stack.Push(PostScriptMark.Instance);
-                return true;
-            }
-            case PostScriptOperator.ArrayEnd:
-            {
-                stack.Push(new PostScriptArray(stack.PopToMark()));
-                return true;
-            }
-            case PostScriptOperator.DictionaryEnd:
-            {
-                DictionaryEndOperator(stack);
-                return true;
-            }
-            // Array / object helpers
-            case PostScriptOperator.Array:
-            {
-                CreateArray(stack);
-                return true;
-            }
-            case PostScriptOperator.Dict:
-            {
-                DictOperator(stack);
-                return true;
-            }
-            case PostScriptOperator.Def:
-            {
-                DefOperator(stack);
-                return true;
-            }
-            case PostScriptOperator.Put:
-            {
-                SetOperator(stack); // renamed from ArrayPut to reflect generic composite put
-                return true;
-            }
-            // Dictionary operators
-            case PostScriptOperator.Begin:
-            {
-                    // PostScript: <dict> begin
-                    PostScriptDictionary dictToken = stack.PopOfType<PostScriptDictionary>();
-                dictToken.EnsureAccess(PostScriptAccessOperation.Read); // Require readable dictionary (we don't mutate here).
-                _dictStack.Push(dictToken);
-                return true;
-            }
-            case PostScriptOperator.Get:
-            {
-                GetOperator(stack);
-                return true;
-            }
-            case PostScriptOperator.Where:
-            {
-                WhereOperator(stack);
-                return true;
-            }
-            case PostScriptOperator.Known:
-            {
-                KnownOperator(stack);
-                return true;
-            }
-            case PostScriptOperator.Length:
-            {
-                LengthOperator(stack);
-                return true;
-            }
-            case PostScriptOperator.MaxLength:
-            {
-                PostScriptDictionary dictionary = stack.PopOfType<PostScriptDictionary>();
-                dictionary.EnsureAccess(PostScriptAccessOperation.Read);
-                stack.Push(new PostScriptInteger(dictionary.Capacity));
-                return true;
-            }
-            case PostScriptOperator.Cvx:
-            {
-                CvxOperator(stack);
-                return true;
-            }
-            case PostScriptOperator.InternalDict:
-            {
-                if (stack.PopInteger() != InternalDictionaryKey)
-                {
-                    throw new InvalidOperationException("invalidaccess: wrong key of the internal dictionary");
-                }
-
-                stack.Push(_internalDict);
-                return true;
-            }
-            case PostScriptOperator.CurrentDict:
-            {
-                PostScriptDictionary top = _dictStack.Peek();
-                top.EnsureAccess(PostScriptAccessOperation.Read);
-                stack.Push(top);
-
-                return true;
-            }
-            case PostScriptOperator.End:
-            {
-                if (_dictStack.Count == PermanentDictionaryCount)
-                {
-                    throw new InvalidOperationException("dictstackunderflow: end without begin");
-                }
-
-                _dictStack.Pop();
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private void CreateArray(PostScriptOperandStack stack)
-    {
-        // PostScript: <n> array creates array with length n (filled with null objects).
-        int capacity = stack.PopInteger();
-        if (capacity < 0)
-        {
-            throw new InvalidOperationException("rangecheck: array length negative");
-        }
-
-        stack.Push(new PostScriptArray(capacity));
-    }
-
-    private void SetOperator(PostScriptOperandStack stack)
-    {
-        // Generic PostScript put: <composite> <keyOrIndex> <value> put
         stack.Ensure(3);
         PostScriptToken value = stack.Pop();
         PostScriptToken keyOrIndex = stack.Pop();
         PostScriptToken composite = stack.Pop();
 
-        // Directly delegate to composite; unsupported types will throw from SetValue base implementation.
         composite.SetValue(keyOrIndex, value);
     }
 
-    private void DefOperator(PostScriptOperandStack stack)
+    private static void GetOperator(PostScriptOperandStack stack)
     {
         stack.Ensure(2);
-        PostScriptToken valueToken = stack.Pop();
-        PostScriptToken keyToken = stack.Pop();
+        PostScriptToken keyOrIndex = stack.Pop();
+        PostScriptToken composite = stack.Pop();
 
-        _dictStack.Peek().SetValue(keyToken, valueToken);
+        stack.Push(composite.GetValue(keyOrIndex));
     }
 
-    private void DictOperator(PostScriptOperandStack stack)
+    private static void DefOperator(PostScriptExecutionState state)
     {
-        // PostScript: <n> dict -> new dictionary with capacity n
-        int capacity = stack.PopInteger();
-        if (capacity < 0)
+        PostScriptOperandStack stack = state.Stack;
+        stack.Ensure(2);
+        PostScriptToken value = stack.Pop();
+        PostScriptToken key = stack.Pop();
+
+        state.Dictionaries.Peek().SetValue(key, value);
+    }
+
+    private static void EndOperator(PostScriptExecutionState state)
+    {
+        if (state.Dictionaries.Count == PermanentDictionaryCount)
         {
-            throw new InvalidOperationException("rangecheck: dictionary capacity negative");
+            throw new InvalidOperationException("dictstackunderflow: end without begin");
         }
 
-        stack.Push(new PostScriptDictionary(capacity));
+        state.Dictionaries.Pop();
+    }
+
+    private void InternalDictOperator(PostScriptOperandStack stack)
+    {
+        if (stack.PopInteger() != InternalDictionaryKey)
+        {
+            throw new InvalidOperationException("invalidaccess: wrong key of the internal dictionary");
+        }
+
+        stack.Push(_internalDict);
     }
 
     private static void DictionaryEndOperator(PostScriptOperandStack stack)
@@ -215,7 +103,7 @@ public partial class PostScriptEvaluator
     {
         switch (destination)
         {
-            case PostScriptArray array when source is IPostScriptCollection collection:
+            case PostScriptArray array when source is PostScriptCollection collection:
             {
                 return array.CopyFrom(collection);
             }
@@ -235,41 +123,27 @@ public partial class PostScriptEvaluator
         }
     }
 
-    private void GetOperator(PostScriptOperandStack stack)
+    private static void WhereOperator(PostScriptExecutionState state)
     {
-        // PostScript: <composite> <keyOrIndex> get
-        stack.Ensure(2);
-        PostScriptToken keyOrIndex = stack.Pop();
-        PostScriptToken composite = stack.Pop();
-        // Directly delegate; unsupported types will throw from GetValue base implementation.
-        PostScriptToken value = composite.GetValue(keyOrIndex);
-        stack.Push(value);
-    }
-
-    private void WhereOperator(PostScriptOperandStack stack)
-    {
-        // PostScript: <key> where -> <dict> true | false
-        PostScriptToken key = stack.Pop();
-        PostScriptDictionary? dictionary = _dictStack.FirstOrDefault(candidate => candidate.Find(key) != null);
+        PostScriptDictionary? dictionary = state.FindDictionary(state.Stack.Pop());
 
         if (dictionary != null)
         {
             dictionary.EnsureAccess(PostScriptAccessOperation.Read);
-            stack.Push(dictionary);
+            state.Stack.Push(dictionary);
         }
 
-        stack.Push(new PostScriptBoolean(dictionary != null));
+        state.Stack.Push(new PostScriptBoolean(dictionary != null));
     }
 
-    private void KnownOperator(PostScriptOperandStack stack)
+    private static void KnownOperator(PostScriptOperandStack stack)
     {
-        // PostScript: <dict> <key> known -> bool (popping reversed order)
         stack.Ensure(2);
         PostScriptToken key = stack.Pop();
-        PostScriptDictionary dict = stack.PopOfType<PostScriptDictionary>();
-        dict.EnsureAccess(PostScriptAccessOperation.Read);
-        bool exists = dict.Find(key) != null;
-        stack.Push(new PostScriptBoolean(exists));
+        PostScriptDictionary dictionary = stack.PopOfType<PostScriptDictionary>();
+        dictionary.EnsureAccess(PostScriptAccessOperation.Read);
+
+        stack.Push(new PostScriptBoolean(dictionary.Find(key) != null));
     }
 
     private static void LengthOperator(PostScriptOperandStack stack)
@@ -279,7 +153,7 @@ public partial class PostScriptEvaluator
 
         int length = operand switch
         {
-            IPostScriptCollection collection => collection.Items.Count,
+            PostScriptCollection collection => collection.Elements.Length,
             PostScriptString text => text.Data.Length,
             PostScriptBinaryString binaryString => binaryString.Data.Length,
             PostScriptDictionary dictionary => dictionary.Entries.Count,
@@ -309,7 +183,7 @@ public partial class PostScriptEvaluator
             }
             case PostScriptString:
             {
-                _logger?.LogWarning("PostScript cvx is not supported on a string.");
+                _logger.LogWarning("PostScript cvx is not supported on a string.");
                 stack.Push(operand);
                 break;
             }

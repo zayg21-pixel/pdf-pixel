@@ -54,8 +54,8 @@ internal static class PostScriptProgram
             PostScriptLiteralName name => "/" + name.Name,
             PostScriptExecutableName name => name.Name.Text,
             PostScriptBuiltInOperator builtIn => "--" + builtIn.Name.Text + "--",
-            PostScriptArray array => "[" + FormatAll(array.Items) + "]",
-            PostScriptProcedure procedure => "{" + FormatAll(procedure.Items) + "}",
+            PostScriptArray array => "[" + FormatAll(array.Elements.ToArray()) + "]",
+            PostScriptProcedure procedure => "{" + FormatAll(procedure.Elements.ToArray()) + "}",
             PostScriptMark => "mark",
             PostScriptNull => "null",
             _ => token.GetType().Name

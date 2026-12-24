@@ -17,8 +17,6 @@ public partial class PostScriptEvaluator
     private readonly List<PostScriptToken> _tokens;
     private readonly ILogger<PostScriptEvaluator> _logger;
 
-    // Dictionary stack (system then user); executable names are resolved through this before builtins.
-    private readonly Stack<PostScriptDictionary> _dictStack = [];
     private readonly PostScriptDictionary _systemDict = new();
     private readonly PostScriptDictionary _resources = new();
     private readonly PostScriptDictionary _userDict = new();
@@ -32,8 +30,8 @@ public partial class PostScriptEvaluator
     private string? _tokenizationMessage;
 
     /// <summary>
-    /// Initializes the evaluator by tokenizing the supplied PostScript byte sequence and setting up the
-    /// dictionary stack. When <paramref name="appendExec"/> is true an 'exec' operator is appended so
+    /// Initializes the evaluator by tokenizing the supplied PostScript byte sequence.
+    /// When <paramref name="appendExec"/> is true an 'exec' operator is appended so
     /// that a top-level procedure literal is automatically executed.
     /// </summary>
     /// <param name="code">Raw PostScript source bytes to tokenize.</param>
@@ -58,9 +56,6 @@ public partial class PostScriptEvaluator
         {
             _resources.SetValue(category, new PostScriptDictionary());
         }
-
-        _dictStack.Push(_systemDict); // systemdict bottom
-        _dictStack.Push(_userDict); // userdict top
     }
 
     /// <summary>
@@ -122,7 +117,7 @@ public partial class PostScriptEvaluator
             throw new ArgumentNullException(nameof(stack));
         }
 
-        PostScriptExecutionState state = new(stack);
+        PostScriptExecutionState state = new(stack, _systemDict, _userDict);
 
         for (int i = 0; i < _tokens.Count && !state.IsFileClosed && state.Status == PostScriptExecutionStatus.Running; i++)
         {
@@ -181,29 +176,11 @@ public partial class PostScriptEvaluator
     }
 
     /// <summary>
-    /// Finds the value of a key in the topmost dictionary of the dictionary stack that holds it.
-    /// </summary>
-    private PostScriptToken? FindValue(PostScriptToken key)
-    {
-        foreach (PostScriptDictionary dictionary in _dictStack)
-        {
-            PostScriptToken? value = dictionary.Find(key);
-
-            if (value != null)
-            {
-                return value;
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>
     /// Executes the value of a name in the dictionary stack.
     /// </summary>
     private void ExecuteName(PostScriptExecutableName name, PostScriptExecutionState state)
     {
-        PostScriptToken? value = FindValue(name);
+        PostScriptToken? value = state.FindValue(name);
 
         if (value == null)
         {
@@ -224,119 +201,12 @@ public partial class PostScriptEvaluator
             //   System: version, languagelevel, product, revision, serialnumber, realtime, usertime, countexecstack,
             //     execstack, quit
             //   Output: =, ==, print, flush
-            _logger?.LogWarning("Unsupported PostScript operator/name: {Operator}", name.Name.Text);
+            _logger.LogWarning("Unsupported PostScript operator/name: {Operator}", name.Name.Text);
             // push as literal name instead
             state.Stack.Push(new PostScriptLiteralName(name.Name.Text));
             return;
         }
 
         ExecuteGuarded(value, state);
-    }
-
-    /// <summary>
-    /// Executes an operator. When it fails, its operands are on the stack again.
-    /// </summary>
-    private void ExecuteOperator(PostScriptOperator operation, PostScriptExecutionState state)
-    {
-        int operandCount = state.Stack.Count;
-
-        try
-        {
-            ProcessOperator(operation, state);
-        }
-        catch (InvalidOperationException error)
-        {
-            state.Stack.Restore(operandCount);
-            state.Fail(error);
-        }
-    }
-
-    private void ProcessOperator(PostScriptOperator operation, PostScriptExecutionState state)
-    {
-        PostScriptOperandStack stack = state.Stack;
-
-        if (TryProcessMathOperator(operation, stack))
-        {
-            return;
-        }
-
-        if (TryProcessLogicOperator(operation, stack))
-        {
-            return;
-        }
-
-        if (TryProcessStackOperator(operation, stack))
-        {
-            return;
-        }
-
-        if (TryExecuteFlowControlOperator(operation, state))
-        {
-            return;
-        }
-
-        if (TryProcessCollectionOperator(operation, stack))
-        {
-            return;
-        }
-
-        // File-related stub operators (currentfile, closefile, eexec)
-        if (TryExecuteIOOperator(operation, state))
-        {
-            return;
-        }
-
-        if (TryProcessResourceOperator(operation, stack))
-        {
-            return;
-        }
-
-        switch (operation)
-        {
-            case PostScriptOperator.SystemDict:
-            {
-                stack.Push(_systemDict);
-                break;
-            }
-            case PostScriptOperator.UserDict:
-            {
-                stack.Push(_userDict);
-                break;
-            }
-            case PostScriptOperator.ReadOnly:
-            {
-                AccessSetOperator(stack, PostScriptAccess.ReadOnly);
-                break;
-            }
-            case PostScriptOperator.ExecuteOnly:
-            {
-                AccessSetOperator(stack, PostScriptAccess.ExecuteOnly);
-                break;
-            }
-            case PostScriptOperator.NoAccess:
-            {
-                AccessSetOperator(stack, PostScriptAccess.NoAccess);
-                break;
-            }
-            case PostScriptOperator.Load:
-            {
-                LoadOperator(stack);
-                break;
-            }
-            case PostScriptOperator.Save:
-            {
-                SaveOperator(state);
-                break;
-            }
-            case PostScriptOperator.Restore:
-            {
-                RestoreOperator(state);
-                break;
-            }
-            default:
-            {
-                throw new InvalidOperationException("Unknown operator: " + operation);
-            }
-        }
     }
 }

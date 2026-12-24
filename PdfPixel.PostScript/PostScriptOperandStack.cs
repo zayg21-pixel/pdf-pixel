@@ -90,6 +90,21 @@ public sealed class PostScriptOperandStack
     public int PopInteger() => PopOfType<PostScriptInteger>().IntegerValue;
 
     /// <summary>
+    /// Removes the top operand, which must be an integer that is not negative, and returns its value.
+    /// </summary>
+    /// <returns>The value of the removed integer.</returns>
+    public int PopNonNegativeInteger()
+    {
+        int value = PopInteger();
+        if (value < 0)
+        {
+            throw new InvalidOperationException("rangecheck: operand is negative");
+        }
+
+        return value;
+    }
+
+    /// <summary>
     /// Returns the operand on the top of the stack.
     /// </summary>
     /// <returns>The top operand.</returns>

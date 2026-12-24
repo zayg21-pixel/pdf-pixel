@@ -113,15 +113,15 @@ internal static class Type1FontDictionaryUtilities
             return subrs;
         }
 
-        if (privateDict.Find(SubrsKey) is not IPostScriptCollection subrsArray)
+        if (privateDict.Find(SubrsKey) is not PostScriptCollection subrsArray)
         {
             return subrs;
         }
 
         int lenIV = GetLenIV(fontDict);
-        for (int i = 0; i < subrsArray.Items.Count; i++)
+        for (int i = 0; i < subrsArray.Elements.Length; i++)
         {
-            PostScriptToken element = subrsArray.Items[i];
+            PostScriptToken element = subrsArray.Elements[i];
             if (element is PostScriptBinaryString bin)
             {
                 byte[] data = bin.Data ?? Array.Empty<byte>();
@@ -146,12 +146,12 @@ internal static class Type1FontDictionaryUtilities
             return null;
         }
 
-        if (dict.Find(FontBboxKey) is IPostScriptCollection arr && arr.Items.Count >= 4)
+        if (dict.Find(FontBboxKey) is PostScriptCollection arr && arr.Elements.Length >= 4)
         {
             var result = new float[4];
             for (int i = 0; i < 4; i++)
             {
-                if (arr.Items[i] is PostScriptNumber num)
+                if (arr.Elements[i] is PostScriptNumber num)
                 {
                     result[i] = num.Number;
                 }

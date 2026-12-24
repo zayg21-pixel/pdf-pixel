@@ -13,85 +13,14 @@ namespace PdfPixel.PostScript;
 public partial class PostScriptEvaluator
 {
     /// <summary>
-    /// Attempts to handle a flow-control operator. Covers conditional execution (if, ifelse),
-    /// loop constructs (for, repeat, loop, forall), interpreter control transfers (exec, exit, stop,
-    /// stopped), and bind. Returns true if the operator was recognised and handled;
-    /// false if it is not a flow-control operator.
-    /// </summary>
-    /// <param name="operation">The PostScript operator to dispatch.</param>
-    /// <param name="state">The state of the evaluation.</param>
-    /// <returns>True if <paramref name="operation"/> is a flow-control operator; otherwise false.</returns>
-    private bool TryExecuteFlowControlOperator(PostScriptOperator operation, PostScriptExecutionState state)
-    {
-        switch (operation)
-        {
-            case PostScriptOperator.Exec:
-            {
-                ExecuteObject(state.Stack.Pop(), state);
-                return true;
-            }
-            case PostScriptOperator.If:
-            {
-                IfOp(state);
-                return true;
-            }
-            case PostScriptOperator.IfElse:
-            {
-                IfElseOp(state);
-                return true;
-            }
-            case PostScriptOperator.For:
-            {
-                ForLoopOperator(state);
-                return true;
-            }
-            case PostScriptOperator.ForAll:
-            {
-                ForAllOperator(state);
-                return true;
-            }
-            case PostScriptOperator.Repeat:
-            {
-                RepeatOperator(state);
-                return true;
-            }
-            case PostScriptOperator.Loop:
-            {
-                LoopOperator(state);
-                return true;
-            }
-            case PostScriptOperator.Exit:
-            {
-                ExitOperator(state);
-                return true;
-            }
-            case PostScriptOperator.Stop:
-            {
-                StopOperator(state);
-                return true;
-            }
-            case PostScriptOperator.Stopped:
-            {
-                StoppedOperator(state);
-                return true;
-            }
-            case PostScriptOperator.Bind:
-            {
-                BindOperator(state.Stack);
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>
     /// Replaces the names of operators in a procedure, and in the procedures nested in it, by the operators,
     /// so that a later definition of the same name does not change the procedure.
     /// </summary>
-    private void BindOperator(PostScriptOperandStack stack)
+    private static void BindOperator(PostScriptExecutionState state)
     {
-        if (stack.Peek() is not IPostScriptCollection)
+        PostScriptToken operand = state.Stack.Peek();
+
+        if (operand is not PostScriptCollection)
         {
             throw new InvalidOperationException("typecheck: bind operand is not a procedure");
         }
@@ -99,20 +28,20 @@ public partial class PostScriptEvaluator
         Stack<PostScriptProcedure> pending = [];
 
         // Procedures with reduced access are left as they are.
-        if (stack.Peek() is PostScriptProcedure { AccessLevel: PostScriptAccess.Normal } operand)
+        if (operand is PostScriptProcedure { AccessLevel: PostScriptAccess.Normal } procedure)
         {
-            pending.Push(operand);
+            pending.Push(procedure);
         }
 
         while (pending.Count > 0)
         {
-            Span<PostScriptToken> tokens = pending.Pop().Tokens;
+            Span<PostScriptToken> tokens = pending.Pop().Elements;
 
             for (int i = 0; i < tokens.Length; i++)
             {
                 if (tokens[i] is PostScriptExecutableName executableName)
                 {
-                    if (FindValue(executableName) is PostScriptBuiltInOperator builtIn)
+                    if (state.FindValue(executableName) is PostScriptBuiltInOperator builtIn)
                     {
                         tokens[i] = builtIn;
                     }
@@ -215,7 +144,7 @@ public partial class PostScriptEvaluator
     {
         procedure.EnsureAccess(PostScriptAccessOperation.Execute);
         state.EnterExecution(procedure);
-        EvaluateTokens(procedure.Tokens, state);
+        EvaluateTokens(procedure.Elements, state);
         state.LeaveExecution();
     }
 
@@ -229,7 +158,7 @@ public partial class PostScriptEvaluator
         return state.Status == PostScriptExecutionStatus.Running;
     }
 
-    private void IfOp(PostScriptExecutionState state)
+    private void IfOperator(PostScriptExecutionState state)
     {
         PostScriptOperandStack stack = state.Stack;
         stack.Ensure(2);
@@ -242,7 +171,7 @@ public partial class PostScriptEvaluator
         }
     }
 
-    private void IfElseOp(PostScriptExecutionState state)
+    private void IfElseOperator(PostScriptExecutionState state)
     {
         PostScriptOperandStack stack = state.Stack;
         stack.Ensure(3);
@@ -322,9 +251,9 @@ public partial class PostScriptEvaluator
         state.LoopDepth++;
         switch (composite)
         {
-            case IPostScriptCollection collection:
+            case PostScriptCollection collection:
             {
-                ForAllElements(collection.Items, procedure, state);
+                ForAllElements(collection.Elements, procedure, state);
                 break;
             }
             case PostScriptDictionary dictionary:
@@ -351,12 +280,11 @@ public partial class PostScriptEvaluator
         state.EndLoop();
     }
 
-    private void ForAllElements(IReadOnlyList<PostScriptToken> elements, PostScriptProcedure procedure, PostScriptExecutionState state)
+    private void ForAllElements(in ReadOnlySpan<PostScriptToken> elements, PostScriptProcedure procedure, PostScriptExecutionState state)
     {
-        // The procedure can replace elements, which ends an enumerator of a list.
-        for (int i = 0; i < elements.Count; i++)
+        foreach (PostScriptToken element in elements)
         {
-            state.Stack.Push(elements[i]);
+            state.Stack.Push(element);
 
             if (!ExecuteIteration(procedure, state))
             {
@@ -398,11 +326,7 @@ public partial class PostScriptEvaluator
         PostScriptOperandStack stack = state.Stack;
         stack.Ensure(2);
         PostScriptProcedure procedure = stack.PopOfType<PostScriptProcedure>();
-        int count = stack.PopInteger();
-        if (count < 0)
-        {
-            throw new InvalidOperationException("rangecheck: repeat count negative");
-        }
+        int count = stack.PopNonNegativeInteger();
 
         state.LoopDepth++;
         for (int i = 0; i < count; i++)
