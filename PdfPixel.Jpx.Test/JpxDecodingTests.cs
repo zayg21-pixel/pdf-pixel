@@ -158,7 +158,7 @@ public class JpxDecodingTests
     public void SignedComponents_DecodeToGolden(string fileName, int bitsPerComponent)
         => AssertDecodesCloseToGolden(fileName, bitsPerComponent: bitsPerComponent);
 
-    [Theory(Skip = "pclr and cmap are not implemented")]
+    [Theory]
     [InlineData("baboon-palette.jp2")]
     public void Palette_DecodesCloseToGolden(string fileName) => AssertDecodesCloseToGolden(fileName);
 
@@ -355,7 +355,7 @@ public class JpxDecodingTests
         byte[] data = File.ReadAllBytes(filePath);
         JpxHeader header = JpxHeader.Parse(data);
         JpxTileReader tileReader = new(header, data.AsMemory(header.CodestreamOffset), JpxArrayAllocator.Instance);
-        JpxTileToRowConverter converter = new(header, tileReader);
+        JpxTileToRowConverter converter = new(tileReader);
 
         SampledImage decoded = CreateImage(converter.Width, converter.Height, converter.ComponentCount, converter.BitsPerComponent);
         byte[] rowBuffer = new byte[tileReader.GetRowBytes(converter.Width)];

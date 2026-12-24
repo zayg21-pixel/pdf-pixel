@@ -37,6 +37,7 @@ internal static partial class JpxHeaderParser
 
         header.ColorSpecifications = colorSpecifications;
         header.ChannelDefinitions = channelDefinitions;
+        header.ChannelMappings = ResolveChannelMappings(header.ChannelMappings, header.ComponentCount);
 
         return header;
     }

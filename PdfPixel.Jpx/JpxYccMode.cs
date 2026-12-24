@@ -1,7 +1,7 @@
 namespace PdfPixel.Jpx;
 
 /// <summary>
-/// Controls sYCC→RGB conversion of the first three components during JPEG 2000 decoding, applied when they are the
+/// Controls sYCC→RGB conversion of the first three channels during JPEG 2000 decoding, applied when they are the
 /// first three selected.
 /// </summary>
 public enum JpxYccMode

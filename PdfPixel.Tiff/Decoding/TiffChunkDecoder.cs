@@ -248,7 +248,7 @@ internal sealed class TiffChunkDecoder
         var header = JpxHeader.Parse(encoded.Span);
         JpxDecodingParameters parameters = new(descaleFactor: 1, yccMode: yccMode);
         JpxTileReader tileReader = new(header, encoded.Slice(header.CodestreamOffset), JpxArrayAllocator.Instance, parameters);
-        JpxTileToRowConverter rowConverter = new(header, tileReader);
+        JpxTileToRowConverter rowConverter = new(tileReader);
 
         if (rowConverter.Width != chunkWidth
             || rowConverter.ComponentCount != sampleBits.Length

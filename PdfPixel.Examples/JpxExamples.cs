@@ -33,8 +33,8 @@ internal static class JpxExamples
         DecodeTile(TiledSourceFile, "top-left tile", "baboon-tile.png", tileIndex: 0);
 
         // A raw codestream carries no boxes, so opacity needs the JP2 wrapper: its cdef box marks
-        // one component as alpha. A ComponentSelection in JpxDecodingParameters that leaves that
-        // component out keeps it from ever reaching the entropy decoder.
+        // one channel as alpha. A ChannelSelection in JpxDecodingParameters that leaves that
+        // channel out keeps its component from ever reaching the entropy decoder.
         Decode(AlphaSourceFile, "with its alpha channel", "baboon-alpha.png", descaleFactor: 1);
     }
 
@@ -60,7 +60,7 @@ internal static class JpxExamples
         JpxTileReader tileReader = new(header, fileBytes.AsMemory(header.CodestreamOffset), JpxArrayAllocator.Instance, decodingParameters);
 
         // The converter assembles the tile grid into image rows, decoding each tile row as it is reached.
-        JpxTileToRowConverter converter = new(header, tileReader);
+        JpxTileToRowConverter converter = new(tileReader);
 
         // Rows arrive bit-packed at the codestream's own precision, one byte per component here.
         int rowBytes = ((converter.Width * converter.ComponentCount * converter.BitsPerComponent) + 7) / 8;

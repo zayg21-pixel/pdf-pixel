@@ -29,14 +29,20 @@ public readonly struct JpxDecodingParameters
     public int LevelsToSkip { get; }
 
     /// <summary>
-    /// The components that are reconstructed, by index in the codestream, each once, in the order they are output.
-    /// Components left out are never entropy decoded, transformed or allocated. Null means every component, the one the
-    /// cdef box declares as opacity last.
+    /// The channels that are read, by index in <see cref="JpxHeader.ChannelMappings"/>, each once, in the order they are
+    /// output. Components no selected channel is made from are never entropy decoded, transformed or allocated. Null
+    /// means every channel, the one the cdef box declares as opacity last.
     /// </summary>
-    public IReadOnlyList<int>? ComponentSelection { get; }
+    public IReadOnlyList<int>? ChannelSelection { get; }
 
     /// <summary>
-    /// Controls sYCC→RGB conversion of the first three components.
+    /// Whether the image's palette, when it has one, is applied. Otherwise the components of the codestream are read,
+    /// palette indices among them, each component the channel of its index.
+    /// </summary>
+    public bool ApplyPalette { get; }
+
+    /// <summary>
+    /// Controls sYCC→RGB conversion of the first three channels.
     /// </summary>
     public JpxYccMode YccMode { get; }
 
@@ -46,13 +52,21 @@ public readonly struct JpxDecodingParameters
     public static JpxDecodingParameters Default { get; } = new(1);
 
     /// <summary>
-    /// Initializes decoding parameters with the given descale factor, component selection and sYCC conversion.
+    /// Initializes decoding parameters with the given descale factor, channel selection and sYCC conversion.
     /// </summary>
-    /// <param name="descaleFactor">Power-of-2 reduction factor. Must be &gt;= 1.</param>
-    /// <param name="componentSelection">The components to reconstruct, in output order; null for every component.</param>
-    /// <param name="yccMode">Controls sYCC→RGB conversion of the first three components.</param>
+    /// <param name="descaleFactor">
+    /// Power-of-2 reduction factor. Must be &gt;= 1. Palette indices are only meaningful at 1: a reduced resolution
+    /// averages them.
+    /// </param>
+    /// <param name="channelSelection">The channels to read, in output order; null for every channel.</param>
+    /// <param name="yccMode">Controls sYCC→RGB conversion of the first three channels.</param>
+    /// <param name="applyPalette">Whether the image's palette is applied; otherwise its palette indices are read.</param>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="descaleFactor"/> is less than 1 or not a power of 2.</exception>
-    public JpxDecodingParameters(int descaleFactor, IReadOnlyList<int>? componentSelection = null, JpxYccMode yccMode = JpxYccMode.Default)
+    public JpxDecodingParameters(
+        int descaleFactor,
+        IReadOnlyList<int>? channelSelection = null,
+        JpxYccMode yccMode = JpxYccMode.Default,
+        bool applyPalette = true)
     {
         if (descaleFactor < 1)
         {
@@ -66,7 +80,8 @@ public readonly struct JpxDecodingParameters
 
         DescaleFactor = descaleFactor;
         LevelsToSkip = JpxIntegerMath.FloorLog2(descaleFactor);
-        ComponentSelection = componentSelection;
+        ChannelSelection = channelSelection;
         YccMode = yccMode;
+        ApplyPalette = applyPalette;
     }
 }

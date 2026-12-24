@@ -127,36 +127,55 @@ public sealed class JpxHeader
     public IReadOnlyList<JpxColorSpecification> ColorSpecifications { get; internal set; } = [];
 
     /// <summary>
+    /// Gets how each channel of the image is made from the components of the codestream: as the pclr and cmap boxes
+    /// declare, otherwise component i is channel i.
+    /// </summary>
+    public IReadOnlyList<JpxChannelMapping> ChannelMappings { get; internal set; } = [];
+
+    /// <summary>
+    /// Gets a value indicating whether any channel takes its values from a palette.
+    /// </summary>
+    public bool HasPalette
+    {
+        get
+        {
+            foreach (JpxChannelMapping mapping in ChannelMappings)
+            {
+                if (mapping.PaletteColumn != null)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Gets the channel definitions declared in the cdef box, if present.
-    /// Each entry describes the role (color / alpha) of one component.
+    /// Each entry describes the role (color / alpha) of one channel.
     /// </summary>
     public IReadOnlyList<JpxChannelDefinition> ChannelDefinitions { get; internal set; } = [];
 
     /// <summary>
-    /// Gets the zero-based index of the first opacity component declared in the cdef box,
-    /// or <c>-1</c> when no opacity component is present.
+    /// Gets the zero-based index of the first opacity channel declared in the cdef box,
+    /// or <c>-1</c> when no opacity channel is present.
     /// </summary>
-    public int OpacityComponentIndex
+    public int OpacityChannelIndex
     {
         get
         {
-            foreach (JpxChannelDefinition def in ChannelDefinitions)
+            foreach (JpxChannelDefinition definition in ChannelDefinitions)
             {
-                if (def.IsAlpha)
+                if (definition.IsAlpha && definition.ChannelIndex < ChannelMappings.Count)
                 {
-                    return def.ComponentIndex;
+                    return definition.ChannelIndex;
                 }
             }
 
             return -1;
         }
     }
-
-    /// <summary>
-    /// Gets a value indicating whether the JP2 header declares at least one opacity component
-    /// via the cdef box.
-    /// </summary>
-    public bool HasOpacityChannel => OpacityComponentIndex >= 0;
 
     /// <summary>
     /// Gets or sets the offset to the first tile-part header (start of actual codestream data).
@@ -260,6 +279,21 @@ public sealed class JpxHeader
         }
 
         return maximumLevels;
+    }
+
+    /// <summary>
+    /// Returns the mappings that make each of <paramref name="componentCount"/> components the channel of its index.
+    /// </summary>
+    internal static JpxChannelMapping[] CreateDirectMappings(int componentCount)
+    {
+        var mappings = new JpxChannelMapping[componentCount];
+
+        for (int component = 0; component < componentCount; component++)
+        {
+            mappings[component] = new JpxChannelMapping(component, paletteColumn: null);
+        }
+
+        return mappings;
     }
 
     /// <summary>

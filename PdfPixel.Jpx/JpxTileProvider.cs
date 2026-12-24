@@ -70,7 +70,8 @@ public readonly struct JpxTileProvider
     public int TotalTiles { get; }
 
     /// <summary>
-    /// Gets the indices of the components reconstructed by this provider, in codestream order.
+    /// Gets the indices of the components reconstructed by this provider: those the selected channels are made from,
+    /// each once.
     /// </summary>
     public IReadOnlyList<int> ComponentSelection { get; }
 
@@ -134,71 +135,34 @@ public readonly struct JpxTileProvider
     }
 
     /// <summary>
-    /// Resolves which components are reconstructed: the parameters' selection, or every component with the cdef
-    /// opacity component last. A selection holding a component more than once, or some but not all of the components
-    /// the multiple component transform combines (ITU-T T.800 Annex G), is rejected.
+    /// Resolves which components are reconstructed: those the selected channels are made from, each once. A selection
+    /// taking some but not all of the components the multiple component transform combines (ITU-T T.800 Annex G) is
+    /// rejected.
     /// </summary>
-    internal static int[] ResolveComponentSelection(JpxHeader header, in JpxDecodingParameters decodingParameters)
+    private static int[] ResolveComponentSelection(JpxHeader header, in JpxDecodingParameters decodingParameters)
     {
-        IReadOnlyList<int>? requestedSelection = decodingParameters.ComponentSelection;
-
-        if (requestedSelection == null)
-        {
-            return CreateDefaultComponentSelection(header);
-        }
-
-        var selection = new int[requestedSelection.Count];
+        JpxTileLayout layout = new(header, decodingParameters);
+        List<int> selection = [];
         int transformedCount = 0;
 
-        for (int index = 0; index < selection.Length; index++)
+        foreach (JpxChannelMapping channel in layout.SelectedChannels)
         {
-            int component = requestedSelection[index];
-
-            if (component < 0 || component >= header.ComponentCount)
+            if (!selection.Contains(channel.ComponentIndex))
             {
-                throw new ArgumentOutOfRangeException(nameof(decodingParameters), $"Component {component} is outside the {header.ComponentCount} components of the codestream.");
-            }
+                selection.Add(channel.ComponentIndex);
 
-            if (Array.IndexOf(selection, component, 0, index) >= 0)
-            {
-                throw new ArgumentException($"Component {component} is selected more than once.", nameof(decodingParameters));
+                if (channel.ComponentIndex < 3)
+                {
+                    transformedCount++;
+                }
             }
-
-            if (component < 3)
-            {
-                transformedCount++;
-            }
-
-            selection[index] = component;
         }
 
         if (transformedCount != 0 && transformedCount != 3 && header.HasComponentTransform())
         {
-            throw new ArgumentException("A component selection takes all or none of the first three components when the multiple component transform is on.", nameof(decodingParameters));
+            throw new ArgumentException("A channel selection takes all or none of the first three components when the multiple component transform is on.", nameof(decodingParameters));
         }
 
-        return selection;
-    }
-
-    private static int[] CreateDefaultComponentSelection(JpxHeader header)
-    {
-        int opacityComponentIndex = header.OpacityComponentIndex;
-        var selection = new int[header.ComponentCount];
-        int selectionIndex = 0;
-
-        for (int component = 0; component < header.ComponentCount; component++)
-        {
-            if (component != opacityComponentIndex)
-            {
-                selection[selectionIndex++] = component;
-            }
-        }
-
-        if (opacityComponentIndex >= 0)
-        {
-            selection[selectionIndex] = opacityComponentIndex;
-        }
-
-        return selection;
+        return [.. selection];
     }
 }

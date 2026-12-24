@@ -108,7 +108,7 @@ internal static partial class JpxHeaderParser
                     ParsePacketHeadersSegment(ref reader, header);
                     break;
                 }
-            // TODO: [MEDIUM] Parse and apply RGN (region of interest). Skipping it leaves the
+            // TODO: [LOW] Parse and apply RGN (region of interest). Skipping it leaves the
             // upshifted coefficients inside the region scaled wrongly.
             default:
                 {

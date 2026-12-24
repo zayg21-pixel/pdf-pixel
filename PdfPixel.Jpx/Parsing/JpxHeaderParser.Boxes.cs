@@ -151,7 +151,8 @@ internal static partial class JpxHeaderParser
 
     /// <summary>
     /// Parses the JP2 Header superbox (jp2h) and its child boxes.
-    /// Handles at minimum the Image Header Box (ihdr) and Color Specification Box (colr).
+    /// Handles the Image Header (ihdr), Color Specification (colr), Palette (pclr), Component Mapping (cmap) and
+    /// Channel Definition (cdef) boxes.
     /// </summary>
     private static void ParseJp2HeaderSuperBox(
         in ReadOnlySpan<byte> data,
@@ -160,6 +161,8 @@ internal static partial class JpxHeaderParser
         List<JpxChannelDefinition> channelDefinitions)
     {
         int offset = 0;
+        JpxPaletteColumn[] paletteColumns = [];
+        ReadOnlySpan<byte> componentMapping = default;
 
         while (offset + 8 <= data.Length)
         {
@@ -208,14 +211,27 @@ internal static partial class JpxHeaderParser
                         ParseChannelDefinitionBox(subBoxContent, channelDefinitions);
                         break;
                     }
-                // TODO: [MEDIUM] Parse the pclr and cmap boxes so palette-indexed images can be
-                // expanded to their color components. Without them an indexed image's samples
-                // are treated as color values rather than as palette entries.
+                case JpxMarkers.PALETTE_BOX:
+                    {
+                        paletteColumns = ParsePaletteBox(subBoxContent);
+                        break;
+                    }
+                case JpxMarkers.COMPONENT_MAPPING_BOX:
+                    {
+                        componentMapping = subBoxContent;
+                        break;
+                    }
                 default:
                     break; // Skip unrecognised child boxes
             }
 
             offset = (subBoxLength == 0) ? data.Length : (int)(offset + subBoxLength);
+        }
+
+        // A palette is applied through the component mapping only, and neither box stands without the other.
+        if (paletteColumns.Length > 0)
+        {
+            header.ChannelMappings = ParseComponentMappingBox(componentMapping, paletteColumns);
         }
     }
 
@@ -335,7 +351,7 @@ internal static partial class JpxHeaderParser
     }
 
     /// <summary>
-    /// Parses the Channel Definition box (cdef) to identify which components carry
+    /// Parses the Channel Definition box (cdef) to identify which channels carry
     /// color or alpha/opacity data (ISO/IEC 15444-1 Table I-11).
     /// </summary>
     private static void ParseChannelDefinitionBox(in ReadOnlySpan<byte> data, List<JpxChannelDefinition> channelDefinitions)
@@ -359,9 +375,9 @@ internal static partial class JpxHeaderParser
             int offset = 2 + (i * 6);
             JpxChannelDefinition definition = new()
             {
-                ComponentIndex = (ushort)((data[offset] << 8) | data[offset + 1]),
-                ChannelType    = (JpxChannelType)((data[offset + 2] << 8) | data[offset + 3]),
-                Association    = (ushort)((data[offset + 4] << 8) | data[offset + 5])
+                ChannelIndex = (ushort)((data[offset] << 8) | data[offset + 1]),
+                ChannelType  = (JpxChannelType)((data[offset + 2] << 8) | data[offset + 3]),
+                Association  = (ushort)((data[offset + 4] << 8) | data[offset + 5])
             };
 
             channelDefinitions.Add(definition);

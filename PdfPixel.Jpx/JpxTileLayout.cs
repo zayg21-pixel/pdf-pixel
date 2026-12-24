@@ -5,11 +5,11 @@ using System.Collections.Generic;
 namespace PdfPixel.Jpx;
 
 /// <summary>
-/// The size, tile grid and sample layout a codestream is read with at a resolution and component selection.
+/// The size, tile grid and sample layout a codestream is read with at a resolution and channel selection.
 /// </summary>
 public sealed class JpxTileLayout
 {
-    private readonly int[] _components;
+    private readonly int[] _channels;
     private readonly int[] _tileColumnStarts;
     private readonly int[] _tileRowStarts;
 
@@ -18,7 +18,7 @@ public sealed class JpxTileLayout
     /// <paramref name="decodingParameters"/>.
     /// </summary>
     /// <param name="header">The parsed JPX header.</param>
-    /// <param name="decodingParameters">The resolution and the components to reconstruct.</param>
+    /// <param name="decodingParameters">The resolution and the channels to read.</param>
     public JpxTileLayout(JpxHeader header, in JpxDecodingParameters decodingParameters = default)
     {
         if (header == null)
@@ -36,16 +36,42 @@ public sealed class JpxTileLayout
         TileWidth = JpxBandGeometry.GetResolutionCoordinate((int)header.TileWidth, levelsToSkip);
         TileHeight = JpxBandGeometry.GetResolutionCoordinate((int)header.TileHeight, levelsToSkip);
 
-        _components = JpxTileProvider.ResolveComponentSelection(header, parameters);
+        IReadOnlyList<JpxChannelMapping> mappings = header.ChannelMappings;
+        int opacityChannelIndex = header.OpacityChannelIndex;
+
+        if (header.HasPalette && !parameters.ApplyPalette)
+        {
+            // The cdef box numbers the channels the palette makes, not the components read in their place.
+            mappings = JpxHeader.CreateDirectMappings(header.ComponentCount);
+            opacityChannelIndex = -1;
+        }
+
+        if (parameters.ChannelSelection == null)
+        {
+            _channels = CreateDefaultChannelSelection(mappings.Count, opacityChannelIndex);
+        }
+        else
+        {
+            _channels = CopyChannelSelection(parameters.ChannelSelection, mappings.Count);
+        }
+
+        HasAlphaChannel = opacityChannelIndex >= 0
+            && _channels.Length > 0
+            && _channels[_channels.Length - 1] == opacityChannelIndex;
+        SelectedChannels = new JpxChannelMapping[_channels.Length];
         int precisionBits = 0;
 
-        for (int index = 0; index < _components.Length; index++)
+        for (int index = 0; index < _channels.Length; index++)
         {
-            precisionBits = Math.Max(precisionBits, header.Components[_components[index]].PrecisionBits);
+            JpxChannelMapping mapping = mappings[_channels[index]];
+            int channelPrecisionBits = mapping.PaletteColumn?.PrecisionBits ?? header.Components[mapping.ComponentIndex].PrecisionBits;
+
+            SelectedChannels[index] = mapping;
+            precisionBits = Math.Max(precisionBits, channelPrecisionBits);
         }
 
         BitsPerComponent = Math.Min(16, Math.Max(1, precisionBits));
-        ConvertsYcc = ResolveYccConversion(header, _components, parameters.YccMode);
+        ConvertsYcc = ResolveYccConversion(header, _channels, parameters.YccMode);
     }
 
     /// <summary>
@@ -91,22 +117,33 @@ public sealed class JpxTileLayout
     public IReadOnlyList<int> TileRowStarts => _tileRowStarts;
 
     /// <summary>
-    /// Gets the components read, by index in the codestream, in the order they are packed.
+    /// Gets the channels read, by index, in the order they are packed: the channels of the image, or the components of
+    /// the codestream when the image has a palette that is not applied.
     /// </summary>
-    public IReadOnlyList<int> ComponentSelection => _components;
+    public IReadOnlyList<int> ChannelSelection => _channels;
 
     /// <summary>
-    /// Gets the number of components packed per sample.
+    /// Gets the number of channels packed per sample.
     /// </summary>
-    public int ComponentCount => _components.Length;
+    public int ComponentCount => _channels.Length;
 
     /// <summary>
-    /// Gets the bit depth components are packed at: the largest precision of the selected components, at most 16.
+    /// Gets the bit depth channels are packed at: the largest precision of the selected channels, at most 16.
     /// </summary>
     public int BitsPerComponent { get; }
 
     /// <summary>
-    /// Gets whether the first three components are converted from sYCC to RGB before they are packed.
+    /// Gets whether the last channel read is the opacity channel the cdef box declares.
+    /// </summary>
+    public bool HasAlphaChannel { get; }
+
+    /// <summary>
+    /// Gets how each channel of <see cref="ChannelSelection"/> is made.
+    /// </summary>
+    internal JpxChannelMapping[] SelectedChannels { get; }
+
+    /// <summary>
+    /// Gets whether the first three channels are converted from sYCC to RGB before they are packed.
     /// </summary>
     public bool ConvertsYcc { get; }
 
@@ -148,12 +185,63 @@ public sealed class JpxTileLayout
     }
 
     /// <summary>
-    /// Whether the first three components are converted from sYCC: never unless they are the first three selected, in
+    /// Returns every channel, the opacity channel last when there is one.
+    /// </summary>
+    private static int[] CreateDefaultChannelSelection(int channelCount, int opacityChannelIndex)
+    {
+        var selection = new int[channelCount];
+        int selectionIndex = 0;
+
+        for (int channel = 0; channel < channelCount; channel++)
+        {
+            if (channel != opacityChannelIndex)
+            {
+                selection[selectionIndex++] = channel;
+            }
+        }
+
+        if (opacityChannelIndex >= 0)
+        {
+            selection[selectionIndex] = opacityChannelIndex;
+        }
+
+        return selection;
+    }
+
+    /// <summary>
+    /// Returns a copy of <paramref name="requestedSelection"/>, which holds channels of the image only, each once.
+    /// </summary>
+    private static int[] CopyChannelSelection(IReadOnlyList<int> requestedSelection, int channelCount)
+    {
+        var selection = new int[requestedSelection.Count];
+
+        for (int index = 0; index < selection.Length; index++)
+        {
+            int channel = requestedSelection[index];
+
+            if (channel < 0 || channel >= channelCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(requestedSelection), $"Channel {channel} is outside the {channelCount} channels of the image.");
+            }
+
+            if (Array.IndexOf(selection, channel, 0, index) >= 0)
+            {
+                throw new ArgumentException($"Channel {channel} is selected more than once.", nameof(requestedSelection));
+            }
+
+            selection[index] = channel;
+        }
+
+        return selection;
+    }
+
+    /// <summary>
+    /// Whether the first three channels are converted from sYCC: never unless they are the first three selected, in
     /// order, otherwise as <paramref name="yccMode"/> asks.
     /// </summary>
-    private static bool ResolveYccConversion(JpxHeader header, int[] components, JpxYccMode yccMode)
+    private static bool ResolveYccConversion(JpxHeader header, int[] channels, JpxYccMode yccMode)
     {
-        if (components.Length < 3 || components[0] != 0 || components[1] != 1 || components[2] != 2)
+        if (channels.Length < 3 || channels[0] != 0 || channels[1] != 1 || channels[2] != 2)
         {
             return false;
         }

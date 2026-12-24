@@ -15,31 +15,17 @@ public sealed class JpxTileToRowConverter
     private int _currentRow;
 
     /// <summary>
-    /// Initializes a converter of the tiles <paramref name="tileReader"/> reads from the codestream of
-    /// <paramref name="header"/>.
+    /// Initializes a converter of the tiles <paramref name="tileReader"/> reads.
     /// </summary>
-    /// <param name="header">The parsed JPX header.</param>
     /// <param name="tileReader">The reader of the codestream's tiles.</param>
-    public JpxTileToRowConverter(JpxHeader header, JpxTileReader tileReader)
+    public JpxTileToRowConverter(JpxTileReader tileReader)
     {
-        if (header == null)
-        {
-            throw new ArgumentNullException(nameof(header));
-        }
-
         _tileReader = tileReader ?? throw new ArgumentNullException(nameof(tileReader));
         JpxTileLayout layout = tileReader.Layout;
 
         _rowBytes = tileReader.GetRowBytes(layout.Width);
         _band = new byte[_rowBytes * Math.Min(layout.TileHeight, layout.Height)];
-
-        int componentCount = layout.ComponentCount;
-        int opacityComponentIndex = header.OpacityComponentIndex;
-
-        HasAlphaChannel = opacityComponentIndex >= 0
-            && componentCount > 0
-            && layout.ComponentSelection[componentCount - 1] == opacityComponentIndex;
-        ColorComponentCount = componentCount - (HasAlphaChannel ? 1 : 0);
+        ColorComponentCount = layout.ComponentCount - ((layout.HasAlphaChannel) ? 1 : 0);
     }
 
     /// <summary>
@@ -66,7 +52,7 @@ public sealed class JpxTileToRowConverter
     /// Gets a value indicating whether the output rows contain an alpha channel
     /// as the last component.
     /// </summary>
-    public bool HasAlphaChannel { get; }
+    public bool HasAlphaChannel => _tileReader.Layout.HasAlphaChannel;
 
     /// <summary>
     /// Gets the bit depth per component as declared in the JPX header (capped at 16).

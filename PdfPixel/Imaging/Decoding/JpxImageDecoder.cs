@@ -11,8 +11,9 @@ using System.Collections.Generic;
 namespace PdfPixel.Imaging.Decoding;
 
 /// <summary>
-/// Decodes JPEG 2000 images tile by tile, on the codestream's own tile grid: the color components through one tile
-/// reader and, for /SMaskInData, the opacity component through another.
+/// Decodes JPEG 2000 images tile by tile, on the codestream's own tile grid: the color channels through one tile
+/// reader and, for /SMaskInData, the opacity channel through another. A palette of the data is applied, unless the
+/// image's /ColorSpace is Indexed, which takes the palette indices themselves.
 /// </summary>
 internal sealed class JpxImageDecoder : PdfTiledImageDecoder
 {
@@ -118,7 +119,8 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
         JpxHeader header = EnsureHeader(observer);
         PdfColorSpaceConverter resolvedConverter = EnsureConverter(header);
         PdfIntegerSize sourceSize = new((int)header.Width, (int)header.Height);
-        int descaleFactor = (header.CodingStyle != null)
+        // Palette indices cannot be reconstructed at a reduced size, which averages them.
+        int descaleFactor = (header.CodingStyle != null && !header.HasPalette)
             ? SelectDescaleFactor(sourceSize, targetSize, resolvedConverter, 1 << header.GetMinimumDecompositionLevels())
             : 1;
 
@@ -127,11 +129,13 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
             return;
         }
 
-        _colorTiles.SetLayout(header, new JpxDecodingParameters(descaleFactor, GetColorComponents(header), _yccMode), resolvedConverter);
+        JpxDecodingParameters colorParameters = new(descaleFactor, GetColorChannels(header), _yccMode, AppliesPalette());
 
-        if (IncludesOpacityComponent() && header.OpacityComponentIndex >= 0)
+        _colorTiles.SetLayout(header, colorParameters, resolvedConverter);
+
+        if (IncludesOpacityChannel() && header.OpacityChannelIndex >= 0)
         {
-            int[] opacityComponent = [header.OpacityComponentIndex];
+            int[] opacityChannel = [header.OpacityChannelIndex];
             PdfColorSpaceConverter? grayColorSpace = PdfColorSpaceResolver.ResolveDeviceConverter(1);
 
             if (grayColorSpace == null)
@@ -139,7 +143,7 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
                 throw new InvalidOperationException("No device color space has one component.");
             }
 
-            _alphaTiles.SetLayout(header, new JpxDecodingParameters(descaleFactor, opacityComponent), grayColorSpace);
+            _alphaTiles.SetLayout(header, new JpxDecodingParameters(descaleFactor, opacityChannel), grayColorSpace);
         }
 
         _descaleFactor = descaleFactor;
@@ -172,8 +176,14 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
     /// <summary>
     /// Whether the opacity channel of the codestream is the image's soft mask (ISO 32000-2 Table 87, SMaskInData).
     /// </summary>
-    private bool IncludesOpacityComponent()
+    private bool IncludesOpacityChannel()
         => Image.MaskKind == PdfImageMaskKind.SoftMaskInData || Image.MaskKind == PdfImageMaskKind.PremultipliedSoftMaskInData;
+
+    /// <summary>
+    /// Whether a palette of the data gives the color channels: not when the image's /ColorSpace is Indexed, which looks
+    /// up the codestream's indices itself.
+    /// </summary>
+    private bool AppliesPalette() => Image.ColorSpace is not PdfIndexedColorSpaceConverter;
 
     private JpxHeader EnsureHeader(IPdfExecutionObserver? observer)
     {
@@ -198,7 +208,7 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
     {
         if (_resolvedConverter == null)
         {
-            int channelCount = GetColorComponentCount(header);
+            int channelCount = GetColorChannels(header).Length;
             JpxColorSpecification? selected = null;
             PdfColorSpaceConverter? dataColorSpace = null;
 
@@ -229,7 +239,7 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
     }
 
     /// <summary>
-    /// Returns how the codestream's first three components are converted from sYCC: always when
+    /// Returns how the codestream's first three channels are converted from sYCC: always when
     /// <paramref name="selected"/> is enumerated sYCC, by the decoder's own rule when the codestream has no colr
     /// specification, and never otherwise.
     /// </summary>
@@ -334,32 +344,37 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
     }
 
     /// <summary>
-    /// Returns every component of the codestream but the cdef opacity component, in codestream order.
+    /// Returns every channel of the image but the cdef opacity channel, in order; when the palette is not applied,
+    /// every component of the codestream but the one that is the opacity channel.
     /// </summary>
-    private static int[] GetColorComponents(JpxHeader header)
+    private int[] GetColorChannels(JpxHeader header)
     {
-        var components = new int[GetColorComponentCount(header)];
-        int index = 0;
+        int channelCount = header.ChannelMappings.Count;
+        int excludedChannel = header.OpacityChannelIndex;
 
-        for (int component = 0; component < header.ComponentCount; component++)
+        if (!AppliesPalette())
         {
-            if (component != header.OpacityComponentIndex)
+            channelCount = header.ComponentCount;
+
+            if (excludedChannel >= 0)
             {
-                components[index++] = component;
+                JpxChannelMapping opacityMapping = header.ChannelMappings[excludedChannel];
+
+                excludedChannel = (opacityMapping.PaletteColumn == null) ? opacityMapping.ComponentIndex : -1;
             }
         }
 
-        return components;
-    }
+        List<int> channels = [];
 
-    private static int GetColorComponentCount(JpxHeader header)
-    {
-        if (header.OpacityComponentIndex >= 0)
+        for (int channel = 0; channel < channelCount; channel++)
         {
-            return header.ComponentCount - 1;
+            if (channel != excludedChannel)
+            {
+                channels.Add(channel);
+            }
         }
 
-        return header.ComponentCount;
+        return [.. channels];
     }
 
     /// <summary>

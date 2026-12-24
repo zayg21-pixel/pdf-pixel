@@ -8,8 +8,8 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Jpx;
 
 /// <summary>
-/// Reads the tiles of a JPEG 2000 codestream into buffers, the selected components of a sample packed together at
-/// <see cref="JpxTileLayout.BitsPerComponent"/>, in the order of the component selection. The working memory of a tile
+/// Reads the tiles of a JPEG 2000 codestream into buffers, the selected channels of a sample packed together at
+/// <see cref="JpxTileLayout.BitsPerComponent"/>, in the order of the channel selection. The working memory of a tile
 /// is rented when it is read and given back when it is written.
 /// </summary>
 public sealed class JpxTileReader
@@ -17,6 +17,7 @@ public sealed class JpxTileReader
     private readonly JpxTileProvider _tileProvider;
     private readonly IJpxMemoryAllocator _allocator;
     private readonly int[] _components;
+    private readonly int[]?[] _paletteCodes;
     private readonly int[] _sampleBias;
     private readonly int[] _sampleShift;
     private readonly int[] _separationX;
@@ -28,7 +29,7 @@ public sealed class JpxTileReader
     /// <param name="header">The parsed JPX header.</param>
     /// <param name="codestream">The codestream data, from the first SOT marker.</param>
     /// <param name="allocator">Allocator of the working memory.</param>
-    /// <param name="decodingParameters">The resolution and the components to reconstruct.</param>
+    /// <param name="decodingParameters">The resolution and the channels to read.</param>
     public JpxTileReader(JpxHeader header, in ReadOnlyMemory<byte> codestream, IJpxMemoryAllocator allocator, in JpxDecodingParameters decodingParameters = default)
     {
         if (header == null)
@@ -42,25 +43,26 @@ public sealed class JpxTileReader
         _allocator = allocator;
         Layout = new JpxTileLayout(header, parameters);
 
-        IReadOnlyList<int> componentSelection = _tileProvider.ComponentSelection;
-        int componentCount = componentSelection.Count;
+        int channelCount = Layout.SelectedChannels.Length;
 
-        _components = new int[componentCount];
+        _components = new int[channelCount];
+        _paletteCodes = new int[]?[channelCount];
+        _sampleBias = new int[channelCount];
+        _sampleShift = new int[channelCount];
+        _separationX = new int[channelCount];
+        _separationY = new int[channelCount];
 
-        for (int index = 0; index < componentCount; index++)
+        for (int index = 0; index < channelCount; index++)
         {
-            _components[index] = componentSelection[index];
-        }
+            JpxChannelMapping channel = Layout.SelectedChannels[index];
+            JpxComponent componentInfo = header.Components[channel.ComponentIndex];
 
-        _sampleBias = new int[componentCount];
-        _sampleShift = new int[componentCount];
-        _separationX = new int[componentCount];
-        _separationY = new int[componentCount];
+            if (channel.PaletteColumn != null)
+            {
+                _paletteCodes[index] = CreatePaletteCodes(channel.PaletteColumn, Layout.BitsPerComponent);
+            }
 
-        for (int index = 0; index < componentCount; index++)
-        {
-            JpxComponent componentInfo = header.Components[_components[index]];
-
+            _components[index] = channel.ComponentIndex;
             _sampleBias[index] = (componentInfo.IsSigned) ? 1 << (componentInfo.PrecisionBits - 1) : 0;
             _sampleShift[index] = Layout.BitsPerComponent - componentInfo.PrecisionBits;
             _separationX[index] = JpxBandGeometry.GetHorizontalSeparation(componentInfo);
@@ -121,8 +123,6 @@ public sealed class JpxTileReader
             return;
         }
 
-        AdjustSamples(tile);
-
         Span<int> componentRows = componentRowSamples.Get<int>(width * _components.Length);
         Span<int> columnMaps = columnMapSamples.Get<int>(width * _components.Length);
 
@@ -158,46 +158,79 @@ public sealed class JpxTileReader
     }
 
     /// <summary>
-    /// Brings the samples of every selected component of <paramref name="tile"/> to unsigned codes at
-    /// <see cref="JpxTileLayout.BitsPerComponent"/>, in place: a signed component is biased by half its range, and a component
-    /// whose precision differs is shifted by the difference.
+    /// Returns the values of <paramref name="column"/> as unsigned codes of <paramref name="bitsPerComponent"/> bits: a
+    /// signed column is biased by half its range, and a column whose precision differs is shifted by the difference.
     /// </summary>
-    private void AdjustSamples(JpxTile tile)
+    private static int[] CreatePaletteCodes(JpxPaletteColumn column, int bitsPerComponent)
     {
-        for (int index = 0; index < _components.Length; index++)
+        long bias = (column.IsSigned) ? 1L << (column.PrecisionBits - 1) : 0;
+        int shift = bitsPerComponent - column.PrecisionBits;
+        var codes = new int[column.Values.Count];
+
+        for (int entry = 0; entry < codes.Length; entry++)
         {
-            int bias = _sampleBias[index];
-            int shift = _sampleShift[index];
+            long value = column.Values[entry] + bias;
 
-            if (bias == 0 && shift == 0)
+            codes[entry] = (shift >= 0) ? (int)(value << shift) : (int)(value >> -shift);
+        }
+
+        return codes;
+    }
+
+    /// <summary>
+    /// Brings a row of the channel at <paramref name="index"/> of the selection to unsigned codes at
+    /// <see cref="JpxTileLayout.BitsPerComponent"/>, in place: palette indices are looked up, those outside the palette
+    /// taking its nearest entry; otherwise a signed component is biased by half its range, and a component whose
+    /// precision differs is shifted by the difference.
+    /// </summary>
+    private void AdjustRow(int index, in Span<int> samples)
+    {
+        int[]? paletteCodes = _paletteCodes[index];
+        int bias = _sampleBias[index];
+        int shift = _sampleShift[index];
+        ref int firstSample = ref MemoryMarshal.GetReference(samples);
+
+        if (paletteCodes != null)
+        {
+            int lastEntry = paletteCodes.Length - 1;
+            ref int firstCode = ref MemoryMarshal.GetReference(paletteCodes.AsSpan());
+
+            for (int column = 0; column < samples.Length; column++)
             {
-                continue;
+                ref int sample = ref Unsafe.Add(ref firstSample, column);
+
+                sample = Unsafe.Add(ref firstCode, Math.Min(Math.Max(sample, 0), lastEntry));
             }
-
-            Span<int> plane = tile.GetComponentData(_components[index]);
-
-            if (shift >= 0)
+        }
+        else if (bias == 0 && shift == 0)
+        {
+            return;
+        }
+        else if (shift >= 0)
+        {
+            for (int column = 0; column < samples.Length; column++)
             {
-                for (int sample = 0; sample < plane.Length; sample++)
-                {
-                    plane[sample] = (int)((uint)(plane[sample] + bias) << shift);
-                }
+                ref int sample = ref Unsafe.Add(ref firstSample, column);
+
+                sample = (int)((uint)(sample + bias) << shift);
             }
-            else
-            {
-                int rightShift = -shift;
+        }
+        else
+        {
+            int rightShift = -shift;
 
-                for (int sample = 0; sample < plane.Length; sample++)
-                {
-                    plane[sample] = (int)((uint)(plane[sample] + bias) >> rightShift);
-                }
+            for (int column = 0; column < samples.Length; column++)
+            {
+                ref int sample = ref Unsafe.Add(ref firstSample, column);
+
+                sample = (int)((uint)(sample + bias) >> rightShift);
             }
         }
     }
 
     /// <summary>
     /// Maps each of the first <paramref name="width"/> pixel columns of <paramref name="tile"/> to the sample column of every
-    /// selected component that covers it, <paramref name="width"/> entries per component: sample j of a component sits at
+    /// selected channel's component that covers it, <paramref name="width"/> entries per channel: sample j of a component sits at
     /// reference grid column j * XRsiz (ITU-T T.800 B.2) and is replicated up to the next one, clamped to the tile's own samples.
     /// </summary>
     private void MapColumns(JpxTile tile, int width, in Span<int> columnMaps)
@@ -218,16 +251,19 @@ public sealed class JpxTileReader
     }
 
     /// <summary>
-    /// Fills <paramref name="componentRows"/> with pixel row <paramref name="row"/> of every selected component of
-    /// <paramref name="tile"/>, <paramref name="width"/> samples per component, each stretched over the reference grid
-    /// through <paramref name="columnMaps"/> and the same replication along the rows, then converted from sYCC when
-    /// <see cref="JpxTileLayout.ConvertsYcc"/>.
+    /// Fills <paramref name="componentRows"/> with pixel row <paramref name="row"/> of every selected channel of
+    /// <paramref name="tile"/>, <paramref name="width"/> samples per channel, each stretched over the reference grid
+    /// through <paramref name="columnMaps"/> and the same replication along the rows and brought to unsigned codes, then
+    /// converted from sYCC when <see cref="JpxTileLayout.ConvertsYcc"/>.
     /// </summary>
     private void FillComponentRows(JpxTile tile, int row, int width, in ReadOnlySpan<int> columnMaps, in Span<int> componentRows)
     {
         for (int index = 0; index < _components.Length; index++)
         {
-            FillComponentRow(tile, index, row, columnMaps.Slice(index * width, width), componentRows.Slice(index * width, width));
+            Span<int> channelRow = componentRows.Slice(index * width, width);
+
+            FillComponentRow(tile, index, row, columnMaps.Slice(index * width, width), channelRow);
+            AdjustRow(index, channelRow);
         }
 
         if (Layout.ConvertsYcc)
@@ -241,7 +277,7 @@ public sealed class JpxTileReader
     }
 
     /// <summary>
-    /// Fills <paramref name="destination"/> with pixel row <paramref name="row"/> of the component at
+    /// Fills <paramref name="destination"/> with pixel row <paramref name="row"/> of the component of the channel at
     /// <paramref name="index"/> of the selection, stretched over the reference grid through <paramref name="columnMap"/>
     /// and the same replication along the rows.
     /// </summary>

@@ -9,8 +9,7 @@ Open items by project. Levels in brackets are the ones given in the code comment
 
 ## PdfPixel.Jpx
 
-- [MEDIUM] pclr and cmap boxes, palette-indexed images ([JpxHeaderParser.Boxes.cs](PdfPixel.Jpx/Parsing/JpxHeaderParser.Boxes.cs))
-- [MEDIUM] RGN, region of interest ([JpxHeaderParser.Codestream.cs](PdfPixel.Jpx/Parsing/JpxHeaderParser.Codestream.cs))
+- [LOW] RGN, region of interest ([JpxHeaderParser.Codestream.cs](PdfPixel.Jpx/Parsing/JpxHeaderParser.Codestream.cs))
 
 ## PdfPixel.Tiff
 
