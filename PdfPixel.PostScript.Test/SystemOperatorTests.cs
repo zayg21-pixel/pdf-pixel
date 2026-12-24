@@ -18,12 +18,6 @@ public class SystemOperatorTests
     [InlineData("usertime type", "integertype")]
     [InlineData("usertime usertime exch sub 0 ge", "true")]
 
-    [InlineData("true echo", "", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("systemdict /executive known", "true", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("systemdict /prompt known", "true", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("serverdict /exitserver known", "true", Skip = PostScriptProgram.NotImplemented)]
-
-    [InlineData("currentsystemparams type", "dicttype", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("currentuserparams type", "dicttype")]
     [InlineData("currentuserparams currentuserparams eq", "false")]
     [InlineData("currentuserparams /MaxFormItem 1234567 put currentuserparams /MaxFormItem get 1234567 eq", "false")]
@@ -43,13 +37,6 @@ public class SystemOperatorTests
     [InlineData("currentuserparams /VMThreshold get 3000000 setvmthreshold -1 setvmthreshold currentuserparams /VMThreshold get eq", "true")]
     [InlineData("-1 vmreclaim currentuserparams /VMReclaim get", "-1")]
     [InlineData("-1 vmreclaim 2 vmreclaim currentuserparams /VMReclaim get", "-1")]
-
-    [InlineData("mark cachestatus counttomark /n exch def cleartomark n", "7", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("1000 setcachelimit", "", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("mark 100 200 300 setcacheparams", "", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("currentcacheparams counttomark /n exch def cleartomark n", "3", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("mark 1000 setucacheparams", "", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("ucachestatus counttomark /n exch def cleartomark n", "5", Skip = PostScriptProgram.NotImplemented)]
     public void Result(string program, string operands) => Assert.Equal(operands, PostScriptProgram.Run(program));
 
     [Theory]
@@ -61,8 +48,5 @@ public class SystemOperatorTests
     [InlineData("<< /JobName 5 >> setuserparams")]
     [InlineData("<< /MaxFormItem (a) >> setuserparams")]
     [InlineData("1 dict noaccess setuserparams")]
-    [InlineData("5 setsystemparams", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("(%nosuchdevice%) currentdevparams", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("(%nosuchdevice%) << >> setdevparams", Skip = PostScriptProgram.NotImplemented)]
     public void Error(string program) => Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));
 }

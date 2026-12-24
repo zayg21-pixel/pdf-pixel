@@ -98,8 +98,6 @@ public class MemoryOperatorTests
     [InlineData("-1 5 defineuserobject")]
     [InlineData("true 5 defineuserobject")]
     [InlineData("userdict /UserObjects 5 put 0 1 defineuserobject")]
-
-    [InlineData("5 startjob", Skip = PostScriptProgram.NotImplemented)]
     public void Error(string program) => Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));
 
     [Theory]

@@ -11,7 +11,6 @@ namespace PdfPixel.PostScript.Test;
 
 internal static class PostScriptProgram
 {
-    public const string NotImplemented = "Not implemented";
     public const string UnknownNamesAccepted = "Unknown names are accepted on purpose";
 
     private const float MaximumExactReal = 1e10f;

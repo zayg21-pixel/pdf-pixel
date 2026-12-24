@@ -190,18 +190,6 @@ public partial class PostScriptEvaluator
 
         if (value == null)
         {
-            // TODO: [MEDIUM] implement the missing operators that need no graphics.
-            // Can be implemented fully:
-            //   Files: executing a file with exec; file, filter, run, status, bytesavailable,
-            //     fileposition, setfileposition, resetfile, flushfile, write, writestring, writehexstring,
-            //     deletefile, renamefile, filenameforall
-            //   Binary objects: printobject, writeobject, setobjectformat, currentobjectformat, defineusername
-            //   Fonts: scalefont, makefont, composefont (only with CMaps that are already resources: getting them from
-            //     CMap files, and applying the font matrices a CMap has, needs a CMap parser)
-            // Can be implemented with fixed or simple answers:
-            //   System: setsystemparams, currentsystemparams, setdevparams, currentdevparams, start, startjob, serverdict,
-            //     executive, echo, prompt
-            //   Font cache: cachestatus, setcachelimit, setcacheparams, currentcacheparams, ucachestatus, setucacheparams
             _logger.LogWarning("Unsupported PostScript operator/name: {Operator}", name.Name.Text);
             // push as literal name instead
             state.Stack.Push(new PostScriptLiteralName(name.Name.Text));

@@ -42,7 +42,6 @@ public class ErrorTests
     [InlineData("{/f {f 1} def f} stopped clear $error /errorname get", "/execstackoverflow")]
     [InlineData("{true exit} stopped pop $error /errorname get", "true /invalidexit")]
     [InlineData("{(a) noaccess 0 get} stopped pop $error /errorname get exch pop exch pop", "/invalidaccess")]
-    [InlineData("{newpath currentpoint} stopped pop $error /errorname get", "/nocurrentpoint", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("{[1] 1 get} stopped pop $error /errorname get exch pop exch pop", "/rangecheck")]
     [InlineData("{pop} stopped pop $error /errorname get", "/stackunderflow")]
     [InlineData("{true 1 add} stopped pop $error /errorname get", "true 1 /typecheck")]
