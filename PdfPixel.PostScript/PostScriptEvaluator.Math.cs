@@ -1,4 +1,5 @@
-﻿using PdfPixel.PostScript.Tokens;
+﻿using PdfPixel.PostScript.Tokenization;
+using PdfPixel.PostScript.Tokens;
 using System;
 
 namespace PdfPixel.PostScript;
@@ -25,7 +26,7 @@ public partial class PostScriptEvaluator
         PostScriptString text = stack.PopOfType<PostScriptString>();
         text.EnsureAccess(PostScriptAccessOperation.Read);
 
-        return ReadNumber(text.Data) ?? throw new InvalidOperationException("typecheck: string is not a number");
+        return PostScriptNumberParser.Read(text.Data) ?? throw new InvalidOperationException("typecheck: string is not a number");
     }
 
     private static void PushReal(PostScriptOperandStack stack, float result)

@@ -14,6 +14,11 @@ public abstract class PostScriptToken : IEquatable<PostScriptToken>
     public virtual PostScriptAccess AccessLevel { get; private protected set; }
 
     /// <summary>
+    /// Gets whether the object is executable. A literal object is always data.
+    /// </summary>
+    public bool IsExecutable { get; private protected set; }
+
+    /// <summary>
     /// Performs a comparison (like IComparable) returning negative for less, zero for equal, positive for greater.
     /// Implementations must throw InvalidOperationException if comparison with the supplied token type is not supported.
     /// </summary>
@@ -42,15 +47,39 @@ public abstract class PostScriptToken : IEquatable<PostScriptToken>
     public virtual PostScriptToken LogicalNot() => throw new InvalidOperationException("NOT not supported for this token type.");
 
     /// <summary>
-    /// Reduces the access level of this token. A stricter level the token already has is kept.
+    /// Returns this object with its access reduced. A stricter level it already has is kept.
     /// </summary>
     /// <param name="access">New access level.</param>
-    public void SetAccessLevel(PostScriptAccess access)
+    /// <returns>The object, sharing its value with this one.</returns>
+    public virtual PostScriptToken WithAccess(PostScriptAccess access)
     {
-        if (access > AccessLevel)
+        if (access <= AccessLevel)
         {
-            AccessLevel = access;
+            return this;
         }
+
+        var token = (PostScriptToken)MemberwiseClone();
+        token.AccessLevel = access;
+
+        return token;
+    }
+
+    /// <summary>
+    /// Returns the executable or the literal form of this object.
+    /// </summary>
+    /// <param name="isExecutable">True for the executable form.</param>
+    /// <returns>The object, sharing its value with this one.</returns>
+    public virtual PostScriptToken WithExecutable(bool isExecutable)
+    {
+        if (isExecutable == IsExecutable)
+        {
+            return this;
+        }
+
+        var token = (PostScriptToken)MemberwiseClone();
+        token.IsExecutable = isExecutable;
+
+        return token;
     }
 
     /// <summary>

@@ -26,7 +26,7 @@ public sealed class PostScriptArray : PostScriptCollection
     {
     }
 
-    private PostScriptArray(PostScriptArrayValue value, int length)
+    internal PostScriptArray(PostScriptArrayValue value, int length)
         : base(value, length)
     {
     }
@@ -36,17 +36,9 @@ public sealed class PostScriptArray : PostScriptCollection
     /// </summary>
     public override string ToString() => "Array(count=" + Elements.Length + ")";
 
-    /// <summary>
-    /// Creates the executable form of this array.
-    /// </summary>
-    /// <returns>A procedure sharing its tokens with this array.</returns>
-    public PostScriptProcedure ToProcedure()
-    {
-        PostScriptProcedure procedure = new(Value, Elements.Length);
-        procedure.SetAccessLevel(AccessLevel);
-
-        return procedure;
-    }
+    /// <inheritdoc />
+    public override PostScriptToken WithExecutable(bool isExecutable)
+        => isExecutable ? new PostScriptProcedure(Value, Elements.Length).WithAccess(AccessLevel) : this;
 
     /// <summary>
     /// Replaces the first elements by those of another collection. Throws when this array is shorter.

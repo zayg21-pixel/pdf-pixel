@@ -11,12 +11,19 @@ public sealed class PostScriptExecutableName : PostScriptToken
     /// Initializes the executable name token with the specified name.
     /// </summary>
     /// <param name="name">The bare name string as it appears in the PostScript source.</param>
-    public PostScriptExecutableName(string name) => Name = new PostScriptName(name);
+    public PostScriptExecutableName(string name)
+    {
+        Name = new PostScriptName(name);
+        IsExecutable = true;
+    }
 
     /// <summary>
     /// Gets the bare name that will be looked up in the dictionary stack or dispatched as a builtin operator.
     /// </summary>
     public PostScriptName Name { get; }
+
+    /// <inheritdoc />
+    public override PostScriptToken WithExecutable(bool isExecutable) => isExecutable ? this : new PostScriptLiteralName(Name.Text);
 
     /// <summary>
     /// Returns a diagnostic string showing the executable name enclosed in braces.

@@ -12,16 +12,14 @@ public partial class PostScriptEvaluator
 {
     private void ReduceAccess(PostScriptOperandStack stack, PostScriptAccess access)
     {
-        PostScriptToken top = stack.Peek();
+        PostScriptToken operand = stack.Pop();
 
-        if (top is PostScriptComposite || top is PostScriptFile)
+        if (operand is not PostScriptComposite && operand is not PostScriptFile)
         {
-            top.SetAccessLevel(access);
+            EnsureUnsupportedResult(operand);
         }
-        else
-        {
-            EnsureUnsupportedResult(top);
-        }
+
+        stack.Push(operand.WithAccess(access));
     }
 
     /// <summary>

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.PostScript.Compiler;
+using PdfPixel.PostScript.Tokenization;
 using PdfPixel.PostScript.Tokens;
 using System;
 using System.Collections.Generic;
@@ -14,6 +15,7 @@ namespace PdfPixel.PostScript;
 /// </summary>
 public partial class PostScriptEvaluator
 {
+    private readonly PostScriptTokenizer _tokenizer;
     private readonly List<PostScriptToken> _tokens;
     private readonly ILogger<PostScriptEvaluator> _logger;
 
@@ -24,10 +26,6 @@ public partial class PostScriptEvaluator
 
     private readonly PostScriptRandom _random = new();
     private readonly PostScriptFile _currentFile = new();
-
-    // An error in reading the program is raised after the tokens before it are evaluated.
-    private TokenizationStatus _tokenizationStatus;
-    private string? _tokenizationMessage;
 
     /// <summary>
     /// Initializes the evaluator by tokenizing the supplied PostScript byte sequence.
@@ -40,7 +38,8 @@ public partial class PostScriptEvaluator
     public PostScriptEvaluator(in ReadOnlySpan<byte> code, bool appendExec, ILogger<PostScriptEvaluator> logger)
     {
         _logger = logger;
-        _tokens = Tokenize(code);
+        _tokenizer = new PostScriptTokenizer(logger);
+        _tokens = _tokenizer.Tokenize(code);
 
         if (appendExec)
         {
@@ -124,14 +123,23 @@ public partial class PostScriptEvaluator
             EvaluateToken(_tokens[i], state);
         }
 
+        if (!state.IsFileClosed)
+        {
+            RaiseTokenizationError(_tokenizer, state);
+        }
+
         if (state.Status == PostScriptExecutionStatus.Error)
         {
             state.Error?.Throw();
         }
+    }
 
-        if (_tokenizationStatus == TokenizationStatus.Error && !state.IsFileClosed)
+    // An error in reading a program is raised after the tokens before it are evaluated.
+    private static void RaiseTokenizationError(PostScriptTokenizer tokenizer, PostScriptExecutionState state)
+    {
+        if (tokenizer.Status == PostScriptTokenizationStatus.Error && state.Status == PostScriptExecutionStatus.Running)
         {
-            throw new InvalidOperationException(_tokenizationMessage);
+            state.Fail(new InvalidOperationException(tokenizer.ErrorMessage));
         }
     }
 
@@ -161,15 +169,15 @@ public partial class PostScriptEvaluator
                 ExecuteName(executableName, state);
                 break;
             }
-            case PostScriptBuiltInOperator builtIn:
+            case PostScriptProcedure:
             {
-                ExecuteOperator(builtIn.Name.Operator, state);
+                // A procedure in a program is an operand, it is executed only by name or by an operator.
+                state.Stack.Push(token);
                 break;
             }
             default:
             {
-                // Every other object is literal here, a procedure included.
-                state.Stack.Push(token);
+                ExecuteObject(token, state);
                 break;
             }
         }
@@ -190,7 +198,7 @@ public partial class PostScriptEvaluator
             //   Arrays: aload, astore, packedarray, setpacking, currentpacking
             //   Dictionaries: store, undef, countdictstack, dictstack, cleardictstack, globaldict, statusdict,
             //     errordict, $error
-            //   Types: type, cvlit, cvx (on a string), cvn, cvs, cvrs, xcheck, rcheck, wcheck, null
+            //   Types: type, cvlit, cvn, cvs, cvrs, xcheck, rcheck, wcheck, null
             //   Fonts: findfont, undefinefont, scalefont, makefont, composefont, findencoding, ISOLatin1Encoding,
             //     GlobalFontDirectory, resourceforall
             //   Matrices: matrix, identmatrix, concatmatrix, invertmatrix, and with a matrix operand: scale, rotate, translate,

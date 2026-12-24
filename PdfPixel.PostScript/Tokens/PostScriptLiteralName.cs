@@ -18,6 +18,9 @@ public sealed class PostScriptLiteralName : PostScriptToken
     /// </summary>
     public string Name { get; }
 
+    /// <inheritdoc />
+    public override PostScriptToken WithExecutable(bool isExecutable) => isExecutable ? new PostScriptExecutableName(Name) : this;
+
     /// <summary>
     /// Returns a diagnostic string showing the literal name enclosed in quotes.
     /// </summary>

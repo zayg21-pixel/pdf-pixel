@@ -9,7 +9,11 @@ public sealed class PostScriptBuiltInOperator : PostScriptToken
     /// Initializes the operator with its name.
     /// </summary>
     /// <param name="name">Name of the operator.</param>
-    public PostScriptBuiltInOperator(string name) => Name = new PostScriptName(name);
+    public PostScriptBuiltInOperator(string name)
+    {
+        Name = new PostScriptName(name);
+        IsExecutable = true;
+    }
 
     /// <summary>
     /// Gets the name of the operator.

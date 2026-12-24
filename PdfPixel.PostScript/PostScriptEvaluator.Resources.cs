@@ -117,8 +117,7 @@ public partial class PostScriptEvaluator
             EnsureUnsupportedResult(value);
         }
 
-        DefineResource(FontResourceCategory, key, value);
-        stack.Push(value);
+        stack.Push(DefineResource(FontResourceCategory, key, value));
     }
 
     private void DefineResourceOperator(PostScriptOperandStack stack)
@@ -127,8 +126,7 @@ public partial class PostScriptEvaluator
         PostScriptToken value = stack.Pop();
         PostScriptToken key = stack.Pop();
 
-        DefineResource(category.Name, key, value);
-        stack.Push(value);
+        stack.Push(DefineResource(category.Name, key, value));
     }
 
     private void UndefineResourceOperator(PostScriptOperandStack stack)
@@ -159,18 +157,24 @@ public partial class PostScriptEvaluator
         stack.Push(new PostScriptBoolean(exists));
     }
 
-    private void DefineResource(string category, PostScriptToken key, PostScriptToken value)
+    /// <summary>
+    /// Stores an instance of a resource category.
+    /// </summary>
+    /// <returns>The stored object, which is read-only.</returns>
+    private PostScriptToken DefineResource(string category, PostScriptToken key, PostScriptToken value)
     {
         PostScriptDictionary instances = GetResourceCategory(category)
             ?? throw new InvalidOperationException("undefined: resource category " + category);
 
-        instances.SetValue(key, value);
-        value.SetAccessLevel(PostScriptAccess.ReadOnly);
+        PostScriptToken instance = value.WithAccess(PostScriptAccess.ReadOnly);
+        instances.SetValue(key, instance);
 
         // An instance of the Category category makes a new category.
         if (category == CategoryResourceCategory && _resources.Find(key) == null)
         {
             _resources.SetValue(key, new PostScriptDictionary());
         }
+
+        return instance;
     }
 }

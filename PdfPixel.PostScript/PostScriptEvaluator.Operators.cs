@@ -455,7 +455,7 @@ public partial class PostScriptEvaluator
             }
             case PostScriptOperator.Cvx:
             {
-                CvxOperator(stack);
+                stack.Push(stack.Pop().WithExecutable(isExecutable: true));
                 break;
             }
             case PostScriptOperator.ReadOnly:

@@ -1,5 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
-using PdfPixel.PostScript.Tokens;
+﻿using PdfPixel.PostScript.Tokens;
 using System;
 
 namespace PdfPixel.PostScript;
@@ -163,36 +162,5 @@ public partial class PostScriptEvaluator
         };
 
         stack.Push(new PostScriptInteger(length));
-    }
-
-    private void CvxOperator(PostScriptOperandStack stack)
-    {
-        PostScriptToken operand = stack.Pop();
-
-        switch (operand)
-        {
-            case PostScriptArray array:
-            {
-                stack.Push(array.ToProcedure());
-                break;
-            }
-            case PostScriptLiteralName literalName:
-            {
-                stack.Push(new PostScriptExecutableName(literalName.Name));
-                break;
-            }
-            case PostScriptString:
-            {
-                _logger.LogWarning("PostScript cvx is not supported on a string.");
-                stack.Push(operand);
-                break;
-            }
-            default:
-            {
-                // A simple object other than a name does the same whether it is literal or executable.
-                stack.Push(operand);
-                break;
-            }
-        }
     }
 }

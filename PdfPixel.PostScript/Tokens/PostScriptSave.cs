@@ -57,12 +57,12 @@ public sealed class PostScriptSave : PostScriptToken
     public override string ToString() => "Save";
 
     /// <summary>
-    /// Returns true only when <paramref name="other"/> is the same object instance.
+    /// Returns true only when <paramref name="other"/> is a save object sharing the saved values of this one.
     /// </summary>
-    public override bool EqualsToken(PostScriptToken other) => ReferenceEquals(this, other);
+    public override bool EqualsToken(PostScriptToken other) => other is PostScriptSave save && ReferenceEquals(_values, save._values);
 
     /// <summary>
-    /// Returns a hash code based on object identity.
+    /// Returns a hash code based on the identity of the saved values.
     /// </summary>
-    public override int GetHashCode() => RuntimeHelpers.GetHashCode(this);
+    public override int GetHashCode() => RuntimeHelpers.GetHashCode(_values);
 }

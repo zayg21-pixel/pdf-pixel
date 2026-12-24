@@ -7,7 +7,7 @@ namespace PdfPixel.PostScript.Tokens;
 public sealed class PostScriptMark : PostScriptToken
 {
     /// <summary>
-    /// Gets the singleton mark instance. There is only one mark object; identity comparison is used for equality.
+    /// Gets the literal mark.
     /// </summary>
     public static readonly PostScriptMark Instance = new();
 
@@ -16,14 +16,12 @@ public sealed class PostScriptMark : PostScriptToken
     }
 
     /// <summary>
-    /// Returns true only when <paramref name="other"/> is the same singleton instance.
+    /// Returns true when <paramref name="other"/> is a mark.
     /// </summary>
-    public override bool EqualsToken(PostScriptToken other) => ReferenceEquals(this, other);
+    public override bool EqualsToken(PostScriptToken other) => other is PostScriptMark;
 
-    /// <summary>
-    /// Returns a hash code based on object identity.
-    /// </summary>
-    public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
+    /// <inheritdoc />
+    public override int GetHashCode() => typeof(PostScriptMark).GetHashCode();
 
     /// <summary>
     /// Returns the diagnostic string "Mark".

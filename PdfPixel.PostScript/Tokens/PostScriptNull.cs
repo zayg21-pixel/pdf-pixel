@@ -1,5 +1,3 @@
-using System.Runtime.CompilerServices;
-
 namespace PdfPixel.PostScript.Tokens;
 
 /// <summary>
@@ -8,7 +6,7 @@ namespace PdfPixel.PostScript.Tokens;
 public sealed class PostScriptNull : PostScriptToken
 {
     /// <summary>
-    /// Gets the only null object.
+    /// Gets the literal null object.
     /// </summary>
     public static readonly PostScriptNull Instance = new();
 
@@ -16,11 +14,13 @@ public sealed class PostScriptNull : PostScriptToken
     {
     }
 
-    /// <inheritdoc />
-    public override bool EqualsToken(PostScriptToken other) => ReferenceEquals(this, other);
+    /// <summary>
+    /// Returns true when <paramref name="other"/> is a null object.
+    /// </summary>
+    public override bool EqualsToken(PostScriptToken other) => other is PostScriptNull;
 
     /// <inheritdoc />
-    public override int GetHashCode() => RuntimeHelpers.GetHashCode(this);
+    public override int GetHashCode() => typeof(PostScriptNull).GetHashCode();
 
     /// <inheritdoc />
     public override string ToString() => "Null";

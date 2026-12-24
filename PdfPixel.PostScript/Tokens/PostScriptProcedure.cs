@@ -19,7 +19,12 @@ public sealed class PostScriptProcedure : PostScriptCollection
     internal PostScriptProcedure(PostScriptArrayValue value, int length)
         : base(value, length)
     {
+        IsExecutable = true;
     }
+
+    /// <inheritdoc />
+    public override PostScriptToken WithExecutable(bool isExecutable)
+        => isExecutable ? this : new PostScriptArray(Value, Elements.Length).WithAccess(AccessLevel);
 
     /// <summary>
     /// Returns a diagnostic string showing the token count and current access level.

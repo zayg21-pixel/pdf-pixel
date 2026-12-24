@@ -43,6 +43,7 @@ public class TypeOperatorTests
     [InlineData("{1 2 add} executeonly exec", "3")]
 
     [InlineData("(abc) readonly 0 get", "97")]
+    [InlineData("(abc) dup readonly pop dup 0 65 put", "(Abc)")]
 
     [InlineData("(a) rcheck", "true", Skip = PostScriptProgram.NotImplemented)]
     [InlineData("(a) noaccess rcheck", "false", Skip = PostScriptProgram.NotImplemented)]

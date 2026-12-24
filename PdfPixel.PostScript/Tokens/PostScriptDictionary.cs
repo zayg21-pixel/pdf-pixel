@@ -51,14 +51,29 @@ public sealed class PostScriptDictionary : PostScriptComposite
     public override string ToString() => "Dictionary(count=" + Entries.Count + ", access=" + AccessLevel + ")";
 
     /// <summary>
-    /// Returns true only when <paramref name="other"/> is the same object instance, matching PostScript dictionary identity semantics.
+    /// Returns true only when <paramref name="other"/> is a dictionary sharing the entries of this one.
     /// </summary>
-    public override bool EqualsToken(PostScriptToken other) => ReferenceEquals(this, other);
+    public override bool EqualsToken(PostScriptToken other) => other is PostScriptDictionary dictionary && ReferenceEquals(_value, dictionary._value);
 
     /// <summary>
-    /// Returns a hash code based on object identity.
+    /// Returns a hash code based on the identity of the entries.
     /// </summary>
-    public override int GetHashCode() => RuntimeHelpers.GetHashCode(this);
+    public override int GetHashCode() => RuntimeHelpers.GetHashCode(_value);
+
+    /// <summary>
+    /// Reduces the access of this dictionary and of every object sharing its entries.
+    /// </summary>
+    /// <param name="access">New access level.</param>
+    /// <returns>This dictionary.</returns>
+    public override PostScriptToken WithAccess(PostScriptAccess access)
+    {
+        if (access > AccessLevel)
+        {
+            AccessLevel = access;
+        }
+
+        return this;
+    }
 
     /// <summary>
     /// Returns the object a key is stored as. Names and strings are interchangeable as keys.
@@ -155,7 +170,7 @@ public sealed class PostScriptDictionary : PostScriptComposite
         EnsureAccess(PostScriptAccessOperation.Modify);
 
         // A dictionary copied into itself already has all entries.
-        if (!ReferenceEquals(this, source))
+        if (!ReferenceEquals(_value, source._value))
         {
             _value.AddEntries(source._value);
         }

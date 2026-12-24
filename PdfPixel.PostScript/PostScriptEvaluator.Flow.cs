@@ -1,4 +1,5 @@
-﻿using PdfPixel.PostScript.Tokens;
+﻿using PdfPixel.PostScript.Tokenization;
+using PdfPixel.PostScript.Tokens;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -48,7 +49,7 @@ public partial class PostScriptEvaluator
                 }
                 else if (tokens[i] is PostScriptProcedure { AccessLevel: PostScriptAccess.Normal } nested)
                 {
-                    nested.SetAccessLevel(PostScriptAccess.ReadOnly);
+                    tokens[i] = nested.WithAccess(PostScriptAccess.ReadOnly);
                     pending.Push(nested);
                 }
             }
@@ -108,7 +109,7 @@ public partial class PostScriptEvaluator
     }
 
     /// <summary>
-    /// Executes a procedure, an operator or an executable name; any other object is literal and is pushed back.
+    /// Executes an object. A literal object, and an object of a type for which executing means nothing, is pushed.
     /// </summary>
     private void ExecuteObject(PostScriptToken token, PostScriptExecutionState state)
     {
@@ -119,9 +120,18 @@ public partial class PostScriptEvaluator
                 ExecuteProcedure(procedure, state);
                 break;
             }
-            case PostScriptBuiltInOperator builtIn:
+            case PostScriptBuiltInOperator { IsExecutable: true } builtIn:
             {
                 ExecuteOperator(builtIn.Name.Operator, state);
+                break;
+            }
+            case PostScriptString { IsExecutable: true } text:
+            {
+                ExecuteString(text, state);
+                break;
+            }
+            case PostScriptNull { IsExecutable: true }:
+            {
                 break;
             }
             case PostScriptExecutableName executableName:
@@ -145,6 +155,18 @@ public partial class PostScriptEvaluator
         procedure.EnsureAccess(PostScriptAccessOperation.Execute);
         state.EnterExecution(procedure);
         EvaluateTokens(procedure.Elements, state);
+        state.LeaveExecution();
+    }
+
+    private void ExecuteString(PostScriptString text, PostScriptExecutionState state)
+    {
+        text.EnsureAccess(PostScriptAccessOperation.Execute);
+        state.EnterExecution(text);
+
+        PostScriptTokenizer tokenizer = new(_logger);
+        EvaluateTokens(tokenizer.Tokenize(text.Data).ToArray(), state);
+        RaiseTokenizationError(tokenizer, state);
+
         state.LeaveExecution();
     }
 

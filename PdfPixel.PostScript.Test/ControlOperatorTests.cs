@@ -7,7 +7,9 @@ public class ControlOperatorTests
 {
     [Theory]
     [InlineData("{3 2 add} exec", "5")]
-    [InlineData("(3 2 add) cvx exec", "5", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("(3 2 add) cvx exec", "5")]
+    [InlineData("[(3 2 add) cvx] cvx exec", "5")]
+    [InlineData("[1 array 0 get cvx] cvx exec", "")]
     [InlineData("3 2 /add exec", "3 2 /add")]
     [InlineData("3 2 /add cvx exec", "5")]
 
@@ -35,6 +37,7 @@ public class ControlOperatorTests
     [InlineData("{1 stop 2} stopped", "1 true")]
 
     [InlineData("{1 2} stopped", "1 2 false")]
+    [InlineData("(1 {2) cvx stopped", "1 true")]
     [InlineData("{1 0 idiv} stopped {(handled)} if", "1 0 (handled)")]
     [InlineData("{{stop} stopped} stopped", "true false")]
 
