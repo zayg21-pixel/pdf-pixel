@@ -215,8 +215,6 @@ public partial class PostScriptEvaluator
             //   Tokenizer: remove the RD and -| special case once readstring works
             //   Fonts: findfont, undefinefont, scalefont, makefont, composefont, findencoding, ISOLatin1Encoding,
             //     GlobalFontDirectory, resourceforall
-            //   Matrices: matrix, identmatrix, concatmatrix, invertmatrix, and with a matrix operand: scale, rotate, translate,
-            //     transform, dtransform, itransform, idtransform
             // Can be implemented with fixed or simple answers:
             //   System: setsystemparams, currentsystemparams, setdevparams, currentdevparams, start, startjob, serverdict,
             //     executive, echo, prompt

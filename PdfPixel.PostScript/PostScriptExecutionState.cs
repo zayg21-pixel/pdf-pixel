@@ -1,3 +1,4 @@
+using PdfPixel.PostScript.Graphics;
 using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokens;
 using System.Collections.Generic;
@@ -50,6 +51,11 @@ internal sealed class PostScriptExecutionState
     /// Gets the execution stack.
     /// </summary>
     public PostScriptExecutionStack ExecutedObjects { get; } = new();
+
+    /// <summary>
+    /// Gets the current graphics state and the saved ones.
+    /// </summary>
+    public PostScriptGraphicsStateStack Graphics { get; } = new();
 
     public PostScriptDictionary UserDictionary { get; }
 
@@ -124,6 +130,7 @@ internal sealed class PostScriptExecutionState
     {
         PostScriptSave save = new(CopyLocalValues(), ArrayPacking, IsGlobalAllocation);
         _saves.Add(save);
+        Graphics.SaveSnapshot();
 
         return save;
     }
@@ -158,6 +165,7 @@ internal sealed class PostScriptExecutionState
         ArrayPacking = save.ArrayPacking;
         IsGlobalAllocation = save.IsGlobalAllocation;
         _saves.RemoveRange(index, _saves.Count - index);
+        Graphics.RestoreSnapshot(index);
     }
 
     /// <summary>

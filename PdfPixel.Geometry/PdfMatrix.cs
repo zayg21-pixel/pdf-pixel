@@ -142,15 +142,20 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
 
     /// <summary>
     /// Creates a matrix that rotates points about the origin by <paramref name="degrees"/>.
+    /// Multiples of 90 degrees give exact quarter turns.
     /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static PdfMatrix CreateRotationDegrees(float degrees)
     {
-        float radians = degrees * MathF.PI / 180.0f;
-        float cos = MathF.Cos(radians);
-        float sin = MathF.Sin(radians);
+        float turn = degrees % 360f;
 
-        return new PdfMatrix(cos, -sin, 0, sin, cos, 0);
+        return turn switch
+        {
+            0f => Identity,
+            90f or -270f => new PdfMatrix(0, -1, 0, 1, 0, 0),
+            180f or -180f => new PdfMatrix(-1, 0, 0, 0, -1, 0),
+            270f or -90f => new PdfMatrix(0, 1, 0, -1, 0, 0),
+            _ => CreateRotation(turn * MathF.PI / 180f)
+        };
     }
 
     /// <summary>

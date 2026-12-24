@@ -541,6 +541,101 @@ public enum PostScriptOperator
     CurrentUserParams,
 
     /// <summary>
+    /// The <c>gsave</c> operator.
+    /// </summary>
+    Gsave,
+
+    /// <summary>
+    /// The <c>grestore</c> operator.
+    /// </summary>
+    Grestore,
+
+    /// <summary>
+    /// The <c>grestoreall</c> operator.
+    /// </summary>
+    GrestoreAll,
+
+    /// <summary>
+    /// The <c>matrix</c> operator.
+    /// </summary>
+    Matrix,
+
+    /// <summary>
+    /// The <c>identmatrix</c> operator.
+    /// </summary>
+    IdentMatrix,
+
+    /// <summary>
+    /// The <c>defaultmatrix</c> operator.
+    /// </summary>
+    DefaultMatrix,
+
+    /// <summary>
+    /// The <c>currentmatrix</c> operator.
+    /// </summary>
+    CurrentMatrix,
+
+    /// <summary>
+    /// The <c>setmatrix</c> operator.
+    /// </summary>
+    SetMatrix,
+
+    /// <summary>
+    /// The <c>initmatrix</c> operator.
+    /// </summary>
+    InitMatrix,
+
+    /// <summary>
+    /// The <c>concat</c> operator.
+    /// </summary>
+    Concat,
+
+    /// <summary>
+    /// The <c>concatmatrix</c> operator.
+    /// </summary>
+    ConcatMatrix,
+
+    /// <summary>
+    /// The <c>invertmatrix</c> operator.
+    /// </summary>
+    InvertMatrix,
+
+    /// <summary>
+    /// The <c>translate</c> operator.
+    /// </summary>
+    Translate,
+
+    /// <summary>
+    /// The <c>scale</c> operator.
+    /// </summary>
+    Scale,
+
+    /// <summary>
+    /// The <c>rotate</c> operator.
+    /// </summary>
+    Rotate,
+
+    /// <summary>
+    /// The <c>transform</c> operator.
+    /// </summary>
+    Transform,
+
+    /// <summary>
+    /// The <c>dtransform</c> operator.
+    /// </summary>
+    Dtransform,
+
+    /// <summary>
+    /// The <c>itransform</c> operator.
+    /// </summary>
+    Itransform,
+
+    /// <summary>
+    /// The <c>idtransform</c> operator.
+    /// </summary>
+    Idtransform,
+
+    /// <summary>
     /// The <c>[</c> operator.
     /// </summary>
     ArrayStart,

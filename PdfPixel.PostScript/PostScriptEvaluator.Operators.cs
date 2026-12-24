@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Logging;
+using PdfPixel.Geometry;
+using PdfPixel.PostScript.Graphics;
 using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokens;
 using System;
@@ -658,6 +660,103 @@ public partial class PostScriptEvaluator
             case PostScriptOperator.CurrentUserParams:
             {
                 CurrentUserParametersOperator(state);
+                break;
+            }
+            // Graphics state
+            case PostScriptOperator.Gsave:
+            {
+                state.Graphics.Save();
+                break;
+            }
+            case PostScriptOperator.Grestore:
+            {
+                state.Graphics.Restore();
+                break;
+            }
+            case PostScriptOperator.GrestoreAll:
+            {
+                state.Graphics.RestoreAll();
+                break;
+            }
+            // Matrices
+            case PostScriptOperator.Matrix:
+            {
+                MatrixOperator(state);
+                break;
+            }
+            case PostScriptOperator.IdentMatrix:
+            {
+                FillMatrixOperator(stack, PdfMatrix.Identity);
+                break;
+            }
+            case PostScriptOperator.DefaultMatrix:
+            {
+                FillMatrixOperator(stack, PostScriptGraphicsState.DefaultMatrix);
+                break;
+            }
+            case PostScriptOperator.CurrentMatrix:
+            {
+                FillMatrixOperator(stack, state.Graphics.Current.Matrix);
+                break;
+            }
+            case PostScriptOperator.SetMatrix:
+            {
+                state.Graphics.Current.Matrix = PopMatrix(stack);
+                break;
+            }
+            case PostScriptOperator.InitMatrix:
+            {
+                state.Graphics.Current.Matrix = PostScriptGraphicsState.DefaultMatrix;
+                break;
+            }
+            case PostScriptOperator.Concat:
+            {
+                ConcatOperator(state);
+                break;
+            }
+            case PostScriptOperator.ConcatMatrix:
+            {
+                ConcatMatrixOperator(stack);
+                break;
+            }
+            case PostScriptOperator.InvertMatrix:
+            {
+                InvertMatrixOperator(stack);
+                break;
+            }
+            case PostScriptOperator.Translate:
+            {
+                TranslateOperator(state);
+                break;
+            }
+            case PostScriptOperator.Scale:
+            {
+                ScaleOperator(state);
+                break;
+            }
+            case PostScriptOperator.Rotate:
+            {
+                RotateOperator(state);
+                break;
+            }
+            case PostScriptOperator.Transform:
+            {
+                TransformOperator(state, isInverse: false, isDistance: false);
+                break;
+            }
+            case PostScriptOperator.Dtransform:
+            {
+                TransformOperator(state, isInverse: false, isDistance: true);
+                break;
+            }
+            case PostScriptOperator.Itransform:
+            {
+                TransformOperator(state, isInverse: true, isDistance: false);
+                break;
+            }
+            case PostScriptOperator.Idtransform:
+            {
+                TransformOperator(state, isInverse: true, isDistance: true);
                 break;
             }
             // Files

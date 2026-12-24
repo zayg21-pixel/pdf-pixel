@@ -57,13 +57,17 @@ public partial class PostScriptEvaluator
         return value;
     }
 
-    private static void PushReal(PostScriptOperandStack stack, float result)
+    private static void EnsureResult(float result)
     {
         if (float.IsNaN(result) || float.IsInfinity(result))
         {
             throw new PostScriptException(PostScriptError.UndefinedResult, "no real number result");
         }
+    }
 
+    private static void PushReal(PostScriptOperandStack stack, float result)
+    {
+        EnsureResult(result);
         stack.Push(new PostScriptReal(result));
     }
 
