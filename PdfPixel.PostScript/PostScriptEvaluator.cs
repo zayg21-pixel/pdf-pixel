@@ -19,7 +19,6 @@ public partial class PostScriptEvaluator
     private readonly PostScriptExecutionState _state;
 
     private readonly PostScriptDictionary _systemDict = new();
-    private readonly PostScriptDictionary _resources = new();
 
     // The values of errordict and $error.
     private readonly PostScriptDictionary _errorHandlers = new();
@@ -40,7 +39,7 @@ public partial class PostScriptEvaluator
         globalDictionary.SharedValue.IsGlobal = true;
         PostScriptDictionary userDictionary = new();
         PostScriptDictionary internalDictionary = new(InternalDictionaryCapacity);
-        _state = new PostScriptExecutionState(_systemDict, globalDictionary, userDictionary, internalDictionary, CreateUserParameters(), _resources);
+        _state = new PostScriptExecutionState(_systemDict, globalDictionary, userDictionary, internalDictionary, CreateUserParameters());
 
         foreach (string operatorName in PostScriptName.OperatorNames)
         {
@@ -56,14 +55,11 @@ public partial class PostScriptEvaluator
         _systemDict.SetValue("shareddict", globalDictionary);
         _systemDict.SetValue("userdict", userDictionary);
         _systemDict.SetValue("statusdict", new PostScriptDictionary());
+        _systemDict.SetValue("GlobalFontDirectory", _state.Resources.GlobalFonts);
+        _systemDict.SetValue("SharedFontDirectory", _state.Resources.GlobalFonts);
 
         DefineSystemValues();
         DefineErrorDictionaries();
-
-        foreach (string category in _standardCategories)
-        {
-            _resources.SetValue(category, new PostScriptDictionary());
-        }
     }
 
     /// <summary>
@@ -101,7 +97,7 @@ public partial class PostScriptEvaluator
     }
 
     /// <summary>
-    /// Inject or override a value in the system dictionary (e.g., FontDirectory).
+    /// Inject or override a value in the system dictionary (e.g., StandardEncoding).
     /// Throws after a program is evaluated.
     /// </summary>
     /// <param name="name">The name.</param>
@@ -209,8 +205,8 @@ public partial class PostScriptEvaluator
             //     fileposition, setfileposition, resetfile, flushfile, write, writestring, writehexstring,
             //     deletefile, renamefile, filenameforall
             //   Binary objects: printobject, writeobject, setobjectformat, currentobjectformat, defineusername
-            //   Fonts: findfont, undefinefont, scalefont, makefont, composefont, findencoding, ISOLatin1Encoding,
-            //     GlobalFontDirectory, resourceforall
+            //   Fonts: findfont, undefinefont, scalefont, makefont, composefont, findencoding, StandardEncoding,
+            //     ISOLatin1Encoding
             // Can be implemented with fixed or simple answers:
             //   System: setsystemparams, currentsystemparams, setdevparams, currentdevparams, start, startjob, serverdict,
             //     executive, echo, prompt

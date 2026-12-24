@@ -29,9 +29,7 @@ public static class Type1FontProgramParser
         }
 
         PostScriptEvaluator evaluator = new(loggerFactory.CreateLogger<PostScriptEvaluator>());
-        PostScriptDictionary fontDirectory = new();
 
-        evaluator.SetSystemValue(Type1FontDictionaryUtilities.FontDirectoryKey, fontDirectory, isGlobal: false);
         evaluator.SetSystemValue(Type1FontDictionaryUtilities.StandardEncodingName, Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.StandardEncoding), isGlobal: true);
         evaluator.SetSystemValue(Type1FontDictionaryUtilities.MacRomanEncodingName, Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.MacRomanEncoding), isGlobal: true);
         evaluator.SetSystemValue(Type1FontDictionaryUtilities.MacExpertEncodingName, Type1FontDictionaryUtilities.GetEncodingArray(PdfFontEncoding.MacExpertEncoding), isGlobal: true);
@@ -43,8 +41,8 @@ public static class Type1FontProgramParser
 
         evaluator.Evaluate(new PostScriptFile(program));
 
-        PostScriptDictionary? fontResources = evaluator.GetResourceCategory(PostScriptEvaluator.FontResourceCategory);
-        PostScriptDictionary? fontDictionary = fontResources?.Entries.FirstOrDefault().Value as PostScriptDictionary ?? fontDirectory.Entries.Values.OfType<PostScriptDictionary>().LastOrDefault();
+        PostScriptDictionary? fonts = evaluator.GetResourceCategory(PostScriptEvaluator.FontResourceCategory);
+        var fontDictionary = fonts?.Entries.Values.FirstOrDefault() as PostScriptDictionary;
 
         if (fontDictionary == null)
         {

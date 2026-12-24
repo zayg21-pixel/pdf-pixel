@@ -514,7 +514,7 @@ public partial class PostScriptEvaluator
             // Types and access
             case PostScriptOperator.Type:
             {
-                TypeOperator(stack);
+                stack.Push(GetTypeName(stack.Pop()));
                 break;
             }
             case PostScriptOperator.Cvn:
@@ -596,7 +596,7 @@ public partial class PostScriptEvaluator
             case PostScriptOperator.SetGlobal:
             case PostScriptOperator.SetShared:
             {
-                state.IsGlobalAllocation = stack.PopOfType<PostScriptBoolean>().BooleanValue;
+                state.SetGlobalAllocation(stack.PopOfType<PostScriptBoolean>().BooleanValue);
                 break;
             }
             case PostScriptOperator.CurrentGlobal:
@@ -798,32 +798,32 @@ public partial class PostScriptEvaluator
             // Resources
             case PostScriptOperator.FindResource:
             {
-                FindResourceOperator(stack);
+                FindResourceOperator(state);
                 break;
             }
             case PostScriptOperator.DefineFont:
             {
-                DefineFontOperator(stack);
+                DefineFontOperator(state);
                 break;
             }
             case PostScriptOperator.DefineResource:
             {
-                DefineResourceOperator(stack);
+                DefineResourceOperator(state);
                 break;
             }
             case PostScriptOperator.UndefineResource:
             {
-                UndefineResourceOperator(stack);
+                UndefineResourceOperator(state);
                 break;
             }
             case PostScriptOperator.ResourceStatus:
             {
-                ResourceStatusOperator(stack);
+                ResourceStatusOperator(state);
                 break;
             }
             case PostScriptOperator.ResourceForAll:
             {
-                _logger.LogWarning("resourceforall operator is not implemented.");
+                ResourceForAllOperator(state);
                 break;
             }
             default:

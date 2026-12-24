@@ -127,7 +127,7 @@ public partial class PostScriptEvaluator
         PostScriptLiteralName errorName = state.Stack.PopOfType<PostScriptLiteralName>();
         PostScriptToken command = state.Stack.Pop();
 
-        state.IsGlobalAllocation = false;
+        state.SetGlobalAllocation(isGlobal: false);
 
         _errorRecord.SetValue(NewErrorKey, new PostScriptBoolean(true));
         _errorRecord.SetValue(ErrorNameKey, errorName);

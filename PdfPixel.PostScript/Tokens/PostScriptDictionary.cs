@@ -129,17 +129,8 @@ public sealed class PostScriptDictionary : PostScriptComposite
     public override void SetValue(PostScriptToken keyOrIndex, PostScriptToken value)
     {
         EnsureAccess(PostScriptAccessOperation.Modify);
-
-        if (keyOrIndex is PostScriptNull)
-        {
-            throw new PostScriptException(PostScriptError.TypeCheck, "dictionary key is the null object");
-        }
-
-        PostScriptToken key = GetKey(keyOrIndex);
-        EnsureCanHold(key);
-        EnsureCanHold(value);
-
-        _value.Entries[key] = value;
+        EnsureCanStore(keyOrIndex, value);
+        Store(keyOrIndex, value);
     }
 
     /// <summary>
@@ -157,8 +148,32 @@ public sealed class PostScriptDictionary : PostScriptComposite
     public bool Remove(PostScriptToken key)
     {
         EnsureAccess(PostScriptAccessOperation.Modify);
-        return _value.Entries.Remove(key);
+        return Discard(key);
     }
+
+    /// <summary>
+    /// Throws when a key is the null object, or when a key or its value is local and this dictionary is global.
+    /// </summary>
+    internal void EnsureCanStore(PostScriptToken key, PostScriptToken value)
+    {
+        if (key is PostScriptNull)
+        {
+            throw new PostScriptException(PostScriptError.TypeCheck, "dictionary key is the null object");
+        }
+
+        EnsureCanHold(GetKey(key));
+        EnsureCanHold(value);
+    }
+
+    /// <summary>
+    /// Stores or replaces the value of a key without any check, for dictionaries only the evaluator changes.
+    /// </summary>
+    internal void Store(PostScriptToken key, PostScriptToken value) => _value.Entries[GetKey(key)] = value;
+
+    /// <summary>
+    /// Removes a key and its value, whatever the access level is.
+    /// </summary>
+    internal bool Discard(PostScriptToken key) => _value.Entries.Remove(key);
 
     /// <summary>
     /// Stores the entries of another dictionary, replacing the values of the keys both have.

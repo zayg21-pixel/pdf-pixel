@@ -16,7 +16,6 @@ internal static class Type1FontDictionaryUtilities
     public const string MacRomanEncodingName = "MacRomanEncoding";
     public const string WinAnsiEncodingName = "WinAnsiEncoding";
     public const string MacExpertEncodingName = "MacExpertEncoding";
-    public const string FontDirectoryKey = "FontDirectory";
     private const ushort CharStringKey = 4330;
     private const string NotdefName = ".notdef"; // Constant for .notdef glyph name.
 

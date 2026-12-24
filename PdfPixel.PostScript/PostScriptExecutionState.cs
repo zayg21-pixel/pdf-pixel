@@ -1,4 +1,5 @@
 using PdfPixel.PostScript.Graphics;
+using PdfPixel.PostScript.Resources;
 using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokens;
 using System.Collections.Generic;
@@ -10,6 +11,10 @@ namespace PdfPixel.PostScript;
 /// </summary>
 internal sealed class PostScriptExecutionState
 {
+    private static readonly PostScriptLiteralName _fontDirectoryKey = new("FontDirectory");
+
+    private readonly PostScriptDictionary _systemDictionary;
+
     // The save objects that can be restored, the oldest one first.
     private readonly List<PostScriptSave> _saves = [];
 
@@ -21,20 +26,19 @@ internal sealed class PostScriptExecutionState
     /// <param name="userDictionary">The topmost dictionary the program cannot remove.</param>
     /// <param name="internalDictionary">The dictionary of the internaldict operator.</param>
     /// <param name="userParameters">The user parameters by their names.</param>
-    /// <param name="resources">The resource categories, each a dictionary of its instances.</param>
     public PostScriptExecutionState(
         PostScriptDictionary systemDictionary,
         PostScriptDictionary globalDictionary,
         PostScriptDictionary userDictionary,
         PostScriptDictionary internalDictionary,
-        PostScriptDictionary userParameters,
-        PostScriptDictionary resources)
+        PostScriptDictionary userParameters)
     {
+        _systemDictionary = systemDictionary;
         UserDictionary = userDictionary;
         InternalDictionary = internalDictionary;
         UserParameters = userParameters;
-        Resources = resources;
         Dictionaries = new PostScriptDictionaryStack(systemDictionary, globalDictionary, userDictionary);
+        SetGlobalAllocation(isGlobal: false);
     }
 
     /// <summary>
@@ -63,7 +67,7 @@ internal sealed class PostScriptExecutionState
 
     public PostScriptDictionary UserParameters { get; }
 
-    public PostScriptDictionary Resources { get; }
+    public PostScriptResources Resources { get; } = new();
 
     /// <summary>
     /// Gets or sets whether the program is continued.
@@ -86,9 +90,9 @@ internal sealed class PostScriptExecutionState
     public bool ArrayPacking { get; set; }
 
     /// <summary>
-    /// Gets or sets whether new composite objects are global.
+    /// Gets whether new composite objects are global, and only global resources are visible.
     /// </summary>
-    public bool IsGlobalAllocation { get; set; }
+    public bool IsGlobalAllocation { get; private set; }
 
     /// <summary>
     /// Gets the number of save objects that can be restored.
@@ -102,6 +106,15 @@ internal sealed class PostScriptExecutionState
     {
         Status = PostScriptExecutionStatus.Running;
         Error = null;
+    }
+
+    /// <summary>
+    /// Sets the allocation mode, and FontDirectory to the fonts that are visible in it.
+    /// </summary>
+    public void SetGlobalAllocation(bool isGlobal)
+    {
+        IsGlobalAllocation = isGlobal;
+        _systemDictionary.Store(_fontDirectoryKey, isGlobal ? Resources.GlobalFonts : Resources.LocalFonts);
     }
 
     /// <summary>
@@ -157,7 +170,7 @@ internal sealed class PostScriptExecutionState
         }
 
         ArrayPacking = save.ArrayPacking;
-        IsGlobalAllocation = save.IsGlobalAllocation;
+        SetGlobalAllocation(save.IsGlobalAllocation);
         _saves.RemoveRange(index, _saves.Count - index);
         Graphics.RestoreSnapshot(index);
     }
@@ -183,7 +196,7 @@ internal sealed class PostScriptExecutionState
         Dictionary<PostScriptValue, PostScriptValue> values = [];
         HashSet<PostScriptValue> visited = [];
         Stack<PostScriptToken> pending = new(GetStackObjects());
-        pending.Push(Resources);
+        pending.Push(Resources.LocalDefinitions);
         pending.Push(InternalDictionary);
         pending.Push(UserParameters);
 

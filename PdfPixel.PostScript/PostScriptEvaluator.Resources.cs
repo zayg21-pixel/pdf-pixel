@@ -1,80 +1,40 @@
-﻿using Microsoft.Extensions.Logging;
+﻿using PdfPixel.PostScript.Resources;
 using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokens;
+using System.Collections.Generic;
 
 namespace PdfPixel.PostScript;
 
+// TODO: [LOW] the resource operators do not execute the procedures of a category implementation dictionary, so a category
+// a program defines works like the standard ones.
 public partial class PostScriptEvaluator
 {
     /// <summary>
     /// The PostScript resource category name used when registering and looking up font resources
     /// via the definefont and findresource operators.
     /// </summary>
-    public const string FontResourceCategory = "Font";
+    public const string FontResourceCategory = PostScriptResources.FontCategory;
 
-    private const string CategoryResourceCategory = "Category";
-
-    // PLRM, Tables 3.7 to 3.9.
-    private static readonly string[] _standardCategories =
-    [
-        FontResourceCategory,
-        "CIDFont",
-        "CMap",
-        "FontSet",
-        "Encoding",
-        "Form",
-        "Pattern",
-        "ProcSet",
-        "ColorSpace",
-        "Halftone",
-        "ColorRendering",
-        "IdiomSet",
-        "InkParams",
-        "TrapParams",
-        "OutputDevice",
-        "ControlLanguage",
-        "Localization",
-        "PDL",
-        "HWOptions",
-        "Filter",
-        "ColorSpaceFamily",
-        "Emulator",
-        "IODevice",
-        "ColorRenderingType",
-        "FMapType",
-        "FontType",
-        "FormType",
-        "HalftoneType",
-        "ImageType",
-        "PatternType",
-        "FunctionType",
-        "ShadingType",
-        "TrappingType",
-        CategoryResourceCategory,
-        "Generic"
-    ];
+    // A resource that a program has defined.
+    private const int DefinedResourceStatus = 0;
+    private const int UnknownResourceSize = -1;
 
     /// <summary>
-    /// Add or override a resource value in the Resources dictionary.
+    /// Adds or overrides a resource in local memory, and its category when there is none.
     /// </summary>
     public void SetResourceValue(string category, string name, PostScriptToken value)
     {
-        if (string.IsNullOrWhiteSpace(category) || string.IsNullOrWhiteSpace(name))
+        if (string.IsNullOrWhiteSpace(category) || string.IsNullOrWhiteSpace(name) || value == null)
         {
             return;
         }
 
-        if (_resources.Find(category) is not PostScriptDictionary categoryDict)
-        {
-            categoryDict = new PostScriptDictionary();
-            _resources.SetValue(category, categoryDict);
-        }
-
-        categoryDict.SetValue(name, value);
+        _state.Resources.AddCategory(category, instanceType: null);
+        _state.Resources.Define(new PostScriptLiteralName(category), new PostScriptLiteralName(name), value, isGlobal: false);
     }
 
     /// <summary>
-    /// Retrieves a resource value from the Resources dictionary or null if not found.
+    /// Retrieves a resource, the local one when there is a global one of the same name, or null if not found.
     /// </summary>
     public PostScriptToken? GetResourceValue(string category, string name)
     {
@@ -83,11 +43,11 @@ public partial class PostScriptEvaluator
             return null;
         }
 
-        return GetResourceCategory(category)?.Find(name);
+        return _state.Resources.Find(new PostScriptLiteralName(category), new PostScriptLiteralName(name), isGlobalOnly: false);
     }
 
     /// <summary>
-    /// Returns the entire resource category dictionary or null if not found.
+    /// Returns a new dictionary of all resources of a category, local and global, or null if there is no such category.
     /// </summary>
     public PostScriptDictionary? GetResourceCategory(string category)
     {
@@ -96,86 +56,144 @@ public partial class PostScriptEvaluator
             return null;
         }
 
-        return _resources.Find(category) as PostScriptDictionary;
+        PostScriptLiteralName name = new(category);
+
+        return (_state.Resources.HasCategory(name)) ? _state.Resources.GetInstances(name, isGlobalOnly: false) : null;
     }
 
-    private void FindResourceOperator(PostScriptOperandStack stack)
+    private static PostScriptToken PopResourceCategory(PostScriptExecutionState state)
     {
-        PostScriptToken category = stack.Pop();
-        PostScriptToken key = stack.Pop();
+        PostScriptToken category = state.Stack.Pop();
 
-        if (_resources.GetValue(category) is not PostScriptDictionary instances)
+        if (!state.Resources.HasCategory(category))
         {
-            throw new PostScriptException(PostScriptError.TypeCheck, "resource category is not a dictionary: " + category);
+            throw new PostScriptException(PostScriptError.Undefined, "resource category not found: " + category);
         }
 
-        stack.Push(instances.Find(key) ?? throw new PostScriptException(PostScriptError.UndefinedResource, "resource not found: " + key));
+        return category;
     }
 
-    private void DefineFontOperator(PostScriptOperandStack stack)
+    private static void FindResourceOperator(PostScriptExecutionState state)
     {
-        PostScriptToken value = stack.Pop();
-        PostScriptToken key = stack.Pop();
+        state.Stack.Ensure(2);
+        PostScriptToken category = PopResourceCategory(state);
+        PostScriptToken key = state.Stack.Pop();
+        PostScriptToken? instance = state.Resources.Find(category, key, state.IsGlobalAllocation);
 
-        if (value is not PostScriptDictionary)
+        if (instance == null)
         {
-            EnsureUnsupportedResult(value);
+            throw new PostScriptException(PostScriptError.UndefinedResource, "resource not found: " + key);
         }
 
-        stack.Push(DefineResource(FontResourceCategory, key, value));
+        state.Stack.Push(instance);
     }
 
-    private void DefineResourceOperator(PostScriptOperandStack stack)
+    private void DefineFontOperator(PostScriptExecutionState state)
     {
-        PostScriptLiteralName category = stack.PopOfType<PostScriptLiteralName>();
-        PostScriptToken value = stack.Pop();
-        PostScriptToken key = stack.Pop();
+        state.Stack.Ensure(2);
+        PostScriptToken font = state.Stack.Pop();
+        PostScriptToken key = state.Stack.Pop();
 
-        stack.Push(DefineResource(category.Name, key, value));
-    }
-
-    private void UndefineResourceOperator(PostScriptOperandStack stack)
-    {
-        PostScriptLiteralName category = stack.PopOfType<PostScriptLiteralName>();
-        PostScriptToken key = stack.Pop();
-        bool isRemoved = GetResourceCategory(category.Name)?.Remove(key) ?? false;
-
-        if (!isRemoved)
+        if (font is not PostScriptDictionary)
         {
-            _logger.LogWarning("Resource '{ResourceName}' not found in category '{Category}' for undefineresource.", key, category.Name);
+            EnsureUnsupportedResult(font);
+            state.Stack.Push(font);
+            return;
         }
+
+        state.Stack.Push(state.Resources.Define(new PostScriptLiteralName(FontResourceCategory), key, font, state.IsGlobalAllocation));
     }
 
-    private void ResourceStatusOperator(PostScriptOperandStack stack)
+    private static void DefineResourceOperator(PostScriptExecutionState state)
     {
-        PostScriptLiteralName category = stack.PopOfType<PostScriptLiteralName>();
-        PostScriptToken key = stack.Pop();
-        bool exists = GetResourceCategory(category.Name)?.Find(key) != null;
+        state.Stack.Ensure(3);
+        PostScriptToken category = PopResourceCategory(state);
+        PostScriptToken instance = state.Stack.Pop();
+        PostScriptToken key = state.Stack.Pop();
+        PostScriptToken? instanceType = state.Resources.FindInstanceType(category);
+
+        if (instanceType != null && !GetTypeName(instance).EqualsToken(instanceType))
+        {
+            throw new PostScriptException(PostScriptError.TypeCheck, "wrong type of a resource of the category " + category + ": " + instance);
+        }
+
+        state.Stack.Push(state.Resources.Define(category, key, instance, state.IsGlobalAllocation));
+    }
+
+    private static void UndefineResourceOperator(PostScriptExecutionState state)
+    {
+        state.Stack.Ensure(2);
+        PostScriptToken category = PopResourceCategory(state);
+        PostScriptToken key = state.Stack.Pop();
+
+        state.Resources.Undefine(category, key, state.IsGlobalAllocation);
+    }
+
+    private static void ResourceStatusOperator(PostScriptExecutionState state)
+    {
+        state.Stack.Ensure(2);
+        PostScriptToken category = PopResourceCategory(state);
+        PostScriptToken key = state.Stack.Pop();
+        bool exists = state.Resources.Find(category, key, state.IsGlobalAllocation) != null;
 
         if (exists)
         {
-            // Status 0 is a resource defined explicitly, size -1 an unknown size.
-            stack.Push(new PostScriptInteger(0));
-            stack.Push(new PostScriptInteger(-1));
+            state.Stack.Push(new PostScriptInteger(DefinedResourceStatus));
+            state.Stack.Push(new PostScriptInteger(UnknownResourceSize));
         }
 
-        stack.Push(new PostScriptBoolean(exists));
+        state.Stack.Push(new PostScriptBoolean(exists));
     }
 
-    private PostScriptToken DefineResource(string category, PostScriptToken key, PostScriptToken value)
+    private void ResourceForAllOperator(PostScriptExecutionState state)
     {
-        PostScriptDictionary instances = GetResourceCategory(category)
-            ?? throw new PostScriptException(PostScriptError.Undefined, "resource category not found: " + category);
+        PostScriptOperandStack stack = state.Stack;
+        stack.Ensure(4);
+        PostScriptToken category = PopResourceCategory(state);
+        PostScriptString buffer = PopWritableString(stack);
+        PostScriptProcedure procedure = PopExecutableProcedure(stack);
+        PostScriptResourceTemplate template = new(stack.PopReadable<PostScriptString>().ToText());
+        List<PostScriptToken> keys = FindResourceKeys(category, template, buffer.Length, state);
 
-        PostScriptToken instance = value.WithAccess(PostScriptAccess.ReadOnly);
-        instances.SetValue(key, instance);
-
-        // An instance of the Category category makes a new category.
-        if (category == CategoryResourceCategory && _resources.Find(key) == null)
+        state.LoopDepth++;
+        foreach (PostScriptToken key in keys)
         {
-            _resources.SetValue(key, new PostScriptDictionary());
+            // The procedure gets a name as a string, any other key itself.
+            stack.Push((key is PostScriptLiteralName name) ? buffer.CopyFrom(PostScriptString.FromText(name.Name)) : key);
+
+            if (!ExecuteIteration(procedure, state))
+            {
+                break;
+            }
         }
 
-        return instance;
+        state.EndLoop();
+    }
+
+    /// <summary>
+    /// Returns the visible keys of a category a template matches. Throws when a name is too long.
+    /// </summary>
+    private static List<PostScriptToken> FindResourceKeys(
+        PostScriptToken category,
+        PostScriptResourceTemplate template,
+        int maximumNameLength,
+        PostScriptExecutionState state)
+    {
+        List<PostScriptToken> keys = [];
+
+        foreach (PostScriptToken key in state.Resources.GetInstances(category, state.IsGlobalAllocation).Entries.Keys)
+        {
+            if (template.IsMatch(key))
+            {
+                if (key is PostScriptLiteralName name && name.Name.Length > maximumNameLength)
+                {
+                    throw new PostScriptException(PostScriptError.RangeCheck, "resource name is longer than the string to copy it into: " + key);
+                }
+
+                keys.Add(key);
+            }
+        }
+
+        return keys;
     }
 }

@@ -9,10 +9,8 @@ public partial class PostScriptEvaluator
 {
     private const int DecimalRadix = 10;
 
-    private static void TypeOperator(PostScriptOperandStack stack)
+    private static PostScriptExecutableName GetTypeName(PostScriptToken operand)
     {
-        PostScriptToken operand = stack.Pop();
-
         string typeName = operand switch
         {
             PostScriptInteger => "integertype",
@@ -31,7 +29,7 @@ public partial class PostScriptEvaluator
             _ => throw new InvalidOperationException("Unknown object type: " + operand.GetType().Name)
         };
 
-        stack.Push(new PostScriptExecutableName(typeName));
+        return new PostScriptExecutableName(typeName);
     }
 
     private static void ReadCheckOperator(PostScriptOperandStack stack)
