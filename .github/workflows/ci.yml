@@ -24,6 +24,10 @@ jobs:
             8.0.x
             9.0.x
             10.0.x
+            11.0.x
+
+      - name: Install WASM tools
+        run: dotnet workload install wasm-tools-net10
 
       - name: Restore
         run: dotnet restore PdfPixel.slnx
