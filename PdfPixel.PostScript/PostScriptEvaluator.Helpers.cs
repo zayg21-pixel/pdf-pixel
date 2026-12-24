@@ -1,5 +1,5 @@
+using Microsoft.Extensions.Logging;
 using PdfPixel.PostScript.Tokens;
-using System;
 
 namespace PdfPixel.PostScript;
 
@@ -22,7 +22,10 @@ public partial class PostScriptEvaluator
 
         if (dictionary == null)
         {
-            throw new InvalidOperationException("undefined: " + key);
+            // The name can be an operator that is not supported, so it stands for itself, as when it is executed.
+            _logger?.LogWarning("Unsupported PostScript operator/name: {Operator}", key);
+            stack.Push(new PostScriptLiteralName(key));
+            return;
         }
 
         stack.Push(dictionary.Entries[key]);

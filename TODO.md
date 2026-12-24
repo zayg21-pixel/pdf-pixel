@@ -12,17 +12,6 @@ Open items by project. Levels in brackets are the ones given in the code comment
 - [MEDIUM] pclr and cmap boxes, palette-indexed images ([JpxHeaderParser.Boxes.cs](PdfPixel.Jpx/Parsing/JpxHeaderParser.Boxes.cs))
 - [MEDIUM] RGN, region of interest ([JpxHeaderParser.Codestream.cs](PdfPixel.Jpx/Parsing/JpxHeaderParser.Codestream.cs))
 
-## PdfPixel.PostScript
-
-- [LOW] Early binding of `bind` ([PostScriptEvaluator.Flow.cs](PdfPixel.PostScript/PostScriptEvaluator.Flow.cs))
-- `bitshift`: a shift by 32 or more gives the wrong result, and a right shift of a negative number shifts in ones instead of zeros; PDF functions too ([PostScriptEvaluator.Math.cs](PdfPixel.PostScript/PostScriptEvaluator.Math.cs), [PostScriptInstructionEvaluator.cs](PdfPixel.PostScript/Compiler/PostScriptInstructionEvaluator.cs))
-- `exit` and `stop`: the rest of the procedure still runs, and `exit` leaves all nested loops instead of the innermost ([PostScriptEvaluator.Flow.cs](PdfPixel.PostScript/PostScriptEvaluator.Flow.cs))
-- `eq`: a string compared with a name or a number throws ([PostScriptString.cs](PdfPixel.PostScript/Tokens/PostScriptString.cs))
-- `cvi` and `cvr`: a string operand throws instead of being read as a number ([PostScriptEvaluator.Math.cs](PdfPixel.PostScript/PostScriptEvaluator.Math.cs))
-- `rand` gives 0 to 1 instead of an integer from 0 to 2147483647; `rrand` is missing ([PostScriptEvaluator.Math.cs](PdfPixel.PostScript/PostScriptEvaluator.Math.cs))
-- Radix numbers (`16#FF`, `8#17`) are read as names ([PostScriptEvaluator.Tokenization.cs](PdfPixel.PostScript/PostScriptEvaluator.Tokenization.cs))
-- Integers above 16777216 lose precision, being held as `float` ([PostScriptNumber.cs](PdfPixel.PostScript/Tokens/PostScriptNumber.cs))
-
 ## PdfPixel.Tiff
 
 - [LOW] Aperio YCbCr JPEG 2000, compression 33003 ([TiffChunkDecoder.cs](PdfPixel.Tiff/Decoding/TiffChunkDecoder.cs))

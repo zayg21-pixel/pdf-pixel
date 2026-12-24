@@ -199,6 +199,24 @@ public partial class PostScriptEvaluator
 
         if (dictionary == null)
         {
+            // TODO: [MEDIUM] implement the missing operators that need no files or graphics.
+            // Can be implemented fully:
+            //   Strings: string, length, getinterval, putinterval, search, anchorsearch, token (on a string)
+            //   Arrays: aload, astore, packedarray, setpacking, currentpacking, copy (on arrays, strings and dictionaries),
+            //     [ ] and << >> that execute their contents
+            //   Dictionaries: maxlength, store, undef, countdictstack, dictstack, cleardictstack, globaldict, statusdict,
+            //     errordict, $error
+            //   Types: type, cvlit, cvx, cvn, cvs, cvrs, xcheck, rcheck, wcheck, null
+            //   Fonts: findfont, undefinefont, scalefont, makefont, composefont, findencoding, ISOLatin1Encoding,
+            //     GlobalFontDirectory, internaldict, resourceforall
+            //   Matrices: matrix, identmatrix, concatmatrix, invertmatrix, and with a matrix operand: scale, rotate, translate,
+            //     transform, dtransform, itransform, idtransform
+            // Can be implemented with fixed or simple answers:
+            //   Memory: setglobal, currentglobal, gcheck, vmstatus, vmreclaim, setvmthreshold, defineuserobject,
+            //     execuserobject, undefineuserobject, UserObjects
+            //   System: version, languagelevel, product, revision, serialnumber, realtime, usertime, countexecstack,
+            //     execstack, quit
+            //   Output: =, ==, print, flush
             _logger?.LogWarning("Unsupported PostScript operator/name: {Operator}", name);
             // push as literal name instead
             stack.Push(new PostScriptLiteralName(name));
