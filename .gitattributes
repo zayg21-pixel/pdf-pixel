@@ -7,6 +7,7 @@
 *.slnx text eol=crlf
 *.props text eol=crlf
 *.targets text eol=crlf
+*.pam binary
 
 ###############################################################################
 # Set default behavior for command prompt diff.

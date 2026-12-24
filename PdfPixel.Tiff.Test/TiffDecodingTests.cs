@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
+using PdfPixel.Png;
 using PdfPixel.Tiff;
-using SkiaSharp;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -308,12 +309,12 @@ public class TiffDecodingTests
         string decodedPath = SaveDecoded(fileName, decoded);
         _output.WriteLine($"Decoded {decoded.Width}x{decoded.Height} to {decodedPath}");
 
-        using SKBitmap goldenBitmap = LoadGolden(goldenPath);
+        DecodedImage golden = LoadGolden(goldenPath);
 
-        Assert.Equal(goldenBitmap.Width, decoded.Width);
-        Assert.Equal(goldenBitmap.Height, decoded.Height);
+        Assert.Equal(golden.Width, decoded.Width);
+        Assert.Equal(golden.Height, decoded.Height);
 
-        (int maximumDifference, double meanDifference, int differingPixels) = Measure(decoded, goldenBitmap);
+        (int maximumDifference, double meanDifference, int differingPixels) = Measure(decoded, golden);
 
         _output.WriteLine(
             $"Difference from golden: max {maximumDifference}, mean {meanDifference:F4}, {differingPixels} pixel(s) differ.");
@@ -353,44 +354,33 @@ public class TiffDecodingTests
     /// <summary>
     /// Measures how far a decode is from the golden image over all four channels.
     /// </summary>
-    private static (int MaximumDifference, double MeanDifference, int DifferingPixels) Measure(DecodedImage decoded, SKBitmap golden)
+    private static (int MaximumDifference, double MeanDifference, int DifferingPixels) Measure(DecodedImage decoded, DecodedImage golden)
     {
-        ReadOnlySpan<byte> goldenPixels = golden.GetPixelSpan();
-        ReadOnlySpan<byte> decodedPixels = decoded.Pixels;
-
         int maximumDifference = 0;
         long totalDifference = 0;
         int differingPixels = 0;
 
-        for (int y = 0; y < decoded.Height; y++)
+        for (int pixelOffset = 0; pixelOffset < decoded.Pixels.Length; pixelOffset += BytesPerPixel)
         {
-            int goldenRow = y * golden.RowBytes;
-            int decodedRow = y * decoded.Width * BytesPerPixel;
+            int pixelMaximum = 0;
 
-            for (int x = 0; x < decoded.Width; x++)
+            for (int channel = 0; channel < BytesPerPixel; channel++)
             {
-                int pixelMaximum = 0;
+                int difference = Math.Abs(decoded.Pixels[pixelOffset + channel] - golden.Pixels[pixelOffset + channel]);
 
-                for (int channel = 0; channel < BytesPerPixel; channel++)
-                {
-                    int difference = Math.Abs(
-                        decodedPixels[decodedRow + (x * BytesPerPixel) + channel]
-                            - goldenPixels[goldenRow + (x * BytesPerPixel) + channel]);
-
-                    pixelMaximum = Math.Max(pixelMaximum, difference);
-                    totalDifference += difference;
-                }
-
-                if (pixelMaximum > 0)
-                {
-                    differingPixels++;
-                }
-
-                maximumDifference = Math.Max(maximumDifference, pixelMaximum);
+                pixelMaximum = Math.Max(pixelMaximum, difference);
+                totalDifference += difference;
             }
+
+            if (pixelMaximum > 0)
+            {
+                differingPixels++;
+            }
+
+            maximumDifference = Math.Max(maximumDifference, pixelMaximum);
         }
 
-        double meanDifference = (double)totalDifference / ((long)decoded.Width * decoded.Height * BytesPerPixel);
+        double meanDifference = (double)totalDifference / decoded.Pixels.Length;
 
         return (maximumDifference, meanDifference, differingPixels);
     }
@@ -398,20 +388,67 @@ public class TiffDecodingTests
     /// <summary>
     /// Decodes the golden PNG into straight RGBA bytes so its samples can be read directly.
     /// </summary>
-    private static SKBitmap LoadGolden(string goldenPath)
+    private static DecodedImage LoadGolden(string goldenPath)
     {
-        using SKCodec codec = SKCodec.Create(goldenPath)
-            ?? throw new InvalidDataException($"Golden image could not be opened: {goldenPath}");
+        byte[] data = File.ReadAllBytes(goldenPath);
+        PngImageInfo info = PngImageInfo.Parse(data);
+        PngRowDecoder decoder = new(info, data);
 
-        SKImageInfo info = new(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
-        SKBitmap bitmap = SKBitmap.Decode(codec, info);
+        byte[] rowBuffer = new byte[decoder.RowBytes];
+        byte[] pixels = new byte[decoder.Width * decoder.Height * BytesPerPixel];
+        int[] samples = new int[decoder.ComponentCount];
 
-        if (bitmap == null)
+        for (int row = 0; row < decoder.Height; row++)
         {
-            throw new InvalidDataException($"Golden image could not be decoded: {goldenPath}");
+            Assert.True(decoder.TryReadRow(rowBuffer), $"Golden image ends before row {row}: {goldenPath}");
+
+            for (int x = 0; x < decoder.Width; x++)
+            {
+                for (int component = 0; component < decoder.ComponentCount; component++)
+                {
+                    samples[component] = ReadSample(rowBuffer, (x * decoder.ComponentCount) + component, decoder.BitsPerComponent);
+                }
+
+                int destination = ((row * decoder.Width) + x) * BytesPerPixel;
+                WriteGoldenRgba(info, samples, pixels.AsSpan(destination, BytesPerPixel));
+            }
         }
 
-        return bitmap;
+        return new DecodedImage(decoder.Width, decoder.Height, pixels);
+    }
+
+    private static void WriteGoldenRgba(PngImageInfo info, int[] samples, Span<byte> rgba)
+    {
+        rgba[3] = byte.MaxValue;
+
+        switch (info.ColorType)
+        {
+            case PngColorType.Grayscale:
+                {
+                    rgba.Slice(0, 3).Fill(ToByte(samples[0], info.BitDepth));
+                    break;
+                }
+            case PngColorType.IndexedColor:
+                {
+                    byte[] palette = info.Palette ?? throw new InvalidDataException("Indexed-color golden has no palette.");
+                    palette.AsSpan(samples[0] * 3, 3).CopyTo(rgba);
+                    break;
+                }
+            case PngColorType.Truecolor:
+            case PngColorType.TruecolorAlpha:
+                {
+                    for (int component = 0; component < samples.Length; component++)
+                    {
+                        rgba[component] = ToByte(samples[component], info.BitDepth);
+                    }
+
+                    break;
+                }
+            default:
+                {
+                    throw new NotSupportedException($"Golden color type {info.ColorType} has no RGBA mapping in the test harness.");
+                }
+        }
     }
 
     /// <summary>
@@ -423,12 +460,10 @@ public class TiffDecodingTests
 
         string decodedPath = Path.GetFullPath(Path.Combine(DecodedFolder, Path.ChangeExtension(fileName, ".png")));
 
-        SKImageInfo info = new(decoded.Width, decoded.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+        PngImageInfo info = new() { Width = decoded.Width, Height = decoded.Height, ColorType = PngColorType.TruecolorAlpha };
 
-        using SKImage image = SKImage.FromPixelCopy(info, decoded.Pixels);
-        using SKData data = image.Encode(SKEncodedImageFormat.Png, 100);
         using FileStream output = File.Create(decodedPath);
-        data.SaveTo(output);
+        PngWriter.Write(output, info, decoded.Pixels, decoded.Width * BytesPerPixel, adaptiveFiltering: true, CompressionLevel.Fastest);
 
         return decodedPath;
     }

@@ -51,8 +51,3 @@ Open items by project. Levels in brackets are the ones given in the code comment
 
 - Migrate to raster targets (does not build now)
 - Return both projects to `PdfPixel.slnx` and CI
-
-## PdfPixel.Jpx.Test
-
-- [MEDIUM] Cover RGN ([JpxDecodingTests.cs](PdfPixel.Jpx.Test/JpxDecodingTests.cs))
-- [MEDIUM] Cover grayscale, 4-component, signed and non-8-bit images ([JpxDecodingTests.cs](PdfPixel.Jpx.Test/JpxDecodingTests.cs))

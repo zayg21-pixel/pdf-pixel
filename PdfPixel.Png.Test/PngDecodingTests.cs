@@ -1,7 +1,8 @@
 using System;
+using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using PdfPixel.Png;
-using SkiaSharp;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -10,8 +11,9 @@ namespace PdfPixel.Png.Test;
 /// <summary>
 /// Decoding tests for PNG files. Files sharing a prefix in <c>png/</c> store the same image with one
 /// storage feature varied (interlacing, filter type, split image data), so a failure names the feature that
-/// broke. Each decode is compared against a golden PNG in <c>png/golden/</c> produced by libpng through
-/// ImageMagick, and written to <c>png/decoded/</c> in the test output directory so it can be inspected by eye.
+/// broke. Each decode is compared against the uncompressed pixels of a golden PAM file in <c>png/golden/</c>, produced
+/// by libpng through ImageMagick, and written to <c>png/decoded/</c> in the test output directory so it can be
+/// inspected by eye.
 /// </summary>
 public class PngDecodingTests
 {
@@ -136,8 +138,8 @@ public class PngDecodingTests
 
         DecodedImage decoded = Decode(info, data, descaleFactor);
 
-        using SKBitmap golden = LoadGolden(ResolveGolden(fileName));
-        ReadOnlySpan<byte> goldenPixels = golden.GetPixelSpan();
+        DecodedImage golden = LoadGolden(ResolveGolden(fileName));
+        ReadOnlySpan<byte> goldenPixels = golden.Pixels;
 
         Assert.Equal((golden.Width + descaleFactor - 1) / descaleFactor, decoded.Width);
         Assert.Equal((golden.Height + descaleFactor - 1) / descaleFactor, decoded.Height);
@@ -146,7 +148,7 @@ public class PngDecodingTests
         {
             for (int x = 0; x < decoded.Width; x++)
             {
-                int goldenOffset = (y * descaleFactor * golden.RowBytes) + (x * descaleFactor * BytesPerPixel);
+                int goldenOffset = ((y * golden.Width) + x) * descaleFactor * BytesPerPixel;
                 int decodedOffset = ((y * decoded.Width) + x) * BytesPerPixel;
 
                 Assert.True(
@@ -241,12 +243,12 @@ public class PngDecodingTests
         string decodedPath = SaveDecoded(fileName, decoded);
         _output.WriteLine($"Decoded {decoded.Width}x{decoded.Height} to {decodedPath}");
 
-        using SKBitmap goldenBitmap = LoadGolden(goldenPath);
+        DecodedImage golden = LoadGolden(goldenPath);
 
-        Assert.Equal(goldenBitmap.Width, decoded.Width);
-        Assert.Equal(goldenBitmap.Height, decoded.Height);
+        Assert.Equal(golden.Width, decoded.Width);
+        Assert.Equal(golden.Height, decoded.Height);
 
-        (int maximumDifference, double meanDifference, int differingPixels) = Measure(decoded, goldenBitmap);
+        (int maximumDifference, double meanDifference, int differingPixels) = Measure(decoded, golden);
 
         _output.WriteLine(
             $"Difference from golden: max {maximumDifference}, mean {meanDifference:F4}, {differingPixels} pixel(s) differ.");
@@ -262,9 +264,9 @@ public class PngDecodingTests
     /// Finds the golden image a corpus file is expected to decode to: one named after the file when it
     /// exists, otherwise the one named after the file's prefix.
     /// </summary>
-    private static string ResolveGolden(string fileName)
+    internal static string ResolveGolden(string fileName)
     {
-        string specificPath = Path.Combine(GoldenFolder, fileName);
+        string specificPath = Path.Combine(GoldenFolder, Path.ChangeExtension(fileName, ".pam"));
 
         if (File.Exists(specificPath))
         {
@@ -273,7 +275,7 @@ public class PngDecodingTests
 
         int separatorIndex = fileName.IndexOf('-');
         string sourceName = (separatorIndex > 0) ? fileName.Substring(0, separatorIndex) : Path.GetFileNameWithoutExtension(fileName);
-        string sharedPath = Path.Combine(GoldenFolder, sourceName + ".png");
+        string sharedPath = Path.Combine(GoldenFolder, sourceName + ".pam");
 
         if (!File.Exists(sharedPath))
         {
@@ -286,65 +288,71 @@ public class PngDecodingTests
     /// <summary>
     /// Measures how far a decode is from the golden image over all four channels.
     /// </summary>
-    private static (int MaximumDifference, double MeanDifference, int DifferingPixels) Measure(DecodedImage decoded, SKBitmap golden)
+    private static (int MaximumDifference, double MeanDifference, int DifferingPixels) Measure(DecodedImage decoded, DecodedImage golden)
     {
-        ReadOnlySpan<byte> goldenPixels = golden.GetPixelSpan();
-        ReadOnlySpan<byte> decodedPixels = decoded.Pixels;
-
         int maximumDifference = 0;
         long totalDifference = 0;
         int differingPixels = 0;
 
-        for (int y = 0; y < decoded.Height; y++)
+        for (int pixelOffset = 0; pixelOffset < decoded.Pixels.Length; pixelOffset += BytesPerPixel)
         {
-            int goldenRow = y * golden.RowBytes;
-            int decodedRow = y * decoded.Width * BytesPerPixel;
+            int pixelMaximum = 0;
 
-            for (int x = 0; x < decoded.Width; x++)
+            for (int channel = 0; channel < BytesPerPixel; channel++)
             {
-                int pixelMaximum = 0;
+                int difference = Math.Abs(decoded.Pixels[pixelOffset + channel] - golden.Pixels[pixelOffset + channel]);
 
-                for (int channel = 0; channel < BytesPerPixel; channel++)
-                {
-                    int difference = Math.Abs(
-                        decodedPixels[decodedRow + (x * BytesPerPixel) + channel]
-                            - goldenPixels[goldenRow + (x * BytesPerPixel) + channel]);
-
-                    pixelMaximum = Math.Max(pixelMaximum, difference);
-                    totalDifference += difference;
-                }
-
-                if (pixelMaximum > 0)
-                {
-                    differingPixels++;
-                }
-
-                maximumDifference = Math.Max(maximumDifference, pixelMaximum);
+                pixelMaximum = Math.Max(pixelMaximum, difference);
+                totalDifference += difference;
             }
+
+            if (pixelMaximum > 0)
+            {
+                differingPixels++;
+            }
+
+            maximumDifference = Math.Max(maximumDifference, pixelMaximum);
         }
 
-        double meanDifference = (double)totalDifference / ((long)decoded.Width * decoded.Height * BytesPerPixel);
+        double meanDifference = (double)totalDifference / decoded.Pixels.Length;
 
         return (maximumDifference, meanDifference, differingPixels);
     }
 
     /// <summary>
-    /// Decodes the golden PNG into straight RGBA bytes so its samples can be read directly.
+    /// Reads the size and the straight RGBA bytes a golden PAM file stores after its text header.
     /// </summary>
-    private static SKBitmap LoadGolden(string goldenPath)
+    internal static DecodedImage LoadGolden(string goldenPath)
     {
-        using SKCodec codec = SKCodec.Create(goldenPath)
-            ?? throw new InvalidDataException($"Golden image could not be opened: {goldenPath}");
+        byte[] data = File.ReadAllBytes(goldenPath);
+        ReadOnlySpan<byte> headerEnd = "ENDHDR\n"u8;
+        int headerLength = data.AsSpan().IndexOf(headerEnd) + headerEnd.Length;
+        int width = 0;
+        int height = 0;
 
-        SKImageInfo info = new(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
-        SKBitmap bitmap = SKBitmap.Decode(codec, info);
-
-        if (bitmap == null)
+        foreach (string line in System.Text.Encoding.ASCII.GetString(data, 0, headerLength).Split('\n'))
         {
-            throw new InvalidDataException($"Golden image could not be decoded: {goldenPath}");
+            string[] field = line.Split(' ');
+
+            switch (field[0])
+            {
+                case "WIDTH":
+                    {
+                        width = int.Parse(field[1], CultureInfo.InvariantCulture);
+                        break;
+                    }
+                case "HEIGHT":
+                    {
+                        height = int.Parse(field[1], CultureInfo.InvariantCulture);
+                        break;
+                    }
+            }
         }
 
-        return bitmap;
+        byte[] pixels = data.AsSpan(headerLength).ToArray();
+        Assert.Equal(width * height * BytesPerPixel, pixels.Length);
+
+        return new DecodedImage(width, height, pixels);
     }
 
     /// <summary>
@@ -356,12 +364,10 @@ public class PngDecodingTests
 
         string decodedPath = Path.GetFullPath(Path.Combine(DecodedFolder, fileName));
 
-        SKImageInfo info = new(decoded.Width, decoded.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+        PngImageInfo info = new() { Width = decoded.Width, Height = decoded.Height, ColorType = PngColorType.TruecolorAlpha };
 
-        using SKImage image = SKImage.FromPixelCopy(info, decoded.Pixels);
-        using SKData data = image.Encode(SKEncodedImageFormat.Png, 100);
         using FileStream output = File.Create(decodedPath);
-        data.SaveTo(output);
+        PngWriter.Write(output, info, decoded.Pixels, decoded.Width * BytesPerPixel, adaptiveFiltering: true, CompressionLevel.Fastest);
 
         return decodedPath;
     }

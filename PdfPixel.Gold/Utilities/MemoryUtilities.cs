@@ -53,7 +53,7 @@ internal static class MemoryUtilities
     }
 
     // Private bytes is what Task Manager shows and what the process is charged against the commit
-    // limit; it covers the managed heap and every native allocation Skia and the decoders make.
+    // limit; it covers the managed heap and every native allocation.
     public static long GetPrivateMemoryBytes()
     {
         using Process process = Process.GetCurrentProcess();

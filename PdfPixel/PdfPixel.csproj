@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <Description>A native C# PDF rendering library for .NET, with no dependency on external PDF frameworks.</Description>
-    <PackageTags>pdf;rendering;skiasharp;raster</PackageTags>
+    <PackageTags>pdf;rendering;raster</PackageTags>
   </PropertyGroup>
 
   <ItemGroup>

@@ -13,8 +13,7 @@
     "pdf",
     "pdf-viewer",
     "webassembly",
-    "wasm",
-    "skia"
+    "wasm"
   ],
   "type": "module",
   "types": "./index.d.ts",

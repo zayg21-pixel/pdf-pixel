@@ -6,10 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="SkiaSharp" Version="4.150.1" />
-  </ItemGroup>
-
-  <ItemGroup>
+    <ProjectReference Include="..\PdfPixel.Png\PdfPixel.Png.csproj" />
     <ProjectReference Include="..\PdfPixel.Tiff\PdfPixel.Tiff.csproj" />
   </ItemGroup>
 

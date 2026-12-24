@@ -2,20 +2,18 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using PdfPixel.Png;
-using SkiaSharp;
 using Xunit;
 
 namespace PdfPixel.Png.Test;
 
 /// <summary>
 /// Encoding tests for the PNG writer. Corpus images are decoded, written back with each filtering choice and
-/// interlace method, and the written file must decode to the same samples with the PNG decoder and to the
-/// corpus golden with Skia's own PNG decoder.
+/// interlace method, and the written file must decode to the same samples and, with its palette and transparency
+/// applied, to the corpus golden.
 /// </summary>
 public class PngWriterTests
 {
     private const string PngFolder = "png";
-    private const string GoldenFolder = "png/golden";
 
     /// <summary>
     /// Every color type and bit depth, with adaptive filtering on and off, stored progressively and in Adam7 passes.
@@ -66,7 +64,7 @@ public class PngWriterTests
                 (byte[] readBackSamples, _) = ReadSamples(readBackInfo, writtenBytes);
                 Assert.True(samples.AsSpan().SequenceEqual(readBackSamples), $"Samples differ after writing {variant}.");
 
-                AssertSkiaDecodesToGolden(writtenBytes, fileName, variant);
+                AssertDecodesToGolden(readBackInfo, writtenBytes, fileName, variant);
             }
         }
     }
@@ -146,39 +144,15 @@ public class PngWriterTests
     }
 
     /// <summary>
-    /// Decodes a written file with Skia and requires it to match the golden of the corpus file it came from.
-    /// 16-bit samples are allowed one step of difference for Skia's own reduction to 8 bits.
+    /// Decodes a written file and requires it to match the golden of the corpus file it came from.
     /// </summary>
-    private static void AssertSkiaDecodesToGolden(byte[] png, string fileName, string variant)
+    private static void AssertDecodesToGolden(PngImageInfo info, byte[] png, string fileName, string variant)
     {
-        using SKData encoded = SKData.CreateCopy(png);
-        using SKCodec codec = SKCodec.Create(encoded) ?? throw new InvalidDataException($"Skia could not open {variant}.");
-
-        SKImageInfo imageInfo = new(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
-        using SKBitmap decoded = SKBitmap.Decode(codec, imageInfo) ?? throw new InvalidDataException($"Skia could not decode {variant}.");
-
-        string goldenPath = Path.Combine(GoldenFolder, fileName);
-        if (!File.Exists(goldenPath))
-        {
-            goldenPath = Path.Combine(GoldenFolder, fileName.Substring(0, fileName.IndexOf('-')) + ".png");
-        }
-
-        using SKCodec goldenCodec = SKCodec.Create(goldenPath) ?? throw new InvalidDataException($"Golden could not be opened: {goldenPath}");
-        using SKBitmap golden = SKBitmap.Decode(goldenCodec, new SKImageInfo(goldenCodec.Info.Width, goldenCodec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul));
+        PngDecodingTests.DecodedImage decoded = PngDecodingTests.Decode(info, png, descaleFactor: 1);
+        PngDecodingTests.DecodedImage golden = PngDecodingTests.LoadGolden(PngDecodingTests.ResolveGolden(fileName));
 
         Assert.Equal(golden.Width, decoded.Width);
         Assert.Equal(golden.Height, decoded.Height);
-
-        int tolerance = fileName.Contains("16", StringComparison.Ordinal) ? 1 : 0;
-        ReadOnlySpan<byte> decodedPixels = decoded.GetPixelSpan();
-        ReadOnlySpan<byte> goldenPixels = golden.GetPixelSpan();
-        int maximumDifference = 0;
-
-        for (int index = 0; index < goldenPixels.Length; index++)
-        {
-            maximumDifference = Math.Max(maximumDifference, Math.Abs(decodedPixels[index] - goldenPixels[index]));
-        }
-
-        Assert.True(maximumDifference <= tolerance, $"Skia decodes {variant} up to {maximumDifference} away from {goldenPath}.");
+        Assert.True(golden.Pixels.AsSpan().SequenceEqual(decoded.Pixels), $"Pixels differ from the golden after writing {variant}.");
     }
 }
