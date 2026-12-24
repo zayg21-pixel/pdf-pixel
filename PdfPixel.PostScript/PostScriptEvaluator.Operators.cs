@@ -419,6 +419,32 @@ public partial class PostScriptEvaluator
                 InternalDictOperator(stack);
                 break;
             }
+            // Parts of strings and arrays
+            case PostScriptOperator.GetInterval:
+            {
+                GetIntervalOperator(stack);
+                break;
+            }
+            case PostScriptOperator.PutInterval:
+            {
+                PutIntervalOperator(stack);
+                break;
+            }
+            case PostScriptOperator.Search:
+            {
+                SearchOperator(stack);
+                break;
+            }
+            case PostScriptOperator.AnchorSearch:
+            {
+                AnchorSearchOperator(stack);
+                break;
+            }
+            case PostScriptOperator.Token:
+            {
+                TokenOperator(stack);
+                break;
+            }
             // Types and access
             case PostScriptOperator.Type:
             {

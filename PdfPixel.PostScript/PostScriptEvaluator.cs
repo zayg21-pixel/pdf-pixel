@@ -203,7 +203,6 @@ public partial class PostScriptEvaluator
         {
             // TODO: [MEDIUM] implement the missing operators that need no files or graphics.
             // Can be implemented fully:
-            //   Strings: getinterval, putinterval, search, anchorsearch, token (on a string)
             //   Arrays: aload, astore, packedarray, setpacking, currentpacking
             //   Dictionaries: store, undef, countdictstack, dictstack, cleardictstack, globaldict, statusdict,
             //     errordict, $error

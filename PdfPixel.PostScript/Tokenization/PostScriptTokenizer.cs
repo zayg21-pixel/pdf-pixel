@@ -37,14 +37,42 @@ internal sealed class PostScriptTokenizer
     public List<PostScriptToken> Tokenize(in ReadOnlySpan<byte> data)
     {
         int position = 0;
+
+        while (ReadObject(data, ref position) != null)
+        {
+            // Every object is kept in the tokens.
+        }
+
+        return _tokens;
+    }
+
+    /// <summary>
+    /// Reads the next object, and the white space character that ends a name or a number.
+    /// </summary>
+    /// <returns>The object, or null at the end of the program or after an error.</returns>
+    public PostScriptToken? ReadObject(in ReadOnlySpan<byte> data, ref int position)
+    {
+        int start = _tokens.Count;
         PostScriptCharacters.SkipWhitespace(data, ref position);
 
         while (position < data.Length && Status == PostScriptTokenizationStatus.Reading)
         {
             ReadToken(data, ref position);
+
+            if (_procedureStarts.Count == 0 && _tokens.Count > start)
+            {
+                return _tokens[_tokens.Count - 1];
+            }
+
             PostScriptCharacters.SkipWhitespace(data, ref position);
         }
 
+        EndReading(position);
+        return null;
+    }
+
+    private void EndReading(int position)
+    {
         if (_procedureStarts.Count > 0)
         {
             DropOpenProcedures();
@@ -59,8 +87,6 @@ internal sealed class PostScriptTokenizer
         {
             Status = PostScriptTokenizationStatus.Completed;
         }
-
-        return _tokens;
     }
 
     private void ReadToken(in ReadOnlySpan<byte> data, ref int position)
@@ -124,6 +150,7 @@ internal sealed class PostScriptTokenizer
             {
                 position++;
                 _tokens.Add(new PostScriptLiteralName(PostScriptCharacters.ReadText(data, ref position)));
+                PostScriptCharacters.SkipSeparator(data, ref position);
                 break;
             }
             default:
@@ -146,6 +173,7 @@ internal sealed class PostScriptTokenizer
         else if (number != null)
         {
             _tokens.Add(number);
+            PostScriptCharacters.SkipSeparator(data, ref position);
         }
         else if (PostScriptNumberParser.IsTooLarge(text))
         {
@@ -154,6 +182,7 @@ internal sealed class PostScriptTokenizer
         else
         {
             _tokens.Add(new PostScriptExecutableName(text));
+            PostScriptCharacters.SkipSeparator(data, ref position);
         }
     }
 

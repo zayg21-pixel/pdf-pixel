@@ -115,13 +115,9 @@ public partial class PostScriptEvaluator
     {
         switch (destination)
         {
-            case PostScriptArray array when source is PostScriptCollection collection:
+            case PostScriptSequence sequence when source is PostScriptSequence sourceSequence:
             {
-                return array.CopyFrom(collection);
-            }
-            case PostScriptString text when source is PostScriptString sourceText:
-            {
-                return text.CopyFrom(sourceText);
+                return sequence.CopyFrom(sourceSequence);
             }
             case PostScriptDictionary dictionary when source is PostScriptDictionary sourceDictionary:
             {
@@ -165,8 +161,7 @@ public partial class PostScriptEvaluator
 
         int length = operand switch
         {
-            PostScriptCollection collection => collection.Elements.Length,
-            PostScriptString text => text.Data.Length,
+            PostScriptSequence sequence => sequence.Length,
             PostScriptBinaryString binaryString => binaryString.Data.Length,
             PostScriptDictionary dictionary => dictionary.Entries.Count,
             PostScriptLiteralName literalName => literalName.Name.Length,

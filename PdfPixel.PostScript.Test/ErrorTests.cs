@@ -78,6 +78,7 @@ public class ErrorTests
 
     [InlineData("{1", "syntaxerror", "File")]
     [InlineData("(1 {2) cvx exec", "syntaxerror", "String: \"1 {2\"")]
+    [InlineData("({2) token", "syntaxerror", "Operator: --token--")]
 
     [InlineData("true 1 add", "typecheck", "Operator: --add--")]
     [InlineData("(abc) cvi", "typecheck", "Operator: --cvi--")]

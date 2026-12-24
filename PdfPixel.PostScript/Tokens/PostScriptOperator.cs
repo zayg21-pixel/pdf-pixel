@@ -533,5 +533,30 @@ public enum PostScriptOperator
     /// <summary>
     /// The <c>internaldict</c> operator.
     /// </summary>
-    InternalDict
+    InternalDict,
+
+    /// <summary>
+    /// The <c>getinterval</c> operator.
+    /// </summary>
+    GetInterval,
+
+    /// <summary>
+    /// The <c>putinterval</c> operator.
+    /// </summary>
+    PutInterval,
+
+    /// <summary>
+    /// The <c>search</c> operator.
+    /// </summary>
+    Search,
+
+    /// <summary>
+    /// The <c>anchorsearch</c> operator.
+    /// </summary>
+    AnchorSearch,
+
+    /// <summary>
+    /// The <c>token</c> operator.
+    /// </summary>
+    Token
 }

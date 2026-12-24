@@ -6,36 +6,24 @@ namespace PdfPixel.PostScript.Tokens;
 /// <summary>
 /// String literal token.
 /// </summary>
-public sealed class PostScriptString : PostScriptComposite
+public sealed class PostScriptString : PostScriptSequence
 {
     private readonly PostScriptStringValue _value;
-    private readonly int _length;
 
     /// <summary>
     /// Initializes the string token wrapping the supplied byte array.
     /// </summary>
     /// <param name="value">The raw byte data representing the PostScript string contents.</param>
     public PostScriptString(byte[] value)
+        : base((value ?? throw new ArgumentNullException(nameof(value))).Length)
     {
-        if (value == null)
-        {
-            throw new ArgumentNullException(nameof(value));
-        }
-
         _value = new PostScriptStringValue(value);
-        _length = value.Length;
-    }
-
-    private PostScriptString(PostScriptStringValue value, int length)
-    {
-        _value = value;
-        _length = length;
     }
 
     /// <summary>
     /// Gets the raw byte data of this PostScript string.
     /// </summary>
-    public Span<byte> Data => _value.Data.AsSpan(0, _length);
+    public Span<byte> Data => _value.Data.AsSpan(Offset, Length);
 
     /// <inheritdoc />
     public override PostScriptValue SharedValue => _value;
@@ -43,7 +31,7 @@ public sealed class PostScriptString : PostScriptComposite
     /// <summary>
     /// Returns a diagnostic string showing the string content decoded as UTF-8.
     /// </summary>
-    public override string ToString() => "String: \"" + Encoding.UTF8.GetString(_value.Data, 0, _length) + "\"";
+    public override string ToString() => "String: \"" + Encoding.UTF8.GetString(_value.Data, Offset, Length) + "\"";
 
     /// <summary>
     /// Creates a string from text, one byte per character.
@@ -73,37 +61,15 @@ public sealed class PostScriptString : PostScriptComposite
     /// <returns>A new string.</returns>
     public string ToText()
     {
-        var characters = new char[_length];
+        ReadOnlySpan<byte> data = Data;
+        var characters = new char[data.Length];
 
         for (int i = 0; i < characters.Length; i++)
         {
-            characters[i] = (char)_value.Data[i];
+            characters[i] = (char)data[i];
         }
 
         return new string(characters);
-    }
-
-    /// <summary>
-    /// Replaces the first bytes by those of another string. Throws when this string is shorter.
-    /// </summary>
-    /// <param name="source">The string to copy.</param>
-    /// <returns>The replaced part, sharing its bytes with this string.</returns>
-    public PostScriptString CopyFrom(PostScriptString source)
-    {
-        if (source == null)
-        {
-            throw new ArgumentNullException(nameof(source));
-        }
-
-        EnsureAccess(PostScriptAccessOperation.Modify);
-
-        if (source._length > _length)
-        {
-            throw new PostScriptException(PostScriptError.RangeCheck, "string to copy into is too short");
-        }
-
-        source.Data.CopyTo(Data);
-        return new PostScriptString(_value, source._length);
     }
 
     /// <summary>
@@ -122,14 +88,15 @@ public sealed class PostScriptString : PostScriptComposite
 
     private bool HasCharacters(string text)
     {
-        if (text == null || _length != text.Length)
+        ReadOnlySpan<byte> data = Data;
+        if (text == null || data.Length != text.Length)
         {
             return false;
         }
 
-        for (int i = 0; i < _length; i++)
+        for (int i = 0; i < data.Length; i++)
         {
-            if (_value.Data[i] != text[i])
+            if (data[i] != text[i])
             {
                 return false;
             }
@@ -173,7 +140,7 @@ public sealed class PostScriptString : PostScriptComposite
     public override PostScriptToken GetValue(PostScriptToken keyOrIndex)
     {
         EnsureAccess(PostScriptAccessOperation.Read);
-        return new PostScriptInteger(Data[GetIndex(keyOrIndex, _length)]);
+        return new PostScriptInteger(Data[GetIndex(keyOrIndex)]);
     }
 
     /// <summary>
@@ -190,7 +157,7 @@ public sealed class PostScriptString : PostScriptComposite
             throw new PostScriptException(PostScriptError.TypeCheck, "character code is not an integer: " + value);
         }
 
-        int index = GetIndex(keyOrIndex, _length);
+        int index = GetIndex(keyOrIndex);
 
         int item = replacement.IntegerValue;
         if (item < 0 || item > 255)
@@ -199,5 +166,15 @@ public sealed class PostScriptString : PostScriptComposite
         }
 
         Data[index] = (byte)item;
+    }
+
+    private protected override void CopyElements(PostScriptSequence source, int index)
+    {
+        if (source is not PostScriptString text)
+        {
+            throw new PostScriptException(PostScriptError.TypeCheck, "object to copy into a string is not a string: " + source);
+        }
+
+        text.Data.CopyTo(Data.Slice(index));
     }
 }

@@ -114,7 +114,12 @@ public readonly struct PostScriptName : IEquatable<PostScriptName>
         ["cvn"] = PostScriptOperator.Cvn,
         ["cvs"] = PostScriptOperator.Cvs,
         ["cvrs"] = PostScriptOperator.Cvrs,
-        ["internaldict"] = PostScriptOperator.InternalDict
+        ["internaldict"] = PostScriptOperator.InternalDict,
+        ["getinterval"] = PostScriptOperator.GetInterval,
+        ["putinterval"] = PostScriptOperator.PutInterval,
+        ["search"] = PostScriptOperator.Search,
+        ["anchorsearch"] = PostScriptOperator.AnchorSearch,
+        ["token"] = PostScriptOperator.Token
     };
 
     /// <summary>

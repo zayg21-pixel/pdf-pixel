@@ -6,20 +6,24 @@ namespace PdfPixel.PostScript.Tokens;
 /// <summary>
 /// Base class of the objects that hold an ordered sequence of objects: arrays and procedures.
 /// </summary>
-public abstract class PostScriptCollection : PostScriptComposite
+public abstract class PostScriptCollection : PostScriptSequence
 {
-    private readonly int _length;
-
-    private protected PostScriptCollection(PostScriptArrayValue value, int length)
+    private protected PostScriptCollection(PostScriptToken[] elements)
+        : base(elements.Length)
     {
-        Value = value;
-        _length = length;
+        Value = new PostScriptArrayValue(elements);
+    }
+
+    private protected PostScriptCollection(PostScriptCollection source)
+        : base(source)
+    {
+        Value = source.Value;
     }
 
     /// <summary>
     /// Gets the elements.
     /// </summary>
-    public Span<PostScriptToken> Elements => Value.Elements.AsSpan(0, _length);
+    public Span<PostScriptToken> Elements => Value.Elements.AsSpan(Offset, Length);
 
     /// <inheritdoc />
     public override PostScriptValue SharedValue => Value;
@@ -27,14 +31,15 @@ public abstract class PostScriptCollection : PostScriptComposite
     private protected PostScriptArrayValue Value { get; }
 
     /// <summary>
-    /// Returns true only when <paramref name="other"/> has the same length and shares the elements of this one.
+    /// Returns true only when <paramref name="other"/> is the same part of the same shared elements.
     /// An array and a procedure can be equal.
     /// </summary>
     public override bool EqualsToken(PostScriptToken other)
     {
         return other is PostScriptCollection collection
             && ReferenceEquals(Value, collection.Value)
-            && _length == collection._length;
+            && Offset == collection.Offset
+            && Length == collection.Length;
     }
 
     /// <summary>
@@ -50,7 +55,7 @@ public abstract class PostScriptCollection : PostScriptComposite
     public override PostScriptToken GetValue(PostScriptToken keyOrIndex)
     {
         EnsureAccess(PostScriptAccessOperation.Read);
-        return Elements[GetIndex(keyOrIndex, _length)];
+        return Elements[GetIndex(keyOrIndex)];
     }
 
     /// <summary>
@@ -61,6 +66,16 @@ public abstract class PostScriptCollection : PostScriptComposite
     public override void SetValue(PostScriptToken keyOrIndex, PostScriptToken value)
     {
         EnsureAccess(PostScriptAccessOperation.Modify);
-        Elements[GetIndex(keyOrIndex, _length)] = value;
+        Elements[GetIndex(keyOrIndex)] = value;
+    }
+
+    private protected override void CopyElements(PostScriptSequence source, int index)
+    {
+        if (source is not PostScriptCollection collection)
+        {
+            throw new PostScriptException(PostScriptError.TypeCheck, "object to copy into an array is not an array: " + source);
+        }
+
+        collection.Elements.CopyTo(Elements.Slice(index));
     }
 }

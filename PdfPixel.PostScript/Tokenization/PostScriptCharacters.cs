@@ -80,6 +80,17 @@ internal static class PostScriptCharacters
         }
     }
 
+    /// <summary>
+    /// Skips one white space character, if there is one.
+    /// </summary>
+    public static void SkipSeparator(in ReadOnlySpan<byte> data, ref int position)
+    {
+        if (position < data.Length && IsWhitespace(data[position]))
+        {
+            position++;
+        }
+    }
+
     public static int FindTokenEnd(in ReadOnlySpan<byte> data, int start)
     {
         int end = start;

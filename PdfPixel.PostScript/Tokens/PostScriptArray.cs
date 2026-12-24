@@ -22,44 +22,20 @@ public sealed class PostScriptArray : PostScriptCollection
     /// </summary>
     /// <param name="elements">The token elements to store in this array.</param>
     public PostScriptArray(PostScriptToken[] elements)
-        : this(new PostScriptArrayValue(elements ?? throw new ArgumentNullException(nameof(elements))), elements.Length)
+        : base(elements ?? throw new ArgumentNullException(nameof(elements)))
     {
     }
 
-    internal PostScriptArray(PostScriptArrayValue value, int length)
-        : base(value, length)
+    internal PostScriptArray(PostScriptProcedure procedure)
+        : base(procedure)
     {
     }
 
     /// <summary>
     /// Returns a diagnostic string showing the number of elements in the array.
     /// </summary>
-    public override string ToString() => "Array(count=" + Elements.Length + ")";
+    public override string ToString() => "Array(count=" + Length + ")";
 
     /// <inheritdoc />
-    public override PostScriptToken WithExecutable(bool isExecutable)
-        => isExecutable ? new PostScriptProcedure(Value, Elements.Length).WithAccess(AccessLevel) : this;
-
-    /// <summary>
-    /// Replaces the first elements by those of another collection. Throws when this array is shorter.
-    /// </summary>
-    /// <param name="source">The collection to copy.</param>
-    /// <returns>The replaced part, sharing its elements with this array.</returns>
-    public PostScriptArray CopyFrom(PostScriptCollection source)
-    {
-        if (source == null)
-        {
-            throw new ArgumentNullException(nameof(source));
-        }
-
-        EnsureAccess(PostScriptAccessOperation.Modify);
-
-        if (source.Elements.Length > Elements.Length)
-        {
-            throw new PostScriptException(PostScriptError.RangeCheck, "array to copy into is too short");
-        }
-
-        source.Elements.CopyTo(Elements);
-        return new PostScriptArray(Value, source.Elements.Length);
-    }
+    public override PostScriptToken WithExecutable(bool isExecutable) => isExecutable ? new PostScriptProcedure(this) : this;
 }

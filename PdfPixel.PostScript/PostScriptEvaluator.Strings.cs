@@ -1,0 +1,107 @@
+using PdfPixel.PostScript.Tokenization;
+using PdfPixel.PostScript.Tokens;
+using System;
+
+namespace PdfPixel.PostScript;
+
+public partial class PostScriptEvaluator
+{
+    private static void GetIntervalOperator(PostScriptOperandStack stack)
+    {
+        stack.Ensure(3);
+        int count = stack.PopInteger();
+        int index = stack.PopInteger();
+        PostScriptSequence source = stack.PopOfType<PostScriptSequence>();
+
+        stack.Push(source.GetInterval(index, count));
+    }
+
+    private static void PutIntervalOperator(PostScriptOperandStack stack)
+    {
+        stack.Ensure(3);
+        PostScriptSequence source = stack.PopOfType<PostScriptSequence>();
+        int index = stack.PopInteger();
+        PostScriptSequence destination = stack.PopOfType<PostScriptSequence>();
+
+        destination.PutInterval(index, source);
+    }
+
+    private static void SearchOperator(PostScriptOperandStack stack)
+    {
+        stack.Ensure(2);
+        PostScriptString pattern = PopReadableString(stack);
+        PostScriptString text = PopReadableString(stack);
+        int matchStart = text.Data.IndexOf(pattern.Data);
+
+        if (matchStart >= 0)
+        {
+            PushMatch(stack, text, matchStart, pattern.Length);
+            stack.Push(text.GetInterval(0, matchStart));
+        }
+        else
+        {
+            stack.Push(text);
+        }
+
+        stack.Push(new PostScriptBoolean(matchStart >= 0));
+    }
+
+    private static void AnchorSearchOperator(PostScriptOperandStack stack)
+    {
+        stack.Ensure(2);
+        PostScriptString pattern = PopReadableString(stack);
+        PostScriptString text = PopReadableString(stack);
+        bool isMatch = text.Data.StartsWith(pattern.Data);
+
+        if (isMatch)
+        {
+            PushMatch(stack, text, 0, pattern.Length);
+        }
+        else
+        {
+            stack.Push(text);
+        }
+
+        stack.Push(new PostScriptBoolean(isMatch));
+    }
+
+    /// <summary>
+    /// Pushes the part of a string after a match, then the match.
+    /// </summary>
+    private static void PushMatch(PostScriptOperandStack stack, PostScriptString text, int start, int length)
+    {
+        int end = start + length;
+
+        stack.Push(text.GetInterval(end, text.Length - end));
+        stack.Push(text.GetInterval(start, length));
+    }
+
+    private void TokenOperator(PostScriptOperandStack stack)
+    {
+        PostScriptString text = PopReadableString(stack);
+        PostScriptTokenizer tokenizer = new(_logger);
+        int position = 0;
+        PostScriptToken? token = tokenizer.ReadObject(text.Data, ref position);
+
+        if (tokenizer.Error != null && tokenizer.ErrorMessage != null)
+        {
+            throw new PostScriptException(tokenizer.Error.Value, tokenizer.ErrorMessage);
+        }
+
+        if (token != null)
+        {
+            stack.Push(text.GetInterval(position, text.Length - position));
+            stack.Push(token);
+        }
+
+        stack.Push(new PostScriptBoolean(token != null));
+    }
+
+    private static PostScriptString PopReadableString(PostScriptOperandStack stack)
+    {
+        PostScriptString text = stack.PopOfType<PostScriptString>();
+        text.EnsureAccess(PostScriptAccessOperation.Read);
+
+        return text;
+    }
+}

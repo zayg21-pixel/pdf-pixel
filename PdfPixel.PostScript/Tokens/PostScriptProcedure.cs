@@ -12,22 +12,22 @@ public sealed class PostScriptProcedure : PostScriptCollection
     /// </summary>
     /// <param name="tokens">The tokens in their order, not copied.</param>
     public PostScriptProcedure(PostScriptToken[] tokens)
-        : this(new PostScriptArrayValue(tokens ?? throw new ArgumentNullException(nameof(tokens))), tokens.Length)
+        : base(tokens ?? throw new ArgumentNullException(nameof(tokens)))
     {
+        IsExecutable = true;
     }
 
-    internal PostScriptProcedure(PostScriptArrayValue value, int length)
-        : base(value, length)
+    internal PostScriptProcedure(PostScriptArray array)
+        : base(array)
     {
         IsExecutable = true;
     }
 
     /// <inheritdoc />
-    public override PostScriptToken WithExecutable(bool isExecutable)
-        => isExecutable ? this : new PostScriptArray(Value, Elements.Length).WithAccess(AccessLevel);
+    public override PostScriptToken WithExecutable(bool isExecutable) => isExecutable ? this : new PostScriptArray(this);
 
     /// <summary>
     /// Returns a diagnostic string showing the token count and current access level.
     /// </summary>
-    public override string ToString() => "Procedure(count=" + Elements.Length + ", access=" + AccessLevel + ")";
+    public override string ToString() => "Procedure(count=" + Length + ", access=" + AccessLevel + ")";
 }
