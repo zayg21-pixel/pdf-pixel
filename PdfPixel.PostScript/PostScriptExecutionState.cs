@@ -11,10 +11,6 @@ namespace PdfPixel.PostScript;
 /// </summary>
 internal sealed class PostScriptExecutionState
 {
-    private static readonly PostScriptLiteralName _fontDirectoryKey = new("FontDirectory");
-
-    private readonly PostScriptDictionary _systemDictionary;
-
     // The save objects that can be restored, the oldest one first.
     private readonly List<PostScriptSave> _saves = [];
 
@@ -33,12 +29,11 @@ internal sealed class PostScriptExecutionState
         PostScriptDictionary internalDictionary,
         PostScriptDictionary userParameters)
     {
-        _systemDictionary = systemDictionary;
         UserDictionary = userDictionary;
         InternalDictionary = internalDictionary;
         UserParameters = userParameters;
+        Resources = new PostScriptResources(systemDictionary);
         Dictionaries = new PostScriptDictionaryStack(systemDictionary, globalDictionary, userDictionary);
-        SetGlobalAllocation(isGlobal: false);
     }
 
     /// <summary>
@@ -67,7 +62,7 @@ internal sealed class PostScriptExecutionState
 
     public PostScriptDictionary UserParameters { get; }
 
-    public PostScriptResources Resources { get; } = new();
+    public PostScriptResources Resources { get; }
 
     /// <summary>
     /// Gets or sets whether the program is continued.
@@ -109,12 +104,12 @@ internal sealed class PostScriptExecutionState
     }
 
     /// <summary>
-    /// Sets the allocation mode, and FontDirectory to the fonts that are visible in it.
+    /// Sets the allocation mode, on which the visible resources depend.
     /// </summary>
     public void SetGlobalAllocation(bool isGlobal)
     {
         IsGlobalAllocation = isGlobal;
-        _systemDictionary.Store(_fontDirectoryKey, isGlobal ? Resources.GlobalFonts : Resources.LocalFonts);
+        Resources.UpdateFontDirectory(isGlobalOnly: isGlobal);
     }
 
     /// <summary>

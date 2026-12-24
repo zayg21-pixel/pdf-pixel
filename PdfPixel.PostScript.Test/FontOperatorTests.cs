@@ -14,6 +14,11 @@ public class FontOperatorTests
     [InlineData("SharedFontDirectory type", "dicttype")]
     [InlineData("FontDirectory GlobalFontDirectory eq true setglobal FontDirectory GlobalFontDirectory eq", "false true")]
     [InlineData("save true setglobal restore FontDirectory GlobalFontDirectory eq", "false")]
+    [InlineData("true setglobal /F << /FontType 3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 1 1] /Encoding [] /BuildGlyph {} /BuildChar {} >> definefont pop false setglobal FontDirectory /F known GlobalFontDirectory /F known", "true true")]
+    [InlineData("/F << /FontType 3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 1 1] /Encoding [] /BuildGlyph {} /BuildChar {} >> definefont pop GlobalFontDirectory /F known", "false")]
+    [InlineData("save true setglobal /F << /FontType 3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 1 1] /Encoding [] /BuildGlyph {} /BuildChar {} >> definefont pop false setglobal restore FontDirectory /F known", "true")]
+    [InlineData("FontDirectory /F << /FontType 3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 1 1] /Encoding [] /BuildGlyph {} /BuildChar {} >> definefont pop /F known", "true")]
+    [InlineData("/F << /FontType 3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 1 1] /Encoding [] /BuildGlyph {} /BuildChar {} >> definefont pop /F /Font undefineresource FontDirectory /F known", "false")]
     [InlineData("save /F << /FontType 3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 1 1] /Encoding [] /BuildGlyph {} /BuildChar {} >> definefont pop FontDirectory /F known exch restore FontDirectory /F known", "true false")]
 
     [InlineData("/F << /FontType 3 /FontMatrix [1 0 0 1 0 0] /FontBBox [0 0 1 1] /Encoding StandardEncoding /BuildGlyph {pop pop 1 0 setcharwidth} /BuildChar {pop pop 1 0 setcharwidth} >> definefont 2 scalefont /FontMatrix get", "[2.0 0.0 0.0 2.0 0.0 0.0]", Skip = PostScriptProgram.NotImplemented)]

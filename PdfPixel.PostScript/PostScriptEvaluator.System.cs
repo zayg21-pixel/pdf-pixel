@@ -1,3 +1,4 @@
+using PdfPixel.PostScript.Names;
 using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokens;
 using System;
@@ -15,20 +16,15 @@ public partial class PostScriptEvaluator
     private const int Revision = 1;
     private const int SerialNumber = 0;
 
-    private const string JobNameKey = "JobName";
-    private const string MaximumExecutionStackKey = "MaxExecStack";
-    private const string MemoryReclaimKey = "VMReclaim";
-    private const string MemoryThresholdKey = "VMThreshold";
-
     private const int MaximumJobNameLength = 100;
 
     private void DefineSystemValues()
     {
-        _systemDict.SetValue("languagelevel", new PostScriptInteger(LanguageLevel));
-        _systemDict.SetValue("version", CreateSystemText(Version));
-        _systemDict.SetValue("product", CreateSystemText(Product));
-        _systemDict.SetValue("revision", new PostScriptInteger(Revision));
-        _systemDict.SetValue("serialnumber", new PostScriptInteger(SerialNumber));
+        _systemDict.SetValue(PostScriptSystemNames.LanguageLevel, new PostScriptInteger(LanguageLevel));
+        _systemDict.SetValue(PostScriptSystemNames.Version, CreateSystemText(Version));
+        _systemDict.SetValue(PostScriptSystemNames.Product, CreateSystemText(Product));
+        _systemDict.SetValue(PostScriptSystemNames.Revision, new PostScriptInteger(Revision));
+        _systemDict.SetValue(PostScriptSystemNames.SerialNumber, new PostScriptInteger(SerialNumber));
     }
 
     /// <summary>
@@ -39,23 +35,23 @@ public partial class PostScriptEvaluator
     {
         PostScriptDictionary parameters = new();
 
-        parameters.SetValue("AccurateScreens", new PostScriptBoolean(false));
-        parameters.SetValue("HalftoneMode", new PostScriptInteger(0));
-        parameters.SetValue("IdiomRecognition", new PostScriptBoolean(false));
-        parameters.SetValue(JobNameKey, CreateSystemText(string.Empty));
-        parameters.SetValue("MaxDictStack", new PostScriptInteger(int.MaxValue));
-        parameters.SetValue(MaximumExecutionStackKey, new PostScriptInteger(PostScriptExecutionStack.MaximumCount));
-        parameters.SetValue("MaxFontItem", new PostScriptInteger(0));
-        parameters.SetValue("MaxFormItem", new PostScriptInteger(0));
-        parameters.SetValue("MaxLocalVM", new PostScriptInteger(int.MaxValue));
-        parameters.SetValue("MaxOpStack", new PostScriptInteger(int.MaxValue));
-        parameters.SetValue("MaxPatternItem", new PostScriptInteger(0));
-        parameters.SetValue("MaxScreenItem", new PostScriptInteger(0));
-        parameters.SetValue("MaxSuperScreen", new PostScriptInteger(0));
-        parameters.SetValue("MaxUPathItem", new PostScriptInteger(0));
-        parameters.SetValue("MinFontCompress", new PostScriptInteger(0));
-        parameters.SetValue(MemoryReclaimKey, new PostScriptInteger(0));
-        parameters.SetValue(MemoryThresholdKey, new PostScriptInteger(DefaultMemoryThreshold));
+        parameters.SetValue(PostScriptUserParameterKeys.AccurateScreens, new PostScriptBoolean(false));
+        parameters.SetValue(PostScriptUserParameterKeys.HalftoneMode, new PostScriptInteger(0));
+        parameters.SetValue(PostScriptUserParameterKeys.IdiomRecognition, new PostScriptBoolean(false));
+        parameters.SetValue(PostScriptUserParameterKeys.JobName, CreateSystemText(string.Empty));
+        parameters.SetValue(PostScriptUserParameterKeys.MaximumDictionaryStack, new PostScriptInteger(int.MaxValue));
+        parameters.SetValue(PostScriptUserParameterKeys.MaximumExecutionStack, new PostScriptInteger(PostScriptExecutionStack.MaximumCount));
+        parameters.SetValue(PostScriptUserParameterKeys.MaximumFontItem, new PostScriptInteger(0));
+        parameters.SetValue(PostScriptUserParameterKeys.MaximumFormItem, new PostScriptInteger(0));
+        parameters.SetValue(PostScriptUserParameterKeys.MaximumLocalMemory, new PostScriptInteger(int.MaxValue));
+        parameters.SetValue(PostScriptUserParameterKeys.MaximumOperandStack, new PostScriptInteger(int.MaxValue));
+        parameters.SetValue(PostScriptUserParameterKeys.MaximumPatternItem, new PostScriptInteger(0));
+        parameters.SetValue(PostScriptUserParameterKeys.MaximumScreenItem, new PostScriptInteger(0));
+        parameters.SetValue(PostScriptUserParameterKeys.MaximumSuperScreen, new PostScriptInteger(0));
+        parameters.SetValue(PostScriptUserParameterKeys.MaximumUserPathItem, new PostScriptInteger(0));
+        parameters.SetValue(PostScriptUserParameterKeys.MinimumFontCompress, new PostScriptInteger(0));
+        parameters.SetValue(PostScriptUserParameterKeys.MemoryReclaim, new PostScriptInteger(0));
+        parameters.SetValue(PostScriptUserParameterKeys.MemoryThreshold, new PostScriptInteger(DefaultMemoryThreshold));
 
         return parameters;
     }
@@ -113,21 +109,21 @@ public partial class PostScriptEvaluator
 
         switch (key)
         {
-            case JobNameKey:
+            case PostScriptUserParameterKeys.JobName:
             {
                 return CreateJobName((PostScriptString)value);
             }
-            case MaximumExecutionStackKey:
+            case PostScriptUserParameterKeys.MaximumExecutionStack:
             {
                 // The limit is fixed, so it is the nearest value to any other.
                 return currentValue;
             }
-            case MemoryReclaimKey:
+            case PostScriptUserParameterKeys.MemoryReclaim:
             {
                 int mode = ((PostScriptInteger)value).IntegerValue;
                 return new PostScriptInteger(Math.Min(Math.Max(mode, MinimumReclaimMode), 0));
             }
-            case MemoryThresholdKey:
+            case PostScriptUserParameterKeys.MemoryThreshold:
             {
                 return CreateMemoryThreshold(((PostScriptInteger)value).IntegerValue);
             }

@@ -9,66 +9,19 @@ namespace PdfPixel.PostScript;
 // a program defines works like the standard ones.
 public partial class PostScriptEvaluator
 {
-    /// <summary>
-    /// The PostScript resource category name used when registering and looking up font resources
-    /// via the definefont and findresource operators.
-    /// </summary>
-    public const string FontResourceCategory = PostScriptResources.FontCategory;
-
     // A resource that a program has defined.
     private const int DefinedResourceStatus = 0;
     private const int UnknownResourceSize = -1;
 
     /// <summary>
-    /// Adds or overrides a resource in local memory, and its category when there is none.
+    /// Gets the resources the evaluated programs have defined.
     /// </summary>
-    public void SetResourceValue(string category, string name, PostScriptToken value)
-    {
-        if (string.IsNullOrWhiteSpace(category) || string.IsNullOrWhiteSpace(name) || value == null)
-        {
-            return;
-        }
-
-        _state.Resources.AddCategory(category, instanceType: null);
-        _state.Resources.Define(new PostScriptLiteralName(category), new PostScriptLiteralName(name), value, isGlobal: false);
-    }
-
-    /// <summary>
-    /// Retrieves a resource, the local one when there is a global one of the same name, or null if not found.
-    /// </summary>
-    public PostScriptToken? GetResourceValue(string category, string name)
-    {
-        if (string.IsNullOrWhiteSpace(category) || string.IsNullOrWhiteSpace(name))
-        {
-            return null;
-        }
-
-        return _state.Resources.Find(new PostScriptLiteralName(category), new PostScriptLiteralName(name), isGlobalOnly: false);
-    }
-
-    /// <summary>
-    /// Returns a new dictionary of all resources of a category, local and global, or null if there is no such category.
-    /// </summary>
-    public PostScriptDictionary? GetResourceCategory(string category)
-    {
-        if (string.IsNullOrWhiteSpace(category))
-        {
-            return null;
-        }
-
-        PostScriptLiteralName name = new(category);
-
-        return (_state.Resources.HasCategory(name)) ? _state.Resources.GetInstances(name, isGlobalOnly: false) : null;
-    }
+    public PostScriptResources Resources => _state.Resources;
 
     private static PostScriptToken PopResourceCategory(PostScriptExecutionState state)
     {
         PostScriptToken category = state.Stack.Pop();
-
-        if (!state.Resources.HasCategory(category))
-        {
-            throw new PostScriptException(PostScriptError.Undefined, "resource category not found: " + category);
-        }
+        state.Resources.EnsureCategory(category);
 
         return category;
     }
@@ -101,7 +54,7 @@ public partial class PostScriptEvaluator
             return;
         }
 
-        state.Stack.Push(state.Resources.Define(new PostScriptLiteralName(FontResourceCategory), key, font, state.IsGlobalAllocation));
+        state.Stack.Push(state.Resources.Define(new PostScriptLiteralName(PostScriptResourceCategories.Font), key, font, state.IsGlobalAllocation));
     }
 
     private static void DefineResourceOperator(PostScriptExecutionState state)

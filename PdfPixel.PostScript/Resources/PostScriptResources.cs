@@ -1,4 +1,6 @@
+using PdfPixel.PostScript.Names;
 using PdfPixel.PostScript.Tokens;
+using System;
 
 namespace PdfPixel.PostScript.Resources;
 
@@ -6,91 +8,84 @@ namespace PdfPixel.PostScript.Resources;
 /// Named resources by their categories, the local definitions apart from the global ones.
 /// A category itself is a global instance of the category Category.
 /// </summary>
-internal sealed class PostScriptResources
+public sealed class PostScriptResources
 {
-    public const string FontCategory = "Font";
+    private static readonly PostScriptLiteralName _categoryCategory = new(PostScriptResourceCategories.Category);
 
-    private const string CategoryCategory = "Category";
-    private const string InstanceTypeKey = "InstanceType";
+    private static readonly PostScriptLiteralName _fontCategory = new(PostScriptResourceCategories.Font);
 
-    private const string DictionaryType = "dicttype";
-    private const string ArrayType = "arraytype";
-    private const string NameType = "nametype";
-    private const string StringType = "stringtype";
-    private const string IntegerType = "integertype";
-
-    private static readonly PostScriptLiteralName _categoryCategory = new(CategoryCategory);
+    private readonly PostScriptDictionary _systemDictionary;
 
     // Dictionaries of the instances by the names of their categories.
     private readonly PostScriptDictionary _globalDefinitions = new();
 
-    public PostScriptResources()
+    // All fonts, local and global.
+    private readonly PostScriptDictionary _fonts = new();
+
+    /// <summary>
+    /// Initializes the standard categories, and the font directories in the system dictionary.
+    /// </summary>
+    internal PostScriptResources(PostScriptDictionary systemDictionary)
     {
+        _systemDictionary = systemDictionary;
         _globalDefinitions.SharedValue.IsGlobal = true;
 
         // PLRM, Table 3.7.
-        AddCategory(FontCategory, DictionaryType);
-        AddCategory("CIDFont", DictionaryType);
-        AddCategory("CMap", DictionaryType);
-        AddCategory("FontSet", DictionaryType);
-        AddCategory("Encoding", ArrayType);
-        AddCategory("Form", DictionaryType);
-        AddCategory("Pattern", DictionaryType);
-        AddCategory("ProcSet", DictionaryType);
-        AddCategory("ColorSpace", ArrayType);
-        AddCategory("Halftone", DictionaryType);
-        AddCategory("ColorRendering", DictionaryType);
-        AddCategory("IdiomSet", DictionaryType);
-        AddCategory("InkParams", DictionaryType);
-        AddCategory("TrapParams", DictionaryType);
-        AddCategory("OutputDevice", DictionaryType);
-        AddCategory("ControlLanguage", DictionaryType);
-        AddCategory("Localization", DictionaryType);
-        AddCategory("PDL", DictionaryType);
-        AddCategory("HWOptions", DictionaryType);
+        AddCategory(PostScriptResourceCategories.Font, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategories.CidFont, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategories.CMap, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategories.FontSet, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategories.Encoding, PostScriptTypeNames.Array);
+        AddCategory(PostScriptResourceCategories.Form, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategories.Pattern, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategories.ProcedureSet, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategories.ColorSpace, PostScriptTypeNames.Array);
+        AddCategory(PostScriptResourceCategories.Halftone, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategories.ColorRendering, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategories.IdiomSet, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategories.InkParameters, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategories.TrapParameters, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategories.OutputDevice, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategories.ControlLanguage, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategories.Localization, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategories.PageDescriptionLanguage, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategories.HardwareOptions, PostScriptTypeNames.Dictionary);
 
         // PLRM, Table 3.8.
-        AddCategory("Filter", NameType);
-        AddCategory("ColorSpaceFamily", NameType);
-        AddCategory("Emulator", NameType);
-        AddCategory("IODevice", StringType);
-        AddCategory("ColorRenderingType", IntegerType);
-        AddCategory("FMapType", IntegerType);
-        AddCategory("FontType", IntegerType);
-        AddCategory("FormType", IntegerType);
-        AddCategory("HalftoneType", IntegerType);
-        AddCategory("ImageType", IntegerType);
-        AddCategory("PatternType", IntegerType);
-        AddCategory("FunctionType", IntegerType);
-        AddCategory("ShadingType", IntegerType);
-        AddCategory("TrappingType", IntegerType);
+        AddCategory(PostScriptResourceCategories.Filter, PostScriptTypeNames.Name);
+        AddCategory(PostScriptResourceCategories.ColorSpaceFamily, PostScriptTypeNames.Name);
+        AddCategory(PostScriptResourceCategories.Emulator, PostScriptTypeNames.Name);
+        AddCategory(PostScriptResourceCategories.IODevice, PostScriptTypeNames.String);
+        AddCategory(PostScriptResourceCategories.ColorRenderingType, PostScriptTypeNames.Integer);
+        AddCategory(PostScriptResourceCategories.FMapType, PostScriptTypeNames.Integer);
+        AddCategory(PostScriptResourceCategories.FontType, PostScriptTypeNames.Integer);
+        AddCategory(PostScriptResourceCategories.FormType, PostScriptTypeNames.Integer);
+        AddCategory(PostScriptResourceCategories.HalftoneType, PostScriptTypeNames.Integer);
+        AddCategory(PostScriptResourceCategories.ImageType, PostScriptTypeNames.Integer);
+        AddCategory(PostScriptResourceCategories.PatternType, PostScriptTypeNames.Integer);
+        AddCategory(PostScriptResourceCategories.FunctionType, PostScriptTypeNames.Integer);
+        AddCategory(PostScriptResourceCategories.ShadingType, PostScriptTypeNames.Integer);
+        AddCategory(PostScriptResourceCategories.TrappingType, PostScriptTypeNames.Integer);
 
         // PLRM, Table 3.9.
-        AddCategory(CategoryCategory, DictionaryType);
-        AddCategory("Generic", instanceType: null);
+        AddCategory(PostScriptResourceCategories.Category, PostScriptTypeNames.Dictionary);
+        AddCategory(PostScriptResourceCategories.Generic, instanceType: null);
 
-        PostScriptLiteralName fontCategory = new(FontCategory);
-        LocalFonts = GetDefinitions(LocalDefinitions, fontCategory);
-        LocalFonts.WithAccess(PostScriptAccess.ReadOnly);
-        GlobalFonts = GetDefinitions(_globalDefinitions, fontCategory);
-        GlobalFonts.WithAccess(PostScriptAccess.ReadOnly);
+        PostScriptToken globalFonts = GetDefinitions(_globalDefinitions, _fontCategory).WithAccess(PostScriptAccess.ReadOnly);
+        _systemDictionary.SetValue(PostScriptSystemNames.GlobalFontDirectory, globalFonts);
+        _systemDictionary.SetValue(PostScriptSystemNames.SharedFontDirectory, globalFonts);
+        UpdateFontDirectory(isGlobalOnly: false);
     }
 
     /// <summary>
     /// Gets everything restoring local memory resets: dictionaries of the instances by the names of their categories.
     /// </summary>
-    public PostScriptDictionary LocalDefinitions { get; } = new();
+    internal PostScriptDictionary LocalDefinitions { get; } = new();
 
     /// <summary>
-    /// Gets the fonts defined in local memory. Programs can only read the dictionary.
+    /// Returns whether a category exists.
     /// </summary>
-    public PostScriptDictionary LocalFonts { get; }
-
-    /// <summary>
-    /// Gets the fonts defined in global memory. Programs can only read the dictionary.
-    /// </summary>
-    public PostScriptDictionary GlobalFonts { get; }
-
+    /// <param name="category">The name of the category.</param>
     public bool HasCategory(PostScriptToken category) => FindCategory(category) != null;
 
     /// <summary>
@@ -98,7 +93,7 @@ internal sealed class PostScriptResources
     /// </summary>
     /// <param name="name">The name of the category.</param>
     /// <param name="instanceType">The name of the type of its instances; null for any type.</param>
-    public void AddCategory(string name, string? instanceType)
+    internal void AddCategory(string name, string? instanceType)
     {
         PostScriptLiteralName category = new(name);
 
@@ -112,7 +107,7 @@ internal sealed class PostScriptResources
 
         if (instanceType != null)
         {
-            implementation.SetValue(InstanceTypeKey, new PostScriptLiteralName(instanceType));
+            implementation.SetValue(PostScriptResourceKeys.InstanceType, new PostScriptLiteralName(instanceType));
         }
 
         Define(_categoryCategory, category, implementation, isGlobal: true);
@@ -121,41 +116,74 @@ internal sealed class PostScriptResources
     /// <summary>
     /// Returns the name of the type the instances of a category must have; null when they can have any type.
     /// </summary>
-    public PostScriptToken? FindInstanceType(PostScriptToken category) => FindCategory(category)?.Find(InstanceTypeKey);
+    /// <param name="category">The name of the category.</param>
+    internal PostScriptToken? FindInstanceType(PostScriptToken category) => FindCategory(category)?.Find(PostScriptResourceKeys.InstanceType);
 
     /// <summary>
     /// Finds an instance: a local definition first, unless only the global ones are visible.
     /// </summary>
+    /// <param name="category">The name of the category.</param>
+    /// <param name="key">The key of the instance.</param>
+    /// <param name="isGlobalOnly">Whether local definitions are ignored.</param>
+    /// <returns>The instance; null when there is none.</returns>
     public PostScriptToken? Find(PostScriptToken category, PostScriptToken key, bool isGlobalOnly)
     {
-        PostScriptToken? localInstance = isGlobalOnly ? null : FindDefinition(LocalDefinitions, category, key);
-        return localInstance ?? FindDefinition(_globalDefinitions, category, key);
+        PostScriptToken? localInstance = isGlobalOnly ? null : FindDefinitions(LocalDefinitions, category)?.Find(key);
+        return localInstance ?? FindDefinitions(_globalDefinitions, category)?.Find(key);
     }
 
     /// <summary>
-    /// Returns a new dictionary of all visible instances of a category.
+    /// Returns a new dictionary of all visible instances of a category, empty when there are none.
     /// </summary>
+    /// <param name="category">The name of the category.</param>
+    /// <param name="isGlobalOnly">Whether local definitions are ignored.</param>
     public PostScriptDictionary GetInstances(PostScriptToken category, bool isGlobalOnly)
     {
         PostScriptDictionary instances = new();
-        instances.CopyFrom(GetDefinitions(_globalDefinitions, category));
+        PostScriptDictionary? globalInstances = FindDefinitions(_globalDefinitions, category);
+        PostScriptDictionary? localInstances = isGlobalOnly ? null : FindDefinitions(LocalDefinitions, category);
 
-        if (!isGlobalOnly)
+        if (globalInstances != null)
         {
-            // A local definition hides the global one of the same key.
-            instances.CopyFrom(GetDefinitions(LocalDefinitions, category));
+            instances.CopyFrom(globalInstances);
+        }
+
+        // A local definition hides the global one of the same key.
+        if (localInstances != null)
+        {
+            instances.CopyFrom(localInstances);
         }
 
         return instances;
     }
 
     /// <summary>
-    /// Makes an object a read-only instance of an existing category. A global definition replaces a local one, too.
+    /// Makes an object a read-only instance of a category. A global definition replaces a local one, too.
     /// </summary>
+    /// <param name="category">The name of the category.</param>
+    /// <param name="key">The key of the instance.</param>
+    /// <param name="instance">The object.</param>
+    /// <param name="isGlobal">Whether the instance is defined in global memory, which can hold only global and simple objects.</param>
     /// <returns>The read-only instance.</returns>
+    /// <exception cref="PostScriptException">There is no such category, or the instance cannot be stored.</exception>
     public PostScriptToken Define(PostScriptToken category, PostScriptToken key, PostScriptToken instance, bool isGlobal)
     {
+        if (category == null)
+        {
+            throw new ArgumentNullException(nameof(category));
+        }
+
+        if (instance == null)
+        {
+            throw new ArgumentNullException(nameof(instance));
+        }
+
         bool isCategory = category.EqualsToken(_categoryCategory);
+
+        if (!isCategory)
+        {
+            EnsureCategory(category);
+        }
 
         if (isCategory && !isGlobal)
         {
@@ -167,7 +195,7 @@ internal sealed class PostScriptResources
 
         if (isCategory && instance is PostScriptDictionary implementation)
         {
-            implementation.Store(_categoryCategory, PostScriptDictionary.GetKey(key));
+            implementation.Store(new PostScriptLiteralName(PostScriptResourceKeys.Category), PostScriptDictionary.GetKey(key));
         }
 
         PostScriptToken readOnlyInstance = instance.WithAccess(PostScriptAccess.ReadOnly);
@@ -175,35 +203,86 @@ internal sealed class PostScriptResources
 
         if (isGlobal)
         {
-            GetDefinitions(LocalDefinitions, category).Discard(key);
+            FindDefinitions(LocalDefinitions, category)?.Discard(key);
+        }
+
+        if (category.EqualsToken(_fontCategory))
+        {
+            UpdateFonts();
         }
 
         return readOnlyInstance;
     }
 
     /// <summary>
-    /// Removes the local definition of an instance and, when asked for, the global one.
+    /// Removes the local definition of an instance and, when asked for, the global one. Does nothing when there is none.
     /// </summary>
+    /// <param name="category">The name of the category.</param>
+    /// <param name="key">The key of the instance.</param>
+    /// <param name="isGlobal">Whether the global definition is removed, too.</param>
     public void Undefine(PostScriptToken category, PostScriptToken key, bool isGlobal)
     {
-        GetDefinitions(LocalDefinitions, category).Discard(key);
+        if (category == null)
+        {
+            throw new ArgumentNullException(nameof(category));
+        }
+
+        FindDefinitions(LocalDefinitions, category)?.Discard(key);
 
         if (isGlobal)
         {
-            GetDefinitions(_globalDefinitions, category).Discard(key);
+            FindDefinitions(_globalDefinitions, category)?.Discard(key);
+        }
+
+        if (category.EqualsToken(_fontCategory))
+        {
+            UpdateFonts();
         }
     }
 
+    /// <summary>
+    /// Sets FontDirectory to the visible fonts, after the allocation mode has changed or local memory is restored.
+    /// </summary>
+    /// <param name="isGlobalOnly">Whether only global fonts are visible.</param>
+    internal void UpdateFontDirectory(bool isGlobalOnly)
+    {
+        UpdateFonts();
+
+        PostScriptDictionary fonts = isGlobalOnly ? GetDefinitions(_globalDefinitions, _fontCategory) : _fonts;
+        _systemDictionary.Store(new PostScriptLiteralName(PostScriptSystemNames.FontDirectory), fonts);
+    }
+
+    /// <summary>
+    /// Throws when a category does not exist.
+    /// </summary>
+    internal void EnsureCategory(PostScriptToken category)
+    {
+        if (!HasCategory(category))
+        {
+            throw new PostScriptException(PostScriptError.Undefined, "resource category not found: " + category);
+        }
+    }
+
+    // A program can keep the dictionary, so its entries are replaced and not the dictionary.
+    private void UpdateFonts()
+    {
+        PostScriptDictionary fonts = GetInstances(_fontCategory, isGlobalOnly: false);
+        fonts.WithAccess(PostScriptAccess.ReadOnly);
+        _fonts.SharedValue.Restore(fonts.SharedValue);
+    }
+
     private PostScriptDictionary? FindCategory(PostScriptToken category)
-        => FindDefinition(_globalDefinitions, _categoryCategory, category) as PostScriptDictionary;
+        => FindDefinitions(_globalDefinitions, _categoryCategory)?.Find(category) as PostScriptDictionary;
 
-    private static PostScriptToken? FindDefinition(PostScriptDictionary allDefinitions, PostScriptToken category, PostScriptToken key)
-        => (allDefinitions.Find(category) as PostScriptDictionary)?.Find(key);
+    private static PostScriptDictionary? FindDefinitions(PostScriptDictionary allDefinitions, PostScriptToken category)
+        => allDefinitions.Find(category) as PostScriptDictionary;
 
-    // Restoring local memory can remove the local dictionary of a category that still exists.
+    // A category has a dictionary of its instances only after the first one, and restoring local memory can remove it.
     private static PostScriptDictionary GetDefinitions(PostScriptDictionary allDefinitions, PostScriptToken category)
     {
-        if (allDefinitions.Find(category) is not PostScriptDictionary definitions)
+        PostScriptDictionary? definitions = FindDefinitions(allDefinitions, category);
+
+        if (definitions == null)
         {
             definitions = new PostScriptDictionary();
             definitions.SharedValue.IsGlobal = allDefinitions.IsGlobal;

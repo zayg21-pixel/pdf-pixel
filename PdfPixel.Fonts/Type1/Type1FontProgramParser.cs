@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Fonts.Encodings;
 using PdfPixel.PostScript;
+using PdfPixel.PostScript.Resources;
 using PdfPixel.PostScript.Tokens;
 using System;
 using System.IO;
@@ -41,8 +42,9 @@ public static class Type1FontProgramParser
 
         evaluator.Evaluate(new PostScriptFile(program));
 
-        PostScriptDictionary? fonts = evaluator.GetResourceCategory(PostScriptEvaluator.FontResourceCategory);
-        var fontDictionary = fonts?.Entries.Values.FirstOrDefault() as PostScriptDictionary;
+        PostScriptLiteralName fontCategory = new(PostScriptResourceCategories.Font);
+        PostScriptDictionary fonts = evaluator.Resources.GetInstances(fontCategory, isGlobalOnly: false);
+        var fontDictionary = fonts.Entries.Values.FirstOrDefault() as PostScriptDictionary;
 
         if (fontDictionary == null)
         {

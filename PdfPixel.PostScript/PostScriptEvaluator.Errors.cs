@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using PdfPixel.PostScript.Names;
 using PdfPixel.PostScript.Tokenization;
 using PdfPixel.PostScript.Tokens;
 
@@ -6,13 +7,6 @@ namespace PdfPixel.PostScript;
 
 public partial class PostScriptEvaluator
 {
-    private const string HandleErrorName = "handleerror";
-    private const string NewErrorKey = "newerror";
-    private const string ErrorNameKey = "errorname";
-    private const string CommandKey = "command";
-    private const string ErrorInformationKey = "errorinfo";
-    private const string RecordStacksKey = "recordstacks";
-
     // PLRM, section 8.1.
     private static readonly string[] _errorNames =
     [
@@ -58,27 +52,27 @@ public partial class PostScriptEvaluator
             _errorHandlers.SetValue(errorName, CreateErrorHandler(errorName));
         }
 
-        _errorHandlers.SetValue(HandleErrorName, new PostScriptBuiltInOperator(HandleErrorName));
+        _errorHandlers.SetValue(PostScriptSystemNames.HandleError, new PostScriptBuiltInOperator(PostScriptSystemNames.HandleError));
 
-        _errorRecord.SetValue(NewErrorKey, new PostScriptBoolean(false));
-        _errorRecord.SetValue(ErrorNameKey, PostScriptNull.Instance);
-        _errorRecord.SetValue(CommandKey, PostScriptNull.Instance);
-        _errorRecord.SetValue(ErrorInformationKey, PostScriptNull.Instance);
-        _errorRecord.SetValue(RecordStacksKey, new PostScriptBoolean(true));
-        _errorRecord.SetValue("binary", new PostScriptBoolean(false));
+        _errorRecord.SetValue(PostScriptErrorKeys.NewError, new PostScriptBoolean(false));
+        _errorRecord.SetValue(PostScriptErrorKeys.ErrorName, PostScriptNull.Instance);
+        _errorRecord.SetValue(PostScriptErrorKeys.Command, PostScriptNull.Instance);
+        _errorRecord.SetValue(PostScriptErrorKeys.ErrorInformation, PostScriptNull.Instance);
+        _errorRecord.SetValue(PostScriptErrorKeys.RecordStacks, new PostScriptBoolean(true));
+        _errorRecord.SetValue(PostScriptErrorKeys.Binary, new PostScriptBoolean(false));
 
-        _systemDict.SetValue("errordict", _errorHandlers);
-        _systemDict.SetValue("$error", _errorRecord);
+        _systemDict.SetValue(PostScriptSystemNames.ErrorDictionary, _errorHandlers);
+        _systemDict.SetValue(PostScriptSystemNames.ErrorRecord, _errorRecord);
 
         // The name in systemdict executes whatever the program has put into errordict.
         PostScriptProcedure executeHandler = new(
         [
             _errorHandlers,
-            new PostScriptLiteralName(HandleErrorName),
+            new PostScriptLiteralName(PostScriptSystemNames.HandleError),
             new PostScriptBuiltInOperator("get"),
             new PostScriptBuiltInOperator("exec")
         ]);
-        _systemDict.SetValue(HandleErrorName, executeHandler);
+        _systemDict.SetValue(PostScriptSystemNames.HandleError, executeHandler);
     }
 
     /// <summary>
@@ -129,16 +123,16 @@ public partial class PostScriptEvaluator
 
         state.SetGlobalAllocation(isGlobal: false);
 
-        _errorRecord.SetValue(NewErrorKey, new PostScriptBoolean(true));
-        _errorRecord.SetValue(ErrorNameKey, errorName);
-        _errorRecord.SetValue(CommandKey, command);
-        _errorRecord.SetValue(ErrorInformationKey, PostScriptNull.Instance);
+        _errorRecord.SetValue(PostScriptErrorKeys.NewError, new PostScriptBoolean(true));
+        _errorRecord.SetValue(PostScriptErrorKeys.ErrorName, errorName);
+        _errorRecord.SetValue(PostScriptErrorKeys.Command, command);
+        _errorRecord.SetValue(PostScriptErrorKeys.ErrorInformation, PostScriptNull.Instance);
 
-        if (_errorRecord.Find(RecordStacksKey) is PostScriptBoolean { BooleanValue: true })
+        if (_errorRecord.Find(PostScriptErrorKeys.RecordStacks) is PostScriptBoolean { BooleanValue: true })
         {
-            _errorRecord.SetValue("ostack", new PostScriptArray(state.Stack.ToArray()));
-            _errorRecord.SetValue("estack", new PostScriptArray(state.ExecutedObjects.ToArray()));
-            _errorRecord.SetValue("dstack", new PostScriptArray(state.Dictionaries.ToArray()));
+            _errorRecord.SetValue(PostScriptErrorKeys.OperandStack, new PostScriptArray(state.Stack.ToArray()));
+            _errorRecord.SetValue(PostScriptErrorKeys.ExecutionStack, new PostScriptArray(state.ExecutedObjects.ToArray()));
+            _errorRecord.SetValue(PostScriptErrorKeys.DictionaryStack, new PostScriptArray(state.Dictionaries.ToArray()));
         }
 
         state.Status = PostScriptExecutionStatus.Stop;
@@ -149,14 +143,17 @@ public partial class PostScriptEvaluator
     /// </summary>
     private void HandleErrorOperator()
     {
-        if (_errorRecord.Find(NewErrorKey) is not PostScriptBoolean { BooleanValue: true })
+        if (_errorRecord.Find(PostScriptErrorKeys.NewError) is not PostScriptBoolean { BooleanValue: true })
         {
             return;
         }
 
-        _logger.LogWarning("PostScript error {ErrorName} in {Command}.", _errorRecord.Find(ErrorNameKey), _errorRecord.Find(CommandKey));
+        _logger.LogWarning(
+            "PostScript error {ErrorName} in {Command}.",
+            _errorRecord.Find(PostScriptErrorKeys.ErrorName),
+            _errorRecord.Find(PostScriptErrorKeys.Command));
 
-        _errorRecord.SetValue(NewErrorKey, new PostScriptBoolean(false));
-        _errorRecord.SetValue(ErrorInformationKey, PostScriptNull.Instance);
+        _errorRecord.SetValue(PostScriptErrorKeys.NewError, new PostScriptBoolean(false));
+        _errorRecord.SetValue(PostScriptErrorKeys.ErrorInformation, PostScriptNull.Instance);
     }
 }

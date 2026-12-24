@@ -1,3 +1,4 @@
+using PdfPixel.PostScript.Names;
 using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokenization;
 using PdfPixel.PostScript.Tokens;
@@ -13,19 +14,19 @@ public partial class PostScriptEvaluator
     {
         string typeName = operand switch
         {
-            PostScriptInteger => "integertype",
-            PostScriptReal => "realtype",
-            PostScriptBoolean => "booleantype",
-            PostScriptCollection { IsPacked: true } => "packedarraytype",
-            PostScriptCollection => "arraytype",
-            PostScriptString => "stringtype",
-            PostScriptDictionary => "dicttype",
-            PostScriptLiteralName or PostScriptExecutableName => "nametype",
-            PostScriptBuiltInOperator => "operatortype",
-            PostScriptFile => "filetype",
-            PostScriptMark => "marktype",
-            PostScriptNull => "nulltype",
-            PostScriptSave => "savetype",
+            PostScriptInteger => PostScriptTypeNames.Integer,
+            PostScriptReal => PostScriptTypeNames.Real,
+            PostScriptBoolean => PostScriptTypeNames.Boolean,
+            PostScriptCollection { IsPacked: true } => PostScriptTypeNames.PackedArray,
+            PostScriptCollection => PostScriptTypeNames.Array,
+            PostScriptString => PostScriptTypeNames.String,
+            PostScriptDictionary => PostScriptTypeNames.Dictionary,
+            PostScriptLiteralName or PostScriptExecutableName => PostScriptTypeNames.Name,
+            PostScriptBuiltInOperator => PostScriptTypeNames.Operator,
+            PostScriptFile => PostScriptTypeNames.File,
+            PostScriptMark => PostScriptTypeNames.Mark,
+            PostScriptNull => PostScriptTypeNames.Null,
+            PostScriptSave => PostScriptTypeNames.Save,
             _ => throw new InvalidOperationException("Unknown object type: " + operand.GetType().Name)
         };
 

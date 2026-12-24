@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.PostScript.Compiler;
+using PdfPixel.PostScript.Names;
 using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokenization;
 using PdfPixel.PostScript.Tokens;
@@ -46,17 +47,15 @@ public partial class PostScriptEvaluator
             _systemDict.SetValue(operatorName, new PostScriptBuiltInOperator(operatorName));
         }
 
-        _systemDict.SetValue("true", new PostScriptBoolean(true));
-        _systemDict.SetValue("false", new PostScriptBoolean(false));
-        _systemDict.SetValue("null", PostScriptNull.Instance);
+        _systemDict.SetValue(PostScriptSystemNames.True, new PostScriptBoolean(true));
+        _systemDict.SetValue(PostScriptSystemNames.False, new PostScriptBoolean(false));
+        _systemDict.SetValue(PostScriptSystemNames.Null, PostScriptNull.Instance);
 
-        _systemDict.SetValue("systemdict", _systemDict);
-        _systemDict.SetValue("globaldict", globalDictionary);
-        _systemDict.SetValue("shareddict", globalDictionary);
-        _systemDict.SetValue("userdict", userDictionary);
-        _systemDict.SetValue("statusdict", new PostScriptDictionary());
-        _systemDict.SetValue("GlobalFontDirectory", _state.Resources.GlobalFonts);
-        _systemDict.SetValue("SharedFontDirectory", _state.Resources.GlobalFonts);
+        _systemDict.SetValue(PostScriptSystemNames.SystemDictionary, _systemDict);
+        _systemDict.SetValue(PostScriptSystemNames.GlobalDictionary, globalDictionary);
+        _systemDict.SetValue(PostScriptSystemNames.SharedDictionary, globalDictionary);
+        _systemDict.SetValue(PostScriptSystemNames.UserDictionary, userDictionary);
+        _systemDict.SetValue(PostScriptSystemNames.StatusDictionary, new PostScriptDictionary());
 
         DefineSystemValues();
         DefineErrorDictionaries();

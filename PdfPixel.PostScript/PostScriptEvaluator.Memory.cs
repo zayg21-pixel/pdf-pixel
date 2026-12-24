@@ -1,3 +1,4 @@
+using PdfPixel.PostScript.Names;
 using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokens;
 
@@ -39,14 +40,14 @@ public partial class PostScriptEvaluator
 
         if (mode <= 0)
         {
-            state.UserParameters.SetValue(MemoryReclaimKey, new PostScriptInteger(mode));
+            state.UserParameters.SetValue(PostScriptUserParameterKeys.MemoryReclaim, new PostScriptInteger(mode));
         }
     }
 
     private static void SetMemoryThresholdOperator(PostScriptExecutionState state)
     {
         PostScriptInteger threshold = CreateMemoryThreshold(state.Stack.PopInteger());
-        state.UserParameters.SetValue(MemoryThresholdKey, threshold);
+        state.UserParameters.SetValue(PostScriptUserParameterKeys.MemoryThreshold, threshold);
     }
 
     private static PostScriptInteger CreateMemoryThreshold(int threshold)
