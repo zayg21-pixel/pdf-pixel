@@ -40,8 +40,6 @@ internal static class ImageUtilities
             throw new InvalidDataException($"{path} is not an 8-bit RGB PNG.");
         }
 
-        // TODO: Gold compares in one fixed layout; generalize it to compare snapshots in any layout instead of converting
-        // the stored RGB to the rendered RGBA here.
         PdfImageSamples pngRow = new(rows.Width, 1, PdfImageSampleFormat.Integer, BitsPerComponent, RgbChannels, isPremultiplied: false);
         PdfImageSamples samples = CreateRgbaSamples(rows.Width, rows.Height);
         PdfImageSamplesConverter converter = new(pngRow, samples);

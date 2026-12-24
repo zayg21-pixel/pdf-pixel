@@ -62,7 +62,7 @@ internal static class CmapSourceParser
 
     private static PdfCMap? ParseFile(string filePath, Dictionary<string, string> resolver, Dictionary<string, PdfCMap> resolverCache, ILoggerFactory loggerFactory)
     {
-        ReadOnlyMemory<byte> bytes = File.ReadAllBytes(filePath);
+        ReadOnlySpan<byte> bytes = File.ReadAllBytes(filePath);
         PdfCMap cmap = PdfCMapScanner.Scan(
             bytes,
             dependency => ResolveUseCmap(dependency.ToString(), resolver, resolverCache, loggerFactory)

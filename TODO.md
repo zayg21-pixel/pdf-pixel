@@ -65,23 +65,7 @@ Open items by project. Levels in brackets are the ones given in the code comment
 - Rework to the shape of `PdfPixel.Diagnostics`: a library and a CLI project
 - Remove the temporary `PDFPIXEL_TILE_SIZE` override ([PanelOpenDocument.cs](PdfPixel.PanelDiagnostics/Utilities/PanelOpenDocument.cs))
 
-## PdfPixel.Gold
-
-- Compare snapshots in any pixel layout ([ImageUtilities.cs](PdfPixel.Gold/Utilities/ImageUtilities.cs))
-
-## PdfPixel.ResourceGenerator
-
-- Does not build, which breaks the solution build and CI: `PdfCMapScanner.Scan` takes a span ([CmapSourceParser.cs](PdfPixel.ResourceGenerator/Cmaps/CmapSourceParser.cs), [CidToUnicodeFromPdfCMapGenerator.cs](PdfPixel.ResourceGenerator/Encodings/CidToUnicodeFromPdfCMapGenerator.cs))
-
-## PdfPixel.Tests
-
-- Split into dedicated test projects
-
 ## PdfPixel.Jpx.Test
 
 - [MEDIUM] Cover RGN ([JpxDecodingTests.cs](PdfPixel.Jpx.Test/JpxDecodingTests.cs))
 - [MEDIUM] Cover grayscale, 4-component, signed and non-8-bit images ([JpxDecodingTests.cs](PdfPixel.Jpx.Test/JpxDecodingTests.cs))
-
-## Solution
-
-- CA2000 (dispose objects before losing scope) is suppressed; improve the code instead ([.editorconfig](.editorconfig))

@@ -35,7 +35,7 @@ internal static class CidToUnicodeFromPdfCMapGenerator
 
             Console.WriteLine($"  Generating: {outputPath}");
 
-            ReadOnlyMemory<byte> bytes = File.ReadAllBytes(filePath);
+            ReadOnlySpan<byte> bytes = File.ReadAllBytes(filePath);
             PdfCMap cmap = PdfCMapScanner.Scan(bytes, _ => null);
 
             Dictionary<uint, string> cidToUnicode = BuildCidToUnicode(cmap);
