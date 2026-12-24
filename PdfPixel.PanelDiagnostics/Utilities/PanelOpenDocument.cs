@@ -46,14 +46,6 @@ internal sealed class PanelOpenDocument : IDisposable
         Context = new PdfPanelContext(_panelDocument, tileLog);
         Context.Tiles.TilesChanged += tileLog.OnTilesChanged;
 
-        // TODO: temporary tile size override for the retained-memory investigation, remove when done.
-        string? tileSize = Environment.GetEnvironmentVariable("PDFPIXEL_TILE_SIZE");
-
-        if (tileSize != null)
-        {
-            Context.Renderer.TileSize = int.Parse(tileSize, System.Globalization.CultureInfo.InvariantCulture);
-        }
-
         if (placeholders)
         {
             _placeholders = new PanelPlaceholders(clock, new PanelThumbnailTargetFactory(thumbnailDirectory?.FullName));

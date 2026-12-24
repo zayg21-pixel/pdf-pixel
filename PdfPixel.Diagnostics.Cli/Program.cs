@@ -31,12 +31,6 @@ internal sealed class Program
 
     private static int Main(string[] args)
     {
-        // TODO: Temporary hook for FontResolutionCheck; remove with it.
-        if (args.Length > 0 && args[0] == "--font-resolution")
-        {
-            return FontResolutionCheck.Run();
-        }
-
         Argument<FileInfo> pdfArgument = new("pdf")
         {
             Description = "Path to the PDF to process."

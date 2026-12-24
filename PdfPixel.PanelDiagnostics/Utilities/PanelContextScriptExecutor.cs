@@ -13,7 +13,7 @@ namespace PdfPixel.PanelDiagnostics.Utilities;
 /// to 32 megabytes before each, as the WPF demo's tab reads them. With placeholders, the thumbnails of the visible
 /// pages are requested after every render, as a host drawing them as placeholders does.
 /// </summary>
-internal sealed class PanelContextScriptExecutor : PanelScriptExecutor
+public sealed class PanelContextScriptExecutor : PanelScriptExecutor
 {
     private const int DefaultPanelWidth = 1280;
     private const int DefaultPanelHeight = 960;

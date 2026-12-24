@@ -31,8 +31,10 @@
     <File Path="Version.txt" />
   </Folder>
   <Folder Name="/Tools/">
+    <Project Path="PdfPixel.Diagnostics.Cli/PdfPixel.Diagnostics.Cli.csproj" />
     <Project Path="PdfPixel.Diagnostics/PdfPixel.Diagnostics.csproj" />
     <Project Path="PdfPixel.Gold/PdfPixel.Gold.csproj" />
+    <Project Path="PdfPixel.PanelDiagnostics.Cli/PdfPixel.PanelDiagnostics.Cli.csproj" />
     <Project Path="PdfPixel.PanelDiagnostics/PdfPixel.PanelDiagnostics.csproj" />
     <Project Path="PdfPixel.ResourceGenerator/PdfPixel.ResourceGenerator.csproj" />
   </Folder>

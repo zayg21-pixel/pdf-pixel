@@ -52,19 +52,6 @@ Open items by project. Levels in brackets are the ones given in the code comment
 - Migrate to raster targets (does not build now)
 - Return both projects to `PdfPixel.slnx` and CI
 
-## PdfPixel.Diagnostics
-
-- Remove the temporary issue17190 memory probe ([MemorySampler.cs](PdfPixel.Diagnostics/MemorySampler.cs))
-
-## PdfPixel.Diagnostics.Cli
-
-- Remove the temporary font resolution check ([FontResolutionCheck.cs](PdfPixel.Diagnostics.Cli/FontResolutionCheck.cs)) and its hook ([Program.cs](PdfPixel.Diagnostics.Cli/Program.cs))
-
-## PdfPixel.PanelDiagnostics
-
-- Rework to the shape of `PdfPixel.Diagnostics`: a library and a CLI project
-- Remove the temporary `PDFPIXEL_TILE_SIZE` override ([PanelOpenDocument.cs](PdfPixel.PanelDiagnostics/Utilities/PanelOpenDocument.cs))
-
 ## PdfPixel.Jpx.Test
 
 - [MEDIUM] Cover RGN ([JpxDecodingTests.cs](PdfPixel.Jpx.Test/JpxDecodingTests.cs))
