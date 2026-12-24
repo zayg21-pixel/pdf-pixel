@@ -51,6 +51,29 @@ public partial class PostScriptEvaluator
         state.Dictionaries.Peek().SetValue(key, value);
     }
 
+    /// <summary>
+    /// Replaces the value of a key in the topmost dictionary that holds it, or defines it in the current one.
+    /// </summary>
+    private static void StoreOperator(PostScriptExecutionState state)
+    {
+        PostScriptOperandStack stack = state.Stack;
+        stack.Ensure(2);
+        PostScriptToken value = stack.Pop();
+        PostScriptToken key = stack.Pop();
+        PostScriptDictionary dictionary = state.Dictionaries.FindDictionary(key) ?? state.Dictionaries.Peek();
+
+        dictionary.SetValue(key, value);
+    }
+
+    private static void UndefOperator(PostScriptOperandStack stack)
+    {
+        stack.Ensure(2);
+        PostScriptToken key = stack.Pop();
+        PostScriptDictionary dictionary = stack.PopOfType<PostScriptDictionary>();
+
+        dictionary.Remove(key);
+    }
+
     private static void InternalDictOperator(PostScriptExecutionState state)
     {
         if (state.Stack.PopInteger() != InternalDictionaryKey)

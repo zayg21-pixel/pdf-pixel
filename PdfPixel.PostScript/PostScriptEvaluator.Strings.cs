@@ -93,7 +93,7 @@ public partial class PostScriptEvaluator
         if (token != null)
         {
             stack.Push(text.GetInterval(position, text.Length - position));
-            stack.Push(ApplyPacking(token, state));
+            stack.Push(CompleteReadObject(token, state));
         }
 
         stack.Push(new PostScriptBoolean(token != null));

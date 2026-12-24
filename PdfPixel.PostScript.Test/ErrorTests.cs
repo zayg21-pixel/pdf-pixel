@@ -70,6 +70,7 @@ public class ErrorTests
     [InlineData("errordict /typecheck {pop pop pop 42} put 5 {1} forall {exit} stopped $error /errorname get", "42 true /invalidexit")]
     [InlineData("errordict /execstackoverflow {pop 5 stop} put /f {f 1} def {f} stopped", "5 true")]
     [InlineData("errordict /syntaxerror {type} put (1 {2) cvx exec 8", "1 stringtype 8")]
+    [InlineData("errordict /undefined {type} put (5 //nosuchname 6) cvx exec", "5 nametype 6")]
     [InlineData("save errordict /typecheck {pop pop pop 42} put restore {1 true add} stopped", "1 true true")]
     public void Result(string program, string operands) => Assert.Equal(operands, PostScriptProgram.Run(program));
 
@@ -106,6 +107,8 @@ public class ErrorTests
     [InlineData("true 1 add", "typecheck", "Operator: --add--")]
     [InlineData("(abc) cvi", "typecheck", "Operator: --cvi--")]
 
+    [InlineData("//nosuchname", "undefined", "ExecutableName: {nosuchname}")]
+    [InlineData("{1 {//nosuchname}}", "undefined", "ExecutableName: {nosuchname}")]
     [InlineData("1 dict /a get", "undefined", "Operator: --get--")]
     [InlineData("/F /NoSuchCategory findresource", "undefined", "Operator: --findresource--")]
 

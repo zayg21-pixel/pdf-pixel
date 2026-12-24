@@ -331,6 +331,21 @@ public enum PostScriptOperator
     Def,
 
     /// <summary>
+    /// The <c>store</c> operator.
+    /// </summary>
+    Store,
+
+    /// <summary>
+    /// The <c>undef</c> operator.
+    /// </summary>
+    Undef,
+
+    /// <summary>
+    /// The <c>cleardictstack</c> operator.
+    /// </summary>
+    ClearDictStack,
+
+    /// <summary>
     /// The <c>put</c> operator.
     /// </summary>
     Put,
@@ -409,16 +424,6 @@ public enum PostScriptOperator
     /// The <c>resourceforall</c> operator.
     /// </summary>
     ResourceForAll,
-
-    /// <summary>
-    /// The <c>systemdict</c> operator.
-    /// </summary>
-    SystemDict,
-
-    /// <summary>
-    /// The <c>userdict</c> operator.
-    /// </summary>
-    UserDict,
 
     /// <summary>
     /// The <c>readonly</c> operator.

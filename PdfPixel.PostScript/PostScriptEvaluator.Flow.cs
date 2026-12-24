@@ -184,12 +184,81 @@ public partial class PostScriptEvaluator
 
         for (int i = 0; i < tokens.Count && state.Status == PostScriptExecutionStatus.Running; i++)
         {
-            EvaluateToken(ApplyPacking(tokens[i], state), state);
+            EvaluateReadObject(tokens[i], state);
         }
 
         HandleTokenizationError(tokenizer, text, state);
 
         state.ExecutedObjects.Pop();
+    }
+
+    private void EvaluateReadObject(PostScriptToken token, PostScriptExecutionState state)
+    {
+        PostScriptToken completedToken;
+
+        try
+        {
+            completedToken = CompleteReadObject(token, state);
+        }
+        catch (PostScriptException error)
+        {
+            HandleError(error, error.Command ?? token, state);
+            return;
+        }
+
+        EvaluateToken(completedToken, state);
+    }
+
+    /// <summary>
+    /// Completes an object of program text with what depends on the state in which the program reaches it:
+    /// the values of immediately evaluated names and the packing of procedures.
+    /// </summary>
+    private static PostScriptToken CompleteReadObject(PostScriptToken token, PostScriptExecutionState state)
+    {
+        if (token is PostScriptImmediateName name)
+        {
+            return FindImmediateValue(name, state);
+        }
+
+        if (token is not PostScriptProcedure procedure)
+        {
+            return token;
+        }
+
+        Stack<PostScriptProcedure> pending = [];
+        pending.Push(procedure);
+
+        while (pending.Count > 0)
+        {
+            Span<PostScriptToken> elements = pending.Pop().Elements;
+
+            for (int i = 0; i < elements.Length; i++)
+            {
+                if (elements[i] is PostScriptImmediateName elementName)
+                {
+                    elements[i] = FindImmediateValue(elementName, state);
+                }
+                else if (elements[i] is PostScriptProcedure nested)
+                {
+                    elements[i] = (state.ArrayPacking) ? nested.ToPacked() : nested;
+                    pending.Push(nested);
+                }
+            }
+        }
+
+        return (state.ArrayPacking) ? procedure.ToPacked() : procedure;
+    }
+
+    private static PostScriptToken FindImmediateValue(PostScriptImmediateName name, PostScriptExecutionState state)
+    {
+        PostScriptToken? value = state.Dictionaries.FindValue(name.Name);
+
+        if (value == null)
+        {
+            throw new PostScriptException(PostScriptError.Undefined, "immediately evaluated name without a value") { Command = name.Name };
+        }
+
+        return value;
     }
 
     /// <summary>

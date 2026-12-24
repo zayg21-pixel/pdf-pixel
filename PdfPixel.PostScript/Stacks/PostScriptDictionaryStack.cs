@@ -35,6 +35,17 @@ internal sealed class PostScriptDictionaryStack : PostScriptStack<PostScriptDict
     }
 
     /// <summary>
+    /// Removes all dictionaries except for the permanent ones.
+    /// </summary>
+    public void Clear()
+    {
+        while (Count > _permanentCount)
+        {
+            Pop();
+        }
+    }
+
+    /// <summary>
     /// Finds the topmost dictionary that holds a key.
     /// </summary>
     /// <param name="key">Any object.</param>

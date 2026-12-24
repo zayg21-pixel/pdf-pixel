@@ -21,7 +21,6 @@ public partial class PostScriptEvaluator
 
     private readonly PostScriptDictionary _systemDict = new();
     private readonly PostScriptDictionary _resources = new();
-    private readonly PostScriptDictionary _userDict = new();
 
     // The values of errordict and $error.
     private readonly PostScriptDictionary _errorHandlers = new();
@@ -37,7 +36,11 @@ public partial class PostScriptEvaluator
     public PostScriptEvaluator(ILogger<PostScriptEvaluator> logger)
     {
         _logger = logger;
-        _state = new PostScriptExecutionState(_systemDict, _userDict, new PostScriptDictionary(InternalDictionaryCapacity), _resources);
+
+        PostScriptDictionary globalDictionary = new();
+        PostScriptDictionary userDictionary = new();
+        PostScriptDictionary internalDictionary = new(InternalDictionaryCapacity);
+        _state = new PostScriptExecutionState(_systemDict, globalDictionary, userDictionary, internalDictionary, _resources);
 
         foreach (string operatorName in PostScriptName.OperatorNames)
         {
@@ -47,6 +50,11 @@ public partial class PostScriptEvaluator
         _systemDict.SetValue("true", new PostScriptBoolean(true));
         _systemDict.SetValue("false", new PostScriptBoolean(false));
         _systemDict.SetValue("null", PostScriptNull.Instance);
+
+        _systemDict.SetValue("systemdict", _systemDict);
+        _systemDict.SetValue("globaldict", globalDictionary);
+        _systemDict.SetValue("userdict", userDictionary);
+        _systemDict.SetValue("statusdict", new PostScriptDictionary());
 
         DefineErrorDictionaries();
 
@@ -114,7 +122,7 @@ public partial class PostScriptEvaluator
 
         for (int i = 0; i < tokens.Count && !_state.IsFileClosed && _state.Status == PostScriptExecutionStatus.Running; i++)
         {
-            EvaluateToken(ApplyPacking(tokens[i], _state), _state);
+            EvaluateReadObject(tokens[i], _state);
         }
 
         if (!_state.IsFileClosed)
@@ -184,7 +192,6 @@ public partial class PostScriptEvaluator
         {
             // TODO: [MEDIUM] implement the missing operators that need no files or graphics.
             // Can be implemented fully:
-            //   Dictionaries: store, undef, cleardictstack, globaldict, statusdict
             //   Fonts: findfont, undefinefont, scalefont, makefont, composefont, findencoding, ISOLatin1Encoding,
             //     GlobalFontDirectory, resourceforall
             //   Matrices: matrix, identmatrix, concatmatrix, invertmatrix, and with a matrix operand: scale, rotate, translate,

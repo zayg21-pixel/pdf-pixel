@@ -1,7 +1,6 @@
 using PdfPixel.PostScript.Stacks;
 using PdfPixel.PostScript.Tokens;
 using System;
-using System.Collections.Generic;
 
 namespace PdfPixel.PostScript;
 
@@ -48,35 +47,5 @@ public partial class PostScriptEvaluator
 
         objects.CopyTo(array.Elements);
         stack.Push(part);
-    }
-
-    /// <summary>
-    /// Returns an object read from program text as the current packing mode requires.
-    /// </summary>
-    private static PostScriptToken ApplyPacking(PostScriptToken token, PostScriptExecutionState state)
-    {
-        if (!state.ArrayPacking || token is not PostScriptProcedure procedure)
-        {
-            return token;
-        }
-
-        Stack<PostScriptProcedure> pending = [];
-        pending.Push(procedure);
-
-        while (pending.Count > 0)
-        {
-            Span<PostScriptToken> tokens = pending.Pop().Elements;
-
-            for (int i = 0; i < tokens.Length; i++)
-            {
-                if (tokens[i] is PostScriptProcedure nested)
-                {
-                    tokens[i] = nested.ToPacked();
-                    pending.Push(nested);
-                }
-            }
-        }
-
-        return procedure.ToPacked();
     }
 }

@@ -16,18 +16,20 @@ internal sealed class PostScriptExecutionState
     /// Initializes the state before the first program.
     /// </summary>
     /// <param name="systemDictionary">The dictionary at the bottom of the dictionary stack.</param>
-    /// <param name="userDictionary">The dictionary above it.</param>
+    /// <param name="globalDictionary">The dictionary above it.</param>
+    /// <param name="userDictionary">The topmost dictionary the program cannot remove.</param>
     /// <param name="internalDictionary">The dictionary of the internaldict operator.</param>
     /// <param name="resources">The resource categories, each a dictionary of its instances.</param>
     public PostScriptExecutionState(
         PostScriptDictionary systemDictionary,
+        PostScriptDictionary globalDictionary,
         PostScriptDictionary userDictionary,
         PostScriptDictionary internalDictionary,
         PostScriptDictionary resources)
     {
         InternalDictionary = internalDictionary;
         Resources = resources;
-        Dictionaries = new PostScriptDictionaryStack(systemDictionary, userDictionary);
+        Dictionaries = new PostScriptDictionaryStack(systemDictionary, globalDictionary, userDictionary);
     }
 
     /// <summary>

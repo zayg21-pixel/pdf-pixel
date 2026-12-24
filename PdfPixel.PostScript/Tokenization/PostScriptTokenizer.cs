@@ -128,6 +128,11 @@ internal sealed class PostScriptTokenizer
                 _tokens.Add(new PostScriptExecutableName("<<"));
                 break;
             }
+            case '<' when position + 1 < data.Length && data[position + 1] == (byte)'~':
+            {
+                AddString(PostScriptStringReader.ReadBase85(data, ref position), "invalid base-85 string");
+                break;
+            }
             case '<':
             {
                 AddString(PostScriptStringReader.ReadHexadecimal(data, ref position), "invalid hexadecimal string");
@@ -144,6 +149,13 @@ internal sealed class PostScriptTokenizer
             {
                 _logger.LogWarning("Unexpected closing character in PostScript data at byte {Position}.", position);
                 position++;
+                break;
+            }
+            case '/' when IsDoubled(data, position):
+            {
+                position += 2;
+                _tokens.Add(new PostScriptImmediateName(PostScriptCharacters.ReadText(data, ref position)));
+                PostScriptCharacters.SkipSeparator(data, ref position);
                 break;
             }
             case '/':

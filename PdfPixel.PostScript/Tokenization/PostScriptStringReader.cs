@@ -5,6 +5,9 @@ namespace PdfPixel.PostScript.Tokenization;
 
 internal static class PostScriptStringReader
 {
+    // Digits of four bytes.
+    private const int Base85GroupLength = 5;
+
     /// <summary>
     /// Reads a string in parentheses. Returns null when it is not closed.
     /// </summary>
@@ -109,6 +112,99 @@ internal static class PostScriptStringReader
         }
 
         return characters.ToArray();
+    }
+
+    /// <summary>
+    /// Reads a base-85 string between &lt;~ and ~&gt;. Returns null when it is not closed or is malformed.
+    /// </summary>
+    public static byte[]? ReadBase85(in ReadOnlySpan<byte> data, ref int position)
+    {
+        position += 2;
+        List<byte> characters = [];
+        uint group = 0;
+        int digitCount = 0;
+
+        while (position < data.Length && data[position] != (byte)'~')
+        {
+            byte value = data[position];
+
+            if (value == (byte)'z' && digitCount == 0)
+            {
+                AddGroup(characters, 0, Base85GroupLength - 1);
+            }
+            else if (!PostScriptCharacters.IsWhitespace(value))
+            {
+                uint? extendedGroup = AppendBase85Digit(group, value);
+
+                if (extendedGroup == null)
+                {
+                    return null;
+                }
+
+                group = extendedGroup.Value;
+                digitCount++;
+
+                if (digitCount == Base85GroupLength)
+                {
+                    AddGroup(characters, group, Base85GroupLength - 1);
+                    group = 0;
+                    digitCount = 0;
+                }
+            }
+
+            position++;
+        }
+
+        // One digit is not enough for a byte.
+        if (position + 1 >= data.Length || data[position + 1] != (byte)'>' || digitCount == 1)
+        {
+            return null;
+        }
+
+        position += 2;
+
+        if (digitCount > 0)
+        {
+            // The last group has one byte less than digits. The missing digits are the highest ones, so the bytes are not rounded down.
+            for (int i = digitCount; i < Base85GroupLength; i++)
+            {
+                uint? extendedGroup = AppendBase85Digit(group, (byte)'u');
+
+                if (extendedGroup == null)
+                {
+                    return null;
+                }
+
+                group = extendedGroup.Value;
+            }
+
+            AddGroup(characters, group, digitCount - 1);
+        }
+
+        return characters.ToArray();
+    }
+
+    /// <summary>
+    /// Returns the value of a group with one more digit. Returns null when it is not a digit or does not fit into four bytes.
+    /// </summary>
+    private static uint? AppendBase85Digit(uint group, byte character)
+    {
+        if (character < (byte)'!' || character > (byte)'u')
+        {
+            return null;
+        }
+
+        var digit = (uint)(character - '!');
+
+        return (group > (uint.MaxValue - digit) / 85) ? null : (group * 85) + digit;
+    }
+
+    private static void AddGroup(List<byte> characters, uint group, int byteCount)
+    {
+        for (int i = 0; i < byteCount; i++)
+        {
+            characters.Add((byte)(group >> (24 - (8 * i))));
+        }
     }
 
     private static void ReadEscapeSequence(in ReadOnlySpan<byte> data, ref int position, List<byte> characters)

@@ -408,6 +408,21 @@ public partial class PostScriptEvaluator
                 DefOperator(state);
                 break;
             }
+            case PostScriptOperator.Store:
+            {
+                StoreOperator(state);
+                break;
+            }
+            case PostScriptOperator.Undef:
+            {
+                UndefOperator(stack);
+                break;
+            }
+            case PostScriptOperator.ClearDictStack:
+            {
+                state.Dictionaries.Clear();
+                break;
+            }
             case PostScriptOperator.Load:
             {
                 LoadOperator(state);
@@ -433,16 +448,6 @@ public partial class PostScriptEvaluator
                 PostScriptDictionary dictionary = state.Dictionaries.Peek();
                 dictionary.EnsureAccess(PostScriptAccessOperation.Read);
                 stack.Push(dictionary);
-                break;
-            }
-            case PostScriptOperator.SystemDict:
-            {
-                stack.Push(_systemDict);
-                break;
-            }
-            case PostScriptOperator.UserDict:
-            {
-                stack.Push(_userDict);
                 break;
             }
             case PostScriptOperator.InternalDict:

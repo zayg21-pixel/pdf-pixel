@@ -24,8 +24,12 @@ public class DictionaryOperatorTests
 
     [InlineData("/avg {add 2 div} def /avg load", "{add 2 div}")]
 
-    [InlineData("/abc 123 store abc", "123", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("/a 1 def 1 dict begin /a 2 store end a", "2", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("/abc 123 store abc", "123")]
+    [InlineData("/a 1 def 1 dict begin /a 2 store end a", "2")]
+    [InlineData("/a 1 def 1 dict begin /b 2 def /a 3 store currentdict /a known end", "false")]
+    [InlineData("1 dict begin /c 4 store end /c where", "false")]
+    [InlineData("globaldict /a 1 put /a 2 store globaldict /a get userdict /a known", "2 false")]
+    [InlineData("(a) 1 store a", "1")]
 
     [InlineData("/mykey (myvalue) def currentdict /mykey get", "(myvalue)")]
     [InlineData("<< 5 (five) >> 5 get", "(five)")]
@@ -34,8 +38,12 @@ public class DictionaryOperatorTests
 
     [InlineData("/d 5 dict def d /abc 123 put d {} forall", "/abc 123")]
 
-    [InlineData("/d << /a 1 >> def d /a undef d length", "0", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("1 dict /nosuchname undef", "", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("/d << /a 1 >> def d /a undef d length", "0")]
+    [InlineData("1 dict /nosuchname undef", "")]
+    [InlineData("<< /x 1 >> dup (x) undef length", "0")]
+    [InlineData("<< 1 2 >> dup 1.0 undef length", "0")]
+    [InlineData("/d << /a 1 >> def save d /a undef restore d /a known", "true")]
+    [InlineData("/d << /a 1 /b 2 >> def d {pop d exch undef} forall d length", "0")]
 
     [InlineData("/mydict 5 dict def mydict /total 0 put mydict /total known", "true")]
     [InlineData("/mydict 5 dict def mydict /total 0 put mydict /badname known", "false")]
@@ -56,15 +64,20 @@ public class DictionaryOperatorTests
     [InlineData("systemdict type", "dicttype")]
     [InlineData("systemdict wcheck", "false")]
     [InlineData("userdict type", "dicttype")]
-    [InlineData("globaldict type", "dicttype", Skip = PostScriptProgram.NotImplemented)]
-    [InlineData("statusdict type", "dicttype", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("globaldict type", "dicttype")]
+    [InlineData("statusdict type", "dicttype")]
+    [InlineData("globaldict wcheck statusdict wcheck", "true true")]
+    [InlineData("systemdict /userdict get userdict eq", "true")]
+    [InlineData("systemdict /systemdict get systemdict eq", "true")]
 
     [InlineData("countdictstack 1 dict begin countdictstack end exch sub", "1")]
     [InlineData("countdictstack array dictstack length countdictstack eq", "true")]
     [InlineData("10 array dictstack length countdictstack eq", "true")]
     [InlineData("10 array dictstack 0 get systemdict eq", "true")]
     [InlineData("3 dict dup begin 10 array dictstack end dup length 1 sub get eq", "true")]
-    [InlineData("countdictstack 1 dict begin cleardictstack countdictstack ge", "true", Skip = PostScriptProgram.NotImplemented)]
+    [InlineData("10 array dictstack 1 get globaldict eq", "true")]
+    [InlineData("countdictstack 1 dict begin cleardictstack countdictstack ge", "true")]
+    [InlineData("1 dict begin 1 dict begin cleardictstack countdictstack currentdict userdict eq", "3 true")]
     public void Result(string program, string operands) => Assert.Equal(operands, PostScriptProgram.Run(program));
 
     [Theory]
@@ -82,5 +95,15 @@ public class DictionaryOperatorTests
     [InlineData("1 dict /nosuchname get")]
 
     [InlineData("1 dict readonly /a 1 put")]
+
+    [InlineData("/add 5 store")]
+    [InlineData("null 5 store")]
+    [InlineData("/a store")]
+
+    [InlineData("systemdict /add undef")]
+    [InlineData("1 dict readonly /a undef")]
+    [InlineData("5 /a undef")]
+
+    [InlineData("cleardictstack end")]
     public void Error(string program) => Assert.Throws<PostScriptException>(() => PostScriptProgram.Run(program));
 }
