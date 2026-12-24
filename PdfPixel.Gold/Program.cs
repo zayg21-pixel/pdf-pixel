@@ -8,8 +8,8 @@ using PdfPixel.Gold.Utilities;
 namespace PdfPixel.Gold;
 
 /// <summary>
-/// Keeps golden PNG snapshots of the PDFs registered in "gold.json" and dispatches each command to
-/// its class.
+/// Keeps golden PNG snapshots of the PDFs registered in "gold.json" and of the test files, and dispatches
+/// each command to its class.
 /// </summary>
 internal sealed class Program
 {
@@ -34,6 +34,7 @@ internal sealed class Program
         }
 
         GoldManifest manifest = GoldManifest.Load(paths.ManifestPath);
+        List<GoldEntry> testFiles = TestFileUtilities.GetEntries(paths);
 
         // Device profiles from the Profiles folder, loaded once for the whole run, stand in for the ones a PDF does not define.
         PdfDeviceColorMapping workingMapping = ProfileUtilities.LoadWorkingMapping(paths);
@@ -43,7 +44,7 @@ internal sealed class Program
 
         if (command == "setup")
         {
-            return await SetupCommand.RunAsync(paths, manifest);
+            return await SetupCommand.RunAsync(paths, manifest, testFiles);
         }
 
         if (command == "add")
@@ -60,7 +61,7 @@ internal sealed class Program
         // is not a switch selects the PDFs to process.
         bool hasMode = command == "generate" || command == "analyze" || command == "compare";
         RunOptions options = RunOptions.Parse(hasMode ? commandArguments : runArguments);
-        List<GoldEntry> entries = manifest.SelectEntries(options.FullRun, options.Filters);
+        List<GoldEntry> entries = manifest.SelectEntries(testFiles, options.FullRun, options.Filters);
 
         if (entries.Count == 0)
         {
@@ -74,6 +75,8 @@ internal sealed class Program
 
         if (command == "generate")
         {
+            TestFileUtilities.CopyToSource(paths, testFiles);
+
             return GenerateCommand.Run(paths, fontSubstitutor, workingMapping, entries, options);
         }
 
@@ -106,6 +109,8 @@ internal sealed class Program
         Console.WriteLine("                          downloads one PDF and registers it in gold.json");
         Console.WriteLine("  remove <pdf name>       unregisters one PDF and deletes its source and snapshots");
         Console.WriteLine();
+        Console.WriteLine("The PDFs in the TestFiles folder take part in every run without being registered in gold.json;");
+        Console.WriteLine("setup and generate copy them into the Source folder.");
         Console.WriteLine("Setup keeps a download only when its SHA-256 matches gold.json; a file already present is skipped.");
         Console.WriteLine($"Add renders the PDF once to time it; slower than {AddCommand.FullRunThresholdSeconds:F1} s registers it as a full-run member.");
         Console.WriteLine("Pages are 1-based and comma separated, as in \"1,2,5\"; leaving them out registers every page.");

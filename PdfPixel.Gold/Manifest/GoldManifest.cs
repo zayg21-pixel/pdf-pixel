@@ -53,13 +53,13 @@ internal sealed class GoldManifest
     }
 
     // A short run leaves out the PDFs registered as full-run members; an explicit filter overrides
-    // that and selects registered PDFs by file name with or without the extension, so both
-    // "basicapi" and "bug1*.pdf" work.
-    public List<GoldEntry> SelectEntries(bool fullRun, List<string> filters)
+    // that and selects PDFs by file name with or without the extension, so both "basicapi" and
+    // "bug1*.pdf" work. The test files are selected alongside the registered PDFs.
+    public List<GoldEntry> SelectEntries(List<GoldEntry> testFiles, bool fullRun, List<string> filters)
     {
         List<GoldEntry> entries = new();
 
-        foreach (GoldEntry entry in Files)
+        foreach (GoldEntry entry in Files.Concat(testFiles))
         {
             if (filters.Count == 0)
             {

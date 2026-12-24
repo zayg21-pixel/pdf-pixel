@@ -6,15 +6,17 @@ namespace PdfPixel.Gold.Commands;
 /// <summary>
 /// Downloads every PDF of the manifest that is not in the source folder yet. A file already there
 /// is never downloaded again, and a download is only kept when its SHA-256 matches the manifest.
+/// The test files are copied into the source folder every time.
 /// </summary>
 internal static class SetupCommand
 {
     /// <summary>
-    /// Downloads the missing PDFs and returns the process exit code: 0 when none failed.
+    /// Copies the test files, downloads the missing PDFs and returns the process exit code: 0 when none failed.
     /// </summary>
-    public static async Task<int> RunAsync(GoldPaths paths, GoldManifest manifest)
+    public static async Task<int> RunAsync(GoldPaths paths, GoldManifest manifest, List<GoldEntry> testFiles)
     {
-        Directory.CreateDirectory(paths.SourceDirectory);
+        TestFileUtilities.CopyToSource(paths, testFiles);
+        ConsoleUtilities.Write(ConsoleColor.Green, $"{testFiles.Count} test file(s) copied.");
 
         int present = 0;
         int downloaded = 0;

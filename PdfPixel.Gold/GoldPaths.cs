@@ -1,8 +1,8 @@
 namespace PdfPixel.Gold;
 
 /// <summary>
-/// Locations inside the working directory: "gold.json" at its root, and the downloaded PDFs, their
-/// golden snapshots, the inspect folder and the device profiles in fixed subfolders.
+/// Locations inside the working directory: "gold.json" at its root, and the test files, the source PDFs,
+/// their golden snapshots, the inspect folder and the device profiles in fixed subfolders.
 /// </summary>
 internal sealed class GoldPaths
 {
@@ -10,6 +10,7 @@ internal sealed class GoldPaths
     {
         WorkingDirectory = Path.GetFullPath(workingDirectory);
         ManifestPath = Path.Combine(WorkingDirectory, "gold.json");
+        TestFilesDirectory = Path.Combine(WorkingDirectory, "TestFiles");
         SourceDirectory = Path.Combine(WorkingDirectory, "Source");
         SnapshotsDirectory = Path.Combine(WorkingDirectory, "Snapshots");
         InspectDirectory = Path.Combine(WorkingDirectory, "Inspect");
@@ -27,7 +28,12 @@ internal sealed class GoldPaths
     public string ManifestPath { get; }
 
     /// <summary>
-    /// Folder the PDFs are downloaded into.
+    /// Folder of the PDFs that belong to the corpus without being registered in the manifest.
+    /// </summary>
+    public string TestFilesDirectory { get; }
+
+    /// <summary>
+    /// Folder the registered PDFs are downloaded into and the test files are copied into.
     /// </summary>
     public string SourceDirectory { get; }
 
@@ -48,7 +54,7 @@ internal sealed class GoldPaths
     public string ProfilesDirectory { get; }
 
     /// <summary>
-    /// Path of the downloaded PDF with the given file name.
+    /// Path of the source PDF with the given file name.
     /// </summary>
     public string GetSourcePath(string pdfName) => Path.Combine(SourceDirectory, pdfName);
 
