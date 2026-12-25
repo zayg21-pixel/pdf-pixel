@@ -52,10 +52,7 @@ internal sealed class WebRasterTargetFactory : IPdfPanelRasterTargetFactory
             throw new ArgumentException("The target was not rented from this factory.", nameof(target));
         }
 
-        if (!_pool.Release(new PdfIntegerSize(webTarget.Width, webTarget.Height), webTarget))
-        {
-            EmscriptenInterop.DeleteCanvas(webTarget.Id);
-        }
+        _pool.Release(webTarget);
     }
 
     /// <summary>

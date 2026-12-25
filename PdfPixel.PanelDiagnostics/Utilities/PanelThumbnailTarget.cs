@@ -1,5 +1,7 @@
+using PdfPixel.Geometry;
 using PdfPixel.Imaging.Encoding;
 using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.PdfPanel.Caching;
 using PdfPixel.PdfPanel.Rendering;
 
 namespace PdfPixel.PanelDiagnostics.Utilities;
@@ -8,7 +10,7 @@ namespace PdfPixel.PanelDiagnostics.Utilities;
 /// A thumbnail target of a <see cref="PanelThumbnailTargetFactory"/> that keeps its pixels, saving each thumbnail
 /// written on it as a PNG file when the factory has a directory.
 /// </summary>
-internal sealed class PanelThumbnailTarget : IPdfPanelRasterTarget
+internal sealed class PanelThumbnailTarget : IPdfPanelRasterTarget, IPdfPanelPooledResource<PdfIntegerSize>
 {
     private readonly PanelThumbnailTargetFactory _factory;
     private readonly PanelRasterPixels _pixels;
@@ -28,6 +30,12 @@ internal sealed class PanelThumbnailTarget : IPdfPanelRasterTarget
     public int Height { get; }
 
     /// <inheritdoc />
+    public PdfIntegerSize Key => new(Width, Height);
+
+    /// <inheritdoc />
+    public long Size => _pixels.Memory.Length;
+
+    /// <inheritdoc />
     public void Write(PdfImageSamples samples)
     {
         _pixels.Write(samples);
@@ -45,6 +53,11 @@ internal sealed class PanelThumbnailTarget : IPdfPanelRasterTarget
 
     /// <inheritdoc />
     public void Unlock()
+    {
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
     {
     }
 }

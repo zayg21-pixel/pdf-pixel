@@ -25,6 +25,11 @@ namespace PdfPixel.PdfPanel.Rendering;
 /// </summary>
 internal sealed class PdfPageContentTiler : IDisposable
 {
+    /// <summary>
+    /// The shortest side of a tile in device pixels, unless the tile size is shorter.
+    /// </summary>
+    private const int SmallestTileSide = 64;
+
     private readonly PdfMemoryPool _memoryPool;
     private readonly PdfMemoryBlock _tileBlock;
     private readonly PdfImageSamples _tileSamples;
@@ -286,18 +291,20 @@ internal sealed class PdfPageContentTiler : IDisposable
 
     /// <summary>
     /// Returns the pixels of the tile at <paramref name="gridPoint"/> of a grid of tiles of <paramref name="tileSize"/>
-    /// pixels over the page pixels <paramref name="pagePixels"/>: the part of its grid cell on the page, a full
-    /// <paramref name="tileSize"/> square inside the page and narrower or shorter at its right and bottom edges.
+    /// pixels over the page pixels <paramref name="pagePixels"/>: a full <paramref name="tileSize"/> square inside the
+    /// page; at its right and bottom edges the part of its grid cell on the page, each side rounded up to
+    /// <see cref="SmallestTileSide"/> or a doubling of it within the cell, so past the page's edge.
     /// </summary>
     public static PdfIntegerRectangle GetTilePixels(in PdfIntegerPoint gridPoint, int tileSize, in PdfIntegerRectangle pagePixels)
     {
-        PdfIntegerRectangle cellPixels = new(
-            gridPoint.X * tileSize,
-            gridPoint.Y * tileSize,
-            (gridPoint.X + 1) * tileSize,
-            (gridPoint.Y + 1) * tileSize);
+        int left = gridPoint.X * tileSize;
+        int top = gridPoint.Y * tileSize;
 
-        return PdfIntegerRectangle.Intersect(cellPixels, pagePixels);
+        return new PdfIntegerRectangle(
+            left,
+            top,
+            left + RoundUpTileSide(pagePixels.Right - left, tileSize),
+            top + RoundUpTileSide(pagePixels.Bottom - top, tileSize));
     }
 
     /// <summary>
@@ -346,6 +353,18 @@ internal sealed class PdfPageContentTiler : IDisposable
         {
             _surface.Process(new DrawGroupCommand(annotations));
         }
+    }
+
+    private static int RoundUpTileSide(int length, int tileSize)
+    {
+        int side = SmallestTileSide;
+
+        while (side < length && side < tileSize)
+        {
+            side *= 2;
+        }
+
+        return Math.Min(side, tileSize);
     }
 
     private static PdfIntegerRectangle ToPixels(in PdfRectangle rectangle, float scale)

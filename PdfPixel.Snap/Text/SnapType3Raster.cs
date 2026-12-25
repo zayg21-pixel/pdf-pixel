@@ -12,12 +12,19 @@ internal sealed class SnapType3Raster : IDisposable
 {
     private readonly PdfMemoryBlock _block;
 
-    public SnapType3Raster(in PdfIntegerRectangle bounds, in PdfIntegerRectangle painted, in PdfMemoryBlock block)
+    public SnapType3Raster(in PdfMatrix placement, in PdfIntegerRectangle bounds, in PdfIntegerRectangle painted, in PdfMemoryBlock block)
     {
+        Placement = placement;
         Bounds = bounds;
         Painted = painted;
         _block = block;
     }
+
+    /// <summary>
+    /// Gets the matrix from glyph space to device space the raster was drawn at, translated to the subpixel position
+    /// within the whole pixel the glyph's origin is placed in.
+    /// </summary>
+    public PdfMatrix Placement { get; }
 
     /// <summary>
     /// Gets the pixels the samples cover.

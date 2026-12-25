@@ -113,6 +113,11 @@ public sealed class PdfPanelDocument : IDisposable
     internal PdfSnapCache SnapCache { get; } = new();
 
     /// <summary>
+    /// What the rasterizers reuse across every draw of the thumbnails.
+    /// </summary>
+    internal PdfSnapCache ThumbnailSnapCache { get; } = new();
+
+    /// <summary>
     /// Optional content states the words and thumbnails are produced with.
     /// </summary>
     internal PdfOptionalContentStates? OptionalContentStates { get; set; }
@@ -304,6 +309,7 @@ public sealed class PdfPanelDocument : IDisposable
         lock (DocumentLocker)
         {
             SnapCache.Clear();
+            ThumbnailSnapCache.Clear();
         }
     }
 }

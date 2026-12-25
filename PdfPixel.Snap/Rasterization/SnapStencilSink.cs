@@ -63,10 +63,10 @@ internal struct SnapStencilSink : ISnapCoverageSink
     }
 
     /// <summary>
-    /// Returns the stencil of the rows added, copied into a block rented from <paramref name="memoryPool"/> for
-    /// <paramref name="category"/>.
+    /// Returns the stencil of the rows added, rasterized at <paramref name="placement"/>, copied into a block rented from
+    /// <paramref name="memoryPool"/> for <paramref name="category"/>.
     /// </summary>
-    public SnapStencil ToStencil(PdfMemoryPool memoryPool, int category)
+    public SnapStencil ToStencil(in PdfMatrix placement, PdfMemoryPool memoryPool, int category)
     {
         StartRowsUpTo(_bounds.Height);
 
@@ -74,7 +74,7 @@ internal struct SnapStencilSink : ISnapCoverageSink
         PdfMemoryBlock block = memoryPool.Rent(length, category);
         _working.Span.Slice(0, length).CopyTo(block.Span);
 
-        return new SnapStencil(_bounds.Left, _bounds.Top, _bounds.Width, _bounds.Height, block);
+        return new SnapStencil(placement, _bounds.Left, _bounds.Top, _bounds.Width, _bounds.Height, block);
     }
 
 #if !NETSTANDARD2_0

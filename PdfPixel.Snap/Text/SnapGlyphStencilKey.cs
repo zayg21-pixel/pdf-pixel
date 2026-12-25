@@ -6,16 +6,15 @@ using System.Runtime.CompilerServices;
 namespace PdfPixel.Snap.Text;
 
 /// <summary>
-/// What a glyph stencil is rasterized from: the glyph, its placement at a subpixel position and whether coverage is
-/// antialiased.
+/// What a glyph stencil is kept under: the glyph, its subpixel position and whether coverage is antialiased.
 /// </summary>
 internal readonly struct SnapGlyphStencilKey : IEquatable<SnapGlyphStencilKey>
 {
-    public SnapGlyphStencilKey(IPdfTypeface typeface, ushort glyphId, in PdfMatrix placement, bool areaCoverage)
+    public SnapGlyphStencilKey(IPdfTypeface typeface, ushort glyphId, in PdfPoint subpixelPosition, bool areaCoverage)
     {
         Typeface = typeface;
         GlyphId = glyphId;
-        Placement = placement;
+        SubpixelPosition = subpixelPosition;
         AreaCoverage = areaCoverage;
     }
 
@@ -24,10 +23,9 @@ internal readonly struct SnapGlyphStencilKey : IEquatable<SnapGlyphStencilKey>
     public ushort GlyphId { get; }
 
     /// <summary>
-    /// Gets the matrix from glyph space to device space, translated to the subpixel position within the whole pixel the
-    /// glyph's origin is placed in.
+    /// Gets the position of the glyph's origin within the whole pixel it is placed in.
     /// </summary>
-    public PdfMatrix Placement { get; }
+    public PdfPoint SubpixelPosition { get; }
 
     /// <summary>
     /// Gets whether the coverage is antialiased.
@@ -39,7 +37,7 @@ internal readonly struct SnapGlyphStencilKey : IEquatable<SnapGlyphStencilKey>
     {
         return GlyphId == other.GlyphId
             && ReferenceEquals(Typeface, other.Typeface)
-            && Placement == other.Placement
+            && SubpixelPosition == other.SubpixelPosition
             && AreaCoverage == other.AreaCoverage;
     }
 
@@ -52,8 +50,7 @@ internal readonly struct SnapGlyphStencilKey : IEquatable<SnapGlyphStencilKey>
         return HashCode.Combine(
             RuntimeHelpers.GetHashCode(Typeface),
             GlyphId,
-            Placement.ScaleY,
-            Placement.TranslateX,
-            Placement.TranslateY);
+            SubpixelPosition.X,
+            SubpixelPosition.Y);
     }
 }

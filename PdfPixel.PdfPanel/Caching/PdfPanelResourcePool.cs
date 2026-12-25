@@ -5,40 +5,40 @@ namespace PdfPixel.PdfPanel.Caching;
 
 /// <summary>
 /// Resources kept for reuse by a key, such as their size: of the resources returned, the pool keeps at most
-/// <see cref="SpareCount"/> free, and leaves the others to their owner's garbage collection.
+/// <see cref="MaxResourcesSize"/> bytes free, and disposes those returned longest ago first.
 /// </summary>
 /// <typeparam name="TKey">What a resource can be reused for, such as its size.</typeparam>
 /// <typeparam name="TResource">The resources kept.</typeparam>
 public sealed class PdfPanelResourcePool<TKey, TResource>
     where TKey : notnull
-    where TResource : class
+    where TResource : class, IPdfPanelPooledResource<TKey>
 {
     /// <summary>
-    /// Default of <see cref="SpareCount"/>: one row of 512-pixel tiles across a panel up to 2048 pixels wide.
+    /// Default of <see cref="MaxResourcesSize"/>, 8 megabytes.
     /// </summary>
-    public const int DefaultSpareCount = 5;
+    public const long DefaultMaxResourcesSize = 8 * 1024 * 1024;
 
-    private readonly Dictionary<TKey, Stack<TResource>> _freeResources = [];
-    private int _freeCount;
+    private readonly List<TResource> _freeResources = [];
+    private long _freeSize;
 
     /// <summary>
     /// Initializes an empty pool.
     /// </summary>
-    /// <param name="spareCount">Most free resources the pool keeps.</param>
-    public PdfPanelResourcePool(int spareCount = DefaultSpareCount)
+    /// <param name="maxResourcesSize">Most bytes of free resources the pool keeps.</param>
+    public PdfPanelResourcePool(long maxResourcesSize = DefaultMaxResourcesSize)
     {
-        if (spareCount < 0)
+        if (maxResourcesSize < 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(spareCount));
+            throw new ArgumentOutOfRangeException(nameof(maxResourcesSize));
         }
 
-        SpareCount = spareCount;
+        MaxResourcesSize = maxResourcesSize;
     }
 
     /// <summary>
-    /// Gets the most free resources the pool keeps.
+    /// Gets the most bytes of free resources the pool keeps.
     /// </summary>
-    public int SpareCount { get; }
+    public long MaxResourcesSize { get; }
 
     /// <summary>
     /// Returns a free resource of <paramref name="key"/>, or <see langword="null"/> when the pool keeps none, in which
@@ -46,42 +46,40 @@ public sealed class PdfPanelResourcePool<TKey, TResource>
     /// </summary>
     public TResource? Rent(TKey key)
     {
-        if (_freeResources.TryGetValue(key, out Stack<TResource>? free) && free.Count > 0)
-        {
-            _freeCount--;
+        int index = _freeResources.FindIndex(free => EqualityComparer<TKey>.Default.Equals(free.Key, key));
 
-            return free.Pop();
+        if (index < 0)
+        {
+            return null;
         }
 
-        return null;
+        TResource resource = _freeResources[index];
+        _freeResources.RemoveAt(index);
+        _freeSize -= resource.Size;
+
+        return resource;
     }
 
     /// <summary>
-    /// Takes back <paramref name="resource"/> of <paramref name="key"/>, rented with <see cref="Rent"/>, keeping it while
-    /// the pool keeps fewer than <see cref="SpareCount"/> free resources.
+    /// Takes back <paramref name="resource"/>, rented with <see cref="Rent"/>, and disposes the free resources returned
+    /// longest ago until the others hold at most <see cref="MaxResourcesSize"/> bytes.
     /// </summary>
-    /// <returns>Whether the pool keeps <paramref name="resource"/>; when it does not, the caller releases it.</returns>
-    public bool Release(TKey key, TResource resource)
+    public void Release(TResource resource)
     {
         if (resource == null)
         {
             throw new ArgumentNullException(nameof(resource));
         }
 
-        if (_freeCount >= SpareCount)
+        _freeResources.Add(resource);
+        _freeSize += resource.Size;
+
+        while (_freeSize > MaxResourcesSize)
         {
-            return false;
+            TResource oldest = _freeResources[0];
+            _freeResources.RemoveAt(0);
+            _freeSize -= oldest.Size;
+            oldest.Dispose();
         }
-
-        if (!_freeResources.TryGetValue(key, out Stack<TResource>? free))
-        {
-            free = new Stack<TResource>();
-            _freeResources.Add(key, free);
-        }
-
-        free.Push(resource);
-        _freeCount++;
-
-        return true;
     }
 }

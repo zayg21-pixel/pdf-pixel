@@ -33,6 +33,6 @@ internal sealed class WpfRasterTargetFactory : IPdfPanelRasterTargetFactory
             throw new ArgumentException("The target was not rented from this factory.", nameof(target));
         }
 
-        _pool.Release(new PdfIntegerSize(wpfTarget.Width, wpfTarget.Height), wpfTarget);
+        _pool.Release(wpfTarget);
     }
 }

@@ -21,6 +21,7 @@ internal sealed partial class PdfPanelScheduler : IDisposable
     private readonly PdfTextExtractor _textExtractor = new();
     private readonly PdfTextExtractionProperties _textExtractionProperties = new();
     private readonly PdfSnapSurfaceParameters _surfaceParameters;
+    private readonly PdfSnapSurfaceParameters _thumbnailSurfaceParameters;
     private PdfPageContentTiler? _tiler;
     private CancellationTokenSource? _idleTrimCancellation;
 
@@ -33,6 +34,7 @@ internal sealed partial class PdfPanelScheduler : IDisposable
         _observerFactory = observerFactory ?? throw new ArgumentNullException(nameof(observerFactory));
         _processingQueue = processingQueue;
         _surfaceParameters = new PdfSnapSurfaceParameters(PdfDeviceRgbColorSpaceConverter.Instance, panelDocument.Document.MemoryPool, panelDocument.SnapCache);
+        _thumbnailSurfaceParameters = new PdfSnapSurfaceParameters(PdfDeviceRgbColorSpaceConverter.Instance, panelDocument.Document.MemoryPool, panelDocument.ThumbnailSnapCache);
     }
 
     /// <summary>

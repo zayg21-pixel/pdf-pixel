@@ -1,5 +1,7 @@
+using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
+using PdfPixel.PdfPanel.Caching;
 using PdfPixel.PdfPanel.Rendering;
 using PdfPixel.PdfPanel.Wpf.Drawing;
 using System;
@@ -13,7 +15,7 @@ namespace PdfPixel.PdfPanel.Wpf;
 /// A target a <see cref="WpfPdfPanel"/> draws a content tile or a page thumbnail on: a premultiplied BGRA bitmap,
 /// written in place.
 /// </summary>
-public sealed class WpfPdfPanelRasterTarget : IPdfPanelRasterTarget
+public sealed class WpfPdfPanelRasterTarget : IPdfPanelRasterTarget, IPdfPanelPooledResource<PdfIntegerSize>
 {
     private const double BitmapDpi = 96;
 
@@ -30,6 +32,12 @@ public sealed class WpfPdfPanelRasterTarget : IPdfPanelRasterTarget
 
     /// <inheritdoc />
     public int Height => Bitmap.PixelHeight;
+
+    /// <inheritdoc />
+    public PdfIntegerSize Key => new(Width, Height);
+
+    /// <inheritdoc />
+    public long Size => (long)Bitmap.BackBufferStride * Bitmap.PixelHeight;
 
     /// <inheritdoc />
     public void Write(PdfImageSamples samples)
@@ -57,5 +65,12 @@ public sealed class WpfPdfPanelRasterTarget : IPdfPanelRasterTarget
     {
         Bitmap.AddDirtyRect(new Int32Rect(0, 0, Bitmap.PixelWidth, Bitmap.PixelHeight));
         Bitmap.Unlock();
+    }
+
+    /// <summary>
+    /// Does nothing: the bitmap is freed when nothing references it.
+    /// </summary>
+    public void Dispose()
+    {
     }
 }

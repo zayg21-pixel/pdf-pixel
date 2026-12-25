@@ -4,8 +4,8 @@ using PdfPixel.Memory;
 namespace PdfPixel.PdfPanel.Rendering;
 
 /// <summary>
-/// One tile of a page on the tile grid of a scale and tile size, covering the part of its grid cell on the page: its
-/// rasterized content, the host's target the content is shown on with the page's overlay drawn over it, both of the
+/// One tile of a page on the tile grid of a scale and tile size, covering at least the part of its grid cell on the
+/// page (<see cref="PdfPageContentTiler.GetTilePixels"/>): its rasterized content, the host's target the content is shown on with the page's overlay drawn over it, both of the
 /// tile's own size, and the settings it was rasterized with, empty until it is rasterized.
 /// </summary>
 internal sealed class PdfPageTile

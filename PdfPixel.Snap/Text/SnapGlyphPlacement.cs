@@ -32,6 +32,11 @@ internal readonly struct SnapGlyphPlacement
     public PdfMatrix SubpixelPlacement { get; }
 
     /// <summary>
+    /// Gets the position of the glyph's origin within the whole pixel it is placed in.
+    /// </summary>
+    public PdfPoint SubpixelPosition => new(SubpixelPlacement.TranslateX, SubpixelPlacement.TranslateY);
+
+    /// <summary>
     /// Gets the matrix from glyph space to device space, the glyph's origin at its rounded device position.
     /// </summary>
     public PdfMatrix DevicePlacement

@@ -1,5 +1,7 @@
+using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
+using PdfPixel.PdfPanel.Caching;
 using PdfPixel.PdfPanel.Rendering;
 using PdfPixel.PdfPanel.Web.Emscripten;
 using System;
@@ -12,7 +14,7 @@ namespace PdfPixel.PdfPanel.Web.Rendering;
 /// through the shared pixels of its factory.
 /// </summary>
 [SupportedOSPlatform("browser")]
-internal sealed class WebRasterTarget : IPdfPanelRasterTarget
+internal sealed class WebRasterTarget : IPdfPanelRasterTarget, IPdfPanelPooledResource<PdfIntegerSize>
 {
     private readonly WebRasterTargetFactory _factory;
 
@@ -41,6 +43,12 @@ internal sealed class WebRasterTarget : IPdfPanelRasterTarget
     public int Height { get; }
 
     /// <inheritdoc />
+    public PdfIntegerSize Key => new(Width, Height);
+
+    /// <inheritdoc />
+    public long Size => (long)Width * Height * 4;
+
+    /// <inheritdoc />
     public void Write(PdfImageSamples samples)
     {
         if (samples == null)
@@ -58,4 +66,9 @@ internal sealed class WebRasterTarget : IPdfPanelRasterTarget
 
     /// <inheritdoc />
     public void Unlock() => _factory.WritePixels(this);
+
+    /// <summary>
+    /// Deletes the target's canvas.
+    /// </summary>
+    public void Dispose() => EmscriptenInterop.DeleteCanvas(Id);
 }

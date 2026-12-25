@@ -82,14 +82,16 @@ public sealed partial class PdfSnapSurface
 
         SnapType3RasterKey key = new(
             glyph.Recording,
-            glyphPlacement.SubpixelPlacement,
+            glyphPlacement.SubpixelPosition,
             _executionContext.Parameters.Antialias,
             target.ColorSpace,
             target.DeviceColorMapping,
             target.SpotColorants);
         SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(Type3RasterGroup, target, _state.Host.DeviceColorMapping);
         PdfIntegerRectangle drawBounds = PdfIntegerRectangle.Intersect(deviceBounds, GetDrawLimits());
-        if (!_cache.Type3Rasters.TryGetValue(key, out SnapType3Raster? raster) || raster == null)
+        if (!_cache.Type3Rasters.TryGetValue(key, out SnapType3Raster? raster)
+            || raster == null
+            || raster.Placement != glyphPlacement.SubpixelPlacement)
         {
             PdfMatrix devicePlacement = PdfMatrix.CreateTranslation(glyphPlacement.OriginX, glyphPlacement.OriginY).PreConcat(glyphPlacement.SubpixelPlacement);
             PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(deviceBounds, resolvedGroup), (int)PdfSnapMemoryCategory.GlyphStencils);
@@ -125,7 +127,11 @@ public sealed partial class PdfSnapSurface
             }
 
 #pragma warning disable CA2000 // The cache owns the raster and disposes it.
-            SnapType3Raster rasterized = new(rasterBounds, painted.Offset(-glyphPlacement.OriginX, -glyphPlacement.OriginY), block);
+            SnapType3Raster rasterized = new(
+                glyphPlacement.SubpixelPlacement,
+                rasterBounds,
+                painted.Offset(-glyphPlacement.OriginX, -glyphPlacement.OriginY),
+                block);
 #pragma warning restore CA2000
             _cache.Type3Rasters.Set(key, rasterized, rasterized.Size, _cache.GlyphStencilCapacity, acquire: false);
         }

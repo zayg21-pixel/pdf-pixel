@@ -8,21 +8,21 @@ using System.Runtime.CompilerServices;
 namespace PdfPixel.Snap.Text;
 
 /// <summary>
-/// What the raster of a colored Type 3 glyph is drawn from: the recording of its glyph description, its placement at a
-/// subpixel position, whether coverage is antialiased and the components of the layer it composites into.
+/// What the raster of a colored Type 3 glyph is kept under: the recording of its glyph description, its subpixel
+/// position, whether coverage is antialiased and the components of the layer it composites into.
 /// </summary>
 internal readonly struct SnapType3RasterKey : IEquatable<SnapType3RasterKey>
 {
     public SnapType3RasterKey(
         PdfCommandRecorder recording,
-        in PdfMatrix placement,
+        in PdfPoint subpixelPosition,
         bool areaCoverage,
         PdfColorSpaceConverter colorSpace,
         PdfDeviceColorMapping deviceColorMapping,
         SnapSpotColorants spotColorants)
     {
         Recording = recording;
-        Placement = placement;
+        SubpixelPosition = subpixelPosition;
         AreaCoverage = areaCoverage;
         ColorSpace = colorSpace;
         DeviceColorMapping = deviceColorMapping;
@@ -32,10 +32,9 @@ internal readonly struct SnapType3RasterKey : IEquatable<SnapType3RasterKey>
     public PdfCommandRecorder Recording { get; }
 
     /// <summary>
-    /// Gets the matrix from glyph space to device space, translated to the subpixel position within the whole pixel the
-    /// glyph's origin is placed in.
+    /// Gets the position of the glyph's origin within the whole pixel it is placed in.
     /// </summary>
-    public PdfMatrix Placement { get; }
+    public PdfPoint SubpixelPosition { get; }
 
     /// <summary>
     /// Gets whether the coverage is antialiased.
@@ -61,7 +60,7 @@ internal readonly struct SnapType3RasterKey : IEquatable<SnapType3RasterKey>
     public bool Equals(SnapType3RasterKey other)
     {
         return ReferenceEquals(Recording, other.Recording)
-            && Placement == other.Placement
+            && SubpixelPosition == other.SubpixelPosition
             && AreaCoverage == other.AreaCoverage
             && ReferenceEquals(ColorSpace, other.ColorSpace)
             && DeviceColorMapping.Equals(other.DeviceColorMapping)
@@ -76,9 +75,8 @@ internal readonly struct SnapType3RasterKey : IEquatable<SnapType3RasterKey>
     {
         return HashCode.Combine(
             RuntimeHelpers.GetHashCode(Recording),
-            Placement.ScaleY,
-            Placement.TranslateX,
-            Placement.TranslateY,
+            SubpixelPosition.X,
+            SubpixelPosition.Y,
             RuntimeHelpers.GetHashCode(ColorSpace));
     }
 }

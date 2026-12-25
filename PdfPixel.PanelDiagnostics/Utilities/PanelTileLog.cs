@@ -50,7 +50,7 @@ internal sealed class PanelTileLog : IPdfPanelRasterTargetFactory
         }
 
         _rentedCount--;
-        _pool.Release(new PdfIntegerSize(tileTarget.Width, tileTarget.Height), tileTarget);
+        _pool.Release(tileTarget);
     }
 
     /// <summary>

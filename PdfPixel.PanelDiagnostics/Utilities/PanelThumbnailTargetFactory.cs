@@ -40,7 +40,7 @@ internal sealed class PanelThumbnailTargetFactory : IPdfPanelRasterTargetFactory
             throw new ArgumentException("The target was not rented from this factory.", nameof(target));
         }
 
-        _pool.Release(new PdfIntegerSize(thumbnailTarget.Width, thumbnailTarget.Height), thumbnailTarget);
+        _pool.Release(thumbnailTarget);
     }
 
     /// <summary>

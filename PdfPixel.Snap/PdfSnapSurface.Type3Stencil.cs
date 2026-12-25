@@ -32,11 +32,13 @@ public sealed partial class PdfSnapSurface
 
         PdfMatrix glyphToDevice = placement.PreConcat(glyph.Group.Matrix);
         SnapGlyphPlacement glyphPlacement = PdfSnapGrid.GetGlyphPlacement(glyphToDevice, new PdfPoint(glyphToDevice.TranslateX, glyphToDevice.TranslateY));
-        SnapType3StencilKey key = new(glyph.Recording, glyphPlacement.SubpixelPlacement, _executionContext.Parameters.Antialias);
-        if (!_cache.Type3Stencils.TryGetValue(key, out SnapStencil? stencil))
+        SnapType3StencilKey key = new(glyph.Recording, glyphPlacement.SubpixelPosition, _executionContext.Parameters.Antialias);
+        if (!_cache.Type3Stencils.TryGetValue(key, out SnapStencil? stencil)
+            || stencil == null
+            || stencil.Placement != glyphPlacement.SubpixelPlacement)
         {
 #pragma warning disable CA2000 // The cache owns the stencil and disposes it.
-            stencil = RasterizeType3Stencil(glyph, key, glyphBounds.Value, _cache.MaximumGlyphStencilArea);
+            stencil = RasterizeType3Stencil(glyph, glyphPlacement.SubpixelPlacement, glyphBounds.Value, _cache.MaximumGlyphStencilArea);
 #pragma warning restore CA2000
 
             if (stencil != null)
@@ -58,16 +60,16 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Rasterizes the coverage of the uncolored <paramref name="glyph"/> at the placement of <paramref name="key"/>, or
-    /// returns <see langword="null"/> when it covers more than <paramref name="maximumArea"/> pixels.
+    /// Rasterizes the coverage of the uncolored <paramref name="glyph"/> at <paramref name="placement"/>, or returns
+    /// <see langword="null"/> when it covers more than <paramref name="maximumArea"/> pixels.
     /// </summary>
-    private SnapStencil? RasterizeType3Stencil(PdfType3Glyph glyph, in SnapType3StencilKey key, in PdfRectangle glyphBounds, int maximumArea)
+    private SnapStencil? RasterizeType3Stencil(PdfType3Glyph glyph, in PdfMatrix placement, in PdfRectangle glyphBounds, int maximumArea)
     {
-        PdfIntegerRectangle stencilBounds = PdfSnapGrid.RoundOut(key.Placement.MapRect(glyphBounds));
+        PdfIntegerRectangle stencilBounds = PdfSnapGrid.RoundOut(placement.MapRect(glyphBounds));
 
         if (!stencilBounds.HasArea)
         {
-            return CreateEmptyType3Stencil();
+            return CreateEmptyType3Stencil(placement);
         }
         else if ((long)stencilBounds.Width * stencilBounds.Height > maximumArea)
         {
@@ -86,7 +88,7 @@ public sealed partial class PdfSnapSurface
             PdfIntegerRectangle.Empty,
             Scratch,
             _cache);
-        PdfMatrix layerPlacement = PdfMatrix.CreateTranslation(-stencilBounds.Left, -stencilBounds.Top).PreConcat(key.Placement);
+        PdfMatrix layerPlacement = PdfMatrix.CreateTranslation(-stencilBounds.Left, -stencilBounds.Top).PreConcat(placement);
         BeginLocalDrawing(layer, layerPlacement, visibleRegion: null);
 
         try
@@ -97,7 +99,7 @@ public sealed partial class PdfSnapSurface
             ReplayCommands(glyph.Recording);
             EndDrawRecording(savesAfterOwnSave);
 
-            return CreateLayerStencil(layer, stencilBounds);
+            return CreateLayerStencil(layer, placement, stencilBounds);
         }
         finally
         {
@@ -105,19 +107,19 @@ public sealed partial class PdfSnapSurface
         }
     }
 
-    private SnapStencil CreateEmptyType3Stencil()
+    private SnapStencil CreateEmptyType3Stencil(in PdfMatrix placement)
     {
         using PdfMemoryBlock working = Scratch.MemoryPool.Rent(SnapStencilSink.GetWorkingLength(PdfIntegerRectangle.Empty), (int)PdfSnapMemoryCategory.Rasterization);
         SnapStencilSink sink = new(PdfIntegerRectangle.Empty, working);
 
-        return sink.ToStencil(Scratch.MemoryPool, (int)PdfSnapMemoryCategory.GlyphStencils);
+        return sink.ToStencil(placement, Scratch.MemoryPool, (int)PdfSnapMemoryCategory.GlyphStencils);
     }
 
     /// <summary>
-    /// Returns the alpha of the pixels <paramref name="layer"/> painted as a stencil over
+    /// Returns the alpha of the pixels <paramref name="layer"/> painted at <paramref name="placement"/> as a stencil over
     /// <paramref name="stencilBounds"/>, whose first pixel is the layer's first.
     /// </summary>
-    private SnapStencil CreateLayerStencil(SnapLayer layer, in PdfIntegerRectangle stencilBounds)
+    private SnapStencil CreateLayerStencil(SnapLayer layer, in PdfMatrix placement, in PdfIntegerRectangle stencilBounds)
     {
         PdfIntegerRectangle painted = layer.PaintedBounds;
         int width = stencilBounds.Width;
@@ -178,7 +180,7 @@ public sealed partial class PdfSnapSurface
             }
         }
 
-        return sink.ToStencil(Scratch.MemoryPool, (int)PdfSnapMemoryCategory.GlyphStencils);
+        return sink.ToStencil(placement, Scratch.MemoryPool, (int)PdfSnapMemoryCategory.GlyphStencils);
     }
 
     private readonly struct SnapType3StencilGeometry : ISnapGeometry

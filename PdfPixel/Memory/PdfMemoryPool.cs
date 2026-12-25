@@ -7,8 +7,9 @@ namespace PdfPixel.Memory;
 /// <summary>
 /// Memory kept for reuse across every category it is rented for, with the bytes each category holds counted. The pool
 /// keeps what it allocates until it is trimmed. A block up to a segment long is a piece of an array of one segment; a
-/// longer block takes consecutive segments of an array of several, which serves no other blocks. A pool that is not
-/// thread-safe is used by one thread at a time, the caller synchronizes.
+/// longer block takes consecutive segments of an array of several, which serves no other blocks; a block shorter than
+/// the smallest pooled length is an array of its own, neither kept nor counted. A pool that is not thread-safe is used
+/// by one thread at a time, the caller synchronizes.
 /// </summary>
 public sealed partial class PdfMemoryPool : IDisposable
 {
@@ -23,9 +24,9 @@ public sealed partial class PdfMemoryPool : IDisposable
     public const int DefaultSegmentLength = 4 * 1024 * 1024;
 
     /// <summary>
-    /// Default of the smallest block length, 256 bytes.
+    /// Default of the smallest pooled length, 4 kilobytes.
     /// </summary>
-    public const int DefaultSmallestBlockLength = 256;
+    public const int DefaultSmallestPooledLength = 4 * 1024;
 
     private readonly List<PdfMemoryArray> _arrays = [];
     private readonly long[] _categorySizes;
@@ -42,7 +43,7 @@ public sealed partial class PdfMemoryPool : IDisposable
     /// </summary>
     /// <param name="isThreadSafe">Whether the pool can be used by several threads at once.</param>
     public PdfMemoryPool(bool isThreadSafe = false)
-        : this(DefaultCategoryCount, DefaultSegmentLength, DefaultSmallestBlockLength, DefaultInitialCapacity, isThreadSafe)
+        : this(DefaultCategoryCount, DefaultSegmentLength, DefaultSmallestPooledLength, DefaultInitialCapacity, isThreadSafe)
     {
     }
 
@@ -53,10 +54,12 @@ public sealed partial class PdfMemoryPool : IDisposable
     /// <param name="segmentLength">
     /// The bytes of each segment the pool allocates, a power of two; a longer block takes whole consecutive segments.
     /// </param>
-    /// <param name="smallestBlockLength">The fewest bytes a block holds, a power of two up to the segment length.</param>
+    /// <param name="smallestPooledLength">
+    /// The bytes of the shortest block that is pooled, a power of two up to the segment length; 1 pools every block.
+    /// </param>
     /// <param name="initialCapacity">The most bytes <see cref="Trim()"/> keeps.</param>
     /// <param name="isThreadSafe">Whether the pool can be used by several threads at once.</param>
-    public PdfMemoryPool(int categoryCount, int segmentLength, int smallestBlockLength, long initialCapacity, bool isThreadSafe = false)
+    public PdfMemoryPool(int categoryCount, int segmentLength, int smallestPooledLength, long initialCapacity, bool isThreadSafe = false)
     {
         if (categoryCount <= 0)
         {
@@ -68,9 +71,9 @@ public sealed partial class PdfMemoryPool : IDisposable
             throw new ArgumentOutOfRangeException(nameof(segmentLength));
         }
 
-        if (!IsPowerOfTwo(smallestBlockLength) || smallestBlockLength > segmentLength)
+        if (!IsPowerOfTwo(smallestPooledLength) || smallestPooledLength > segmentLength)
         {
-            throw new ArgumentOutOfRangeException(nameof(smallestBlockLength));
+            throw new ArgumentOutOfRangeException(nameof(smallestPooledLength));
         }
 
         if (initialCapacity < 0)
@@ -81,7 +84,7 @@ public sealed partial class PdfMemoryPool : IDisposable
         _categorySizes = new long[categoryCount];
         SegmentLength = segmentLength;
         SegmentOrder = GetPowerOfTwoOrder(segmentLength);
-        SmallestOrder = GetPowerOfTwoOrder(smallestBlockLength);
+        SmallestOrder = GetPowerOfTwoOrder(smallestPooledLength);
         _freeLists = new PdfMemoryFreeLists(SmallestOrder, SegmentOrder);
         _emptyArray = new PdfMemoryArray(this, segmentCount: 0);
         _initialCapacity = initialCapacity;
@@ -94,7 +97,7 @@ public sealed partial class PdfMemoryPool : IDisposable
     public bool IsThreadSafe { get; }
 
     /// <summary>
-    /// Gets the bytes held now by each category's blocks, indexed by category.
+    /// Gets the bytes held now by each category's pooled blocks, indexed by category.
     /// </summary>
     public ReadOnlySpan<long> CategorySizes => _categorySizes;
 
@@ -125,6 +128,10 @@ public sealed partial class PdfMemoryPool : IDisposable
         if (length == 0)
         {
             return new PdfMemoryBlock(_emptyArray, offset: 0, length: 0, size: 0, category, generation: 0);
+        }
+        else if (length < (1 << SmallestOrder))
+        {
+            return new PdfMemoryBlock(_emptyArray, new byte[length], offset: 0, length, size: 0, category, generation: 0);
         }
 
         var lockTaken = false;
@@ -434,7 +441,7 @@ public sealed partial class PdfMemoryPool : IDisposable
     }
 
     /// <summary>
-    /// Lets go of every array; blocks still rented stay valid until they are returned, but no block can be rented
+    /// Lets go of every array; blocks still rented stay valid until they are returned, but no pooled block can be rented
     /// anymore.
     /// </summary>
     public void Dispose()

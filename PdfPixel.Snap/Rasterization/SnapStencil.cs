@@ -1,3 +1,4 @@
+using PdfPixel.Geometry;
 using PdfPixel.Memory;
 using System;
 using System.Runtime.CompilerServices;
@@ -14,8 +15,9 @@ internal sealed class SnapStencil : IDisposable
     private readonly int _valuesOffset;
     private readonly int _runsOffset;
 
-    public SnapStencil(int left, int top, int width, int height, in PdfMemoryBlock block)
+    public SnapStencil(in PdfMatrix placement, int left, int top, int width, int height, in PdfMemoryBlock block)
     {
+        Placement = placement;
         Left = left;
         Top = top;
         Width = width;
@@ -24,6 +26,12 @@ internal sealed class SnapStencil : IDisposable
         _valuesOffset = (height + 1) * sizeof(int);
         _runsOffset = _valuesOffset + (width * height * sizeof(float));
     }
+
+    /// <summary>
+    /// Gets the matrix from the shape's space to device space the stencil was rasterized at, translated to the subpixel
+    /// position within the whole pixel the shape's origin is placed in.
+    /// </summary>
+    public PdfMatrix Placement { get; }
 
     /// <summary>
     /// Gets the stencil's first column, counted from the whole pixel the shape's origin is placed in.

@@ -1,4 +1,6 @@
+using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.PdfPanel.Caching;
 using PdfPixel.PdfPanel.Rendering;
 
 namespace PdfPixel.PanelDiagnostics.Utilities;
@@ -6,7 +8,7 @@ namespace PdfPixel.PanelDiagnostics.Utilities;
 /// <summary>
 /// A tile target of a <see cref="PanelTileLog"/> that keeps its pixels and reports its writes to the log.
 /// </summary>
-internal sealed class PanelTileTarget : IPdfPanelRasterTarget
+internal sealed class PanelTileTarget : IPdfPanelRasterTarget, IPdfPanelPooledResource<PdfIntegerSize>
 {
     private readonly PanelTileLog _log;
     private readonly PanelRasterPixels _pixels;
@@ -26,6 +28,12 @@ internal sealed class PanelTileTarget : IPdfPanelRasterTarget
     public int Height { get; }
 
     /// <inheritdoc />
+    public PdfIntegerSize Key => new(Width, Height);
+
+    /// <inheritdoc />
+    public long Size => _pixels.Memory.Length;
+
+    /// <inheritdoc />
     public void Write(PdfImageSamples samples)
     {
         _pixels.Write(samples);
@@ -37,4 +45,9 @@ internal sealed class PanelTileTarget : IPdfPanelRasterTarget
 
     /// <inheritdoc />
     public void Unlock() => _log.OnTileWritten();
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+    }
 }
