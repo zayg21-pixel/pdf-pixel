@@ -34,7 +34,7 @@ public abstract class PdfDecodeParameters
             PdfFilterType.FlateDecode => ReadFlateParameters(dictionary),
             PdfFilterType.LZWDecode => ReadLzwParameters(dictionary),
             PdfFilterType.CCITTFaxDecode => ReadCcittFaxParameters(dictionary),
-            PdfFilterType.JBIG2Decode => ReadJbig2Parameters(dictionary),
+            PdfFilterType.JBIG2Decode => new PdfJbig2DecodeParameters(ReadJbig2Globals(dictionary)),
             PdfFilterType.DCTDecode => new PdfDctDecodeParameters(dictionary.GetInteger(PdfTokens.ColorTransformKey)),
             PdfFilterType.Crypt => new PdfCryptDecodeParameters(dictionary.GetName(PdfTokens.TypeKey), dictionary.GetName(PdfTokens.NameKey)),
             _ => null
@@ -73,10 +73,12 @@ public abstract class PdfDecodeParameters
             dictionary.GetInteger(PdfTokens.DamagedRowsBeforeErrorKey));
     }
 
-    private static PdfJbig2DecodeParameters ReadJbig2Parameters(PdfDictionary dictionary)
+    private static PdfJbig2Globals? ReadJbig2Globals(PdfDictionary dictionary)
     {
-        PdfObject? globalsObject = dictionary.GetObject(PdfTokens.Jbig2GlobalsKey);
-
-        return new PdfJbig2DecodeParameters(globalsObject?.Stream, globalsObject?.Reference);
+        return dictionary.Document.ObjectCache.GetOrCreate(
+            dictionary,
+            PdfTokens.Jbig2GlobalsKey,
+            globalsObject => new PdfJbig2Globals(globalsObject.Stream),
+            requiresStream: true);
     }
 }

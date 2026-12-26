@@ -3,7 +3,6 @@ using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
 using PdfPixel.Jbig2;
 using PdfPixel.Memory;
-using PdfPixel.Objects;
 using PdfPixel.Streams;
 using System;
 using System.Collections.Generic;
@@ -38,7 +37,8 @@ internal sealed class Jbig2ImageDecoder : PdfBitmapImageDecoder
             throw new InvalidOperationException($"JBIG2 image data is empty (Reference={Image.Reference}).");
         }
 
-        Jbig2SegmentCache? globalCache = ResolveGlobalsCache();
+        var decodeParameters = Image.DecodeParameters as PdfJbig2DecodeParameters;
+        Jbig2SegmentCache? globalCache = decodeParameters?.Jbig2Globals?.GetSegments();
         Jbig2PageDecoder pageDecoder = new();
         Jbig2Page page = pageDecoder.ReadPage(imageData, Image.Width, Image.Height);
         PdfMemoryBlock bitmap = Image.Document.MemoryPool.Rent(page.Stride * page.Height, (int)PdfMemoryCategory.WholeImages);
@@ -57,37 +57,6 @@ internal sealed class Jbig2ImageDecoder : PdfBitmapImageDecoder
         }
 
         return bitmap;
-    }
-
-    private Jbig2SegmentCache? ResolveGlobalsCache()
-    {
-        var decodeParameters = Image.DecodeParameters as PdfJbig2DecodeParameters;
-        if (decodeParameters?.Jbig2Globals == null)
-        {
-            return null;
-        }
-
-        if (decodeParameters.Jbig2GlobalsReference == null)
-        {
-            return DecodeGlobalsCache(decodeParameters.Jbig2Globals);
-        }
-
-        return Image.Document.ObjectCache.GetOrCreate(decodeParameters.Jbig2GlobalsReference, DecodeGlobalsObject, requiresStream: true);
-    }
-
-    private static Jbig2SegmentCache? DecodeGlobalsObject(PdfObject globalsObject) => DecodeGlobalsCache(globalsObject.Stream);
-
-    private static Jbig2SegmentCache? DecodeGlobalsCache(PdfObjectStream globals)
-    {
-        using PdfMemoryBlock globalsBlock = globals.DecodeAsMemory((int)PdfMemoryCategory.Resources);
-        if (globalsBlock.Length == 0)
-        {
-            return null;
-        }
-
-        Jbig2PageDecoder pageDecoder = new();
-
-        return pageDecoder.DecodeGlobalCache(globalsBlock.Span);
     }
 
     private sealed class Jbig2Observer : IJbig2ExecutionObserver
