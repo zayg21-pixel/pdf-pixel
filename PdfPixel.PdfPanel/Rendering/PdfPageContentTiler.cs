@@ -347,7 +347,7 @@ internal sealed class PdfPageContentTiler : IDisposable
         _surface.UpdateContext(executionContext);
 
         TransformToTile(_surface, tilePixels, scale);
-        _surface.Concat(page.PdfToPageMatrix);
+        _surface.Process(new ConcatMatrixCommand(page.PdfToPageMatrix));
         _surface.Process(pageGroup);
 
         if (annotations != null)

@@ -1,4 +1,5 @@
 using PdfPixel.Functions;
+using System;
 using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Shading;
@@ -10,10 +11,21 @@ public sealed class PdfShadingFunction
 {
     private readonly PdfFunction[] _functions;
 
-    private PdfShadingFunction(PdfFunction[] functions, int componentCount)
+    /// <summary>
+    /// Initializes the color function made of <paramref name="functions"/>.
+    /// </summary>
+    /// <param name="functions">
+    /// The functions giving the color components, in their order, each taking two inputs for a function-based shading
+    /// (type 1) and one for the others (types 2 to 7).
+    /// </param>
+    public PdfShadingFunction(PdfFunction[] functions)
     {
-        _functions = functions;
-        ComponentCount = componentCount;
+        _functions = functions ?? throw new ArgumentNullException(nameof(functions));
+
+        foreach (PdfFunction function in functions)
+        {
+            ComponentCount += function.OutputCount;
+        }
     }
 
     /// <summary>
@@ -36,31 +48,5 @@ public sealed class PdfShadingFunction
             function.Evaluate(ref input, ref output);
             output = ref Unsafe.Add(ref output, function.OutputCount);
         }
-    }
-
-    /// <summary>
-    /// Returns the color function made of <paramref name="functions"/>, or <see langword="null"/> when they do not each
-    /// take <paramref name="inputCount"/> inputs and give <paramref name="componentCount"/> components together.
-    /// </summary>
-    internal static PdfShadingFunction? Create(PdfFunction[] functions, int inputCount, int componentCount)
-    {
-        int outputCount = 0;
-
-        foreach (PdfFunction function in functions)
-        {
-            if (function.InputCount != inputCount)
-            {
-                return null;
-            }
-
-            outputCount += function.OutputCount;
-        }
-
-        if (outputCount != componentCount)
-        {
-            return null;
-        }
-
-        return new PdfShadingFunction(functions, componentCount);
     }
 }

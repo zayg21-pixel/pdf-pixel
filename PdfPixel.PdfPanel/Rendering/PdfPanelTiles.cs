@@ -426,10 +426,10 @@ public sealed class PdfPanelTiles : IDisposable
                     // plain graphics
                     lock (_panelDocument.DocumentLocker)
                     {
-                        surface.Save();
-                        surface.Concat(page.PdfToPageMatrix);
+                        surface.Process(SaveStateCommand.Instance);
+                        surface.Process(new ConcatMatrixCommand(page.PdfToPageMatrix));
                         surface.Process(new DrawGroupCommand(annotations));
-                        surface.Restore();
+                        surface.Process(RestoreStateCommand.Instance);
                     }
                 }
 

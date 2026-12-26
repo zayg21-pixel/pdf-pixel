@@ -3,11 +3,9 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging;
 using PdfPixel.Imaging.Decoding;
-using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Snap.Imaging;
 using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Rasterization;
-using System;
 
 namespace PdfPixel.Snap;
 
@@ -20,45 +18,9 @@ public sealed partial class PdfSnapSurface
     private static readonly PdfMatrix ImageMatrix = PdfMatrix.Concat(PdfMatrix.CreateScale(1, -1), PdfMatrix.CreateTranslation(0, -1));
 
     /// <summary>
-    /// Draws <paramref name="samples"/> over the unit square, its first row at the top, averaging samples where a pixel
-    /// covers more than one; an alpha channel is the samples' soft mask.
-    /// </summary>
-    /// <param name="samples">Integer samples of the paint's color space components, in any order, and at most one alpha.</param>
-    /// <param name="matrix">The matrix from the unit square to current user space.</param>
-    /// <param name="paint">The paint whose color space the samples are in, composited with its alpha and blend mode.</param>
-    /// <param name="interpolate">Whether the samples are interpolated where they are enlarged.</param>
-    public void DrawImage(PdfImageSamples samples, in PdfMatrix matrix, PdfPaint paint, bool interpolate)
-    {
-        PdfImageSamplesDecoder decoder = new(samples, paint, interpolate);
-
-        DrawImage(decoder, paint, matrix);
-    }
-
-    /// <summary>
-    /// Draws the samples of <paramref name="decoder"/> over the unit square, its first row at the top, averaging samples
-    /// where a pixel covers more than one.
-    /// </summary>
-    /// <param name="decoder">The decoder of the image, kept across draws to reuse its tiles.</param>
-    /// <param name="paint">The paint the image is composited with.</param>
-    /// <param name="matrix">The matrix from the unit square to current user space.</param>
-    public void DrawImage(IPdfImageDecoder decoder, PdfPaint paint, in PdfMatrix matrix)
-    {
-        if (decoder == null)
-        {
-            throw new ArgumentNullException(nameof(decoder));
-        }
-
-        if (paint == null)
-        {
-            throw new ArgumentNullException(nameof(paint));
-        }
-
-        DrawImage(decoder, maskDecoder: null, paint, matrix);
-    }
-
-    /// <summary>
     /// Draws <paramref name="image"/> with <paramref name="paint"/>, masked by the image its <see cref="PdfImage.MaskKind"/>
-    /// names, over the unit square of user space.
+    /// names, over the unit square of user space, by the image rule of ISO 32000-2 10.7.4, averaging samples where a
+    /// pixel covers more than one.
     /// </summary>
     private void DrawImage(PdfImage image, PdfPaint paint)
     {
@@ -70,21 +32,13 @@ public sealed partial class PdfSnapSurface
             return;
         }
 
-        DrawImage(decoder, image.MaskImage?.Decoder, paint, ImageMatrix);
-    }
-
-    /// <summary>
-    /// Draws an image by the image rule of ISO 32000-2 10.7.4, averaging samples where a pixel covers more than one,
-    /// over the unit square <paramref name="imageMatrix"/> maps to user space.
-    /// </summary>
-    private void DrawImage(IPdfImageDecoder decoder, IPdfImageDecoder? maskDecoder, PdfPaint paint, in PdfMatrix imageMatrix)
-    {
         if (IsEmpty)
         {
             return;
         }
 
-        PdfMatrix unitToDevice = _state.DeviceMatrix.PreConcat(imageMatrix);
+        IPdfImageDecoder? maskDecoder = image.MaskImage?.Decoder;
+        PdfMatrix unitToDevice = _state.DeviceMatrix.PreConcat(ImageMatrix);
         PdfRectangle footprint = ImageFootprint;
         PdfIntegerRectangle bounds = PdfIntegerRectangle.Intersect(PdfSnapGrid.RoundOut(unitToDevice.MapRect(footprint)), GetDrawLimits());
 

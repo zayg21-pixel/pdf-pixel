@@ -19,15 +19,19 @@ public sealed class PostScriptPdfFunction : PdfFunction
     private readonly float[] _clampedInput;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="PostScriptPdfFunction"/> class.
+    /// Initializes the function <paramref name="evaluator"/> evaluates.
     /// </summary>
-    /// <param name="domain">Domain entries.</param>
-    /// <param name="range">Range entries.</param>
-    /// <param name="evaluator">Evaluator producing all outputs.</param>
-    private PostScriptPdfFunction(PdfRange[] domain, PdfRange[] range, PostScriptInstructionEvaluator evaluator)
-        : base(domain.Length, range.Length, domain, range)
+    /// <param name="domain">The input domain, one entry per input of <paramref name="evaluator"/>.</param>
+    /// <param name="range">The output range, one entry per output of <paramref name="evaluator"/>.</param>
+    /// <param name="evaluator">The compiled PostScript code.</param>
+    public PostScriptPdfFunction(PdfRange[] domain, PdfRange[] range, PostScriptInstructionEvaluator evaluator)
+        : base(
+            (domain ?? throw new ArgumentNullException(nameof(domain))).Length,
+            (range ?? throw new ArgumentNullException(nameof(range))).Length,
+            domain,
+            range)
     {
-        _evaluator = evaluator;
+        _evaluator = evaluator ?? throw new ArgumentNullException(nameof(evaluator));
         _clampedInput = new float[domain.Length];
     }
 

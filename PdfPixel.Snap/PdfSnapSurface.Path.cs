@@ -1,5 +1,4 @@
 using PdfPixel.Color.Paint;
-using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Geometry.PathOperations;
 using PdfPixel.Snap.Clipping;
@@ -16,52 +15,6 @@ public sealed partial class PdfSnapSurface
 
     // A fill without area is stroked with the hairline pen: line width 0, one output pixel wide.
     private static readonly PdfStrokeStyle HairlineStrokeStyle = new PdfStrokeStyle().WithLineWidth(0f);
-
-    /// <summary>
-    /// Fills or strokes <paramref name="path"/>, or intersects the clip with the area it fills, as the style of
-    /// <paramref name="paint"/> says.
-    /// </summary>
-    /// <param name="path">The path in current user space.</param>
-    /// <param name="paint">The paint the path is drawn with.</param>
-    public void DrawPath(PdfPath path, PdfPaint paint)
-    {
-        if (path == null)
-        {
-            throw new ArgumentNullException(nameof(path));
-        }
-
-        if (paint == null)
-        {
-            throw new ArgumentNullException(nameof(paint));
-        }
-
-        PdfRectangle bounds;
-
-        if (paint.Style == PdfPaintStyle.Stroke)
-        {
-            bounds = path.GetStrokeBounds(paint.RequireStrokeStyle());
-        }
-        else
-        {
-            bounds = path.GetBounds();
-        }
-
-        DrawPath(path, paint, bounds);
-    }
-
-    /// <summary>
-    /// Fills or strokes <paramref name="rectangle"/>, or intersects the clip with the area it fills, as the style of
-    /// <paramref name="paint"/> says.
-    /// </summary>
-    /// <param name="rectangle">The rectangle in current user space.</param>
-    /// <param name="paint">The paint the rectangle is drawn with.</param>
-    public void DrawRectangle(in PdfRectangle rectangle, PdfPaint paint)
-    {
-        PdfPathBuilder builder = new();
-        builder.AddRect(rectangle);
-
-        DrawPath(builder.ToPath(), paint);
-    }
 
     /// <summary>
     /// Draws <paramref name="path"/>, or clips to it with a clip paint; a clip is never skipped for lying outside the

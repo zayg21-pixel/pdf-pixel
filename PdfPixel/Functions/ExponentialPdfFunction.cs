@@ -17,8 +17,22 @@ public sealed class ExponentialPdfFunction : PdfFunction
     private readonly float _exponent;
     private readonly FastPow _fastPow;
 
-    private ExponentialPdfFunction(float[] c0, float[] c1, float exponent, PdfRange[] domain, PdfRange[]? range)
-        : base(inputCount: 1, Math.Min(c0.Length, c1.Length), domain, range)
+    /// <summary>
+    /// Initializes the function interpolating between <paramref name="c0"/> and <paramref name="c1"/>.
+    /// </summary>
+    /// <param name="c0">The output values at input 0.</param>
+    /// <param name="c1">The output values at input 1, as many as in <paramref name="c0"/>.</param>
+    /// <param name="exponent">The interpolation exponent; 1 interpolates linearly.</param>
+    /// <param name="domain">The input domain.</param>
+    /// <param name="range">The output range, one entry per output value, or <see langword="null"/> when unbounded.</param>
+    public ExponentialPdfFunction(float[] c0, float[] c1, float exponent, in PdfRange domain, PdfRange[]? range)
+        : base(
+            inputCount: 1,
+            Math.Min(
+                (c0 ?? throw new ArgumentNullException(nameof(c0))).Length,
+                (c1 ?? throw new ArgumentNullException(nameof(c1))).Length),
+            [domain],
+            range)
     {
         _c0 = c0;
         _cDifference = new float[OutputCount];
@@ -93,6 +107,6 @@ public sealed class ExponentialPdfFunction : PdfFunction
 
         PdfRange[]? rangeEntries = (range != null) ? PdfRange.FromArray(range) : null;
 
-        return new ExponentialPdfFunction(c0, c1, exponent, PdfRange.FromArray(domain), rangeEntries);
+        return new ExponentialPdfFunction(c0, c1, exponent, new PdfRange(domain[0], domain[1]), rangeEntries);
     }
 }

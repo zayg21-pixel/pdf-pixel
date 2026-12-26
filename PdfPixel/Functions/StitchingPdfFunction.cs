@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+using System;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using PdfPixel.Objects;
@@ -11,20 +11,58 @@ namespace PdfPixel.Functions;
 /// </summary>
 public sealed class StitchingPdfFunction : PdfFunction
 {
-    private readonly List<PdfFunction> _subFunctions;
+    private readonly PdfFunction[] _subFunctions;
     private readonly float[]? _bounds;
     private readonly PdfRange[] _segmentDomains;
     private readonly PdfRange[]? _segmentEncodes;
 
-    private StitchingPdfFunction(List<PdfFunction> subFunctions, float[]? bounds, PdfRange[]? encode, PdfRange[] domain, PdfRange[]? range)
-        : base(inputCount: 1, subFunctions[0].OutputCount, domain, range)
+    /// <summary>
+    /// Initializes the function made of <paramref name="subFunctions"/>, each on its part of the domain.
+    /// </summary>
+    /// <param name="subFunctions">The functions, at least one, each of one input and all of the same output count.</param>
+    /// <param name="bounds">The inputs where one function ends and the next starts, one fewer than the functions.</param>
+    /// <param name="encode">
+    /// The input range each function's part of the domain is mapped to, one entry per function, or
+    /// <see langword="null"/> to pass the input as it is.
+    /// </param>
+    /// <param name="domain">The input domain.</param>
+    /// <param name="range">The output range, one entry per output value, or <see langword="null"/> when unbounded.</param>
+    public StitchingPdfFunction(PdfFunction[] subFunctions, float[]? bounds, PdfRange[]? encode, in PdfRange domain, PdfRange[]? range)
+        : base(inputCount: 1, GetOutputCount(subFunctions), [domain], range)
     {
         _subFunctions = subFunctions;
         _bounds = bounds;
 
-        int segmentCount = subFunctions.Count;
-        _segmentDomains = BuildSegmentDomains(domain[0], bounds, segmentCount);
+        int segmentCount = subFunctions.Length;
+        _segmentDomains = BuildSegmentDomains(domain, bounds, segmentCount);
         _segmentEncodes = (encode != null && encode.Length >= segmentCount) ? encode : null;
+    }
+
+    private static int GetOutputCount(PdfFunction[] subFunctions)
+    {
+        if (subFunctions == null)
+        {
+            throw new ArgumentNullException(nameof(subFunctions));
+        }
+
+        int? outputCount = null;
+
+        foreach (PdfFunction subFunction in subFunctions)
+        {
+            if (subFunction.InputCount != 1)
+            {
+                throw new ArgumentException("Every function must take one input.", nameof(subFunctions));
+            }
+
+            if (outputCount != null && subFunction.OutputCount != outputCount)
+            {
+                throw new ArgumentException("The functions must all have the same output count.", nameof(subFunctions));
+            }
+
+            outputCount = subFunction.OutputCount;
+        }
+
+        return outputCount ?? throw new ArgumentException("At least one function is required.", nameof(subFunctions));
     }
 
     /// <summary>
@@ -73,7 +111,7 @@ public sealed class StitchingPdfFunction : PdfFunction
             return null;
         }
 
-        List<PdfFunction> subFunctions = new(subFunctionArray.Count);
+        var subFunctions = new PdfFunction[subFunctionArray.Count];
         for (int index = 0; index < subFunctionArray.Count; index++)
         {
             PdfFunction? subFunction = PdfFunctions.GetFunction(subFunctionArray, index);
@@ -86,7 +124,7 @@ public sealed class StitchingPdfFunction : PdfFunction
                 return null;
             }
 
-            subFunctions.Add(subFunction);
+            subFunctions[index] = subFunction;
         }
 
         float[]? bounds = dictionary.GetArray(PdfTokens.BoundsKey)?.GetFloatArray();
@@ -102,7 +140,7 @@ public sealed class StitchingPdfFunction : PdfFunction
         PdfRange[]? encodeEntries = (encode != null) ? PdfRange.FromArray(encode) : null;
         PdfRange[]? rangeEntries = (range != null) ? PdfRange.FromArray(range) : null;
 
-        return new StitchingPdfFunction(subFunctions, bounds, encodeEntries, PdfRange.FromArray(domain), rangeEntries);
+        return new StitchingPdfFunction(subFunctions, bounds, encodeEntries, new PdfRange(domain[0], domain[1]), rangeEntries);
     }
 
     /// <inheritdoc />
@@ -121,9 +159,9 @@ public sealed class StitchingPdfFunction : PdfFunction
                 segmentIndex++;
             }
 
-            if (segmentIndex >= _subFunctions.Count)
+            if (segmentIndex >= _subFunctions.Length)
             {
-                segmentIndex = _subFunctions.Count - 1;
+                segmentIndex = _subFunctions.Length - 1;
             }
         }
 

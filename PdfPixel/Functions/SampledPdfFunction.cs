@@ -20,26 +20,50 @@ public sealed class SampledPdfFunction : PdfFunction
     private readonly int[] _upperIndices;
     private readonly float[] _fractions;
 
-    private SampledPdfFunction(
-        int[] sizes,
-        int dimensions,
-        int componentCount,
-        int[] strides,
-        float[] table,
-        PdfRange[]? encode,
-        PdfRange[] range,
-        PdfRange[] domain)
-        : base(dimensions, componentCount, domain, range)
+    /// <summary>
+    /// Initializes the function interpolating between the samples of <paramref name="table"/>.
+    /// </summary>
+    /// <param name="sizes">The number of samples in each input dimension, at least 1.</param>
+    /// <param name="table">
+    /// The output values of every sample, one after another, the first input dimension varying fastest.
+    /// </param>
+    /// <param name="encode">
+    /// The sample positions the domain is mapped to, one entry per input, or <see langword="null"/> for all samples.
+    /// </param>
+    /// <param name="range">The output range, one entry per output value.</param>
+    /// <param name="domain">The input domain, one entry per input.</param>
+    public SampledPdfFunction(int[] sizes, float[] table, PdfRange[]? encode, PdfRange[] range, PdfRange[] domain)
+        : base(
+            (sizes ?? throw new ArgumentNullException(nameof(sizes))).Length,
+            (range ?? throw new ArgumentNullException(nameof(range))).Length,
+            domain ?? throw new ArgumentNullException(nameof(domain)),
+            range)
     {
+        int dimensions = sizes.Length;
+
         _sizes = sizes;
-        _strides = strides;
-        _table = table;
+        _strides = BuildStrides(sizes);
+        _table = table ?? throw new ArgumentNullException(nameof(table));
 
         _encodeRanges = BuildEncodeRanges(encode, sizes, dimensions);
 
         _lowerIndices = new int[dimensions];
         _upperIndices = new int[dimensions];
         _fractions = new float[dimensions];
+    }
+
+    private static int[] BuildStrides(int[] sizes)
+    {
+        var strides = new int[sizes.Length];
+        int stride = 1;
+
+        for (int dimensionIndex = 0; dimensionIndex < sizes.Length; dimensionIndex++)
+        {
+            strides[dimensionIndex] = stride;
+            stride *= sizes[dimensionIndex];
+        }
+
+        return strides;
     }
 
     /// <summary>
@@ -112,12 +136,9 @@ public sealed class SampledPdfFunction : PdfFunction
         float[]? encode = dictionary.GetArray(PdfTokens.EncodeKey)?.GetFloatArray();
         float[]? decode = dictionary.GetArray(PdfTokens.DecodeKey)?.GetFloatArray();
 
-        // Compute strides dimension 0 fastest
-        var strides = new int[dimensions];
         int totalSamples = 1;
         for (int dimensionIndex = 0; dimensionIndex < dimensions; dimensionIndex++)
         {
-            strides[dimensionIndex] = totalSamples;
             long nextTotal = (long)totalSamples * sizes[dimensionIndex];
             if (nextTotal > 8_000_000)
             {
@@ -156,15 +177,7 @@ public sealed class SampledPdfFunction : PdfFunction
 
         PdfRange[]? encodeEntries = (encode != null) ? PdfRange.FromArray(encode) : null;
 
-        return new SampledPdfFunction(
-            sizes,
-            dimensions,
-            componentCount,
-            strides,
-            table,
-            encodeEntries,
-            rangeEntries,
-            PdfRange.FromArray(domain));
+        return new SampledPdfFunction(sizes, table, encodeEntries, rangeEntries, PdfRange.FromArray(domain));
     }
 
     /// <summary>

@@ -4,6 +4,7 @@ using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Shading.Builder;
+using System;
 
 namespace PdfPixel.Shading;
 
@@ -14,7 +15,20 @@ namespace PdfPixel.Shading;
 /// </summary>
 public sealed class PdfShading
 {
-    internal PdfShading(
+    /// <summary>
+    /// Initializes a shading of <paramref name="shadingType"/> with the geometry of <paramref name="content"/>.
+    /// </summary>
+    /// <param name="shadingType">The type of the shading, the one <paramref name="content"/> holds the geometry of.</param>
+    /// <param name="colorSpace">The color space the shading's colors are given in.</param>
+    /// <param name="function">
+    /// The color function, giving the components of <paramref name="colorSpace"/>, or <see langword="null"/> for a mesh
+    /// whose corners carry their colors.
+    /// </param>
+    /// <param name="background">The color painted where the shading paints nothing, or <see langword="null"/>.</param>
+    /// <param name="boundingBox">The box the shading is painted within, in shading space, or <see langword="null"/>.</param>
+    /// <param name="antiAlias">Whether the color function is filtered.</param>
+    /// <param name="content">The geometry of the shading.</param>
+    public PdfShading(
         PdfShadingType shadingType,
         PdfColorSpaceConverter colorSpace,
         PdfShadingFunction? function,
@@ -24,12 +38,12 @@ public sealed class PdfShading
         PdfShadingContent content)
     {
         ShadingType = shadingType;
-        ColorSpace = colorSpace;
+        ColorSpace = colorSpace ?? throw new ArgumentNullException(nameof(colorSpace));
         Function = function;
         Background = background;
         BoundingBox = boundingBox;
         AntiAlias = antiAlias;
-        Content = content;
+        Content = content ?? throw new ArgumentNullException(nameof(content));
         Bounds = GetBounds();
     }
 

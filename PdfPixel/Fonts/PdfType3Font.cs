@@ -196,14 +196,14 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
         PdfContentStreamRenderer contentRenderer = new(renderer, glyphHost);
         PdfParseContext parseContext = new(content.Value.Span, Document);
         PdfCommandRecorder recorder = new();
-        _lastRecordings[info] = new PdfType3GlyphRecording(recorder, charState, info.Description);
 
         PdfContentStreamScope contentStreamScope = new(PdfContentStreamType.Type3Glyph);
         recorder.Process(new BeginScopeCommand(contentStreamScope));
-        contentRenderer.RenderContext(recorder, parseContext, charState);
+        contentRenderer.RenderContext(recorder, parseContext, charState.Clone());
         recorder.Process(new EndScopeCommand());
 
         sourceState.RecursionGuard.Remove(info.ObjectNumber);
+        _lastRecordings[info] = new PdfType3GlyphRecording(recorder, charState, info.Description);
 
         return recorder;
     }

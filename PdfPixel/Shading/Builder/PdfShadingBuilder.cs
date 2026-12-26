@@ -1,4 +1,5 @@
 ﻿using PdfPixel.Color.ColorSpace;
+using PdfPixel.Functions;
 using PdfPixel.Shading.Decoding;
 
 namespace PdfPixel.Shading.Builder;
@@ -23,9 +24,18 @@ internal static partial class PdfShadingBuilder
         if (dictionary.HasFunction)
         {
             int inputCount = (dictionary.ShadingType == PdfShadingType.FunctionBased) ? 2 : 1;
-            function = PdfShadingFunction.Create(dictionary.Functions, inputCount, colorSpace.Components);
 
-            if (function == null)
+            foreach (PdfFunction componentFunction in dictionary.Functions)
+            {
+                if (componentFunction.InputCount != inputCount)
+                {
+                    return null;
+                }
+            }
+
+            function = new PdfShadingFunction(dictionary.Functions);
+
+            if (function.ComponentCount != colorSpace.Components)
             {
                 return null;
             }

@@ -269,7 +269,7 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
         lock (_requestPage.Page.PanelDocument.DocumentLocker)
         {
             using PdfSnapSurface surface = new(0, 0, _surfaceParameters, executionContext, _requestPage.Page.PanelDocument.Document.LoggerFactory.CreateLogger<PdfSnapSurface>());
-            surface.Concat(_requestPage.Page.PdfToPageMatrix);
+            surface.Process(new ConcatMatrixCommand(_requestPage.Page.PdfToPageMatrix));
             recording.Replay(surface);
         }
 

@@ -19,30 +19,6 @@ namespace PdfPixel.Snap;
 public sealed partial class PdfSnapSurface
 {
     /// <summary>
-    /// Fills or strokes shaped <paramref name="glyphs"/>, or adds their outlines to the clip, as the style of
-    /// <paramref name="paint"/> says. Inside a text object the outlines clip when it ends, otherwise at once.
-    /// </summary>
-    /// <param name="glyphs">The shaped glyphs, in text space.</param>
-    /// <param name="matrix">The matrix from text space to current user space.</param>
-    /// <param name="paint">The paint the glyphs are drawn with.</param>
-    public void DrawText(in ReadOnlyMemory<ShapedGlyph> glyphs, in PdfMatrix matrix, PdfPaint paint)
-    {
-        if (paint == null)
-        {
-            throw new ArgumentNullException(nameof(paint));
-        }
-
-        PdfRectangle bounds = PdfTextRenderUtilities.GetTextBounds(glyphs.Span, matrix);
-
-        if (paint.Style == PdfPaintStyle.Stroke)
-        {
-            bounds = bounds.InflateForStroke(paint.RequireStrokeStyle());
-        }
-
-        DrawText(glyphs, matrix, paint, bounds);
-    }
-
-    /// <summary>
     /// Draws text antialiased: filled text from glyph stencils, stroked text from its stroke outline.
     /// </summary>
     private void DrawText(in ReadOnlyMemory<ShapedGlyph> glyphs, in PdfMatrix matrix, PdfPaint paint, PdfRectangle? textBounds)

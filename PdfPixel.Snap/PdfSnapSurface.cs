@@ -155,10 +155,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         _state = new SnapGraphicsState(_root, _executionContext.Parameters.DeviceColorMapping, _executionContext.VisibleRegion);
     }
 
-    /// <summary>
-    /// Saves the current matrix, clip and drawing state, restored by the matching <see cref="Restore"/>.
-    /// </summary>
-    public void Save()
+    private void Save()
     {
         _savedStates.Push(_state);
         _state = _state.Clone();
@@ -167,7 +164,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     /// <summary>
     /// Restores the state of the last <see cref="Save"/>; does nothing when there is none.
     /// </summary>
-    public void Restore()
+    private void Restore()
     {
         if (_savedStates.Count == 0)
         {
@@ -185,11 +182,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         }
     }
 
-    /// <summary>
-    /// Concatenates <paramref name="matrix"/> onto the current matrix.
-    /// </summary>
-    /// <param name="matrix">The matrix applied before the current one.</param>
-    public void Concat(in PdfMatrix matrix) => _state.DeviceMatrix = _state.DeviceMatrix.PreConcat(matrix);
+    private void Concat(in PdfMatrix matrix) => _state.DeviceMatrix = _state.DeviceMatrix.PreConcat(matrix);
 
     /// <summary>
     /// Returns the isolated, non-knockout group the root layer of a surface composites in, its device colors interpreted

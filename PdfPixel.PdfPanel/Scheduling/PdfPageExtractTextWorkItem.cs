@@ -95,7 +95,7 @@ internal sealed class PdfPageExtractTextWorkItem : IWorkItem
         lock (_page.PanelDocument.DocumentLocker)
         {
             using PdfSnapSurface surface = new(0, 0, _surfaceParameters, executionContext, _page.PanelDocument.Document.LoggerFactory.CreateLogger<PdfSnapSurface>());
-            surface.Concat(_page.PdfToPageMatrix);
+            surface.Process(new ConcatMatrixCommand(_page.PdfToPageMatrix));
             page.Render(surface, TextExtractionParameters, _observer);
         }
 
