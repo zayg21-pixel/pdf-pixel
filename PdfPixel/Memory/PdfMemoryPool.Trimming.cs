@@ -14,16 +14,20 @@ public sealed partial class PdfMemoryPool
     /// </summary>
     public const long DefaultInitialCapacity = 32 * 1024 * 1024;
 
-    private readonly long _initialCapacity;
     private long _peakRentedBytes;
     private long _droppedBytes;
     private int _trimCount;
 
     /// <summary>
+    /// Gets the most bytes <see cref="Trim()"/> keeps.
+    /// </summary>
+    public long InitialCapacity { get; }
+
+    /// <summary>
     /// Drops arrays no block is rented from, the largest first, until the pool holds at most its initial capacity or no
     /// such array is left; rented blocks are kept.
     /// </summary>
-    public void Trim() => Trim(_initialCapacity);
+    public void Trim() => Trim(InitialCapacity);
 
     /// <summary>
     /// Drops arrays no block is rented from, the largest first, until the pool holds at most

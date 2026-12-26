@@ -1,3 +1,4 @@
+using PdfPixel.Memory;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -31,6 +32,20 @@ internal sealed class PdfMemoryPoolTrimWorkItem : IWorkItem
     public async ValueTask ProcessAsync()
     {
         await Task.Delay(_idleDelay, _cancellationToken).ConfigureAwait(false);
-        _panelDocument.Document.MemoryPool.Trim();
+        TrimPool(_panelDocument.Document.MemoryPool);
+    }
+
+    private static void TrimPool(PdfMemoryPool memoryPool)
+    {
+        PdfMemoryPoolStatistics statistics = memoryPool.GetStatistics();
+        long capacity = statistics.HeldBytes;
+        long halfCapacity = capacity / 2;
+
+        if (statistics.PeakRentedBytes <= halfCapacity)
+        {
+            capacity = Math.Max(halfCapacity, memoryPool.InitialCapacity);
+        }
+
+        memoryPool.Trim(capacity);
     }
 }

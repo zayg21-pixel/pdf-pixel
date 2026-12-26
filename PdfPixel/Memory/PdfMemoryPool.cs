@@ -87,7 +87,7 @@ public sealed partial class PdfMemoryPool : IDisposable
         SmallestOrder = GetPowerOfTwoOrder(smallestPooledLength);
         _freeLists = new PdfMemoryFreeLists(SmallestOrder, SegmentOrder);
         _emptyArray = new PdfMemoryArray(this, segmentCount: 0);
-        _initialCapacity = initialCapacity;
+        InitialCapacity = initialCapacity;
         IsThreadSafe = isThreadSafe;
     }
 
