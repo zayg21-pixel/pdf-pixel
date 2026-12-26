@@ -28,6 +28,11 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
     public bool ApplyTransferFunction { get; set; } = true;
 
     /// <summary>
+    /// Whether the content drawn is collected into <see cref="Execution.PdfCommandExecutionContext.ContentTree"/>.
+    /// </summary>
+    public bool CollectContent { get; set; } = true;
+
+    /// <summary>
     /// The largest step, in device pixels, of a tiling pattern whose period is rasterized once and repeated.
     /// </summary>
     public int MaximumTilingPatternStep { get; set; } = 1024;
@@ -59,6 +64,7 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
         return Antialias == other.Antialias
             && ApplyOverprint == other.ApplyOverprint
             && ApplyTransferFunction == other.ApplyTransferFunction
+            && CollectContent == other.CollectContent
             && MaximumTilingPatternStep == other.MaximumTilingPatternStep
             && DeviceColorMapping.Equals(other.DeviceColorMapping)
             && ImageCacheParameters.Equals(other.ImageCacheParameters);
@@ -74,6 +80,7 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
             Antialias,
             ApplyOverprint,
             ApplyTransferFunction,
+            CollectContent,
             MaximumTilingPatternStep,
             DeviceColorMapping,
             ImageCacheParameters);
@@ -105,6 +112,7 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
             Antialias = Antialias,
             ApplyOverprint = ApplyOverprint,
             ApplyTransferFunction = ApplyTransferFunction,
+            CollectContent = CollectContent,
             MaximumTilingPatternStep = MaximumTilingPatternStep,
             DeviceColorMapping = DeviceColorMapping,
             ImageCacheParameters = ImageCacheParameters.Clone()

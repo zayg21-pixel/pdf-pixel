@@ -258,6 +258,7 @@ internal sealed class PdfPageContentTiler : IDisposable
             Antialias = settings.Antialias,
             ApplyOverprint = settings.ApplyOverprint,
             ApplyTransferFunction = settings.ApplyTransferFunction,
+            CollectContent = false,
             DeviceColorMapping = page.PdfPage.DeviceColorMapping,
             ImageCacheParameters = imageCacheParameters
         };
@@ -342,7 +343,6 @@ internal sealed class PdfPageContentTiler : IDisposable
         in PdfIntegerRectangle tilePixels)
     {
         executionContext.ContentScopes.Reset();
-        executionContext.ContentTree.Reset();
         _surface.Reset();
         _surface.UpdateContext(executionContext);
 
