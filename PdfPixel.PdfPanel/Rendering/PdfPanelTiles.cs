@@ -13,7 +13,6 @@ using PdfPixel.Snap;
 using PdfPixel.Snap.Rasterization;
 using System;
 using System.Collections.Generic;
-using System.Threading;
 
 namespace PdfPixel.PdfPanel.Rendering;
 
@@ -27,8 +26,6 @@ namespace PdfPixel.PdfPanel.Rendering;
 /// </summary>
 public sealed class PdfPanelTiles : IDisposable
 {
-    private static readonly PdfCancellationExecutionObserver DrawObserver = new(CancellationToken.None);
-
     private readonly PdfPanelContext _context;
     private readonly PdfPanelDocument _panelDocument;
     private readonly PdfPanelGraphics _graphics;
@@ -83,7 +80,7 @@ public sealed class PdfPanelTiles : IDisposable
     /// Brings the tiles of the visible regions of <paramref name="pages"/> to the tile grid of <paramref name="scale"/>
     /// and <paramref name="tileSize"/>, releases the tiles of the pages no longer among them and returns the request
     /// pages with the tiles each page still needs for its settings in <paramref name="pageSettings"/>, at the same
-    /// index: the empty ones and the ones rasterized with other settings.
+    /// index: the empty ones and the ones rasterized with other settings, except those a request sent asks for.
     /// </summary>
     internal ContentUpdatePage[] Update(RequestPageInfo[] pages, PdfPageTileSettings[] pageSettings, float scale, int tileSize)
     {
@@ -98,25 +95,13 @@ public sealed class PdfPanelTiles : IDisposable
 
             if (!_pages.TryGetValue(page.PageNumber, out PdfPageTiles? pageTiles))
             {
-                pageTiles = new PdfPageTiles();
+                pageTiles = new PdfPageTiles(page.Page, _panelDocument.ObserverFactory);
                 _pages.Add(page.PageNumber, pageTiles);
             }
 
-            PdfIntegerRectangle grid = PdfPageContentTiler.GetTileGrid(page.Page, page.VisibleRegion, scale, tileSize);
-            PdfIntegerRectangle pagePixels = PdfPageContentTiler.GetPagePixels(page.Page, scale);
-            ReleaseTiles(page.PageNumber, pageTiles.Update(scale, tileSize, grid, pagePixels, page.VisibleRegion, page.Rotation, settings));
+            ReleaseTiles(page.PageNumber, pageTiles.Update(page, settings, scale, tileSize));
 
-            List<PdfIntegerPoint> gridPoints = [];
-
-            foreach (PdfPageTile tile in pageTiles.GetGridTiles())
-            {
-                if (tile.IsOutOfDate(settings, page.Page))
-                {
-                    gridPoints.Add(tile.GridPoint);
-                }
-            }
-
-            requestPages[pageIndex] = new ContentUpdatePage(page.Page, page.Rotation, settings, gridPoints);
+            requestPages[pageIndex] = new ContentUpdatePage(page.Page, scale, _context.ReferenceScale, page.Rotation, settings, pageTiles.GetTilesToRequest());
         }
 
         List<int> removedPageNumbers = [];
@@ -183,16 +168,16 @@ public sealed class PdfPanelTiles : IDisposable
     }
 
     /// <summary>
-    /// Returns whether a tile at the grid points of <paramref name="page"/> is not asked for by a request yet.
+    /// Returns whether a tile of <paramref name="page"/> is not asked for by a request yet.
     /// </summary>
     internal bool HasUnrequestedTiles(ContentUpdatePage page)
     {
         return _pages.TryGetValue(page.Page.PageNumber, out PdfPageTiles? pageTiles)
-            && pageTiles.HasUnrequestedTiles(page.GridPoints);
+            && pageTiles.HasUnrequestedTiles(page);
     }
 
     /// <summary>
-    /// Records that a request asks for the tiles at the grid points of <paramref name="pages"/>.
+    /// Records that the next request sent asks for the tiles of <paramref name="pages"/>.
     /// </summary>
     internal void SetRequested(ContentUpdatePage[] pages)
     {
@@ -200,7 +185,21 @@ public sealed class PdfPanelTiles : IDisposable
         {
             if (_pages.TryGetValue(page.Page.PageNumber, out PdfPageTiles? pageTiles))
             {
-                pageTiles.SetRequested(page.GridPoints);
+                pageTiles.SetRequested(page);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Records that the request asking for the tiles of <paramref name="pages"/> was sent.
+    /// </summary>
+    internal void SetSent(ContentUpdatePage[] pages)
+    {
+        foreach (ContentUpdatePage page in pages)
+        {
+            if (_pages.TryGetValue(page.Page.PageNumber, out PdfPageTiles? pageTiles))
+            {
+                pageTiles.SetSent(page);
             }
         }
     }
@@ -280,7 +279,7 @@ public sealed class PdfPanelTiles : IDisposable
     /// the tiles their page still holds at their grid points, draws their targets, renting the target and the content
     /// for an empty tile, releases the tiles of earlier scales they replace and raises <see cref="TilesChanged"/> once
     /// for the page when its tiles changed. Skips the tiles rasterized with settings out of date for the page's current
-    /// ones, from a request a later one replaced.
+    /// ones.
     /// </summary>
     private void OnTilesRasterized(PdfPageRasterizedTiles tiles)
     {
@@ -288,6 +287,8 @@ public sealed class PdfPanelTiles : IDisposable
         {
             return;
         }
+
+        pageTiles.EndRequest(tiles);
 
         PdfPanelPage page = _panelDocument.Pages[tiles.PageNumber - 1];
         PdfAnnotationStates? previousStates = pageTiles.DynamicStates;
@@ -315,7 +316,7 @@ public sealed class PdfPanelTiles : IDisposable
     /// </summary>
     private void KeepTile(PdfPageRasterizedTiles tiles, PdfPageRasterizedTile tile, PdfPanelPage page, PdfPageTiles pageTiles, PdfPageTileSettings pageSettings)
     {
-        PdfPageTile? pageTile = pageTiles.FindTile(tiles.Scale, tiles.TileSize, tile.GridPoint);
+        PdfPageTile? pageTile = pageTiles.FindTile(tiles.Scale, tiles.TileSize, tile.RequestTile.GridPoint);
 
         if (pageTile != null && !tiles.Settings.IsOutOfDate(pageTile.Destination, pageSettings, page))
         {
@@ -413,7 +414,7 @@ public sealed class PdfPanelTiles : IDisposable
                     pageTiles.DynamicStates,
                     _context.Renderer.CreateImageCacheParameters(),
                     new PdfRectangle(0, 0, tile.Pixels.Width, tile.Pixels.Height),
-                    DrawObserver);
+                    tile.Observer);
 
                 using PdfSnapSurface surface = new(samples, _surfaceParameters, executionContext, _surfaceLogger);
                 PdfPageContentTiler.TransformToTile(surface, tile.Pixels, tile.Scale);

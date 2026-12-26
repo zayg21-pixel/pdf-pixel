@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Geometry.PathOperations;
 
@@ -8,6 +9,9 @@ public static partial class PdfStrokeOutlineBuilder
     [ThreadStatic]
     private static PdfCurveLengthBuffer? _lengthTableBuffer;
 
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
     private static List<List<IPdfContourSegment>> SplitDashes(PdfContourMeasure subPath, float[] dashPattern, float dashPhase)
     {
         List<List<IPdfContourSegment>> pieces = [];

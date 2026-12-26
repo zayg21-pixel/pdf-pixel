@@ -1,6 +1,6 @@
-using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.PdfPanel.Caching;
+using PdfPixel.PdfPanel.Scheduling;
 
 namespace PdfPixel.PdfPanel.Rendering;
 
@@ -11,19 +11,19 @@ namespace PdfPixel.PdfPanel.Rendering;
 internal sealed class PdfPageRasterizedTile
 {
     /// <summary>
-    /// Initializes the tile at <paramref name="gridPoint"/>, its pixels <paramref name="raster"/>, a square of the tile
-    /// size.
+    /// Initializes the tile rasterized for <paramref name="requestTile"/>, its pixels <paramref name="raster"/>, a square
+    /// of the tile size.
     /// </summary>
-    public PdfPageRasterizedTile(in PdfIntegerPoint gridPoint, PdfPageRaster raster)
+    public PdfPageRasterizedTile(ContentUpdateTile requestTile, PdfPageRaster raster)
     {
-        GridPoint = gridPoint;
+        RequestTile = requestTile;
         Raster = raster;
     }
 
     /// <summary>
-    /// Gets the column and row of the tile on the tile grid of its scale and tile size.
+    /// Gets the tile of the request it was rasterized for.
     /// </summary>
-    public PdfIntegerPoint GridPoint { get; }
+    public ContentUpdateTile RequestTile { get; }
 
     /// <summary>
     /// Gets the raster holding the pixels of the tile.

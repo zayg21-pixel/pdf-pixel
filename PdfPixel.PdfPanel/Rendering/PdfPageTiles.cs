@@ -1,5 +1,6 @@
 using PdfPixel.Annotations;
 using PdfPixel.Geometry;
+using PdfPixel.PdfPanel.Scheduling;
 using System.Collections.Generic;
 
 namespace PdfPixel.PdfPanel.Rendering;
@@ -10,11 +11,23 @@ namespace PdfPixel.PdfPanel.Rendering;
 /// </summary>
 internal sealed class PdfPageTiles
 {
+    private readonly PdfPanelPage _page;
+    private readonly IPdfExecutionObserverFactory _observerFactory;
     private readonly List<PdfPageTile> _tiles = [];
     private float _scale;
     private int _tileSize;
     private PdfIntegerRectangle _grid = PdfIntegerRectangle.Empty;
     private PdfRectangle _visibleRegion = PdfRectangle.Empty;
+
+    /// <summary>
+    /// Initializes the tiles of <paramref name="page"/>, without any, their observers created by
+    /// <paramref name="observerFactory"/>.
+    /// </summary>
+    public PdfPageTiles(PdfPanelPage page, IPdfExecutionObserverFactory observerFactory)
+    {
+        _page = page;
+        _observerFactory = observerFactory;
+    }
 
     /// <summary>
     /// Gets the settings the page's tiles are drawn with now, or <see langword="null"/> before the first update.
@@ -43,29 +56,24 @@ internal sealed class PdfPageTiles
     public PdfAnnotationStates? DynamicStates { get; set; }
 
     /// <summary>
-    /// Makes <paramref name="grid"/> of the tile grid of <paramref name="scale"/> and <paramref name="tileSize"/> over the
-    /// page pixels <paramref name="pagePixels"/> the current one, with an empty tile for each of its grid points the page
-    /// holds no tile for, <paramref name="visibleRegion"/>, in content coordinates, the part of the page in view,
-    /// <paramref name="rotation"/> the rotation the page is shown at and <paramref name="settings"/> the settings the
-    /// tiles are drawn with. Removes the tiles of the current grid outside it, the empty tiles of earlier grids and the
-    /// tiles of earlier grids replaced.
+    /// Makes the tile grid of <paramref name="scale"/> and <paramref name="tileSize"/> over the visible region of
+    /// <paramref name="page"/> the current one, with an empty tile for each of its grid points the page holds no tile for
+    /// and <paramref name="settings"/> the settings the tiles are drawn with. Removes the tiles of the current grid
+    /// outside it, the empty tiles of earlier grids and the tiles of earlier grids replaced. Cancels the requests asking
+    /// for tiles of earlier grids or with settings out of date.
     /// </summary>
     /// <returns>The rasterized tiles removed.</returns>
-    public List<PdfPageTile> Update(
-        float scale,
-        int tileSize,
-        in PdfIntegerRectangle grid,
-        in PdfIntegerRectangle pagePixels,
-        in PdfRectangle visibleRegion,
-        int rotation,
-        PdfPageTileSettings settings)
+    public List<PdfPageTile> Update(in RequestPageInfo page, PdfPageTileSettings settings, float scale, int tileSize)
     {
+        PdfIntegerRectangle grid = PdfPageContentTiler.GetTileGrid(_page, page.VisibleRegion, scale, tileSize);
+        PdfIntegerRectangle pagePixels = PdfPageContentTiler.GetPagePixels(_page, scale);
+
         Settings = settings;
-        Rotation = rotation;
+        Rotation = page.Rotation;
         _scale = scale;
         _tileSize = tileSize;
         _grid = grid;
-        _visibleRegion = visibleRegion;
+        _visibleRegion = page.VisibleRegion;
 
         List<PdfPageTile> removedTiles = [];
 
@@ -78,6 +86,11 @@ internal sealed class PdfPageTiles
             {
                 Remove(index, removedTiles);
             }
+            else if (tile.IsRequestOutOfDate(settings)
+                || (!isOnGrid && tile.RequestState != PdfPageTileRequestState.None))
+            {
+                tile.CancelRequest(CreateObserver());
+            }
         }
 
         for (int row = grid.Top; row < grid.Bottom; row++)
@@ -88,7 +101,7 @@ internal sealed class PdfPageTiles
 
                 if (FindTile(scale, tileSize, gridPoint) == null)
                 {
-                    _tiles.Add(new PdfPageTile(scale, tileSize, gridPoint, PdfPageContentTiler.GetTilePixels(gridPoint, tileSize, pagePixels)));
+                    _tiles.Add(new PdfPageTile(scale, tileSize, gridPoint, PdfPageContentTiler.GetTilePixels(gridPoint, tileSize, pagePixels), CreateObserver()));
                 }
             }
         }
@@ -154,15 +167,39 @@ internal sealed class PdfPageTiles
     }
 
     /// <summary>
-    /// Returns whether a tile of the current grid at <paramref name="gridPoints"/> is not asked for by a request yet.
+    /// Returns the tiles of the current grid out of date for <see cref="Settings"/> that no request sent asks for, row
+    /// by row.
     /// </summary>
-    public bool HasUnrequestedTiles(IReadOnlyList<PdfIntegerPoint> gridPoints)
+    public List<ContentUpdateTile> GetTilesToRequest()
     {
-        foreach (PdfIntegerPoint gridPoint in gridPoints)
-        {
-            PdfPageTile? tile = FindTile(_scale, _tileSize, gridPoint);
+        List<ContentUpdateTile> tiles = [];
 
-            if (tile != null && !tile.IsRequested)
+        if (Settings == null)
+        {
+            return tiles;
+        }
+
+        foreach (PdfPageTile tile in GetGridTiles())
+        {
+            if (tile.RequestState != PdfPageTileRequestState.Sent && tile.IsOutOfDate(Settings, _page))
+            {
+                tiles.Add(new ContentUpdateTile(tile.GridPoint, tile.Observer));
+            }
+        }
+
+        return tiles;
+    }
+
+    /// <summary>
+    /// Returns whether a tile of <paramref name="requestPage"/> is not asked for by a request yet.
+    /// </summary>
+    public bool HasUnrequestedTiles(ContentUpdatePage requestPage)
+    {
+        foreach (ContentUpdateTile requestTile in requestPage.Tiles)
+        {
+            PdfPageTile? tile = FindRequestedTile(_scale, _tileSize, requestTile);
+
+            if (tile != null && tile.RequestState == PdfPageTileRequestState.None)
             {
                 return true;
             }
@@ -172,13 +209,40 @@ internal sealed class PdfPageTiles
     }
 
     /// <summary>
-    /// Records that a request asks for the tiles of the current grid at <paramref name="gridPoints"/>.
+    /// Records that the next request sent asks for the tiles of <paramref name="requestPage"/>.
     /// </summary>
-    public void SetRequested(IReadOnlyList<PdfIntegerPoint> gridPoints)
+    public void SetRequested(ContentUpdatePage requestPage)
     {
-        foreach (PdfIntegerPoint gridPoint in gridPoints)
+        foreach (ContentUpdateTile requestTile in requestPage.Tiles)
         {
-            FindTile(_scale, _tileSize, gridPoint)?.SetRequested();
+            FindRequestedTile(_scale, _tileSize, requestTile)?.SetRequested(requestPage);
+        }
+    }
+
+    /// <summary>
+    /// Records that the request asking for the tiles of <paramref name="requestPage"/> was sent.
+    /// </summary>
+    public void SetSent(ContentUpdatePage requestPage)
+    {
+        foreach (ContentUpdateTile requestTile in requestPage.Tiles)
+        {
+            FindRequestedTile(_scale, _tileSize, requestTile)?.SetSent();
+        }
+    }
+
+    /// <summary>
+    /// Records that the request that asked for the tiles of <paramref name="rasterizedTiles"/> ended.
+    /// </summary>
+    public void EndRequest(PdfPageRasterizedTiles rasterizedTiles)
+    {
+        foreach (ContentUpdateTile requestTile in rasterizedTiles.RequestTiles)
+        {
+            FindRequestedTile(rasterizedTiles.Scale, rasterizedTiles.TileSize, requestTile)?.EndRequest(isRasterized: false);
+        }
+
+        foreach (PdfPageRasterizedTile rasterizedTile in rasterizedTiles.Tiles)
+        {
+            FindRequestedTile(rasterizedTiles.Scale, rasterizedTiles.TileSize, rasterizedTile.RequestTile)?.EndRequest(isRasterized: true);
         }
     }
 
@@ -258,11 +322,34 @@ internal sealed class PdfPageTiles
 
     private void Remove(int index, List<PdfPageTile> removedTiles)
     {
-        if (_tiles[index].IsRasterized)
+        PdfPageTile tile = _tiles[index];
+
+        if (tile.IsRasterized)
         {
-            removedTiles.Add(_tiles[index]);
+            removedTiles.Add(tile);
         }
 
+        tile.Dispose();
         _tiles.RemoveAt(index);
     }
+
+    /// <summary>
+    /// Returns the tile <paramref name="requestTile"/> was requested for, or <see langword="null"/> when it was removed or
+    /// that request cancelled.
+    /// </summary>
+    private PdfPageTile? FindRequestedTile(float scale, int tileSize, ContentUpdateTile requestTile)
+    {
+        PdfPageTile? tile = FindTile(scale, tileSize, requestTile.GridPoint);
+
+        if (tile != null && tile.Observer == requestTile.Observer)
+        {
+            return tile;
+        }
+        else
+        {
+            return null;
+        }
+    }
+
+    private IPdfCancellableExecutionObserver CreateObserver() => _observerFactory.CreateContentObserver(_page.PageNumber);
 }

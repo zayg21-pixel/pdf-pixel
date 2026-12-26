@@ -12,6 +12,9 @@ internal sealed partial class SnapLayer
     /// Composites one row of an element inside <see cref="Bounds"/>: its color not premultiplied, its own shape and
     /// alpha, and its mask, each per pixel from the coverage's <see cref="SnapCoverageRow.Start"/>.
     /// </summary>
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
     public void ComposeRow(
         in SnapCoverageRow coverage,
         in SnapRowValues color,

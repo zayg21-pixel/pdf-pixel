@@ -1,5 +1,7 @@
 using PdfPixel.Geometry;
 using PdfPixel.Memory;
+using PdfPixel.PdfPanel.Scheduling;
+using System;
 
 namespace PdfPixel.PdfPanel.Rendering;
 
@@ -8,14 +10,18 @@ namespace PdfPixel.PdfPanel.Rendering;
 /// page (<see cref="PdfPageContentTiler.GetTilePixels"/>): its rasterized content, the host's target the content is shown on with the page's overlay drawn over it, both of the
 /// tile's own size, and the settings it was rasterized with, empty until it is rasterized.
 /// </summary>
-internal sealed class PdfPageTile
+internal sealed class PdfPageTile : IDisposable
 {
+    private ContentUpdatePage? _requestPage;
+
     /// <summary>
     /// Initializes an empty tile at <paramref name="gridPoint"/> of the tile grid of <paramref name="scale"/> and
-    /// <paramref name="tileSize"/>, covering <paramref name="pixels"/> of the page.
+    /// <paramref name="tileSize"/>, covering <paramref name="pixels"/> of the page, that owns
+    /// <paramref name="observer"/>.
     /// </summary>
-    public PdfPageTile(float scale, int tileSize, in PdfIntegerPoint gridPoint, in PdfIntegerRectangle pixels)
+    public PdfPageTile(float scale, int tileSize, in PdfIntegerPoint gridPoint, in PdfIntegerRectangle pixels, IPdfCancellableExecutionObserver observer)
     {
+        Observer = observer;
         Scale = scale;
         TileSize = tileSize;
         GridPoint = gridPoint;
@@ -70,9 +76,14 @@ internal sealed class PdfPageTile
     public PdfPageTileSettings? Settings { get; private set; }
 
     /// <summary>
-    /// Gets whether a content update request built since the tile was created or last rasterized asks for it.
+    /// Gets the observer the tile is rasterized and drawn with, cancelled when the tile is removed.
     /// </summary>
-    public bool IsRequested { get; private set; }
+    public IPdfCancellableExecutionObserver Observer { get; private set; }
+
+    /// <summary>
+    /// Gets where the request to rasterize the tile stands.
+    /// </summary>
+    public PdfPageTileRequestState RequestState { get; private set; }
 
     /// <summary>
     /// Returns whether the tile lies on the tile grid of <paramref name="scale"/> and <paramref name="tileSize"/>.
@@ -94,11 +105,67 @@ internal sealed class PdfPageTile
         Target = target;
         Content = content;
         Settings = settings;
-        IsRequested = false;
     }
 
     /// <summary>
-    /// Records that a content update request asks for the tile.
+    /// Returns whether a request asks for the tile with settings that give other pixels than <paramref name="settings"/>.
     /// </summary>
-    public void SetRequested() => IsRequested = true;
+    public bool IsRequestOutOfDate(PdfPageTileSettings settings)
+    {
+        return RequestState != PdfPageTileRequestState.None
+            && _requestPage != null
+            && _requestPage.ResolveSettings().IsOutOfDate(Destination, settings, _requestPage.Page);
+    }
+
+    /// <summary>
+    /// Records that the next request sent asks for the tile as one of <paramref name="requestPage"/>.
+    /// </summary>
+    public void SetRequested(ContentUpdatePage requestPage)
+    {
+        RequestState = PdfPageTileRequestState.Pending;
+        _requestPage = requestPage;
+    }
+
+    /// <summary>
+    /// Records that the request asking for the tile was sent.
+    /// </summary>
+    public void SetSent() => RequestState = PdfPageTileRequestState.Sent;
+
+    /// <summary>
+    /// Records that the request asking for the tile ended; the next one asks for it again unless
+    /// <paramref name="isRasterized"/>.
+    /// </summary>
+    public void EndRequest(bool isRasterized)
+    {
+        if (isRasterized)
+        {
+            RequestState = PdfPageTileRequestState.None;
+        }
+        else
+        {
+            RequestState = PdfPageTileRequestState.Pending;
+        }
+    }
+
+    /// <summary>
+    /// Cancels the request asking for the tile; <paramref name="observer"/>, which the tile then owns, replaces its
+    /// observer.
+    /// </summary>
+    public void CancelRequest(IPdfCancellableExecutionObserver observer)
+    {
+        Observer.Cancel();
+        Observer.Dispose();
+        Observer = observer;
+        RequestState = PdfPageTileRequestState.None;
+        _requestPage = null;
+    }
+
+    /// <summary>
+    /// Cancels the rasterization of the tile.
+    /// </summary>
+    public void Dispose()
+    {
+        Observer.Cancel();
+        Observer.Dispose();
+    }
 }

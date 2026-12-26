@@ -68,12 +68,12 @@ internal sealed class PdfPageCacheEntry : IDisposable
     }
 
     /// <summary>
-    /// Observer used during page command recording. Held here so the provider can cancel it.
+    /// Observer used during page and annotation command recording. Held here so the provider can cancel it.
     /// </summary>
     public IPdfCancellableExecutionObserver? ParseObserver { get; private set; }
 
     /// <summary>
-    /// Observer used during content picture rendering. Held here so the provider can cancel it.
+    /// Observer used during text and content item extraction. Held here so the provider can cancel it.
     /// </summary>
     public IPdfCancellableExecutionObserver? ContentObserver { get; private set; }
 

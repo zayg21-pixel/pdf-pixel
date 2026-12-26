@@ -67,6 +67,9 @@ internal sealed class SnapEdgeList : IPdfLineSink, IDisposable
     }
 
     /// <inheritdoc />
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
     public void AddLine(in PdfPoint lineStart, in PdfPoint lineEnd)
     {
         if (lineStart.Y == lineEnd.Y)

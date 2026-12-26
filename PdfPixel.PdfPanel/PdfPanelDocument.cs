@@ -44,6 +44,7 @@ public sealed class PdfPanelDocument : IDisposable
             throw new ArgumentException("A concurrent processing queue needs a thread-safe memory pool.", nameof(document));
         }
 
+        ObserverFactory = observerFactory ?? throw new ArgumentNullException(nameof(observerFactory));
         SynchronizationContext = synchronizationContext;
         _pages = new PdfPanelPage[document.Pages.Count];
 
@@ -101,6 +102,11 @@ public sealed class PdfPanelDocument : IDisposable
     /// Synchronization context the notifications are posted to, or <see langword="null"/> when they are raised on the calling thread.
     /// </summary>
     internal SynchronizationContext? SynchronizationContext { get; }
+
+    /// <summary>
+    /// Factory of the observers the content of the pages is produced with.
+    /// </summary>
+    internal IPdfExecutionObserverFactory ObserverFactory { get; }
 
     /// <summary>
     /// Scheduler that produces the content of the pages.

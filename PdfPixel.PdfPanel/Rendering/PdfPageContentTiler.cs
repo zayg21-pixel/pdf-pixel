@@ -77,14 +77,14 @@ internal sealed class PdfPageContentTiler : IDisposable
     public PdfPanelTileChannelOrder ChannelOrder { get; }
 
     /// <summary>
-    /// Rasterizes the tile at <paramref name="gridPoint"/> of <paramref name="page"/> at <paramref name="scale"/> with
+    /// Rasterizes <paramref name="tile"/>, one of the tiles of <paramref name="page"/>, at <paramref name="scale"/> with
     /// <paramref name="settings"/>: <paramref name="pageGroup"/> over the paper and <paramref name="annotations"/> over
     /// it, its images' decoded data kept with <paramref name="imageCacheParameters"/>, onto a raster rented from the
     /// document's memory pool, which the caller owns.
     /// </summary>
     /// <returns>
-    /// The raster, or <see langword="null"/> when <paramref name="observer"/> cancelled the rasterization or the tiler
-    /// is disposed.
+    /// The raster, or <see langword="null"/> when the tile's observer cancelled the rasterization or the tiler is
+    /// disposed.
     /// </returns>
     public PdfPageRaster? RasterizeTile(
         ContentUpdatePage page,
@@ -93,8 +93,7 @@ internal sealed class PdfPageContentTiler : IDisposable
         PdfImageCacheParameters imageCacheParameters,
         DrawGroupCommand pageGroup,
         PdfCommandRecorder? annotations,
-        in PdfIntegerPoint gridPoint,
-        IPdfCancellableExecutionObserver observer)
+        ContentUpdateTile tile)
     {
         if (page == null)
         {
@@ -116,14 +115,15 @@ internal sealed class PdfPageContentTiler : IDisposable
             throw new ArgumentNullException(nameof(pageGroup));
         }
 
-        if (observer == null)
+        if (tile == null)
         {
-            throw new ArgumentNullException(nameof(observer));
+            throw new ArgumentNullException(nameof(tile));
         }
 
+        IPdfCancellableExecutionObserver observer = tile.Observer;
         PdfIntegerRectangle pagePixels = GetPagePixels(page.Page, scale);
-        PdfIntegerRectangle passPixels = PdfIntegerRectangle.Intersect(GetPassPixels(page.GridPoints), pagePixels);
-        PdfIntegerRectangle tilePixels = GetTilePixels(gridPoint, TileSize, pagePixels);
+        PdfIntegerRectangle passPixels = PdfIntegerRectangle.Intersect(GetPassPixels(page.Tiles), pagePixels);
+        PdfIntegerRectangle tilePixels = GetTilePixels(tile.GridPoint, TileSize, pagePixels);
         PdfRectangle visibleRegion = passPixels.Offset(-tilePixels.Left, -tilePixels.Top).ToRectangle();
         PdfCommandExecutionContext executionContext = CreateExecutionContext(page.Page, settings, settings.AnnotationStates, imageCacheParameters, visibleRegion, observer);
 
@@ -217,18 +217,19 @@ internal sealed class PdfPageContentTiler : IDisposable
     }
 
     /// <summary>
-    /// Returns the device pixels the tiles at <paramref name="gridPoints"/> span together, from the top-left corner
-    /// of the first column and row to the bottom-right corner of the last.
+    /// Returns the device pixels <paramref name="tiles"/> span together, from the top-left corner of the first column
+    /// and row to the bottom-right corner of the last.
     /// </summary>
-    private PdfIntegerRectangle GetPassPixels(IReadOnlyList<PdfIntegerPoint> gridPoints)
+    private PdfIntegerRectangle GetPassPixels(IReadOnlyList<ContentUpdateTile> tiles)
     {
         int left = int.MaxValue;
         int top = int.MaxValue;
         int right = int.MinValue;
         int bottom = int.MinValue;
 
-        foreach (PdfIntegerPoint gridPoint in gridPoints)
+        foreach (ContentUpdateTile tile in tiles)
         {
+            PdfIntegerPoint gridPoint = tile.GridPoint;
             left = Math.Min(left, gridPoint.X);
             top = Math.Min(top, gridPoint.Y);
             right = Math.Max(right, gridPoint.X + 1);

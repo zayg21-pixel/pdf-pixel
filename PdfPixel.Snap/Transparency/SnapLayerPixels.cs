@@ -149,6 +149,9 @@ internal sealed class SnapLayerPixels
     /// Copies the first <paramref name="patternLength"/> values of <paramref name="run"/> over the rest of it, doubling
     /// the copied part each step.
     /// </summary>
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
     public static void Replicate(in Span<byte> run, int patternLength)
     {
         int filled = patternLength;

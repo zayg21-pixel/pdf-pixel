@@ -12,13 +12,14 @@ using PdfPixel.Snap;
 using PdfPixel.Text;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace PdfPixel.PdfPanel.Scheduling;
 
 /// <summary>
 /// Work item that records a page's content and annotation commands into the page's cache entry and rasterizes the
-/// tiles the request asks for, handing each one to the tile callback as soon as it is rasterized.
+/// tiles the request asks for, handing them to the tile callback once each is rasterized or cancelled.
 /// </summary>
 internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
 {
@@ -73,7 +74,7 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
     }
 
     /// <inheritdoc />
-    public bool IsSkippable => !ReferenceEquals(_contentObserver, _requestPage.Page.CacheEntry.ContentObserver);
+    public bool IsSkippable => !ReferenceEquals(_contentObserver, _requestPage.Page.CacheEntry.ContentObserver) && AreTilesCancelled();
 
     /// <inheritdoc />
     public async ValueTask ProcessAsync()
@@ -86,7 +87,69 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
         await ProcessContentAsync(_parseObserver, _contentObserver).ConfigureAwait(false);
     }
 
+    private bool AreTilesCancelled()
+    {
+        foreach (ContentUpdateTile tile in _requestPage.Tiles)
+        {
+            if (!tile.Observer.IsCancelled)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private async ValueTask ProcessContentAsync(IPdfCancellableExecutionObserver parseObserver, IPdfCancellableExecutionObserver contentObserver)
+    {
+        PdfPageTileSettings settings = _requestPage.Settings;
+        List<ContentUpdateTile> remainingTiles = [.. _requestPage.Tiles];
+        List<PdfPageRasterizedTile> tiles = [];
+        bool annotationsLoaded;
+
+        try
+        {
+            annotationsLoaded = await RecordContentAsync(parseObserver).ConfigureAwait(false);
+
+            settings = _requestPage.ResolveSettings();
+
+            if (_tiler != null)
+            {
+                await RasterizeTilesAsync(_tiler, settings, remainingTiles, tiles, contentObserver).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            if (remainingTiles.Count > 0)
+            {
+                PostTiles(settings, remainingTiles, tiles);
+            }
+        }
+
+        if (annotationsLoaded && _requestPage.Page.CacheEntry.Annotations?.Count > 0)
+        {
+            _onAnnotationsLoaded(_requestPage.Page.PageNumber);
+        }
+
+        bool needsWords = !_requestPage.Page.CacheEntry.Content.Text.HasContent;
+        bool needsContentItems = !_requestPage.Page.CacheEntry.Content.ContentItems.HasContent;
+
+        if (needsWords || needsContentItems)
+        {
+            await contentObserver.YieldAsync().ConfigureAwait(false);
+
+            if (!contentObserver.IsCancelled)
+            {
+                ExtractContent(extractsWords: needsWords, extractsContentItems: needsContentItems, contentObserver);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Records the page's content and annotations and loads its annotations, each only when missing, and returns whether
+    /// it loaded the annotations.
+    /// </summary>
+    private async ValueTask<bool> RecordContentAsync(IPdfCancellableExecutionObserver parseObserver)
     {
         lock (_requestPage.Page.PanelDocument.DocumentLocker)
         {
@@ -111,48 +174,29 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
                 PdfCommandRecorder? annotationRecording = _requestPage.Page.PanelDocument.Document.GetAnnotationRecording(
                     _requestPage.Page.PageNumber,
                     RenderingParameters,
-                    contentObserver);
+                    parseObserver);
                 _requestPage.Page.CacheEntry.AnnotationContent.UpdateContentCommandRecording(annotationRecording);
             }
         }
 
-        if (_tiler != null)
-        {
-            PdfPageTileSettings settings = _requestPage.Settings;
-            IReadOnlyList<PdfPageAnnotation>? pageAnnotations = _requestPage.Page.CacheEntry.Annotations;
-
-            if (settings.AnnotationStates == null && pageAnnotations != null)
-            {
-                settings = settings.WithAnnotationStates(pageAnnotations.CreateStaticStates(_request.Scale, _request.ReferenceScale, _requestPage.Rotation));
-            }
-
-            await RasterizeTilesAsync(_tiler, settings, contentObserver).ConfigureAwait(false);
-        }
-
-        if (annotationsLoaded && _requestPage.Page.CacheEntry.Annotations?.Count > 0)
-        {
-            _onAnnotationsLoaded(_requestPage.Page.PageNumber);
-        }
-
-        bool needsWords = !_requestPage.Page.CacheEntry.Content.Text.HasContent;
-        bool needsContentItems = !_requestPage.Page.CacheEntry.Content.ContentItems.HasContent;
-
-        if (needsWords || needsContentItems)
-        {
-            await contentObserver.YieldAsync().ConfigureAwait(false);
-
-            ExtractContent(extractsWords: needsWords, extractsContentItems: needsContentItems, contentObserver);
-        }
+        return annotationsLoaded;
     }
 
     /// <summary>
-    /// Rasterizes the tiles at the grid points of the request page with <paramref name="tiler"/> and
-    /// <paramref name="settings"/>, in their order, from the content and annotation recordings of its cache entry, until
-    /// <paramref name="contentObserver"/> is cancelled, then hands the tiles rasterized to the tiles callback together.
+    /// Rasterizes the tiles of the request page that are not cancelled with <paramref name="tiler"/> and
+    /// <paramref name="settings"/>, in their order, from the content and annotation recordings of its cache entry, into
+    /// <paramref name="tiles"/>, yielding between them as <paramref name="contentObserver"/> says. Once it is cancelled,
+    /// hands over the tiles rasterized after each one and removes them from <paramref name="remainingTiles"/> and
+    /// <paramref name="tiles"/>.
     /// </summary>
-    private async ValueTask RasterizeTilesAsync(PdfPageContentTiler tiler, PdfPageTileSettings settings, IPdfCancellableExecutionObserver contentObserver)
+    private async ValueTask RasterizeTilesAsync(
+        PdfPageContentTiler tiler,
+        PdfPageTileSettings settings,
+        List<ContentUpdateTile> remainingTiles,
+        List<PdfPageRasterizedTile> tiles,
+        IPdfCancellableExecutionObserver contentObserver)
     {
-        if (_requestPage.GridPoints.Count == 0)
+        if (_requestPage.Tiles.Count == 0)
         {
             return;
         }
@@ -176,35 +220,31 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
             return;
         }
 
-        List<PdfPageRasterizedTile> tiles = [];
+        DrawGroupCommand pageGroup = PdfPageContentTiler.CreatePageGroup(_requestPage.Page, content);
 
-        try
+        foreach (ContentUpdateTile tile in _requestPage.Tiles)
         {
-            DrawGroupCommand pageGroup = PdfPageContentTiler.CreatePageGroup(_requestPage.Page, content);
+            PdfPageRaster? raster = tiler.RasterizeTile(_requestPage, _request.Scale, settings, _request.ImageCacheParameters, pageGroup, annotations, tile);
 
-            foreach (PdfIntegerPoint gridPoint in _requestPage.GridPoints)
+            if (raster != null)
             {
-                PdfPageRaster? raster = tiler.RasterizeTile(_requestPage, _request.Scale, settings, _request.ImageCacheParameters, pageGroup, annotations, gridPoint, contentObserver);
-
-                if (raster == null)
-                {
-                    return;
-                }
-
-                tiles.Add(new PdfPageRasterizedTile(gridPoint, raster));
+                tiles.Add(new PdfPageRasterizedTile(tile, raster));
 
                 await contentObserver.YieldAsync().ConfigureAwait(false);
             }
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-        finally
-        {
-            _onTilesRasterized(new PdfPageRasterizedTiles(_requestPage.Page.PageNumber, _request.Scale, _request.TileSize, settings, tiles));
+
+            if (contentObserver.IsCancelled && tiles.Count > 0)
+            {
+                ContentUpdateTile[] rasterizedTiles = [.. tiles.Select(rasterizedTile => rasterizedTile.RequestTile)];
+                PostTiles(settings, rasterizedTiles, [.. tiles]);
+                remainingTiles.RemoveAll(rasterizedTiles.Contains);
+                tiles.Clear();
+            }
         }
     }
+
+    private void PostTiles(PdfPageTileSettings settings, IReadOnlyList<ContentUpdateTile> requestTiles, IReadOnlyList<PdfPageRasterizedTile> tiles)
+        => _onTilesRasterized(new PdfPageRasterizedTiles(_requestPage.Page.PageNumber, _request.Scale, _request.TileSize, settings, requestTiles, tiles));
 
     /// <summary>
     /// Follows the page's content recording on a surface without pixels, under the document locker, and stores the words

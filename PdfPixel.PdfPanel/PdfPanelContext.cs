@@ -499,12 +499,12 @@ public sealed class PdfPanelContext : IDisposable
             previousStates);
         PdfIntegerRectangle pagePixels = PdfPageContentTiler.GetPagePixels(requestPage.Page, Scale);
 
-        foreach (PdfIntegerPoint gridPoint in requestPage.GridPoints)
+        foreach (ContentUpdateTile tile in requestPage.Tiles)
         {
-            PdfIntegerRectangle tilePixels = PdfPageContentTiler.GetTilePixels(gridPoint, Renderer.TileSize, pagePixels);
-            PdfRectangle tile = PdfPageContentTiler.GetContentRectangle(tilePixels, Scale);
+            PdfIntegerRectangle tilePixels = PdfPageContentTiler.GetTilePixels(tile.GridPoint, Renderer.TileSize, pagePixels);
+            PdfRectangle destination = PdfPageContentTiler.GetContentRectangle(tilePixels, Scale);
 
-            if (previousSettings.IsOutOfDate(tile, requestPage.Settings, requestPage.Page))
+            if (previousSettings.IsOutOfDate(destination, requestPage.Settings, requestPage.Page))
             {
                 return true;
             }
@@ -535,6 +535,7 @@ public sealed class PdfPanelContext : IDisposable
         _sentContentRequest = request;
         _pendingContentRequest = null;
         _contentUpdateTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        Tiles.SetSent(request.Pages);
         _scheduler.UpdateContent(request);
     }
 

@@ -1,4 +1,5 @@
-using PdfPixel.Geometry;
+using PdfPixel.Annotations;
+using PdfPixel.PdfPanel.Annotations;
 using PdfPixel.PdfPanel.Rendering;
 using System.Collections.Generic;
 
@@ -12,18 +13,36 @@ internal sealed class ContentUpdatePage
     /// <summary>
     /// Initializes the page of a request.
     /// </summary>
-    public ContentUpdatePage(PdfPanelPage page, int rotation, PdfPageTileSettings settings, IReadOnlyList<PdfIntegerPoint> gridPoints)
+    public ContentUpdatePage(
+        PdfPanelPage page,
+        float scale,
+        float referenceScale,
+        int rotation,
+        PdfPageTileSettings settings,
+        IReadOnlyList<ContentUpdateTile> tiles)
     {
         Page = page;
+        Scale = scale;
+        ReferenceScale = referenceScale;
         Rotation = rotation;
         Settings = settings;
-        GridPoints = gridPoints;
+        Tiles = tiles;
     }
 
     /// <summary>
     /// The page.
     /// </summary>
     public PdfPanelPage Page { get; }
+
+    /// <summary>
+    /// Scale the tiles are rasterized at.
+    /// </summary>
+    public float Scale { get; }
+
+    /// <summary>
+    /// Scale of a zoom of 100%.
+    /// </summary>
+    public float ReferenceScale { get; }
 
     /// <summary>
     /// Rotation of the page in degrees when the request was built.
@@ -37,8 +56,25 @@ internal sealed class ContentUpdatePage
     public PdfPageTileSettings Settings { get; }
 
     /// <summary>
-    /// Columns and rows of the tiles of the page to rasterize, on the tile grid of the request's scale and tile size,
-    /// in the order they are rasterized.
+    /// Tiles of the page to rasterize, in the order they are rasterized.
     /// </summary>
-    public IReadOnlyList<PdfIntegerPoint> GridPoints { get; }
+    public IReadOnlyList<ContentUpdateTile> Tiles { get; }
+
+    /// <summary>
+    /// Returns <see cref="Settings"/>, its missing annotation states those with no annotation under the pointer once the
+    /// page's annotations are loaded.
+    /// </summary>
+    public PdfPageTileSettings ResolveSettings()
+    {
+        IReadOnlyList<PdfPageAnnotation>? pageAnnotations = Page.CacheEntry.Annotations;
+
+        if (Settings.AnnotationStates == null && pageAnnotations != null)
+        {
+            return Settings.WithAnnotationStates(pageAnnotations.CreateStaticStates(Scale, ReferenceScale, Rotation));
+        }
+        else
+        {
+            return Settings;
+        }
+    }
 }
