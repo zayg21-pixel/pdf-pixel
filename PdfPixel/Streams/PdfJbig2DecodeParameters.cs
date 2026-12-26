@@ -1,5 +1,4 @@
 using PdfPixel.Objects;
-using PdfPixel.Parsing;
 
 namespace PdfPixel.Streams;
 
@@ -9,17 +8,18 @@ namespace PdfPixel.Streams;
 public sealed class PdfJbig2DecodeParameters : PdfDecodeParameters
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="PdfJbig2DecodeParameters"/> class from a /DecodeParms dictionary.
+    /// Initializes the parameters with a globals stream that belongs to no PDF object.
     /// </summary>
-    /// <param name="dictionary">The /DecodeParms dictionary.</param>
-    internal PdfJbig2DecodeParameters(PdfDictionary dictionary)
+    /// <param name="jbig2Globals">The JBIG2 globals stream, or <see langword="null"/> when there is none.</param>
+    public PdfJbig2DecodeParameters(PdfObjectStream? jbig2Globals)
+        : this(jbig2Globals, jbig2GlobalsReference: null)
     {
-        PdfObject? globalsObject = dictionary.GetObject(PdfTokens.Jbig2GlobalsKey);
-        if (globalsObject != null)
-        {
-            Jbig2Globals = globalsObject.Stream;
-            Jbig2GlobalsReference = globalsObject.Reference;
-        }
+    }
+
+    internal PdfJbig2DecodeParameters(PdfObjectStream? jbig2Globals, PdfReference? jbig2GlobalsReference)
+    {
+        Jbig2Globals = jbig2Globals;
+        Jbig2GlobalsReference = jbig2GlobalsReference;
     }
 
     /// <summary>
@@ -30,7 +30,7 @@ public sealed class PdfJbig2DecodeParameters : PdfDecodeParameters
 
     /// <summary>
     /// Reference of the object the JBIG2 globals stream was read from, under which its decoded segments
-    /// are cached for every image sharing it.
+    /// are cached for every image sharing it, or null when it was read from none.
     /// </summary>
     public PdfReference? Jbig2GlobalsReference { get; }
 }

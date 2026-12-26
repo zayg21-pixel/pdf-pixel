@@ -4,7 +4,6 @@ using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Tiff.Streams;
 using System;
-using System.Collections.Generic;
 using System.IO;
 
 namespace PdfPixel.Streams;
@@ -39,7 +38,7 @@ public sealed class PdfStreamDecoder
     public PdfMemoryBlock DecodeContentStream(
         Stream rawStream,
         int initialLength,
-        IReadOnlyList<PdfStreamFilter> filters,
+        PdfStreamFilter[] filters,
         int category,
         IPdfExecutionObserver? observer)
     {
@@ -55,7 +54,7 @@ public sealed class PdfStreamDecoder
     /// </summary>
     internal void DecodeContentStream(
         Stream rawStream,
-        IReadOnlyList<PdfStreamFilter> filters,
+        PdfStreamFilter[] filters,
         PdfMemoryBlockWriter writer,
         IPdfExecutionObserver? observer)
     {
@@ -74,14 +73,14 @@ public sealed class PdfStreamDecoder
     /// </summary>
     public Stream DecodeContentAsStream(
         Stream current,
-        IReadOnlyList<PdfStreamFilter> filters)
+        PdfStreamFilter[] filters)
     {
         if (filters == null)
         {
             throw new ArgumentNullException(nameof(filters));
         }
 
-        for (int filterIndex = 0; filterIndex < filters.Count; filterIndex++)
+        for (int filterIndex = 0; filterIndex < filters.Length; filterIndex++)
         {
             PdfStreamFilter streamFilter = filters[filterIndex];
             PdfFilterType filter = streamFilter.Filter;
@@ -149,7 +148,7 @@ public sealed class PdfStreamDecoder
     /// <summary>
     /// Extracts the filter chain from a stream dictionary.
     /// </summary>
-    internal static List<PdfFilterType> GetFilters(PdfDictionary dictionary)
+    internal static PdfFilterType[] GetFilters(PdfDictionary dictionary)
     {
         if (dictionary == null)
         {
@@ -162,37 +161,30 @@ public sealed class PdfStreamDecoder
     /// <summary>
     /// Expands a <c>/Filter</c> value (a single name or an array of names) into the ordered filter chain.
     /// </summary>
-    internal static List<PdfFilterType> GetFilters(PdfValue? filterValue)
+    internal static PdfFilterType[] GetFilters(PdfValue? filterValue)
     {
-        List<PdfFilterType> filters = [];
+        PdfArray? filterArray = filterValue.AsArray();
 
-        if (filterValue == null)
+        if (filterArray != null)
         {
+            var filters = new PdfFilterType[filterArray.Count];
+
+            for (int index = 0; index < filters.Length; index++)
+            {
+                filters[index] = filterArray.GetNameOrDefault(index).AsEnum<PdfFilterType>();
+            }
+
             return filters;
         }
 
-        if (filterValue is PdfArrayValue)
+        PdfString? filterName = filterValue.AsName();
+
+        if (filterName != null)
         {
-            PdfArray? filterArray = filterValue.AsArray();
-            if (filterArray != null)
-            {
-                for (int index = 0; index < filterArray.Count; index++)
-                {
-                    PdfFilterType filterType = filterArray.GetNameOrDefault(index).AsEnum<PdfFilterType>();
-                    filters.Add(filterType);
-                }
-            }
-        }
-        else
-        {
-            PdfString? filterName = filterValue.AsName();
-            if (filterName != null)
-            {
-                filters.Add(filterName.Value.AsEnum<PdfFilterType>());
-            }
+            return new PdfFilterType[] { filterName.Value.AsEnum<PdfFilterType>() };
         }
 
-        return filters;
+        return Array.Empty<PdfFilterType>();
     }
 
     /// <summary>
@@ -201,7 +193,7 @@ public sealed class PdfStreamDecoder
     /// A single dictionary declared for a chain of several filters is parsed once for every filter.
     /// An array declared for a single filter name is ignored.
     /// </summary>
-    internal static List<PdfStreamFilter> GetStreamFilters(PdfDictionary dictionary)
+    internal static PdfStreamFilter[] GetStreamFilters(PdfDictionary dictionary)
     {
         if (dictionary == null)
         {
@@ -216,10 +208,10 @@ public sealed class PdfStreamDecoder
     /// <c>/DecodeParms</c> value parsed as the parameters type of that filter, the way
     /// <see cref="GetStreamFilters(PdfDictionary)"/> reads them from a stream dictionary.
     /// </summary>
-    internal static List<PdfStreamFilter> GetStreamFilters(PdfValue? filterValue, PdfValue? decodeParmsValue)
+    internal static PdfStreamFilter[] GetStreamFilters(PdfValue? filterValue, PdfValue? decodeParmsValue)
     {
-        List<PdfFilterType> filters = GetFilters(filterValue);
-        List<PdfStreamFilter> streamFilters = new(filters.Count);
+        PdfFilterType[] filters = GetFilters(filterValue);
+        var streamFilters = new PdfStreamFilter[filters.Length];
 
         PdfDictionary? sharedParms = decodeParmsValue.AsDictionary();
         PdfArray? parmsArray = null;
@@ -228,12 +220,12 @@ public sealed class PdfStreamDecoder
             parmsArray = decodeParmsValue.AsArray();
         }
 
-        if (sharedParms == null && parmsArray != null && parmsArray.Count == 1 && filters.Count > 1)
+        if (sharedParms == null && parmsArray != null && parmsArray.Count == 1 && filters.Length > 1)
         {
             sharedParms = parmsArray.GetDictionary(0);
         }
 
-        for (int filterIndex = 0; filterIndex < filters.Count; filterIndex++)
+        for (int filterIndex = 0; filterIndex < filters.Length; filterIndex++)
         {
             PdfDictionary? filterParms = sharedParms;
             if (filterParms == null && parmsArray != null && filterIndex < parmsArray.Count)
@@ -242,7 +234,7 @@ public sealed class PdfStreamDecoder
             }
 
             PdfFilterType filter = filters[filterIndex];
-            streamFilters.Add(new PdfStreamFilter(filter, PdfDecodeParameters.FromDictionary(filter, filterParms)));
+            streamFilters[filterIndex] = new PdfStreamFilter(filter, PdfDecodeParameters.FromDictionary(filter, filterParms));
         }
 
         return streamFilters;

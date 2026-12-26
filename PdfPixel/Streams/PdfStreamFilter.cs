@@ -10,7 +10,7 @@ public readonly struct PdfStreamFilter
     /// </summary>
     /// <param name="filter">The filter.</param>
     /// <param name="decodeParameters">The decode parameters of the filter, or null when it has none.</param>
-    internal PdfStreamFilter(PdfFilterType filter, PdfDecodeParameters? decodeParameters)
+    public PdfStreamFilter(PdfFilterType filter, PdfDecodeParameters? decodeParameters)
     {
         Filter = filter;
         DecodeParameters = decodeParameters;

@@ -1,6 +1,3 @@
-using PdfPixel.Objects;
-using PdfPixel.Parsing;
-
 namespace PdfPixel.Streams;
 
 /// <summary>
@@ -9,15 +6,18 @@ namespace PdfPixel.Streams;
 public class PdfFlateDecodeParameters : PdfDecodeParameters
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="PdfFlateDecodeParameters"/> class from a /DecodeParms dictionary.
+    /// Initializes the parameters; each left <see langword="null"/> is absent.
     /// </summary>
-    /// <param name="dictionary">The /DecodeParms dictionary.</param>
-    internal PdfFlateDecodeParameters(PdfDictionary dictionary)
+    /// <param name="predictor">The predictor: 1 = none, 2 = TIFF predictor, 10–15 = PNG predictors.</param>
+    /// <param name="colors">The number of interleaved color components per sample.</param>
+    /// <param name="bitsPerComponent">The bits per color component.</param>
+    /// <param name="columns">The number of samples in each row.</param>
+    public PdfFlateDecodeParameters(int? predictor, int? colors, int? bitsPerComponent, int? columns)
     {
-        Predictor = dictionary.GetInteger(PdfTokens.PredictorKey);
-        Colors = dictionary.GetInteger(PdfTokens.ColorsKey);
-        BitsPerComponent = dictionary.GetInteger(PdfTokens.BitsPerComponentKey);
-        Columns = dictionary.GetInteger(PdfTokens.ColumnsKey);
+        Predictor = predictor;
+        Colors = colors;
+        BitsPerComponent = bitsPerComponent;
+        Columns = columns;
     }
 
     /// <summary>

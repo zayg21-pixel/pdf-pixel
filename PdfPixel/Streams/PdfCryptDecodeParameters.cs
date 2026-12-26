@@ -1,5 +1,4 @@
 using PdfPixel.Objects;
-using PdfPixel.Parsing;
 
 namespace PdfPixel.Streams;
 
@@ -8,14 +7,10 @@ namespace PdfPixel.Streams;
 /// </summary>
 public sealed class PdfCryptDecodeParameters : PdfDecodeParameters
 {
-    /// <summary>
-    /// Initializes a new instance of the <see cref="PdfCryptDecodeParameters"/> class from a /DecodeParms dictionary.
-    /// </summary>
-    /// <param name="dictionary">The /DecodeParms dictionary.</param>
-    internal PdfCryptDecodeParameters(PdfDictionary dictionary)
+    internal PdfCryptDecodeParameters(PdfString? type, PdfString? name)
     {
-        Type = dictionary.GetName(PdfTokens.TypeKey);
-        Name = dictionary.GetName(PdfTokens.NameKey);
+        Type = type;
+        Name = name;
     }
 
     /// <summary>

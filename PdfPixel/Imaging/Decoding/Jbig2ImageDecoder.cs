@@ -62,17 +62,24 @@ internal sealed class Jbig2ImageDecoder : PdfBitmapImageDecoder
     private Jbig2SegmentCache? ResolveGlobalsCache()
     {
         var decodeParameters = Image.DecodeParameters as PdfJbig2DecodeParameters;
-        if (decodeParameters == null)
+        if (decodeParameters?.Jbig2Globals == null)
         {
             return null;
         }
 
-        return Image.Document.ObjectCache.GetOrCreate(decodeParameters.Jbig2GlobalsReference, DecodeGlobalsCache, requiresStream: true);
+        if (decodeParameters.Jbig2GlobalsReference == null)
+        {
+            return DecodeGlobalsCache(decodeParameters.Jbig2Globals);
+        }
+
+        return Image.Document.ObjectCache.GetOrCreate(decodeParameters.Jbig2GlobalsReference, DecodeGlobalsObject, requiresStream: true);
     }
 
-    private static Jbig2SegmentCache? DecodeGlobalsCache(PdfObject globalsObject)
+    private static Jbig2SegmentCache? DecodeGlobalsObject(PdfObject globalsObject) => DecodeGlobalsCache(globalsObject.Stream);
+
+    private static Jbig2SegmentCache? DecodeGlobalsCache(PdfObjectStream globals)
     {
-        using PdfMemoryBlock globalsBlock = globalsObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
+        using PdfMemoryBlock globalsBlock = globals.DecodeAsMemory((int)PdfMemoryCategory.Resources);
         if (globalsBlock.Length == 0)
         {
             return null;

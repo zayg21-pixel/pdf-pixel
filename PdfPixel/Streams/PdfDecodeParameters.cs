@@ -1,4 +1,5 @@
 using PdfPixel.Objects;
+using PdfPixel.Parsing;
 
 namespace PdfPixel.Streams;
 
@@ -30,13 +31,52 @@ public abstract class PdfDecodeParameters
 
         return filter switch
         {
-            PdfFilterType.FlateDecode => new PdfFlateDecodeParameters(dictionary),
-            PdfFilterType.LZWDecode => new PdfLzwDecodeParameters(dictionary),
-            PdfFilterType.CCITTFaxDecode => new PdfCcittFaxDecodeParameters(dictionary),
-            PdfFilterType.JBIG2Decode => new PdfJbig2DecodeParameters(dictionary),
-            PdfFilterType.DCTDecode => new PdfDctDecodeParameters(dictionary),
-            PdfFilterType.Crypt => new PdfCryptDecodeParameters(dictionary),
+            PdfFilterType.FlateDecode => ReadFlateParameters(dictionary),
+            PdfFilterType.LZWDecode => ReadLzwParameters(dictionary),
+            PdfFilterType.CCITTFaxDecode => ReadCcittFaxParameters(dictionary),
+            PdfFilterType.JBIG2Decode => ReadJbig2Parameters(dictionary),
+            PdfFilterType.DCTDecode => new PdfDctDecodeParameters(dictionary.GetInteger(PdfTokens.ColorTransformKey)),
+            PdfFilterType.Crypt => new PdfCryptDecodeParameters(dictionary.GetName(PdfTokens.TypeKey), dictionary.GetName(PdfTokens.NameKey)),
             _ => null
         };
+    }
+
+    private static PdfFlateDecodeParameters ReadFlateParameters(PdfDictionary dictionary)
+    {
+        return new(
+            dictionary.GetInteger(PdfTokens.PredictorKey),
+            dictionary.GetInteger(PdfTokens.ColorsKey),
+            dictionary.GetInteger(PdfTokens.BitsPerComponentKey),
+            dictionary.GetInteger(PdfTokens.ColumnsKey));
+    }
+
+    private static PdfLzwDecodeParameters ReadLzwParameters(PdfDictionary dictionary)
+    {
+        return new(
+            dictionary.GetInteger(PdfTokens.PredictorKey),
+            dictionary.GetInteger(PdfTokens.ColorsKey),
+            dictionary.GetInteger(PdfTokens.BitsPerComponentKey),
+            dictionary.GetInteger(PdfTokens.ColumnsKey),
+            dictionary.GetInteger(PdfTokens.EarlyChangeKey));
+    }
+
+    private static PdfCcittFaxDecodeParameters ReadCcittFaxParameters(PdfDictionary dictionary)
+    {
+        return new(
+            dictionary.GetInteger(PdfTokens.KKey),
+            dictionary.GetBoolean(PdfTokens.EndOfLineKey),
+            dictionary.GetBoolean(PdfTokens.EncodedByteAlignKey),
+            dictionary.GetInteger(PdfTokens.ColumnsKey),
+            dictionary.GetInteger(PdfTokens.RowsKey),
+            dictionary.GetBoolean(PdfTokens.EndOfBlockKey),
+            dictionary.GetBoolean(PdfTokens.BlackIs1Key),
+            dictionary.GetInteger(PdfTokens.DamagedRowsBeforeErrorKey));
+    }
+
+    private static PdfJbig2DecodeParameters ReadJbig2Parameters(PdfDictionary dictionary)
+    {
+        PdfObject? globalsObject = dictionary.GetObject(PdfTokens.Jbig2GlobalsKey);
+
+        return new PdfJbig2DecodeParameters(globalsObject?.Stream, globalsObject?.Reference);
     }
 }

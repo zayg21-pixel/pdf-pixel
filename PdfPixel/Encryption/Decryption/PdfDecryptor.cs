@@ -3,7 +3,6 @@ using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Streams;
 using System;
-using System.Collections.Generic;
 using System.IO;
 
 namespace PdfPixel.Encryption.Decryption;
@@ -131,7 +130,7 @@ public abstract class PdfDecryptor
     /// <summary>
     /// Selects the crypt filter for a stream from its dictionary and filter chain.
     /// </summary>
-    internal PdfCryptFilter GetStreamCryptFilter(PdfDictionary streamDictionary, IReadOnlyList<PdfStreamFilter> filters)
+    internal PdfCryptFilter GetStreamCryptFilter(PdfDictionary streamDictionary, PdfStreamFilter[] filters)
     {
         if (streamDictionary == null)
         {
@@ -143,7 +142,7 @@ public abstract class PdfDecryptor
             throw new ArgumentNullException(nameof(filters));
         }
 
-        if (filters.Count > 0 && filters[0].Filter == PdfFilterType.Crypt)
+        if (filters.Length > 0 && filters[0].Filter == PdfFilterType.Crypt)
         {
             return Parameters.GetCryptFilter(filters[0].GetParameters<PdfCryptDecodeParameters>()?.Name);
         }

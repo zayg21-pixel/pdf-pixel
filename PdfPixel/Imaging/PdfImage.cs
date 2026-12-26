@@ -3,7 +3,6 @@ using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Decoding;
 using PdfPixel.Imaging.Encoding;
-using PdfPixel.Imaging.Processing;
 using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Measures;
 using PdfPixel.Objects;
@@ -89,10 +88,10 @@ public class PdfImage : PdfXObject
         RenderingIntent = intent?.AsEnum<PdfRenderingIntent>();
 
         var type = PdfImageType.Raw;
-        IReadOnlyList<PdfStreamFilter> filters = stream.Filters;
-        if (filters.Count > 0)
+        PdfStreamFilter[] filters = stream.Filters;
+        if (filters.Length > 0)
         {
-            PdfStreamFilter imageFilter = filters[filters.Count - 1];
+            PdfStreamFilter imageFilter = filters[filters.Length - 1];
             type = MapImageType(imageFilter.Filter);
             DecodeParameters = imageFilter.DecodeParameters;
         }
@@ -389,7 +388,7 @@ public class PdfImage : PdfXObject
         bool hasImageMask = imageEntries.ImageMask ?? false;
         int resolvedBitsPerComponent = imageEntries.BitsPerComponent ?? (hasImageMask ? 1 : DefaultInlineBitsPerComponent);
 
-        List<PdfStreamFilter> filters = PdfStreamDecoder.GetStreamFilters(imageEntries.GetFilter(context), imageEntries.GetDecodeParms(context));
+        PdfStreamFilter[] filters = PdfStreamDecoder.GetStreamFilters(imageEntries.GetFilter(context), imageEntries.GetDecodeParms(context));
         byte[] dataBytes = context.Slice(data.Value, data.Length).ToArray();
         PdfValue? writtenColorSpace = colorSpace ?? (hasImageMask ? null : DefaultInlineColorSpace);
         PdfColorSpaceConverter? resolvedColorSpace = null;
@@ -404,11 +403,13 @@ public class PdfImage : PdfXObject
 
         if (image == null)
         {
+            MemoryStream dataStream = new(dataBytes, writable: false);
+
             image = new PdfImage(
                 document,
                 null,
                 new PdfReference(0),
-                PdfObjectStream.FromInlineData(document, filters, dataBytes),
+                new PdfObjectStream(document.StreamDecoder, filters, dataStream),
                 imageEntries.Width ?? 0,
                 imageEntries.Height ?? 0,
                 resolvedBitsPerComponent,

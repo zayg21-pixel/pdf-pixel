@@ -4,7 +4,6 @@ using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using System;
-using System.Collections.Generic;
 using System.IO;
 
 namespace PdfPixel.Streams;
@@ -15,31 +14,32 @@ namespace PdfPixel.Streams;
 public sealed class PdfObjectStream
 {
     private readonly PdfStreamDecoder _streamDecoder;
-    private readonly byte[]? _inlineData;
-    private readonly PdfObjectStreamReference? _streamReference;
-    private readonly Stream? _documentStream;
+    private readonly Stream _source;
+    private readonly PdfObjectStreamReference _sourceRange;
     private readonly PdfDecryptor? _decryptor;
     private readonly PdfCryptFilter _cryptFilter = PdfCryptFilter.Identity;
     private readonly PdfReference _objectReference;
     private readonly int? _decodedLength;
 
-    private PdfObjectStream(
-        PdfStreamDecoder streamDecoder,
-        List<PdfStreamFilter> filters,
-        byte[]? inlineData,
-        int? decodedLength)
+    /// <summary>
+    /// Initializes a <see cref="PdfObjectStream"/> over the whole of <paramref name="data"/>.
+    /// </summary>
+    /// <param name="streamDecoder">The decoder the data is decoded with.</param>
+    /// <param name="filters">The filters the data is encoded with, in the order they are decoded; empty for raw data.</param>
+    /// <param name="data">The encoded data, a seekable stream read each time this one is, and never disposed by it.</param>
+    public PdfObjectStream(PdfStreamDecoder streamDecoder, PdfStreamFilter[] filters, Stream data)
     {
-        _streamDecoder = streamDecoder;
-        Filters = filters;
-        _inlineData = inlineData;
-        _decodedLength = decodedLength;
+        _streamDecoder = streamDecoder ?? throw new ArgumentNullException(nameof(streamDecoder));
+        Filters = filters ?? throw new ArgumentNullException(nameof(filters));
+        _source = data ?? throw new ArgumentNullException(nameof(data));
+        _sourceRange = new PdfObjectStreamReference(0, data.Length, isEncrypted: false);
     }
 
     private PdfObjectStream(
         PdfStreamDecoder streamDecoder,
-        List<PdfStreamFilter> filters,
-        PdfObjectStreamReference streamReference,
-        Stream documentStream,
+        PdfStreamFilter[] filters,
+        Stream source,
+        PdfObjectStreamReference sourceRange,
         PdfDecryptor? decryptor,
         PdfCryptFilter cryptFilter,
         in PdfReference objectReference,
@@ -47,24 +47,18 @@ public sealed class PdfObjectStream
     {
         _streamDecoder = streamDecoder;
         Filters = filters;
-        _decodedLength = decodedLength;
-        _streamReference = streamReference;
-        _documentStream = documentStream;
+        _source = source;
+        _sourceRange = sourceRange;
         _decryptor = decryptor;
         _cryptFilter = cryptFilter;
         _objectReference = objectReference;
+        _decodedLength = decodedLength;
     }
 
     /// <summary>
     /// Gets the filter chain for this stream, each filter with its decode parameters.
     /// </summary>
-    public IReadOnlyList<PdfStreamFilter> Filters { get; }
-
-    /// <summary>
-    /// Creates a <see cref="PdfObjectStream"/> over the data of an inline image, encoded with <paramref name="filters"/>.
-    /// </summary>
-    internal static PdfObjectStream FromInlineData(IPdfDocumentInternal document, List<PdfStreamFilter> filters, byte[] inlineData)
-        => new(document.StreamDecoder, filters, inlineData, decodedLength: null);
+    public PdfStreamFilter[] Filters { get; }
 
     /// <summary>
     /// Creates a <see cref="PdfObjectStream"/> from a <see cref="PdfObject"/>.
@@ -72,7 +66,13 @@ public sealed class PdfObjectStream
     internal static PdfObjectStream FromPdfObject(PdfObject pdfObject)
     {
         IPdfDocumentInternal document = pdfObject.Document;
-        List<PdfStreamFilter> filters = PdfStreamDecoder.GetStreamFilters(pdfObject.Dictionary);
+        PdfStreamFilter[] filters = PdfStreamDecoder.GetStreamFilters(pdfObject.Dictionary);
+
+        if (pdfObject.StreamInfo == null || pdfObject.Reference == null)
+        {
+            return new PdfObjectStream(document.StreamDecoder, filters, Stream.Null);
+        }
+
         int? decodedLength = pdfObject.Dictionary.GetInteger(PdfTokens.DLKey);
 
         PdfCryptFilter cryptFilter = PdfCryptFilter.Identity;
@@ -81,57 +81,35 @@ public sealed class PdfObjectStream
             cryptFilter = document.Decryptor.GetStreamCryptFilter(pdfObject.Dictionary, filters);
         }
 
-        if (pdfObject.StreamInfo.HasValue && pdfObject.Reference != null)
-        {
-            return new PdfObjectStream(
-                document.StreamDecoder,
-                filters,
-                pdfObject.StreamInfo.Value,
-                document.Stream,
-                document.Decryptor,
-                cryptFilter,
-                pdfObject.Reference.Value,
-                decodedLength);
-        }
-
         return new PdfObjectStream(
             document.StreamDecoder,
             filters,
-            inlineData: null,
+            document.Stream,
+            pdfObject.StreamInfo.Value,
+            document.Decryptor,
+            cryptFilter,
+            pdfObject.Reference.Value,
             decodedLength);
     }
 
     /// <summary>
     /// Gets whether this stream has any content to read or decode.
     /// </summary>
-    public bool HasContent
-    {
-        get
-        {
-            return (_inlineData != null && _inlineData.Length != 0)
-                ||(_streamReference.HasValue && _streamReference.Value.Length != 0 && _documentStream != null);
-        }
-    }
+    public bool HasContent => _sourceRange.Length != 0;
 
     /// <summary>
     /// Gets the raw, undecoded stream.
     /// </summary>
     public Stream GetRawStream()
     {
-        if (_inlineData != null)
-        {
-            return new MemoryStream(_inlineData, writable: false);
-        }
-
-        if (!_streamReference.HasValue || _streamReference.Value.Length == 0 || _documentStream == null)
+        if (!HasContent)
         {
             return Stream.Null;
         }
 
-        PdfObjectStreamReference streamReference = _streamReference.Value;
-        SubrangeReadOnlyStream subrange = new(_documentStream, streamReference.Offset, streamReference.Length, leaveOpen: true);
+        SubrangeReadOnlyStream subrange = new(_source, _sourceRange.Offset, _sourceRange.Length, leaveOpen: true);
 
-        if (streamReference.IsEncrypted && _decryptor != null)
+        if (_sourceRange.IsEncrypted && _decryptor != null)
         {
             return _decryptor.DecryptStream(subrange, _objectReference, _cryptFilter);
         }
@@ -188,8 +166,6 @@ public sealed class PdfObjectStream
         }
     }
 
-    private long GetRawLength() => (_inlineData != null) ? _inlineData.Length : _streamReference.GetValueOrDefault().Length;
-
     /// <summary>
     /// Returns the length the decoded bytes are first allocated at: <paramref name="expectedLength"/>, else the stream's
     /// /DL, else the raw length.
@@ -206,6 +182,6 @@ public sealed class PdfObjectStream
             return _decodedLength.Value;
         }
 
-        return (int)Math.Min(GetRawLength(), int.MaxValue);
+        return (int)Math.Min(_sourceRange.Length, int.MaxValue);
     }
 }

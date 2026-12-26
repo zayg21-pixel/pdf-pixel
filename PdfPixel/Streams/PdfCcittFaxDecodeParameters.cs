@@ -1,6 +1,3 @@
-using PdfPixel.Objects;
-using PdfPixel.Parsing;
-
 namespace PdfPixel.Streams;
 
 /// <summary>
@@ -9,19 +6,34 @@ namespace PdfPixel.Streams;
 public sealed class PdfCcittFaxDecodeParameters : PdfDecodeParameters
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="PdfCcittFaxDecodeParameters"/> class from a /DecodeParms dictionary.
+    /// Initializes the parameters; each left <see langword="null"/> is absent.
     /// </summary>
-    /// <param name="dictionary">The /DecodeParms dictionary.</param>
-    internal PdfCcittFaxDecodeParameters(PdfDictionary dictionary)
+    /// <param name="compressionScheme">The compression scheme: 0 = Group 3 1-D, &gt;0 = Group 3 2-D, &lt;0 = Group 4 2-D.</param>
+    /// <param name="endOfLine">Whether each row ends with an end-of-line marker.</param>
+    /// <param name="encodedByteAlign">Whether each encoded row begins on a byte boundary.</param>
+    /// <param name="columns">The width of the image in pixels.</param>
+    /// <param name="rows">The height of the image in scan lines.</param>
+    /// <param name="endOfBlock">Whether the data ends with an end-of-block pattern.</param>
+    /// <param name="blackIs1">Whether 1 bits are black pixels and 0 bits white.</param>
+    /// <param name="damagedRowsBeforeError">The number of damaged rows tolerated before an error is reported.</param>
+    public PdfCcittFaxDecodeParameters(
+        int? compressionScheme,
+        bool? endOfLine,
+        bool? encodedByteAlign,
+        int? columns,
+        int? rows,
+        bool? endOfBlock,
+        bool? blackIs1,
+        int? damagedRowsBeforeError)
     {
-        CompressionScheme = dictionary.GetInteger(PdfTokens.KKey);
-        EndOfLine = dictionary.GetBoolean(PdfTokens.EndOfLineKey);
-        EncodedByteAlign = dictionary.GetBoolean(PdfTokens.EncodedByteAlignKey);
-        Columns = dictionary.GetInteger(PdfTokens.ColumnsKey);
-        Rows = dictionary.GetInteger(PdfTokens.RowsKey);
-        EndOfBlock = dictionary.GetBoolean(PdfTokens.EndOfBlockKey);
-        BlackIs1 = dictionary.GetBoolean(PdfTokens.BlackIs1Key);
-        DamagedRowsBeforeError = dictionary.GetInteger(PdfTokens.DamagedRowsBeforeErrorKey);
+        CompressionScheme = compressionScheme;
+        EndOfLine = endOfLine;
+        EncodedByteAlign = encodedByteAlign;
+        Columns = columns;
+        Rows = rows;
+        EndOfBlock = endOfBlock;
+        BlackIs1 = blackIs1;
+        DamagedRowsBeforeError = damagedRowsBeforeError;
     }
 
     /// <summary>

@@ -1,6 +1,3 @@
-using PdfPixel.Objects;
-using PdfPixel.Parsing;
-
 namespace PdfPixel.Streams;
 
 /// <summary>
@@ -9,13 +6,17 @@ namespace PdfPixel.Streams;
 public sealed class PdfLzwDecodeParameters : PdfFlateDecodeParameters
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="PdfLzwDecodeParameters"/> class from a /DecodeParms dictionary.
+    /// Initializes the parameters; each left <see langword="null"/> is absent.
     /// </summary>
-    /// <param name="dictionary">The /DecodeParms dictionary.</param>
-    internal PdfLzwDecodeParameters(PdfDictionary dictionary)
-        : base(dictionary)
+    /// <param name="predictor">The predictor: 1 = none, 2 = TIFF predictor, 10–15 = PNG predictors.</param>
+    /// <param name="colors">The number of interleaved color components per sample.</param>
+    /// <param name="bitsPerComponent">The bits per color component.</param>
+    /// <param name="columns">The number of samples in each row.</param>
+    /// <param name="earlyChange">Whether the code length increases one code early: 1 = early, 0 = postponed.</param>
+    public PdfLzwDecodeParameters(int? predictor, int? colors, int? bitsPerComponent, int? columns, int? earlyChange)
+        : base(predictor, colors, bitsPerComponent, columns)
     {
-        EarlyChange = dictionary.GetInteger(PdfTokens.EarlyChangeKey);
+        EarlyChange = earlyChange;
     }
 
     /// <summary>

@@ -1,6 +1,3 @@
-using PdfPixel.Objects;
-using PdfPixel.Parsing;
-
 namespace PdfPixel.Streams;
 
 /// <summary>
@@ -9,10 +6,13 @@ namespace PdfPixel.Streams;
 public sealed class PdfDctDecodeParameters : PdfDecodeParameters
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="PdfDctDecodeParameters"/> class from a /DecodeParms dictionary.
+    /// Initializes the parameters.
     /// </summary>
-    /// <param name="dictionary">The /DecodeParms dictionary.</param>
-    internal PdfDctDecodeParameters(PdfDictionary dictionary) => ColorTransform = dictionary.GetInteger(PdfTokens.ColorTransformKey);
+    /// <param name="colorTransform">
+    /// The color transformation applied to the decoded samples: 0 = none, 1 = YUV to RGB (or YUVK to CMYK), or
+    /// <see langword="null"/> when absent.
+    /// </param>
+    public PdfDctDecodeParameters(int? colorTransform) => ColorTransform = colorTransform;
 
     /// <summary>
     /// Color transformation applied to the decoded samples (/ColorTransform): 0 = none, 1 = YUV to RGB

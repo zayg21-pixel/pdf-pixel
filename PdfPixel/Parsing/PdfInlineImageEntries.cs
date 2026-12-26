@@ -2,7 +2,6 @@ using PdfPixel.Objects;
 using PdfPixel.Rendering.Operators;
 using PdfPixel.Streams;
 using System;
-using System.Collections.Generic;
 
 namespace PdfPixel.Parsing;
 
@@ -180,9 +179,9 @@ internal readonly struct PdfInlineImageEntries
     /// </summary>
     public PdfFilterType? GetFirstFilter(in PdfParseContext context)
     {
-        List<PdfFilterType> filters = PdfStreamDecoder.GetFilters(GetFilter(context));
+        PdfFilterType[] filters = PdfStreamDecoder.GetFilters(GetFilter(context));
 
-        if (filters.Count > 0)
+        if (filters.Length > 0)
         {
             return filters[0];
         }
