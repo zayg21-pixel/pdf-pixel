@@ -4,6 +4,7 @@ using PdfPixel.Imaging;
 using PdfPixel.Objects;
 using PdfPixel.OptionalContent;
 using PdfPixel.Parsing;
+using System;
 using System.Collections.Generic;
 
 namespace PdfPixel.Resources;
@@ -14,28 +15,14 @@ namespace PdfPixel.Resources;
 public abstract class PdfXObject : IPdfAssociatedFilesHost
 {
     /// <summary>
-    /// Initializes a new <see cref="PdfXObject"/> from the given source object.
+    /// Initializes a new <see cref="PdfXObject"/> from the given source object, an indirect one.
     /// </summary>
-    private protected PdfXObject(PdfObject xObject, in PdfReference reference, PdfXObjectSubtype subtype)
-        : this(xObject.Document, xObject.Dictionary, reference, subtype)
+    private protected PdfXObject(PdfObject xObject, PdfXObjectSubtype subtype)
     {
-    }
-
-    /// <summary>
-    /// Initializes a new <see cref="PdfXObject"/> from its dictionary, or with no dictionary for an XObject that has no object
-    /// of its own, such as an inline image, and so no optional content, structure parent, associated files or metadata.
-    /// </summary>
-    private protected PdfXObject(IPdfDocumentInternal document, PdfDictionary? dictionary, in PdfReference reference, PdfXObjectSubtype subtype)
-    {
-        Document = document;
-        Reference = reference;
+        PdfDictionary dictionary = xObject.Dictionary;
+        Document = xObject.Document;
+        Reference = xObject.Reference ?? throw new ArgumentException("An XObject must be an indirect object.", nameof(xObject));
         Subtype = subtype;
-
-        if (dictionary == null)
-        {
-            return;
-        }
-
         OptionalContent = PdfOptionalContentMembership.FromDictionary(dictionary);
         StructuralParent = dictionary.GetInteger(PdfTokens.StructParentKey);
         AssociatedFiles = PdfFileSpecification.GetFileSpecifications(dictionary.GetArray(PdfTokens.AssociatedFilesKey));
@@ -88,7 +75,10 @@ public abstract class PdfXObject : IPdfAssociatedFilesHost
     /// Creates the XObject of the type its /Subtype names.
     /// </summary>
     /// <param name="xObject">The XObject stream object.</param>
-    /// <returns>The <see cref="PdfImage"/> or <see cref="PdfForm"/>, or <see langword="null"/> for a direct object or an unsupported subtype.</returns>
+    /// <returns>
+    /// The <see cref="PdfImage"/> or <see cref="PdfForm"/>, or <see langword="null"/> for a direct object, an unsupported
+    /// subtype or an image with an unknown filter.
+    /// </returns>
     internal static PdfXObject? FromObject(PdfObject xObject)
     {
         if (xObject.Reference == null)
@@ -100,8 +90,8 @@ public abstract class PdfXObject : IPdfAssociatedFilesHost
 
         return subtype switch
         {
-            PdfXObjectSubtype.Image => new PdfImage(xObject, xObject.Reference.Value),
-            PdfXObjectSubtype.Form => new PdfForm(xObject, xObject.Reference.Value),
+            PdfXObjectSubtype.Image => PdfImage.Create(xObject),
+            PdfXObjectSubtype.Form => new PdfForm(xObject),
             _ => null
         };
     }

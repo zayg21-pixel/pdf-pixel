@@ -89,7 +89,7 @@ internal static class ContentExamples
         PdfContentNode contentRoot = executionContext.ContentTree.Root;
 
         ExtractText(contentRoot);
-        ExtractImages(contentRoot, executionObserver);
+        ExtractImages(contentRoot, memoryPool, executionObserver);
     }
 
     /// <summary>
@@ -121,7 +121,7 @@ internal static class ContentExamples
     /// <summary>
     /// Extracts the images of a content tree and writes each one as a PNG file.
     /// </summary>
-    private static void ExtractImages(PdfContentNode contentRoot, IPdfExecutionObserver executionObserver)
+    private static void ExtractImages(PdfContentNode contentRoot, PdfMemoryPool memoryPool, IPdfExecutionObserver executionObserver)
     {
         // Only images are wanted here; the same extractor also returns paths, shadings and forms.
         PdfContentKind[] contentKinds = [PdfContentKind.Image];
@@ -137,23 +137,16 @@ internal static class ContentExamples
         {
             PdfContentEntry entry = entries[entryIndex];
 
-            // An image entry's command carries the image XObject it draws.
-            if (entry.Item.Command is not PdfContentCommand<PdfImage> imageCommand)
+            // An image entry's command carries the image it draws, an image XObject or an inline image.
+            if (entry.Item.Command is not PdfContentCommand<IPdfImage> imageCommand)
             {
                 continue;
             }
 
-            PdfImage image = imageCommand.Content;
+            IPdfImage image = imageCommand.Content;
 
-            // Decodes the whole image at its stored size and encodes it as a PNG file, or returns null when it
-            // cannot be decoded.
-            byte[]? png = image.DecodePng(decodingParameters, executionObserver);
-
-            if (png == null)
-            {
-                Console.WriteLine($"[Content]   {image.Width}x{image.Height} image not decoded");
-                continue;
-            }
+            // Decodes the whole image at its stored size and encodes it as a PNG file.
+            byte[] png = image.DecodePng(decodingParameters, memoryPool, executionObserver);
 
             string outputPath = ExamplePaths.Output(Format, $"image-{entryIndex}.png");
             File.WriteAllBytes(outputPath, png);

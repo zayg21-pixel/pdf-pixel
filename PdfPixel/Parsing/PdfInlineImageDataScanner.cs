@@ -1,5 +1,4 @@
 using PdfPixel.Color.ColorSpace;
-using PdfPixel.Imaging;
 using PdfPixel.Objects;
 using PdfPixel.Streams;
 using System;
@@ -13,6 +12,11 @@ namespace PdfPixel.Parsing;
 internal static class PdfInlineImageDataScanner
 {
     /// <summary>
+    /// Bits per component of an inline image that is not a stencil mask and declares none.
+    /// </summary>
+    public const int DefaultBitsPerComponent = 8;
+
+    /// <summary>
     /// Returns the length of the unfiltered data of an inline image from its entries: its <paramref name="width"/>,
     /// <paramref name="height"/>, <paramref name="bitsPerComponent"/> (8 when absent, 1 for a stencil mask) and the
     /// components of its <paramref name="colorSpace"/> (1 when absent or for a stencil mask); null when the size is not
@@ -25,7 +29,7 @@ internal static class PdfInlineImageDataScanner
 
         if (!imageMask)
         {
-            resolvedBitsPerComponent = bitsPerComponent ?? PdfImage.DefaultInlineBitsPerComponent;
+            resolvedBitsPerComponent = bitsPerComponent ?? DefaultBitsPerComponent;
 
             if (colorSpace != null)
             {

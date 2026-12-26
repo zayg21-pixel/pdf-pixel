@@ -59,7 +59,7 @@ internal sealed class PdfRenderer
     /// <summary>
     /// Draw an image in PDF unit coordinate space.
     /// </summary>
-    public void DrawImage(IPdfCommandProcessor processor, PdfImage pdfImage, PdfGraphicsState state)
+    public void DrawImage(IPdfCommandProcessor processor, IPdfImage pdfImage, PdfGraphicsState state)
     {
         if (pdfImage == null)
         {

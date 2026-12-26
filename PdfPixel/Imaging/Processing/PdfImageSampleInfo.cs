@@ -1,10 +1,11 @@
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
+using PdfPixel.Objects;
 
 namespace PdfPixel.Imaging.Processing;
 
 /// <summary>
-/// The samples a decoder produces at one resolution: their size, reduction, depth, components and color space.
+/// The samples a decoder produces at one resolution: their size, reduction, depth, components, color space and ranges.
 /// </summary>
 public sealed class PdfImageSampleInfo
 {
@@ -16,8 +17,16 @@ public sealed class PdfImageSampleInfo
     /// <param name="bitsPerComponent">The bit depth of a component.</param>
     /// <param name="componentCount">The number of color components of a sample.</param>
     /// <param name="colorSpace">The color space of the samples.</param>
-    public PdfImageSampleInfo(in PdfIntegerSize size, int descaleFactor, int bitsPerComponent, int componentCount, PdfColorSpaceConverter colorSpace)
+    /// <param name="decode">The range each component is decoded to, or null for the defaults of the color space.</param>
+    public PdfImageSampleInfo(
+        in PdfIntegerSize size,
+        int descaleFactor,
+        int bitsPerComponent,
+        int componentCount,
+        PdfColorSpaceConverter colorSpace,
+        PdfRange[]? decode)
     {
+        Decode = decode;
         Size = size;
         DescaleFactor = descaleFactor;
         BitsPerComponent = bitsPerComponent;
@@ -49,6 +58,11 @@ public sealed class PdfImageSampleInfo
     /// Gets the color space of the samples.
     /// </summary>
     public PdfColorSpaceConverter ColorSpace { get; }
+
+    /// <summary>
+    /// Gets the range each component is decoded to, or <see langword="null"/> for the defaults of the color space.
+    /// </summary>
+    public PdfRange[]? Decode { get; }
 
     /// <summary>
     /// Returns the number of bytes of a row of <paramref name="width"/> samples, packed from bit 0.

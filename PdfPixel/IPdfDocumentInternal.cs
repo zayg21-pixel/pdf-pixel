@@ -1,6 +1,7 @@
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Encryption.Decryption;
 using PdfPixel.Fonts.Mapping;
+using PdfPixel.Imaging;
 using PdfPixel.Imaging.Decoding;
 using PdfPixel.Parsing;
 using PdfPixel.Streams;
@@ -18,6 +19,11 @@ internal interface IPdfDocumentInternal : IPdfDocument
     /// Gets the pages of the PDF document.
     /// </summary>
     new IReadOnlyList<IPdfPageInternal> Pages { get; }
+
+    /// <summary>
+    /// Gets the images the document keeps for reuse, its inline images among them.
+    /// </summary>
+    new PdfDocumentImageCache ImageCache { get; }
 
     /// <summary>
     /// Reader of the document's name trees and number trees.

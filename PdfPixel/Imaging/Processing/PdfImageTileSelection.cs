@@ -11,8 +11,9 @@ namespace PdfPixel.Imaging.Processing;
 /// </summary>
 internal sealed class PdfImageTileSelection
 {
-    private readonly PdfImage _image;
+    private readonly IPdfImage _image;
     private readonly PdfDecodedImageCache _cache;
+    private readonly PdfMemoryPool _memoryPool;
     private readonly int _plane;
     private readonly PdfMemoryBlock?[] _tiles;
     private readonly PdfMemoryBlock?[] _writtenTiles;
@@ -25,13 +26,15 @@ internal sealed class PdfImageTileSelection
     /// </summary>
     /// <param name="image">The image the tiles are decoded from.</param>
     /// <param name="cache">The cache the tiles are found in and put into.</param>
+    /// <param name="memoryPool">The pool the tiles are rented from.</param>
     /// <param name="plane">The plane: 0 for the colors, 1 for an opacity channel decoded apart.</param>
     /// <param name="samples">The samples the tiles hold.</param>
     /// <param name="grid">The tile grid over the samples.</param>
-    public PdfImageTileSelection(PdfImage image, PdfDecodedImageCache cache, int plane, PdfImageSampleInfo samples, PdfTileInfo grid)
+    public PdfImageTileSelection(IPdfImage image, PdfDecodedImageCache cache, PdfMemoryPool memoryPool, int plane, PdfImageSampleInfo samples, PdfTileInfo grid)
     {
         _image = image;
         _cache = cache;
+        _memoryPool = memoryPool;
         _plane = plane;
         Samples = samples;
         Grid = grid;
@@ -169,30 +172,6 @@ internal sealed class PdfImageTileSelection
     }
 
     /// <summary>
-    /// Returns the tile columns and rows of <paramref name="grid"/> that <paramref name="region"/> of the unit square
-    /// reaches, rounded outward.
-    /// </summary>
-    private static PdfIntegerRectangle GetRegionTileRange(PdfTileInfo grid, PdfRectangle? region)
-    {
-        PdfIntegerSize size = grid.ImageSize;
-        PdfIntegerRectangle allSamples = new(0, 0, size.Width, size.Height);
-
-        if (region == null)
-        {
-            return grid.GetTileRange(allSamples);
-        }
-
-        PdfRectangle unitRegion = region.Value;
-        PdfIntegerRectangle sampleRegion = new(
-            (int)Math.Floor(Math.Max(0, Math.Min(1, unitRegion.Left)) * size.Width),
-            (int)Math.Floor(Math.Max(0, Math.Min(1, unitRegion.Top)) * size.Height),
-            (int)Math.Ceiling(Math.Max(0, Math.Min(1, unitRegion.Right)) * size.Width),
-            (int)Math.Ceiling(Math.Max(0, Math.Min(1, unitRegion.Bottom)) * size.Height));
-
-        return grid.GetTileRange(PdfIntegerRectangle.Intersect(sampleRegion, allSamples));
-    }
-
-    /// <summary>
     /// Drops the tiles outside <paramref name="tileRange"/>.
     /// </summary>
     private void EvictOutside(in PdfIntegerRectangle tileRange)
@@ -215,7 +194,7 @@ internal sealed class PdfImageTileSelection
             PdfIntegerRectangle bounds = Grid.GetTilePosition(tileIndex);
             int length = Samples.GetRowStride(bounds.Width) * bounds.Height;
 
-            block = _image.Document.MemoryPool.Rent(length, (int)PdfMemoryCategory.ImageTiles);
+            block = _memoryPool.Rent(length, (int)PdfMemoryCategory.ImageTiles);
 
             // Rows a truncated image never reaches stay zero.
             block.Value.Span.Clear();
@@ -250,4 +229,28 @@ internal sealed class PdfImageTileSelection
     }
 
     private PdfImageCacheKey GetKey(int tileIndex) => new(_plane, Samples.DescaleFactor, Grid.TileSize, tileIndex);
+
+    /// <summary>
+    /// Returns the tile columns and rows of <paramref name="grid"/> that <paramref name="region"/> of the unit square
+    /// reaches, rounded outward.
+    /// </summary>
+    private static PdfIntegerRectangle GetRegionTileRange(PdfTileInfo grid, PdfRectangle? region)
+    {
+        PdfIntegerSize size = grid.ImageSize;
+        PdfIntegerRectangle allSamples = new(0, 0, size.Width, size.Height);
+
+        if (region == null)
+        {
+            return grid.GetTileRange(allSamples);
+        }
+
+        PdfRectangle unitRegion = region.Value;
+        PdfIntegerRectangle sampleRegion = new(
+            (int)Math.Floor(Math.Max(0, Math.Min(1, unitRegion.Left)) * size.Width),
+            (int)Math.Floor(Math.Max(0, Math.Min(1, unitRegion.Top)) * size.Height),
+            (int)Math.Ceiling(Math.Max(0, Math.Min(1, unitRegion.Right)) * size.Width),
+            (int)Math.Ceiling(Math.Max(0, Math.Min(1, unitRegion.Bottom)) * size.Height));
+
+        return grid.GetTileRange(PdfIntegerRectangle.Intersect(sampleRegion, allSamples));
+    }
 }

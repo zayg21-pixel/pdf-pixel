@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Color.ColorSpace;
-using PdfPixel.Imaging.Decoding;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Text;
@@ -86,33 +85,6 @@ internal sealed class PdfDocumentObjectCache : IDisposable
         {
             _nestedObjects--;
         }
-    }
-
-    private PdfObject? ParseObject(in PdfReference reference)
-    {
-        PdfObject? parsed = null;
-        if (ObjectIndex.TryGetValue(reference, out PdfObjectInfo? info))
-        {
-            if (info.IsFree)
-            {
-                return null;
-            }
-
-            parsed = _pdfObjectParser.ParseSingleIndexedObject(reference, info);
-        }
-
-        if (parsed == null && !_recoveryScanAttempted)
-        {
-            _logger.LogWarning("Object {Reference} could not be resolved from the xref table; running a fallback recovery scan.", reference);
-            MergeRecoveryScan();
-
-            if (ObjectIndex.TryGetValue(reference, out info))
-            {
-                parsed = _pdfObjectParser.ParseSingleIndexedObject(reference, info);
-            }
-        }
-
-        return parsed;
     }
 
     /// <summary>
@@ -216,6 +188,33 @@ internal sealed class PdfDocumentObjectCache : IDisposable
         }
 
         return factory(directObject);
+    }
+
+    private PdfObject? ParseObject(in PdfReference reference)
+    {
+        PdfObject? parsed = null;
+        if (ObjectIndex.TryGetValue(reference, out PdfObjectInfo? info))
+        {
+            if (info.IsFree)
+            {
+                return null;
+            }
+
+            parsed = _pdfObjectParser.ParseSingleIndexedObject(reference, info);
+        }
+
+        if (parsed == null && !_recoveryScanAttempted)
+        {
+            _logger.LogWarning("Object {Reference} could not be resolved from the xref table; running a fallback recovery scan.", reference);
+            MergeRecoveryScan();
+
+            if (ObjectIndex.TryGetValue(reference, out info))
+            {
+                parsed = _pdfObjectParser.ParseSingleIndexedObject(reference, info);
+            }
+        }
+
+        return parsed;
     }
 
     /// <summary>

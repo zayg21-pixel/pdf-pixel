@@ -23,14 +23,14 @@ public sealed class PdfDecodedImageCache
     /// <see cref="ReleaseDecoded"/>, first dropping the data used longest ago that keeps it from fitting
     /// <paramref name="capacity"/> bytes; the cache owns the block from now on.
     /// </summary>
-    internal void PutDecoded(PdfImage image, in PdfImageCacheKey key, in PdfMemoryBlock block, long capacity)
+    internal void PutDecoded(IPdfImage image, in PdfImageCacheKey key, in PdfMemoryBlock block, long capacity)
         => _blocks.Set(new DecodedKey(image, key), block, block.Length, capacity, acquire: true);
 
     /// <summary>
     /// Returns the data decoded from <paramref name="image"/> kept under <paramref name="key"/>, held until
     /// <see cref="ReleaseDecoded"/>, or <see langword="null"/> when the cache no longer has it.
     /// </summary>
-    internal PdfMemoryBlock? AcquireDecoded(PdfImage image, in PdfImageCacheKey key)
+    internal PdfMemoryBlock? AcquireDecoded(IPdfImage image, in PdfImageCacheKey key)
     {
         if (!_blocks.TryAcquire(new DecodedKey(image, key), out PdfMemoryBlock block))
         {
@@ -44,7 +44,7 @@ public sealed class PdfDecodedImageCache
     /// Ends one hold of the data decoded from <paramref name="image"/> under <paramref name="key"/>: it is dropped once
     /// no decoder holds it.
     /// </summary>
-    internal void ReleaseDecoded(PdfImage image, in PdfImageCacheKey key) => _blocks.Release(new DecodedKey(image, key));
+    internal void ReleaseDecoded(IPdfImage image, in PdfImageCacheKey key) => _blocks.Release(new DecodedKey(image, key));
 
     /// <summary>
     /// Drops every piece of data kept.
@@ -56,13 +56,13 @@ public sealed class PdfDecodedImageCache
     /// </summary>
     private readonly struct DecodedKey : IEquatable<DecodedKey>
     {
-        public DecodedKey(PdfImage image, in PdfImageCacheKey key)
+        public DecodedKey(IPdfImage image, in PdfImageCacheKey key)
         {
             Image = image;
             Key = key;
         }
 
-        public PdfImage Image { get; }
+        public IPdfImage Image { get; }
 
         public PdfImageCacheKey Key { get; }
 

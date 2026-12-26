@@ -1,18 +1,14 @@
-﻿using System;
-using System.Collections.Generic;
-
-namespace PdfPixel.Imaging;
+﻿namespace PdfPixel.Imaging;
 
 /// <summary>
-/// Images a document keeps for reuse: the decoded image tiles, the images decoded whole, and the inline images read
-/// from its content streams. An inline image that repeats, in the same content stream or in another one such as a form
-/// or the glyph procedure of a Type3 font, is read once and shared.
+/// Decoded image data kept for reuse: the decoded image tiles and the images decoded whole.
 /// </summary>
-public sealed class PdfImageCache
+public class PdfImageCache
 {
-    private readonly Dictionary<InlineImageKey, PdfImage> _inlineImages = [];
-
-    internal PdfImageCache()
+    /// <summary>
+    /// Initializes an empty cache.
+    /// </summary>
+    public PdfImageCache()
     {
         Tiles = new PdfDecodedImageCache();
         WholeImages = new PdfDecodedImageCache();
@@ -29,27 +25,10 @@ public sealed class PdfImageCache
     public PdfDecodedImageCache WholeImages { get; }
 
     /// <summary>
-    /// Returns the inline image kept under <paramref name="key"/>, or null when none is.
+    /// Drops everything the cache keeps, returning the decoded data to its memory pool.
     /// </summary>
-    internal PdfImage? GetInlineImage(in InlineImageKey key)
+    public virtual void Clear()
     {
-        _inlineImages.TryGetValue(key, out PdfImage? image);
-
-        return image;
-    }
-
-    /// <summary>
-    /// Keeps <paramref name="image"/> as the inline image under <paramref name="key"/>.
-    /// </summary>
-    internal void AddInlineImage(in InlineImageKey key, PdfImage image)
-        => _inlineImages[key] = image ?? throw new ArgumentNullException(nameof(image));
-
-    /// <summary>
-    /// Drops every kept image and decoded data.
-    /// </summary>
-    internal void Clear()
-    {
-        _inlineImages.Clear();
         Tiles.Clear();
         WholeImages.Clear();
     }

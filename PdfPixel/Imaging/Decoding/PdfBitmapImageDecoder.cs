@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
@@ -15,13 +16,10 @@ internal abstract class PdfBitmapImageDecoder : PdfImageDecoder
     private PdfImageSampleInfo? _sampleInfo;
     private PdfMemoryBlock? _bitmap;
 
-    protected PdfBitmapImageDecoder(PdfImage image)
-        : base(image)
+    protected PdfBitmapImageDecoder(IPdfImage image, ILoggerFactory loggerFactory, PdfMemoryPool memoryPool, PdfImageCache imageCache)
+        : base(image, loggerFactory, memoryPool, imageCache.WholeImages)
     {
     }
-
-    /// <inheritdoc />
-    protected sealed override PdfDecodedImageCache DecodedCache => Image.Document.ImageCache.WholeImages;
 
     /// <summary>
     /// Gets whether the decoded bitmap holds every bit of the samples complemented.
@@ -38,7 +36,7 @@ internal abstract class PdfBitmapImageDecoder : PdfImageDecoder
         {
             PdfColorSpaceConverter colorSpace = ResolveColorSpace(PdfDeviceGrayColorSpaceConverter.Instance);
 
-            _sampleInfo = new PdfImageSampleInfo(GetSampleSize(), descaleFactor: 1, Image.BitsPerComponent, componentCount: 1, colorSpace);
+            _sampleInfo = new PdfImageSampleInfo(GetSampleSize(), descaleFactor: 1, Image.BitsPerComponent, componentCount: 1, colorSpace, Image.Decode);
         }
 
         if (_bitmap == null)

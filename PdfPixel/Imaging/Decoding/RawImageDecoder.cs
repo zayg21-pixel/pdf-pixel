@@ -1,6 +1,8 @@
+using Microsoft.Extensions.Logging;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
+using PdfPixel.Memory;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -18,8 +20,8 @@ internal sealed class RawImageDecoder : PdfRowImageDecoder
     private byte[] _readBuffer = Array.Empty<byte>();
 #endif
 
-    public RawImageDecoder(PdfImage image)
-        : base(image)
+    public RawImageDecoder(IPdfImage image, ILoggerFactory loggerFactory, PdfMemoryPool memoryPool, PdfImageCache imageCache)
+        : base(image, loggerFactory, memoryPool, imageCache)
     {
     }
 
@@ -29,9 +31,9 @@ internal sealed class RawImageDecoder : PdfRowImageDecoder
         if (_sampleInfo == null)
         {
             PdfColorSpaceConverter colorSpace = ResolveColorSpace(dataColorSpace: null);
-            int componentCount = (Image.HasImageMask) ? 1 : colorSpace.Components;
+            PdfIntegerSize size = new(Image.Width, Image.Height);
 
-            _sampleInfo = new PdfImageSampleInfo(new PdfIntegerSize(Image.Width, Image.Height), descaleFactor: 1, Image.BitsPerComponent, componentCount, colorSpace);
+            _sampleInfo = new PdfImageSampleInfo(size, descaleFactor: 1, Image.BitsPerComponent, colorSpace.Components, colorSpace, Image.Decode);
         }
 
         return _sampleInfo;

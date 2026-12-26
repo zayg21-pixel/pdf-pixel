@@ -12,7 +12,7 @@ public sealed class PdfPanelImageContentItem : PdfPanelContentItem
     /// <summary>
     /// Initializes an image placed on the given 1-based page number.
     /// </summary>
-    internal PdfPanelImageContentItem(int pageNumber, in PdfContentEntry entry, in PdfRectangle boundingBox, PdfImage image)
+    internal PdfPanelImageContentItem(int pageNumber, in PdfContentEntry entry, in PdfRectangle boundingBox, IPdfImage image)
         : base(pageNumber, entry, boundingBox)
     {
         Image = image;
@@ -21,5 +21,5 @@ public sealed class PdfPanelImageContentItem : PdfPanelContentItem
     /// <summary>
     /// The placed image.
     /// </summary>
-    public PdfImage Image { get; }
+    public IPdfImage Image { get; }
 }

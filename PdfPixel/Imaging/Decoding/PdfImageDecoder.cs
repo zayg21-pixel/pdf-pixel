@@ -1,110 +1,70 @@
 using Microsoft.Extensions.Logging;
-using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
-using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
 using PdfPixel.Memory;
-using PdfPixel.Objects;
+using PdfPixel.Streams;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 
 namespace PdfPixel.Imaging.Decoding;
 
 /// <summary>
-/// Base class for PDF image decoders.
+/// Decodes the samples of one image: selects the resolution they are read at and reads their rows.
 /// </summary>
-internal abstract class PdfImageDecoder : IPdfImageDecoder
+public abstract class PdfImageDecoder
 {
     private PdfMemoryBlock? _decodedStream;
     private PdfImageDecodeInfo? _selection;
 
     /// <summary>
-    /// Initializes the base decoder of <paramref name="image"/>.
+    /// Initializes the decoder of <paramref name="image"/>, its decoded data kept in <paramref name="decodedCache"/> and
+    /// rented from <paramref name="memoryPool"/>.
     /// </summary>
-    /// <param name="image">The PDF image descriptor to decode.</param>
-    protected PdfImageDecoder(PdfImage image)
+    private protected PdfImageDecoder(IPdfImage image, ILoggerFactory loggerFactory, PdfMemoryPool memoryPool, PdfDecodedImageCache decodedCache)
     {
-        Image = image ?? throw new ArgumentNullException(nameof(image));
-        LoggerFactory = image.Document.LoggerFactory;
-        Logger = LoggerFactory.CreateLogger(GetType());
+        Image = image;
+        LoggerFactory = loggerFactory;
+        MemoryPool = memoryPool;
+        DecodedCache = decodedCache;
+        Logger = loggerFactory.CreateLogger(GetType());
     }
 
     /// <summary>
-    /// Source PDF image to decode.
+    /// Gets the image decoded.
     /// </summary>
-    public PdfImage Image { get; }
+    protected IPdfImage Image { get; }
 
     /// <summary>
-    /// The cache of the document the decoded data of the image is kept in.
+    /// Gets the cache the decoded data of the image is kept in.
     /// </summary>
-    protected abstract PdfDecodedImageCache DecodedCache { get; }
-
-    /// <inheritdoc />
-    public PdfImageMaskKind MaskKind => Image.MaskKind;
-
-    /// <inheritdoc />
-    public bool HasImageMask => Image.HasImageMask;
-
-    /// <inheritdoc />
-    public virtual PdfRange[]? Decode => Image.Decode;
-
-    /// <inheritdoc />
-    public bool Interpolate => Image.Interpolate;
-
-    /// <inheritdoc />
-    public int[]? ColorKeyMask => Image.ColorKeyMask;
-
-    /// <inheritdoc />
-    public PdfColor? Matte => Image.SoftMask?.Matte;
+    protected PdfDecodedImageCache DecodedCache { get; }
 
     /// <summary>
-    /// Logger instance for this decoder.
+    /// Gets the pool decoded data is rented from.
+    /// </summary>
+    protected PdfMemoryPool MemoryPool { get; }
+
+    /// <summary>
+    /// Gets the logger of the decoder.
     /// </summary>
     protected ILogger Logger { get; }
 
     /// <summary>
-    /// Logger factory instance.
+    /// Gets the logger factory.
     /// </summary>
     protected ILoggerFactory LoggerFactory { get; }
 
     /// <summary>
-    /// Factory: create an appropriate image decoder for the given <see cref="PdfImage"/> based on its <see cref="PdfImage.Type"/>.
-    /// Returns null for unsupported encodings.
+    /// Selects the samples <see cref="CreateRowReader"/> reads until the next selection: the smallest resolution with
+    /// at least <paramref name="targetSize"/> samples per axis, and the region decoded and cached. An image decoded row
+    /// by row whose decoded samples exceed <see cref="PdfImageCacheParameters.RowStreamingThreshold"/> caches nothing:
+    /// each reader reads its rows straight from the encoded data.
     /// </summary>
-    /// <param name="pdfImage">The image descriptor to decode.</param>
-    /// <returns>A concrete <see cref="PdfImageDecoder"/> instance, or null if unsupported.</returns>
-    public static PdfImageDecoder? GetDecoder(PdfImage pdfImage)
-    {
-        if (pdfImage == null)
-        {
-            throw new ArgumentNullException(nameof(pdfImage));
-        }
-
-        switch (pdfImage.Type)
-        {
-            case PdfImageType.Raw:
-                return new RawImageDecoder(pdfImage);
-
-            case PdfImageType.JPEG:
-                return new JpegImageDecoder(pdfImage);
-
-            case PdfImageType.JPEG2000:
-                return new JpxImageDecoder(pdfImage);
-
-            case PdfImageType.CCITT:
-                return new CcittImageDecoder(pdfImage);
-
-            case PdfImageType.JBIG2:
-                return new Jbig2ImageDecoder(pdfImage);
-
-            default:
-                return null;
-        }
-    }
-
-    /// <inheritdoc />
+    /// <param name="targetSize">The fewest samples per axis the image is drawn with.</param>
+    /// <param name="region">The part of the unit square the image occupies that is decoded and cached, first row at the top; <see langword="null"/> for all of it.</param>
+    /// <param name="cacheParameters">How the decoded data of the image is cached.</param>
+    /// <param name="observer">Observer notified on progress; may be null.</param>
     public PdfImageDecodeInfo SelectSamples(in PdfIntegerSize targetSize, PdfRectangle? region, PdfImageCacheParameters cacheParameters, IPdfExecutionObserver? observer)
     {
         if (cacheParameters == null)
@@ -119,7 +79,16 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
         return selection;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Returns the reader of <paramref name="window"/> of the selected samples, its row rented from
+    /// <paramref name="memoryPool"/> in <paramref name="memoryCategory"/> until it is disposed.
+    /// </summary>
+    /// <param name="readsAlpha">Whether the selected alpha is read instead of the selected colors.</param>
+    /// <param name="invertsSamples">Whether every bit read is complemented.</param>
+    /// <param name="window">The columns and rows of samples read.</param>
+    /// <param name="observer">Observer notified as samples are decoded, which can cancel it.</param>
+    /// <param name="memoryPool">The pool the row is rented from.</param>
+    /// <param name="memoryCategory">The category the row is rented in.</param>
     public IPdfImageRowReader CreateRowReader(
         bool readsAlpha,
         bool invertsSamples,
@@ -141,7 +110,9 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
         return CreateRowReaderCore(GetSelectedSamples(readsAlpha), readsAlpha, invertsSamples, window, observer, memoryPool, memoryCategory);
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Releases the selected samples.
+    /// </summary>
     public void ReleaseSamples()
     {
         DropSamples();
@@ -189,6 +160,18 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     }
 
     /// <summary>
+    /// Returns the decode parameters of the filter the samples are encoded with, or <see langword="null"/> when it has
+    /// none or they are of another type.
+    /// </summary>
+    protected T? GetDecodeParameters<T>()
+        where T : PdfDecodeParameters
+    {
+        PdfStreamFilter[] filters = Image.Stream.Filters;
+
+        return filters[filters.Length - 1].GetParameters<T>();
+    }
+
+    /// <summary>
     /// Returns the color space of the image's samples: its /ColorSpace, DeviceGray for an image mask, otherwise
     /// <paramref name="dataColorSpace"/>.
     /// </summary>
@@ -204,17 +187,106 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
             return Image.ColorSpace;
         }
 
-        if (Image.HasImageMask)
+        if (Image.MaskKind == PdfImageMaskKind.Stencil)
         {
             return PdfDeviceGrayColorSpaceConverter.Instance;
         }
 
         if (dataColorSpace == null)
         {
-            throw new InvalidOperationException($"Image has no color space (Reference={Image.Reference}).");
+            throw new InvalidOperationException($"Image has no color space ({Image}).");
         }
 
         return dataColorSpace;
+    }
+
+    /// <summary>
+    /// Returns the selected alpha when <paramref name="readsAlpha"/> is set, otherwise the selected colors.
+    /// </summary>
+    private PdfImageSampleInfo GetSelectedSamples(bool readsAlpha)
+    {
+        if (_selection == null)
+        {
+            throw new InvalidOperationException("No samples are selected.");
+        }
+
+        if (!readsAlpha)
+        {
+            return _selection.Samples;
+        }
+        else if (_selection.Alpha == null)
+        {
+            throw new InvalidOperationException("The selected samples carry no alpha.");
+        }
+        else
+        {
+            return _selection.Alpha;
+        }
+    }
+
+    /// <summary>
+    /// Returns whether every one of <paramref name="filters"/> is known, so that data encoded with them can be decoded.
+    /// </summary>
+    internal static bool SupportsFilters(PdfStreamFilter[] filters)
+    {
+        for (int index = 0; index < filters.Length; index++)
+        {
+            if (filters[index].Filter == PdfFilterType.Unknown)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Returns the decoder of <paramref name="image"/> for the last filter of its stream, one of those
+    /// <see cref="SupportsFilters"/> accepts.
+    /// </summary>
+    internal static PdfImageDecoder Create(IPdfImage image, ILoggerFactory loggerFactory, PdfMemoryPool memoryPool, PdfImageCache imageCache)
+    {
+        PdfStreamFilter[] filters = image.Stream.Filters;
+
+        if (filters.Length == 0)
+        {
+            return new RawImageDecoder(image, loggerFactory, memoryPool, imageCache);
+        }
+
+        PdfFilterType imageFilter = filters[filters.Length - 1].Filter;
+
+        switch (imageFilter)
+        {
+            case PdfFilterType.DCTDecode:
+            {
+                return new JpegImageDecoder(image, loggerFactory, memoryPool, imageCache);
+            }
+            case PdfFilterType.JPXDecode:
+            {
+                return new JpxImageDecoder(image, loggerFactory, memoryPool, imageCache);
+            }
+            case PdfFilterType.CCITTFaxDecode:
+            {
+                return new CcittImageDecoder(image, loggerFactory, memoryPool, imageCache);
+            }
+            case PdfFilterType.JBIG2Decode:
+            {
+                return new Jbig2ImageDecoder(image, loggerFactory, memoryPool, imageCache);
+            }
+            case PdfFilterType.FlateDecode:
+            case PdfFilterType.LZWDecode:
+            case PdfFilterType.ASCIIHexDecode:
+            case PdfFilterType.ASCII85Decode:
+            case PdfFilterType.RunLengthDecode:
+            case PdfFilterType.Crypt:
+            {
+                return new RawImageDecoder(image, loggerFactory, memoryPool, imageCache);
+            }
+            default:
+            {
+                throw new NotSupportedException($"Image filter {imageFilter} is not supported.");
+            }
+        }
     }
 
     /// <summary>
@@ -223,7 +295,7 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     /// </summary>
     /// <param name="regions">Regions in decoded samples.</param>
     /// <param name="descaleFactor">Power-of-two reduction the samples are reconstructed at.</param>
-    protected static List<PdfIntegerRectangle> MapRegionsToStoredGrid(IReadOnlyList<PdfIntegerRectangle> regions, int descaleFactor)
+    private protected static List<PdfIntegerRectangle> MapRegionsToStoredGrid(IReadOnlyList<PdfIntegerRectangle> regions, int descaleFactor)
     {
         List<PdfIntegerRectangle> mappedRegions = new(regions.Count);
 
@@ -245,7 +317,7 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     /// Returns the largest power-of-two reduction, up to <paramref name="maxDescaleFactor"/>, whose reconstruction
     /// still carries at least <paramref name="targetSize"/> samples per axis.
     /// </summary>
-    protected static int SelectDescaleFactor(
+    private protected static int SelectDescaleFactor(
         in PdfIntegerSize sampleSize,
         in PdfIntegerSize targetSize,
         PdfColorSpaceConverter colorSpaceConverter,
@@ -277,33 +349,8 @@ internal abstract class PdfImageDecoder : IPdfImageDecoder
     /// </summary>
     /// <param name="sampleCount">Stored sample count.</param>
     /// <param name="descaleFactor">Power-of-two reduction.</param>
-    protected static int Descale(int sampleCount, int descaleFactor) => Math.Max(1, (sampleCount + descaleFactor - 1) / descaleFactor);
-
-    /// <summary>
-    /// Returns the selected alpha when <paramref name="readsAlpha"/> is set, otherwise the selected colors.
-    /// </summary>
-    private PdfImageSampleInfo GetSelectedSamples(bool readsAlpha)
-    {
-        if (_selection == null)
-        {
-            throw new InvalidOperationException("No samples are selected.");
-        }
-
-        if (!readsAlpha)
-        {
-            return _selection.Samples;
-        }
-        else if (_selection.Alpha == null)
-        {
-            throw new InvalidOperationException("The selected samples carry no alpha.");
-        }
-        else
-        {
-            return _selection.Alpha;
-        }
-    }
+    private protected static int Descale(int sampleCount, int descaleFactor) => Math.Max(1, (sampleCount + descaleFactor - 1) / descaleFactor);
 
     /// <inheritdoc />
-    public override string ToString()
-        => $"{Image.Width.ToString(CultureInfo.InvariantCulture)}x{Image.Height.ToString(CultureInfo.InvariantCulture)}";
+    public override string ToString() => $"{GetType().Name} {Image}";
 }

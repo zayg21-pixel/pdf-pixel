@@ -18,8 +18,8 @@ public sealed class PdfForm : PdfXObject
     private readonly PdfDictionary _dictionary;
     private List<PdfPointData>? _pointData;
 
-    internal PdfForm(PdfObject xObject, in PdfReference reference)
-        : base(xObject, reference, PdfXObjectSubtype.Form)
+    internal PdfForm(PdfObject xObject)
+        : base(xObject, PdfXObjectSubtype.Form)
     {
         PdfDictionary dictionary = xObject.Dictionary;
         _dictionary = dictionary;

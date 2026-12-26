@@ -10,14 +10,14 @@ namespace PdfPixel.Imaging.Decoding;
 
 internal sealed class CcittImageDecoder : PdfBitmapImageDecoder
 {
-    public CcittImageDecoder(PdfImage image)
-        : base(image)
+    public CcittImageDecoder(IPdfImage image, ILoggerFactory loggerFactory, PdfMemoryPool memoryPool, PdfImageCache imageCache)
+        : base(image, loggerFactory, memoryPool, imageCache)
     {
     }
 
     protected override PdfIntegerSize GetSampleSize()
     {
-        var parameters = Image.DecodeParameters as PdfCcittFaxDecodeParameters;
+        PdfCcittFaxDecodeParameters? parameters = GetDecodeParameters<PdfCcittFaxDecodeParameters>();
         int columns = parameters?.Columns ?? Image.Width;
         int rows = parameters?.Rows ?? Image.Height;
 
@@ -31,10 +31,10 @@ internal sealed class CcittImageDecoder : PdfBitmapImageDecoder
 
         if (encodedData.IsEmpty)
         {
-            throw new InvalidOperationException($"CCITT image data is empty (Reference={Image.Reference}).");
+            throw new InvalidOperationException($"CCITT image data is empty ({Image}).");
         }
 
-        var parameters = Image.DecodeParameters as PdfCcittFaxDecodeParameters;
+        PdfCcittFaxDecodeParameters? parameters = GetDecodeParameters<PdfCcittFaxDecodeParameters>();
         int k = parameters?.CompressionScheme ?? 0;
         bool endOfLine = parameters?.EndOfLine ?? false;
         bool byteAlign = parameters?.EncodedByteAlign ?? false;
@@ -45,7 +45,7 @@ internal sealed class CcittImageDecoder : PdfBitmapImageDecoder
         int rowStride = samples.GetRowStride(size.Width);
 
         CcittRowDecoder rowDecoder = new(encodedData, size.Width, rows, blackIs1, k, endOfLine, byteAlign, endOfBlock);
-        PdfMemoryBlock data = Image.Document.MemoryPool.Rent(rowStride * rows, (int)PdfMemoryCategory.WholeImages);
+        PdfMemoryBlock data = MemoryPool.Rent(rowStride * rows, (int)PdfMemoryCategory.WholeImages);
         Span<byte> bitmap = data.Span;
         int decodedRowCount = 0;
 
@@ -68,7 +68,7 @@ internal sealed class CcittImageDecoder : PdfBitmapImageDecoder
 
         if (decodedRowCount < rows)
         {
-            Logger.LogWarning("CCITT row decoder ended early at image row {Row} (Reference={Reference}).", decodedRowCount, Image.Reference);
+            Logger.LogWarning("CCITT row decoder ended early at image row {Row} ({Image}).", decodedRowCount, Image);
         }
 
         return data;

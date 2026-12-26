@@ -12,7 +12,7 @@ namespace PdfPixel.PdfPanel.Scheduling;
 
 /// <summary>
 /// Work item that produces a page's thumbnail as an opaque raster of the rasterizer: from the page's thumbnail
-/// image when given and decodable to it, otherwise its content without annotations, rendered on white.
+/// image when given, otherwise its content without annotations, rendered on white.
 /// </summary>
 internal sealed class PdfPageThumbnailWorkItem : IWorkItem
 {
@@ -99,7 +99,7 @@ internal sealed class PdfPageThumbnailWorkItem : IWorkItem
 
     /// <summary>
     /// Decodes the page's thumbnail image, fitted within the rasterizer's maximum size, or returns
-    /// <see langword="null"/> when no thumbnail image is used or none is decoded, so the page is rendered instead.
+    /// <see langword="null"/> when no thumbnail image is used, so the page is rendered instead.
     /// </summary>
     private PdfImageSamples? DecodePageThumbnail()
     {
@@ -116,7 +116,7 @@ internal sealed class PdfPageThumbnailWorkItem : IWorkItem
 
         lock (_page.PanelDocument.DocumentLocker)
         {
-            return _pageThumbnail.DecodePixels(decodingParameters, _observer);
+            return _pageThumbnail.DecodePixels(decodingParameters, _page.PanelDocument.Document.MemoryPool, _observer);
         }
     }
 

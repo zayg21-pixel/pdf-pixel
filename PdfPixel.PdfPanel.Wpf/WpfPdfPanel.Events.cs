@@ -48,6 +48,17 @@ public partial class WpfPdfPanel
         }
     }
 
+    /// <inheritdoc />
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+
+        if (Document != null && _context != null)
+        {
+            InvalidateVisual();
+        }
+    }
+
     private void OnCopyCanExecute(object sender, CanExecuteRoutedEventArgs e)
     {
         e.CanExecute = _context != null
@@ -61,7 +72,7 @@ public partial class WpfPdfPanel
 
         if (_context != null && selectedImage != null)
         {
-            CopyImage(selectedImage.Image, _context.Document.DocumentLocker);
+            CopyImage(selectedImage.Image, _context.Document);
         }
         else
         {
@@ -77,22 +88,16 @@ public partial class WpfPdfPanel
     }
 
     /// <summary>
-    /// Puts <paramref name="image"/> on the clipboard as PNG data and as a bitmap, decoding it under
-    /// <paramref name="documentLocker"/>.
+    /// Puts <paramref name="image"/> of <paramref name="document"/> on the clipboard as PNG data and as a bitmap.
     /// </summary>
-    private static void CopyImage(PdfImage image, object documentLocker)
+    private static void CopyImage(IPdfImage image, PdfPanelDocument document)
     {
         PdfCancellationExecutionObserver observer = new(CancellationToken.None);
-        byte[]? png;
+        byte[] png;
 
-        lock (documentLocker)
+        lock (document.DocumentLocker)
         {
-            png = image.DecodePng(PdfImageDecodingParameters.Default, observer);
-        }
-
-        if (png == null)
-        {
-            return;
+            png = image.DecodePng(PdfImageDecodingParameters.Default, document.Document.MemoryPool, observer);
         }
 
         BitmapFrame bitmap = BitmapFrame.Create(new MemoryStream(png), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
@@ -102,17 +107,6 @@ public partial class WpfPdfPanel
         data.SetImage(bitmap);
 
         Clipboard.SetDataObject(data, copy: true);
-    }
-
-    /// <inheritdoc />
-    protected override void OnMouseMove(MouseEventArgs e)
-    {
-        base.OnMouseMove(e);
-
-        if (Document != null && _context != null)
-        {
-            InvalidateVisual();
-        }
     }
 }
 

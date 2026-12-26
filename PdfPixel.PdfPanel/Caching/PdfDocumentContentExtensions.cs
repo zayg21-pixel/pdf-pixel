@@ -136,7 +136,7 @@ internal static class PdfDocumentContentExtensions
             PdfContentEntry entry = entries[entryIndex];
             PdfRectangle boundingBox = pictureToPage.MapRect(entry.GetBounds());
 
-            if (entry.Item.Command is PdfContentCommand<PdfImage> imageCommand)
+            if (entry.Item.Command is PdfContentCommand<IPdfImage> imageCommand)
             {
                 contentItems[entryIndex] = new PdfPanelImageContentItem(pageNumber, entry, boundingBox, imageCommand.Content);
             }

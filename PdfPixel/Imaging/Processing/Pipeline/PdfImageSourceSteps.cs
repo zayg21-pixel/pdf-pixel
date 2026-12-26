@@ -237,13 +237,13 @@ public sealed class PdfImageSourceSteps
     }
 
     /// <summary>
-    /// Returns the float output rows of the source read from <paramref name="decoder"/>, resized from its samples to
-    /// the destination of <paramref name="horizontal"/> and <paramref name="vertical"/>: by box over the samples a
+    /// Returns the float output rows of the source, read from the samples the decoder of <paramref name="image"/>
+    /// selected and resized to the destination of <paramref name="horizontal"/> and <paramref name="vertical"/>: by box over the samples a
     /// destination pixel covers, interpolated where an axis grows by <see cref="Interpolation"/>, and only unpacked
     /// where both axes map one sample to one pixel.
     /// </summary>
-    /// <param name="decoder">The decoder whose tiles are read.</param>
-    /// <param name="readsAlpha">Whether the decoder's alpha tiles are read instead of its color tiles.</param>
+    /// <param name="image">The image whose selected samples are read.</param>
+    /// <param name="readsAlpha">Whether the selected alpha is read instead of the selected colors.</param>
     /// <param name="invertsSamples">Whether every sample bit is complemented.</param>
     /// <param name="horizontal">The mapping from the samples of a row to the destination columns.</param>
     /// <param name="vertical">The mapping from the sample rows to the destination rows.</param>
@@ -252,7 +252,7 @@ public sealed class PdfImageSourceSteps
     /// <param name="memoryPool">The pool the rows are rented from.</param>
     /// <param name="memoryCategory">The category the rows are rented in.</param>
     public PdfImageOutputRows CreateOutputRows(
-        IPdfImageDecoder decoder,
+        IPdfImage image,
         bool readsAlpha,
         bool invertsSamples,
         in PdfImageRowAxisMapping horizontal,
@@ -262,13 +262,13 @@ public sealed class PdfImageSourceSteps
         PdfMemoryPool memoryPool,
         int memoryCategory)
     {
-        if (decoder == null)
+        if (image == null)
         {
-            throw new ArgumentNullException(nameof(decoder));
+            throw new ArgumentNullException(nameof(image));
         }
 
-        (IPdfImageRowProcessingStep[] resizeSteps, PdfIntegerRectangle window) = CreateResize(decoder, horizontal, vertical);
-        IPdfImageRowReader reader = decoder.CreateRowReader(readsAlpha, invertsSamples, window, observer, memoryPool, memoryCategory);
+        (IPdfImageRowProcessingStep[] resizeSteps, PdfIntegerRectangle window) = CreateResize(image, horizontal, vertical);
+        IPdfImageRowReader reader = image.Decoder.CreateRowReader(readsAlpha, invertsSamples, window, observer, memoryPool, memoryCategory);
 
         IPdfImageRowProcessingStep[] steps = CreateSteps(window.Width, resizeSteps);
 
@@ -287,14 +287,14 @@ public sealed class PdfImageSourceSteps
     /// the source window they read.
     /// </summary>
     private (IPdfImageRowProcessingStep[] Steps, PdfIntegerRectangle Window) CreateResize(
-        IPdfImageDecoder decoder,
+        IPdfImage image,
         in PdfImageRowAxisMapping horizontal,
         in PdfImageRowAxisMapping vertical)
     {
         switch (Interpolation)
         {
             case PdfImageSourceInterpolation.AsRequested:
-                if (decoder.Interpolate)
+                if (image.Interpolate)
                 {
                     return CreateInterpolatedResize(PdfImageRowInterpolationMode.Linear, horizontal, vertical);
                 }

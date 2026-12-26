@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
 using PdfPixel.Memory;
@@ -10,13 +11,10 @@ namespace PdfPixel.Imaging.Decoding;
 /// </summary>
 internal abstract class PdfTiledImageDecoder : PdfImageDecoder
 {
-    protected PdfTiledImageDecoder(PdfImage image)
-        : base(image)
+    protected PdfTiledImageDecoder(IPdfImage image, ILoggerFactory loggerFactory, PdfMemoryPool memoryPool, PdfImageCache imageCache)
+        : base(image, loggerFactory, memoryPool, imageCache.Tiles)
     {
     }
-
-    /// <inheritdoc />
-    protected sealed override PdfDecodedImageCache DecodedCache => Image.Document.ImageCache.Tiles;
 
     /// <summary>
     /// Returns the selected tile at <paramref name="tileIndex"/>, of the alpha when <paramref name="readsAlpha"/> is set,

@@ -30,6 +30,7 @@ internal sealed class PdfImageStreamRowReader : IPdfImageRowReader
     /// <param name="samples">The samples the decoder selected.</param>
     /// <param name="invertsSamples">Whether every bit read is complemented.</param>
     /// <param name="window">The columns and rows of samples read.</param>
+    /// <param name="loggerFactory">The factory of the reader's logger.</param>
     /// <param name="observer">Observer notified as rows are decoded, which can cancel it.</param>
     /// <param name="memoryPool">The pool the rows are rented from.</param>
     /// <param name="memoryCategory">The category the rows are rented in.</param>
@@ -38,13 +39,14 @@ internal sealed class PdfImageStreamRowReader : IPdfImageRowReader
         PdfImageSampleInfo samples,
         bool invertsSamples,
         in PdfIntegerRectangle window,
+        ILoggerFactory loggerFactory,
         IPdfExecutionObserver observer,
         PdfMemoryPool memoryPool,
         int memoryCategory)
     {
         _decoder = decoder;
         _observer = observer;
-        _logger = decoder.Image.Document.LoggerFactory.CreateLogger<PdfImageStreamRowReader>();
+        _logger = loggerFactory.CreateLogger<PdfImageStreamRowReader>();
         _imageHeight = samples.Size.Height;
         _sourceRow = memoryPool.Rent(samples.GetRowStride(samples.Size.Width), memoryCategory);
         _row = new PdfImageWindowRow(samples, window, invertsSamples, memoryPool, memoryCategory);
@@ -84,7 +86,7 @@ internal sealed class PdfImageStreamRowReader : IPdfImageRowReader
             }
             else
             {
-                _logger.LogWarning("Image rows ended at row {Row} of {Height} (Reference={Reference}).", _nextSourceRow, _imageHeight, _decoder.Image.Reference);
+                _logger.LogWarning("Image rows ended at row {Row} of {Height} ({Decoder}).", _nextSourceRow, _imageHeight, _decoder);
                 _rowsEnded = true;
             }
 

@@ -3,6 +3,7 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging;
+using PdfPixel.Imaging.Decoding;
 using PdfPixel.Pattern;
 using PdfPixel.Transparency;
 using System;
@@ -18,10 +19,10 @@ internal sealed class PdfImageRenderer
     /// Renders a PDF image using the provided command processor and graphics state.
     /// </summary>
     /// <param name="processor">The command processor to draw through.</param>
-    /// <param name="pdfImage">The <see cref="PdfImage"/> to be rendered. Must not be <see langword="null"/> and must have positive
+    /// <param name="pdfImage">The image to be rendered. Must not be <see langword="null"/> and must have positive
     /// dimensions.</param>
     /// <param name="state">The <see cref="PdfGraphicsState"/> that defines the rendering state for the image.</param>
-    public void DrawImage(IPdfCommandProcessor processor, PdfImage pdfImage, PdfGraphicsState state)
+    public void DrawImage(IPdfCommandProcessor processor, IPdfImage pdfImage, PdfGraphicsState state)
     {
         if (processor == null)
         {
@@ -51,7 +52,7 @@ internal sealed class PdfImageRenderer
         if (state.RenderingParameters.ExtractContent)
         {
             PdfRectangle unitSquare = new(0, 0, 1, 1);
-            processor.Process(new PdfContentCommand<PdfImage>(PdfContentKind.Image, PdfMatrix.Identity, unitSquare, pdfImage));
+            processor.Process(new PdfContentCommand<IPdfImage>(PdfContentKind.Image, PdfMatrix.Identity, unitSquare, pdfImage));
         }
 
         if (!state.RenderingParameters.RenderContent)
@@ -66,11 +67,11 @@ internal sealed class PdfImageRenderer
     /// Returns the paint <paramref name="image"/> is drawn with: the fill paint unchanged for a stencil mask, otherwise
     /// the fill paint without its pattern, which only a stencil mask paints with, and with the image's rendering intent.
     /// </summary>
-    private static PdfPaint CreateImagePaint(PdfImage image, PdfGraphicsState state)
+    private static PdfPaint CreateImagePaint(IPdfImage image, PdfGraphicsState state)
     {
         PdfPaint fillPaint = state.FillPaint;
 
-        if (image.HasImageMask)
+        if (image.MaskKind == PdfImageMaskKind.Stencil)
         {
             return fillPaint;
         }

@@ -5,7 +5,7 @@ using PdfPixel.Geometry;
 namespace PdfPixel.Imaging;
 
 /// <summary>
-/// Parameters controlling how <see cref="PdfImage.DecodePixels"/> decodes an image.
+/// Parameters controlling how <see cref="PdfImageExtensions.DecodePixels"/> decodes an image.
 /// </summary>
 public sealed class PdfImageDecodingParameters
 {

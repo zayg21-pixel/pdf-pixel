@@ -11,8 +11,8 @@ namespace PdfPixel.Imaging.Decoding;
 
 internal sealed class Jbig2ImageDecoder : PdfBitmapImageDecoder
 {
-    public Jbig2ImageDecoder(PdfImage image)
-        : base(image)
+    public Jbig2ImageDecoder(IPdfImage image, ILoggerFactory loggerFactory, PdfMemoryPool memoryPool, PdfImageCache imageCache)
+        : base(image, loggerFactory, memoryPool, imageCache)
     {
     }
 
@@ -34,20 +34,19 @@ internal sealed class Jbig2ImageDecoder : PdfBitmapImageDecoder
 
         if (imageData.IsEmpty)
         {
-            throw new InvalidOperationException($"JBIG2 image data is empty (Reference={Image.Reference}).");
+            throw new InvalidOperationException($"JBIG2 image data is empty ({Image}).");
         }
 
-        var decodeParameters = Image.DecodeParameters as PdfJbig2DecodeParameters;
-        Jbig2SegmentCache? globalCache = decodeParameters?.Jbig2Globals?.GetSegments();
+        Jbig2SegmentCache? globalCache = GetDecodeParameters<PdfJbig2DecodeParameters>()?.Jbig2Globals?.GetSegments();
         Jbig2PageDecoder pageDecoder = new();
         Jbig2Page page = pageDecoder.ReadPage(imageData, Image.Width, Image.Height);
-        PdfMemoryBlock bitmap = Image.Document.MemoryPool.Rent(page.Stride * page.Height, (int)PdfMemoryCategory.WholeImages);
+        PdfMemoryBlock bitmap = MemoryPool.Rent(page.Stride * page.Height, (int)PdfMemoryCategory.WholeImages);
 
         try
         {
             ArraySegment<byte> bitmapRows = bitmap.Segment;
             using Jbig2Bitmap target = new(page.Width, page.Height, in bitmapRows);
-            Jbig2Allocator allocator = new(Image.Document.MemoryPool, (int)PdfMemoryCategory.ImageDecoding);
+            Jbig2Allocator allocator = new(MemoryPool,(int)PdfMemoryCategory.ImageDecoding);
             pageDecoder.Decode(page, imageData, target, allocator, globalCache, new Jbig2Observer(observer));
         }
         catch

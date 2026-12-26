@@ -267,7 +267,7 @@ public sealed class PdfPanelThumbnails : IDisposable
     }
 
     /// <summary>
-    /// Size <see cref="PdfImage.DecodePixels"/> produces for <paramref name="pageThumbnail"/> with
+    /// Size <see cref="PdfImageExtensions.DecodePixels"/> produces for <paramref name="pageThumbnail"/> with
     /// <see cref="RenderMaximumSize"/> as the maximum size.
     /// </summary>
     private PdfSize GetDecodedSize(PdfImage pageThumbnail)

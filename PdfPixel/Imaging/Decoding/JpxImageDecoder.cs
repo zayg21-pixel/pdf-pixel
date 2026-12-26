@@ -26,30 +26,11 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
     private int _descaleFactor;
     private bool _hasLayouts;
 
-    public JpxImageDecoder(PdfImage image)
-        : base(image)
+    public JpxImageDecoder(IPdfImage image, ILoggerFactory loggerFactory, PdfMemoryPool memoryPool, PdfImageCache imageCache)
+        : base(image, loggerFactory, memoryPool, imageCache)
     {
-        _colorTiles = new JpxTileSource(plane: 0, image, DecodedCache);
-        _alphaTiles = new JpxTileSource(plane: 1, image, DecodedCache);
-    }
-
-    /// <inheritdoc />
-    /// <remarks>
-    /// The image's /Decode is ignored when it has no /ColorSpace, unless it is an image mask.
-    /// </remarks>
-    public override PdfRange[]? Decode
-    {
-        get
-        {
-            if (Image.ColorSpace == null && !Image.HasImageMask)
-            {
-                return null;
-            }
-            else
-            {
-                return Image.Decode;
-            }
-        }
+        _colorTiles = new JpxTileSource(plane: 0, image, DecodedCache, memoryPool);
+        _alphaTiles = new JpxTileSource(plane: 1, image, DecodedCache, memoryPool);
     }
 
     /// <inheritdoc />
@@ -69,7 +50,7 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
 
         if (colorTiles == null)
         {
-            throw new InvalidOperationException($"JPX image has no color components (Reference={Image.Reference}).");
+            throw new InvalidOperationException($"JPX image has no color components ({Image}).");
         }
 
         colorTiles.Select(region, cacheParameters.TileCacheCapacity);
@@ -131,7 +112,7 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
 
         JpxDecodingParameters colorParameters = new(descaleFactor, GetColorChannels(header), _yccMode, AppliesPalette());
 
-        _colorTiles.SetLayout(header, colorParameters, resolvedConverter);
+        _colorTiles.SetLayout(header, colorParameters, resolvedConverter, GetDecode());
 
         if (IncludesOpacityChannel() && header.OpacityChannelIndex >= 0)
         {
@@ -143,7 +124,7 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
                 throw new InvalidOperationException("No device color space has one component.");
             }
 
-            _alphaTiles.SetLayout(header, new JpxDecodingParameters(descaleFactor, opacityChannel), grayColorSpace);
+            _alphaTiles.SetLayout(header, new JpxDecodingParameters(descaleFactor, opacityChannel), grayColorSpace, decode: null);
         }
 
         _descaleFactor = descaleFactor;
@@ -171,6 +152,22 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
         }
 
         return tiles.GetTile(tileIndex);
+    }
+
+    /// <summary>
+    /// Returns the image's /Decode, ignored when the image has no /ColorSpace, unless it is an image mask (ISO 32000-2
+    /// 7.4.9).
+    /// </summary>
+    private PdfRange[]? GetDecode()
+    {
+        if (Image.ColorSpace == null && Image.MaskKind != PdfImageMaskKind.Stencil)
+        {
+            return null;
+        }
+        else
+        {
+            return Image.Decode;
+        }
     }
 
     /// <summary>
@@ -236,6 +233,40 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
         }
 
         return _resolvedConverter;
+    }
+
+    /// <summary>
+    /// Returns every channel of the image but the cdef opacity channel, in order; when the palette is not applied,
+    /// every component of the codestream but the one that is the opacity channel.
+    /// </summary>
+    private int[] GetColorChannels(JpxHeader header)
+    {
+        int channelCount = header.ChannelMappings.Count;
+        int excludedChannel = header.OpacityChannelIndex;
+
+        if (!AppliesPalette())
+        {
+            channelCount = header.ComponentCount;
+
+            if (excludedChannel >= 0)
+            {
+                JpxChannelMapping opacityMapping = header.ChannelMappings[excludedChannel];
+
+                excludedChannel = (opacityMapping.PaletteColumn == null) ? opacityMapping.ComponentIndex : -1;
+            }
+        }
+
+        List<int> channels = [];
+
+        for (int channel = 0; channel < channelCount; channel++)
+        {
+            if (channel != excludedChannel)
+            {
+                channels.Add(channel);
+            }
+        }
+
+        return [.. channels];
     }
 
     /// <summary>
@@ -344,60 +375,28 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
     }
 
     /// <summary>
-    /// Returns every channel of the image but the cdef opacity channel, in order; when the palette is not applied,
-    /// every component of the codestream but the one that is the opacity channel.
-    /// </summary>
-    private int[] GetColorChannels(JpxHeader header)
-    {
-        int channelCount = header.ChannelMappings.Count;
-        int excludedChannel = header.OpacityChannelIndex;
-
-        if (!AppliesPalette())
-        {
-            channelCount = header.ComponentCount;
-
-            if (excludedChannel >= 0)
-            {
-                JpxChannelMapping opacityMapping = header.ChannelMappings[excludedChannel];
-
-                excludedChannel = (opacityMapping.PaletteColumn == null) ? opacityMapping.ComponentIndex : -1;
-            }
-        }
-
-        List<int> channels = [];
-
-        for (int channel = 0; channel < channelCount; channel++)
-        {
-            if (channel != excludedChannel)
-            {
-                channels.Add(channel);
-            }
-        }
-
-        return [.. channels];
-    }
-
-    /// <summary>
     /// The tiles one tile reader decodes into the image cache, the selection dropping those outside the selected region;
     /// the reader is created on the first tile the cache does not hold and dropped with the selection, the working
-    /// memory of each tile rented from the document's memory pool.
+    /// memory of each tile rented from the memory pool.
     /// </summary>
     private sealed class JpxTileSource
     {
-        private readonly PdfImage _image;
+        private readonly IPdfImage _image;
         private readonly PdfDecodedImageCache _cache;
+        private readonly PdfMemoryPool _memoryPool;
         private readonly int _plane;
         private readonly JpxAllocator _allocator;
         private JpxHeader? _header;
         private JpxDecodingParameters _parameters;
         private JpxTileReader? _reader;
 
-        public JpxTileSource(int plane, PdfImage image, PdfDecodedImageCache cache)
+        public JpxTileSource(int plane, IPdfImage image, PdfDecodedImageCache cache, PdfMemoryPool memoryPool)
         {
             _image = image;
             _cache = cache;
+            _memoryPool = memoryPool;
             _plane = plane;
-            _allocator = new JpxAllocator(image.Document.MemoryPool, (int)PdfMemoryCategory.ImageDecoding);
+            _allocator = new JpxAllocator(memoryPool, (int)PdfMemoryCategory.ImageDecoding);
         }
 
         /// <summary>
@@ -409,18 +408,18 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
         /// Reads tiles of the codestream of <paramref name="header"/> with <paramref name="parameters"/> from now on,
         /// dropping the tiles of the previous layout.
         /// </summary>
-        public void SetLayout(JpxHeader header, in JpxDecodingParameters parameters, PdfColorSpaceConverter colorSpace)
+        public void SetLayout(JpxHeader header, in JpxDecodingParameters parameters, PdfColorSpaceConverter colorSpace, PdfRange[]? decode)
         {
             JpxTileLayout layout = new(header, parameters);
             PdfIntegerSize size = new(layout.Width, layout.Height);
-            PdfImageSampleInfo samples = new(size, parameters.DescaleFactor, layout.BitsPerComponent, layout.ComponentCount, colorSpace);
+            PdfImageSampleInfo samples = new(size, parameters.DescaleFactor, layout.BitsPerComponent, layout.ComponentCount, colorSpace, decode);
             PdfTileInfo grid = new(layout.TileColumnStarts, layout.TileRowStarts, new PdfIntegerSize(layout.TileWidth, layout.TileHeight));
 
             Tiles?.Clear();
             _header = header;
             _parameters = parameters;
             _reader = null;
-            Tiles = new PdfImageTileSelection(_image, _cache, _plane, samples, grid);
+            Tiles = new PdfImageTileSelection(_image, _cache, _memoryPool, _plane, samples, grid);
         }
 
         /// <summary>

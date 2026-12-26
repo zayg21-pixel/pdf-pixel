@@ -16,8 +16,8 @@ internal abstract class PdfRowImageDecoder : PdfTiledImageDecoder
 {
     private PdfImageTileSelection? _tiles;
 
-    protected PdfRowImageDecoder(PdfImage image)
-        : base(image)
+    protected PdfRowImageDecoder(IPdfImage image, ILoggerFactory loggerFactory, PdfMemoryPool memoryPool, PdfImageCache imageCache)
+        : base(image, loggerFactory, memoryPool, imageCache)
     {
     }
 
@@ -83,7 +83,7 @@ internal abstract class PdfRowImageDecoder : PdfTiledImageDecoder
                 PdfIntegerSize tileSize = new(cacheParameters.TileSize, cacheParameters.TileSize);
 
                 _tiles?.Clear();
-                _tiles = new PdfImageTileSelection(Image, DecodedCache, plane: 0, samples, new PdfTileInfo(size, tileSize));
+                _tiles = new PdfImageTileSelection(Image, DecodedCache, MemoryPool, plane: 0, samples, new PdfTileInfo(size, tileSize));
             }
 
             _tiles.Select(region, cacheParameters.TileCacheCapacity);
@@ -104,7 +104,7 @@ internal abstract class PdfRowImageDecoder : PdfTiledImageDecoder
     {
         if (_tiles == null)
         {
-            return new PdfImageStreamRowReader(this, samples, invertsSamples, window, observer, memoryPool, memoryCategory);
+            return new PdfImageStreamRowReader(this, samples, invertsSamples, window, LoggerFactory, observer, memoryPool, memoryCategory);
         }
         else
         {
@@ -176,7 +176,7 @@ internal abstract class PdfRowImageDecoder : PdfTiledImageDecoder
                 {
                     if (!TryReadRow(rowBuffer, observer))
                     {
-                        Logger.LogWarning("Image rows ended at row {Row} of {Height} (Reference={Reference}).", row, grid.ImageSize.Height, Image.Reference);
+                        Logger.LogWarning("Image rows ended at row {Row} of {Height} ({Image}).", row, grid.ImageSize.Height, Image);
                         break;
                     }
 

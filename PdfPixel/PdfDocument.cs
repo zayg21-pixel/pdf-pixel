@@ -57,7 +57,7 @@ internal sealed class PdfDocument : IPdfDocumentInternal
     {
         LoggerFactory = loggerFactory;
         MemoryPool = memoryPool;
-        ImageCache = new PdfImageCache();
+        ImageCache = new PdfDocumentImageCache();
         _logger = loggerFactory.CreateLogger<PdfDocument>();
         _streamDecoder = new PdfStreamDecoder(loggerFactory, memoryPool);
         FontProvider = new FontProvider(fontSubstitutor, this);
@@ -144,7 +144,9 @@ internal sealed class PdfDocument : IPdfDocumentInternal
     public PdfMemoryPool MemoryPool { get; }
 
     /// <inheritdoc/>
-    public PdfImageCache ImageCache { get; }
+    public PdfDocumentImageCache ImageCache { get; }
+
+    PdfImageCache IPdfDocument.ImageCache => ImageCache;
 
     /// <inheritdoc />
     public FontProvider FontProvider { get; }

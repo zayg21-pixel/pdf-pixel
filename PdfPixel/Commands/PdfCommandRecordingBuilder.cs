@@ -1,5 +1,6 @@
 using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
+using PdfPixel.Imaging;
 using PdfPixel.Shading;
 using PdfPixel.Text;
 using System;
@@ -46,6 +47,14 @@ public sealed class PdfCommandRecordingBuilder
     /// <param name="paint">The paint the glyphs are drawn with.</param>
     public void DrawText(in ReadOnlyMemory<ShapedGlyph> glyphs, in PdfMatrix matrix, PdfPaint paint)
         => _recorder.Process(new DrawShapedTextCommand(matrix, glyphs, paint));
+
+    /// <summary>
+    /// Records drawing <paramref name="image"/> over the unit square of current user space, its first row at y = 1. A
+    /// stencil mask is painted in the color of <paramref name="paint"/>; any other image keeps its own colors.
+    /// </summary>
+    /// <param name="image">The image.</param>
+    /// <param name="paint">The paint the image is drawn with, whose rendering intent is used, not that of the image.</param>
+    public void DrawImage(IPdfImage image, PdfPaint paint) => _recorder.Process(new DrawImageCommand(image, paint));
 
     /// <summary>
     /// Records painting <paramref name="shading"/> wherever the clip allows, within its bounding box.

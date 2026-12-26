@@ -134,8 +134,7 @@ internal static partial class PdfPanelInterop
 
     /// <summary>
     /// Returns the selected content of the given container: <c>{ type: 'image', png }</c> for a selected image,
-    /// <c>{ type: 'text', text }</c> for selected text, or null when nothing is selected or the selected image cannot be
-    /// decoded.
+    /// <c>{ type: 'text', text }</c> for selected text, or null when nothing is selected.
     /// </summary>
     [JSExport]
     public static JSObject? GetSelectedContent(string containerId)
@@ -150,14 +149,15 @@ internal static partial class PdfPanelInterop
         if (selectedImage != null)
         {
             PdfCancellationExecutionObserver observer = new(CancellationToken.None);
-            byte[]? png;
+            PdfPanelDocument document = resources.Context.Document;
+            byte[] png;
 
-            lock (resources.Context.Document.DocumentLocker)
+            lock (document.DocumentLocker)
             {
-                png = selectedImage.Image.DecodePng(PdfImageDecodingParameters.Default, observer);
+                png = selectedImage.Image.DecodePng(PdfImageDecodingParameters.Default, document.Document.MemoryPool, observer);
             }
 
-            return (png == null) ? null : CreateSelectedImage(png);
+            return CreateSelectedImage(png);
         }
 
         string text = resources.Context.Text.SelectedText;

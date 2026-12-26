@@ -94,7 +94,7 @@ internal sealed class MiscellaneousOperators : IOperatorProcessor
 
         if (pageObject == null)
         {
-            _logger.LogWarning("XObject '{XObjectName}' not found in resources", xObjectName);
+            _logger.LogWarning("XObject '{XObjectName}' is not in the resources or is not supported", xObjectName);
             return;
         }
 

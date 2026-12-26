@@ -3,6 +3,7 @@ using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
 using PdfPixel.Jpeg;
+using PdfPixel.Memory;
 using PdfPixel.Streams;
 using System;
 using System.Collections.Generic;
@@ -18,8 +19,8 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
     private int _descaleFactor;
     private IJpegDecoder? _jpegRowDecoder;
 
-    public JpegImageDecoder(PdfImage image)
-        : base(image)
+    public JpegImageDecoder(IPdfImage image, ILoggerFactory loggerFactory, PdfMemoryPool memoryPool, PdfImageCache imageCache)
+        : base(image, loggerFactory, memoryPool, imageCache)
     {
     }
 
@@ -34,7 +35,7 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
         {
             PdfIntegerSize decodedSize = new(Descale(sampleSize.Width, descaleFactor), Descale(sampleSize.Height, descaleFactor));
 
-            _sampleInfo = new PdfImageSampleInfo(decodedSize, descaleFactor, Image.BitsPerComponent, colorSpace.Components, colorSpace);
+            _sampleInfo = new PdfImageSampleInfo(decodedSize, descaleFactor, Image.BitsPerComponent, colorSpace.Components, colorSpace, Image.Decode);
             _descaleFactor = descaleFactor;
         }
 
@@ -58,7 +59,7 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
 
         if (!_jpegRowDecoder.TryReadRow(destination))
         {
-            throw new InvalidOperationException($"JPEG decode failed (Reference={Image.Reference}).");
+            throw new InvalidOperationException($"JPEG decode failed ({Image}).");
         }
 
         return true;
@@ -77,7 +78,7 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
 
         if (header == null || header.ContentOffset < 0)
         {
-            throw new InvalidOperationException($"JPEG header is invalid (Reference={Image.Reference}).");
+            throw new InvalidOperationException($"JPEG header is invalid ({Image}).");
         }
 
         _header = header;
@@ -95,23 +96,6 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
         int decodedHeight = Math.Min(header.Height, Image.Height);
 
         return new PdfIntegerSize(header.Width, decodedHeight);
-    }
-
-    private static List<JpegRectangle>? ToJpegRegions(List<PdfIntegerRectangle>? regionsOfInterest)
-    {
-        if (regionsOfInterest == null)
-        {
-            return null;
-        }
-
-        List<JpegRectangle> jpegRegionsOfInterest = new(regionsOfInterest.Count);
-        for (int index = 0; index < regionsOfInterest.Count; index++)
-        {
-            PdfIntegerRectangle region = regionsOfInterest[index];
-            jpegRegionsOfInterest.Add(new JpegRectangle(region.Left, region.Top, region.Width, region.Height));
-        }
-
-        return jpegRegionsOfInterest;
     }
 
     private IJpegDecoder CreateJpegDecoder(
@@ -142,7 +126,7 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
         {
             return JpegYccMode.Default;
         }
-        else if (Image.DecodeParameters is PdfDctDecodeParameters { ColorTransform: int colorTransform })
+        else if (GetDecodeParameters<PdfDctDecodeParameters>()?.ColorTransform is int colorTransform)
         {
             return (colorTransform == 0) ? JpegYccMode.NoYcc : JpegYccMode.ForceYcc;
         }
@@ -150,6 +134,23 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
         {
             return (header.ComponentCount == 3) ? JpegYccMode.ForceYcc : JpegYccMode.NoYcc;
         }
+    }
+
+    private static List<JpegRectangle>? ToJpegRegions(List<PdfIntegerRectangle>? regionsOfInterest)
+    {
+        if (regionsOfInterest == null)
+        {
+            return null;
+        }
+
+        List<JpegRectangle> jpegRegionsOfInterest = new(regionsOfInterest.Count);
+        for (int index = 0; index < regionsOfInterest.Count; index++)
+        {
+            PdfIntegerRectangle region = regionsOfInterest[index];
+            jpegRegionsOfInterest.Add(new JpegRectangle(region.Left, region.Top, region.Width, region.Height));
+        }
+
+        return jpegRegionsOfInterest;
     }
 
     private sealed class JpegObserver : IJpegExecutionObserver

@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
-using PdfPixel.Imaging.Decoding;
+using PdfPixel.Imaging;
 using PdfPixel.Imaging.Processing;
 using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Snap.Imaging;
@@ -56,10 +56,10 @@ public sealed partial class PdfSnapSurface
     /// Returns the stencil mask (ISO 32000-2 8.9.6.2), by the glyph rule in Type 3 glyph content and the image rule
     /// otherwise, or <see langword="null"/> when its samples are not one bit.
     /// </summary>
-    private SnapPlacedStencil? CreateImageStencil(IPdfImageDecoder decoder, in SnapImageArea area)
+    private SnapPlacedStencil? CreateImageStencil(IPdfImage image, in SnapImageArea area)
     {
-        PdfImageSampleInfo samples = SelectImageSamples(decoder, area).Samples;
-        bool paintsOnZero = PdfImageSourceSteps.PaintsOnZero(decoder.Decode);
+        PdfImageSampleInfo samples = SelectImageSamples(image, area).Samples;
+        bool paintsOnZero = PdfImageSourceSteps.PaintsOnZero(samples.Decode);
 
         if (samples.ComponentCount * samples.BitsPerComponent != 1)
         {
@@ -81,7 +81,7 @@ public sealed partial class PdfSnapSurface
             stencilSteps = PdfImageSourceSteps.ForStencil(samples);
         }
 
-        SnapImagePlacement coverage = CreatePlacement(decoder, readsAlpha: false, invertsSamples: paintsOnZero, samples, stencilSteps, area);
+        SnapImagePlacement coverage = CreatePlacement(image,readsAlpha: false, invertsSamples: paintsOnZero, samples, stencilSteps, area);
 
         return new SnapPlacedStencil(coverage, area.Footprint, Rasterizer);
     }
