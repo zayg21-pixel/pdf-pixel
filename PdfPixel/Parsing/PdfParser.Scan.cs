@@ -54,11 +54,11 @@ internal partial struct PdfParser
     /// Returns the byte distance from the current position to the start of the token, or -1 if not found.
     /// The parser position is not modified.
     /// </summary>
-    private int ScanForToken(in PdfString token)
+    private long ScanForToken(in PdfString token)
     {
         ReadOnlySpan<byte> tokenBytes = token.Value.Span;
         int tokenLength = tokenBytes.Length;
-        int savedPosition = Position;
+        long savedPosition = Position;
         byte firstByte = tokenBytes[0];
 
         while (Position + tokenLength <= Length)
@@ -79,7 +79,7 @@ internal partial struct PdfParser
 
                 if (match)
                 {
-                    int distance = Position - savedPosition;
+                    long distance = Position - savedPosition;
                     Position = savedPosition;
                     return distance;
                 }

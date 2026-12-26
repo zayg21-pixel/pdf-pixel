@@ -26,7 +26,7 @@ internal sealed class InlineImageOperators : IOperatorProcessor
         _host = host;
     }
 
-    public bool ProcessOperator(PdfOperator op, PdfParseContext context, ref PdfGraphicsState graphicsState)
+    public bool ProcessOperator(PdfOperator op, in PdfParseContext context, ref PdfGraphicsState graphicsState)
     {
         switch (op)
         {
@@ -44,7 +44,7 @@ internal sealed class InlineImageOperators : IOperatorProcessor
         return true;
     }
 
-    private void ProcessEndInlineImage(PdfParseContext context, ref PdfGraphicsState graphicsState)
+    private void ProcessEndInlineImage(in PdfParseContext context, ref PdfGraphicsState graphicsState)
     {
         ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.Items;
 

@@ -10,15 +10,13 @@ namespace PdfPixel.Parsing;
 /// </summary>
 internal sealed class PdfTreeReader
 {
-    private const int DefaultMaxDepth = 10;
-
     private readonly ILogger<PdfTreeReader> _logger;
     private readonly int _maxDepth;
 
     /// <summary>
     /// Initializes a reader that reads /Kids up to <paramref name="maxDepth"/> levels below the root.
     /// </summary>
-    public PdfTreeReader(ILogger<PdfTreeReader> logger, int maxDepth = DefaultMaxDepth)
+    public PdfTreeReader(ILogger<PdfTreeReader> logger, int maxDepth = PdfConstants.MaximumDepth)
     {
         _logger = logger;
         _maxDepth = maxDepth;

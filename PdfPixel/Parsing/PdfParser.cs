@@ -35,65 +35,69 @@ internal ref partial struct PdfParser
     private readonly List<byte> _localBuffer = [];
     private readonly List<PdfValue> _values = [];
     private readonly Stack<CollectionFrame> _frames = [];
-    private readonly BufferedStream? _stream;
-    private readonly bool _streamMode;
+    private readonly PdfParseContext _parseContext;
+    private readonly Stream? _stream;
     private readonly IPdfDocumentInternal _document;
-    private readonly int _length;
     private readonly bool _useOperators;
     private readonly bool _allowReferences;
     private readonly bool _decrypt;
+    private readonly long _length;
 
-    private int _lastSetPostion = 0;
-    private PdfParseContext _parseContext;
+    // Bytes to read: all of the data in memory, or the loaded part of the file, which starts at _bufferStart.
+    private ReadOnlySpan<byte> _buffer;
+    private long _bufferStart;
+    private int _index;
+    private byte[]? _streamBuffer;
+
     private PdfReference? _currentReference;
     private PdfContentStreamValue? _pendingInlineImageData;
 
-    public PdfParser(PdfParseContext parseContext, IPdfDocumentInternal document, PdfParserMode mode)
+    public PdfParser(in PdfParseContext parseContext, IPdfDocumentInternal document, PdfParserMode mode)
     {
         _parseContext = parseContext;
+        _buffer = parseContext.Slice(0, parseContext.Length);
+        _length = parseContext.Length;
         _document = document;
         _useOperators = mode == PdfParserMode.ContentStream;
         _allowReferences = mode != PdfParserMode.ContentStream;
         _decrypt = mode == PdfParserMode.IndirectObject;
-        _length = parseContext.Length;
     }
 
-    public PdfParser(BufferedStream bufferedStream, IPdfDocumentInternal document, PdfParserMode mode)
+    public PdfParser(Stream stream, IPdfDocumentInternal document, PdfParserMode mode)
     {
-        _stream = bufferedStream;
-        _length = (int)bufferedStream.Length;
+        _stream = stream;
+        _length = stream.Length;
         _document = document;
         _useOperators = mode == PdfParserMode.ContentStream;
         _allowReferences = mode != PdfParserMode.ContentStream;
         _decrypt = mode == PdfParserMode.IndirectObject;
-        _streamMode = true;
     }
 
     /// <summary>
-    /// Current absolute byte position within the underlying parse context.
-    /// Setting this advances or rewinds the parser to a new location (bounds clamped to context length).
+    /// Current absolute byte position within the underlying data.
+    /// Setting this advances or rewinds the parser to a new location (bounds clamped to the data length).
     /// </summary>
-    public int Position
+    public long Position
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => GetPosition();
+        get => _bufferStart + _index;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         set => SetPosition(value);
     }
 
     /// <summary>
-    /// Total length of the underlying parse context in bytes.
+    /// Total length of the underlying data in bytes.
     /// </summary>
-    public int Length => _length;
+    public long Length => _length;
 
     /// <summary>
-    /// True if the parser has reached the end of the underlying parse context.
+    /// True if the parser has reached the end of the underlying data.
     /// </summary>
     public bool IsAtEnd
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => GetIsAtEnd();
+        get => Position >= _length;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

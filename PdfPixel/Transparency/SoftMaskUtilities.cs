@@ -86,7 +86,7 @@ internal static class SoftMaskUtilities
         PdfParseContext parseContext = new(contentData, maskHost.Document);
         PdfContentStreamScope contentStreamScope = new(PdfContentStreamType.SoftMask);
         recorder.Process(new BeginScopeCommand(contentStreamScope));
-        contentRenderer.RenderContext(recorder, ref parseContext, maskState);
+        contentRenderer.RenderContext(recorder, parseContext, maskState);
         recorder.Process(new EndScopeCommand());
 
         sourceState.RecursionGuard.Remove(maskFormReference.ObjectNumber);

@@ -57,5 +57,5 @@ internal interface IPdfDocumentInternal : IPdfDocument
     /// <summary>
     /// Gets the original PDF file stream for internal parser use (lazy object loading).
     /// </summary>
-    BufferedStream Stream { get; }
+    Stream Stream { get; }
 }

@@ -375,7 +375,7 @@ public class PdfImage : PdfXObject
     /// <param name="data">The extent of the data written between the ID and EI operators.</param>
     /// <param name="resources">The resources of the content stream, which hold the color spaces it names.</param>
     /// <returns>The inline image as the document keeps it.</returns>
-    internal static PdfImage FromInline(PdfParseContext context, in PdfContentStreamValue entries, in PdfContentStreamValue data, PdfResourceNode resources)
+    internal static PdfImage FromInline(in PdfParseContext context, in PdfContentStreamValue entries, in PdfContentStreamValue data, PdfResourceNode resources)
     {
         if (resources == null)
         {

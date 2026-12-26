@@ -33,7 +33,7 @@ internal sealed class MiscellaneousOperators : IOperatorProcessor
         _logger = host.Document.LoggerFactory.CreateLogger<MiscellaneousOperators>();
     }
 
-    public bool ProcessOperator(PdfOperator op, PdfParseContext context, ref PdfGraphicsState graphicsState)
+    public bool ProcessOperator(PdfOperator op, in PdfParseContext context, ref PdfGraphicsState graphicsState)
     {
         switch (op)
         {
@@ -76,7 +76,7 @@ internal sealed class MiscellaneousOperators : IOperatorProcessor
         return true;
     }
 
-    private void ProcessInvokeXObject(PdfParseContext context, PdfGraphicsState graphicsState)
+    private void ProcessInvokeXObject(in PdfParseContext context, PdfGraphicsState graphicsState)
     {
         ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.RemoveLast(1);
         if (operands.Length == 0)
@@ -145,7 +145,7 @@ internal sealed class MiscellaneousOperators : IOperatorProcessor
         // Ignored per PDF spec (compatibility section end).
     }
 
-    private void ProcessShading(PdfParseContext context, PdfGraphicsState graphicsState)
+    private void ProcessShading(in PdfParseContext context, PdfGraphicsState graphicsState)
     {
         ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.RemoveLast(1);
         if (operands.Length == 0)

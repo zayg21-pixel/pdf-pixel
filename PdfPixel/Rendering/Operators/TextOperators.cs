@@ -33,7 +33,7 @@ internal sealed class TextOperators : IOperatorProcessor
         _logger = host.Document.LoggerFactory.CreateLogger<TextOperators>();
     }
 
-    public bool ProcessOperator(PdfOperator op, PdfParseContext context, ref PdfGraphicsState graphicsState)
+    public bool ProcessOperator(PdfOperator op, in PdfParseContext context, ref PdfGraphicsState graphicsState)
     {
         switch (op)
         {
@@ -147,7 +147,7 @@ internal sealed class TextOperators : IOperatorProcessor
         _processor.EndTextObject();
     }
 
-    private void ProcessSetFont(PdfParseContext context, PdfGraphicsState graphicsState)
+    private void ProcessSetFont(in PdfParseContext context, PdfGraphicsState graphicsState)
     {
         ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.RemoveLast(2);
         if (operands.Length < 2)
@@ -326,7 +326,7 @@ internal sealed class TextOperators : IOperatorProcessor
         graphicsState.TextMatrix = graphicsState.TextLineMatrix;
     }
 
-    private void ProcessShowText(PdfParseContext context, PdfGraphicsState graphicsState)
+    private void ProcessShowText(in PdfParseContext context, PdfGraphicsState graphicsState)
     {
         ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.RemoveLast(1);
         if (operands.Length == 0)
@@ -344,13 +344,13 @@ internal sealed class TextOperators : IOperatorProcessor
         ProcessSequence(graphicsState, _glyphBuffer);
     }
 
-    private void ProcessShowTextNextLine(PdfParseContext context, PdfGraphicsState graphicsState)
+    private void ProcessShowTextNextLine(in PdfParseContext context, PdfGraphicsState graphicsState)
     {
         ProcessNextLine(graphicsState);
         ProcessShowText(context, graphicsState);
     }
 
-    private void ProcessShowTextWithPositioning(PdfParseContext context, PdfGraphicsState graphicsState)
+    private void ProcessShowTextWithPositioning(in PdfParseContext context, PdfGraphicsState graphicsState)
     {
         ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.RemoveLast(1);
         if (operands.Length == 0)
@@ -388,7 +388,7 @@ internal sealed class TextOperators : IOperatorProcessor
         graphicsState.TextLineMatrix = matrix;
     }
 
-    private void ProcessSetSpacingAndShowText(PdfParseContext context, PdfGraphicsState graphicsState)
+    private void ProcessSetSpacingAndShowText(in PdfParseContext context, PdfGraphicsState graphicsState)
     {
         ProcessNextLine(graphicsState);
 

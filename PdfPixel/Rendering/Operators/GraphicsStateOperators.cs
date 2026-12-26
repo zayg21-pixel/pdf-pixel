@@ -36,7 +36,7 @@ internal sealed class GraphicsStateOperators : IOperatorProcessor
         _logger = host.Document.LoggerFactory.CreateLogger<GraphicsStateOperators>();
     }
 
-    public bool ProcessOperator(PdfOperator op, PdfParseContext context, ref PdfGraphicsState graphicsState)
+    public bool ProcessOperator(PdfOperator op, in PdfParseContext context, ref PdfGraphicsState graphicsState)
     {
         switch (op)
         {
@@ -115,7 +115,7 @@ internal sealed class GraphicsStateOperators : IOperatorProcessor
         return true;
     }
 
-    private void ProcessSetRenderingIntent(PdfParseContext context, PdfGraphicsState graphicsState)
+    private void ProcessSetRenderingIntent(in PdfParseContext context, PdfGraphicsState graphicsState)
     {
         ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.RemoveLast(1);
         if (operands.Length == 0)
@@ -271,7 +271,7 @@ internal sealed class GraphicsStateOperators : IOperatorProcessor
         graphicsState.StrokePaint = graphicsState.StrokePaint.WithStrokeStyle(strokeStyle);
     }
 
-    private void ProcessSetDashPattern(PdfParseContext context, PdfGraphicsState graphicsState)
+    private void ProcessSetDashPattern(in PdfParseContext context, PdfGraphicsState graphicsState)
     {
         ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.RemoveLast(2);
         if (operands.Length < 2)
@@ -295,7 +295,7 @@ internal sealed class GraphicsStateOperators : IOperatorProcessor
         graphicsState.StrokePaint = graphicsState.StrokePaint.WithStrokeStyle(strokeStyle);
     }
 
-    private void ProcessSetGraphicsStateParameters(PdfParseContext context, PdfGraphicsState graphicsState)
+    private void ProcessSetGraphicsStateParameters(in PdfParseContext context, PdfGraphicsState graphicsState)
     {
         ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.RemoveLast(1);
         if (operands.Length == 0)

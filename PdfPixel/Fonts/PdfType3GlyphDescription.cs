@@ -180,7 +180,7 @@ public readonly struct PdfType3GlyphDescription
     /// Returns whether <paramref name="operand"/> of a cs or CS operator names a color space resource: a name that is not
     /// a device color space or Pattern (ISO 32000-2 8.6.8, Table 73).
     /// </summary>
-    private static bool NamesColorSpaceResource(in PdfContentStreamValue operand, PdfParseContext context)
+    private static bool NamesColorSpaceResource(in PdfContentStreamValue operand, in PdfParseContext context)
     {
         PdfString? name = operand.GetPdfValue(context).AsName();
 
@@ -210,7 +210,7 @@ public readonly struct PdfType3GlyphDescription
     /// that is not a device color space or its abbreviation, or an array, whose base or lookup may name one (ISO 32000-2
     /// 8.9.7, Table 91).
     /// </summary>
-    private static bool NamesInlineColorSpaceResource(in PdfContentStreamValue entries, PdfParseContext context)
+    private static bool NamesInlineColorSpaceResource(in PdfContentStreamValue entries, in PdfParseContext context)
     {
         if (entries.Kind != PdfContentStreamValueKind.InlineImageEntries)
         {
@@ -246,6 +246,6 @@ public readonly struct PdfType3GlyphDescription
         }
     }
 
-    private static bool IsName(in PdfContentStreamValue operand, PdfParseContext context)
+    private static bool IsName(in PdfContentStreamValue operand, in PdfParseContext context)
         => operand.Kind == PdfContentStreamValueKind.Value && operand.GetPdfValue(context).AsName() != null;
 }

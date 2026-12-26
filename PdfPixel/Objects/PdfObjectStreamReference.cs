@@ -11,7 +11,7 @@ public struct PdfObjectStreamReference
     /// <param name="offset">The byte offset of the stream within the PDF file.</param>
     /// <param name="length">The length of the stream in bytes.</param>
     /// <param name="isEncrypted">Indicates whether the stream is encrypted.</param>
-    public PdfObjectStreamReference(int offset, int length, bool isEncrypted)
+    public PdfObjectStreamReference(long offset, long length, bool isEncrypted)
     {
         Offset = offset;
         Length = length;
@@ -21,12 +21,12 @@ public struct PdfObjectStreamReference
     /// <summary>
     /// Gets the byte offset of the stream within the PDF file.
     /// </summary>
-    public int Offset { get; }
+    public long Offset { get; }
 
     /// <summary>
     /// Gets the length of the stream in bytes.
     /// </summary>
-    public int Length { get; }
+    public long Length { get; }
 
     /// <summary>
     /// Gets a value indicating whether the stream is encrypted.

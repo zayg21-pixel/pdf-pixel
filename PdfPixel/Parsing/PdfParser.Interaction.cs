@@ -1,116 +1,74 @@
-﻿using System.Runtime.CompilerServices;
+﻿using System;
+using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Parsing;
 
 internal partial struct PdfParser
 {
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private bool GetIsAtEnd()
+    private void SetPosition(long position)
     {
-        if (_streamMode)
-        {
-            return _lastSetPostion >= _length;
-        }
-        else
-        {
-            return _parseContext.IsAtEnd;
-        }
-    }
+        position = Math.Min(Math.Max(position, 0), _length);
 
+        if (position < _bufferStart || position > _bufferStart + _buffer.Length)
+        {
+            _buffer = default;
+            _bufferStart = position;
+        }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private int GetPosition()
-    {
-        if (_streamMode)
-        {
-            return _lastSetPostion;
-        }
-        else
-        {
-            return _parseContext.Position;
-        }
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void SetPosition(int position)
-    {
-        if (_streamMode && _stream != null)
-        {
-            _stream.Position = position;
-            _lastSetPostion = position;
-        }
-        else
-        {
-            _parseContext.Position = position;
-        }
+        _index = (int)(position - _bufferStart);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private byte PeekByte(int offset = 0)
     {
-        if (_streamMode && _stream != null)
+        if (_index + offset >= _buffer.Length && !LoadBuffer(offset))
         {
-            RestorePosition(offset: offset);
-            int value = _stream.ReadByte();
-
-            if (value == -1)
-            {
-                return 0;
-            }
-
-            return (byte)value;
+            return 0;
         }
-        else
-        {
-            return _parseContext.PeekByte(offset);
-        }
+
+        return _buffer[_index + offset];
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private byte ReadByte()
     {
-        if (_streamMode && _stream != null)
-        {
-            RestorePosition();
-            int value = _stream.ReadByte();
-
-            if (value == -1)
-            {
-                return 0;
-            }
-
-            _lastSetPostion++;
-            return (byte)value;
-        }
-        else
-        {
-            return _parseContext.ReadByte();
-        }
+        byte value = PeekByte();
+        Advance(1);
+        return value;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void Advance(int offset)
-    {
-        if (_streamMode && _stream != null)
-        {
-            _lastSetPostion += offset;
-        }
-        else
-        {
-            _parseContext.Advance(offset);
-        }
-    }
+    private void Advance(int offset) => SetPosition(Position + offset);
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void RestorePosition(int offset = 0)
+    /// <summary>
+    /// Loads the next bytes of the file, starting at the current position.
+    /// </summary>
+    /// <returns>True when the byte at <paramref name="offset"/> from the current position is loaded.</returns>
+    private bool LoadBuffer(int offset)
     {
-        if (_streamMode && _stream != null)
+        if (_stream == null || Position + offset >= _length)
         {
-            if (_stream.Position != _lastSetPostion + offset)
-            {
-                _stream.Position = _lastSetPostion + offset;
-            }
+            return false;
         }
+
+        _streamBuffer ??= new byte[PdfConstants.StreamChunkSize];
+        _bufferStart = Position;
+        _index = 0;
+        _stream.Position = _bufferStart;
+
+        int loaded = 0;
+        int read;
+
+        do
+        {
+            read = _stream.Read(_streamBuffer, loaded, _streamBuffer.Length - loaded);
+            loaded += read;
+        }
+        while (read > 0 && loaded < _streamBuffer.Length);
+
+        _buffer = new ReadOnlySpan<byte>(_streamBuffer, 0, loaded);
+
+        return offset < loaded;
     }
 }

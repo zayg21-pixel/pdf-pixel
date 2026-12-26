@@ -23,6 +23,9 @@ internal sealed class PdfDocumentObjectCache : IDisposable
     private bool _isLoaded;
     private bool _recoveryScanAttempted;
 
+    // Objects being read, each to read the one before: a stream's /Length, the object stream that holds an object.
+    private int _nestedObjects;
+
     public PdfDocumentObjectCache(IPdfDocumentInternal document)
     {
         _document = document;
@@ -65,23 +68,37 @@ internal sealed class PdfDocumentObjectCache : IDisposable
     /// Parses the object a reference names, from the offset the index holds for it.
     /// </summary>
     /// <param name="reference">Target object reference.</param>
-    /// <returns>Materialized <see cref="PdfObject"/> or null if unavailable or free.</returns>
+    /// <returns>Materialized <see cref="PdfObject"/> or null if unavailable, free or nested too deep in other objects being read.</returns>
     public PdfObject? GetObject(PdfReference? reference)
     {
-        if (reference == null || !_isLoaded)
+        if (reference == null || !_isLoaded || _nestedObjects >= PdfConstants.MaximumDepth)
         {
             return null;
         }
 
+        _nestedObjects++;
+
+        try
+        {
+            return ParseObject(reference.Value);
+        }
+        finally
+        {
+            _nestedObjects--;
+        }
+    }
+
+    private PdfObject? ParseObject(in PdfReference reference)
+    {
         PdfObject? parsed = null;
-        if (ObjectIndex.TryGetValue(reference.Value, out PdfObjectInfo? info))
+        if (ObjectIndex.TryGetValue(reference, out PdfObjectInfo? info))
         {
             if (info.IsFree)
             {
                 return null;
             }
 
-            parsed = _pdfObjectParser.ParseSingleIndexedObject(reference.Value, info);
+            parsed = _pdfObjectParser.ParseSingleIndexedObject(reference, info);
         }
 
         if (parsed == null && !_recoveryScanAttempted)
@@ -89,9 +106,9 @@ internal sealed class PdfDocumentObjectCache : IDisposable
             _logger.LogWarning("Object {Reference} could not be resolved from the xref table; running a fallback recovery scan.", reference);
             MergeRecoveryScan();
 
-            if (ObjectIndex.TryGetValue(reference.Value, out info))
+            if (ObjectIndex.TryGetValue(reference, out info))
             {
-                parsed = _pdfObjectParser.ParseSingleIndexedObject(reference.Value, info);
+                parsed = _pdfObjectParser.ParseSingleIndexedObject(reference, info);
             }
         }
 

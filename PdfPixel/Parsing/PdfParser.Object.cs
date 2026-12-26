@@ -13,7 +13,7 @@ internal partial struct PdfParser
     /// not be read or is invalid.</returns>
     public PdfObject? ReadObject()
     {
-        int startPos = Position;
+        long startPos = Position;
 
         PdfValue? first = ReadNextValue();
         PdfValue? second = ReadNextValue();
@@ -36,7 +36,7 @@ internal partial struct PdfParser
     /// </summary>
     public PdfObject? ScanObject()
     {
-        int startPos = Position;
+        long startPos = Position;
 
         if (!HasLeadingDigit())
         {
@@ -62,7 +62,7 @@ internal partial struct PdfParser
         return FinishReadObject(first, second, startPos);
     }
 
-    private PdfObject? FinishReadObject(PdfValue? first, PdfValue? second, int startPos)
+    private PdfObject? FinishReadObject(PdfValue? first, PdfValue? second, long startPos)
     {
         int? objectNumber = first.AsInteger();
         int? generation = second.AsInteger();
@@ -87,7 +87,7 @@ internal partial struct PdfParser
 
         PdfObjectStreamReference? streamInfo = null;
 
-        int preStreamPos = Position;
+        long preStreamPos = Position;
         PdfValue? possibleStreamOp = ReadNextValue();
 
         if (possibleStreamOp is PdfKeywordValue { Value: PdfKeyword.Stream })
@@ -121,13 +121,13 @@ internal partial struct PdfParser
         SkipSingleEndOfLine();
 
         // A missing or non-numeric /Length leaves the length unknown; the endstream scan below recovers it.
-        int declaredLength = dict.GetValue(PdfTokens.LengthKey).AsInteger() ?? 0;
+        long declaredLength = dict.GetValue(PdfTokens.LengthKey).AsInteger() ?? 0;
 
-        int streamStart = Position;
+        long streamStart = Position;
 
         if (declaredLength > 0 && declaredLength <= Length - Position)
         {
-            Advance(declaredLength);
+            Position += declaredLength;
             SkipSingleEndOfLine();
 
             if (TryConsumeToken(PdfByteScanner.EndStream))
@@ -138,13 +138,16 @@ internal partial struct PdfParser
             Position = streamStart;
         }
 
-        int distanceToEndStream = ScanForToken(PdfByteScanner.EndStream);
+        long distanceToEndStream = ScanForToken(PdfByteScanner.EndStream);
         if (distanceToEndStream <= 0)
         {
             return default;
         }
 
-        declaredLength = distanceToEndStream - RewindSingleEndOfLine(distanceToEndStream);
+        // Look only at the last bytes of the stream: its start can be further back than the buffer reaches.
+        int trailingLength = (distanceToEndStream >= 2) ? 2 : 1;
+        Position = streamStart + distanceToEndStream - trailingLength;
+        declaredLength = distanceToEndStream - RewindSingleEndOfLine(trailingLength);
 
         Position = streamStart + distanceToEndStream;
         Advance(PdfByteScanner.EndStream.Value.Length);

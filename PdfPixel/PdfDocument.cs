@@ -32,7 +32,7 @@ internal sealed class PdfDocument : IPdfDocumentInternal
     private readonly PdfDocumentObjectCache _objectCache;
     private readonly CMapCache _cMapCache;
     private readonly PdfStreamDecoder _streamDecoder;
-    private readonly BufferedStream _stream;
+    private readonly Stream _stream;
     private readonly PdfTreeReader _treeReader;
     private readonly PdfColorSpaceResolver _colorSpaceResolver;
     private PdfContentHost? _contentHost;
@@ -63,7 +63,7 @@ internal sealed class PdfDocument : IPdfDocumentInternal
         FontProvider = new FontProvider(fontSubstitutor, this);
         _objectCache = new PdfDocumentObjectCache(this);
         _colorSpaceResolver = new PdfColorSpaceResolver(this);
-        _stream = new BufferedStream(fileStream, PdfStreamDecoder.StreamChunkSize);
+        _stream = fileStream;
         _cMapCache = new CMapCache(_logger);
         _treeReader = new PdfTreeReader(loggerFactory.CreateLogger<PdfTreeReader>());
 
@@ -252,7 +252,7 @@ internal sealed class PdfDocument : IPdfDocumentInternal
 
     PdfStreamDecoder IPdfDocumentInternal.StreamDecoder => _streamDecoder;
 
-    BufferedStream IPdfDocumentInternal.Stream => _stream;
+    Stream IPdfDocumentInternal.Stream => _stream;
 
     /// <summary>
     /// Resolves the catalog of <paramref name="crossReference"/>.

@@ -131,7 +131,7 @@ internal static class PdfValueExtension
     /// <param name="document">The PDF document used for object resolution.</param>
     /// <param name="maxDepth">Maximum recursion depth for reference resolution.</param>
     /// <returns>The resolved non-reference <see cref="PdfValue"/>, or <c>null</c> if resolution fails.</returns>
-    public static PdfValue? ResolveToNonReference(this PdfValue? value, IPdfDocumentInternal document, int maxDepth = 10)
+    public static PdfValue? ResolveToNonReference(this PdfValue? value, IPdfDocumentInternal document, int maxDepth = PdfConstants.MaximumDepth)
     {
         if (value == null || document == null || maxDepth <= 0)
         {

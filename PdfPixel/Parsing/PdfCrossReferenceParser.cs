@@ -227,7 +227,7 @@ internal sealed class PdfCrossReferenceParser
     /// </summary>
     private bool ParseSingleEntry(ref PdfParser parser, uint objectNumber, Dictionary<PdfReference, PdfObjectInfo> entries)
     {
-        int entryStart = parser.Position;
+        long entryStart = parser.Position;
 
         int? offsetValue = parser.ReadNextValue().AsInteger();
         int? generation = parser.ReadNextValue().AsInteger();

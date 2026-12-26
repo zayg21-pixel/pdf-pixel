@@ -27,7 +27,7 @@ internal sealed class MarkedContentOperators : IOperatorProcessor
         _structureTree = host.Document.StructureTree;
     }
 
-    public bool ProcessOperator(PdfOperator op, PdfParseContext context, ref PdfGraphicsState graphicsState)
+    public bool ProcessOperator(PdfOperator op, in PdfParseContext context, ref PdfGraphicsState graphicsState)
     {
         switch (op)
         {
@@ -70,7 +70,7 @@ internal sealed class MarkedContentOperators : IOperatorProcessor
         return true;
     }
 
-    private void ProcessMarkedContentPoint(PdfParseContext context, PdfGraphicsState graphicsState)
+    private void ProcessMarkedContentPoint(in PdfParseContext context, PdfGraphicsState graphicsState)
     {
         ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.RemoveLast(1);
         if (operands.Length == 0)
@@ -88,7 +88,7 @@ internal sealed class MarkedContentOperators : IOperatorProcessor
         _processor.Process(new EndScopeCommand());
     }
 
-    private void ProcessMarkedContentPointWithProperties(PdfParseContext context, PdfGraphicsState graphicsState)
+    private void ProcessMarkedContentPointWithProperties(in PdfParseContext context, PdfGraphicsState graphicsState)
     {
         ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.RemoveLast(2);
         if (operands.Length < 2)
@@ -106,7 +106,7 @@ internal sealed class MarkedContentOperators : IOperatorProcessor
         _processor.Process(new EndScopeCommand());
     }
 
-    private void ProcessBeginMarkedContent(PdfParseContext context, PdfGraphicsState graphicsState)
+    private void ProcessBeginMarkedContent(in PdfParseContext context, PdfGraphicsState graphicsState)
     {
         ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.RemoveLast(1);
         if (operands.Length == 0)
@@ -125,7 +125,7 @@ internal sealed class MarkedContentOperators : IOperatorProcessor
 
     private void ProcessEndMarkedContent() => _processor.Process(new EndScopeCommand());
 
-    private void ProcessBeginMarkedContentWithProperties(PdfParseContext context, PdfGraphicsState graphicsState)
+    private void ProcessBeginMarkedContentWithProperties(in PdfParseContext context, PdfGraphicsState graphicsState)
     {
         ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.RemoveLast(2);
         if (operands.Length < 2)

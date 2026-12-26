@@ -19,7 +19,7 @@ public sealed class Ascii85DecodeStream : Stream
     private int _bufferOffset;
     private int _bufferCount;
 
-    private readonly byte[] _input = new byte[PdfStreamDecoder.StreamChunkSize];
+    private readonly byte[] _input = new byte[PdfConstants.StreamChunkSize];
     private int _inputIndex;
     private int _inputCount;
 

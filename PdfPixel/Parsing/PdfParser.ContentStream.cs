@@ -30,7 +30,7 @@ internal partial struct PdfParser
         while (true)
         {
             SkipWhitespacesAndComments();
-            int start = Position;
+            int start = _index;
             PdfTokenType tokenType = ReadToken();
 
             switch (tokenType)
@@ -51,7 +51,7 @@ internal partial struct PdfParser
 
                     if (value.Kind == PdfContentStreamValueKind.Operator && value.GetOperator() == PdfOperator.BeginInlineImage)
                     {
-                        value = ReadInlineImage(Position);
+                        value = ReadInlineImage(_index);
                     }
 
                     return true;
@@ -119,7 +119,7 @@ internal partial struct PdfParser
             }
         }
 
-        return new PdfContentStreamValue(PdfContentStreamValueKind.Value, start, Position - start);
+        return new PdfContentStreamValue(PdfContentStreamValueKind.Value, start, _index - start);
     }
 
     /// <summary>
@@ -134,7 +134,7 @@ internal partial struct PdfParser
         while (true)
         {
             SkipWhitespacesAndComments();
-            int start = Position;
+            int start = _index;
             PdfTokenType tokenType = ReadToken();
 
             switch (tokenType)
@@ -180,7 +180,7 @@ internal partial struct PdfParser
     private void ReadInlineImageData(in PdfContentStreamValue entries)
     {
         PdfInlineImageEntries imageEntries = new(_parseContext, entries);
-        int dataSearchStart = Position;
+        int dataSearchStart = _index;
         ReadOnlySpan<byte> content = _parseContext.Slice(dataSearchStart, _parseContext.Length - dataSearchStart);
         PdfFilterType? firstFilter = imageEntries.GetFirstFilter(_parseContext);
         int? rawDataLength = imageEntries.GetRawDataLength(_parseContext);
@@ -202,7 +202,7 @@ internal partial struct PdfParser
     /// in the <paramref name="length"/> bytes at <paramref name="start"/>.
     /// </summary>
     /// <returns>The value, or null when the bytes hold none.</returns>
-    public static PdfValue? ReadContentValue(PdfParseContext context, int start, int length)
+    public static PdfValue? ReadContentValue(in PdfParseContext context, int start, int length)
     {
         IPdfDocumentInternal document = context.Document
             ?? throw new InvalidOperationException("Content stream values are parsed only from a content stream context.");

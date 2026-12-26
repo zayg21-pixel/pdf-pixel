@@ -53,7 +53,7 @@ internal sealed class PdfOperatorProcessor
         _logger = host.Document.LoggerFactory.CreateLogger<PdfOperatorProcessor>();
     }
 
-    public void ProcessOperator(PdfOperator contentOperator, PdfParseContext context, ref PdfGraphicsState graphicsState)
+    public void ProcessOperator(PdfOperator contentOperator, in PdfParseContext context, ref PdfGraphicsState graphicsState)
     {
         bool handled = _pathOperators.ProcessOperator(contentOperator, context, ref graphicsState)
             || _graphicsStateOperators.ProcessOperator(contentOperator, context, ref graphicsState)

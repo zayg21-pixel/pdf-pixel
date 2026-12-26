@@ -13,7 +13,7 @@ public sealed class AsciiHexDecodeStream : Stream
     private bool _endReached;
     private int _pendingHighNibble = -1; // -1 => none, 0..15 => value
     private bool _oddNibblePaddedReturned;
-    private readonly byte[] _input = new byte[PdfStreamDecoder.StreamChunkSize];
+    private readonly byte[] _input = new byte[PdfConstants.StreamChunkSize];
     private int _inputIndex;
     private int _inputCount;
 

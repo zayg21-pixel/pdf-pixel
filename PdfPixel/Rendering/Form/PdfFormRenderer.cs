@@ -156,7 +156,7 @@ internal sealed class PdfFormRenderer
             PdfContentStreamRenderer renderer = new(_renderer, formHost);
             PdfParseContext parseContext = new(content, formHost.Document);
 
-            renderer.RenderContext(recorder, ref parseContext, localGs);
+            renderer.RenderContext(recorder, parseContext, localGs);
         }
 
         return recorder;

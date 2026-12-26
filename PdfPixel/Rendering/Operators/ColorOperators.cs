@@ -26,7 +26,7 @@ internal sealed class ColorOperators : IOperatorProcessor
         _logger = host.Document.LoggerFactory.CreateLogger<ColorOperators>();
     }
 
-    public bool ProcessOperator(PdfOperator op, PdfParseContext context, ref PdfGraphicsState graphicsState)
+    public bool ProcessOperator(PdfOperator op, in PdfParseContext context, ref PdfGraphicsState graphicsState)
     {
         switch (op)
         {
@@ -214,7 +214,7 @@ internal sealed class ColorOperators : IOperatorProcessor
         state.StrokePaint = strokePaint.WithSolidColor(strokePaint.ColorSpace, new PdfColor(components));
     }
 
-    private void ProcessSetFillColorN(PdfParseContext context, PdfGraphicsState state)
+    private void ProcessSetFillColorN(in PdfParseContext context, PdfGraphicsState state)
     {
         ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.RemoveLast(_operandStack.Count);
         if (operands.Length == 0)
@@ -242,7 +242,7 @@ internal sealed class ColorOperators : IOperatorProcessor
         state.FillPaint = fillPaint.WithSolidColor(converter, new PdfColor(numericComponents));
     }
 
-    private void ProcessSetStrokeColorN(PdfParseContext context, PdfGraphicsState state)
+    private void ProcessSetStrokeColorN(in PdfParseContext context, PdfGraphicsState state)
     {
         ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.RemoveLast(_operandStack.Count);
         if (operands.Length == 0)
@@ -270,7 +270,7 @@ internal sealed class ColorOperators : IOperatorProcessor
         state.StrokePaint = strokePaint.WithSolidColor(converter, new PdfColor(numericComponents));
     }
 
-    private void ProcessSetFillColorSpace(PdfParseContext context, PdfGraphicsState state)
+    private void ProcessSetFillColorSpace(in PdfParseContext context, PdfGraphicsState state)
     {
         ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.RemoveLast(_operandStack.Count);
         if (operands.Length == 0)
@@ -289,7 +289,7 @@ internal sealed class ColorOperators : IOperatorProcessor
         state.FillPaint = state.FillPaint.WithSolidColor(converter, new PdfColor(converter.GetInitialComponents()));
     }
 
-    private void ProcessSetStrokeColorSpace(PdfParseContext context, PdfGraphicsState state)
+    private void ProcessSetStrokeColorSpace(in PdfParseContext context, PdfGraphicsState state)
     {
         ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.RemoveLast(_operandStack.Count);
         if (operands.Length == 0)

@@ -17,7 +17,7 @@ public sealed class PdfObjectStream
     private readonly PdfStreamDecoder _streamDecoder;
     private readonly byte[]? _inlineData;
     private readonly PdfObjectStreamReference? _streamReference;
-    private readonly BufferedStream? _documentStream;
+    private readonly Stream? _documentStream;
     private readonly PdfDecryptor? _decryptor;
     private readonly PdfCryptFilter _cryptFilter = PdfCryptFilter.Identity;
     private readonly PdfReference _objectReference;
@@ -39,7 +39,7 @@ public sealed class PdfObjectStream
         PdfStreamDecoder streamDecoder,
         List<PdfStreamFilter> filters,
         PdfObjectStreamReference streamReference,
-        BufferedStream documentStream,
+        Stream documentStream,
         PdfDecryptor? decryptor,
         PdfCryptFilter cryptFilter,
         in PdfReference objectReference,
@@ -188,7 +188,7 @@ public sealed class PdfObjectStream
         }
     }
 
-    private int GetRawLength() => (_inlineData != null) ? _inlineData.Length : _streamReference.GetValueOrDefault().Length;
+    private long GetRawLength() => (_inlineData != null) ? _inlineData.Length : _streamReference.GetValueOrDefault().Length;
 
     /// <summary>
     /// Returns the length the decoded bytes are first allocated at: <paramref name="expectedLength"/>, else the stream's
@@ -206,6 +206,6 @@ public sealed class PdfObjectStream
             return _decodedLength.Value;
         }
 
-        return GetRawLength();
+        return (int)Math.Min(GetRawLength(), int.MaxValue);
     }
 }

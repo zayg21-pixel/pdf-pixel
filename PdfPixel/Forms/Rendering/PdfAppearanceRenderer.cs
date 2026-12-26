@@ -340,7 +340,7 @@ internal static class PdfAppearanceRenderer
         return PdfTextRenderUtilities.GetTextWidth(glyphs.Items) * horizontalScale;
     }
 
-    private static PdfString? GetFontName(PdfValueList<PdfContentStreamValue> operandStack, PdfParseContext parseContext)
+    private static PdfString? GetFontName(PdfValueList<PdfContentStreamValue> operandStack, in PdfParseContext parseContext)
     {
         ReadOnlySpan<PdfContentStreamValue> operands = operandStack.Items;
         if (operands.Length < 2)

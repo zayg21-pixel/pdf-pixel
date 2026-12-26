@@ -23,7 +23,7 @@ internal readonly struct PdfInlineImageEntries
     /// Reads the entries of the inline image whose <paramref name="entries"/> extent the content stream
     /// <paramref name="context"/> reads holds.
     /// </summary>
-    public PdfInlineImageEntries(PdfParseContext context, in PdfContentStreamValue entries)
+    public PdfInlineImageEntries(in PdfParseContext context, in PdfContentStreamValue entries)
     {
         IPdfDocumentInternal document = context.Document ?? throw new InvalidOperationException("Inline images are read only from a content stream context.");
         PdfParseContext entriesContext = new(context.Slice(entries.Value, entries.Length), document);
@@ -152,33 +152,33 @@ internal readonly struct PdfInlineImageEntries
     /// <summary>
     /// Returns the /ColorSpace entry, parsed from the content stream <paramref name="context"/> reads; null when absent.
     /// </summary>
-    public PdfValue? GetColorSpace(PdfParseContext context) => GetValue(_colorSpace, context);
+    public PdfValue? GetColorSpace(in PdfParseContext context) => GetValue(_colorSpace, context);
 
     /// <summary>
     /// Returns the /Decode entry, parsed from the content stream <paramref name="context"/> reads; null when absent.
     /// </summary>
-    public PdfValue? GetDecode(PdfParseContext context) => GetValue(_decode, context);
+    public PdfValue? GetDecode(in PdfParseContext context) => GetValue(_decode, context);
 
     /// <summary>
     /// Returns the /Filter entry, parsed from the content stream <paramref name="context"/> reads; null when absent.
     /// </summary>
-    public PdfValue? GetFilter(PdfParseContext context) => GetValue(_filter, context);
+    public PdfValue? GetFilter(in PdfParseContext context) => GetValue(_filter, context);
 
     /// <summary>
     /// Returns the /DecodeParms entry, parsed from the content stream <paramref name="context"/> reads; null when absent.
     /// </summary>
-    public PdfValue? GetDecodeParms(PdfParseContext context) => GetValue(_decodeParms, context);
+    public PdfValue? GetDecodeParms(in PdfParseContext context) => GetValue(_decodeParms, context);
 
     /// <summary>
     /// Returns the /Intent entry, parsed from the content stream <paramref name="context"/> reads; null when absent.
     /// </summary>
-    public PdfValue? GetIntent(PdfParseContext context) => GetValue(_intent, context);
+    public PdfValue? GetIntent(in PdfParseContext context) => GetValue(_intent, context);
 
     /// <summary>
     /// Returns the first filter of the /Filter entry, parsed from the content stream <paramref name="context"/> reads, whose
     /// end-of-data marker ends the data; null when the data is not filtered.
     /// </summary>
-    public PdfFilterType? GetFirstFilter(PdfParseContext context)
+    public PdfFilterType? GetFirstFilter(in PdfParseContext context)
     {
         List<PdfFilterType> filters = PdfStreamDecoder.GetFilters(GetFilter(context));
 
@@ -196,7 +196,7 @@ internal readonly struct PdfInlineImageEntries
     /// Returns the length of the data when it is not filtered, from the size, bits per component and color space, parsed from
     /// the content stream <paramref name="context"/> reads (<see cref="PdfInlineImageDataScanner.GetRawDataLength"/>).
     /// </summary>
-    public int? GetRawDataLength(PdfParseContext context)
+    public int? GetRawDataLength(in PdfParseContext context)
         => PdfInlineImageDataScanner.GetRawDataLength(Width, Height, BitsPerComponent, ImageMask ?? false, GetColorSpace(context));
 
     private static bool? GetBoolean(in PdfContentStreamValue value)
@@ -211,7 +211,7 @@ internal readonly struct PdfInlineImageEntries
         }
     }
 
-    private static PdfValue? GetValue(PdfContentStreamValue? value, PdfParseContext context)
+    private static PdfValue? GetValue(PdfContentStreamValue? value, in PdfParseContext context)
     {
         if (value == null)
         {

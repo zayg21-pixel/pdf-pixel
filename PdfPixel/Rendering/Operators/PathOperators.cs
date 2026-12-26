@@ -34,13 +34,10 @@ internal sealed class PathOperators : IOperatorProcessor
         _logger = host.Document.LoggerFactory.CreateLogger<PathOperators>();
     }
 
-    public bool ProcessOperator(PdfOperator op, PdfParseContext context, ref PdfGraphicsState graphicsState)
+    public bool ProcessOperator(PdfOperator op, in PdfParseContext context, ref PdfGraphicsState graphicsState)
     {
         switch (op)
         {
-            // -----------------------------------------------------------------
-            // Path construction operators
-            // -----------------------------------------------------------------
             case PdfOperator.MoveTo:
             {
                 ProcessMoveTo();
@@ -76,9 +73,6 @@ internal sealed class PathOperators : IOperatorProcessor
                 ProcessRectangle();
                 break;
             }
-            // -----------------------------------------------------------------
-            // Clipping path operators (establish clipping path from current path)
-            // -----------------------------------------------------------------
             case PdfOperator.Clip:
             {
                 ProcessSetClippingPath(PdfPathFillType.Winding);
@@ -89,9 +83,6 @@ internal sealed class PathOperators : IOperatorProcessor
                 ProcessSetClippingPath(PdfPathFillType.EvenOdd);
                 break;
             }
-            // -----------------------------------------------------------------
-            // Path painting operators
-            // -----------------------------------------------------------------
             case PdfOperator.Stroke:
             {
                 ProcessStrokePath(graphicsState);
@@ -147,7 +138,6 @@ internal sealed class PathOperators : IOperatorProcessor
         return true;
     }
 
-    // ---------------------- Helper Implementations --------------------------
     private void ProcessMoveTo()
     {
         ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.RemoveLast(2);

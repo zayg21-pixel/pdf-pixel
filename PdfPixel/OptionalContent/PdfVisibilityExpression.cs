@@ -12,8 +12,6 @@ namespace PdfPixel.OptionalContent;
 /// </summary>
 public sealed class PdfVisibilityExpression
 {
-    private const int MaxNestingDepth = 10;
-
     private PdfVisibilityExpression(in PdfReference groupReference)
     {
         Type = PdfVisibilityExpressionType.Group;
@@ -51,13 +49,13 @@ public sealed class PdfVisibilityExpression
     /// <summary>
     /// Parses a /VE array into an expression tree. Returns <see langword="null"/> for a
     /// malformed expression (fewer than 2 elements) or one nested deeper than
-    /// <see cref="MaxNestingDepth"/>.
+    /// <see cref="PdfConstants.MaximumDepth"/>.
     /// </summary>
     internal static PdfVisibilityExpression? Parse(PdfArray array) => Parse(array, 0);
 
     private static PdfVisibilityExpression? Parse(PdfArray array, int nestingDepth)
     {
-        if (nestingDepth >= MaxNestingDepth || array.Count < 2)
+        if (nestingDepth >= PdfConstants.MaximumDepth || array.Count < 2)
         {
             return null;
         }

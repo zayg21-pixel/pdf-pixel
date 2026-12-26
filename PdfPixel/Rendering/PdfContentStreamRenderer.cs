@@ -56,7 +56,7 @@ internal sealed class PdfContentStreamRenderer
 
         PdfGraphicsState state = new(_host.Resources, clipBounds, new HashSet<uint>(), observer, renderingParameters);
 
-        RenderContext(processor, ref parseContext, state);
+        RenderContext(processor, parseContext, state);
     }
 
     /// <summary>
@@ -87,7 +87,7 @@ internal sealed class PdfContentStreamRenderer
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    public void RenderContext(IPdfCommandProcessor processor, ref PdfParseContext parseContext, PdfGraphicsState graphicsState)
+    public void RenderContext(IPdfCommandProcessor processor, in PdfParseContext parseContext, PdfGraphicsState graphicsState)
     {
         Stack<PdfGraphicsState> graphicsStack = [];
         PdfValueList<PdfContentStreamValue> operandStack = new();
@@ -114,7 +114,7 @@ internal sealed class PdfContentStreamRenderer
         textObjects.Finish();
     }
 
-    private void ProcessOperator(PdfOperatorProcessor operatorProcessor, PdfOperator contentOperator, PdfParseContext parseContext, ref PdfGraphicsState graphicsState)
+    private void ProcessOperator(PdfOperatorProcessor operatorProcessor, PdfOperator contentOperator, in PdfParseContext parseContext, ref PdfGraphicsState graphicsState)
     {
         try
         {

@@ -41,7 +41,7 @@ internal sealed class PdfXrefRecoveryScanner
 
         while (!parser.IsAtEnd)
         {
-            int objectStart = parser.Position;
+            long objectStart = parser.Position;
             PdfObject? obj = parser.ScanObject();
 
             if (obj != null && obj.Reference != null)

@@ -200,7 +200,7 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
 
         PdfContentStreamScope contentStreamScope = new(PdfContentStreamType.Type3Glyph);
         recorder.Process(new BeginScopeCommand(contentStreamScope));
-        contentRenderer.RenderContext(recorder, ref parseContext, charState);
+        contentRenderer.RenderContext(recorder, parseContext, charState);
         recorder.Process(new EndScopeCommand());
 
         sourceState.RecursionGuard.Remove(info.ObjectNumber);

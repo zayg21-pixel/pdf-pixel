@@ -15,8 +15,6 @@ namespace PdfPixel.Streams;
 /// </summary>
 public sealed class PdfStreamDecoder
 {
-    internal const int StreamChunkSize = 4096;
-
     private readonly ILogger<PdfStreamDecoder> _logger;
 
     /// <summary>

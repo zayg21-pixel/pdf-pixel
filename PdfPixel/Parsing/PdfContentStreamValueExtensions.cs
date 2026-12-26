@@ -14,7 +14,7 @@ internal static class PdfContentStreamValueExtensions
     /// <param name="value">The token.</param>
     /// <param name="context">The content stream the token was read from.</param>
     /// <returns>The value, or null when the token holds none.</returns>
-    public static PdfValue? GetPdfValue(this in PdfContentStreamValue value, PdfParseContext context)
+    public static PdfValue? GetPdfValue(this in PdfContentStreamValue value, in PdfParseContext context)
     {
         switch (value.Kind)
         {
