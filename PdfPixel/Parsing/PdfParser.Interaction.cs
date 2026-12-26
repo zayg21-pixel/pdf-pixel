@@ -39,7 +39,19 @@ internal partial struct PdfParser
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void Advance(int offset) => SetPosition(Position + offset);
+    private void Advance(int offset)
+    {
+        int index = _index + offset;
+
+        if (index >= 0 && index <= _buffer.Length)
+        {
+            _index = index;
+        }
+        else
+        {
+            SetPosition(Position + offset);
+        }
+    }
 
     /// <summary>
     /// Loads the next bytes of the file, starting at the current position.

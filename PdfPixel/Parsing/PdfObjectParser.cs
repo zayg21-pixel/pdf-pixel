@@ -54,14 +54,9 @@ internal sealed class PdfObjectParser : IDisposable
             return null;
         }
 
-        if (info.Offset.Value > int.MaxValue)
-        {
-            return null;
-        }
-
         // Use unified PdfParser.ReadObject for indirect object parsing (handles header + value + optional stream).
         PdfParser parser = new(_document.Stream, _document, PdfParserMode.IndirectObject);
-        parser.Position = (int)info.Offset.Value;
+        parser.Position = info.Offset.Value;
 
         PdfObject? parsedObject = parser.ReadObject();
         if (parsedObject == null)

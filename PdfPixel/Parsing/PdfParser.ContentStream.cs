@@ -83,9 +83,9 @@ internal partial struct PdfParser
         {
             case PdfTokenType.Number:
             {
-                if (ReadRawNumber(out int integerValue, out float realValue))
+                if (ReadRawNumber(out long integerValue, out float realValue))
                 {
-                    return new PdfContentStreamValue(PdfContentStreamValueKind.Integer, integerValue);
+                    return new PdfContentStreamValue(PdfContentStreamValueKind.Integer, PdfIntegerValue.ToInteger(integerValue));
                 }
                 else
                 {

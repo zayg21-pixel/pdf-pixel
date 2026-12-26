@@ -60,6 +60,25 @@ internal static class PdfValueExtension
     }
 
     /// <summary>
+    /// Returns the value as a long if the type is <see cref="PdfIntegerValue"/> or <see cref="PdfRealValue"/>; otherwise returns <c>null</c>.
+    /// </summary>
+    /// <param name="value">The PDF value to convert.</param>
+    /// <returns>The long value, or <c>null</c> if not numeric.</returns>
+    public static long? AsLong(this PdfValue? value)
+    {
+        if (value is PdfIntegerValue integerValue)
+        {
+            return integerValue.LongValue;
+        }
+        else if (value is PdfRealValue realValue)
+        {
+            return (long)realValue.Value;
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Returns the value as a float if the type is <see cref="PdfIntegerValue"/> or <see cref="PdfRealValue"/>; otherwise returns <c>null</c>.
     /// </summary>
     /// <param name="value">The PDF value to convert.</param>

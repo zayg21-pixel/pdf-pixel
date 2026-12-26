@@ -22,13 +22,13 @@ internal sealed class PdfTrailer
     /// <summary>
     /// The /Prev entry: declared offset of the previous cross-reference section, or null when absent or negative.
     /// </summary>
-    public int? Prev => GetOffset(PdfTokens.PrevKey);
+    public long? Prev => GetOffset(PdfTokens.PrevKey);
 
     /// <summary>
     /// The /XRefStm entry: declared offset of the cross-reference stream of a hybrid-reference file,
     /// or null when absent or negative.
     /// </summary>
-    public int? XRefStm => GetOffset(PdfTokens.XRefStmKey);
+    public long? XRefStm => GetOffset(PdfTokens.XRefStmKey);
 
     /// <summary>
     /// The /ID entry, or null when it does not hold two strings.
@@ -62,9 +62,9 @@ internal sealed class PdfTrailer
         return PdfDecryptor.GetDecryptor(parameters, onCredentialRequested);
     }
 
-    private int? GetOffset(in PdfString key)
+    private long? GetOffset(in PdfString key)
     {
-        int? offset = _dictionary.GetInteger(key);
+        long? offset = _dictionary.GetValue(key).AsLong();
         if (offset == null || offset.Value < 0)
         {
             return null;

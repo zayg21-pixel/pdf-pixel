@@ -78,8 +78,8 @@ internal sealed class PdfCrossReferenceParser
             return sections;
         }
 
-        int declaredOffset = ParseStartXrefOffset(startxrefPos);
-        int xrefOffset = _document.Header.Offset + declaredOffset;
+        long declaredOffset = ParseStartXrefOffset(startxrefPos);
+        long xrefOffset = _document.Header.Offset + declaredOffset;
         if (declaredOffset < 0 || xrefOffset >= _document.Stream.Length)
         {
             _logger.LogWarning("Parsed startxref offset {Offset} is invalid (file length {Length}).", declaredOffset, _document.Stream.Length);
@@ -87,7 +87,7 @@ internal sealed class PdfCrossReferenceParser
         }
 
         PdfParser parser = new(_document.Stream, _document, PdfParserMode.CrossReference);
-        HashSet<int> visitedOffsets = [xrefOffset];
+        HashSet<long> visitedOffsets = [xrefOffset];
 
         try
         {
@@ -96,13 +96,13 @@ internal sealed class PdfCrossReferenceParser
             {
                 sections.Add(section);
 
-                int? prevOffset = section.Trailer?.Prev;
+                long? prevOffset = section.Trailer?.Prev;
                 if (prevOffset == null)
                 {
                     break;
                 }
 
-                int offsetValue = _document.Header.Offset + prevOffset.Value;
+                long offsetValue = _document.Header.Offset + prevOffset.Value;
                 if (!visitedOffsets.Add(offsetValue))
                 {
                     _logger.LogWarning("Detected /Prev chain cycle at offset {Offset}; stopping xref traversal.", offsetValue);
@@ -125,7 +125,7 @@ internal sealed class PdfCrossReferenceParser
     /// <summary>
     /// Parses the section at <paramref name="offset"/>: a classic table (ISO 32000-2 7.5.4) or a cross-reference stream (7.5.8).
     /// </summary>
-    private PdfCrossReferenceSection? ReadSection(ref PdfParser parser, int offset)
+    private PdfCrossReferenceSection? ReadSection(ref PdfParser parser, long offset)
     {
         PdfCrossReferenceSection? section;
         if (MatchSequenceAt(offset, Xref))
@@ -143,7 +143,7 @@ internal sealed class PdfCrossReferenceParser
     /// <summary>
     /// Parses a classic table and the <c>trailer</c> dictionary after it (ISO 32000-2 7.5.4, 7.5.5).
     /// </summary>
-    private PdfCrossReferenceSection ParseClassicXref(ref PdfParser parser, int offset)
+    private PdfCrossReferenceSection ParseClassicXref(ref PdfParser parser, long offset)
     {
         parser.Position = offset + Xref.Length;
 
@@ -229,7 +229,7 @@ internal sealed class PdfCrossReferenceParser
     {
         long entryStart = parser.Position;
 
-        int? offsetValue = parser.ReadNextValue().AsInteger();
+        long? offsetValue = parser.ReadNextValue().AsLong();
         int? generation = parser.ReadNextValue().AsInteger();
         PdfValue? statusValue = parser.ReadNextValue();
 
@@ -243,7 +243,14 @@ internal sealed class PdfCrossReferenceParser
         PdfObjectInfo info;
         if (statusKeyword.Value == PdfKeyword.InUse)
         {
-            info = PdfObjectInfo.ForUncompressed(_document.Header.Offset + (uint)offsetValue.Value);
+            long fileOffset = _document.Header.Offset + offsetValue.Value;
+            if (fileOffset < 0)
+            {
+                _logger.LogWarning("Skipping the xref entry of object {ObjectNumber}: its offset {Offset} is invalid.", objectNumber, offsetValue.Value);
+                return true;
+            }
+
+            info = PdfObjectInfo.ForUncompressed(fileOffset);
         }
         else if (statusKeyword.Value == PdfKeyword.Free)
         {
@@ -264,13 +271,13 @@ internal sealed class PdfCrossReferenceParser
     /// </summary>
     private void ApplyHybridCrossReferenceStream(PdfTrailer trailer, Dictionary<PdfReference, PdfObjectInfo> entries)
     {
-        int? declaredOffset = trailer.XRefStm;
+        long? declaredOffset = trailer.XRefStm;
         if (declaredOffset == null)
         {
             return;
         }
 
-        int streamOffset = _document.Header.Offset + declaredOffset.Value;
+        long streamOffset = _document.Header.Offset + declaredOffset.Value;
         if (streamOffset >= _document.Stream.Length)
         {
             _logger.LogWarning("Trailer declares /XRefStm at offset {Offset}, past the end of the file.", declaredOffset.Value);
@@ -293,7 +300,7 @@ internal sealed class PdfCrossReferenceParser
     /// <summary>
     /// Parses a cross-reference stream; its dictionary is the trailer (ISO 32000-2 7.5.8).
     /// </summary>
-    private PdfCrossReferenceSection? ParseXrefStream(ref PdfParser parser, int offset)
+    private PdfCrossReferenceSection? ParseXrefStream(ref PdfParser parser, long offset)
     {
         parser.Position = offset;
 
@@ -403,7 +410,14 @@ internal sealed class PdfCrossReferenceParser
                     }
                     case 1:
                     {
-                        info = PdfObjectInfo.ForUncompressed(_document.Header.Offset + field2);
+                        long fileOffset = _document.Header.Offset + field2;
+                        if (fileOffset < 0)
+                        {
+                            _logger.LogWarning("Skipping the xref entry of object {ObjectNumber}: its offset {Offset} is invalid.", objNumber, field2);
+                            continue;
+                        }
+
+                        info = PdfObjectInfo.ForUncompressed(fileOffset);
                         break;
                     }
                     case 2:
@@ -430,13 +444,13 @@ internal sealed class PdfCrossReferenceParser
 
     private long LocateLastStartXref() => PdfByteScanner.LocateLast(_document.Stream, Startxref);
 
-    private int ParseStartXrefOffset(long startxrefPos)
+    private long ParseStartXrefOffset(long startxrefPos)
     {
         PdfParser parser = new(_document.Stream, _document, PdfParserMode.CrossReference);
-        parser.Position = (int)startxrefPos + Startxref.Length;
+        parser.Position = startxrefPos + Startxref.Length;
 
         // -1 marks a missing or non-numeric startxref offset.
-        return parser.ReadNextValue().AsInteger() ?? -1;
+        return parser.ReadNextValue().AsLong() ?? -1;
     }
 
     private bool MatchSequenceAt(long position, in ReadOnlySpan<byte> sequence) => PdfByteScanner.MatchesAt(_document.Stream, position, sequence);

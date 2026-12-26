@@ -97,7 +97,7 @@ internal ref partial struct PdfParser
     public bool IsAtEnd
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => Position >= _length;
+        get => _index >= _buffer.Length && Position >= _length;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

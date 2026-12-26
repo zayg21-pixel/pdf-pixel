@@ -6,10 +6,13 @@ namespace PdfPixel.Parsing;
 
 internal partial struct PdfParser
 {
+    // A long below this limit takes one more digit without overflow.
+    private const long CombinedDigitsLimit = long.MaxValue / 10;
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private PdfValue ReadNumber()
     {
-        if (ReadRawNumber(out int integerValue, out float realValue))
+        if (ReadRawNumber(out long integerValue, out float realValue))
         {
             return PdfIntegerValue.FromInteger(integerValue);
         }
@@ -24,7 +27,7 @@ internal partial struct PdfParser
     /// <param name="realValue">The number when it is a real.</param>
     /// <returns>True when the number is an integer.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private bool ReadRawNumber(out int integerValue, out float realValue)
+    private bool ReadRawNumber(out long integerValue, out float realValue)
     {
         integerValue = 0;
         realValue = 0f;
@@ -44,7 +47,7 @@ internal partial struct PdfParser
             Advance(1);
         }
 
-        double combined = 0d;
+        long combined = 0;
         int fractionalDigits = 0;
         var afterDot = false;
         var sawDigit = false;
@@ -62,11 +65,15 @@ internal partial struct PdfParser
 
             if (current >= Zero && current <= Nine)
             {
-                combined = (combined * 10d) + (current - Zero);
-
-                if (afterDot)
+                // Digits that no longer fit are skipped.
+                if (combined < CombinedDigitsLimit)
                 {
-                    fractionalDigits++;
+                    combined = (combined * 10) + (current - Zero);
+
+                    if (afterDot)
+                    {
+                        fractionalDigits++;
+                    }
                 }
 
                 sawDigit = true;
@@ -85,13 +92,8 @@ internal partial struct PdfParser
 
         if (fractionalDigits == 0)
         {
-            var intValue = (int)combined;
-            if (isNegative)
-            {
-                intValue = -intValue;
-            }
+            integerValue = isNegative ? -combined : combined;
 
-            integerValue = intValue;
             return true;
         }
 

@@ -121,7 +121,7 @@ internal partial struct PdfParser
         SkipSingleEndOfLine();
 
         // A missing or non-numeric /Length leaves the length unknown; the endstream scan below recovers it.
-        long declaredLength = dict.GetValue(PdfTokens.LengthKey).AsInteger() ?? 0;
+        long declaredLength = dict.GetValue(PdfTokens.LengthKey).AsLong() ?? 0;
 
         long streamStart = Position;
 
