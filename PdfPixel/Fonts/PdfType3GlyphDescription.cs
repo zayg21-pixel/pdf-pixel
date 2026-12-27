@@ -75,7 +75,7 @@ public readonly struct PdfType3GlyphDescription
                 continue;
             }
 
-            ReadOnlySpan<PdfContentStreamValue> operands = operandStack.Items;
+            ReadOnlySpan<PdfContentStreamValue> operands = operandStack.Span;
 
             switch (value.GetOperator())
             {

@@ -32,7 +32,7 @@ internal ref partial struct PdfParser
         0.000000001
     ];
 
-    private readonly List<byte> _localBuffer = [];
+    private readonly PdfValueList<byte> _localBuffer = new();
     private readonly List<PdfValue> _values = [];
     private readonly Stack<CollectionFrame> _frames = [];
     private readonly PdfParseContext _parseContext;

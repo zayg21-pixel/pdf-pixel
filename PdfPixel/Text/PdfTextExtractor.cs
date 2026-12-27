@@ -39,7 +39,7 @@ public sealed class PdfTextExtractor
         _characters.Clear();
         CollectCharacters(root, matrix, properties);
 
-        return _chunker.ChunkCharacters(_characters.Items, properties);
+        return _chunker.ChunkCharacters(_characters.Span, properties);
     }
 
     private void CollectCharacters(PdfContentNode node, in PdfMatrix matrix, PdfTextExtractionProperties properties)
@@ -105,7 +105,7 @@ public sealed class PdfTextExtractor
         _actualTextCharacters.Clear();
         CollectActualTextCharacters(node, matrix, _actualTextCharacters);
 
-        ReadOnlySpan<PdfCharacter> characters = _actualTextCharacters.Items;
+        ReadOnlySpan<PdfCharacter> characters = _actualTextCharacters.Span;
 
         if (characters.Length > 0)
         {

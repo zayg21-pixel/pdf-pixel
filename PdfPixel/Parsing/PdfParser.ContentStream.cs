@@ -211,7 +211,7 @@ internal partial struct PdfParser
         // Names, the most common operands, need no parser unless they hold #-escapes.
         if (data.Length > 0 && data[0] == ForwardSlash && data.IndexOf((byte)'#') < 0)
         {
-            return new PdfNameValue(new PdfString(data.Slice(1).ToArray()));
+            return document.NameTable.GetOrCreate(data.Slice(1));
         }
 
         PdfParser parser = new(new PdfParseContext(data, document), document, PdfParserMode.ContentStream);

@@ -46,7 +46,7 @@ internal sealed class InlineImageOperators : IOperatorProcessor
 
     private void ProcessEndInlineImage(in PdfParseContext context, ref PdfGraphicsState graphicsState)
     {
-        ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.Items;
+        ReadOnlySpan<PdfContentStreamValue> operands = _operandStack.Span;
 
         if (operands.Length < 2
             || operands[operands.Length - 2].Kind != PdfContentStreamValueKind.InlineImageEntries

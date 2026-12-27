@@ -119,17 +119,17 @@ public sealed class PdfTextChunker
         if (_hasMultiUnitCharacter)
         {
             _textOffsets.Add(_text.Count);
-            textOffsets = _textOffsets.Items.ToArray();
+            textOffsets = _textOffsets.Span.ToArray();
         }
 
         float[]? angles = null;
 
         if (_hasAngle)
         {
-            angles = _angles.Items.ToArray();
+            angles = _angles.Span.ToArray();
         }
 
-        return new PdfPageText(_text.Items.ToString(), _boundingBoxes.Items.ToArray(), angles, textOffsets, _words.ToArray());
+        return new PdfPageText(_text.Span.ToString(), _boundingBoxes.Span.ToArray(), angles, textOffsets, _words.ToArray());
     }
 
     private void AppendCharacter(string? text, in PdfRectangle boundingBox, float angle, PdfWordType type)
@@ -182,7 +182,7 @@ public sealed class PdfTextChunker
 
     private ReadOnlySpan<char> GetCharacterText(int characterIndex)
     {
-        ReadOnlySpan<int> textOffsets = _textOffsets.Items;
+        ReadOnlySpan<int> textOffsets = _textOffsets.Span;
         int textStart = textOffsets[characterIndex];
         int textEnd = _text.Count;
 
@@ -191,7 +191,7 @@ public sealed class PdfTextChunker
             textEnd = textOffsets[characterIndex + 1];
         }
 
-        return _text.Items.Slice(textStart, textEnd - textStart);
+        return _text.Span.Slice(textStart, textEnd - textStart);
     }
 
     /// <summary>

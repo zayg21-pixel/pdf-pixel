@@ -3,6 +3,7 @@ using PdfPixel.Encryption.Decryption;
 using PdfPixel.Fonts.Mapping;
 using PdfPixel.Imaging;
 using PdfPixel.Imaging.Decoding;
+using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Streams;
 using System.Collections.Generic;
@@ -24,6 +25,11 @@ internal interface IPdfDocumentInternal : IPdfDocument
     /// Gets the images the document keeps for reuse, its inline images among them.
     /// </summary>
     new PdfDocumentImageCache ImageCache { get; }
+
+    /// <summary>
+    /// Gets the names read from the document, each kept once.
+    /// </summary>
+    PdfNameTable NameTable { get; }
 
     /// <summary>
     /// Reader of the document's name trees and number trees.

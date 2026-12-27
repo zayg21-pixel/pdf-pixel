@@ -37,7 +37,7 @@ internal static class PdfAnnotationTextRenderer
         PdfValueList<ShapedGlyph> buffer = new();
         ShapedGlyphBuilder.BuildFromText(text, typeface, buffer);
 
-        return buffer.Items.ToArray();
+        return buffer.Span.ToArray();
     }
 
     /// <summary>

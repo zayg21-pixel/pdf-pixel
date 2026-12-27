@@ -65,7 +65,18 @@ internal sealed class PdfContentStreamRenderer
     /// </summary>
     private PdfMemoryBlock DecodePageContentStreams(IReadOnlyList<PdfObjectStream> pageContentStreams, IPdfExecutionObserver observer)
     {
-        using PdfMemoryBlockWriter writer = new(_host.Document.MemoryPool, initialLength: 0, (int)PdfMemoryCategory.ContentStreams);
+        // Room for the byte between two streams.
+        long initialLength = pageContentStreams.Count;
+
+        foreach (PdfObjectStream contentStream in pageContentStreams)
+        {
+            initialLength += contentStream.GetInitialLength(expectedLength: null);
+        }
+
+        using PdfMemoryBlockWriter writer = new(
+            _host.Document.MemoryPool,
+            (int)Math.Min(initialLength, int.MaxValue),
+            (int)PdfMemoryCategory.ContentStreams);
 
         foreach (PdfObjectStream contentStream in pageContentStreams)
         {

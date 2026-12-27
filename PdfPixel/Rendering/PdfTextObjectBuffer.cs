@@ -168,7 +168,7 @@ internal sealed class PdfTextObjectBuffer : IPdfCommandProcessor
     /// </summary>
     private bool OverlapsEarlierElement(PdfRectangle? bounds)
     {
-        foreach (PdfRectangle? earlierBounds in _elementBounds.Items)
+        foreach (PdfRectangle? earlierBounds in _elementBounds.Span)
         {
             if (bounds == null
                 || earlierBounds == null
@@ -189,7 +189,7 @@ internal sealed class PdfTextObjectBuffer : IPdfCommandProcessor
         PdfRectangle bounds = PdfRectangle.Empty;
         var hasBounds = false;
 
-        foreach (PdfRectangle? elementBounds in _elementBounds.Items)
+        foreach (PdfRectangle? elementBounds in _elementBounds.Span)
         {
             if (elementBounds == null)
             {
@@ -225,7 +225,7 @@ internal sealed class PdfTextObjectBuffer : IPdfCommandProcessor
             _processor.Process(BeginTextObjectCommand.Instance);
         }
 
-        foreach (IPdfCommand command in _commands.Items)
+        foreach (IPdfCommand command in _commands.Span)
         {
             _processor.Process(command);
         }

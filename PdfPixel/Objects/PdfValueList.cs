@@ -4,8 +4,8 @@ using System.Runtime.CompilerServices;
 namespace PdfPixel.Objects;
 
 /// <summary>
-/// Values kept in one array that doubles as they are added, read as a span. Clearing keeps the array, so a list
-/// reused across uses stops allocating once it has grown.
+/// Values kept in one array that doubles as they are added, read as a span or as memory. Clearing keeps the array, so
+/// a list reused across uses stops allocating once it has grown.
 /// </summary>
 /// <typeparam name="T">The type of the values.</typeparam>
 public sealed class PdfValueList<T>
@@ -20,9 +20,14 @@ public sealed class PdfValueList<T>
     public int Count { get; private set; }
 
     /// <summary>
-    /// Gets the values, in the order they were added. Valid until the list is next changed.
+    /// Gets the values as a span, in the order they were added. Valid until the list is next changed.
     /// </summary>
-    public ReadOnlySpan<T> Items => _items.AsSpan(0, Count);
+    public ReadOnlySpan<T> Span => _items.AsSpan(0, Count);
+
+    /// <summary>
+    /// Gets the values as memory, in the order they were added. Valid until the list is next changed.
+    /// </summary>
+    public ReadOnlyMemory<T> Memory => _items.AsMemory(0, Count);
 
     /// <summary>
     /// Adds <paramref name="item"/> after the values.

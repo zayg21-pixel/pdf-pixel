@@ -29,6 +29,7 @@ namespace PdfPixel;
 internal sealed class PdfDocument : IPdfDocumentInternal
 {
     private readonly ILogger<PdfDocument> _logger;
+    private readonly PdfNameTable _nameTable = new();
     private readonly PdfDocumentObjectCache _objectCache;
     private readonly CMapCache _cMapCache;
     private readonly PdfStreamDecoder _streamDecoder;
@@ -230,6 +231,8 @@ internal sealed class PdfDocument : IPdfDocumentInternal
 
     /// <inheritdoc />
     public PdfDecryptor? Decryptor { get; }
+
+    PdfNameTable IPdfDocumentInternal.NameTable => _nameTable;
 
     PdfTreeReader IPdfDocumentInternal.TreeReader => _treeReader;
 

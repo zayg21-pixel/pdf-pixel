@@ -428,7 +428,7 @@ internal sealed class TextOperators : IOperatorProcessor
             return;
         }
 
-        PdfSize advancement = _renderer.DrawTextSequence(_processor, glyphs.Items, graphicsState, font);
+        PdfSize advancement = _renderer.DrawTextSequence(_processor, glyphs.Span, graphicsState, font);
         PdfMatrix advanceMatrix = PdfMatrix.CreateTranslation(advancement.Width, advancement.Height);
         graphicsState.TextMatrix = PdfMatrix.Concat(graphicsState.TextMatrix, advanceMatrix);
     }

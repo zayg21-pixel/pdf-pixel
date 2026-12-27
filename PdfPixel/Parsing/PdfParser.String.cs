@@ -49,7 +49,7 @@ internal partial struct PdfParser
             _localBuffer.Add((byte)(highNibble.Value << 4));
         }
 
-        ReadOnlyMemory<byte> bytes = _localBuffer.ToArray();
+        ReadOnlyMemory<byte> bytes = _localBuffer.Span.ToArray();
 
         if (_decrypt && _document.Decryptor != null && _currentReference != null)
         {
@@ -160,7 +160,7 @@ internal partial struct PdfParser
             }
         }
 
-        ReadOnlyMemory<byte> bytes = _localBuffer.ToArray();
+        ReadOnlyMemory<byte> bytes = _localBuffer.Span.ToArray();
 
         if (_decrypt && _document.Decryptor != null && _currentReference != null)
         {
@@ -199,7 +199,7 @@ internal partial struct PdfParser
             }
         }
 
-        return new PdfNameValue(new PdfString([.. _localBuffer]));
+        return _document.NameTable.GetOrCreate(new PdfString(_localBuffer.Memory));
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

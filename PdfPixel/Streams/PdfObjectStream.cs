@@ -170,7 +170,7 @@ public sealed class PdfObjectStream
     /// Returns the length the decoded bytes are first allocated at: <paramref name="expectedLength"/>, else the stream's
     /// /DL, else the raw length.
     /// </summary>
-    private int GetInitialLength(int? expectedLength)
+    internal int GetInitialLength(int? expectedLength)
     {
         if (expectedLength != null && expectedLength.Value > 0)
         {

@@ -153,7 +153,7 @@ internal static class PdfAppearanceRenderer
         foreach (string line in lines)
         {
             font.Shape(line, state, glyphs);
-            float lineWidth = PdfTextRenderUtilities.GetTextWidth(glyphs.Items) * horizontalScale;
+            float lineWidth = PdfTextRenderUtilities.GetTextWidth(glyphs.Span) * horizontalScale;
             float lineStart = alignment switch
             {
                 PdfTextAlignment.Centered => textBox.Left + ((textBox.Width - lineWidth) / 2f),
@@ -162,7 +162,7 @@ internal static class PdfAppearanceRenderer
             };
 
             state.TextMatrix = new PdfMatrix(textMatrix.ScaleX, textMatrix.SkewX, lineStart, textMatrix.SkewY, textMatrix.ScaleY, baseline);
-            renderer.DrawTextSequence(processor, glyphs.Items, state, font);
+            renderer.DrawTextSequence(processor, glyphs.Span, state, font);
 
             textLeft = MathF.Min(textLeft, lineStart);
             textRight = MathF.Max(textRight, lineStart + lineWidth);
@@ -337,12 +337,12 @@ internal static class PdfAppearanceRenderer
     {
         font.Shape(text, state, glyphs);
 
-        return PdfTextRenderUtilities.GetTextWidth(glyphs.Items) * horizontalScale;
+        return PdfTextRenderUtilities.GetTextWidth(glyphs.Span) * horizontalScale;
     }
 
     private static PdfString? GetFontName(PdfValueList<PdfContentStreamValue> operandStack, in PdfParseContext parseContext)
     {
-        ReadOnlySpan<PdfContentStreamValue> operands = operandStack.Items;
+        ReadOnlySpan<PdfContentStreamValue> operands = operandStack.Span;
         if (operands.Length < 2)
         {
             return null;
