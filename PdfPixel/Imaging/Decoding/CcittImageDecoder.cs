@@ -35,7 +35,7 @@ internal sealed class CcittImageDecoder : PdfBitmapImageDecoder
         }
 
         PdfCcittFaxDecodeParameters? parameters = GetDecodeParameters<PdfCcittFaxDecodeParameters>();
-        int k = parameters?.CompressionScheme ?? 0;
+        int k = GetK(parameters?.CompressionScheme ?? PdfCcittCompressionScheme.Group3OneDimensional);
         bool endOfLine = parameters?.EndOfLine ?? false;
         bool byteAlign = parameters?.EncodedByteAlign ?? false;
         bool blackIs1 = parameters?.BlackIs1 ?? false;
@@ -72,5 +72,19 @@ internal sealed class CcittImageDecoder : PdfBitmapImageDecoder
         }
 
         return data;
+    }
+
+    /// <summary>
+    /// Returns the K parameter of the row decoder for <paramref name="compressionScheme"/>, of which only the sign counts.
+    /// </summary>
+    private static int GetK(PdfCcittCompressionScheme compressionScheme)
+    {
+        return compressionScheme switch
+        {
+            PdfCcittCompressionScheme.Group3OneDimensional => 0,
+            PdfCcittCompressionScheme.Group3TwoDimensional => 1,
+            PdfCcittCompressionScheme.Group4 => -1,
+            _ => throw new ArgumentOutOfRangeException(nameof(compressionScheme), compressionScheme, "The compression scheme is not valid.")
+        };
     }
 }

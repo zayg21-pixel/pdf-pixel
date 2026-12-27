@@ -126,9 +126,9 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
         {
             return JpegYccMode.Default;
         }
-        else if (GetDecodeParameters<PdfDctDecodeParameters>()?.ColorTransform is int colorTransform)
+        else if (GetDecodeParameters<PdfDctDecodeParameters>()?.ColorTransform is PdfDctColorTransform colorTransform)
         {
-            return (colorTransform == 0) ? JpegYccMode.NoYcc : JpegYccMode.ForceYcc;
+            return (colorTransform == PdfDctColorTransform.None) ? JpegYccMode.NoYcc : JpegYccMode.ForceYcc;
         }
         else
         {

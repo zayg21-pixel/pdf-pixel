@@ -5,10 +5,10 @@ using PdfPixel.Demo.Wpf.Handlers;
 using PdfPixel.Demo.Wpf.Logging;
 using PdfPixel.Demo.Wpf.Utilities;
 using PdfPixel.Demo.Wpf.Views;
+using PdfPixel.Canvas;
 using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
-using PdfPixel.Commands;
 using PdfPixel.Encryption;
 using PdfPixel.Geometry;
 using PdfPixel.Memory;
@@ -343,8 +343,9 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
         PdfPaint defaultPaint = CreateOverlayPaint(0x21 / 255f, 0x23 / 255f, 0x2B / 255f);
         PdfPaint accentPaint = CreateOverlayPaint(0x46 / 255f, 0x95 / 255f, 0xEB / 255f);
 
-        PdfCommandRecordingBuilder builder = new();
-        builder.Concat(PdfMatrix.CreateScaleTranslation(0.5f, 0.5f, frame.PanelSize.Width - 58, frame.PanelSize.Height - 48));
+        PdfCanvas canvas = new(surface);
+        canvas.Save();
+        canvas.Concat(PdfMatrix.CreateScaleTranslation(0.5f, 0.5f, frame.PanelSize.Width - 58, frame.PanelSize.Height - 48));
 
         const float cellSize = 18;
         const float padding = 4;
@@ -360,16 +361,16 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
 
                 if (i == 1 && j == 1)
                 {
-                    builder.DrawPath(cell.ToPath(), accentPaint);
+                    canvas.DrawPath(cell.ToPath(), accentPaint);
                 }
                 else
                 {
-                    builder.DrawPath(cell.ToPath(), defaultPaint);
+                    canvas.DrawPath(cell.ToPath(), defaultPaint);
                 }
             }
         }
 
-        surface.Process(new DrawGroupCommand(builder.Build()));
+        canvas.Restore();
     }
 
     private static PdfPaint CreateOverlayPaint(float red, float green, float blue)

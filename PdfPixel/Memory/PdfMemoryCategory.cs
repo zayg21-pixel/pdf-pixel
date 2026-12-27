@@ -70,5 +70,10 @@ public enum PdfMemoryCategory
     /// <summary>
     /// Working memory of the image decoders, given back when the decoding ends.
     /// </summary>
-    ImageDecoding = 12
+    ImageDecoding = 12,
+
+    /// <summary>
+    /// Encoded data of inline images, kept by the document's image cache.
+    /// </summary>
+    InlineImages = 13
 }

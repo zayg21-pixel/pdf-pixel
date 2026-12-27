@@ -1,67 +1,45 @@
-using PdfPixel.Color.ColorSpace;
 using System;
+using System.Buffers.Binary;
 using System.IO.Hashing;
-using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Imaging;
 
 /// <summary>
-/// Identifies an inline image by the hash of its entries, by the color space its /ColorSpace resolved
-/// to, and by its data.
+/// Identifies an inline image by the 128-bit hash of its entries and data.
 /// </summary>
 internal readonly struct InlineImageKey : IEquatable<InlineImageKey>
 {
     /// <summary>
-    /// Initializes a new <see cref="InlineImageKey"/> from the <paramref name="header"/> an inline image is read from, its
-    /// entries, the <paramref name="colorSpace"/> its /ColorSpace resolved to, and its
-    /// <paramref name="data"/>.
+    /// Initializes a new <see cref="InlineImageKey"/> from the <paramref name="content"/> of an inline image: the bytes
+    /// from the start of its entries to the end of its data.
     /// </summary>
-    public InlineImageKey(in ReadOnlySpan<byte> header, PdfColorSpaceConverter? colorSpace, byte[] data)
+    public InlineImageKey(in ReadOnlySpan<byte> content)
     {
-        HeaderHash = XxHash3.HashToUInt64(header);
-        ColorSpace = colorSpace;
-        Data = data ?? throw new ArgumentNullException(nameof(data));
+        Span<byte> hash = stackalloc byte[2 * sizeof(ulong)];
+        XxHash128.Hash(content, hash);
+
+        HighHash = BinaryPrimitives.ReadUInt64BigEndian(hash);
+        LowHash = BinaryPrimitives.ReadUInt64BigEndian(hash.Slice(sizeof(ulong)));
     }
 
     /// <summary>
-    /// Hash of the entries.
+    /// Upper half of the hash.
     /// </summary>
-    public ulong HeaderHash { get; }
+    public ulong HighHash { get; }
 
     /// <summary>
-    /// Color space the image's /ColorSpace resolved to in the resources it was read with, or <see langword="null"/> for
-    /// a stencil mask.
+    /// Lower half of the hash.
     /// </summary>
-    public PdfColorSpaceConverter? ColorSpace { get; }
-
-    /// <summary>
-    /// Data of the image.
-    /// </summary>
-    public byte[] Data { get; }
+    public ulong LowHash { get; }
 
     /// <inheritdoc/>
-    public bool Equals(InlineImageKey other)
-    {
-        return HeaderHash == other.HeaderHash
-            && ReferenceEquals(ColorSpace, other.ColorSpace)
-            && Data.AsSpan().SequenceEqual(other.Data);
-    }
+    public bool Equals(InlineImageKey other) => HighHash == other.HighHash && LowHash == other.LowHash;
 
     /// <inheritdoc/>
     public override bool Equals(object? obj) => obj is InlineImageKey other && Equals(other);
 
     /// <inheritdoc/>
-    public override int GetHashCode()
-    {
-        int colorSpaceHash = 0;
-
-        if (ColorSpace != null)
-        {
-            colorSpaceHash = RuntimeHelpers.GetHashCode(ColorSpace);
-        }
-
-        return HashCode.Combine(HeaderHash, colorSpaceHash, XxHash3.HashToUInt64(Data));
-    }
+    public override int GetHashCode() => LowHash.GetHashCode();
 
     /// <summary>
     /// Determines whether two keys identify the same inline image.

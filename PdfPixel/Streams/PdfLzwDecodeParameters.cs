@@ -12,15 +12,15 @@ public sealed class PdfLzwDecodeParameters : PdfFlateDecodeParameters
     /// <param name="colors">The number of interleaved color components per sample.</param>
     /// <param name="bitsPerComponent">The bits per color component.</param>
     /// <param name="columns">The number of samples in each row.</param>
-    /// <param name="earlyChange">Whether the code length increases one code early: 1 = early, 0 = postponed.</param>
-    public PdfLzwDecodeParameters(int? predictor, int? colors, int? bitsPerComponent, int? columns, int? earlyChange)
+    /// <param name="earlyChange">Whether the code length increases one code early.</param>
+    public PdfLzwDecodeParameters(int? predictor, int? colors, int? bitsPerComponent, int? columns, bool? earlyChange)
         : base(predictor, colors, bitsPerComponent, columns)
     {
         EarlyChange = earlyChange;
     }
 
     /// <summary>
-    /// Whether the code length increases one code early (/EarlyChange): 1 = early, 0 = postponed. Null when absent.
+    /// Whether the code length increases one code early (/EarlyChange), or null when absent.
     /// </summary>
-    public int? EarlyChange { get; }
+    public bool? EarlyChange { get; }
 }

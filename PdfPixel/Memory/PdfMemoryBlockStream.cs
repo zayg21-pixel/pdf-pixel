@@ -10,6 +10,7 @@ public sealed class PdfMemoryBlockStream : Stream
 {
     private readonly PdfMemoryBlock _block;
     private long _position;
+    private bool _isDisposed;
 
     /// <summary>
     /// Initializes a stream over <paramref name="block"/>, which the stream owns from now on.
@@ -17,10 +18,10 @@ public sealed class PdfMemoryBlockStream : Stream
     public PdfMemoryBlockStream(in PdfMemoryBlock block) => _block = block;
 
     /// <inheritdoc />
-    public override bool CanRead => true;
+    public override bool CanRead => !_isDisposed;
 
     /// <inheritdoc />
-    public override bool CanSeek => true;
+    public override bool CanSeek => !_isDisposed;
 
     /// <inheritdoc />
     public override bool CanWrite => false;
@@ -55,6 +56,8 @@ public sealed class PdfMemoryBlockStream : Stream
     /// <inheritdoc />
     public override int ReadByte()
     {
+        ThrowIfDisposed();
+
         if (_position >= Length)
         {
             return -1;
@@ -93,8 +96,18 @@ public sealed class PdfMemoryBlockStream : Stream
     /// <inheritdoc />
     public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException("The stream is read-only.");
 
+    private void ThrowIfDisposed()
+    {
+        if (_isDisposed)
+        {
+            throw new ObjectDisposedException(nameof(PdfMemoryBlockStream));
+        }
+    }
+
     private int ReadInto(in Span<byte> buffer)
     {
+        ThrowIfDisposed();
+
         if (_position >= Length)
         {
             return 0;
@@ -110,8 +123,9 @@ public sealed class PdfMemoryBlockStream : Stream
     /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
+        if (disposing && !_isDisposed)
         {
+            _isDisposed = true;
             _block.Dispose();
         }
 

@@ -35,7 +35,7 @@ public abstract class PdfDecodeParameters
             PdfFilterType.LZWDecode => ReadLzwParameters(dictionary),
             PdfFilterType.CCITTFaxDecode => ReadCcittFaxParameters(dictionary),
             PdfFilterType.JBIG2Decode => new PdfJbig2DecodeParameters(ReadJbig2Globals(dictionary)),
-            PdfFilterType.DCTDecode => new PdfDctDecodeParameters(dictionary.GetInteger(PdfTokens.ColorTransformKey)),
+            PdfFilterType.DCTDecode => new PdfDctDecodeParameters(ReadColorTransform(dictionary)),
             PdfFilterType.Crypt => new PdfCryptDecodeParameters(dictionary.GetName(PdfTokens.TypeKey), dictionary.GetName(PdfTokens.NameKey)),
             _ => null
         };
@@ -52,18 +52,20 @@ public abstract class PdfDecodeParameters
 
     private static PdfLzwDecodeParameters ReadLzwParameters(PdfDictionary dictionary)
     {
-        return new(
+        int? earlyChange = dictionary.GetInteger(PdfTokens.EarlyChangeKey);
+
+        return new PdfLzwDecodeParameters(
             dictionary.GetInteger(PdfTokens.PredictorKey),
             dictionary.GetInteger(PdfTokens.ColorsKey),
             dictionary.GetInteger(PdfTokens.BitsPerComponentKey),
             dictionary.GetInteger(PdfTokens.ColumnsKey),
-            dictionary.GetInteger(PdfTokens.EarlyChangeKey));
+            (earlyChange == null) ? null : earlyChange != 0);
     }
 
     private static PdfCcittFaxDecodeParameters ReadCcittFaxParameters(PdfDictionary dictionary)
     {
         return new(
-            dictionary.GetInteger(PdfTokens.KKey),
+            ReadCompressionScheme(dictionary),
             dictionary.GetBoolean(PdfTokens.EndOfLineKey),
             dictionary.GetBoolean(PdfTokens.EncodedByteAlignKey),
             dictionary.GetInteger(PdfTokens.ColumnsKey),
@@ -71,6 +73,27 @@ public abstract class PdfDecodeParameters
             dictionary.GetBoolean(PdfTokens.EndOfBlockKey),
             dictionary.GetBoolean(PdfTokens.BlackIs1Key),
             dictionary.GetInteger(PdfTokens.DamagedRowsBeforeErrorKey));
+    }
+
+    private static PdfCcittCompressionScheme? ReadCompressionScheme(PdfDictionary dictionary)
+    {
+        return dictionary.GetInteger(PdfTokens.KKey) switch
+        {
+            null => null,
+            0 => PdfCcittCompressionScheme.Group3OneDimensional,
+            > 0 => PdfCcittCompressionScheme.Group3TwoDimensional,
+            _ => PdfCcittCompressionScheme.Group4
+        };
+    }
+
+    private static PdfDctColorTransform? ReadColorTransform(PdfDictionary dictionary)
+    {
+        return dictionary.GetInteger(PdfTokens.ColorTransformKey) switch
+        {
+            null => null,
+            0 => PdfDctColorTransform.None,
+            _ => PdfDctColorTransform.Ycc
+        };
     }
 
     private static PdfJbig2Globals? ReadJbig2Globals(PdfDictionary dictionary)

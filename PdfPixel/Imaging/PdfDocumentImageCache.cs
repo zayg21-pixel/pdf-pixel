@@ -22,14 +22,23 @@ internal sealed class PdfDocumentImageCache : PdfImageCache
     }
 
     /// <summary>
-    /// Keeps <paramref name="image"/> as the inline image under <paramref name="key"/>.
+    /// Keeps <paramref name="image"/> as the inline image under <paramref name="key"/>; the cache owns it from now on.
     /// </summary>
     public void AddInlineImage(in InlineImageKey key, PdfStreamImage image) => _inlineImages[key] = image;
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Drops everything the cache keeps, returning the decoded data to its memory pool, and disposes the inline images:
+    /// recordings made before no longer draw them.
+    /// </summary>
     public override void Clear()
     {
-        _inlineImages.Clear();
         base.Clear();
+
+        foreach (PdfStreamImage image in _inlineImages.Values)
+        {
+            image.Dispose();
+        }
+
+        _inlineImages.Clear();
     }
 }

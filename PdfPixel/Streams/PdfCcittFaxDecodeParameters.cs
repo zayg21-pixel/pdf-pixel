@@ -8,7 +8,7 @@ public sealed class PdfCcittFaxDecodeParameters : PdfDecodeParameters
     /// <summary>
     /// Initializes the parameters; each left <see langword="null"/> is absent.
     /// </summary>
-    /// <param name="compressionScheme">The compression scheme: 0 = Group 3 1-D, &gt;0 = Group 3 2-D, &lt;0 = Group 4 2-D.</param>
+    /// <param name="compressionScheme">The encoding of the data.</param>
     /// <param name="endOfLine">Whether each row ends with an end-of-line marker.</param>
     /// <param name="encodedByteAlign">Whether each encoded row begins on a byte boundary.</param>
     /// <param name="columns">The width of the image in pixels.</param>
@@ -17,7 +17,7 @@ public sealed class PdfCcittFaxDecodeParameters : PdfDecodeParameters
     /// <param name="blackIs1">Whether 1 bits are black pixels and 0 bits white.</param>
     /// <param name="damagedRowsBeforeError">The number of damaged rows tolerated before an error is reported.</param>
     public PdfCcittFaxDecodeParameters(
-        int? compressionScheme,
+        PdfCcittCompressionScheme? compressionScheme,
         bool? endOfLine,
         bool? encodedByteAlign,
         int? columns,
@@ -37,9 +37,9 @@ public sealed class PdfCcittFaxDecodeParameters : PdfDecodeParameters
     }
 
     /// <summary>
-    /// Compression scheme (/K): 0 = Group 3 1-D, &gt;0 = Group 3 2-D, &lt;0 = Group 4 2-D. Null when absent.
+    /// Encoding of the data (/K), or null when absent.
     /// </summary>
-    public int? CompressionScheme { get; }
+    public PdfCcittCompressionScheme? CompressionScheme { get; }
 
     /// <summary>
     /// Whether each row ends with an end-of-line marker (/EndOfLine), or null when absent.

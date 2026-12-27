@@ -5,7 +5,7 @@ Open items by project. Levels in brackets are the ones given in the code comment
 ## PdfPixel
 
 - Forms and widget annotations: see [FORMS-TODO.md](FORMS-TODO.md)
-- User text: `DrawText` and `DrawShapedTextCommand` take shaped glyphs only, so the caller shapes and scales the text ([PdfCommandRecordingBuilder.cs](PdfPixel/Commands/PdfCommandRecordingBuilder.cs))
+- User text: the canvas draws none, and `DrawShapedTextCommand` takes shaped glyphs only, so the caller shapes and scales the text ([PdfCanvas.cs](PdfPixel/Canvas/PdfCanvas.cs))
 - `ShapedGlyph.GroupId`: refactor, its only reader asks whether the glyph starts a character ([ShapedGlyph.cs](PdfPixel/Text/ShapedGlyph.cs))
 - [MEDIUM] File specification: `/CI` collection items, with portable collections ([PdfFileSpecification.cs](PdfPixel/Files/PdfFileSpecification.cs))
 

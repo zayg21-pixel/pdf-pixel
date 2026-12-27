@@ -115,7 +115,7 @@ public sealed class PdfStreamDecoder
                 }
                 case PdfFilterType.LZWDecode:
                 {
-                    bool earlyChange = streamFilter.GetParameters<PdfLzwDecodeParameters>()?.EarlyChange != 0;
+                    bool earlyChange = streamFilter.GetParameters<PdfLzwDecodeParameters>()?.EarlyChange ?? true;
                     current = new LzwDecodeStream(current, leaveOpen: false, earlyChange: earlyChange);
                     break;
                 }
