@@ -98,6 +98,21 @@ public sealed class PdfObjectStream
     public bool HasContent => _sourceRange.Length != 0;
 
     /// <summary>
+    /// Returns the decode parameters of the last filter, the one image samples are encoded with, or
+    /// <see langword="null"/> when there is none or they are of another type.
+    /// </summary>
+    internal T? GetDecodeParameters<T>()
+        where T : PdfDecodeParameters
+    {
+        if (Filters.Length == 0)
+        {
+            return null;
+        }
+
+        return Filters[Filters.Length - 1].GetParameters<T>();
+    }
+
+    /// <summary>
     /// Gets the raw, undecoded stream.
     /// </summary>
     public Stream GetRawStream()
@@ -141,13 +156,23 @@ public sealed class PdfObjectStream
     /// <summary>
     /// Decodes the stream into a block of the document's memory pool rented for <paramref name="category"/>, as long
     /// as the decoded bytes (caller disposes). <paramref name="expectedLength"/> is the decoded length the caller
-    /// expects, a hint for the first allocation; without it the stream's /DL is used.
+    /// expects, a hint for the first allocation; without it the stream's /DL is used. Image data already in memory is
+    /// returned without a copy, valid until its stream is disposed.
     /// </summary>
     public PdfMemoryBlock DecodeAsMemory(int category, int? expectedLength = default, IPdfExecutionObserver? observer = default)
     {
         if (!HasContent)
         {
             return _streamDecoder.MemoryPool.Rent(0, category);
+        }
+
+        // Image data that is a whole stream in memory needs no decoding here, and so no copy.
+        if (_source is PdfMemoryBlockStream memoryStream
+            && _sourceRange.Length == memoryStream.Length
+            && Filters.Length == 1
+            && PdfStreamDecoder.IsImageFilter(Filters[0].Filter))
+        {
+            return memoryStream.Block;
         }
 
         using Stream rawStream = GetRawStream();

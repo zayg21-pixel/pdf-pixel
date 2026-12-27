@@ -25,23 +25,12 @@ public sealed class PdfImage : PdfXObject, IPdfImage
     {
         PdfDictionary dictionary = imageObject.Dictionary;
         _dictionary = dictionary;
-        Stream = imageObject.Stream;
-        Width = dictionary.GetIntegerOrDefault(PdfTokens.WidthKey);
-        Height = dictionary.GetIntegerOrDefault(PdfTokens.HeightKey);
-        BitsPerComponent = Math.Max(1, dictionary.GetIntegerOrDefault(PdfTokens.BitsPerComponentKey));
         Interpolate = dictionary.GetBooleanOrDefault(PdfTokens.InterpolateKey);
         RenderingIntent = dictionary.GetName(PdfTokens.IntentKey)?.AsEnum<PdfRenderingIntent>();
         Matte = PdfColor.FromArray(dictionary.GetArray(PdfTokens.MatteKey));
         SoftMaskInData = MapSoftMaskInData(dictionary.GetIntegerOrDefault(PdfTokens.SoftMaskInDataKey));
         SoftMask = GetImage(dictionary, PdfTokens.SoftMaskKey);
         Measure = PdfMeasure.GetMeasure(dictionary, PdfTokens.MeasureKey);
-
-        float[]? decode = dictionary.GetArray(PdfTokens.DecodeKey)?.GetFloatArray();
-
-        if (decode != null)
-        {
-            Decode = PdfRange.FromArray(decode);
-        }
 
         PdfArray? maskArray = dictionary.GetArray(PdfTokens.MaskKey);
 
@@ -61,6 +50,8 @@ public sealed class PdfImage : PdfXObject, IPdfImage
             }
         }
 
+        PdfColorSpaceConverter? colorSpace = null;
+
         // An image mask has no color space and no mask of its own (ISO 32000-2 Table 87).
         if (dictionary.GetBooleanOrDefault(PdfTokens.ImageMaskKey))
         {
@@ -68,50 +59,39 @@ public sealed class PdfImage : PdfXObject, IPdfImage
         }
         else
         {
-            MaskKind = ResolveMaskKind();
-            ColorSpace = Document.ColorSpaceResolver.Resolve(PdfColorSpaceReference.FromDictionary(dictionary, PdfTokens.ColorSpaceKey));
+            MaskKind = ResolveMaskKind(imageObject.Stream.Filters);
+            colorSpace = Document.ColorSpaceResolver.Resolve(PdfColorSpaceReference.FromDictionary(dictionary, PdfTokens.ColorSpaceKey));
         }
 
-        Decoder = PdfImageDecoder.Create(this, Document.LoggerFactory, Document.MemoryPool, Document.ImageCache);
+        float[]? decodeValues = dictionary.GetArray(PdfTokens.DecodeKey)?.GetFloatArray();
+        PdfRange[]? decode = null;
+
+        if (decodeValues != null)
+        {
+            decode = PdfRange.FromArray(decodeValues);
+        }
+
+        Decoder = PdfImageDecoder.Create(
+            imageObject.Stream,
+            dictionary.GetIntegerOrDefault(PdfTokens.WidthKey),
+            dictionary.GetIntegerOrDefault(PdfTokens.HeightKey),
+            Math.Max(1, dictionary.GetIntegerOrDefault(PdfTokens.BitsPerComponentKey)),
+            colorSpace,
+            decode,
+            MaskKind,
+            Document.LoggerFactory,
+            Document.MemoryPool,
+            Document.ImageCache);
     }
 
-    /// <summary>
-    /// Gets the self-contained stream source for this image.
-    /// </summary>
-    public PdfObjectStream Stream { get; }
-
-    /// <summary>
-    /// Image width in pixels (/Width).
-    /// </summary>
-    public int Width { get; }
-
-    /// <summary>
-    /// Image height in pixels (/Height).
-    /// </summary>
-    public int Height { get; }
-
-    /// <summary>
-    /// Number of bits per color component (/BitsPerComponent).
-    /// Valid values are typically 1, 2, 4, 8, or 16 depending on the color space.
-    /// </summary>
-    public int BitsPerComponent { get; }
-
-    /// <summary>
-    /// Color space of the samples (/ColorSpace), or <see langword="null"/> for an image mask and when absent; the
-    /// decoder then takes the color space the image's data defines.
-    /// </summary>
-    public PdfColorSpaceConverter? ColorSpace { get; }
+    /// <inheritdoc />
+    public PdfImageDecoder Decoder { get; }
 
     /// <summary>
     /// Color key mask array (/Mask array) flattened to integer sample codes. Null when /Mask is not an array.
     /// Values are in the raw sample value domain for each component prior to any /Decode mapping.
     /// </summary>
     public int[]? ColorKeyMask { get; }
-
-    /// <summary>
-    /// Per-component decode mapping (/Decode), one entry per component.
-    /// </summary>
-    public PdfRange[]? Decode { get; }
 
     /// <summary>
     /// Indicates whether interpolation should be applied when scaling the image (/Interpolate).
@@ -174,9 +154,6 @@ public sealed class PdfImage : PdfXObject, IPdfImage
         }
     }
 
-    /// <inheritdoc />
-    public PdfImageDecoder Decoder { get; }
-
     /// <summary>
     /// Returns the extended geospatial data of the image (/PtData). Empty when absent.
     /// </summary>
@@ -194,14 +171,13 @@ public sealed class PdfImage : PdfXObject, IPdfImage
     /// Returns what masks an image that is no stencil mask: the soft mask overrides the mask (ISO 32000-2 Table 87), and
     /// /SMaskInData applies only to JPEG 2000 images.
     /// </summary>
-    private PdfImageMaskKind ResolveMaskKind()
+    private PdfImageMaskKind ResolveMaskKind(PdfStreamFilter[] filters)
     {
         if (SoftMask != null)
         {
             return PdfImageMaskKind.SoftMask;
         }
 
-        PdfStreamFilter[] filters = Stream.Filters;
         bool isJpeg2000 = filters.Length > 0 && filters[filters.Length - 1].Filter == PdfFilterType.JPXDecode;
 
         if (isJpeg2000 && SoftMaskInData == PdfImageSoftMaskInData.Alpha)
@@ -272,5 +248,5 @@ public sealed class PdfImage : PdfXObject, IPdfImage
     }
 
     /// <inheritdoc />
-    public override string ToString() => $"{Reference} {Width}x{Height}";
+    public override string ToString() => $"{Reference} {Decoder.Width}x{Decoder.Height}";
 }

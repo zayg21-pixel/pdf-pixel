@@ -49,7 +49,7 @@ internal static class PngExamples
         PngImageInfo info = PngImageInfo.Parse(fileBytes);
 
         // Inflates and unfilters the image data as rows are reached.
-        PngRowDecoder decoder = new(info, fileBytes, descaleFactor);
+        using PngRowDecoder decoder = new(info, fileBytes, PngArrayAllocator.Instance, descaleFactor);
 
         // Rows arrive as interleaved samples at the file's own bit depth, one byte per sample here.
         var samples = new byte[decoder.RowBytes * decoder.Height];
@@ -92,7 +92,7 @@ internal static class PngExamples
         byte[] paletteAlpha = info.PaletteAlpha ?? [];
 
         // An indexed-color image decodes to one palette index per pixel, 8 bits each in this file.
-        PngRowDecoder decoder = new(info, fileBytes);
+        using PngRowDecoder decoder = new(info, fileBytes, PngArrayAllocator.Instance);
         var indices = new byte[decoder.RowBytes];
         var rgba = new byte[decoder.Width * decoder.Height * 4];
 

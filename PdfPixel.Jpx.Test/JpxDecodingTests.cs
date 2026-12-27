@@ -257,7 +257,7 @@ public class JpxDecodingTests
     private static SampledImage LoadGolden(string goldenPath)
     {
         byte[] data = File.ReadAllBytes(goldenPath);
-        PngRowDecoder decoder = new(PngImageInfo.Parse(data), data);
+        using PngRowDecoder decoder = new(PngImageInfo.Parse(data), data, PngArrayAllocator.Instance);
         SampledImage golden = CreateImage(decoder.Width, decoder.Height, decoder.ComponentCount, decoder.BitsPerComponent);
         byte[] rowBuffer = new byte[decoder.RowBytes];
 

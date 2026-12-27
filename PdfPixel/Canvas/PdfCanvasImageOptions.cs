@@ -1,7 +1,7 @@
 namespace PdfPixel.Canvas;
 
 /// <summary>
-/// How a <see cref="PdfCanvasImage"/> is drawn, whatever the format of its file.
+/// How a <see cref="PdfCanvasImage"/> is drawn, whatever it is made from.
 /// </summary>
 public sealed class PdfCanvasImageOptions
 {
@@ -15,9 +15,4 @@ public sealed class PdfCanvasImageOptions
     /// to true.
     /// </summary>
     public bool UseEmbeddedProfile { get; set; } = true;
-
-    /// <summary>
-    /// Whether the transparency in the file is applied, when it has any. Defaults to true.
-    /// </summary>
-    public bool UseEmbeddedAlpha { get; set; } = true;
 }

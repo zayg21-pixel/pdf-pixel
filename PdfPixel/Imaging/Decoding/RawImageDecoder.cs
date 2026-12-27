@@ -3,6 +3,8 @@ using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
 using PdfPixel.Memory;
+using PdfPixel.Objects;
+using PdfPixel.Streams;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -14,16 +16,31 @@ namespace PdfPixel.Imaging.Decoding;
 /// </summary>
 internal sealed class RawImageDecoder : PdfRowImageDecoder
 {
+    private readonly PdfObjectStream _stream;
+
     private PdfImageSampleInfo? _sampleInfo;
     private Stream? _dataStream;
 #if NETSTANDARD2_0
     private byte[] _readBuffer = Array.Empty<byte>();
 #endif
 
-    public RawImageDecoder(IPdfImage image, ILoggerFactory loggerFactory, PdfMemoryPool memoryPool, PdfImageCache imageCache)
-        : base(image, loggerFactory, memoryPool, imageCache)
+    public RawImageDecoder(
+        PdfObjectStream stream,
+        int width,
+        int height,
+        int bitsPerComponent,
+        PdfColorSpaceConverter? colorSpace,
+        PdfRange[]? decode,
+        ILoggerFactory loggerFactory,
+        PdfMemoryPool memoryPool,
+        PdfImageCache imageCache)
+        : base(width, height, bitsPerComponent, colorSpace, decode, loggerFactory, memoryPool, imageCache)
     {
+        _stream = stream;
     }
+
+    /// <inheritdoc />
+    protected override int? AlphaChannel => null;
 
     /// <inheritdoc />
     protected override PdfImageSampleInfo SelectDecodedSamples(in PdfIntegerSize targetSize, IPdfExecutionObserver? observer)
@@ -31,9 +48,9 @@ internal sealed class RawImageDecoder : PdfRowImageDecoder
         if (_sampleInfo == null)
         {
             PdfColorSpaceConverter colorSpace = ResolveColorSpace(dataColorSpace: null);
-            PdfIntegerSize size = new(Image.Width, Image.Height);
+            PdfIntegerSize size = new(Width, Height);
 
-            _sampleInfo = new PdfImageSampleInfo(size, descaleFactor: 1, Image.BitsPerComponent, colorSpace.Components, colorSpace, Image.Decode);
+            _sampleInfo = new PdfImageSampleInfo(size, descaleFactor: 1, BitsPerComponent, colorSpace.Components, colorSpace, Decode);
         }
 
         return _sampleInfo;
@@ -42,7 +59,7 @@ internal sealed class RawImageDecoder : PdfRowImageDecoder
     /// <inheritdoc />
     public override void BeginRows(PdfImageSampleInfo samples, IReadOnlyList<PdfIntegerRectangle> regions, IPdfExecutionObserver? observer)
     {
-        _dataStream = Image.Stream.OpenDecodedStream();
+        _dataStream = _stream.OpenDecodedStream();
 #if NETSTANDARD2_0
         _readBuffer = new byte[samples.GetRowStride(samples.Size.Width)];
 #endif

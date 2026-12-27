@@ -13,5 +13,10 @@ public enum PdfCanvasImageFormat
     /// <summary>
     /// JPEG 2000, a JP2 file or a codestream alone.
     /// </summary>
-    Jpeg2000
+    Jpeg2000,
+
+    /// <summary>
+    /// PNG.
+    /// </summary>
+    Png
 }

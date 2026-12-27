@@ -12,10 +12,11 @@ namespace PdfPixel.Png;
 /// Decodes a PNG image row by row into interleaved samples of <see cref="BitsPerComponent"/> bits, packed MSB-first
 /// with 16-bit samples big-endian. Indexed-color images produce palette indices.
 /// </summary>
-public sealed class PngRowDecoder
+public sealed class PngRowDecoder : IDisposable
 {
     private const int MaxFilterType = 4;
 
+    private readonly IPngMemoryAllocator _allocator;
     private readonly DeflateStream _inflater;
     private readonly int _sourceWidth;
     private readonly int _sourceHeight;
@@ -24,33 +25,32 @@ public sealed class PngRowDecoder
     private readonly int _sourceRowBytes;
     private readonly int _descaleFactor;
     private readonly bool _isInterlaced;
-
-    /// <summary>
-    /// Rows of an interlaced image taken from the passes before the last one needed: every second row at full
-    /// size, every <see cref="_descaleFactor"/>-th row when descaled. Null for a non-interlaced image.
-    /// </summary>
-    private readonly byte[]? _storedRows;
-
     private readonly int _storedRowStep;
-
+    private IPngMemory? _storedRows;
     private byte[] _currentRow;
     private byte[] _previousRow;
     private int _nextSourceRow;
-    private bool _arePassesLoaded;
 
     /// <summary>
     /// Initializes a decoder for the image a PNG file holds.
     /// </summary>
     /// <param name="info">Image info read from the file.</param>
     /// <param name="data">Complete PNG file the info was read from.</param>
+    /// <param name="allocator">Allocator of the memory the rows of an interlaced image are kept in.</param>
     /// <param name="descaleFactor">Reduction of the decoded size: 1, 2, 4 or 8. A reduced image holds every
     /// <paramref name="descaleFactor"/>-th pixel of every <paramref name="descaleFactor"/>-th row.</param>
     /// <exception cref="InvalidOperationException"><paramref name="info"/> was not read from a file.</exception>
-    public PngRowDecoder(PngImageInfo info, in ReadOnlyMemory<byte> data, int descaleFactor = 1)
+    /// <exception cref="InvalidDataException">The image data does not start with a valid zlib header.</exception>
+    public PngRowDecoder(PngImageInfo info, in ReadOnlyMemory<byte> data, IPngMemoryAllocator allocator, int descaleFactor = 1)
     {
         if (info == null)
         {
             throw new ArgumentNullException(nameof(info));
+        }
+
+        if (allocator == null)
+        {
+            throw new ArgumentNullException(nameof(allocator));
         }
 
         if (descaleFactor != 1 && descaleFactor != 2 && descaleFactor != 4 && descaleFactor != 8)
@@ -63,10 +63,12 @@ public sealed class PngRowDecoder
 
         PngLayout.ValidateHeader(info.Width, info.Height, info.BitDepth, info.ColorType);
 
+        _allocator = allocator;
         _sourceWidth = info.Width;
         _sourceHeight = info.Height;
         _descaleFactor = descaleFactor;
         _isInterlaced = info.InterlaceMethod == PngInterlaceMethod.Adam7;
+        _storedRowStep = (descaleFactor == 1) ? 2 : descaleFactor;
 
         ColorType = info.ColorType;
         BitsPerComponent = info.BitDepth;
@@ -81,14 +83,6 @@ public sealed class PngRowDecoder
 
         _currentRow = new byte[_sourceRowBytes + 1];
         _previousRow = new byte[_sourceRowBytes + 1];
-
-        if (_isInterlaced)
-        {
-            _storedRowStep = (descaleFactor == 1) ? 2 : descaleFactor;
-            int storedRowCount = (_sourceHeight + _storedRowStep - 1) / _storedRowStep;
-            _storedRows = new byte[(long)storedRowCount * RowBytes];
-        }
-
         _inflater = PngZlibDecoder.Open(new PngSegmentStream(data, imageData));
     }
 
@@ -147,21 +141,16 @@ public sealed class PngRowDecoder
 
         Span<byte> row = destination.Slice(0, RowBytes);
 
-        if (_storedRows == null)
+        if (_isInterlaced)
         {
-            ReadNonInterlacedRow(row);
+            ReadInterlacedRow(row);
         }
         else
         {
-            ReadInterlacedRow(_storedRows, row);
+            ReadNonInterlacedRow(row);
         }
 
         CurrentRow++;
-
-        if (CurrentRow == Height)
-        {
-            _inflater.Dispose();
-        }
 
         return true;
     }
@@ -189,18 +178,14 @@ public sealed class PngRowDecoder
         }
     }
 
-    private void ReadInterlacedRow(byte[] storedRows, in Span<byte> destination)
+    private void ReadInterlacedRow(in Span<byte> destination)
     {
-        if (!_arePassesLoaded)
-        {
-            LoadPasses(storedRows);
-            _arePassesLoaded = true;
-        }
+        _storedRows ??= LoadStoredRows();
 
         if (_descaleFactor > 1 || (CurrentRow & 1) == 0)
         {
             int storedRow = (_descaleFactor > 1) ? CurrentRow : CurrentRow >> 1;
-            storedRows.AsSpan(storedRow * RowBytes, RowBytes).CopyTo(destination);
+            _storedRows.Span.Slice(storedRow * RowBytes, RowBytes).CopyTo(destination);
             return;
         }
 
@@ -209,12 +194,31 @@ public sealed class PngRowDecoder
         _previousRow.AsSpan(1, _sourceRowBytes).CopyTo(destination);
     }
 
+    private IPngMemory LoadStoredRows()
+    {
+        int storedRowCount = (_sourceHeight + _storedRowStep - 1) / _storedRowStep;
+        IPngMemory storedRows = _allocator.Rent(checked(storedRowCount * RowBytes));
+
+        try
+        {
+            storedRows.Span.Clear();
+            LoadPasses(storedRows.Span);
+        }
+        catch
+        {
+            storedRows.Dispose();
+            throw;
+        }
+
+        return storedRows;
+    }
+
     /// <summary>
     /// Reads the passes whose pixels fall on the stored rows: passes 1 to 6 at full size, which cover every even
     /// row, or the passes covering every <see cref="_descaleFactor"/>-th pixel of every
     /// <see cref="_descaleFactor"/>-th row.
     /// </summary>
-    private void LoadPasses(byte[] storedRows)
+    private void LoadPasses(in Span<byte> storedRows)
     {
         int passCount = _descaleFactor switch
         {
@@ -235,7 +239,7 @@ public sealed class PngRowDecoder
 #if !NETSTANDARD2_0
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void ReadPass(int pass, byte[] storedRows)
+    private void ReadPass(int pass, in Span<byte> storedRows)
     {
         int passWidth = PngAdam7.GetPassWidth(pass, _sourceWidth);
         int passHeight = PngAdam7.GetPassHeight(pass, _sourceHeight);
@@ -256,7 +260,7 @@ public sealed class PngRowDecoder
             ReadFilteredRow(passRowBytes);
 
             int sourceRow = PngAdam7.StartY[pass] + (passRow * PngAdam7.StepY[pass]);
-            Span<byte> storedRow = storedRows.AsSpan(sourceRow / _storedRowStep * RowBytes, RowBytes);
+            Span<byte> storedRow = storedRows.Slice(sourceRow / _storedRowStep * RowBytes, RowBytes);
             ReadOnlySpan<byte> decoded = _previousRow.AsSpan(1, passRowBytes);
 
             for (int pixel = 0; pixel < passWidth; pixel++)
@@ -307,5 +311,15 @@ public sealed class PngRowDecoder
         {
             PngPixelCopy.Copy(source, pixel * _descaleFactor, destination, pixel, _bitsPerPixel);
         }
+    }
+
+    /// <summary>
+    /// Gives back the memory of the decoder; no further row can be read.
+    /// </summary>
+    public void Dispose()
+    {
+        _inflater.Dispose();
+        _storedRows?.Dispose();
+        _storedRows = null;
     }
 }

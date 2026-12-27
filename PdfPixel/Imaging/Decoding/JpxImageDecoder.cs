@@ -5,6 +5,7 @@ using PdfPixel.Imaging.Processing;
 using PdfPixel.Jpx;
 using PdfPixel.Memory;
 using PdfPixel.Objects;
+using PdfPixel.Streams;
 using System;
 using System.Collections.Generic;
 
@@ -17,20 +18,35 @@ namespace PdfPixel.Imaging.Decoding;
 /// </summary>
 internal sealed class JpxImageDecoder : PdfTiledImageDecoder
 {
+    private readonly PdfObjectStream _stream;
+    private readonly bool _readsOpacityChannel;
     private readonly JpxTileSource _colorTiles;
     private readonly JpxTileSource _alphaTiles;
 
+    private PdfMemoryBlock? _encodedData;
     private JpxHeader? _header;
     private PdfColorSpaceConverter? _resolvedConverter;
     private JpxYccMode _yccMode;
     private int _descaleFactor;
     private bool _hasLayouts;
 
-    public JpxImageDecoder(IPdfImage image, ILoggerFactory loggerFactory, PdfMemoryPool memoryPool, PdfImageCache imageCache)
-        : base(image, loggerFactory, memoryPool, imageCache)
+    public JpxImageDecoder(
+        PdfObjectStream stream,
+        int width,
+        int height,
+        int bitsPerComponent,
+        PdfColorSpaceConverter? colorSpace,
+        PdfRange[]? decode,
+        bool readsOpacityChannel,
+        ILoggerFactory loggerFactory,
+        PdfMemoryPool memoryPool,
+        PdfImageCache imageCache)
+        : base(width, height, bitsPerComponent, colorSpace, decode, loggerFactory, memoryPool, imageCache)
     {
-        _colorTiles = new JpxTileSource(plane: 0, image, DecodedCache, memoryPool);
-        _alphaTiles = new JpxTileSource(plane: 1, image, DecodedCache, memoryPool);
+        _stream = stream;
+        _readsOpacityChannel = readsOpacityChannel;
+        _colorTiles = new JpxTileSource(plane: 0, this, DecodedCache, memoryPool);
+        _alphaTiles = new JpxTileSource(plane: 1, this, DecodedCache, memoryPool);
     }
 
     /// <inheritdoc />
@@ -50,7 +66,7 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
 
         if (colorTiles == null)
         {
-            throw new InvalidOperationException($"JPX image has no color components ({Image}).");
+            throw new InvalidOperationException("JPX image has no color components.");
         }
 
         colorTiles.Select(region, cacheParameters.TileCacheCapacity);
@@ -77,6 +93,21 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
     {
         _colorTiles.Clear();
         _alphaTiles.Clear();
+        _encodedData?.Dispose();
+        _encodedData = null;
+    }
+
+    /// <summary>
+    /// Returns the JPEG 2000 data, held until the samples are released.
+    /// </summary>
+    private ReadOnlyMemory<byte> GetEncodedData(IPdfExecutionObserver? observer)
+    {
+        if (_encodedData == null)
+        {
+            _encodedData = _stream.DecodeAsMemory((int)PdfMemoryCategory.ImageStreams, expectedLength: null, observer);
+        }
+
+        return _encodedData.Value.Segment;
     }
 
     private JpxTileSource GetSource(bool readsAlpha)
@@ -114,7 +145,7 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
 
         _colorTiles.SetLayout(header, colorParameters, resolvedConverter, GetDecode());
 
-        if (IncludesOpacityChannel() && header.OpacityChannelIndex >= 0)
+        if (_readsOpacityChannel && header.OpacityChannelIndex >= 0)
         {
             int[] opacityChannel = [header.OpacityChannelIndex];
             PdfColorSpaceConverter? grayColorSpace = PdfColorSpaceResolver.ResolveDeviceConverter(1);
@@ -148,39 +179,32 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
         {
             JpxHeader header = EnsureHeader(observer);
 
-            source.DecodeTile(tiles, tileIndex, GetDecodedStream(observer).Slice(header.CodestreamOffset), observer);
+            source.DecodeTile(tiles, tileIndex, GetEncodedData(observer).Slice(header.CodestreamOffset), observer);
         }
 
         return tiles.GetTile(tileIndex);
     }
 
     /// <summary>
-    /// Returns the image's /Decode, ignored when the image has no /ColorSpace, unless it is an image mask (ISO 32000-2
-    /// 7.4.9).
+    /// Returns the image's /Decode, ignored when the image has no color space (ISO 32000-2 7.4.9).
     /// </summary>
     private PdfRange[]? GetDecode()
     {
-        if (Image.ColorSpace == null && Image.MaskKind != PdfImageMaskKind.Stencil)
+        if (ColorSpace == null)
         {
             return null;
         }
         else
         {
-            return Image.Decode;
+            return Decode;
         }
     }
-
-    /// <summary>
-    /// Whether the opacity channel of the codestream is the image's soft mask (ISO 32000-2 Table 87, SMaskInData).
-    /// </summary>
-    private bool IncludesOpacityChannel()
-        => Image.MaskKind == PdfImageMaskKind.SoftMaskInData || Image.MaskKind == PdfImageMaskKind.PremultipliedSoftMaskInData;
 
     /// <summary>
     /// Whether a palette of the data gives the color channels: not when the image's /ColorSpace is Indexed, which looks
     /// up the codestream's indices itself.
     /// </summary>
-    private bool AppliesPalette() => Image.ColorSpace is not PdfIndexedColorSpaceConverter;
+    private bool AppliesPalette() => ColorSpace is not PdfIndexedColorSpaceConverter;
 
     private JpxHeader EnsureHeader(IPdfExecutionObserver? observer)
     {
@@ -189,7 +213,7 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
             return _header;
         }
 
-        var header = JpxHeader.Parse(GetDecodedStream(observer).Span);
+        var header = JpxHeader.Parse(GetEncodedData(observer).Span);
 
         _header = header;
 
@@ -381,7 +405,7 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
     /// </summary>
     private sealed class JpxTileSource
     {
-        private readonly IPdfImage _image;
+        private readonly PdfImageDecoder _decoder;
         private readonly PdfDecodedImageCache _cache;
         private readonly PdfMemoryPool _memoryPool;
         private readonly int _plane;
@@ -390,9 +414,9 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
         private JpxDecodingParameters _parameters;
         private JpxTileReader? _reader;
 
-        public JpxTileSource(int plane, IPdfImage image, PdfDecodedImageCache cache, PdfMemoryPool memoryPool)
+        public JpxTileSource(int plane, PdfImageDecoder decoder, PdfDecodedImageCache cache, PdfMemoryPool memoryPool)
         {
-            _image = image;
+            _decoder = decoder;
             _cache = cache;
             _memoryPool = memoryPool;
             _plane = plane;
@@ -419,7 +443,7 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
             _header = header;
             _parameters = parameters;
             _reader = null;
-            Tiles = new PdfImageTileSelection(_image, _cache, _memoryPool, _plane, samples, grid);
+            Tiles = new PdfImageTileSelection(_decoder, _cache, _memoryPool, _plane, samples, grid);
         }
 
         /// <summary>

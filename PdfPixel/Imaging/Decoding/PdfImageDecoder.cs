@@ -3,6 +3,7 @@ using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
 using PdfPixel.Memory;
+using PdfPixel.Objects;
 using PdfPixel.Streams;
 using System;
 using System.Collections.Generic;
@@ -14,16 +15,27 @@ namespace PdfPixel.Imaging.Decoding;
 /// </summary>
 public abstract class PdfImageDecoder
 {
-    private PdfMemoryBlock? _decodedStream;
     private PdfImageDecodeInfo? _selection;
 
     /// <summary>
-    /// Initializes the decoder of <paramref name="image"/>, its decoded data kept in <paramref name="decodedCache"/> and
-    /// rented from <paramref name="memoryPool"/>.
+    /// Initializes the decoder, its decoded data kept in <paramref name="decodedCache"/> and rented from
+    /// <paramref name="memoryPool"/>.
     /// </summary>
-    private protected PdfImageDecoder(IPdfImage image, ILoggerFactory loggerFactory, PdfMemoryPool memoryPool, PdfDecodedImageCache decodedCache)
+    private protected PdfImageDecoder(
+        int width,
+        int height,
+        int bitsPerComponent,
+        PdfColorSpaceConverter? colorSpace,
+        PdfRange[]? decode,
+        ILoggerFactory loggerFactory,
+        PdfMemoryPool memoryPool,
+        PdfDecodedImageCache decodedCache)
     {
-        Image = image;
+        Width = width;
+        Height = height;
+        BitsPerComponent = bitsPerComponent;
+        ColorSpace = colorSpace;
+        Decode = decode;
         LoggerFactory = loggerFactory;
         MemoryPool = memoryPool;
         DecodedCache = decodedCache;
@@ -31,9 +43,30 @@ public abstract class PdfImageDecoder
     }
 
     /// <summary>
-    /// Gets the image decoded.
+    /// Gets the width of the image in pixels.
     /// </summary>
-    protected IPdfImage Image { get; }
+    public int Width { get; }
+
+    /// <summary>
+    /// Gets the height of the image in pixels.
+    /// </summary>
+    public int Height { get; }
+
+    /// <summary>
+    /// Gets the number of bits per color component.
+    /// </summary>
+    public int BitsPerComponent { get; }
+
+    /// <summary>
+    /// Gets the color space of the samples, DeviceGray for a stencil mask, or <see langword="null"/> when the image
+    /// declares none; the samples are then in the color space their data defines.
+    /// </summary>
+    public PdfColorSpaceConverter? ColorSpace { get; }
+
+    /// <summary>
+    /// Gets the range each component is decoded to, or <see langword="null"/> for the defaults of the color space.
+    /// </summary>
+    public PdfRange[]? Decode { get; }
 
     /// <summary>
     /// Gets the cache the decoded data of the image is kept in.
@@ -117,8 +150,6 @@ public abstract class PdfImageDecoder
     {
         DropSamples();
         _selection = null;
-        _decodedStream?.Dispose();
-        _decodedStream = null;
     }
 
     /// <summary>
@@ -147,32 +178,7 @@ public abstract class PdfImageDecoder
     }
 
     /// <summary>
-    /// Returns the image's decoded stream, rented from the memory pool until <see cref="ReleaseSamples"/>.
-    /// </summary>
-    protected ReadOnlyMemory<byte> GetDecodedStream(IPdfExecutionObserver? observer)
-    {
-        if (_decodedStream == null)
-        {
-            _decodedStream = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.ImageStreams, expectedLength: null, observer);
-        }
-
-        return _decodedStream.Value.Segment;
-    }
-
-    /// <summary>
-    /// Returns the decode parameters of the filter the samples are encoded with, or <see langword="null"/> when it has
-    /// none or they are of another type.
-    /// </summary>
-    protected T? GetDecodeParameters<T>()
-        where T : PdfDecodeParameters
-    {
-        PdfStreamFilter[] filters = Image.Stream.Filters;
-
-        return filters[filters.Length - 1].GetParameters<T>();
-    }
-
-    /// <summary>
-    /// Returns the color space of the image's samples: its /ColorSpace, DeviceGray for an image mask, otherwise
+    /// Returns the color space of the image's samples: <see cref="ColorSpace"/>, otherwise
     /// <paramref name="dataColorSpace"/>.
     /// </summary>
     /// <param name="dataColorSpace">
@@ -182,19 +188,14 @@ public abstract class PdfImageDecoder
     /// <exception cref="InvalidOperationException">The image has no color space.</exception>
     protected PdfColorSpaceConverter ResolveColorSpace(PdfColorSpaceConverter? dataColorSpace)
     {
-        if (Image.ColorSpace != null)
+        if (ColorSpace != null)
         {
-            return Image.ColorSpace;
-        }
-
-        if (Image.MaskKind == PdfImageMaskKind.Stencil)
-        {
-            return PdfDeviceGrayColorSpaceConverter.Instance;
+            return ColorSpace;
         }
 
         if (dataColorSpace == null)
         {
-            throw new InvalidOperationException($"Image has no color space ({Image}).");
+            throw new InvalidOperationException("Image has no color space.");
         }
 
         return dataColorSpace;
@@ -241,16 +242,32 @@ public abstract class PdfImageDecoder
     }
 
     /// <summary>
-    /// Returns the decoder of <paramref name="image"/> for the last filter of its stream, one of those
-    /// <see cref="SupportsFilters"/> accepts.
+    /// Returns the decoder for the last filter of <paramref name="stream"/>, one of those <see cref="SupportsFilters"/>
+    /// accepts. A stencil mask is decoded as DeviceGray, and the opacity channel of JPEG 2000 data only when
+    /// <paramref name="maskKind"/> takes the soft mask from the data.
     /// </summary>
-    internal static PdfImageDecoder Create(IPdfImage image, ILoggerFactory loggerFactory, PdfMemoryPool memoryPool, PdfImageCache imageCache)
+    internal static PdfImageDecoder Create(
+        PdfObjectStream stream,
+        int width,
+        int height,
+        int bitsPerComponent,
+        PdfColorSpaceConverter? colorSpace,
+        PdfRange[]? decode,
+        PdfImageMaskKind maskKind,
+        ILoggerFactory loggerFactory,
+        PdfMemoryPool memoryPool,
+        PdfImageCache imageCache)
     {
-        PdfStreamFilter[] filters = image.Stream.Filters;
+        PdfStreamFilter[] filters = stream.Filters;
+
+        if (maskKind == PdfImageMaskKind.Stencil)
+        {
+            colorSpace = PdfDeviceGrayColorSpaceConverter.Instance;
+        }
 
         if (filters.Length == 0)
         {
-            return new RawImageDecoder(image, loggerFactory, memoryPool, imageCache);
+            return new RawImageDecoder(stream, width, height, bitsPerComponent, colorSpace, decode, loggerFactory, memoryPool, imageCache);
         }
 
         PdfFilterType imageFilter = filters[filters.Length - 1].Filter;
@@ -259,19 +276,21 @@ public abstract class PdfImageDecoder
         {
             case PdfFilterType.DCTDecode:
             {
-                return new JpegImageDecoder(image, loggerFactory, memoryPool, imageCache);
+                return new JpegImageDecoder(stream, width, height, bitsPerComponent, colorSpace, decode, loggerFactory, memoryPool, imageCache);
             }
             case PdfFilterType.JPXDecode:
             {
-                return new JpxImageDecoder(image, loggerFactory, memoryPool, imageCache);
+                bool readsOpacityChannel = maskKind is PdfImageMaskKind.SoftMaskInData or PdfImageMaskKind.PremultipliedSoftMaskInData;
+
+                return new JpxImageDecoder(stream, width, height, bitsPerComponent, colorSpace, decode, readsOpacityChannel, loggerFactory, memoryPool, imageCache);
             }
             case PdfFilterType.CCITTFaxDecode:
             {
-                return new CcittImageDecoder(image, loggerFactory, memoryPool, imageCache);
+                return new CcittImageDecoder(stream, width, height, bitsPerComponent, colorSpace, decode, loggerFactory, memoryPool, imageCache);
             }
             case PdfFilterType.JBIG2Decode:
             {
-                return new Jbig2ImageDecoder(image, loggerFactory, memoryPool, imageCache);
+                return new Jbig2ImageDecoder(stream, width, height, bitsPerComponent, colorSpace, decode, loggerFactory, memoryPool, imageCache);
             }
             case PdfFilterType.FlateDecode:
             case PdfFilterType.LZWDecode:
@@ -280,7 +299,7 @@ public abstract class PdfImageDecoder
             case PdfFilterType.RunLengthDecode:
             case PdfFilterType.Crypt:
             {
-                return new RawImageDecoder(image, loggerFactory, memoryPool, imageCache);
+                return new RawImageDecoder(stream, width, height, bitsPerComponent, colorSpace, decode, loggerFactory, memoryPool, imageCache);
             }
             default:
             {
@@ -352,5 +371,5 @@ public abstract class PdfImageDecoder
     private protected static int Descale(int sampleCount, int descaleFactor) => Math.Max(1, (sampleCount + descaleFactor - 1) / descaleFactor);
 
     /// <inheritdoc />
-    public override string ToString() => $"{GetType().Name} {Image}";
+    public override string ToString() => GetType().Name;
 }

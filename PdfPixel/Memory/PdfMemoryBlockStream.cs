@@ -29,6 +29,20 @@ public sealed class PdfMemoryBlockStream : Stream
     /// <inheritdoc />
     public override long Length => _block.Length;
 
+    /// <summary>
+    /// Gets all the bytes of the stream, whatever its position, as a shared block. Valid until the stream is disposed.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">The stream is disposed.</exception>
+    internal PdfMemoryBlock Block
+    {
+        get
+        {
+            ThrowIfDisposed();
+
+            return _block.Shared();
+        }
+    }
+
     /// <inheritdoc />
     public override long Position
     {

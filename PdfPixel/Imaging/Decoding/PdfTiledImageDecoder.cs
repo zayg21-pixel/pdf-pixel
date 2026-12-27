@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Logging;
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
 using PdfPixel.Memory;
+using PdfPixel.Objects;
 
 namespace PdfPixel.Imaging.Decoding;
 
@@ -11,8 +13,16 @@ namespace PdfPixel.Imaging.Decoding;
 /// </summary>
 internal abstract class PdfTiledImageDecoder : PdfImageDecoder
 {
-    protected PdfTiledImageDecoder(IPdfImage image, ILoggerFactory loggerFactory, PdfMemoryPool memoryPool, PdfImageCache imageCache)
-        : base(image, loggerFactory, memoryPool, imageCache.Tiles)
+    protected PdfTiledImageDecoder(
+        int width,
+        int height,
+        int bitsPerComponent,
+        PdfColorSpaceConverter? colorSpace,
+        PdfRange[]? decode,
+        ILoggerFactory loggerFactory,
+        PdfMemoryPool memoryPool,
+        PdfImageCache imageCache)
+        : base(width, height, bitsPerComponent, colorSpace, decode, loggerFactory, memoryPool, imageCache.Tiles)
     {
     }
 

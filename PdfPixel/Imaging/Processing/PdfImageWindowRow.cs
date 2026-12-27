@@ -22,7 +22,7 @@ internal sealed class PdfImageWindowRow : IDisposable
     public PdfImageWindowRow(PdfImageSampleInfo samples, in PdfIntegerRectangle window, bool invertsSamples, PdfMemoryPool memoryPool, int memoryCategory)
     {
         _invertsSamples = invertsSamples;
-        _pixelBits = samples.ComponentCount * samples.BitsPerComponent;
+        _pixelBits = samples.InputChannelCount * samples.BitsPerComponent;
         ColumnStart = window.Left;
         ColumnEnd = window.Right;
         RowStart = window.Top;

@@ -19,20 +19,20 @@ public sealed class PdfDecodedImageCache
     }
 
     /// <summary>
-    /// Keeps <paramref name="block"/>, decoded from <paramref name="image"/>, under <paramref name="key"/>, held until
+    /// Keeps <paramref name="block"/>, decoded by <paramref name="decoder"/>, under <paramref name="key"/>, held until
     /// <see cref="ReleaseDecoded"/>, first dropping the data used longest ago that keeps it from fitting
     /// <paramref name="capacity"/> bytes; the cache owns the block from now on.
     /// </summary>
-    internal void PutDecoded(IPdfImage image, in PdfImageCacheKey key, in PdfMemoryBlock block, long capacity)
-        => _blocks.Set(new DecodedKey(image, key), block, block.Length, capacity, acquire: true);
+    internal void PutDecoded(PdfImageDecoder decoder, in PdfImageCacheKey key, in PdfMemoryBlock block, long capacity)
+        => _blocks.Set(new DecodedKey(decoder, key), block, block.Length, capacity, acquire: true);
 
     /// <summary>
-    /// Returns the data decoded from <paramref name="image"/> kept under <paramref name="key"/>, held until
+    /// Returns the data decoded by <paramref name="decoder"/> kept under <paramref name="key"/>, held until
     /// <see cref="ReleaseDecoded"/>, or <see langword="null"/> when the cache no longer has it.
     /// </summary>
-    internal PdfMemoryBlock? AcquireDecoded(IPdfImage image, in PdfImageCacheKey key)
+    internal PdfMemoryBlock? AcquireDecoded(PdfImageDecoder decoder, in PdfImageCacheKey key)
     {
-        if (!_blocks.TryAcquire(new DecodedKey(image, key), out PdfMemoryBlock block))
+        if (!_blocks.TryAcquire(new DecodedKey(decoder, key), out PdfMemoryBlock block))
         {
             return null;
         }
@@ -41,10 +41,10 @@ public sealed class PdfDecodedImageCache
     }
 
     /// <summary>
-    /// Ends one hold of the data decoded from <paramref name="image"/> under <paramref name="key"/>: it is dropped once
+    /// Ends one hold of the data decoded by <paramref name="decoder"/> under <paramref name="key"/>: it is dropped once
     /// no decoder holds it.
     /// </summary>
-    internal void ReleaseDecoded(IPdfImage image, in PdfImageCacheKey key) => _blocks.Release(new DecodedKey(image, key));
+    internal void ReleaseDecoded(PdfImageDecoder decoder, in PdfImageCacheKey key) => _blocks.Release(new DecodedKey(decoder, key));
 
     /// <summary>
     /// Drops every piece of data kept.
@@ -52,27 +52,27 @@ public sealed class PdfDecodedImageCache
     internal void Clear() => _blocks.Clear();
 
     /// <summary>
-    /// Identifies a piece of data kept: the image it is decoded from and which data of it.
+    /// Identifies a piece of data kept: the decoder of its image and which data of it.
     /// </summary>
     private readonly struct DecodedKey : IEquatable<DecodedKey>
     {
-        public DecodedKey(IPdfImage image, in PdfImageCacheKey key)
+        public DecodedKey(PdfImageDecoder decoder, in PdfImageCacheKey key)
         {
-            Image = image;
+            Decoder = decoder;
             Key = key;
         }
 
-        public IPdfImage Image { get; }
+        public PdfImageDecoder Decoder { get; }
 
         public PdfImageCacheKey Key { get; }
 
         /// <inheritdoc />
-        public bool Equals(DecodedKey other) => ReferenceEquals(Image, other.Image) && Key == other.Key;
+        public bool Equals(DecodedKey other) => ReferenceEquals(Decoder, other.Decoder) && Key == other.Key;
 
         /// <inheritdoc />
         public override bool Equals(object? obj) => obj is DecodedKey other && Equals(other);
 
         /// <inheritdoc />
-        public override int GetHashCode() => HashCode.Combine(RuntimeHelpers.GetHashCode(Image), Key);
+        public override int GetHashCode() => HashCode.Combine(RuntimeHelpers.GetHashCode(Decoder), Key);
     }
 }

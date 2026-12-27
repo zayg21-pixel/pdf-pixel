@@ -31,7 +31,7 @@ internal static class ImageUtilities
     {
         byte[] png = File.ReadAllBytes(path);
         PngImageInfo info = PngImageInfo.Parse(png);
-        PngRowDecoder rows = new(info, png);
+        using PngRowDecoder rows = new(info, png, PngArrayAllocator.Instance);
 
         if (rows.ColorType != PngColorType.Truecolor
             || rows.ComponentCount != PngComponentCount

@@ -11,7 +11,7 @@ namespace PdfPixel.Imaging.Processing;
 /// </summary>
 internal sealed class PdfImageTileSelection
 {
-    private readonly IPdfImage _image;
+    private readonly PdfImageDecoder _decoder;
     private readonly PdfDecodedImageCache _cache;
     private readonly PdfMemoryPool _memoryPool;
     private readonly int _plane;
@@ -21,18 +21,18 @@ internal sealed class PdfImageTileSelection
 
     /// <summary>
     /// Initializes the selection of the tiles of <paramref name="samples"/> on <paramref name="grid"/>, of
-    /// <paramref name="plane"/> of <paramref name="image"/>, found in and decoded into <paramref name="cache"/>, the
+    /// <paramref name="plane"/> of <paramref name="decoder"/>, found in and decoded into <paramref name="cache"/>, the
     /// whole grid selected.
     /// </summary>
-    /// <param name="image">The image the tiles are decoded from.</param>
+    /// <param name="decoder">The decoder of the tiles, which identifies them in the cache.</param>
     /// <param name="cache">The cache the tiles are found in and put into.</param>
     /// <param name="memoryPool">The pool the tiles are rented from.</param>
     /// <param name="plane">The plane: 0 for the colors, 1 for an opacity channel decoded apart.</param>
     /// <param name="samples">The samples the tiles hold.</param>
     /// <param name="grid">The tile grid over the samples.</param>
-    public PdfImageTileSelection(IPdfImage image, PdfDecodedImageCache cache, PdfMemoryPool memoryPool, int plane, PdfImageSampleInfo samples, PdfTileInfo grid)
+    public PdfImageTileSelection(PdfImageDecoder decoder, PdfDecodedImageCache cache, PdfMemoryPool memoryPool, int plane, PdfImageSampleInfo samples, PdfTileInfo grid)
     {
-        _image = image;
+        _decoder = decoder;
         _cache = cache;
         _memoryPool = memoryPool;
         _plane = plane;
@@ -85,7 +85,7 @@ internal sealed class PdfImageTileSelection
             return true;
         }
 
-        PdfMemoryBlock? cached = _cache.AcquireDecoded(_image, GetKey(tileIndex));
+        PdfMemoryBlock? cached = _cache.AcquireDecoded(_decoder, GetKey(tileIndex));
 
         if (cached == null)
         {
@@ -142,7 +142,7 @@ internal sealed class PdfImageTileSelection
             throw new InvalidOperationException("The tile was not written.");
         }
 
-        _cache.PutDecoded(_image, GetKey(tileIndex), block.Value, _cacheCapacity);
+        _cache.PutDecoded(_decoder, GetKey(tileIndex), block.Value, _cacheCapacity);
         _tiles[tileIndex] = block.Value;
         _writtenTiles[tileIndex] = null;
     }
@@ -154,7 +154,7 @@ internal sealed class PdfImageTileSelection
     {
         if (_tiles[tileIndex] != null)
         {
-            _cache.ReleaseDecoded(_image, GetKey(tileIndex));
+            _cache.ReleaseDecoded(_decoder, GetKey(tileIndex));
             _tiles[tileIndex] = null;
         }
 
@@ -213,7 +213,7 @@ internal sealed class PdfImageTileSelection
         {
             if (_tiles[tileIndex] != null)
             {
-                _cache.ReleaseDecoded(_image, GetKey(tileIndex));
+                _cache.ReleaseDecoded(_decoder, GetKey(tileIndex));
                 _tiles[tileIndex] = null;
             }
         }

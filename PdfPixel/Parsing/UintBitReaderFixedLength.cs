@@ -6,8 +6,7 @@ using System.Runtime.InteropServices;
 namespace PdfPixel.Parsing;
 
 /// <summary>
-/// Efficiently reads fixed-width bit values from a byte array.
-/// Simplifies reading by always reading at exact boundaries.
+/// Efficiently reads consecutive bit values of one width from a byte array, most significant bit first.
 /// </summary>
 internal ref struct UintBitReaderFixedLength
 {
@@ -27,8 +26,7 @@ internal ref struct UintBitReaderFixedLength
     /// Initializes a new instance of the <see cref="UintBitReaderFixedLength"/> struct.
     /// </summary>
     /// <param name="data">The data to read from.</param>
-    /// <param name="bitCount">The bit width of each value (must be a power of 2, 1-32).</param>
-    /// <exception cref="ArgumentOutOfRangeException">Thrown if bitCount is not a power of 2 between 1 and 32.</exception>
+    /// <param name="bitCount">The bit width of each value, any from 1 to 32.</param>
     public UintBitReaderFixedLength(in ReadOnlySpan<byte> data, int bitCount)
         : this(data, bitCount, startBit: 0)
     {
@@ -38,7 +36,7 @@ internal ref struct UintBitReaderFixedLength
     /// Initializes a new instance of the <see cref="UintBitReaderFixedLength"/> struct.
     /// </summary>
     /// <param name="data">The data to read from.</param>
-    /// <param name="bitCount">The bit width of each value (must be a power of 2, 1-32).</param>
+    /// <param name="bitCount">The bit width of each value, any from 1 to 32.</param>
     /// <param name="startBit">Bit offset of the first value to read.</param>
     public UintBitReaderFixedLength(in ReadOnlySpan<byte> data, int bitCount, int startBit)
     {

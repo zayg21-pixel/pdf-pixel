@@ -335,7 +335,7 @@ internal sealed class PdfResourceDictionary
             {
                 if (GetXObject(name) is PdfImage image)
                 {
-                    AddSpotColorSpace(spotColorSpaces, image.ColorSpace);
+                    AddSpotColorSpace(spotColorSpaces, image.Decoder.ColorSpace);
                 }
             }
         }

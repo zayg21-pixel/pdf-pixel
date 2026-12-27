@@ -68,7 +68,7 @@ public sealed class PdfStreamImage : IPdfImage, IDisposable
         int[]? colorKeyMask = null,
         PdfColor? matte = null)
     {
-        Stream = new PdfObjectStream(streamDecoder, filters, data);
+        PdfObjectStream stream = new(streamDecoder, filters, data);
 
         if (loggerFactory == null)
         {
@@ -109,37 +109,17 @@ public sealed class PdfStreamImage : IPdfImage, IDisposable
 
         _data = data;
         _leaveOpen = leaveOpen;
-        Width = width;
-        Height = height;
-        BitsPerComponent = bitsPerComponent;
-        ColorSpace = colorSpace;
-        Decode = decode;
+        Decoder = PdfImageDecoder.Create(stream, width, height, bitsPerComponent, colorSpace, decode, maskKind, loggerFactory, memoryPool, imageCache);
         Interpolate = interpolate;
         RenderingIntent = renderingIntent;
         MaskKind = maskKind;
         MaskImage = maskImage;
         ColorKeyMask = colorKeyMask;
         Matte = matte;
-        Decoder = PdfImageDecoder.Create(this, loggerFactory, memoryPool, imageCache);
     }
 
     /// <inheritdoc />
-    public PdfObjectStream Stream { get; }
-
-    /// <inheritdoc />
-    public int Width { get; }
-
-    /// <inheritdoc />
-    public int Height { get; }
-
-    /// <inheritdoc />
-    public int BitsPerComponent { get; }
-
-    /// <inheritdoc />
-    public PdfColorSpaceConverter? ColorSpace { get; }
-
-    /// <inheritdoc />
-    public PdfRange[]? Decode { get; }
+    public PdfImageDecoder Decoder { get; }
 
     /// <inheritdoc />
     public bool Interpolate { get; }
@@ -158,9 +138,6 @@ public sealed class PdfStreamImage : IPdfImage, IDisposable
 
     /// <inheritdoc />
     public PdfColor? Matte { get; }
-
-    /// <inheritdoc />
-    public PdfImageDecoder Decoder { get; }
 
     /// <summary>
     /// Reads the inline image of the content stream <paramref name="context"/> reads from its <paramref name="entries"/> and
@@ -360,7 +337,7 @@ public sealed class PdfStreamImage : IPdfImage, IDisposable
     private static bool IsValidBitsPerComponent(int bitsPerComponent) => bitsPerComponent is 1 or 2 or 4 or 8 or 16;
 
     /// <inheritdoc />
-    public override string ToString() => $"{Width}x{Height} image";
+    public override string ToString() => $"{Decoder.Width}x{Decoder.Height} image";
 
     /// <summary>
     /// Closes the data, unless it is left open; the image can no longer be drawn.

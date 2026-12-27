@@ -11,8 +11,8 @@ namespace PdfPixel.Imaging.Processing.Pipeline;
 
 /// <summary>
 /// The row-processing steps of one image source, its colors, its mask or its stencil, around the resize to a
-/// destination size: color key and palette lookup on the codes, the resize to floats, and Decode, and the rows they
-/// produce.
+/// destination size: the channels, color key and palette lookup on the codes, the resize to floats, and Decode, and the
+/// rows they produce.
 /// </summary>
 public sealed class PdfImageSourceSteps
 {
@@ -421,15 +421,20 @@ public sealed class PdfImageSourceSteps
         => new(ChannelCount, CodeBitsPerComponent, horizontal, vertical);
 
     /// <summary>
-    /// Returns the steps of rows of <paramref name="width"/> samples: the color key and the palette lookup on the codes,
-    /// <paramref name="resizeSteps"/> from the codes to floats, the color key's alpha divided out, then Decode, or the
-    /// ranges of the palette's base color space.
+    /// Returns the steps of rows of <paramref name="width"/> samples: the components picked from the input channels, the
+    /// color key and the palette lookup on the codes, <paramref name="resizeSteps"/> from the codes to floats, the color
+    /// key's alpha divided out, then Decode, or the ranges of the palette's base color space.
     /// </summary>
     private IPdfImageRowProcessingStep[] CreateSteps(int width, IPdfImageRowProcessingStep[] resizeSteps)
     {
         List<IPdfImageRowProcessingStep> steps = [];
         bool hasColorKey = _colorKey != null;
         PdfRange[]? decode = _decode;
+
+        if (_samples.Channels != null && !AreInputChannels(_samples.Channels, _samples.InputChannelCount))
+        {
+            steps.Add(new PdfImageRowChannelMapStep(_samples.InputChannelCount, _samples.Channels, PdfImageSampleFormat.Integer, _samples.BitsPerComponent));
+        }
 
         if (_colorKey != null)
         {
@@ -455,6 +460,27 @@ public sealed class PdfImageSourceSteps
         }
 
         return steps.ToArray();
+    }
+
+    /// <summary>
+    /// Returns whether <paramref name="channels"/> are all the input channels, in order.
+    /// </summary>
+    private static bool AreInputChannels(int[] channels, int inputChannelCount)
+    {
+        if (channels.Length != inputChannelCount)
+        {
+            return false;
+        }
+
+        for (int index = 0; index < channels.Length; index++)
+        {
+            if (channels[index] != index)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>

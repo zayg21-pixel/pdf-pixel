@@ -1,8 +1,10 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Ccitt;
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
 using PdfPixel.Memory;
+using PdfPixel.Objects;
 using PdfPixel.Streams;
 using System;
 
@@ -10,31 +12,43 @@ namespace PdfPixel.Imaging.Decoding;
 
 internal sealed class CcittImageDecoder : PdfBitmapImageDecoder
 {
-    public CcittImageDecoder(IPdfImage image, ILoggerFactory loggerFactory, PdfMemoryPool memoryPool, PdfImageCache imageCache)
-        : base(image, loggerFactory, memoryPool, imageCache)
+    private readonly PdfObjectStream _stream;
+
+    public CcittImageDecoder(
+        PdfObjectStream stream,
+        int width,
+        int height,
+        int bitsPerComponent,
+        PdfColorSpaceConverter? colorSpace,
+        PdfRange[]? decode,
+        ILoggerFactory loggerFactory,
+        PdfMemoryPool memoryPool,
+        PdfImageCache imageCache)
+        : base(width, height, bitsPerComponent, colorSpace, decode, loggerFactory, memoryPool, imageCache)
     {
+        _stream = stream;
     }
 
     protected override PdfIntegerSize GetSampleSize()
     {
-        PdfCcittFaxDecodeParameters? parameters = GetDecodeParameters<PdfCcittFaxDecodeParameters>();
-        int columns = parameters?.Columns ?? Image.Width;
-        int rows = parameters?.Rows ?? Image.Height;
+        PdfCcittFaxDecodeParameters? parameters = _stream.GetDecodeParameters<PdfCcittFaxDecodeParameters>();
+        int columns = parameters?.Columns ?? Width;
+        int rows = parameters?.Rows ?? Height;
 
         return new PdfIntegerSize(columns, rows);
     }
 
     protected override PdfMemoryBlock DecodeBitmap(PdfImageSampleInfo samples, IPdfExecutionObserver? observer)
     {
-        using PdfMemoryBlock encodedBlock = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.ImageStreams, expectedLength: null, observer);
+        using PdfMemoryBlock encodedBlock = _stream.DecodeAsMemory((int)PdfMemoryCategory.ImageStreams, expectedLength: null, observer);
         ReadOnlyMemory<byte> encodedData = encodedBlock.Segment;
 
         if (encodedData.IsEmpty)
         {
-            throw new InvalidOperationException($"CCITT image data is empty ({Image}).");
+            throw new InvalidOperationException("CCITT image data is empty.");
         }
 
-        PdfCcittFaxDecodeParameters? parameters = GetDecodeParameters<PdfCcittFaxDecodeParameters>();
+        PdfCcittFaxDecodeParameters? parameters = _stream.GetDecodeParameters<PdfCcittFaxDecodeParameters>();
         int k = GetK(parameters?.CompressionScheme ?? PdfCcittCompressionScheme.Group3OneDimensional);
         bool endOfLine = parameters?.EndOfLine ?? false;
         bool byteAlign = parameters?.EncodedByteAlign ?? false;
@@ -68,7 +82,7 @@ internal sealed class CcittImageDecoder : PdfBitmapImageDecoder
 
         if (decodedRowCount < rows)
         {
-            Logger.LogWarning("CCITT row decoder ended early at image row {Row} ({Image}).", decodedRowCount, Image);
+            Logger.LogWarning("CCITT row decoder ended early at image row {Row}.", decodedRowCount);
         }
 
         return data;

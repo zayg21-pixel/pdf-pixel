@@ -375,13 +375,13 @@ internal static class PdfImagePixelDecoder
     /// </summary>
     private static PdfIntegerSize GetOutputSize(IPdfImage image, IPdfImage? maskImage, PdfIntegerSize? maximumSize)
     {
-        int width = image.Width;
-        int height = image.Height;
+        int width = image.Decoder.Width;
+        int height = image.Decoder.Height;
 
         if (maskImage != null)
         {
-            width = Math.Max(width, maskImage.Width);
-            height = Math.Max(height, maskImage.Height);
+            width = Math.Max(width, maskImage.Decoder.Width);
+            height = Math.Max(height, maskImage.Decoder.Height);
         }
 
         if (maximumSize == null)

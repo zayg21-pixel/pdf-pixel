@@ -43,6 +43,7 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
     private readonly object _documentLocker = new();
     private readonly PdfDocumentReader _reader;
     private readonly ObservableLoggerFactory _loggerFactory;
+    private readonly PdfCanvasResources _canvasResources;
     private readonly DocumentActionHandler _actionHandler;
     private readonly object _logMessagesLock = new();
 
@@ -75,6 +76,7 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
         _actionHandler = new DocumentActionHandler(this, openTab, _loggerFactory.CreateLogger<DocumentActionHandler>());
         _fontSubstitutor = PdfFontSubstitutorFactory.Create(_loggerFactory);
         _reader = new PdfDocumentReader(_loggerFactory, _fontSubstitutor, _memoryPool);
+        _canvasResources = new PdfCanvasResources(_loggerFactory, _memoryPool);
 
         PanelInterface = new PdfPanelInterface { OnPanelRendered = OnPanelRendered };
         RotatePageCommand = new RelayCommand(RotatePage);
@@ -343,7 +345,7 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
         PdfPaint defaultPaint = CreateOverlayPaint(0x21 / 255f, 0x23 / 255f, 0x2B / 255f);
         PdfPaint accentPaint = CreateOverlayPaint(0x46 / 255f, 0x95 / 255f, 0xEB / 255f);
 
-        PdfCanvas canvas = new(surface);
+        PdfCanvas canvas = new(surface, _canvasResources);
         canvas.Save();
         canvas.Concat(PdfMatrix.CreateScaleTranslation(0.5f, 0.5f, frame.PanelSize.Width - 58, frame.PanelSize.Height - 48));
 
@@ -536,6 +538,7 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
     {
         CloseDocument();
         _fontSubstitutor.Dispose();
+        _canvasResources.Dispose();
         _memoryPool.Dispose();
     }
 }

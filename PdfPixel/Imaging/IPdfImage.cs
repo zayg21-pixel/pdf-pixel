@@ -1,46 +1,17 @@
 using PdfPixel.Color;
-using PdfPixel.Color.ColorSpace;
 using PdfPixel.Imaging.Decoding;
-using PdfPixel.Objects;
-using PdfPixel.Streams;
 
 namespace PdfPixel.Imaging;
 
 /// <summary>
-/// An image: its encoded samples, how they are drawn and what masks them.
+/// An image: the decoder of its samples, how they are drawn and what masks them.
 /// </summary>
 public interface IPdfImage
 {
     /// <summary>
-    /// Gets the encoded samples.
+    /// Gets the decoder of the samples, which holds their size and color space.
     /// </summary>
-    PdfObjectStream Stream { get; }
-
-    /// <summary>
-    /// Gets the width in pixels.
-    /// </summary>
-    int Width { get; }
-
-    /// <summary>
-    /// Gets the height in pixels.
-    /// </summary>
-    int Height { get; }
-
-    /// <summary>
-    /// Gets the number of bits per color component.
-    /// </summary>
-    int BitsPerComponent { get; }
-
-    /// <summary>
-    /// Gets the color space of the samples, or <see langword="null"/> for a stencil mask and when the image declares
-    /// none; the samples are then in the color space their data defines.
-    /// </summary>
-    PdfColorSpaceConverter? ColorSpace { get; }
-
-    /// <summary>
-    /// Gets the range each component is decoded to, or <see langword="null"/> for the defaults of the color space.
-    /// </summary>
-    PdfRange[]? Decode { get; }
+    PdfImageDecoder Decoder { get; }
 
     /// <summary>
     /// Gets whether the image asks to be interpolated where it is enlarged.
@@ -64,7 +35,7 @@ public interface IPdfImage
     IPdfImage? MaskImage { get; }
 
     /// <summary>
-    /// Gets the minimum and maximum code of each component masked out, before <see cref="Decode"/>, or
+    /// Gets the minimum and maximum code of each component masked out, before <see cref="PdfImageDecoder.Decode"/>, or
     /// <see langword="null"/> when none is.
     /// </summary>
     int[]? ColorKeyMask { get; }
@@ -74,9 +45,4 @@ public interface IPdfImage
     /// <see langword="null"/> when they are not.
     /// </summary>
     PdfColor? Matte { get; }
-
-    /// <summary>
-    /// Gets the decoder of the samples.
-    /// </summary>
-    PdfImageDecoder Decoder { get; }
 }

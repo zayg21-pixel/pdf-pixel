@@ -1,9 +1,14 @@
+using PdfPixel.Canvas.Imaging;
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging;
+using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Memory;
 using PdfPixel.Shading;
 using System;
+using System.IO;
 
 namespace PdfPixel.Canvas;
 
@@ -14,12 +19,98 @@ namespace PdfPixel.Canvas;
 public sealed class PdfCanvas
 {
     private readonly IPdfCommandProcessor _processor;
+    private readonly PdfCanvasResources _resources;
 
     /// <summary>
     /// Initializes a canvas over <paramref name="processor"/>.
     /// </summary>
     /// <param name="processor">The processor that receives what is drawn, in its current user space.</param>
-    public PdfCanvas(IPdfCommandProcessor processor) => _processor = processor ?? throw new ArgumentNullException(nameof(processor));
+    /// <param name="resources">The resources of what the canvas creates, kept by the caller.</param>
+    public PdfCanvas(IPdfCommandProcessor processor, PdfCanvasResources resources)
+    {
+        _processor = processor ?? throw new ArgumentNullException(nameof(processor));
+        _resources = resources ?? throw new ArgumentNullException(nameof(resources));
+    }
+
+    /// <summary>
+    /// Creates an image from the image file in <paramref name="data"/>.
+    /// </summary>
+    /// <param name="data">The file, read from the position of the stream to its end and copied; the stream stays open.</param>
+    /// <param name="format">The format of the file.</param>
+    /// <param name="options">How the image is drawn; <see langword="null"/> for the defaults.</param>
+    /// <returns>The image, disposed by the caller.</returns>
+    /// <exception cref="PdfCanvasException">The file is not a valid image of <paramref name="format"/>.</exception>
+    public PdfCanvasImage CreateImage(Stream data, PdfCanvasImageFormat format, PdfCanvasImageOptions? options = null)
+    {
+        if (data == null)
+        {
+            throw new ArgumentNullException(nameof(data));
+        }
+
+        PdfMemoryBlockStream file = CopyToMemory(data);
+
+        try
+        {
+            return CreateImage(file, format, options);
+        }
+        catch
+        {
+            file.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Creates an image from the image file in <paramref name="data"/>, without copying it.
+    /// </summary>
+    /// <param name="data">The whole file, owned by the image on successful loading.</param>
+    /// <param name="format">The format of the file.</param>
+    /// <param name="options">How the image is drawn; <see langword="null"/> for the defaults.</param>
+    /// <returns>The image, disposed by the caller.</returns>
+    /// <exception cref="PdfCanvasException">The file is not a valid image of <paramref name="format"/>.</exception>
+    public PdfCanvasImage CreateImage(PdfMemoryBlockStream data, PdfCanvasImageFormat format, PdfCanvasImageOptions? options = null)
+    {
+        if (data == null)
+        {
+            throw new ArgumentNullException(nameof(data));
+        }
+
+        PdfCanvasImageOptions imageOptions = options ?? new PdfCanvasImageOptions();
+
+        return format switch
+        {
+            PdfCanvasImageFormat.Jpeg => new PdfCanvasJpegLoader(_resources).Load(data, imageOptions),
+            PdfCanvasImageFormat.Jpeg2000 => new PdfCanvasJpeg2000Loader(_resources).Load(data, imageOptions),
+            PdfCanvasImageFormat.Png => new PdfCanvasPngLoader(_resources).Load(data, imageOptions),
+            _ => throw new ArgumentOutOfRangeException(nameof(format), format, "The image format is not valid.")
+        };
+    }
+
+    /// <summary>
+    /// Creates an image of <paramref name="samples"/>, without copying them: they are read each time the image is drawn.
+    /// </summary>
+    /// <param name="samples">The pixels, integers of 1 to 16 bits: every component of <paramref name="colorSpace"/> and, when they have one, an alpha channel, in any order.</param>
+    /// <param name="colorSpace">The color space of the pixels.</param>
+    /// <param name="options">How the image is drawn; <see langword="null"/> for the defaults.</param>
+    /// <returns>The image, disposed by the caller.</returns>
+    /// <exception cref="ArgumentException">The samples are empty or floats, or their channels are not those of <paramref name="colorSpace"/>.</exception>
+    public PdfCanvasImage CreateImage(PdfImageSamples samples, PdfColorSpaceConverter colorSpace, PdfCanvasImageOptions? options = null)
+    {
+        if (samples == null)
+        {
+            throw new ArgumentNullException(nameof(samples));
+        }
+
+        if (colorSpace == null)
+        {
+            throw new ArgumentNullException(nameof(colorSpace));
+        }
+
+        PdfCanvasImageOptions imageOptions = options ?? new PdfCanvasImageOptions();
+        PdfCanvasSamplesDecoder decoder = new(samples, colorSpace, _resources.LoggerFactory, _resources.MemoryPool, _resources.ImageCache);
+
+        return new PdfCanvasImage(decoder, file: null, imageOptions.Interpolate, decoder.MaskKind);
+    }
 
     /// <summary>
     /// Saves the current matrix, clip and drawing state, restored by the matching <see cref="Restore"/>.
@@ -43,22 +134,6 @@ public sealed class PdfCanvas
     /// <param name="path">The path.</param>
     /// <param name="paint">The paint the path is drawn with.</param>
     public void DrawPath(PdfPath path, PdfPaint paint) => _processor.Process(new DrawPathCommand(path, paint));
-
-    /// <summary>
-    /// Draws <paramref name="image"/> upright, stretched over <paramref name="destination"/>.
-    /// </summary>
-    /// <param name="image">The image.</param>
-    /// <param name="destination">The rectangle the image fills.</param>
-    /// <param name="paint">The paint the image is drawn with.</param>
-    public void DrawImage(PdfCanvasImage image, in PdfRectangle destination, PdfPaint paint)
-    {
-        if (image == null)
-        {
-            throw new ArgumentNullException(nameof(image));
-        }
-
-        DrawImage(image.Image, destination, paint);
-    }
 
     /// <summary>
     /// Draws <paramref name="image"/> upright, stretched over <paramref name="destination"/>. A stencil mask is painted in
@@ -92,4 +167,19 @@ public sealed class PdfCanvas
     /// </summary>
     /// <param name="recording">The recorded commands.</param>
     public void DrawRecording(PdfCommandRecorder recording) => _processor.Process(new DrawGroupCommand(recording));
+
+    private PdfMemoryBlockStream CopyToMemory(Stream data)
+    {
+        int initialLength = 0;
+
+        if (data.CanSeek)
+        {
+            initialLength = (int)Math.Min(data.Length - data.Position, int.MaxValue);
+        }
+
+        using PdfMemoryBlockWriter writer = new(_resources.MemoryPool, initialLength, (int)PdfMemoryCategory.ImageStreams);
+        writer.ReadFrom(data, observer: null);
+
+        return new PdfMemoryBlockStream(writer.Detach());
+    }
 }

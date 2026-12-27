@@ -3,6 +3,7 @@ using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
 using PdfPixel.Memory;
+using PdfPixel.Objects;
 using System;
 
 namespace PdfPixel.Imaging.Decoding;
@@ -16,8 +17,16 @@ internal abstract class PdfBitmapImageDecoder : PdfImageDecoder
     private PdfImageSampleInfo? _sampleInfo;
     private PdfMemoryBlock? _bitmap;
 
-    protected PdfBitmapImageDecoder(IPdfImage image, ILoggerFactory loggerFactory, PdfMemoryPool memoryPool, PdfImageCache imageCache)
-        : base(image, loggerFactory, memoryPool, imageCache.WholeImages)
+    protected PdfBitmapImageDecoder(
+        int width,
+        int height,
+        int bitsPerComponent,
+        PdfColorSpaceConverter? colorSpace,
+        PdfRange[]? decode,
+        ILoggerFactory loggerFactory,
+        PdfMemoryPool memoryPool,
+        PdfImageCache imageCache)
+        : base(width, height, bitsPerComponent, colorSpace, decode, loggerFactory, memoryPool, imageCache.WholeImages)
     {
     }
 
@@ -36,19 +45,19 @@ internal abstract class PdfBitmapImageDecoder : PdfImageDecoder
         {
             PdfColorSpaceConverter colorSpace = ResolveColorSpace(PdfDeviceGrayColorSpaceConverter.Instance);
 
-            _sampleInfo = new PdfImageSampleInfo(GetSampleSize(), descaleFactor: 1, Image.BitsPerComponent, componentCount: 1, colorSpace, Image.Decode);
+            _sampleInfo = new PdfImageSampleInfo(GetSampleSize(), descaleFactor: 1, BitsPerComponent, componentCount: 1, colorSpace, Decode);
         }
 
         if (_bitmap == null)
         {
-            _bitmap = DecodedCache.AcquireDecoded(Image, PdfImageCacheKey.WholeImage);
+            _bitmap = DecodedCache.AcquireDecoded(this, PdfImageCacheKey.WholeImage);
         }
 
         if (_bitmap == null)
         {
             PdfMemoryBlock bitmap = DecodeBitmap(_sampleInfo, observer);
 
-            DecodedCache.PutDecoded(Image, PdfImageCacheKey.WholeImage, bitmap, cacheParameters.WholeImageCacheCapacity);
+            DecodedCache.PutDecoded(this, PdfImageCacheKey.WholeImage, bitmap, cacheParameters.WholeImageCacheCapacity);
             _bitmap = bitmap;
         }
 
@@ -80,7 +89,7 @@ internal abstract class PdfBitmapImageDecoder : PdfImageDecoder
     {
         if (_bitmap != null)
         {
-            DecodedCache.ReleaseDecoded(Image, PdfImageCacheKey.WholeImage);
+            DecodedCache.ReleaseDecoded(this, PdfImageCacheKey.WholeImage);
             _bitmap = null;
         }
     }

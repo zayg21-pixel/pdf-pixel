@@ -417,7 +417,7 @@ public class TiffDecodingTests
     {
         byte[] data = File.ReadAllBytes(goldenPath);
         PngImageInfo info = PngImageInfo.Parse(data);
-        PngRowDecoder decoder = new(info, data);
+        using PngRowDecoder decoder = new(info, data, PngArrayAllocator.Instance);
 
         byte[] rowBuffer = new byte[decoder.RowBytes];
         byte[] pixels = new byte[decoder.Width * decoder.Height * BytesPerPixel];

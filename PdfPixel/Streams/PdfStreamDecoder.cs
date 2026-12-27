@@ -85,18 +85,16 @@ public sealed class PdfStreamDecoder
             PdfStreamFilter streamFilter = filters[filterIndex];
             PdfFilterType filter = streamFilter.Filter;
 
+            if (IsImageFilter(filter))
+            {
+                return current;
+            }
+
             switch (filter)
             {
                 case PdfFilterType.Unknown:
                 {
                     break;
-                }
-                case PdfFilterType.DCTDecode:
-                case PdfFilterType.JPXDecode:
-                case PdfFilterType.JBIG2Decode:
-                case PdfFilterType.CCITTFaxDecode:
-                {
-                    return current;
                 }
                 case PdfFilterType.FlateDecode:
                 {
@@ -144,6 +142,12 @@ public sealed class PdfStreamDecoder
 
         return current;
     }
+
+    /// <summary>
+    /// Returns whether <paramref name="filter"/> encodes an image, which the image decoders decode instead of this one.
+    /// </summary>
+    internal static bool IsImageFilter(PdfFilterType filter)
+        => filter is PdfFilterType.DCTDecode or PdfFilterType.JPXDecode or PdfFilterType.JBIG2Decode or PdfFilterType.CCITTFaxDecode;
 
     /// <summary>
     /// Extracts the filter chain from a stream dictionary.

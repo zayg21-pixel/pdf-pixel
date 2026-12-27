@@ -39,7 +39,7 @@ internal sealed class PdfImageRenderer
             throw new ArgumentNullException(nameof(state));
         }
 
-        if (pdfImage == null || pdfImage.Width <= 0 || pdfImage.Height <= 0)
+        if (pdfImage == null || pdfImage.Decoder.Width <= 0 || pdfImage.Decoder.Height <= 0)
         {
             return;
         }

@@ -7,7 +7,7 @@ namespace PdfPixel.Parsing;
 /// <summary>
 /// Bit writer for packing unsigned sample values into a destination span (MSB-first within byte).
 /// Buffers up to 64 bits internally and flushes 8 bytes at a time. Caller must call
-/// <see cref="Flush"/> after the last write. Bit widths must be a power of 2, 1-32.
+/// <see cref="Flush"/> after the last write. Values can be of any width from 1 to 32 bits.
 /// </summary>
 internal ref struct UintBitWriter
 {
@@ -21,33 +21,24 @@ internal ref struct UintBitWriter
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteBits(int count, uint value)
     {
-        _buffer |= (ulong)value << (64 - _bufferedBits - count);
-        _bufferedBits += count;
-        if (_bufferedBits == 64)
-        {
-            WriteBuffer();
-        }
-    }
+        int remainingBits = 64 - _bufferedBits - count;
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void Write8Bits(byte value)
-    {
-        _buffer |= (ulong)value << (56 - _bufferedBits);
-        _bufferedBits += 8;
-        if (_bufferedBits == 64)
+        if (remainingBits > 0)
         {
-            WriteBuffer();
+            _buffer |= (ulong)value << remainingBits;
+            _bufferedBits += count;
         }
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void Write16Bits(ushort value)
-    {
-        _buffer |= (ulong)value << (48 - _bufferedBits);
-        _bufferedBits += 16;
-        if (_bufferedBits == 64)
+        else
         {
+            _buffer |= (ulong)value >> -remainingBits;
             WriteBuffer();
+
+            // The bits of the value past the 64 written start the next buffer.
+            if (remainingBits < 0)
+            {
+                _buffer = (ulong)value << (64 + remainingBits);
+                _bufferedBits = -remainingBits;
+            }
         }
     }
 

@@ -4,6 +4,7 @@ using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
 using PdfPixel.Jpeg;
 using PdfPixel.Memory;
+using PdfPixel.Objects;
 using PdfPixel.Streams;
 using System;
 using System.Collections.Generic;
@@ -14,15 +15,31 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
 {
     private const int MaxDescaleFactor = 8;
 
+    private readonly PdfObjectStream _stream;
+
+    private PdfMemoryBlock? _encodedData;
     private JpegHeader? _header;
     private PdfImageSampleInfo? _sampleInfo;
     private int _descaleFactor;
     private IJpegDecoder? _jpegRowDecoder;
 
-    public JpegImageDecoder(IPdfImage image, ILoggerFactory loggerFactory, PdfMemoryPool memoryPool, PdfImageCache imageCache)
-        : base(image, loggerFactory, memoryPool, imageCache)
+    public JpegImageDecoder(
+        PdfObjectStream stream,
+        int width,
+        int height,
+        int bitsPerComponent,
+        PdfColorSpaceConverter? colorSpace,
+        PdfRange[]? decode,
+        ILoggerFactory loggerFactory,
+        PdfMemoryPool memoryPool,
+        PdfImageCache imageCache)
+        : base(width, height, bitsPerComponent, colorSpace, decode, loggerFactory, memoryPool, imageCache)
     {
+        _stream = stream;
     }
+
+    /// <inheritdoc />
+    protected override int? AlphaChannel => null;
 
     protected override PdfImageSampleInfo SelectDecodedSamples(in PdfIntegerSize targetSize, IPdfExecutionObserver? observer)
     {
@@ -35,7 +52,7 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
         {
             PdfIntegerSize decodedSize = new(Descale(sampleSize.Width, descaleFactor), Descale(sampleSize.Height, descaleFactor));
 
-            _sampleInfo = new PdfImageSampleInfo(decodedSize, descaleFactor, Image.BitsPerComponent, colorSpace.Components, colorSpace, Image.Decode);
+            _sampleInfo = new PdfImageSampleInfo(decodedSize, descaleFactor, BitsPerComponent, colorSpace.Components, colorSpace, Decode);
             _descaleFactor = descaleFactor;
         }
 
@@ -47,7 +64,7 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
         JpegHeader header = EnsureHeader(observer);
         List<PdfIntegerRectangle> mappedRegions = MapRegionsToStoredGrid(regions, _descaleFactor);
 
-        _jpegRowDecoder = CreateJpegDecoder(GetDecodedStream(observer), header, _descaleFactor, ToJpegRegions(mappedRegions), observer);
+        _jpegRowDecoder = CreateJpegDecoder(GetEncodedData(observer), header, _descaleFactor, ToJpegRegions(mappedRegions), observer);
     }
 
     public override bool TryReadRow(in Span<byte> destination, IPdfExecutionObserver? observer)
@@ -59,13 +76,34 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
 
         if (!_jpegRowDecoder.TryReadRow(destination))
         {
-            throw new InvalidOperationException($"JPEG decode failed ({Image}).");
+            throw new InvalidOperationException("JPEG decode failed.");
         }
 
         return true;
     }
 
     public override void EndRows() => _jpegRowDecoder = null;
+
+    /// <inheritdoc />
+    protected override void DropSamples()
+    {
+        base.DropSamples();
+        _encodedData?.Dispose();
+        _encodedData = null;
+    }
+
+    /// <summary>
+    /// Returns the JPEG data, held until the samples are released.
+    /// </summary>
+    private ReadOnlyMemory<byte> GetEncodedData(IPdfExecutionObserver? observer)
+    {
+        if (_encodedData == null)
+        {
+            _encodedData = _stream.DecodeAsMemory((int)PdfMemoryCategory.ImageStreams, expectedLength: null, observer);
+        }
+
+        return _encodedData.Value.Segment;
+    }
 
     private JpegHeader EnsureHeader(IPdfExecutionObserver? observer)
     {
@@ -74,11 +112,11 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
             return _header;
         }
 
-        var header = JpegHeader.Parse(GetDecodedStream(observer).Span);
+        var header = JpegHeader.Parse(GetEncodedData(observer).Span);
 
         if (header == null || header.ContentOffset < 0)
         {
-            throw new InvalidOperationException($"JPEG header is invalid ({Image}).");
+            throw new InvalidOperationException("JPEG header is invalid.");
         }
 
         _header = header;
@@ -93,7 +131,7 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
         // dictionary's height have no entropy-coded data behind them, so decoding up to a larger
         // SOF height yields blank rows and stretches the tile grid over them. The width stays the
         // SOF's, because it is the stride the row decoder writes and the row buffer must hold it.
-        int decodedHeight = Math.Min(header.Height, Image.Height);
+        int decodedHeight = Math.Min(header.Height, Height);
 
         return new PdfIntegerSize(header.Width, decodedHeight);
     }
@@ -126,7 +164,7 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
         {
             return JpegYccMode.Default;
         }
-        else if (GetDecodeParameters<PdfDctDecodeParameters>()?.ColorTransform is PdfDctColorTransform colorTransform)
+        else if (_stream.GetDecodeParameters<PdfDctDecodeParameters>()?.ColorTransform is PdfDctColorTransform colorTransform)
         {
             return (colorTransform == PdfDctColorTransform.None) ? JpegYccMode.NoYcc : JpegYccMode.ForceYcc;
         }

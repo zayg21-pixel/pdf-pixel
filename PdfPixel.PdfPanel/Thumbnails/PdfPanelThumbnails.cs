@@ -272,18 +272,16 @@ public sealed class PdfPanelThumbnails : IDisposable
     /// </summary>
     private PdfSize GetDecodedSize(PdfImage pageThumbnail)
     {
-        float scale = Math.Min(
-            (float)_renderMaximumSize.Width / pageThumbnail.Width,
-            (float)_renderMaximumSize.Height / pageThumbnail.Height);
+        int width = pageThumbnail.Decoder.Width;
+        int height = pageThumbnail.Decoder.Height;
+        float scale = Math.Min((float)_renderMaximumSize.Width / width, (float)_renderMaximumSize.Height / height);
 
         if (scale >= 1)
         {
-            return new PdfSize(pageThumbnail.Width, pageThumbnail.Height);
+            return new PdfSize(width, height);
         }
 
-        return new PdfSize(
-            Math.Max(1, (int)(pageThumbnail.Width * scale)),
-            Math.Max(1, (int)(pageThumbnail.Height * scale)));
+        return new PdfSize(Math.Max(1, (int)(width * scale)), Math.Max(1, (int)(height * scale)));
     }
 
     /// <inheritdoc />

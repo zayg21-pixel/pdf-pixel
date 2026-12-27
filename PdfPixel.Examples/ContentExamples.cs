@@ -154,7 +154,7 @@ internal static class ContentExamples
             // /Alt of the /Span marked content or the structure element around the image.
             string description = entry.AlternateDescription?.DecodePdfString() ?? "no alternate description";
 
-            Console.WriteLine($"[Content]   {image.Width}x{image.Height} image, {description} -> {ExamplePaths.Relative(outputPath)}");
+            Console.WriteLine($"[Content]   {image.Decoder.Width}x{image.Decoder.Height} image, {description} -> {ExamplePaths.Relative(outputPath)}");
         }
     }
 }

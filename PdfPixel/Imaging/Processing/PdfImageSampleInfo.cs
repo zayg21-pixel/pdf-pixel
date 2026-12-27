@@ -18,13 +18,17 @@ public sealed class PdfImageSampleInfo
     /// <param name="componentCount">The number of color components of a sample.</param>
     /// <param name="colorSpace">The color space of the samples.</param>
     /// <param name="decode">The range each component is decoded to, or null for the defaults of the color space.</param>
+    /// <param name="channels">The index of the input channel each component is taken from, or null when the input channels are the components, in order.</param>
+    /// <param name="inputChannelCount">The number of channels of a sample in the rows read from the decoder, or null for the number of components.</param>
     public PdfImageSampleInfo(
         in PdfIntegerSize size,
         int descaleFactor,
         int bitsPerComponent,
         int componentCount,
         PdfColorSpaceConverter colorSpace,
-        PdfRange[]? decode)
+        PdfRange[]? decode,
+        int[]? channels = null,
+        int? inputChannelCount = null)
     {
         Decode = decode;
         Size = size;
@@ -32,6 +36,8 @@ public sealed class PdfImageSampleInfo
         BitsPerComponent = bitsPerComponent;
         ComponentCount = componentCount;
         ColorSpace = colorSpace;
+        Channels = channels;
+        InputChannelCount = inputChannelCount ?? componentCount;
     }
 
     /// <summary>
@@ -65,7 +71,19 @@ public sealed class PdfImageSampleInfo
     public PdfRange[]? Decode { get; }
 
     /// <summary>
-    /// Returns the number of bytes of a row of <paramref name="width"/> samples, packed from bit 0.
+    /// Gets the index of the input channel each component is taken from, or <see langword="null"/> when the input
+    /// channels are the components, in order.
     /// </summary>
-    public int GetRowStride(int width) => ((width * ComponentCount * BitsPerComponent) + 7) / 8;
+    public int[]? Channels { get; }
+
+    /// <summary>
+    /// Gets the number of channels of a sample in the rows read from the decoder, its components among them.
+    /// </summary>
+    public int InputChannelCount { get; }
+
+    /// <summary>
+    /// Returns the number of bytes of a row of <paramref name="width"/> samples with all their input channels, packed
+    /// from bit 0.
+    /// </summary>
+    public int GetRowStride(int width) => ((width * InputChannelCount * BitsPerComponent) + 7) / 8;
 }

@@ -114,7 +114,7 @@ public class PngWriterTests
     /// </summary>
     private static (byte[] Samples, int RowBytes) ReadSamples(PngImageInfo info, byte[] data)
     {
-        PngRowDecoder decoder = new(info, data);
+        using PngRowDecoder decoder = new(info, data, PngArrayAllocator.Instance);
         var samples = new byte[decoder.RowBytes * decoder.Height];
 
         for (int row = 0; row < decoder.Height; row++)

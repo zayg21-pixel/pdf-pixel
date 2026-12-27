@@ -1,8 +1,10 @@
 using Microsoft.Extensions.Logging;
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging.Processing;
 using PdfPixel.Jbig2;
 using PdfPixel.Memory;
+using PdfPixel.Objects;
 using PdfPixel.Streams;
 using System;
 using System.Collections.Generic;
@@ -11,9 +13,21 @@ namespace PdfPixel.Imaging.Decoding;
 
 internal sealed class Jbig2ImageDecoder : PdfBitmapImageDecoder
 {
-    public Jbig2ImageDecoder(IPdfImage image, ILoggerFactory loggerFactory, PdfMemoryPool memoryPool, PdfImageCache imageCache)
-        : base(image, loggerFactory, memoryPool, imageCache)
+    private readonly PdfObjectStream _stream;
+
+    public Jbig2ImageDecoder(
+        PdfObjectStream stream,
+        int width,
+        int height,
+        int bitsPerComponent,
+        PdfColorSpaceConverter? colorSpace,
+        PdfRange[]? decode,
+        ILoggerFactory loggerFactory,
+        PdfMemoryPool memoryPool,
+        PdfImageCache imageCache)
+        : base(width, height, bitsPerComponent, colorSpace, decode, loggerFactory, memoryPool, imageCache)
     {
+        _stream = stream;
     }
 
     /// <inheritdoc />
@@ -22,24 +36,24 @@ internal sealed class Jbig2ImageDecoder : PdfBitmapImageDecoder
     /// </remarks>
     protected override bool IsBitmapComplemented => true;
 
-    protected override PdfIntegerSize GetSampleSize() => new(Image.Width, Image.Height);
+    protected override PdfIntegerSize GetSampleSize() => new(Width, Height);
 
     /// <summary>
     /// Decodes the page into a block.
     /// </summary>
     protected override PdfMemoryBlock DecodeBitmap(PdfImageSampleInfo samples, IPdfExecutionObserver? observer)
     {
-        using PdfMemoryBlock imageBlock = Image.Stream.DecodeAsMemory((int)PdfMemoryCategory.ImageStreams, expectedLength: null, observer);
+        using PdfMemoryBlock imageBlock = _stream.DecodeAsMemory((int)PdfMemoryCategory.ImageStreams, expectedLength: null, observer);
         ReadOnlySpan<byte> imageData = imageBlock.Span;
 
         if (imageData.IsEmpty)
         {
-            throw new InvalidOperationException($"JBIG2 image data is empty ({Image}).");
+            throw new InvalidOperationException("JBIG2 image data is empty.");
         }
 
-        Jbig2SegmentCache? globalCache = GetDecodeParameters<PdfJbig2DecodeParameters>()?.Jbig2Globals?.GetSegments();
+        Jbig2SegmentCache? globalCache = _stream.GetDecodeParameters<PdfJbig2DecodeParameters>()?.Jbig2Globals?.GetSegments();
         Jbig2PageDecoder pageDecoder = new();
-        Jbig2Page page = pageDecoder.ReadPage(imageData, Image.Width, Image.Height);
+        Jbig2Page page = pageDecoder.ReadPage(imageData, Width, Height);
         PdfMemoryBlock bitmap = MemoryPool.Rent(page.Stride * page.Height, (int)PdfMemoryCategory.WholeImages);
 
         try

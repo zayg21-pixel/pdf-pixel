@@ -378,7 +378,7 @@ public class PngDecodingTests
     /// </summary>
     internal static DecodedImage Decode(PngImageInfo info, byte[] data, int descaleFactor)
     {
-        PngRowDecoder decoder = new(info, data, descaleFactor);
+        using PngRowDecoder decoder = new(info, data, PngArrayAllocator.Instance, descaleFactor);
 
         byte[] rowBuffer = new byte[decoder.RowBytes];
         byte[] pixels = new byte[decoder.Width * decoder.Height * BytesPerPixel];
