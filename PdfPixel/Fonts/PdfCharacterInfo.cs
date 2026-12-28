@@ -5,7 +5,7 @@ namespace PdfPixel.Fonts;
 /// <summary>
 /// Holds all resolved information for a single PDF character code.
 /// </summary>
-public struct PdfCharacterInfo
+public readonly struct PdfCharacterInfo
 {
     /// <summary>
     /// Creates a PdfCharacterInfo for a single Unicode, GID, width, etc..

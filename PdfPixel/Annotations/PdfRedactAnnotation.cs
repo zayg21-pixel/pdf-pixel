@@ -10,6 +10,7 @@ using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Rendering;
 using PdfPixel.Resources;
+using PdfPixel.Text;
 using System;
 
 namespace PdfPixel.Annotations;

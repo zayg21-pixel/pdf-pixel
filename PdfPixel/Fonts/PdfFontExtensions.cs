@@ -61,13 +61,8 @@ public static class PdfFontExtensions
         return fontName switch
         {
             PdfStandardFontName.Times => PdfFontStandardName.Times,
-            PdfStandardFontName.TimesNewRoman => PdfFontStandardName.TimesNewRoman,
-            PdfStandardFontName.TimesNewRomanPS => PdfFontStandardName.TimesNewRomanPS,
             PdfStandardFontName.Helvetica => PdfFontStandardName.Helvetica,
-            PdfStandardFontName.Arial => PdfFontStandardName.Arial,
             PdfStandardFontName.Courier => PdfFontStandardName.Courier,
-            PdfStandardFontName.CourierNew => PdfFontStandardName.CourierNew,
-            PdfStandardFontName.CourierNewPS => PdfFontStandardName.CourierNewPS,
             PdfStandardFontName.Symbol => PdfFontStandardName.Symbol,
             PdfStandardFontName.ZapfDingbats => PdfFontStandardName.ZapfDingbats,
             _ => throw new ArgumentOutOfRangeException(nameof(fontName), fontName, message: null)

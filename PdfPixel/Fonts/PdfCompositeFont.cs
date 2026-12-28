@@ -300,7 +300,7 @@ public class PdfCompositeFont : PdfFont
             return default;
         }
 
-        SfntPdfTypeface? installed = Document.FontProvider.ResolveByFamilyName(SubstitutionInfo);
+        SfntPdfTypeface? installed = FontProvider.ResolveByFamilyName(SubstitutionInfo);
 
         if (installed == null || !installed.IsGidExists((ushort)glyphIndex))
         {

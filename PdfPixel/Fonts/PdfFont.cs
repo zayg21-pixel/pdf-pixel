@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using PdfPixel.Fonts.Mapping;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Geometry;
@@ -29,7 +30,8 @@ public abstract class PdfFont
             throw new ArgumentNullException(nameof(dictionary));
         }
 
-        Document = dictionary.Document;
+        FontProvider = dictionary.Document.FontProvider;
+        LoggerFactory = dictionary.Document.LoggerFactory;
         Type = dictionary.GetNameOrDefault(PdfTokens.SubtypeKey).AsEnum<PdfFontSubType>();
         BaseFont = dictionary.GetString(PdfTokens.BaseFontKey);
         ToUnicodeCMap = PdfCMap.GetCMap(dictionary, PdfTokens.ToUnicodeKey);
@@ -40,15 +42,16 @@ public abstract class PdfFont
     }
 
     /// <summary>
-    /// Constructor for fonts known only by name. Parses the substitution info from <paramref name="baseFont"/>.
+    /// Constructor for fonts known only by family and style.
     /// </summary>
-    /// <param name="document">PDF document the font is used in</param>
-    /// <param name="baseFont">Base font name (PostScript name)</param>
-    private protected PdfFont(IPdfDocumentInternal document, in PdfString baseFont)
+    /// <param name="substitutionInfo">Family and style of the font</param>
+    /// <param name="fontProvider">Source of the substitute typefaces</param>
+    /// <param name="loggerFactory">Logger factory for creating loggers</param>
+    private protected PdfFont(in PdfSubstitutionInfo substitutionInfo, FontProvider fontProvider, ILoggerFactory loggerFactory)
     {
-        Document = document ?? throw new ArgumentNullException(nameof(document));
-        BaseFont = baseFont;
-        SubstitutionInfo = PdfSubstitutionInfo.Parse(BaseFont, descriptor: null);
+        SubstitutionInfo = substitutionInfo;
+        FontProvider = fontProvider ?? throw new ArgumentNullException(nameof(fontProvider));
+        LoggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
     }
 
     /// <summary>
@@ -95,9 +98,14 @@ public abstract class PdfFont
     public PdfString? BaseFont { get; }
 
     /// <summary>
-    /// PDF document containing this font (convenience property)
+    /// Source of the substitute typefaces
     /// </summary>
-    internal IPdfDocumentInternal Document { get; }
+    internal FontProvider FontProvider { get; }
+
+    /// <summary>
+    /// Logger factory for creating loggers
+    /// </summary>
+    internal ILoggerFactory LoggerFactory { get; }
 
     /// <summary>
     /// Loaded ToUnicode CMap for character-to-Unicode mapping.
@@ -172,7 +180,7 @@ public abstract class PdfFont
             return default;
         }
 
-        IPdfTypeface substitute = Document.FontProvider.GetTypefaceByUnicode(SubstitutionInfo, renderingUnicode);
+        IPdfTypeface substitute = FontProvider.GetTypefaceByUnicode(SubstitutionInfo, renderingUnicode);
         return new PdfGlyphResolution(substitute, substitute.GetGlyphs(renderingUnicode), isMappedByFont: false);
     }
 
@@ -248,7 +256,7 @@ public abstract class PdfFont
 
         if (resolution.Typeface == null || resolution.GlyphIds == null)
         {
-            IPdfTypeface fallbackTypeface = Document.FontProvider.GetFallbackTypeface(SubstitutionInfo);
+            IPdfTypeface fallbackTypeface = FontProvider.GetFallbackTypeface(SubstitutionInfo);
             return new PdfCharacterInfo(characterCode, fallbackTypeface, string.Empty, [null], 0, [0], 1, PdfPoint.Empty, default);
         }
 

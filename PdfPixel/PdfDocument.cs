@@ -61,7 +61,7 @@ internal sealed class PdfDocument : IPdfDocumentInternal
         ImageCache = new PdfDocumentImageCache();
         _logger = loggerFactory.CreateLogger<PdfDocument>();
         _streamDecoder = new PdfStreamDecoder(loggerFactory, memoryPool);
-        FontProvider = new FontProvider(fontSubstitutor, this);
+        FontProvider = new FontProvider(fontSubstitutor, loggerFactory);
         _objectCache = new PdfDocumentObjectCache(this);
         _colorSpaceResolver = new PdfColorSpaceResolver(this);
         _stream = fileStream;

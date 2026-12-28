@@ -21,7 +21,7 @@ public class PdfSimpleFont : PdfSingleByteFont
     internal PdfSimpleFont(PdfDictionary dictionary)
         : base(dictionary)
     {
-        _logger = dictionary.Document.LoggerFactory.CreateLogger<PdfSimpleFont>();
+        _logger = LoggerFactory.CreateLogger<PdfSimpleFont>();
         _resolution = ResolveTypeface();
     }
 
@@ -58,7 +58,7 @@ public class PdfSimpleFont : PdfSingleByteFont
         }
 
         int code = (byte)characterCode.Value;
-        SfntPdfTypeface? symbolTypeface = Document.FontProvider.GetSymbolTypefaceByCode(SubstitutionInfo, code);
+        SfntPdfTypeface? symbolTypeface = FontProvider.GetSymbolTypefaceByCode(SubstitutionInfo, code);
 
         if (symbolTypeface != null)
         {
@@ -105,7 +105,7 @@ public class PdfSimpleFont : PdfSingleByteFont
 
             if (fontFile != null)
             {
-                PdfTypefaceLoader loader = new(fontFile, Type, Document.LoggerFactory);
+                PdfTypefaceLoader loader = new(fontFile, Type, LoggerFactory);
                 IPdfTypeface typeface = loader.GetTypeface();
 
                 if (fontFile.Format == PdfFontFileFormat.Type1 && (typeface is CffPdfTypeface || typeface is Type1PdfTypeface))
@@ -166,7 +166,7 @@ public class PdfSimpleFont : PdfSingleByteFont
             standardFontName.Value.ToPdfFontStandardName(),
             SubstitutionInfo.IsBold,
             SubstitutionInfo.IsItalic,
-            Document.LoggerFactory);
+            LoggerFactory);
 
         if (Encoding.BaseEncoding == PdfEncoding.Unknown)
         {

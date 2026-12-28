@@ -276,7 +276,7 @@ internal sealed class PdfTextRenderer
             for (int i = 0; i < shapingResult.Length; i++)
             {
                 ShapedGlyph glyph = shapingResult[i];
-                if (!IsCharacterStart(glyph))
+                if (!glyph.IsCharacterStart)
                 {
                     continue;
                 }
@@ -325,8 +325,6 @@ internal sealed class PdfTextRenderer
         processor.Process(new DrawShapedTextCommand(textMatrix, shapingResult.ToArray(), new PdfPaint(PdfPaintStyle.Clip)));
     }
 
-    private static bool IsCharacterStart(in ShapedGlyph glyph) => glyph.GroupId == null || glyph.GroupId.Value == 0;
-
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int CountCharacters(in ReadOnlySpan<ShapedGlyph> glyphs)
     {
@@ -334,7 +332,7 @@ internal sealed class PdfTextRenderer
 
         for (int i = 0; i < glyphs.Length; i++)
         {
-            if (IsCharacterStart(glyphs[i]))
+            if (glyphs[i].IsCharacterStart)
             {
                 count++;
             }

@@ -23,13 +23,8 @@ public static class SingleByteEncodings
     private static readonly (PdfFontStandardName Name, PdfFontEncoding Encoding)[] Standard14NameEncodings =
     [
         (PdfFontStandardName.Times, PdfFontEncoding.StandardEncoding),
-        (PdfFontStandardName.TimesNewRoman, PdfFontEncoding.StandardEncoding),
-        (PdfFontStandardName.TimesNewRomanPS, PdfFontEncoding.StandardEncoding),
         (PdfFontStandardName.Helvetica, PdfFontEncoding.StandardEncoding),
-        (PdfFontStandardName.Arial, PdfFontEncoding.StandardEncoding),
         (PdfFontStandardName.Courier, PdfFontEncoding.StandardEncoding),
-        (PdfFontStandardName.CourierNew, PdfFontEncoding.StandardEncoding),
-        (PdfFontStandardName.CourierNewPS, PdfFontEncoding.StandardEncoding),
         (PdfFontStandardName.Symbol, PdfFontEncoding.SymbolEncoding),
         (PdfFontStandardName.ZapfDingbats, PdfFontEncoding.ZapfDingbatsEncoding)
     ];

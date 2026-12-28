@@ -26,12 +26,26 @@ public readonly struct PdfSubstitutionInfo : IEquatable<PdfSubstitutionInfo>
     public const int NormalWidth = 5;
 
     /// <summary>
-    /// The italic angle (in degrees, standard sign convention - see <see cref="ItalicAngle"/>) used for a font
-    /// detected as italic by name or by the <see cref="PdfFontFlags.Italic"/> descriptor flag, when no explicit
-    /// non-zero <see cref="PdfFontDescriptor.ItalicAngle"/> is available to use instead. Representative of a
-    /// typical italic/oblique slant, not measured.
+    /// The <see cref="ItalicAngle"/>, in degrees, corresponding to italic text of an unspecified slant.
     /// </summary>
-    private const float NominalItalicAngle = 12.0f;
+    public const float NominalItalicAngle = 12.0f;
+
+    /// <summary>
+    /// The Standard 14 families and the names of the fonts they stand in for.
+    /// </summary>
+    private static readonly Dictionary<string, PdfStandardFontName> StandardNames = new(StringComparer.Ordinal)
+    {
+        ["Times"] = PdfStandardFontName.Times,
+        ["TimesNewRoman"] = PdfStandardFontName.Times,
+        ["TimesNewRomanPS"] = PdfStandardFontName.Times,
+        ["Helvetica"] = PdfStandardFontName.Helvetica,
+        ["Arial"] = PdfStandardFontName.Helvetica,
+        ["Courier"] = PdfStandardFontName.Courier,
+        ["CourierNew"] = PdfStandardFontName.Courier,
+        ["CourierNewPS"] = PdfStandardFontName.Courier,
+        ["Symbol"] = PdfStandardFontName.Symbol,
+        ["ZapfDingbats"] = PdfStandardFontName.ZapfDingbats
+    };
 
     private static readonly Dictionary<string, int> WeightHints = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -151,9 +165,10 @@ public readonly struct PdfSubstitutionInfo : IEquatable<PdfSubstitutionInfo>
     public static PdfSubstitutionInfo Default { get; } = new();
 
     /// <summary>
-    /// Resolves <see cref="NormalizedStem"/> to a Standard 14 font family, or <see langword="null"/> if it isn't one.
+    /// Resolves <see cref="NormalizedStem"/> to the Standard 14 font family it names or is replaced by, as Arial is by
+    /// Helvetica, or <see langword="null"/> if there is none.
     /// </summary>
-    public PdfStandardFontName? GetStandardName() => (Enum.TryParse(NormalizedStem, out PdfStandardFontName standardFontName)) ? standardFontName : null;
+    public PdfStandardFontName? GetStandardName() => (StandardNames.TryGetValue(NormalizedStem, out PdfStandardFontName standardFontName)) ? standardFontName : null;
 
     /// <summary>
     /// Parses a <see cref="PdfSubstitutionInfo"/> from a raw PDF font name string and an optional font descriptor.

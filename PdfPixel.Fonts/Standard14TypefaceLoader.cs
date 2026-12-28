@@ -19,19 +19,13 @@ public static class Standard14TypefaceLoader
     private static readonly Dictionary<PdfFontStandardName, Standard14FontFiles> FontFilesByName = new()
     {
         [PdfFontStandardName.Times] = new Standard14FontFiles("NimbusRoman-Regular.otf", "NimbusRoman-Bold.otf", "NimbusRoman-Italic.otf", "NimbusRoman-BoldItalic.otf"),
-        [PdfFontStandardName.TimesNewRoman] = new Standard14FontFiles("NimbusRoman-Regular.otf", "NimbusRoman-Bold.otf", "NimbusRoman-Italic.otf", "NimbusRoman-BoldItalic.otf"),
-        [PdfFontStandardName.TimesNewRomanPS] = new Standard14FontFiles("NimbusRoman-Regular.otf", "NimbusRoman-Bold.otf", "NimbusRoman-Italic.otf", "NimbusRoman-BoldItalic.otf"),
         [PdfFontStandardName.Helvetica] = new Standard14FontFiles("NimbusSans-Regular.otf", "NimbusSans-Bold.otf", "NimbusSans-Oblique.otf", "NimbusSans-BoldOblique.otf"),
-        [PdfFontStandardName.Arial] = new Standard14FontFiles("NimbusSans-Regular.otf", "NimbusSans-Bold.otf", "NimbusSans-Oblique.otf", "NimbusSans-BoldOblique.otf"),
         [PdfFontStandardName.Courier] = new Standard14FontFiles("NimbusMonoPS-Regular.otf", "NimbusMonoPS-Bold.otf", "NimbusMonoPS-Italic.otf", "NimbusMonoPS-BoldItalic.otf"),
-        [PdfFontStandardName.CourierNew] = new Standard14FontFiles("NimbusMonoPS-Regular.otf", "NimbusMonoPS-Bold.otf", "NimbusMonoPS-Italic.otf", "NimbusMonoPS-BoldItalic.otf"),
-        [PdfFontStandardName.CourierNewPS] = new Standard14FontFiles("NimbusMonoPS-Regular.otf", "NimbusMonoPS-Bold.otf", "NimbusMonoPS-Italic.otf", "NimbusMonoPS-BoldItalic.otf"),
         [PdfFontStandardName.Symbol] = new Standard14FontFiles("StandardSymbolsPS.otf", "StandardSymbolsPS.otf", "StandardSymbolsPS.otf", "StandardSymbolsPS.otf"),
         [PdfFontStandardName.ZapfDingbats] = new Standard14FontFiles("D050000L.otf", "D050000L.otf", "D050000L.otf", "D050000L.otf")
     };
 
-    // Keyed by resource file name, so the families that share one file - Times and Times New Roman,
-    // Helvetica and Arial - read one parse between them.
+    // Keyed by resource file name, so the styles that share one file read one parse between them.
     private static readonly ConcurrentDictionary<string, Lazy<SfntPdfTypeface>> Typefaces = new(StringComparer.Ordinal);
 
     /// <summary>

@@ -42,9 +42,9 @@ Prefer full names over PDF key acronyms in code, comments and docs; DA, AP and V
 
 ### Fonts and text
 
-- Text is drawn from Unicode, never encoded into a font's codes: `PdfNamedFont.Shape` shapes it and `PdfRenderer.DrawTextSequence` draws it.
-- `PdfNamedFont` is a font known by name only, cached per name by `FontProvider.GetNamedFont`. It uses the bundled standard 14 typeface for its name and substitutes characters the typeface lacks. Acrobat's short names (`Helv`, `HeBo`, `TiRo`, `Cour`, `Symb`, `ZaDb` and the rest) map to the standard 14 fonts.
-- A font found in the default resources is drawn through the named font of its `BaseFont`; its embedded program is not used.
+- Text is drawn from Unicode, never encoded into a font's codes: `PdfTextLayout` (`Text`) shapes it through the font's `PdfTextShaper` and breaks it into lines, and `PdfRenderer.DrawTextSequence` draws each line.
+- `PdfNamedFont` is a font known by family and style only, cached per `PdfSubstitutionInfo` by `FontProvider.GetNamedFont`. It uses the bundled standard 14 typeface for its name and substitutes characters the typeface lacks. Acrobat's short names (`Helv`, `HeBo`, `TiRo`, `Cour`, `Symb`, `ZaDb` and the rest) map to the standard 14 fonts.
+- A font found in the default resources is drawn through the named font of its `SubstitutionInfo`; its embedded program is not used.
 
 ### Appearance primitives
 

@@ -8,21 +8,15 @@ namespace PdfPixel.Annotations.Rendering;
 /// </summary>
 internal readonly struct PdfLineCaptionLayout
 {
-    /// <summary>
-    /// Initializes the layout of a line caption.
-    /// </summary>
-    public PdfLineCaptionLayout(ShapedGlyph[] glyphs, in PdfMatrix lineMatrix, in PdfPoint origin, in PdfRectangle area)
+    public PdfLineCaptionLayout(PdfTextLayout text, in PdfMatrix lineMatrix, in PdfPoint origin, in PdfRectangle area)
     {
-        Glyphs = glyphs;
+        Text = text;
         LineMatrix = lineMatrix;
         Origin = origin;
         Area = area;
     }
 
-    /// <summary>
-    /// The shaped glyphs of the caption text.
-    /// </summary>
-    public ShapedGlyph[] Glyphs { get; }
+    public PdfTextLayout Text { get; }
 
     /// <summary>
     /// The matrix from the coordinates of the line to the page, as created by
@@ -31,7 +25,7 @@ internal readonly struct PdfLineCaptionLayout
     public PdfMatrix LineMatrix { get; }
 
     /// <summary>
-    /// The start of the caption baseline.
+    /// The top-left corner of the caption text.
     /// </summary>
     public PdfPoint Origin { get; }
 

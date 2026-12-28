@@ -3,6 +3,7 @@ using PdfPixel.Annotations.Rendering;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Fonts;
+using PdfPixel.Fonts.Substitution;
 using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
@@ -23,9 +24,34 @@ internal static class PdfAppearanceRenderer
 {
     private const float DefaultFontSize = 12f;
 
-    private static readonly PdfString DefaultFontName = (PdfString)"Helvetica"u8;
+    /// <summary>
+    /// Acrobat's default resource names for the standard 14 fonts.
+    /// </summary>
+    private static readonly Dictionary<PdfString, PdfString> ShortFontNames = new()
+    {
+        [(PdfString)"Helv"u8] = (PdfString)"Helvetica"u8,
+        [(PdfString)"HeBo"u8] = (PdfString)"Helvetica-Bold"u8,
+        [(PdfString)"HeOb"u8] = (PdfString)"Helvetica-Oblique"u8,
+        [(PdfString)"HeBO"u8] = (PdfString)"Helvetica-BoldOblique"u8,
+        [(PdfString)"TiRo"u8] = (PdfString)"Times-Roman"u8,
+        [(PdfString)"TiBo"u8] = (PdfString)"Times-Bold"u8,
+        [(PdfString)"TiIt"u8] = (PdfString)"Times-Italic"u8,
+        [(PdfString)"TiBI"u8] = (PdfString)"Times-BoldItalic"u8,
+        [(PdfString)"Cour"u8] = (PdfString)"Courier"u8,
+        [(PdfString)"CoBo"u8] = (PdfString)"Courier-Bold"u8,
+        [(PdfString)"CoOb"u8] = (PdfString)"Courier-Oblique"u8,
+        [(PdfString)"CoBO"u8] = (PdfString)"Courier-BoldOblique"u8,
+        [(PdfString)"Symb"u8] = (PdfString)"Symbol"u8,
+        [(PdfString)"ZaDb"u8] = (PdfString)"ZapfDingbats"u8
+    };
+
+    private static readonly PdfSubstitutionInfo DefaultFont = new(
+        PdfStandardFontName.Helvetica,
+        PdfSubstitutionInfo.NormalWeight,
+        PdfSubstitutionInfo.NormalWidth,
+        italicAngle: 0f);
+
     private static readonly PdfStrokeStyle DefaultBorderStrokeStyle = new();
-    private static readonly string[] LineBreaks = ["\r\n", "\r", "\n"];
 
     /// <summary>
     /// Creates the graphics state <paramref name="defaultAppearance"/> sets, with its names resolved against the
@@ -49,7 +75,7 @@ internal static class PdfAppearanceRenderer
         PdfResourceNode resources = document.InteractiveForm?.DefaultResources ?? document.ContentHost.Resources;
         PdfContentHost host = new(document, resources, structuralParents: null);
         PdfGraphicsState state = new(page.Resources, page.MediaBox, new HashSet<uint>(), observer, renderingParameters);
-        state.TextState = state.TextState.WithFont(document.FontProvider.GetNamedFont(DefaultFontName), DefaultFontSize);
+        state.TextState = state.TextState.WithFont(document.FontProvider.GetNamedFont(DefaultFont), DefaultFontSize);
 
         if (defaultAppearance != null)
         {
@@ -133,43 +159,46 @@ internal static class PdfAppearanceRenderer
         ResolveAutoSize(state);
 
         PdfNamedFont font = GetNamedFont(document, state);
-        float fontSize = state.TextState.FontSize;
-        float horizontalScale = fontSize * state.TextState.HorizontalScaling / 100f;
-        PdfFontMetrics metrics = GetMetrics(document, font);
-        float lineHeight = GetLineHeight(state, metrics);
-
-        PdfValueList<ShapedGlyph> glyphs = new();
-        List<string> lines = [];
-        foreach (string paragraph in text.Split(LineBreaks, StringSplitOptions.None))
-        {
-            AddWrappedLines(paragraph, font, state, glyphs, horizontalScale, textBox.Width, lines);
-        }
+        PdfTextLayoutOptions options = CreateLayoutOptions(state.TextState, textBox.Width, alignment);
+        PdfTextLayout layout = new(text, font.Shaper, state.TextState.FontSize, options);
 
         PdfMatrix textMatrix = state.TextMatrix;
-        float baseline = textBox.Bottom - (metrics.Ascent * fontSize);
+        float baseline = textBox.Bottom - layout.FirstBaseline;
         float textLeft = float.PositiveInfinity;
         float textRight = float.NegativeInfinity;
 
-        foreach (string line in lines)
+        foreach (PdfTextLine line in layout.Lines)
         {
-            font.Shape(line, state, glyphs);
-            float lineWidth = PdfTextRenderUtilities.GetTextWidth(glyphs.Span) * horizontalScale;
-            float lineStart = alignment switch
-            {
-                PdfTextAlignment.Centered => textBox.Left + ((textBox.Width - lineWidth) / 2f),
-                PdfTextAlignment.Right => textBox.Right - lineWidth,
-                _ => textBox.Left
-            };
+            float lineStart = textBox.Left + line.Left;
 
             state.TextMatrix = new PdfMatrix(textMatrix.ScaleX, textMatrix.SkewX, lineStart, textMatrix.SkewY, textMatrix.ScaleY, baseline);
-            renderer.DrawTextSequence(processor, glyphs.Span, state, font);
+            renderer.DrawTextSequence(processor, layout.GetGlyphs(line), state, font);
 
             textLeft = MathF.Min(textLeft, lineStart);
-            textRight = MathF.Max(textRight, lineStart + lineWidth);
-            baseline -= lineHeight;
+            textRight = MathF.Max(textRight, lineStart + line.Width);
+            baseline -= layout.LineHeight;
         }
 
-        return new PdfRectangle(textLeft, textBox.Bottom - (lines.Count * lineHeight), textRight, textBox.Bottom);
+        return new PdfRectangle(textLeft, textBox.Bottom - layout.Height, textRight, textBox.Bottom);
+    }
+
+    private static PdfTextLayoutOptions CreateLayoutOptions(PdfTextState textState, float maximumWidth, PdfTextAlignment alignment)
+    {
+        PdfTextLayoutOptions options = new()
+        {
+            MaximumWidth = maximumWidth,
+            Alignment = alignment,
+            CharacterSpacing = textState.CharacterSpacing,
+            WordSpacing = textState.WordSpacing,
+            HorizontalScaling = textState.HorizontalScaling / 100f
+        };
+
+        if (textState.Leading > 0)
+        {
+            options.LineHeight = textState.Leading;
+        }
+
+        return options;
     }
 
     private static void ApplyDefaultAppearance(
@@ -207,7 +236,8 @@ internal static class PdfAppearanceRenderer
 
                 if (handled && fontName != null && state.TextState.Font == null)
                 {
-                    state.TextState = state.TextState.WithFont(document.FontProvider.GetNamedFont(fontName.Value), state.TextState.FontSize);
+                    PdfNamedFont font = document.FontProvider.GetNamedFont(ParseFontName(fontName.Value));
+                    state.TextState = state.TextState.WithFont(font, state.TextState.FontSize);
                 }
             }
 
@@ -243,101 +273,15 @@ internal static class PdfAppearanceRenderer
             return namedFont;
         }
 
-        PdfString baseFont = state.TextState.Font?.BaseFont ?? DefaultFontName;
-        return document.FontProvider.GetNamedFont(baseFont);
+        PdfSubstitutionInfo substitutionInfo = state.TextState.Font?.SubstitutionInfo ?? DefaultFont;
+        return document.FontProvider.GetNamedFont(substitutionInfo);
     }
 
-    private static PdfFontMetrics GetMetrics(IPdfDocumentInternal document, PdfNamedFont font)
+    private static PdfSubstitutionInfo ParseFontName(in PdfString fontName)
     {
-        IPdfTypeface? typeface = font.Typeface;
-        if (typeface != null)
-        {
-            return typeface.Metrics;
-        }
+        PdfString baseFont = (ShortFontNames.TryGetValue(fontName, out PdfString fullName)) ? fullName : fontName;
 
-        return document.FontProvider.GetFallbackTypeface(font.SubstitutionInfo).Metrics;
-    }
-
-    private static float GetLineHeight(PdfGraphicsState state, PdfFontMetrics metrics)
-        => (state.TextState.Leading > 0) ? state.TextState.Leading : (metrics.Ascent - metrics.Descent) * state.TextState.FontSize;
-
-    private static void AddWrappedLines(
-        string paragraph,
-        PdfNamedFont font,
-        PdfGraphicsState state,
-        PdfValueList<ShapedGlyph> glyphs,
-        float horizontalScale,
-        float maximumWidth,
-        List<string> lines)
-    {
-        string[] words = paragraph.Split(' ');
-        string currentLine = AddBrokenWord(words[0], font, state, glyphs, horizontalScale, maximumWidth, lines);
-
-        for (int wordIndex = 1; wordIndex < words.Length; wordIndex++)
-        {
-            string candidate = currentLine + " " + words[wordIndex];
-
-            if (MeasureWidth(candidate, font, state, glyphs, horizontalScale) <= maximumWidth)
-            {
-                currentLine = candidate;
-            }
-            else
-            {
-                lines.Add(currentLine);
-                currentLine = AddBrokenWord(words[wordIndex], font, state, glyphs, horizontalScale, maximumWidth, lines);
-            }
-        }
-
-        lines.Add(currentLine);
-    }
-
-    /// <summary>
-    /// Adds the leading parts of a word wider than <paramref name="maximumWidth"/> as lines of their own, breaking
-    /// between characters, and returns the part that fits.
-    /// </summary>
-    private static string AddBrokenWord(
-        string word,
-        PdfNamedFont font,
-        PdfGraphicsState state,
-        PdfValueList<ShapedGlyph> glyphs,
-        float horizontalScale,
-        float maximumWidth,
-        List<string> lines)
-    {
-        string remainder = word;
-        while (MeasureWidth(remainder, font, state, glyphs, horizontalScale) > maximumWidth)
-        {
-            remainder.GetCodePoint(0, out int length);
-            int index = length;
-
-            while (index < remainder.Length)
-            {
-                remainder.GetCodePoint(index, out int nextLength);
-                if (MeasureWidth(remainder.Substring(0, index + nextLength), font, state, glyphs, horizontalScale) > maximumWidth)
-                {
-                    break;
-                }
-
-                index += nextLength;
-            }
-
-            if (index >= remainder.Length)
-            {
-                break;
-            }
-
-            lines.Add(remainder.Substring(0, index));
-            remainder = remainder.Substring(index);
-        }
-
-        return remainder;
-    }
-
-    private static float MeasureWidth(string text, PdfNamedFont font, PdfGraphicsState state, PdfValueList<ShapedGlyph> glyphs, float horizontalScale)
-    {
-        font.Shape(text, state, glyphs);
-
-        return PdfTextRenderUtilities.GetTextWidth(glyphs.Span) * horizontalScale;
+        return PdfSubstitutionInfo.Parse(baseFont, descriptor: null);
     }
 
     private static PdfString? GetFontName(PdfValueList<PdfContentStreamValue> operandStack, in PdfParseContext parseContext)

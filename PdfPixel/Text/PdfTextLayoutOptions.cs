@@ -1,0 +1,38 @@
+namespace PdfPixel.Text;
+
+/// <summary>
+/// How the lines of a <see cref="PdfTextLayout"/> are broken, spaced and aligned.
+/// </summary>
+public sealed class PdfTextLayoutOptions
+{
+    /// <summary>
+    /// The width the lines are wrapped to and aligned within, or <see langword="null"/> to break lines only at the line
+    /// breaks of the text and align them within the widest one.
+    /// </summary>
+    public float? MaximumWidth { get; set; }
+
+    /// <summary>
+    /// The justification of each line. Defaults to <see cref="PdfTextAlignment.Left"/>.
+    /// </summary>
+    public PdfTextAlignment Alignment { get; set; }
+
+    /// <summary>
+    /// The distance between baselines, or <see langword="null"/> for the line height of the font.
+    /// </summary>
+    public float? LineHeight { get; set; }
+
+    /// <summary>
+    /// The space added after each character.
+    /// </summary>
+    public float CharacterSpacing { get; set; }
+
+    /// <summary>
+    /// The space added after each space character.
+    /// </summary>
+    public float WordSpacing { get; set; }
+
+    /// <summary>
+    /// The horizontal scale of the characters and the space between them. Defaults to 1.
+    /// </summary>
+    public float HorizontalScaling { get; set; } = 1f;
+}

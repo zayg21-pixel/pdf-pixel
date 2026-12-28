@@ -11,39 +11,14 @@ public enum PdfFontStandardName
     Times,
 
     /// <summary>
-    /// Times New Roman family.
-    /// </summary>
-    TimesNewRoman,
-
-    /// <summary>
-    /// Times New Roman PS family.
-    /// </summary>
-    TimesNewRomanPS,
-
-    /// <summary>
     /// Helvetica family.
     /// </summary>
     Helvetica,
 
     /// <summary>
-    /// Arial family.
-    /// </summary>
-    Arial,
-
-    /// <summary>
     /// Courier family.
     /// </summary>
     Courier,
-
-    /// <summary>
-    /// Courier New family.
-    /// </summary>
-    CourierNew,
-
-    /// <summary>
-    /// Courier New PS family.
-    /// </summary>
-    CourierNewPS,
 
     /// <summary>
     /// Symbol family.

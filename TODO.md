@@ -7,7 +7,6 @@ Open items by project. Levels in brackets are the ones given in the code comment
 - Forms and widget annotations: see [FORMS-TODO.md](FORMS-TODO.md)
 - User text: the canvas draws none, and `DrawShapedTextCommand` takes shaped glyphs only, so the caller shapes and scales the text; add high-level text drawing to `PdfCanvas`, connected to font substitution ([PdfCanvas.cs](PdfPixel/Canvas/PdfCanvas.cs))
 - `PdfCanvas`: add the missing layers API ([PdfCanvas.cs](PdfPixel/Canvas/PdfCanvas.cs))
-- `ShapedGlyph.GroupId`: refactor, its only reader asks whether the glyph starts a character ([ShapedGlyph.cs](PdfPixel/Text/ShapedGlyph.cs))
 - [MEDIUM] File specification: `/CI` collection items, with portable collections ([PdfFileSpecification.cs](PdfPixel/Files/PdfFileSpecification.cs))
 
 ## PdfPixel.Jpx
@@ -41,3 +40,11 @@ Open items by project. Levels in brackets are the ones given in the code comment
 
 - Migrate to raster targets (does not build now)
 - Return both projects to `PdfPixel.slnx` and CI
+
+## PdfPixel.Examples
+
+- Canvas example: record multiple graphics, text and layers included, through `PdfCanvas`, then draw the recording on a Snap surface; blocked by the text and layers of `PdfCanvas`
+
+## PdfPixel.Tests
+
+- Feature tests of the canvas, geometry, Snap, core and panel: one small case per feature with an exact expected result

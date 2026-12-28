@@ -4,8 +4,6 @@ using PdfPixel.Commands;
 using PdfPixel.Fonts;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Geometry;
-using PdfPixel.Objects;
-using PdfPixel.Rendering.Text;
 using PdfPixel.Text;
 
 namespace PdfPixel.Annotations.Rendering;
@@ -26,41 +24,33 @@ internal static class PdfAnnotationTextRenderer
         PdfSubstitutionInfo.NormalWidth,
         italicAngle: 0f);
 
-    /// <summary>
-    /// Shapes <paramref name="text"/> as a single line in <paramref name="typeface"/>, in em-relative units.
-    /// </summary>
-    /// <param name="text">The text to shape.</param>
-    /// <param name="typeface">The typeface the text is drawn in.</param>
-    /// <returns>The shaped glyphs.</returns>
-    public static ShapedGlyph[] Shape(string text, IPdfTypeface typeface)
-    {
-        PdfValueList<ShapedGlyph> buffer = new();
-        ShapedGlyphBuilder.BuildFromText(text, typeface, buffer);
-
-        return buffer.Span.ToArray();
-    }
+    private static readonly PdfTextLayoutOptions LineCaptionOptions = new() { Alignment = PdfTextAlignment.Centered };
 
     /// <summary>
-    /// Draws <paramref name="glyphs"/> with their baseline starting at <paramref name="origin"/>, in the coordinate
-    /// space <paramref name="matrix"/> maps to the page.
+    /// Draws <paramref name="text"/> from its top-left corner at <paramref name="origin"/>, in the coordinate space
+    /// <paramref name="matrix"/> maps to the page.
     /// </summary>
     /// <param name="processor">The command processor to emit commands to.</param>
-    /// <param name="glyphs">The glyphs shaped by <see cref="Shape"/>.</param>
+    /// <param name="text">The text to draw.</param>
     /// <param name="matrix">The matrix from the text's coordinate space to the page.</param>
-    /// <param name="origin">The start of the baseline.</param>
-    /// <param name="fontSize">The font size.</param>
+    /// <param name="origin">The top-left corner of the text.</param>
     /// <param name="paint">The paint the text is filled with.</param>
     public static void DrawText(
         IPdfCommandProcessor processor,
-        ShapedGlyph[] glyphs,
+        PdfTextLayout text,
         in PdfMatrix matrix,
         in PdfPoint origin,
-        float fontSize,
         PdfPaint paint)
     {
-        PdfMatrix textMatrix = PdfMatrix.Concat(matrix, PdfMatrix.CreateScaleTranslation(fontSize, -fontSize, origin.X, origin.Y));
+        float baseline = origin.Y - text.FirstBaseline;
 
-        processor.Process(new DrawShapedTextCommand(textMatrix, glyphs, paint));
+        foreach (PdfTextLine line in text.Lines)
+        {
+            PdfMatrix lineMatrix = PdfMatrix.CreateScaleTranslation(text.FontSize, -text.FontSize, origin.X + line.Left, baseline);
+
+            processor.Process(new DrawShapedTextCommand(PdfMatrix.Concat(matrix, lineMatrix), text.GetGlyphs(line).ToArray(), paint));
+            baseline -= text.LineHeight;
+        }
     }
 
     /// <summary>
@@ -95,34 +85,35 @@ internal static class PdfAnnotationTextRenderer
             return null;
         }
 
-        SfntPdfTypeface typeface = document.FontProvider.GetTypefaceByUnicode(LineCaptionFont, text);
-        ShapedGlyph[] glyphs = Shape(text, typeface);
-        float width = PdfTextRenderUtilities.GetTextWidth(glyphs) * LineCaptionFontSize;
-        float ascent = typeface.Metrics.Ascent * LineCaptionFontSize;
-        float descent = typeface.Metrics.Descent * LineCaptionFontSize;
+        PdfTextShaper shaper = document.FontProvider.GetNamedFont(LineCaptionFont).Shaper;
+        PdfTextLayout caption = new(text, shaper, LineCaptionFontSize, LineCaptionOptions);
         bool isInline = position == PdfLineCaptionPosition.Inline
-            && width + LineCaptionFontSize <= PdfPoint.Distance(lineStart, lineEnd);
+            && caption.Width + LineCaptionFontSize <= PdfPoint.Distance(lineStart, lineEnd);
         bool isTopBelowLine = leaderLength < 0f;
         float topClearance = (lineWidth / 2f) + leaderExtension;
 
-        float baseline;
+        float top;
         if (isInline)
         {
-            baseline = -(ascent + descent) / 2f;
+            top = caption.Height / 2f;
         }
         else if (isTopBelowLine)
         {
-            baseline = -topClearance - ascent;
+            top = -topClearance;
         }
         else
         {
-            baseline = topClearance - descent;
+            top = topClearance + caption.Height;
         }
 
-        PdfPoint origin = new(offset.X - (width / 2f), offset.Y + baseline);
-        PdfRectangle area = new(origin.X - LineCaptionMargin, origin.Y + descent, origin.X + width + LineCaptionMargin, origin.Y + ascent);
+        PdfPoint origin = new(offset.X - (caption.Width / 2f), offset.Y + top);
+        PdfRectangle area = new(
+            origin.X - LineCaptionMargin,
+            origin.Y - caption.Height,
+            origin.X + caption.Width + LineCaptionMargin,
+            origin.Y);
 
-        return new PdfLineCaptionLayout(glyphs, PdfAnnotationGeometry.CreateLineMatrix(lineStart, lineEnd), origin, area);
+        return new PdfLineCaptionLayout(caption, PdfAnnotationGeometry.CreateLineMatrix(lineStart, lineEnd), origin, area);
     }
 
     /// <summary>
@@ -131,5 +122,5 @@ internal static class PdfAnnotationTextRenderer
     /// <param name="processor">The command processor to emit commands to.</param>
     /// <param name="layout">The caption layout.</param>
     public static void DrawLineCaption(IPdfCommandProcessor processor, in PdfLineCaptionLayout layout)
-        => DrawText(processor, layout.Glyphs, layout.LineMatrix, layout.Origin, LineCaptionFontSize, LineCaptionPaint);
+        => DrawText(processor, layout.Text, layout.LineMatrix, layout.Origin, LineCaptionPaint);
 }

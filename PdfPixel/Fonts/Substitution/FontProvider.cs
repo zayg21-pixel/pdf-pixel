@@ -12,33 +12,31 @@ namespace PdfPixel.Fonts.Substitution;
 public sealed class FontProvider : IDisposable
 {
     private readonly IFontSubstitutor _substitutor;
-    private readonly IPdfDocumentInternal _document;
     private readonly ILoggerFactory _loggerFactory;
     private readonly Dictionary<PdfSubstitutionInfo, SfntPdfTypeface> _familyTypefaces = [];
     private readonly Dictionary<PdfSubstitutionInfo, List<SfntPdfTypeface>> _characterFallbackTypefaces = [];
-    private readonly Dictionary<PdfString, PdfNamedFont> _namedFonts = [];
+    private readonly Dictionary<PdfSubstitutionInfo, PdfNamedFont> _namedFonts = [];
     private SfntPdfTypeface? _fallback;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="FontProvider"/> class.
     /// </summary>
     /// <param name="substitutor">Loads typefaces from the underlying font source.</param>
-    /// <param name="document">Document the provider serves.</param>
-    internal FontProvider(IFontSubstitutor substitutor, IPdfDocumentInternal document)
+    /// <param name="loggerFactory">The logger factory for creating loggers.</param>
+    internal FontProvider(IFontSubstitutor substitutor, ILoggerFactory loggerFactory)
     {
         if (substitutor == null)
         {
             throw new ArgumentNullException(nameof(substitutor));
         }
 
-        if (document == null)
+        if (loggerFactory == null)
         {
-            throw new ArgumentNullException(nameof(document));
+            throw new ArgumentNullException(nameof(loggerFactory));
         }
 
         _substitutor = substitutor;
-        _document = document;
-        _loggerFactory = document.LoggerFactory;
+        _loggerFactory = loggerFactory;
     }
 
     /// <summary>
@@ -93,15 +91,15 @@ public sealed class FontProvider : IDisposable
     public SfntPdfTypeface GetFallbackTypeface(in PdfSubstitutionInfo substitutionInfo) => GetStandard14Fallback(substitutionInfo);
 
     /// <summary>
-    /// Returns the font known only by <paramref name="baseFont"/>, one instance per name.
+    /// Returns the font known only by the family and style of <paramref name="substitutionInfo"/>, one instance for each.
     /// </summary>
-    /// <param name="baseFont">Base font name (PostScript name).</param>
-    internal PdfNamedFont GetNamedFont(in PdfString baseFont)
+    /// <param name="substitutionInfo">Family and style of the font.</param>
+    internal PdfNamedFont GetNamedFont(in PdfSubstitutionInfo substitutionInfo)
     {
-        if (!_namedFonts.TryGetValue(baseFont, out PdfNamedFont? namedFont))
+        if (!_namedFonts.TryGetValue(substitutionInfo, out PdfNamedFont? namedFont))
         {
-            namedFont = new PdfNamedFont(_document, baseFont);
-            _namedFonts[baseFont] = namedFont;
+            namedFont = new PdfNamedFont(substitutionInfo, this, _loggerFactory);
+            _namedFonts[substitutionInfo] = namedFont;
         }
 
         return namedFont;

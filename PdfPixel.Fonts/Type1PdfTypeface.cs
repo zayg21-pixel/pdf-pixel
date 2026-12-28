@@ -192,6 +192,7 @@ public sealed class Type1PdfTypeface : IPdfTypeface
                 fontBBox[3] / unitsPerEm);
             metrics.Ascent = fontBBox[3] / unitsPerEm;
             metrics.Descent = fontBBox[1] / unitsPerEm;
+            metrics.LineHeight = metrics.Ascent - metrics.Descent;
         }
 
         return metrics;

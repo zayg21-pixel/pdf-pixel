@@ -289,6 +289,7 @@ public sealed class SfntPdfTypeface : IPdfTypeface
             UnitsPerEm = unitsPerEm,
             Ascent = ascent / unitsPerEm,
             Descent = descent / unitsPerEm,
+            LineHeight = ResolveLineHeight(hhea, ascent, descent) / unitsPerEm,
             CapHeight = (os2?.SCapHeight ?? 0f) / unitsPerEm,
             XHeight = (os2?.SxHeight ?? 0f) / unitsPerEm,
             ItalicAngle = italicAngle,
@@ -333,6 +334,23 @@ public sealed class SfntPdfTypeface : IPdfTypeface
         }
 
         return (ascent, descent);
+    }
+
+    private static float ResolveLineHeight(SfntHhea? hhea, float ascent, float descent)
+    {
+        float lineHeight = 0f;
+
+        if (hhea != null)
+        {
+            lineHeight = hhea.Ascender - hhea.Descender + hhea.LineGap;
+        }
+
+        if (lineHeight <= 0f)
+        {
+            lineHeight = ascent - descent;
+        }
+
+        return lineHeight;
     }
 
     private static PdfFontString ResolveFontName(SfntName? name)

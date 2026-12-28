@@ -27,7 +27,7 @@ public class PdfCidFont : PdfFont
     internal PdfCidFont(PdfDictionary dictionary)
         : base(dictionary)
     {
-        _logger = dictionary.Document.LoggerFactory.CreateLogger<PdfCidFont>();
+        _logger = LoggerFactory.CreateLogger<PdfCidFont>();
         Widths = PdfCidFontWidths.Parse(dictionary);
         VerticalMetrics = PdfCidFontVerticalMetrics.Parse(dictionary);
         CidSystemInfo = LoadCidSystemInfo(dictionary);
@@ -135,7 +135,7 @@ public class PdfCidFont : PdfFont
 
         try
         {
-            PdfTypefaceLoader loader = new(fontFile, Type, Document.LoggerFactory);
+            PdfTypefaceLoader loader = new(fontFile, Type, LoggerFactory);
             return loader.GetTypeface();
         }
 #pragma warning disable CA1031

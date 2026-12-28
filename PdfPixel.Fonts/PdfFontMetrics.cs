@@ -5,7 +5,7 @@ namespace PdfPixel.Fonts;
 /// <summary>
 /// Font metrics and style information, expressed in terms found in real font formats
 /// (TrueType/OpenType OS/2, CFF, Type1) rather than PDF font-descriptor semantics.
-/// <see cref="Ascent"/>, <see cref="Descent"/>, <see cref="CapHeight"/>, <see cref="XHeight"/>,
+/// <see cref="Ascent"/>, <see cref="Descent"/>, <see cref="LineHeight"/>, <see cref="CapHeight"/>, <see cref="XHeight"/>,
 /// the bounding box, and <see cref="AvgWidth"/> are all pre-divided by the font's design units per
 /// em square, so they are already em-relative (1.0 = one em) - callers never need to know or divide
 /// by the font's own units-per-em to use them. <see cref="IPdfTypeface.GetWidth(ushort)"/> is the only
@@ -39,6 +39,11 @@ public sealed class PdfFontMetrics
     /// Maximum depth below baseline for glyphs in the font, in em-relative units.
     /// </summary>
     public float Descent { get; set; }
+
+    /// <summary>
+    /// Distance between baselines the font is designed for, its line gap included, in em-relative units.
+    /// </summary>
+    public float LineHeight { get; set; }
 
     /// <summary>
     /// Height of uppercase glyphs, in em-relative units.

@@ -1,6 +1,7 @@
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Resources;
+using PdfPixel.Text;
 
 namespace PdfPixel.Forms;
 

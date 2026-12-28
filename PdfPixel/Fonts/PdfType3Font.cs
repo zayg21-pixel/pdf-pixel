@@ -21,6 +21,7 @@ namespace PdfPixel.Fonts;
 /// </summary>
 public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
 {
+    private readonly IPdfDocumentInternal _document;
     private readonly Dictionary<PdfCharacterCode, PdfType3CharacterInfo> _characterInfos = [];
     private readonly List<PdfMemoryBlock> _contentBlocks = [];
     private readonly Dictionary<PdfType3CharacterInfo, PdfType3GlyphRecording> _lastRecordings = [];
@@ -37,12 +38,13 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
             throw new ArgumentException("Font dictionary must be Type3");
         }
 
+        _document = dictionary.Document;
         CharacterProcedures = dictionary.GetDictionary(PdfTokens.CharProcsKey);
 
         PdfResourceDictionary? resources = PdfResourceDictionary.GetResourceDictionary(dictionary, PdfTokens.ResourcesKey);
         if (resources != null)
         {
-            Resources = new PdfResourceNode(Document, resources, null);
+            Resources = new PdfResourceNode(_document, resources, null);
         }
 
         FontMatrix = dictionary.GetArray(PdfTokens.FontMatrixKey).GetMatrix() ?? PdfMatrix.CreateScale(0.001f, 0.001f);
@@ -169,7 +171,7 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
         }
 
         PdfResourceNode glyphResources = GetGlyphResources(sourceState);
-        PdfContentHost glyphHost = new(Document, glyphResources, null);
+        PdfContentHost glyphHost = new(_document, glyphResources, null);
 
         // The glyph box clips the glyph wherever it is shown; without one, the clip mapped into glyph space does.
         PdfRectangle? glyphBounds = GetGlyphBoundingBox(info);
@@ -194,7 +196,7 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
         sourceState.RecursionGuard.Add(info.ObjectNumber);
 
         PdfContentStreamRenderer contentRenderer = new(renderer, glyphHost);
-        PdfParseContext parseContext = new(content.Value.Span, Document);
+        PdfParseContext parseContext = new(content.Value.Span, _document);
         PdfCommandRecorder recorder = new();
 
         PdfContentStreamScope contentStreamScope = new(PdfContentStreamType.Type3Glyph);
@@ -236,7 +238,7 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
 
         _contentBlocks.Add(streamBlock);
 
-        var description = PdfType3GlyphDescription.Parse(streamBlock.Span, Document);
+        var description = PdfType3GlyphDescription.Parse(streamBlock.Span, _document);
 
         return new PdfType3CharacterInfo(streamBlock, charObject.Reference.Value.ObjectNumber, description);
     }
@@ -270,7 +272,7 @@ public sealed class PdfType3Font : PdfSingleByteFont, IDisposable
     protected override PdfGlyphResolution ResolveGlyphs(in PdfCharacterCode characterCode, string? renderingUnicode)
     {
         PdfGlyphResolution resolution = SubstituteByUnicode(renderingUnicode);
-        IPdfTypeface typeface = resolution.Typeface ?? Document.FontProvider.GetFallbackTypeface(SubstitutionInfo);
+        IPdfTypeface typeface = resolution.Typeface ?? FontProvider.GetFallbackTypeface(SubstitutionInfo);
 
         return new PdfGlyphResolution(typeface, [GetGid(characterCode)], isMappedByFont: true);
     }

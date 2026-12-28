@@ -8,7 +8,6 @@ using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Rendering;
-using PdfPixel.Rendering.Text;
 using PdfPixel.Text;
 using System;
 
@@ -35,6 +34,8 @@ public class PdfStampAnnotation : PdfMarkupAnnotation
         PdfSubstitutionInfo.BoldWeight,
         PdfSubstitutionInfo.NormalWidth,
         italicAngle: 0f);
+
+    private static readonly PdfTextLayoutOptions LabelOptions = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PdfStampAnnotation"/> class.
@@ -119,13 +120,29 @@ public class PdfStampAnnotation : PdfMarkupAnnotation
         borderPathBuilder.AddRoundRect(borderRect, cornerRadius, cornerRadius);
         PdfPath borderPath = borderPathBuilder.ToPath();
 
-        SfntPdfTypeface labelTypeface = page.Document.FontProvider.GetTypefaceByUnicode(LabelFont, labelText);
-        ShapedGlyph[] labelGlyphs = PdfAnnotationTextRenderer.Shape(labelText, labelTypeface);
+        PdfTextLayout? label = CreateLabel(labelText, page.Document.FontProvider.GetNamedFont(LabelFont).Shaper);
 
-        DrawImpression(processor, borderPath, labelGlyphs, labelTypeface.Metrics, shadowTiltMatrix, tiltedBorderWidth, shadowPaint);
-        DrawImpression(processor, borderPath, labelGlyphs, labelTypeface.Metrics, tiltMatrix, tiltedBorderWidth, paint);
+        DrawImpression(processor, borderPath, label, shadowTiltMatrix, tiltedBorderWidth, shadowPaint);
+        DrawImpression(processor, borderPath, label, tiltMatrix, tiltedBorderWidth, paint);
 
         return true;
+    }
+
+    private PdfTextLayout? CreateLabel(string labelText, PdfTextShaper shaper)
+    {
+        PdfTextLayout unitLabel = new(labelText, shaper, fontSize: 1f, LabelOptions);
+        float capHeight = shaper.Metrics.CapHeight;
+
+        if (unitLabel.Width <= 0f || capHeight <= 0f)
+        {
+            return null;
+        }
+
+        float fontSize = Math.Min(
+            Rectangle.Width * LabelWidthFraction / unitLabel.Width,
+            Rectangle.Height * LabelHeightFraction / capHeight);
+
+        return new PdfTextLayout(labelText, shaper, fontSize, LabelOptions);
     }
 
     /// <summary>
@@ -134,8 +151,7 @@ public class PdfStampAnnotation : PdfMarkupAnnotation
     private void DrawImpression(
         IPdfCommandProcessor processor,
         PdfPath borderPath,
-        ShapedGlyph[] labelGlyphs,
-        PdfFontMetrics labelMetrics,
+        PdfTextLayout? label,
         in PdfMatrix matrix,
         float borderWidth,
         PdfPaint paint)
@@ -143,23 +159,13 @@ public class PdfStampAnnotation : PdfMarkupAnnotation
         PdfPaint borderPaint = PdfAnnotationPaintFactory.CreateStrokePaint(paint, borderWidth);
         processor.Process(new DrawPathCommand(borderPath.Transform(matrix), borderPaint));
 
-        float labelWidth = PdfTextRenderUtilities.GetTextWidth(labelGlyphs);
-        float capHeight = labelMetrics.CapHeight;
-
-        if (labelWidth <= 0f || capHeight <= 0f)
+        if (label != null)
         {
-            return;
+            float baseline = Rectangle.MidY - (label.Metrics.CapHeight * label.FontSize / 2f);
+            PdfPoint labelOrigin = new(Rectangle.MidX - (label.Width / 2f), baseline + label.FirstBaseline);
+
+            PdfAnnotationTextRenderer.DrawText(processor, label, matrix, labelOrigin, paint);
         }
-
-        float fontSize = Math.Min(
-            Rectangle.Width * LabelWidthFraction / labelWidth,
-            Rectangle.Height * LabelHeightFraction / capHeight);
-
-        PdfPoint labelOrigin = new(
-            Rectangle.MidX - (labelWidth * fontSize / 2f),
-            Rectangle.MidY - (capHeight * fontSize / 2f));
-
-        PdfAnnotationTextRenderer.DrawText(processor, labelGlyphs, matrix, labelOrigin, fontSize, paint);
     }
 
     private PdfMatrix CreateTiltMatrix(in PdfRectangle stampBounds, out float tiltScale)

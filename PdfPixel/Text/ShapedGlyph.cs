@@ -11,8 +11,8 @@ public readonly struct ShapedGlyph
     /// Initializes a new <see cref="ShapedGlyph"/> with its character info, glyph identifier, and layout metrics.
     /// </summary>
     public ShapedGlyph(
-        PdfCharacterInfo pdfCharacterInfo,
-        int? groupId,
+        in PdfCharacterInfo pdfCharacterInfo,
+        bool isCharacterStart,
         ushort? glyphId,
         float advance,
         float scale,
@@ -20,7 +20,7 @@ public readonly struct ShapedGlyph
         float y)
     {
         CharacterInfo = pdfCharacterInfo;
-        GroupId = groupId;
+        IsCharacterStart = isCharacterStart;
         GlyphId = glyphId;
         Advance = advance;
         Scale = scale;
@@ -39,10 +39,9 @@ public readonly struct ShapedGlyph
     public ushort? GlyphId { get; }
 
     /// <summary>
-    /// If appears in the of multiple glyphs for a single character, indicates the group index.
-    /// Then <see cref="CharacterInfo"/> can be used to retrieve the original character information.
+    /// Gets whether this is the first or only glyph of its character.
     /// </summary>
-    public int? GroupId { get; }
+    public bool IsCharacterStart { get; }
 
     /// <summary>
     /// Advance after X/Y till the edge depending of writing mode.

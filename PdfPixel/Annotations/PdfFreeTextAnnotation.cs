@@ -2,12 +2,12 @@ using PdfPixel.Annotations.Parsing;
 using PdfPixel.Annotations.Rendering;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
-using PdfPixel.Forms;
 using PdfPixel.Forms.Rendering;
 using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Rendering;
+using PdfPixel.Text;
 
 namespace PdfPixel.Annotations;
 
