@@ -1,4 +1,5 @@
 using PdfPixel.Geometry;
+using PdfPixel.PdfPanel.Mvvm;
 using PdfPixel.PdfPanel.Rendering;
 using PdfPixel.PdfPanel.Thumbnails;
 using PdfPixel.PdfPanel.Web.Rendering;
@@ -19,45 +20,49 @@ internal static class FrameDtoConverter
     /// Builds the JSON frame <c>{ panelWidth, panelHeight, hostToPanel, pageCornerRadius, pages }</c> of the visible
     /// pages of <paramref name="context"/>, with their tiles and their drawn <paramref name="placeholders"/>.
     /// </summary>
-    public static string CreateFrame(PdfPanelContext context, WebPlaceholders placeholders)
+    public static string CreateFrame(PdfPanelContext context, WebPlaceholders placeholders, PdfPanelConfiguration configuration)
     {
-        List<FramePageDto> pages = new(context.VisiblePages.Count);
+        List<FramePageDto> pages = [];
 
-        foreach (PdfPanelFramePage page in context.VisiblePages)
+        if (context.Frame != null)
         {
-            PdfSize rotatedSize = page.RotatedSize;
-            PdfRectangle pageBounds = PdfRectangle.FromLocationAndSize(0, 0, page.Size.Width, page.Size.Height);
-            PdfRectangle snappedBounds = PdfSnapGrid.SnapToWholeDevicePixels(pageBounds, page.ContentToPanel);
-            int? thumbnail = null;
-            PdfIntegerSize? thumbnailSize = null;
-
-            PdfPanelThumbnailRequest? placeholder = placeholders.Find(page.PageNumber);
-
-            if (placeholder?.Target is WebRasterTarget target && placeholder.Size != null)
+            foreach (PdfPanelFramePage framePage in context.Frame.Pages)
             {
-                thumbnail = target.Id;
-                thumbnailSize = placeholder.Size;
+                PdfPanelPage page = framePage.Page;
+                PdfSize rotatedSize = framePage.RotatedSize;
+                PdfRectangle pageBounds = PdfRectangle.FromLocationAndSize(0, 0, page.Size.Width, page.Size.Height);
+                PdfRectangle snappedBounds = PdfSnapGrid.SnapToWholeDevicePixels(pageBounds, framePage.ContentToPanel);
+                int? thumbnail = null;
+                PdfIntegerSize? thumbnailSize = null;
+
+                PdfPanelThumbnailRequest? placeholder = placeholders.Find(page.PageNumber);
+
+                if (placeholder?.Target is WebRasterTarget target && placeholder.Size != null)
+                {
+                    thumbnail = target.Id;
+                    thumbnailSize = placeholder.Size;
+                }
+
+                FramePageDto pageDto = new()
+                {
+                    PageNumber = page.PageNumber,
+                    Label = page.Label,
+                    Width = page.Size.Width,
+                    Height = page.Size.Height,
+                    Rotation = framePage.Rotation,
+                    RotatedWidth = rotatedSize.Width,
+                    RotatedHeight = rotatedSize.Height,
+                    ContentToPanel = ToDomMatrix(framePage.ContentToPanel),
+                    PanelToContent = ToDomMatrix(framePage.GetPanelToPage(0)),
+                    Bounds = ToRectangle(snappedBounds),
+                    Thumbnail = thumbnail,
+                    ThumbnailWidth = thumbnailSize?.Width,
+                    ThumbnailHeight = thumbnailSize?.Height,
+                    Tiles = CreateTiles(context.Tiles.GetTiles(framePage))
+                };
+
+                pages.Add(pageDto);
             }
-
-            FramePageDto pageDto = new()
-            {
-                PageNumber = page.PageNumber,
-                Label = page.Label,
-                Width = page.Size.Width,
-                Height = page.Size.Height,
-                Rotation = page.Rotation,
-                RotatedWidth = rotatedSize.Width,
-                RotatedHeight = rotatedSize.Height,
-                ContentToPanel = ToDomMatrix(page.ContentToPanel),
-                PanelToContent = ToDomMatrix(page.GetPanelToPage(0)),
-                Bounds = ToRectangle(snappedBounds),
-                Thumbnail = thumbnail,
-                ThumbnailWidth = thumbnailSize?.Width,
-                ThumbnailHeight = thumbnailSize?.Height,
-                Tiles = CreateTiles(context.Tiles.GetTiles(page))
-            };
-
-            pages.Add(pageDto);
         }
 
         FrameDto frameDto = new()
@@ -65,7 +70,7 @@ internal static class FrameDtoConverter
             PanelWidth = context.PanelWidth,
             PanelHeight = context.PanelHeight,
             HostToPanel = ToDomMatrix(PdfMatrix.Identity),
-            PageCornerRadius = context.Renderer.PageCornerRadius,
+            PageCornerRadius = configuration.PageCornerRadius,
             Pages = pages
         };
 

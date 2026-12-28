@@ -550,7 +550,7 @@ internal static partial class PdfPanelInterop
 
         resources.TileTargetFactory.IsFramePending = false;
 
-        return FrameDtoConverter.CreateFrame(resources.Context, resources.Placeholders);
+        return FrameDtoConverter.CreateFrame(resources.Context, resources.Placeholders, resources.Configuration);
     }
 
     /// <summary>
@@ -627,7 +627,7 @@ internal static partial class PdfPanelInterop
                 resources.TileTargetFactory.IsFramePending = false;
             }
 
-            FramePresented(containerId, FrameDtoConverter.CreateFrame(resources.Context, resources.Placeholders));
+            FramePresented(containerId, FrameDtoConverter.CreateFrame(resources.Context, resources.Placeholders, resources.Configuration));
         }
 #pragma warning disable CA1031
         catch (Exception ex)

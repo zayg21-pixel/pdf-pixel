@@ -22,9 +22,9 @@ public sealed class PdfPanelThumbnails : IDisposable
     private readonly HashSet<PdfPanelThumbnailRequest> _requests = [];
     private bool _usePageThumbnails = DefaultUsePageThumbnails;
     private PdfIntegerSize _renderMaximumSize = DefaultRenderMaximumSize;
-    private PdfPanelTileChannelOrder _channelOrder = PdfPanelRenderer.DefaultTileChannelOrder;
-    private long _imageTileCacheCapacity = PdfPanelRenderer.DefaultImageTileCacheCapacity;
-    private long _wholeImageCacheCapacity = PdfPanelRenderer.DefaultWholeImageCacheCapacity;
+    private PdfPanelTileChannelOrder _channelOrder = PdfPanelTileRequests.DefaultTileChannelOrder;
+    private long _imageTileCacheCapacity = PdfPanelTileRequests.DefaultImageTileCacheCapacity;
+    private long _wholeImageCacheCapacity = PdfPanelTileRequests.DefaultWholeImageCacheCapacity;
 
     internal PdfPanelThumbnails(PdfPanelDocument panelDocument, PdfPanelScheduler scheduler)
     {

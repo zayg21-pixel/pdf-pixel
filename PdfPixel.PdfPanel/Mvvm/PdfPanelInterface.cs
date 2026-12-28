@@ -1,6 +1,5 @@
 using PdfPixel.Navigation;
 using PdfPixel.PdfPanel.Rendering;
-using PdfPixel.Snap;
 using System;
 
 namespace PdfPixel.PdfPanel.Mvvm;
@@ -43,7 +42,7 @@ public class PdfPanelInterface
     public void RequestRedraw() => Request(PdfPanelInterfaceAction.RequestRedraw);
 
     /// <summary>
-    /// Requests the panel to be drawn again from the content already produced, running <see cref="OnPanelPageRendered"/>
+    /// Requests the panel to be drawn again from the content already produced, running <see cref="OnPageRendering"/>
     /// and <see cref="OnPanelRendered"/> again.
     /// </summary>
     public void RequestPresent() => Request(PdfPanelInterfaceAction.RequestPresent);
@@ -63,16 +62,14 @@ public class PdfPanelInterface
     }
 
     /// <summary>
-    /// Gets or sets the action that draws over each page every time it is drawn, as
-    /// <see cref="PdfPanelRenderer.OnPanelPageRendered"/>.
+    /// Gets or sets the provider of the application's page graphics, as <see cref="PdfPanelGraphics.OnPageRendering"/>.
     /// </summary>
-    public Action<PdfSnapSurface, PdfPanelFramePage>? OnPanelPageRendered { get; set; }
+    public PdfPanelPageGraphicsProvider? OnPageRendering { get; set; }
 
     /// <summary>
-    /// Gets or sets the action that draws over the panel every time a part of it is drawn, as
-    /// <see cref="PdfPanelRenderer.OnPanelRendered"/>.
+    /// Gets or sets the handler called after every render, as <see cref="PdfPanelContext.OnPanelRendered"/>.
     /// </summary>
-    public Action<PdfSnapSurface, PdfPanelFrame>? OnPanelRendered { get; set; }
+    public PdfPanelRenderedHandler? OnPanelRendered { get; set; }
 
     private void Request(PdfPanelInterfaceAction action) => Requested?.Invoke(this, new PdfPanelInterfaceActionEventArgs(action, null));
 }

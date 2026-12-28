@@ -68,10 +68,10 @@ public sealed class PdfPanelAnnotations
     internal void ClearClicked() => ClickedAnnotation = null;
 
     /// <summary>
-    /// Returns the states the static annotations of <paramref name="page"/> are drawn in at the given scale and the scale
-    /// of a zoom of 100%, the dynamic ones hidden, or <see langword="null"/> while they are not loaded.
+    /// Returns the states the static annotations of <paramref name="page"/> are drawn in, the dynamic ones hidden, or
+    /// <see langword="null"/> while they are not loaded.
     /// </summary>
-    internal static PdfAnnotationStates? CreateStaticStates(in RequestPageInfo page, float scale, float referenceScale)
+    internal static PdfAnnotationStates? CreateStaticStates(in PdfPanelFramePage page)
     {
         IReadOnlyList<PdfPageAnnotation>? pageAnnotations = page.Page.CacheEntry.Annotations;
 
@@ -80,7 +80,7 @@ public sealed class PdfPanelAnnotations
             return null;
         }
 
-        return pageAnnotations.CreateStaticStates(scale, referenceScale, page.Rotation);
+        return pageAnnotations.CreateStaticStates(page.Frame.Scale, page.Frame.ReferenceScale, page.Rotation);
     }
 
     /// <summary>
@@ -101,18 +101,26 @@ public sealed class PdfPanelAnnotations
     }
 
     /// <summary>
-    /// Records again the bubbles of every page of <paramref name="pages"/> whose scale, rotation or active annotation
-    /// changed, and removes the bubbles of the pages no longer in it.
+    /// Records again the bubbles of every page of the panel's frame whose scale, rotation or active annotation changed,
+    /// and removes the bubbles of the pages no longer in it.
     /// </summary>
-    internal void UpdateBubbles(RequestPageInfo[] pages, float scale, float referenceScale)
+    internal void Update()
     {
+        PdfPanelFrame? frame = _context.Frame;
+
+        if (frame == null)
+        {
+            return;
+        }
+
         HashSet<int> requestedPageNumbers = [];
 
-        foreach (RequestPageInfo page in pages)
+        foreach (PdfPanelFramePage page in frame.Pages)
         {
-            requestedPageNumbers.Add(page.PageNumber);
+            int visiblePageNumber = page.Page.PageNumber;
+            requestedPageNumbers.Add(visiblePageNumber);
 
-            PdfAnnotationPopup? activeAnnotation = GetActiveAnnotation(page.PageNumber);
+            PdfAnnotationPopup? activeAnnotation = GetActiveAnnotation(visiblePageNumber);
             var activeAnnotationState = PdfPanelPointerState.None;
 
             if (activeAnnotation != null)
@@ -121,21 +129,21 @@ public sealed class PdfPanelAnnotations
             }
 
             BubblesKey key = new(
-                scale,
-                referenceScale,
+                frame.Scale,
+                frame.ReferenceScale,
                 page.Rotation,
                 page.Page.CacheEntry.Annotations,
                 activeAnnotation,
                 activeAnnotationState,
                 activeAnnotation != null && _isOverActiveContent);
 
-            if (_drawnBubbles.TryGetValue(page.PageNumber, out BubblesKey drawnKey) && drawnKey.Equals(key))
+            if (_drawnBubbles.TryGetValue(visiblePageNumber, out BubblesKey drawnKey) && drawnKey.Equals(key))
             {
                 continue;
             }
 
-            _graphics.Update(page.PageNumber, PdfPanelGraphicsLayer.Bubbles, CreateBubblesRecording(page, scale, referenceScale));
-            _drawnBubbles[page.PageNumber] = key;
+            _graphics.SetRecording(visiblePageNumber, PdfPanelGraphicsLayer.Bubbles, CreateBubblesRecording(page));
+            _drawnBubbles[visiblePageNumber] = key;
         }
 
         List<int> removedPageNumbers = [];
@@ -150,7 +158,7 @@ public sealed class PdfPanelAnnotations
 
         foreach (int pageNumber in removedPageNumbers)
         {
-            _graphics.Update(pageNumber, PdfPanelGraphicsLayer.Bubbles, null);
+            _graphics.SetRecording(pageNumber, PdfPanelGraphicsLayer.Bubbles, null);
             _drawnBubbles.Remove(pageNumber);
         }
     }
@@ -171,11 +179,10 @@ public sealed class PdfPanelAnnotations
     }
 
     /// <summary>
-    /// Records the bubbles of the visible annotations of <paramref name="page"/> that display one, screen-fixed at
-    /// <paramref name="scale"/> and the page rotation; <see langword="null"/> when the page has none or its annotations
-    /// are not loaded.
+    /// Records the bubbles of the visible annotations of <paramref name="page"/> that display one, screen-fixed at its
+    /// scale and rotation; <see langword="null"/> when the page has none or its annotations are not loaded.
     /// </summary>
-    private PdfCommandRecorder? CreateBubblesRecording(in RequestPageInfo page, float scale, float referenceScale)
+    private PdfCommandRecorder? CreateBubblesRecording(in PdfPanelFramePage page)
     {
         IReadOnlyList<PdfPageAnnotation>? pageAnnotations = page.Page.CacheEntry.Annotations;
 
@@ -185,6 +192,8 @@ public sealed class PdfPanelAnnotations
         }
 
         IPdfPage pdfPage = page.Page.PdfPage;
+        float scale = page.Frame.Scale;
+        float referenceScale = page.Frame.ReferenceScale;
         PdfCommandRecorder? recorder = null;
 
         foreach (PdfPageAnnotation pageAnnotation in pageAnnotations)

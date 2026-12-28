@@ -117,12 +117,12 @@ public sealed class PdfPanelContent
     {
         if (_drawnSelection != null && _drawnSelection.PageNumber != selection?.PageNumber)
         {
-            _graphics.Update(_drawnSelection.PageNumber, PdfPanelGraphicsLayer.ContentSelection, null);
+            _graphics.SetRecording(_drawnSelection.PageNumber, PdfPanelGraphicsLayer.ContentSelection, null);
         }
 
         if (selection != null)
         {
-            _graphics.Update(selection.PageNumber, PdfPanelGraphicsLayer.ContentSelection, CreateSelectionRecording(selection, scale));
+            _graphics.SetRecording(selection.PageNumber, PdfPanelGraphicsLayer.ContentSelection, CreateSelectionRecording(selection, scale));
         }
 
         _drawnSelection = selection;

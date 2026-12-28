@@ -252,7 +252,7 @@ public sealed class PdfPanelSearch
     {
         foreach (int pageNumber in _pageMatches.Keys)
         {
-            _graphics.Update(pageNumber, PdfPanelGraphicsLayer.SearchMatches, null);
+            _graphics.SetRecording(pageNumber, PdfPanelGraphicsLayer.SearchMatches, null);
         }
 
         _pageMatches.Clear();
@@ -268,7 +268,7 @@ public sealed class PdfPanelSearch
     }
 
     private void UpdateGraphics(int pageNumber)
-        => _graphics.Update(pageNumber, PdfPanelGraphicsLayer.SearchMatches, CreateMatchesRecording(pageNumber));
+        => _graphics.SetRecording(pageNumber, PdfPanelGraphicsLayer.SearchMatches, CreateMatchesRecording(pageNumber));
 
     private PdfCommandRecorder? CreateMatchesRecording(int pageNumber)
     {

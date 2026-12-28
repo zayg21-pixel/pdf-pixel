@@ -35,12 +35,15 @@ internal sealed class PdfPanelPageGraphics
     /// <summary>
     /// Replaces the recording of <paramref name="layer"/>.
     /// </summary>
-    public void Update(PdfPanelGraphicsLayer layer, PdfCommandRecorder? recording)
+    public void SetRecording(PdfPanelGraphicsLayer layer, PdfCommandRecorder? recording)
     {
         var layerIndex = (int)layer;
 
-        _layers[layerIndex] = recording;
-        _updatedLayers[layerIndex] = true;
+        if (!ReferenceEquals(_layers[layerIndex], recording))
+        {
+            _layers[layerIndex] = recording;
+            _updatedLayers[layerIndex] = true;
+        }
     }
 
     /// <summary>

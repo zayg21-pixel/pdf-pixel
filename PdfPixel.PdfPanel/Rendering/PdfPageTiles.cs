@@ -56,16 +56,19 @@ internal sealed class PdfPageTiles
     public PdfAnnotationStates? DynamicStates { get; set; }
 
     /// <summary>
-    /// Makes the tile grid of <paramref name="scale"/> and <paramref name="tileSize"/> over the visible region of
-    /// <paramref name="page"/> the current one, with an empty tile for each of its grid points the page holds no tile for
-    /// and <paramref name="settings"/> the settings the tiles are drawn with. Removes the tiles of the current grid
-    /// outside it, the empty tiles of earlier grids and the tiles of earlier grids replaced. Cancels the requests asking
-    /// for tiles of earlier grids or with settings out of date.
+    /// Makes the tile grid of the scale of <paramref name="page"/> and <paramref name="tileSize"/> over its visible
+    /// region the current one, with an empty tile for each of its grid points the page holds no tile for and
+    /// <paramref name="settings"/> the settings the tiles are drawn with. Removes the tiles of the current grid outside
+    /// it, the empty tiles of earlier grids and the tiles of earlier grids replaced. Cancels the requests asking for
+    /// tiles of earlier grids or with settings out of date.
     /// </summary>
     /// <returns>The rasterized tiles removed.</returns>
-    public List<PdfPageTile> Update(in RequestPageInfo page, PdfPageTileSettings settings, float scale, int tileSize)
+    public List<PdfPageTile> Update(in PdfPanelFramePage page, PdfPageTileSettings settings, int tileSize)
     {
-        PdfIntegerRectangle grid = PdfPageContentTiler.GetTileGrid(_page, page.VisibleRegion, scale, tileSize);
+        float scale = page.Frame.Scale;
+        PdfRectangle pageBounds = PdfRectangle.FromLocationAndSize(0, 0, _page.Size.Width, _page.Size.Height);
+        PdfRectangle visibleRegion = PdfRectangle.Intersect(PdfPageContentTiler.SnapToTileGrid(page.VisibleRegion, scale, tileSize), pageBounds);
+        PdfIntegerRectangle grid = PdfPageContentTiler.GetTileGrid(_page, visibleRegion, scale, tileSize);
         PdfIntegerRectangle pagePixels = PdfPageContentTiler.GetPagePixels(_page, scale);
 
         Settings = settings;
@@ -73,7 +76,7 @@ internal sealed class PdfPageTiles
         _scale = scale;
         _tileSize = tileSize;
         _grid = grid;
-        _visibleRegion = page.VisibleRegion;
+        _visibleRegion = visibleRegion;
 
         List<PdfPageTile> removedTiles = [];
 

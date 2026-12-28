@@ -21,6 +21,11 @@ internal enum PdfPanelGraphicsLayer
     ContentSelection,
 
     /// <summary>
+    /// Graphics of the application (<see cref="PdfPanelGraphics.OnPageRendering"/>).
+    /// </summary>
+    Application,
+
+    /// <summary>
     /// Bubbles of the annotations with content to show.
     /// </summary>
     Bubbles

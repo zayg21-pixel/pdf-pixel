@@ -1,4 +1,5 @@
 using PdfPixel.Geometry;
+using PdfPixel.PdfPanel.Mvvm;
 using PdfPixel.PdfPanel.Rendering;
 using PdfPixel.PdfPanel.Thumbnails;
 using PdfPixel.Snap.Rasterization;
@@ -35,7 +36,7 @@ internal sealed class WpfPanelPages
     private readonly Dictionary<int, WpfPageVisual> _visuals = [];
     private readonly HashSet<int> _changedPageNumbers = [];
     private PdfPanelContext? _context;
-    private PdfPanelThumbnailPlaceholderMode _placeholderMode;
+    private PdfPanelConfiguration _configuration = PdfPanelConfiguration.Default;
     private Point? _hostScale;
     private RadialGradientBrush[]? _cornerShadowBrushes;
     private double? _cornerShadowInnerOffset;
@@ -99,41 +100,45 @@ internal sealed class WpfPanelPages
     /// </summary>
     /// <param name="hostScale">Scale from host units to device pixels.</param>
     /// <param name="snapOffset">Offset, in host units, that puts the panel's origin on a whole device pixel.</param>
-    /// <param name="placeholderMode">Pages whose thumbnails are drawn in place of missing tiles.</param>
-    public void Update(Point hostScale, Vector snapOffset, PdfPanelThumbnailPlaceholderMode placeholderMode)
+    /// <param name="configuration">Settings the pages are drawn with.</param>
+    public void Update(Point hostScale, Vector snapOffset, PdfPanelConfiguration configuration)
     {
         if (_context == null)
         {
             return;
         }
 
-        _placeholderMode = placeholderMode;
+        _configuration = configuration;
         _hostScale = hostScale;
 
         HashSet<int> visiblePageNumbers = [];
 
-        foreach (PdfPanelFramePage framePage in _context.VisiblePages)
+        if (_context.Frame != null)
         {
-            visiblePageNumbers.Add(framePage.PageNumber);
-
-            if (!_visuals.TryGetValue(framePage.PageNumber, out WpfPageVisual? pageVisual))
+            foreach (PdfPanelFramePage framePage in _context.Frame.Pages)
             {
-                pageVisual = new WpfPageVisual(framePage);
-                _visuals.Add(framePage.PageNumber, pageVisual);
-                Visual.Children.Add(pageVisual.Content);
-            }
+                int visiblePageNumber = framePage.Page.PageNumber;
+                visiblePageNumbers.Add(visiblePageNumber);
 
-            pageVisual.FramePage = framePage;
-            pageVisual.Content.Transform = CreatePageTransform(framePage.ContentToPanel, hostScale, snapOffset);
+                if (!_visuals.TryGetValue(visiblePageNumber, out WpfPageVisual? pageVisual))
+                {
+                    pageVisual = new WpfPageVisual(framePage);
+                    _visuals.Add(visiblePageNumber, pageVisual);
+                    Visual.Children.Add(pageVisual.Content);
+                }
 
-            UpdatePlaceholder(pageVisual);
+                pageVisual.FramePage = framePage;
+                pageVisual.Content.Transform = CreatePageTransform(framePage.ContentToPanel, hostScale, snapOffset);
 
-            if (pageVisual.DrawnScale != _context.Scale
-                || pageVisual.DrawnHostScale != hostScale
-                || pageVisual.DrawnCornerRadius != _context.Renderer.PageCornerRadius
-                || pageVisual.DrawnPlaceholderMode != _placeholderMode)
-            {
-                _changedPageNumbers.Add(framePage.PageNumber);
+                UpdatePlaceholder(pageVisual);
+
+                if (pageVisual.DrawnScale != _context.Scale
+                    || pageVisual.DrawnHostScale != hostScale
+                    || pageVisual.DrawnCornerRadius != _configuration.PageCornerRadius
+                    || pageVisual.DrawnPlaceholderMode != _configuration.ThumbnailPlaceholderMode)
+                {
+                    _changedPageNumbers.Add(visiblePageNumber);
+                }
             }
         }
 
@@ -169,13 +174,13 @@ internal sealed class WpfPanelPages
             return;
         }
 
-        if (_placeholderMode == PdfPanelThumbnailPlaceholderMode.None)
+        if (_configuration.ThumbnailPlaceholderMode == PdfPanelThumbnailPlaceholderMode.None)
         {
             ReleasePlaceholder(pageVisual);
         }
         else if (pageVisual.PlaceholderRequest == null)
         {
-            pageVisual.PlaceholderRequest = _context.Thumbnails.Request(pageVisual.FramePage.PageNumber, PlaceholderTargetFactory);
+            pageVisual.PlaceholderRequest = _context.Thumbnails.Request(pageVisual.FramePage.Page.PageNumber, PlaceholderTargetFactory);
             pageVisual.PlaceholderRequest.Ready += OnPlaceholderReady;
         }
     }
@@ -352,9 +357,9 @@ internal sealed class WpfPanelPages
 
         PdfPanelFramePage framePage = pageVisual.FramePage;
         float scale = _context.Scale;
-        float cornerRadius = _context.Renderer.PageCornerRadius;
-        PdfPanelThumbnailPlaceholderMode placeholderMode = _placeholderMode;
-        PdfRectangle pageBounds = PdfRectangle.FromLocationAndSize(0, 0, framePage.Size.Width, framePage.Size.Height);
+        float cornerRadius = _configuration.PageCornerRadius;
+        PdfPanelThumbnailPlaceholderMode placeholderMode = _configuration.ThumbnailPlaceholderMode;
+        PdfRectangle pageBounds = PdfRectangle.FromLocationAndSize(0, 0, framePage.Page.Size.Width, framePage.Page.Size.Height);
         PdfRectangle snappedBounds = PdfSnapGrid.SnapToWholeDevicePixels(pageBounds, framePage.ContentToPanel);
         Rect pageRect = new(snappedBounds.Left, snappedBounds.Top, snappedBounds.Width, snappedBounds.Height);
         double radius = GetCornerRadius(snappedBounds, cornerRadius);

@@ -144,6 +144,12 @@
                         <ui:SymbolIcon Symbol="Search20" />
                     </ToggleButton>
                     <ToggleButton Style="{StaticResource BarToggleButtonStyle}"
+                                  IsChecked="{Binding IsTextHighlighted}"
+                                  IsEnabled="{Binding HasDocument}"
+                                  ToolTip="Highlight text">
+                        <ui:SymbolIcon Symbol="Highlight20" />
+                    </ToggleButton>
+                    <ToggleButton Style="{StaticResource BarToggleButtonStyle}"
                                   IsChecked="{Binding IsLogsOpen}"
                                   ToolTip="Logs">
                         <ui:SymbolIcon Symbol="WindowConsole20" />
@@ -401,6 +407,10 @@
                             <behaviors:EventTrigger EventName="ActionRequested">
                                 <behaviors:InvokeCommandAction Command="{Binding ActionRequestedCommand}" PassEventArgsToCommand="True" />
                             </behaviors:EventTrigger>
+                            <behaviors:PropertyChangedTrigger Binding="{Binding Text, ElementName=pdfPanel}">
+                                <behaviors:InvokeCommandAction Command="{Binding SetPanelTextCommand}"
+                                                               EventArgsParameterPath="NewValue" />
+                            </behaviors:PropertyChangedTrigger>
                         </behaviors:Interaction.Triggers>
                         <wpfPdfPanel:WpfPdfPanel.AnnotationToolTip>
                             <ToolTip>

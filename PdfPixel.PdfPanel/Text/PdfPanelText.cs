@@ -308,12 +308,12 @@ public sealed class PdfPanelText
     {
         if (_drawnSelection != null && _drawnSelection.Value.PageNumber != selection?.PageNumber)
         {
-            _graphics.Update(_drawnSelection.Value.PageNumber, PdfPanelGraphicsLayer.Selection, null);
+            _graphics.SetRecording(_drawnSelection.Value.PageNumber, PdfPanelGraphicsLayer.Selection, null);
         }
 
         if (selection != null)
         {
-            _graphics.Update(selection.Value.PageNumber, PdfPanelGraphicsLayer.Selection, CreateSelectionRecording(selection.Value));
+            _graphics.SetRecording(selection.Value.PageNumber, PdfPanelGraphicsLayer.Selection, CreateSelectionRecording(selection.Value));
         }
 
         _drawnSelection = selection;

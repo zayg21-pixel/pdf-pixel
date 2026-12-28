@@ -21,7 +21,7 @@ public interface IPdfPanelRasterTarget
 
     /// <summary>
     /// Replaces the pixels at the top-left corner of the target with <paramref name="samples"/>: opaque 8-bit pixels of
-    /// at most the target's size, in the channel order of <see cref="PdfPanelRenderer.TileChannelOrder"/>, valid only
+    /// at most the target's size, in the channel order of <see cref="PdfPanelTileRequests.TileChannelOrder"/>, valid only
     /// during the call.
     /// </summary>
     /// <param name="samples">The pixels drawn.</param>
@@ -30,7 +30,7 @@ public interface IPdfPanelRasterTarget
     /// <summary>
     /// Returns the pixels of the target for the panel to draw on in place until <see cref="Unlock"/>:
     /// <see cref="Height"/> rows of <see cref="Width"/> premultiplied 8-bit pixels of four channels, without padding,
-    /// in the channel order of <see cref="PdfPanelRenderer.TileChannelOrder"/>, undefined until the panel writes every
+    /// in the channel order of <see cref="PdfPanelTileRequests.TileChannelOrder"/>, undefined until the panel writes every
     /// one of them.
     /// </summary>
     Memory<byte> Lock();

@@ -1,4 +1,3 @@
-using PdfPixel.Annotations;
 using PdfPixel.Geometry;
 using PdfPixel.OptionalContent;
 using PdfPixel.PdfPanel.Actions;
@@ -15,7 +14,6 @@ using PdfPixel.PdfPanel.Thumbnails;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 
 namespace PdfPixel.PdfPanel;
 
@@ -35,11 +33,7 @@ public sealed class PdfPanelContext : IDisposable
     private const float ScaleTolerance = 0.001f;
 
     private readonly PdfPanelScheduler _scheduler;
-    private readonly PdfPanelGraphics _graphics = new();
-    private readonly Timer _contentUpdateTimer;
     private IPdfPanelLayout _layout = new PdfPanelVerticalLayout();
-    private ContentUpdateRequest? _sentContentRequest;
-    private ContentUpdateRequest? _pendingContentRequest;
 
     /// <summary>
     /// Initializes the context with the given document and the factory of the host's targets content tiles are drawn
@@ -60,17 +54,17 @@ public sealed class PdfPanelContext : IDisposable
         _scheduler.ClearExtractedContent();
 
         Input = new PdfPanelInput();
-        Annotations = new PdfPanelAnnotations(this, document, Input, _graphics);
-        Text = new PdfPanelText(Document, Input, _graphics);
-        Search = new PdfPanelSearch(this, Text, Document, _graphics);
-        Content = new PdfPanelContent(Document, Input, _graphics);
+        Graphics = new PdfPanelGraphics(this);
+        Annotations = new PdfPanelAnnotations(this, document, Input, Graphics);
+        Text = new PdfPanelText(Document, Input, Graphics);
+        Search = new PdfPanelSearch(this, Text, Document, Graphics);
+        Content = new PdfPanelContent(Document, Input, Graphics);
         Layers = new PdfPanelLayers(Document);
         Thumbnails = new PdfPanelThumbnails(Document, _scheduler);
         Actions = new PdfPanelActions(this, Document, Annotations, Layers);
-        Renderer = new PdfPanelRenderer();
-        Tiles = new PdfPanelTiles(this, _graphics, tileTargetFactory);
+        Tiles = new PdfPanelTiles(this, Graphics, tileTargetFactory);
+        TileRequests = new PdfPanelTileRequests(this, _scheduler, Tiles);
         Document.OptionalContentStates = Layers.Configuration?.ToStates();
-        _contentUpdateTimer = new Timer(OnContentUpdateDue, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
 
         Document.PageTextExtracted += OnPageTextExtracted;
         Document.ExtractedContentCleared += OnExtractedContentCleared;
@@ -195,19 +189,30 @@ public sealed class PdfPanelContext : IDisposable
     public PdfPanelActions Actions { get; }
 
     /// <summary>
-    /// Appearance and rendering quality of the panel.
-    /// </summary>
-    public PdfPanelRenderer Renderer { get; }
-
-    /// <summary>
     /// Content tiles of the visible pages, which the host shows.
     /// </summary>
     public PdfPanelTiles Tiles { get; }
 
     /// <summary>
-    /// Pages visible at the last <see cref="Render"/>, in render order, with where each is drawn on the panel.
+    /// Requests of the content tiles, with the settings the tiles are produced with.
     /// </summary>
-    public IReadOnlyList<PdfPanelFramePage> VisiblePages { get; private set; } = [];
+    public PdfPanelTileRequests TileRequests { get; }
+
+    /// <summary>
+    /// Graphics drawn over the content of the pages.
+    /// </summary>
+    public PdfPanelGraphics Graphics { get; }
+
+    /// <summary>
+    /// Layout of the panel at the last <see cref="Render"/>, or <see langword="null"/> before the first one and after
+    /// <see cref="Reset"/>.
+    /// </summary>
+    public PdfPanelFrame? Frame { get; private set; }
+
+    /// <summary>
+    /// Gets or sets the handler called at the end of every <see cref="Render"/>. Tiles rasterized later do not call it.
+    /// </summary>
+    public PdfPanelRenderedHandler? OnPanelRendered { get; set; }
 
     /// <summary>
     /// Gets the panel rectangle in scaled coordinate space.
@@ -239,20 +244,18 @@ public sealed class PdfPanelContext : IDisposable
         Text.Synchronize();
         Search.Synchronize();
         Content.Synchronize(Scale);
-        Thumbnails.ChannelOrder = Renderer.TileChannelOrder;
-        Thumbnails.ImageTileCacheCapacity = Renderer.ImageTileCacheCapacity;
-        Thumbnails.WholeImageCacheCapacity = Renderer.WholeImageCacheCapacity;
+        Thumbnails.ChannelOrder = TileRequests.TileChannelOrder;
+        Thumbnails.ImageTileCacheCapacity = TileRequests.ImageTileCacheCapacity;
+        Thumbnails.WholeImageCacheCapacity = TileRequests.WholeImageCacheCapacity;
         _scheduler.SetTextExtractionSettings(Text.ExtractText);
     }
 
     /// <summary>
-    /// Updates <see cref="VisiblePages"/> and the tiles of the visible pages, and starts producing the tiles they still
+    /// Updates <see cref="Frame"/> and the tiles of the visible pages, and starts producing the tiles they still
     /// need.
     /// </summary>
     public void Render()
     {
-        RequestPageInfo[] visiblePages = GetVisiblePages().ToArray();
-
         PdfOptionalContentStates? optionalContentStates = Layers.Configuration?.ToStates();
 
         if (Document.OptionalContentStates != optionalContentStates)
@@ -262,10 +265,12 @@ public sealed class PdfPanelContext : IDisposable
             Thumbnails.Clear();
         }
 
-        VisiblePages = CreateFramePages(visiblePages);
-        UpdateContent(visiblePages);
-        Annotations.UpdateBubbles(visiblePages, Scale, ReferenceScale);
-        Tiles.Draw(visiblePages, _graphics.Update());
+        Frame = new PdfPanelFrame(this, GetVisiblePages().ToArray());
+        TileRequests.Update();
+        Annotations.Update();
+        Graphics.Update();
+        Tiles.Draw();
+        OnPanelRendered?.Invoke(Frame);
     }
 
     /// <summary>
@@ -312,11 +317,8 @@ public sealed class PdfPanelContext : IDisposable
     {
         Input.Leave();
         Tiles.Clear();
-        VisiblePages = Array.Empty<PdfPanelFramePage>();
-
-        _contentUpdateTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        _sentContentRequest = null;
-        _pendingContentRequest = null;
+        Frame = null;
+        TileRequests.Reset();
     }
 
     /// <summary>
@@ -367,243 +369,15 @@ public sealed class PdfPanelContext : IDisposable
         HorizontalOffset = Clamp(HorizontalOffset, 0, Math.Max(0, ExtentWidth - PanelWidth));
     }
 
-    private PdfPanelFramePage[] CreateFramePages(RequestPageInfo[] pages)
+    private IEnumerable<PdfPanelPage> GetVisiblePages()
     {
-        var framePages = new PdfPanelFramePage[pages.Length];
-
-        for (int pageIndex = 0; pageIndex < pages.Length; pageIndex++)
+        foreach (PdfPanelPage page in Document.Pages)
         {
-            framePages[pageIndex] = new PdfPanelFramePage(pages[pageIndex], Scale);
-        }
-
-        return framePages;
-    }
-
-    /// <summary>
-    /// Brings the tiles of the visible <paramref name="pages"/> to the current view and sends a content update request
-    /// for the tiles they still need when one of them is not asked for yet or the settings changed: at once when it is
-    /// the first, a page appeared or an annotation state changed over a tile still to rasterize, otherwise after the
-    /// zoom or the scroll delay.
-    /// </summary>
-    private void UpdateContent(RequestPageInfo[] pages)
-    {
-        ContentUpdateRequest? latestRequest = _sentContentRequest;
-
-        if (_pendingContentRequest != null)
-        {
-            latestRequest = _pendingContentRequest;
-        }
-
-        PdfOptionalContentStates optionalContentStates = GetOptionalContentStates();
-        var pageSettings = new PdfPageTileSettings[pages.Length];
-
-        for (int pageIndex = 0; pageIndex < pages.Length; pageIndex++)
-        {
-            PdfAnnotationStates? annotationStates = PdfPanelAnnotations.CreateStaticStates(pages[pageIndex], Scale, ReferenceScale);
-            pageSettings[pageIndex] = new PdfPageTileSettings(
-                Renderer.Antialias,
-                Renderer.ApplyOverprint,
-                Renderer.ApplyTransferFunction,
-                optionalContentStates,
-                annotationStates);
-        }
-
-        ContentUpdatePage[] requestPages = Tiles.Update(pages, pageSettings, Scale, Renderer.TileSize);
-        bool settingsChanged = latestRequest == null || !HasSettings(latestRequest, optionalContentStates);
-        bool annotationsChanged = latestRequest == null;
-        bool pagesChanged = latestRequest == null || latestRequest.Pages.Length != requestPages.Length;
-        var pageAppeared = false;
-
-        foreach (ContentUpdatePage requestPage in requestPages)
-        {
-            ContentUpdatePage? previousPage = latestRequest?.Pages.FirstOrDefault(page => page.Page.PageNumber == requestPage.Page.PageNumber);
-
-            if (previousPage == null)
+            if (page.IsPageVisible(PanelRectangle, Scale))
             {
-                pagesChanged = true;
-                pageAppeared = true;
-            }
-            else
-            {
-                if (Tiles.HasUnrequestedTiles(requestPage))
-                {
-                    pagesChanged = true;
-                }
-
-                if (AreAnnotationsChangedOver(previousPage, requestPage))
-                {
-                    annotationsChanged = true;
-                }
+                yield return page;
             }
         }
-
-        if (!settingsChanged && !pagesChanged && !annotationsChanged)
-        {
-            return;
-        }
-
-        ContentUpdateRequest request = new(
-            Scale,
-            ReferenceScale,
-            Renderer.TileSize,
-            Renderer.TileChannelOrder,
-            Renderer.Antialias,
-            Renderer.ApplyOverprint,
-            Renderer.ApplyTransferFunction,
-            Renderer.CreateImageCacheParameters(),
-            optionalContentStates,
-            requestPages);
-        Tiles.SetRequested(requestPages);
-        TimeSpan contentUpdateDelay;
-
-        if (latestRequest != null && latestRequest.Scale != Scale)
-        {
-            contentUpdateDelay = Renderer.ZoomContentUpdateDelay;
-        }
-        else
-        {
-            contentUpdateDelay = Renderer.ScrollContentUpdateDelay;
-        }
-
-        if (_sentContentRequest == null || pageAppeared || annotationsChanged || contentUpdateDelay <= TimeSpan.Zero)
-        {
-            SendContentRequest(request);
-        }
-        else
-        {
-            _pendingContentRequest = request;
-            _contentUpdateTimer.Change(contentUpdateDelay, Timeout.InfiniteTimeSpan);
-        }
-    }
-
-    /// <summary>
-    /// Returns whether a tile of <paramref name="requestPage"/> still to rasterize shows its annotations differently with
-    /// its annotation states than with those of <paramref name="previousPage"/>, the same page in the last request built;
-    /// when that request had no annotation states for the page, the worker drew them with none under the pointer.
-    /// </summary>
-    private bool AreAnnotationsChangedOver(ContentUpdatePage previousPage, ContentUpdatePage requestPage)
-    {
-        PdfAnnotationStates? previousStates = previousPage.Settings.AnnotationStates;
-        IReadOnlyList<PdfPageAnnotation>? pageAnnotations = requestPage.Page.CacheEntry.Annotations;
-
-        if (previousStates == null && pageAnnotations != null)
-        {
-            previousStates = pageAnnotations.CreateStaticStates(Scale, ReferenceScale, previousPage.Rotation);
-        }
-
-        PdfPageTileSettings previousSettings = new(
-            requestPage.Settings.Antialias,
-            requestPage.Settings.ApplyOverprint,
-            requestPage.Settings.ApplyTransferFunction,
-            requestPage.Settings.OptionalContentStates,
-            previousStates);
-        PdfIntegerRectangle pagePixels = PdfPageContentTiler.GetPagePixels(requestPage.Page, Scale);
-
-        foreach (ContentUpdateTile tile in requestPage.Tiles)
-        {
-            PdfIntegerRectangle tilePixels = PdfPageContentTiler.GetTilePixels(tile.GridPoint, Renderer.TileSize, pagePixels);
-            PdfRectangle destination = PdfPageContentTiler.GetContentRectangle(tilePixels, Scale);
-
-            if (previousSettings.IsOutOfDate(destination, requestPage.Settings, requestPage.Page))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// Returns whether <paramref name="request"/> was built with the current scale, tile size, tile channel order,
-    /// antialiasing, overprint, image cache capacities and <paramref name="optionalContentStates"/>.
-    /// </summary>
-    private bool HasSettings(ContentUpdateRequest request, PdfOptionalContentStates optionalContentStates)
-    {
-        return request.Scale == Scale
-            && request.TileSize == Renderer.TileSize
-            && request.TileChannelOrder == Renderer.TileChannelOrder
-            && request.Antialias == Renderer.Antialias
-            && request.ApplyOverprint == Renderer.ApplyOverprint
-            && request.ApplyTransferFunction == Renderer.ApplyTransferFunction
-            && request.ImageCacheParameters.TileCacheCapacity == Renderer.ImageTileCacheCapacity
-            && request.ImageCacheParameters.WholeImageCacheCapacity == Renderer.WholeImageCacheCapacity
-            && request.OptionalContentStates == optionalContentStates;
-    }
-
-    private void SendContentRequest(ContentUpdateRequest request)
-    {
-        _sentContentRequest = request;
-        _pendingContentRequest = null;
-        _contentUpdateTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        Tiles.SetSent(request.Pages);
-        _scheduler.UpdateContent(request);
-    }
-
-    /// <summary>
-    /// Returns the optional content states of the layers configuration, or of the document's default configuration
-    /// when the layers have none.
-    /// </summary>
-    private PdfOptionalContentStates GetOptionalContentStates()
-    {
-        PdfUserOptionalContentConfiguration? configuration = Layers.Configuration;
-
-        if (configuration != null)
-        {
-            return configuration.ToStates();
-        }
-        else
-        {
-            return Document.Document.OptionalContentProperties.GetDefaultStates();
-        }
-    }
-
-    private void OnContentUpdateDue(object? state)
-    {
-        SynchronizationContext? synchronizationContext = Document.SynchronizationContext;
-
-        if (synchronizationContext != null)
-        {
-            synchronizationContext.Post(OnContentUpdateDueSync, null);
-        }
-        else
-        {
-            OnContentUpdateDueSync(null);
-        }
-    }
-
-    private void OnContentUpdateDueSync(object? state)
-    {
-        if (_pendingContentRequest == null)
-        {
-            return;
-        }
-
-        SendContentRequest(_pendingContentRequest);
-    }
-
-    private IEnumerable<RequestPageInfo> GetVisiblePages()
-    {
-        for (int i = 0; i < Document.Pages.Count; i++)
-        {
-            if (Document.Pages[i].IsPageVisible(PanelRectangle, Scale))
-            {
-                yield return CreateRequestPage(i);
-            }
-        }
-    }
-
-    private RequestPageInfo CreateRequestPage(int index)
-    {
-        PdfPanelPage page = Document.Pages[index];
-        float offsetX = (page.Offset.X - HorizontalOffset) / Scale;
-        float offsetY = (page.Offset.Y - VerticalOffset) / Scale;
-
-        return new RequestPageInfo(
-            page,
-            new PdfPoint(offsetX, offsetY),
-            new PdfSize(PanelWidth, PanelHeight),
-            Scale,
-            Renderer.TileSize);
     }
 
     private void ApplyAutoScale()
@@ -640,7 +414,8 @@ public sealed class PdfPanelContext : IDisposable
     {
         Text.OnPageTextExtracted(args.PageNumber);
         Search.SearchPage(args.PageNumber);
-        Tiles.Draw(_graphics.Update());
+        Graphics.Compose();
+        Tiles.Draw();
     }
 
     private void OnExtractedContentCleared(object? sender, ExtractedContentClearedEventArgs args)
@@ -649,7 +424,8 @@ public sealed class PdfPanelContext : IDisposable
         {
             Text.OnExtractedContentCleared();
             Search.OnExtractedContentCleared();
-            Tiles.Draw(_graphics.Update());
+            Graphics.Compose();
+            Tiles.Draw();
         }
     }
 
@@ -662,7 +438,7 @@ public sealed class PdfPanelContext : IDisposable
         Document.PageTextExtracted -= OnPageTextExtracted;
         Document.ExtractedContentCleared -= OnExtractedContentCleared;
 
-        _contentUpdateTimer.Dispose();
+        TileRequests.Dispose();
         Tiles.Dispose();
         Thumbnails.Dispose();
         Annotations.Dispose();

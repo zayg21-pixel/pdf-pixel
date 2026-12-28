@@ -150,10 +150,8 @@ public partial class WpfPdfPanel : FrameworkElement
         _context.Render();
 
         Vector snapOffset = new(this.SnapPosition(HostOffset.X, HostScale.X), this.SnapPosition(HostOffset.Y, HostScale.Y));
-        _pages.Update(HostScale, snapOffset, GetPlaceholderMode());
+        _pages.Update(HostScale, snapOffset, Configuration ?? PdfPanelConfiguration.Default);
     }
-
-    private PdfPanelThumbnailPlaceholderMode GetPlaceholderMode() => (Configuration ?? PdfPanelConfiguration.Default).ThumbnailPlaceholderMode;
 
     private void ResetContent()
     {
@@ -336,11 +334,9 @@ public partial class WpfPdfPanel : FrameworkElement
         _context.ReferenceScale = ReferenceScale;
         _context.Layout = Layout;
         (Configuration ?? PdfPanelConfiguration.Default).ApplyConfiguration(_context);
-        _context.Renderer.TileChannelOrder = PdfPanelTileChannelOrder.Bgra;
-
-        // TODO: draw PanelInterface.OnPanelPageRendered and OnPanelRendered as native overlays; nothing calls them now.
-        _context.Renderer.OnPanelPageRendered = PanelInterface?.OnPanelPageRendered;
-        _context.Renderer.OnPanelRendered = PanelInterface?.OnPanelRendered;
+        _context.TileRequests.TileChannelOrder = PdfPanelTileChannelOrder.Bgra;
+        _context.Graphics.OnPageRendering = PanelInterface?.OnPageRendering;
+        _context.OnPanelRendered = PanelInterface?.OnPanelRendered;
         _context.Search.Query = SearchQuery;
         _context.Search.CurrentMatch = CurrentSearchResult;
 
@@ -409,14 +405,11 @@ public partial class WpfPdfPanel : FrameworkElement
             case PdfPanelInterfaceAction.RequestRedraw:
                 {
                     Update();
-
-                    // TODO: draw the overlays of PanelInterface again once the host draws them.
                     Render();
                     break;
                 }
             case PdfPanelInterfaceAction.RequestPresent:
                 {
-                    // TODO: draw the overlays of PanelInterface again once the host draws them.
                     Render();
                     break;
                 }

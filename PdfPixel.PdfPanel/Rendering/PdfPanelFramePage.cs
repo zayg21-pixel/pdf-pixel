@@ -1,58 +1,79 @@
 using PdfPixel.Geometry;
+using PdfPixel.Snap.Rasterization;
 using System;
 
 namespace PdfPixel.PdfPanel.Rendering;
 
 /// <summary>
-/// Visible page of a <see cref="PdfPanelFrame"/>.
+/// Visible page of a <see cref="PdfPanelFrame"/>. Its content coordinates start at the top-left corner of the
+/// unrotated page.
 /// </summary>
 public readonly struct PdfPanelFramePage
 {
-    private readonly PdfPanelPage _page;
-
-    internal PdfPanelFramePage(in RequestPageInfo page, float scale)
+    /// <summary>
+    /// Initializes a page of <paramref name="frame"/> whose top-left corner is at <paramref name="offset"/> from the
+    /// panel's, before scaling.
+    /// </summary>
+    internal PdfPanelFramePage(PdfPanelFrame frame, PdfPanelPage page, in PdfPoint offset)
     {
-        _page = page.Page;
+        Page = page;
+        Frame = frame;
         Rotation = page.Rotation;
-        ContentToPanel = page.GetContentToPanelMatrix(scale);
+        ContentToPanel = CreateContentToPanel(page, offset, frame.Scale);
     }
 
     /// <summary>
-    /// Gets the matrix that maps the page's content coordinates (top-left origin, unrotated) to panel pixels: the
-    /// rotation, the scale and the scroll offset, its translation snapped to whole pixels.
+    /// Gets the frame the page belongs to.
+    /// </summary>
+    public PdfPanelFrame Frame { get; }
+
+    /// <summary>
+    /// Gets the page shown.
+    /// </summary>
+    public PdfPanelPage Page { get; }
+
+    /// <summary>
+    /// Gets the matrix that maps content coordinates to panel pixels.
     /// </summary>
     public PdfMatrix ContentToPanel { get; }
 
     /// <summary>
-    /// Gets the page number.
+    /// Gets the matrix that maps the page rotated by <see cref="Rotation"/>, with the origin at the top-left corner of
+    /// the rotated page, to content coordinates.
     /// </summary>
-    public int PageNumber => _page.PageNumber;
+    public PdfMatrix UprightToContent => GetContentToPage(Rotation).Invert();
 
     /// <summary>
-    /// Human-readable page label (e.g. "iv", "1", "A-1") as defined in the PDF.
+    /// Gets the part of the page visible in the panel, in content coordinates. It has no area when the page only
+    /// touches the edge of the panel.
     /// </summary>
-    public string Label => _page.Label;
+    public PdfRectangle VisibleRegion
+    {
+        get
+        {
+            PdfRectangle panelBounds = PdfRectangle.FromLocationAndSize(0, 0, Frame.PanelSize.Width, Frame.PanelSize.Height);
+            PdfRectangle pageBounds = PdfRectangle.FromLocationAndSize(0, 0, Page.Size.Width, Page.Size.Height);
+
+            return PdfRectangle.Intersect(ContentToPanel.Invert().MapRect(panelBounds), pageBounds);
+        }
+    }
 
     /// <summary>
-    /// Size of the page without rotation, in panel units.
-    /// </summary>
-    public PdfSize Size => _page.Size;
-
-    /// <summary>
-    /// Clockwise rotation of the page in degrees, normalized to 0-359.
+    /// Gets the clockwise rotation the page is shown at in degrees, normalized to 0-359. Changing the rotation of
+    /// <see cref="Page"/> affects the next frame only.
     /// </summary>
     public int Rotation { get; }
 
     /// <summary>
-    /// Gets the rotated size of the page.
+    /// Gets the size of the page rotated by <see cref="Rotation"/>.
     /// </summary>
-    public PdfSize RotatedSize => _page.GetRotatedSize(Rotation);
+    public PdfSize RotatedSize => Page.GetRotatedSize(Rotation);
 
     /// <summary>
-    /// Returns the matrix that maps panel pixels to page space rotated by <paramref name="rotation"/> degrees,
-    /// with the origin at the top-left corner of the rotated page.
+    /// Returns the matrix that maps panel pixels to the page rotated by <paramref name="rotation"/> degrees, with the
+    /// origin at the top-left corner of the rotated page.
     /// </summary>
-    /// <param name="rotation">Rotation of the page space relative to the unrotated page content, a multiple of 90.</param>
+    /// <param name="rotation">Clockwise rotation in degrees, a multiple of 90.</param>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="rotation"/> is not a multiple of 90.</exception>
     public PdfMatrix GetPanelToPage(int rotation)
     {
@@ -68,16 +89,37 @@ public readonly struct PdfPanelFramePage
             throw new ArgumentOutOfRangeException(nameof(rotation));
         }
 
-        float width = _page.Size.Width;
-        float height = _page.Size.Height;
-        float rotatedWidth = (normalizedRotation % 180 == 0) ? width : height;
-        float rotatedHeight = (normalizedRotation % 180 == 0) ? height : width;
-        float rotationOffsetX = normalizedRotation switch { 90 or 180 => rotatedWidth, _ => 0f };
-        float rotationOffsetY = normalizedRotation switch { 180 or 270 => rotatedHeight, _ => 0f };
+        return ContentToPanel.Invert().PostConcat(GetContentToPage(normalizedRotation));
+    }
 
-        PdfMatrix contentToPage = PdfMatrix.CreateRotationDegrees(normalizedRotation)
-            .PostConcat(PdfMatrix.CreateTranslation(rotationOffsetX, rotationOffsetY));
+    private PdfMatrix GetContentToPage(int normalizedRotation)
+    {
+        PdfPoint rotationOffset = GetRotationOffset(Page, normalizedRotation);
 
-        return ContentToPanel.Invert().PostConcat(contentToPage);
+        return PdfMatrix.CreateRotationDegrees(normalizedRotation)
+            .PostConcat(PdfMatrix.CreateTranslation(rotationOffset.X, rotationOffset.Y));
+    }
+
+    private static PdfMatrix CreateContentToPanel(PdfPanelPage page, in PdfPoint offset, float scale)
+    {
+        PdfPoint rotationOffset = GetRotationOffset(page, page.Rotation);
+
+        return PdfMatrix.CreateRotationDegrees(page.Rotation)
+            .PostConcat(PdfMatrix.CreateScale(scale, scale))
+            .PostConcat(PdfMatrix.CreateTranslation(
+                PdfSnapGrid.SnapToWholePixel((offset.X + rotationOffset.X) * scale),
+                PdfSnapGrid.SnapToWholePixel((offset.Y + rotationOffset.Y) * scale)));
+    }
+
+    /// <summary>
+    /// Returns the translation that brings the top-left corner of the page, rotated around its origin, back to it.
+    /// </summary>
+    private static PdfPoint GetRotationOffset(PdfPanelPage page, int normalizedRotation)
+    {
+        PdfSize rotatedSize = page.GetRotatedSize(normalizedRotation);
+        float rotationOffsetX = normalizedRotation switch { 90 or 180 => rotatedSize.Width, _ => 0f };
+        float rotationOffsetY = normalizedRotation switch { 180 or 270 => rotatedSize.Height, _ => 0f };
+
+        return new PdfPoint(rotationOffsetX, rotationOffsetY);
     }
 }

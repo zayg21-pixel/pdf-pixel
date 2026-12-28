@@ -1,21 +1,31 @@
 using PdfPixel.Commands;
+using System;
 using System.Collections.Generic;
 
 namespace PdfPixel.PdfPanel.Rendering;
 
 /// <summary>
-/// User interface graphics drawn over page content, stored per page and per <see cref="PdfPanelGraphicsLayer"/>.
+/// Graphics of the panel and of the application drawn over page content.
 /// </summary>
-internal sealed class PdfPanelGraphics
+public sealed class PdfPanelGraphics
 {
+    private readonly PdfPanelContext _context;
     private readonly Dictionary<int, PdfPanelPageGraphics> _pages = [];
-    private readonly List<int> _updatedPageNumbers = [];
+    private readonly HashSet<int> _updatedPageNumbers = [];
+
+    internal PdfPanelGraphics(PdfPanelContext context) => _context = context ?? throw new ArgumentNullException(nameof(context));
+
+    /// <summary>
+    /// Gets or sets the provider of the application's page graphics, drawn under the annotation bubbles.
+    /// <see cref="PdfPanelContext.Render"/> calls it for each visible page.
+    /// </summary>
+    public PdfPanelPageGraphicsProvider? OnPageRendering { get; set; }
 
     /// <summary>
     /// Replaces the recording of <paramref name="layer"/> on the given page. A <see langword="null"/> recording empties
     /// the layer.
     /// </summary>
-    internal void Update(int pageNumber, PdfPanelGraphicsLayer layer, PdfCommandRecorder? recording)
+    internal void SetRecording(int pageNumber, PdfPanelGraphicsLayer layer, PdfCommandRecorder? recording)
     {
         if (!_pages.TryGetValue(pageNumber, out PdfPanelPageGraphics? page))
         {
@@ -28,14 +38,45 @@ internal sealed class PdfPanelGraphics
             _pages[pageNumber] = page;
         }
 
-        page.Update(layer, recording);
+        page.SetRecording(layer, recording);
+    }
+
+    /// <summary>
+    /// Replaces the application's recordings with those <see cref="OnPageRendering"/> returns for the pages of the
+    /// panel's frame, none for every other page, and composes the graphics.
+    /// </summary>
+    internal void Update()
+    {
+        PdfPanelFrame? frame = _context.Frame;
+
+        if (frame == null)
+        {
+            return;
+        }
+
+        HashSet<int> visiblePageNumbers = [];
+
+        foreach (PdfPanelFramePage page in frame.Pages)
+        {
+            visiblePageNumbers.Add(page.Page.PageNumber);
+            SetRecording(page.Page.PageNumber, PdfPanelGraphicsLayer.Application, OnPageRendering?.Invoke(page));
+        }
+
+        foreach (KeyValuePair<int, PdfPanelPageGraphics> page in _pages)
+        {
+            if (!visiblePageNumbers.Contains(page.Key))
+            {
+                page.Value.SetRecording(PdfPanelGraphicsLayer.Application, recording: null);
+            }
+        }
+
+        Compose();
     }
 
     /// <summary>
     /// Composes the recording of every page with an updated layer.
     /// </summary>
-    /// <returns>Numbers of the pages whose recording changed.</returns>
-    internal IReadOnlyList<int> Update()
+    internal void Compose()
     {
         _updatedPageNumbers.Clear();
 
@@ -57,9 +98,12 @@ internal sealed class PdfPanelGraphics
                 _pages.Remove(pageNumber);
             }
         }
-
-        return _updatedPageNumbers;
     }
+
+    /// <summary>
+    /// Returns whether the last <see cref="Compose"/> changed the recording of the given page.
+    /// </summary>
+    internal bool IsUpdated(int pageNumber) => _updatedPageNumbers.Contains(pageNumber);
 
     /// <summary>
     /// Returns the composed recording of the given page, or <see langword="null"/> if the page has no graphics.

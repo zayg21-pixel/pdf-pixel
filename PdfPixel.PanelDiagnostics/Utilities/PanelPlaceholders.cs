@@ -33,15 +33,19 @@ internal sealed class PanelPlaceholders
     {
         HashSet<int> visiblePageNumbers = [];
 
-        foreach (PdfPanelFramePage framePage in context.VisiblePages)
+        if (context.Frame != null)
         {
-            visiblePageNumbers.Add(framePage.PageNumber);
-
-            if (!_requests.ContainsKey(framePage.PageNumber))
+            foreach (PdfPanelFramePage framePage in context.Frame.Pages)
             {
-                PdfPanelThumbnailRequest request = context.Thumbnails.Request(framePage.PageNumber, _targetFactory);
-                request.Ready += OnReady;
-                _requests.Add(framePage.PageNumber, request);
+                int visiblePageNumber = framePage.Page.PageNumber;
+                visiblePageNumbers.Add(visiblePageNumber);
+
+                if (!_requests.ContainsKey(visiblePageNumber))
+                {
+                    PdfPanelThumbnailRequest request = context.Thumbnails.Request(visiblePageNumber, _targetFactory);
+                    request.Ready += OnReady;
+                    _requests.Add(visiblePageNumber, request);
+                }
             }
         }
 

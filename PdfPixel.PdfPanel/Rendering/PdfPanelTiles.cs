@@ -62,7 +62,7 @@ public sealed class PdfPanelTiles : IDisposable
     {
         List<PdfPanelTile> tiles = [];
 
-        if (_pages.TryGetValue(page.PageNumber, out PdfPageTiles? pageTiles))
+        if (_pages.TryGetValue(page.Page.PageNumber, out PdfPageTiles? pageTiles))
         {
             foreach (PdfPageTile tile in pageTiles.GetRasterizedTiles())
             {
@@ -77,31 +77,40 @@ public sealed class PdfPanelTiles : IDisposable
     }
 
     /// <summary>
-    /// Brings the tiles of the visible regions of <paramref name="pages"/> to the tile grid of <paramref name="scale"/>
-    /// and <paramref name="tileSize"/>, releases the tiles of the pages no longer among them and returns the request
-    /// pages with the tiles each page still needs for its settings in <paramref name="pageSettings"/>, at the same
-    /// index: the empty ones and the ones rasterized with other settings, except those a request sent asks for.
+    /// Brings the tiles of the visible regions of the pages of the panel's frame to the tile grid of its scale and the
+    /// requested tile size, releases the tiles of the pages no longer among them and returns the request pages with the
+    /// tiles each page still needs for its settings in <paramref name="pageSettings"/>, at the same index: the empty ones
+    /// and the ones rasterized with other settings, except those a request sent asks for.
     /// </summary>
-    internal ContentUpdatePage[] Update(RequestPageInfo[] pages, PdfPageTileSettings[] pageSettings, float scale, int tileSize)
+    internal ContentUpdatePage[] Update(PdfPageTileSettings[] pageSettings)
     {
-        HashSet<int> pageNumbers = [];
-        var requestPages = new ContentUpdatePage[pages.Length];
+        PdfPanelFrame? frame = _context.Frame;
 
-        for (int pageIndex = 0; pageIndex < pages.Length; pageIndex++)
+        if (frame == null)
         {
-            RequestPageInfo page = pages[pageIndex];
-            PdfPageTileSettings settings = pageSettings[pageIndex];
-            pageNumbers.Add(page.PageNumber);
+            return Array.Empty<ContentUpdatePage>();
+        }
 
-            if (!_pages.TryGetValue(page.PageNumber, out PdfPageTiles? pageTiles))
+        int tileSize = _context.TileRequests.TileSize;
+        HashSet<int> pageNumbers = [];
+        var requestPages = new ContentUpdatePage[frame.Pages.Count];
+
+        for (int pageIndex = 0; pageIndex < requestPages.Length; pageIndex++)
+        {
+            PdfPanelFramePage page = frame.Pages[pageIndex];
+            int visiblePageNumber = page.Page.PageNumber;
+            PdfPageTileSettings settings = pageSettings[pageIndex];
+            pageNumbers.Add(visiblePageNumber);
+
+            if (!_pages.TryGetValue(visiblePageNumber, out PdfPageTiles? pageTiles))
             {
                 pageTiles = new PdfPageTiles(page.Page, _panelDocument.ObserverFactory);
-                _pages.Add(page.PageNumber, pageTiles);
+                _pages.Add(visiblePageNumber, pageTiles);
             }
 
-            ReleaseTiles(page.PageNumber, pageTiles.Update(page, settings, scale, tileSize));
+            ReleaseTiles(visiblePageNumber, pageTiles.Update(page, settings, tileSize));
 
-            requestPages[pageIndex] = new ContentUpdatePage(page.Page, scale, _context.ReferenceScale, page.Rotation, settings, pageTiles.GetTilesToRequest());
+            requestPages[pageIndex] = new ContentUpdatePage(page.Page, frame.Scale, frame.ReferenceScale, page.Rotation, settings, pageTiles.GetTilesToRequest());
         }
 
         List<int> removedPageNumbers = [];
@@ -125,44 +134,26 @@ public sealed class PdfPanelTiles : IDisposable
     }
 
     /// <summary>
-    /// Draws again the targets of <paramref name="pages"/> whose page's dynamic annotations changed state, those under
-    /// the annotations that changed, and every target of the pages of <paramref name="updatedPageNumbers"/>, whose
-    /// user interface graphics changed.
+    /// Draws again every target of the pages whose user interface graphics changed, and the targets under the dynamic
+    /// annotations that changed state.
     /// </summary>
-    internal void Draw(RequestPageInfo[] pages, IReadOnlyList<int> updatedPageNumbers)
+    internal void Draw()
     {
-        foreach (RequestPageInfo page in pages)
+        foreach (KeyValuePair<int, PdfPageTiles> pageEntry in _pages)
         {
-            if (!_pages.TryGetValue(page.PageNumber, out PdfPageTiles? pageTiles))
-            {
-                continue;
-            }
-
+            PdfPanelPage page = _panelDocument.Pages[pageEntry.Key - 1];
+            PdfPageTiles pageTiles = pageEntry.Value;
             PdfAnnotationStates? previousStates = pageTiles.DynamicStates;
-            PdfAnnotationStates? states = CreateDynamicStates(page.Page, pageTiles);
+            PdfAnnotationStates? states = CreateDynamicStates(page, pageTiles);
             pageTiles.DynamicStates = states;
 
-            if (ContainsPage(updatedPageNumbers, page.PageNumber) || (previousStates == null) != (states == null))
+            if (_graphics.IsUpdated(page.PageNumber) || (previousStates == null) != (states == null))
             {
-                DrawTiles(page.Page, pageTiles, regions: null);
+                DrawTiles(page, pageTiles, regions: null);
             }
             else if (previousStates != null && states != null && previousStates != states)
             {
-                DrawTiles(page.Page, pageTiles, page.Page.GetChangedAnnotationRegions(previousStates, states));
-            }
-        }
-    }
-
-    /// <summary>
-    /// Draws again every target of the pages of <paramref name="pageNumbers"/>, whose user interface graphics changed.
-    /// </summary>
-    internal void Draw(IReadOnlyList<int> pageNumbers)
-    {
-        foreach (int pageNumber in pageNumbers)
-        {
-            if (_pages.TryGetValue(pageNumber, out PdfPageTiles? pageTiles))
-            {
-                DrawTiles(_panelDocument.Pages[pageNumber - 1], pageTiles, regions: null);
+                DrawTiles(page, pageTiles, page.GetChangedAnnotationRegions(previousStates, states));
             }
         }
     }
@@ -407,12 +398,12 @@ public sealed class PdfPanelTiles : IDisposable
 
             if (annotations != null || graphics != null)
             {
-                PdfImageSamples samples = PdfPageRasterExtensions.CreateRasterSamples(pixels, tile.Pixels.Width, tile.Pixels.Height, _context.Renderer.TileChannelOrder);
+                PdfImageSamples samples = PdfPageRasterExtensions.CreateRasterSamples(pixels, tile.Pixels.Width, tile.Pixels.Height, _context.TileRequests.TileChannelOrder);
                 PdfCommandExecutionContext executionContext = PdfPageContentTiler.CreateExecutionContext(
                     page,
                     settings,
                     pageTiles.DynamicStates,
-                    _context.Renderer.CreateImageCacheParameters(),
+                    _context.TileRequests.CreateImageCacheParameters(),
                     new PdfRectangle(0, 0, tile.Pixels.Width, tile.Pixels.Height),
                     tile.Observer);
 
@@ -452,19 +443,6 @@ public sealed class PdfPanelTiles : IDisposable
             PdfRectangle overlap = PdfRectangle.Intersect(destination, region);
 
             if (overlap.HasArea)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static bool ContainsPage(IReadOnlyList<int> pageNumbers, int pageNumber)
-    {
-        foreach (int number in pageNumbers)
-        {
-            if (number == pageNumber)
             {
                 return true;
             }

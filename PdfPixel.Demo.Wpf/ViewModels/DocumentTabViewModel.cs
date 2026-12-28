@@ -6,20 +6,14 @@ using PdfPixel.Demo.Wpf.Logging;
 using PdfPixel.Demo.Wpf.Utilities;
 using PdfPixel.Demo.Wpf.Views;
 using PdfPixel.Canvas;
-using PdfPixel.Color;
-using PdfPixel.Color.ColorSpace;
-using PdfPixel.Color.Paint;
 using PdfPixel.Encryption;
-using PdfPixel.Geometry;
 using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.PdfPanel;
 using PdfPixel.PdfPanel.Mvvm;
-using PdfPixel.PdfPanel.Rendering;
 using PdfPixel.PdfPanel.Text;
 using PdfPixel.PdfPanel.Wpf;
 using PdfPixel.Fonts.Substitution;
-using PdfPixel.Snap;
 using System;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -45,6 +39,7 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
     private readonly ObservableLoggerFactory _loggerFactory;
     private readonly PdfCanvasResources _canvasResources;
     private readonly DocumentActionHandler _actionHandler;
+    private readonly TextHighlightHandler _textHighlightHandler;
     private readonly object _logMessagesLock = new();
 
     private DocumentTabRequest _request;
@@ -78,7 +73,8 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
         _reader = new PdfDocumentReader(_loggerFactory, _fontSubstitutor, _memoryPool);
         _canvasResources = new PdfCanvasResources(_loggerFactory, _memoryPool);
 
-        PanelInterface = new PdfPanelInterface { OnPanelRendered = OnPanelRendered };
+        PanelInterface = new PdfPanelInterface();
+        _textHighlightHandler = new TextHighlightHandler(PanelInterface, _canvasResources);
         RotatePageCommand = new RelayCommand(RotatePage);
         RotateAllPagesCommand = new RelayCommand(RotateAllPages);
         ZoomInCommand = new RelayCommand(PanelInterface.ZoomIn);
@@ -90,6 +86,7 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
         CloseSearchCommand = new RelayCommand(CloseSearch);
         ActionRequestedCommand = new RelayCommand<WpfPdfPanelActionEventArgs>(_actionHandler.PerformAction);
         OpenAttachmentCommand = new RelayCommand<PdfAttachmentViewModel>(_actionHandler.OpenAttachment);
+        SetPanelTextCommand = new RelayCommand<PdfPanelText>(_textHighlightHandler.SetText);
 
         LoadPdfFiles();
         AutoScaleMode = PdfPanelAutoScaleMode.ScaleToHeight;
@@ -124,6 +121,11 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
     /// Opens a PDF attachment in a new tab, or saves any other attachment to a file.
     /// </summary>
     public ICommand OpenAttachmentCommand { get; }
+
+    /// <summary>
+    /// Sets the text of the document the panel shows, or null when it shows none.
+    /// </summary>
+    public ICommand SetPanelTextCommand { get; }
 
     public PdfPanelInterface PanelInterface { get; }
 
@@ -223,6 +225,19 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
             {
                 SearchQuery = null;
             }
+        }
+    }
+
+    /// <summary>
+    /// Whether every word of the visible pages is highlighted.
+    /// </summary>
+    public bool IsTextHighlighted
+    {
+        get => _textHighlightHandler.IsEnabled;
+        set
+        {
+            _textHighlightHandler.IsEnabled = value;
+            OnPropertyChanged();
         }
     }
 
@@ -338,48 +353,6 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
         }
 
         return fileName;
-    }
-
-    private void OnPanelRendered(PdfSnapSurface surface, PdfPanelFrame frame)
-    {
-        PdfPaint defaultPaint = CreateOverlayPaint(0x21 / 255f, 0x23 / 255f, 0x2B / 255f);
-        PdfPaint accentPaint = CreateOverlayPaint(0x46 / 255f, 0x95 / 255f, 0xEB / 255f);
-
-        PdfCanvas canvas = new(surface, _canvasResources);
-        canvas.Save();
-        canvas.Concat(PdfMatrix.CreateScaleTranslation(0.5f, 0.5f, frame.PanelSize.Width - 58, frame.PanelSize.Height - 48));
-
-        const float cellSize = 18;
-        const float padding = 4;
-
-        for (int i = 0; i < 3; i++)
-        {
-            for (int j = 0; j < 3; j++)
-            {
-                float x = i * (cellSize + padding);
-                float y = j * (cellSize + padding);
-                PdfPathBuilder cell = new();
-                cell.AddRect(PdfRectangle.FromLocationAndSize(x, y, cellSize, cellSize));
-
-                if (i == 1 && j == 1)
-                {
-                    canvas.DrawPath(cell.ToPath(), accentPaint);
-                }
-                else
-                {
-                    canvas.DrawPath(cell.ToPath(), defaultPaint);
-                }
-            }
-        }
-
-        canvas.Restore();
-    }
-
-    private static PdfPaint CreateOverlayPaint(float red, float green, float blue)
-    {
-        return new PdfPaint(PdfPaintStyle.Fill)
-            .WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, new PdfColor([red, green, blue]))
-            .WithAlpha(0.5f);
     }
 
     private void RotatePage()

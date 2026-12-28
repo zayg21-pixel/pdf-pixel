@@ -37,17 +37,18 @@ internal sealed class WebPlaceholders
     {
         HashSet<int> visiblePageNumbers = [];
 
-        if (placeholderMode != PdfPanelThumbnailPlaceholderMode.None)
+        if (context.Frame != null && placeholderMode != PdfPanelThumbnailPlaceholderMode.None)
         {
-            foreach (PdfPanelFramePage page in context.VisiblePages)
+            foreach (PdfPanelFramePage page in context.Frame.Pages)
             {
-                visiblePageNumbers.Add(page.PageNumber);
+                int visiblePageNumber = page.Page.PageNumber;
+                visiblePageNumbers.Add(visiblePageNumber);
 
-                if (!_requests.ContainsKey(page.PageNumber))
+                if (!_requests.ContainsKey(visiblePageNumber))
                 {
-                    PdfPanelThumbnailRequest request = context.Thumbnails.Request(page.PageNumber, _targetFactory);
+                    PdfPanelThumbnailRequest request = context.Thumbnails.Request(visiblePageNumber, _targetFactory);
                     request.Ready += _ready;
-                    _requests.Add(page.PageNumber, request);
+                    _requests.Add(visiblePageNumber, request);
                 }
             }
         }

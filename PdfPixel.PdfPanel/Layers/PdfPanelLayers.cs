@@ -8,8 +8,12 @@ namespace PdfPixel.PdfPanel.Layers;
 /// </summary>
 public sealed class PdfPanelLayers
 {
+    private readonly PdfPanelDocument _panelDocument;
+
     internal PdfPanelLayers(PdfPanelDocument panelDocument)
     {
+        _panelDocument = panelDocument;
+
         List<PdfUserOptionalContentConfiguration> configurations = [];
         PdfOptionalContentProperties properties = panelDocument.Document.OptionalContentProperties;
 
@@ -51,4 +55,20 @@ public sealed class PdfPanelLayers
     /// The document's default configuration, or null when the document has no optional content.
     /// </summary>
     internal PdfOptionalContentConfiguration? DefaultSource { get; }
+
+    /// <summary>
+    /// Returns the optional content states of <see cref="Configuration"/>, or of the document's default configuration
+    /// when there is none.
+    /// </summary>
+    internal PdfOptionalContentStates GetStates()
+    {
+        if (Configuration != null)
+        {
+            return Configuration.ToStates();
+        }
+        else
+        {
+            return _panelDocument.Document.OptionalContentProperties.GetDefaultStates();
+        }
+    }
 }

@@ -17,15 +17,18 @@ namespace PdfPixel.PdfPanel.Mvvm;
 /// </summary>
 public sealed class PdfPanelConfiguration : INotifyPropertyChanged
 {
+    internal const float DefaultPageCornerRadius = 0f;
     internal const PdfPanelThumbnailPlaceholderMode DefaultThumbnailPlaceholderMode = PdfPanelThumbnailPlaceholderMode.VisiblePages;
+
+    internal static readonly PdfColor DefaultPanelBackgroundColor = new([211f / 255f, 211f / 255f, 211f / 255f]);
 
     private float _minScale = PdfPanelContext.DefaultMinScale;
     private float _maxScale = PdfPanelContext.DefaultMaxScale;
     private float _zoomStep = PdfPanelContext.DefaultZoomStep;
     private float _pageGap = PdfPanelVerticalLayout.DefaultPageGap;
     private PdfRectangle _layoutPadding = PdfPanelVerticalLayout.DefaultPadding;
-    private PdfColor _panelBackgroundColor = PdfPanelRenderer.DefaultBackgroundColor;
-    private float _pageCornerRadius = PdfPanelRenderer.DefaultPageCornerRadius;
+    private PdfColor _panelBackgroundColor = DefaultPanelBackgroundColor;
+    private float _pageCornerRadius = DefaultPageCornerRadius;
     private bool _extractAllText = PdfPanelText.DefaultExtractText;
     private PdfPaint _textSelectionPaint = PdfPanelText.DefaultSelectionPaint;
     private bool _searchMatchCase = PdfPanelSearch.DefaultMatchCase;
@@ -42,14 +45,14 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
     private bool _usePageThumbnails = PdfPanelThumbnails.DefaultUsePageThumbnails;
     private PdfIntegerSize _thumbnailRenderMaximumSize = PdfPanelThumbnails.DefaultRenderMaximumSize;
     private PdfPanelThumbnailPlaceholderMode _thumbnailPlaceholderMode = DefaultThumbnailPlaceholderMode;
-    private bool _antialias = PdfPanelRenderer.DefaultAntialias;
-    private bool _applyOverprint = PdfPanelRenderer.DefaultApplyOverprint;
-    private bool _applyTransferFunction = PdfPanelRenderer.DefaultApplyTransferFunction;
-    private int _tileSize = PdfPanelRenderer.DefaultTileSize;
-    private TimeSpan _scrollContentUpdateDelay = PdfPanelRenderer.DefaultScrollContentUpdateDelay;
-    private TimeSpan _zoomContentUpdateDelay = PdfPanelRenderer.DefaultZoomContentUpdateDelay;
-    private long _imageTileCacheCapacity = PdfPanelRenderer.DefaultImageTileCacheCapacity;
-    private long _wholeImageCacheCapacity = PdfPanelRenderer.DefaultWholeImageCacheCapacity;
+    private bool _antialias = PdfPanelTileRequests.DefaultAntialias;
+    private bool _applyOverprint = PdfPanelTileRequests.DefaultApplyOverprint;
+    private bool _applyTransferFunction = PdfPanelTileRequests.DefaultApplyTransferFunction;
+    private int _tileSize = PdfPanelTileRequests.DefaultTileSize;
+    private TimeSpan _scrollContentUpdateDelay = PdfPanelTileRequests.DefaultScrollContentUpdateDelay;
+    private TimeSpan _zoomContentUpdateDelay = PdfPanelTileRequests.DefaultZoomContentUpdateDelay;
+    private long _imageTileCacheCapacity = PdfPanelTileRequests.DefaultImageTileCacheCapacity;
+    private long _wholeImageCacheCapacity = PdfPanelTileRequests.DefaultWholeImageCacheCapacity;
     private float _textCharacterHitRadius = PdfPanelText.DefaultCharacterHitRadius;
     private float _textLineMergeThreshold = PdfPanelText.DefaultLineMergeThreshold;
 
@@ -377,8 +380,6 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
         context.ZoomStep = ZoomStep;
         context.Layout.PageGap = PageGap;
         context.Layout.Padding = LayoutPadding;
-        context.Renderer.BackgroundColor = PanelBackgroundColor;
-        context.Renderer.PageCornerRadius = PageCornerRadius;
         context.Text.ExtractText = ExtractAllText;
         context.Text.SelectionPaint = TextSelectionPaint;
         context.Text.AllowSelection = AllowTextSelection;
@@ -394,14 +395,14 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
         context.Content.AllowImageSelection = AllowImageSelection;
         context.Thumbnails.UsePageThumbnails = UsePageThumbnails;
         context.Thumbnails.RenderMaximumSize = ThumbnailRenderMaximumSize;
-        context.Renderer.Antialias = Antialias;
-        context.Renderer.ApplyOverprint = ApplyOverprint;
-        context.Renderer.ApplyTransferFunction = ApplyTransferFunction;
-        context.Renderer.TileSize = TileSize;
-        context.Renderer.ScrollContentUpdateDelay = ScrollContentUpdateDelay;
-        context.Renderer.ZoomContentUpdateDelay = ZoomContentUpdateDelay;
-        context.Renderer.ImageTileCacheCapacity = ImageTileCacheCapacity;
-        context.Renderer.WholeImageCacheCapacity = WholeImageCacheCapacity;
+        context.TileRequests.Antialias = Antialias;
+        context.TileRequests.ApplyOverprint = ApplyOverprint;
+        context.TileRequests.ApplyTransferFunction = ApplyTransferFunction;
+        context.TileRequests.TileSize = TileSize;
+        context.TileRequests.ScrollContentUpdateDelay = ScrollContentUpdateDelay;
+        context.TileRequests.ZoomContentUpdateDelay = ZoomContentUpdateDelay;
+        context.TileRequests.ImageTileCacheCapacity = ImageTileCacheCapacity;
+        context.TileRequests.WholeImageCacheCapacity = WholeImageCacheCapacity;
         context.Text.CharacterHitRadius = TextCharacterHitRadius;
         context.Text.LineMergeThreshold = TextLineMergeThreshold;
     }

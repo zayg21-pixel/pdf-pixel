@@ -5,7 +5,8 @@ Open items by project. Levels in brackets are the ones given in the code comment
 ## PdfPixel
 
 - Forms and widget annotations: see [FORMS-TODO.md](FORMS-TODO.md)
-- User text: the canvas draws none, and `DrawShapedTextCommand` takes shaped glyphs only, so the caller shapes and scales the text ([PdfCanvas.cs](PdfPixel/Canvas/PdfCanvas.cs))
+- User text: the canvas draws none, and `DrawShapedTextCommand` takes shaped glyphs only, so the caller shapes and scales the text; add high-level text drawing to `PdfCanvas`, connected to font substitution ([PdfCanvas.cs](PdfPixel/Canvas/PdfCanvas.cs))
+- `PdfCanvas`: add the missing layers API ([PdfCanvas.cs](PdfPixel/Canvas/PdfCanvas.cs))
 - `ShapedGlyph.GroupId`: refactor, its only reader asks whether the glyph starts a character ([ShapedGlyph.cs](PdfPixel/Text/ShapedGlyph.cs))
 - [MEDIUM] File specification: `/CI` collection items, with portable collections ([PdfFileSpecification.cs](PdfPixel/Files/PdfFileSpecification.cs))
 
@@ -34,12 +35,7 @@ Open items by project. Levels in brackets are the ones given in the code comment
 
 ## PdfPixel.PdfPanel
 
-- Restore user graphics: `OnPanelPageRendered` and `OnPanelRendered` are never called ([PdfPanelRenderer.cs](PdfPixel.PdfPanel/Rendering/PdfPanelRenderer.cs))
 - [MEDIUM] Draw dynamic annotations without the document locker when their recording reads nothing from the document ([PdfPanelTiles.cs](PdfPixel.PdfPanel/Rendering/PdfPanelTiles.cs))
-
-## PdfPixel.PdfPanel.Wpf
-
-- Draw the user graphics of `PanelInterface` as native overlays, also on `RequestRedraw` and `RequestPresent` ([WpfPdfPanel.cs](PdfPixel.PdfPanel.Wpf/WpfPdfPanel.cs))
 
 ## PdfPixel.PdfPanel.Maui, PdfPixel.Demo.Maui
 
