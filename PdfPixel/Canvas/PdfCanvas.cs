@@ -124,7 +124,7 @@ public sealed class PdfCanvas
         PdfCanvasImageOptions imageOptions = options ?? new PdfCanvasImageOptions();
         PdfCanvasSamplesDecoder decoder = new(samples, colorSpace, _resources.LoggerFactory, _resources.MemoryPool, _resources.ImageCache);
 
-        return new PdfCanvasImage(decoder, file: null, imageOptions.Interpolate, decoder.MaskKind);
+        return new PdfCanvasImage(decoder, file: null, imageOptions.Interpolation, decoder.MaskKind);
     }
 
     /// <summary>

@@ -15,11 +15,11 @@ public sealed class PdfCanvasImage : IPdfImage, IDisposable
 {
     private readonly PdfMemoryBlockStream? _file;
 
-    internal PdfCanvasImage(PdfImageDecoder decoder, PdfMemoryBlockStream? file, bool interpolate, PdfImageMaskKind maskKind, int[]? colorKeyMask = null)
+    internal PdfCanvasImage(PdfImageDecoder decoder, PdfMemoryBlockStream? file, PdfImageInterpolation interpolation, PdfImageMaskKind maskKind, int[]? colorKeyMask = null)
     {
         _file = file;
         Decoder = decoder;
-        Interpolate = interpolate;
+        Interpolation = interpolation;
         MaskKind = maskKind;
         ColorKeyMask = colorKeyMask;
     }
@@ -28,7 +28,7 @@ public sealed class PdfCanvasImage : IPdfImage, IDisposable
     public PdfImageDecoder Decoder { get; }
 
     /// <inheritdoc />
-    public bool Interpolate { get; }
+    public PdfImageInterpolation Interpolation { get; }
 
     /// <inheritdoc />
     public PdfRenderingIntent? RenderingIntent => null;

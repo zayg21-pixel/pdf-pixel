@@ -14,9 +14,9 @@ public interface IPdfImage
     PdfImageDecoder Decoder { get; }
 
     /// <summary>
-    /// Gets whether the image asks to be interpolated where it is enlarged.
+    /// Gets how the image is resampled where it is enlarged or shrunk.
     /// </summary>
-    bool Interpolate { get; }
+    PdfImageInterpolation Interpolation { get; }
 
     /// <summary>
     /// Gets the rendering intent, or <see langword="null"/> when not specified.

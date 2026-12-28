@@ -39,7 +39,7 @@ internal sealed class PdfCanvasPngLoader : PdfCanvasImageLoader
         PdfCanvasPngDecoder decoder = new(info, data, colorSpace, Resources.LoggerFactory, Resources.MemoryPool, Resources.ImageCache);
         int[]? colorKeyMask = GetColorKeyMask(info);
 
-        return new PdfCanvasImage(decoder, data, options.Interpolate, GetMaskKind(info, colorKeyMask), colorKeyMask);
+        return new PdfCanvasImage(decoder, data, options.Interpolation, GetMaskKind(info, colorKeyMask), colorKeyMask);
     }
 
     private PdfColorSpaceConverter GetColorSpace(PngImageInfo info, PdfCanvasImageOptions options)

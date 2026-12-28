@@ -40,10 +40,6 @@ Open items by project. Levels in brackets are the ones given in the code comment
 - Migrate to raster targets (does not build now)
 - Return both projects to `PdfPixel.slnx` and CI
 
-## PdfPixel.Examples
-
-- Canvas example: record multiple graphics, text and layers included, through `PdfCanvas`, then draw the recording on a Snap surface
-
 ## PdfPixel.Tests
 
 - Feature tests of the canvas, geometry, Snap, core and panel: one small case per feature with an exact expected result

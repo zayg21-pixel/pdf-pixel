@@ -39,7 +39,7 @@ public sealed class PdfStreamImage : IPdfImage, IDisposable
     /// <param name="leaveOpen">Whether <paramref name="data"/> stays open when the image is disposed.</param>
     /// <param name="colorSpace">The color space of the samples; <see langword="null"/> for a stencil mask, and for the color space the data defines, which unencoded samples do not.</param>
     /// <param name="decode">The range each component is decoded to; <see langword="null"/> for the defaults of the color space.</param>
-    /// <param name="interpolate">Whether the image asks to be interpolated where it is enlarged.</param>
+    /// <param name="interpolation">How the image is resampled where it is enlarged or shrunk.</param>
     /// <param name="renderingIntent">The rendering intent; <see langword="null"/> when not specified.</param>
     /// <param name="maskKind">Whether the image is a stencil mask itself, or what masks it.</param>
     /// <param name="maskImage">The image that masks this one, given for <see cref="PdfImageMaskKind.SoftMask"/> and, as a stencil mask, for <see cref="PdfImageMaskKind.Mask"/>.</param>
@@ -61,7 +61,7 @@ public sealed class PdfStreamImage : IPdfImage, IDisposable
         bool leaveOpen,
         PdfColorSpaceConverter? colorSpace = null,
         PdfRange[]? decode = null,
-        bool interpolate = false,
+        PdfImageInterpolation interpolation = PdfImageInterpolation.Default,
         PdfRenderingIntent? renderingIntent = null,
         PdfImageMaskKind maskKind = PdfImageMaskKind.None,
         IPdfImage? maskImage = null,
@@ -110,7 +110,7 @@ public sealed class PdfStreamImage : IPdfImage, IDisposable
         _data = data;
         _leaveOpen = leaveOpen;
         Decoder = PdfImageDecoder.Create(stream, width, height, bitsPerComponent, colorSpace, decode, maskKind, loggerFactory, memoryPool, imageCache);
-        Interpolate = interpolate;
+        Interpolation = interpolation;
         RenderingIntent = renderingIntent;
         MaskKind = maskKind;
         MaskImage = maskImage;
@@ -122,7 +122,7 @@ public sealed class PdfStreamImage : IPdfImage, IDisposable
     public PdfImageDecoder Decoder { get; }
 
     /// <inheritdoc />
-    public bool Interpolate { get; }
+    public PdfImageInterpolation Interpolation { get; }
 
     /// <inheritdoc />
     public PdfRenderingIntent? RenderingIntent { get; }
@@ -231,7 +231,7 @@ public sealed class PdfStreamImage : IPdfImage, IDisposable
                 leaveOpen: false,
                 colorSpace,
                 decode,
-                imageEntries.Interpolate ?? false,
+                (imageEntries.Interpolate ?? false) ? PdfImageInterpolation.Smooth : PdfImageInterpolation.Default,
                 imageEntries.GetIntent(context).AsName()?.AsEnum<PdfRenderingIntent>(),
                 maskKind);
             document.ImageCache.AddInlineImage(key, image);

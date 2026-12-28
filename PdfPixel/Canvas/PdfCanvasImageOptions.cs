@@ -1,3 +1,5 @@
+using PdfPixel.Imaging;
+
 namespace PdfPixel.Canvas;
 
 /// <summary>
@@ -6,9 +8,9 @@ namespace PdfPixel.Canvas;
 public sealed class PdfCanvasImageOptions
 {
     /// <summary>
-    /// Whether the image is interpolated where it is enlarged. Defaults to false.
+    /// How the image is resampled where it is enlarged or shrunk. Defaults to <see cref="PdfImageInterpolation.Default"/>.
     /// </summary>
-    public bool Interpolate { get; set; }
+    public PdfImageInterpolation Interpolation { get; set; } = PdfImageInterpolation.Default;
 
     /// <summary>
     /// Whether the colors are those of the ICC profile in the file, when it has one, instead of device colors. Defaults

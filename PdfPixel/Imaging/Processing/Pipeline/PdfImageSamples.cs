@@ -19,7 +19,7 @@ public sealed class PdfImageSamples : IPdfImageRowTarget
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PdfImageSamples"/> class, allocating a buffer sized
-    /// for the given dimensions and layout.
+    /// for the given dimensions and layout. The samples are undefined until written; <see cref="Clear"/> sets them to zero.
     /// </summary>
     /// <param name="width">Width in pixels; zero for samples without pixels.</param>
     /// <param name="height">Height in pixels; zero for samples without pixels.</param>

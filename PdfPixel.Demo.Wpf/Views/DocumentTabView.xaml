@@ -434,6 +434,31 @@
                     </wpfPdfPanel:WpfPdfPanel>
                 </ScrollViewer>
 
+                <!-- Logo -->
+                <Canvas Width="25" Height="25"
+                        Margin="0,0,22,14"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Bottom"
+                        UseLayoutRounding="True"
+                        IsHitTestVisible="False">
+                    <Canvas.Resources>
+                        <Style TargetType="{x:Type Rectangle}">
+                            <Setter Property="Width" Value="7" />
+                            <Setter Property="Height" Value="7" />
+                            <Setter Property="Fill" Value="#8021232B" />
+                        </Style>
+                    </Canvas.Resources>
+                    <Rectangle Canvas.Left="0" Canvas.Top="0" />
+                    <Rectangle Canvas.Left="9" Canvas.Top="0" />
+                    <Rectangle Canvas.Left="18" Canvas.Top="0" />
+                    <Rectangle Canvas.Left="0" Canvas.Top="9" />
+                    <Rectangle Canvas.Left="9" Canvas.Top="9" Fill="#804695EB" />
+                    <Rectangle Canvas.Left="18" Canvas.Top="9" />
+                    <Rectangle Canvas.Left="0" Canvas.Top="18" />
+                    <Rectangle Canvas.Left="9" Canvas.Top="18" />
+                    <Rectangle Canvas.Left="18" Canvas.Top="18" />
+                </Canvas>
+
                 <Popup PlacementTarget="{Binding ElementName=pdfPanel}" Placement="MousePoint" VerticalOffset="20" AllowsTransparency="True">
                     <Popup.Style>
                         <Style TargetType="{x:Type Popup}">

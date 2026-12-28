@@ -224,6 +224,8 @@ public sealed partial class PdfSnapSurface
             region = unitToDevice.Invert().MapRect(_state.VisibleRegion.Value);
         }
 
+        targetSize = PdfImageSourceSteps.GetTargetSize(image, targetSize);
+
         return image.Decoder.SelectSamples(targetSize, region, _executionContext.Parameters.ImageCacheParameters, _executionContext.ExecutionObserver);
     }
 

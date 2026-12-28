@@ -25,7 +25,7 @@ public sealed class PdfImage : PdfXObject, IPdfImage
     {
         PdfDictionary dictionary = imageObject.Dictionary;
         _dictionary = dictionary;
-        Interpolate = dictionary.GetBooleanOrDefault(PdfTokens.InterpolateKey);
+        Interpolation = (dictionary.GetBooleanOrDefault(PdfTokens.InterpolateKey)) ? PdfImageInterpolation.Smooth : PdfImageInterpolation.Default;
         RenderingIntent = dictionary.GetName(PdfTokens.IntentKey)?.AsEnum<PdfRenderingIntent>();
         Matte = PdfColor.FromArray(dictionary.GetArray(PdfTokens.MatteKey));
         SoftMaskInData = MapSoftMaskInData(dictionary.GetIntegerOrDefault(PdfTokens.SoftMaskInDataKey));
@@ -94,9 +94,10 @@ public sealed class PdfImage : PdfXObject, IPdfImage
     public int[]? ColorKeyMask { get; }
 
     /// <summary>
-    /// Indicates whether interpolation should be applied when scaling the image (/Interpolate).
+    /// Gets how the image is resampled: <see cref="PdfImageInterpolation.Smooth"/> when /Interpolate is true, otherwise
+    /// <see cref="PdfImageInterpolation.Default"/>.
     /// </summary>
-    public bool Interpolate { get; }
+    public PdfImageInterpolation Interpolation { get; }
 
     /// <summary>
     /// Strongly-typed rendering intent parsed from /Intent, or null when not specified.

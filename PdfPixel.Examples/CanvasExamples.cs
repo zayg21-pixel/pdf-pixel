@@ -12,6 +12,7 @@ using PdfPixel.Commands.Execution;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Functions;
 using PdfPixel.Geometry;
+using PdfPixel.Imaging;
 using PdfPixel.Imaging.Encoding;
 using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
@@ -65,8 +66,8 @@ internal static class CanvasExamples
         // The recording refers to the images, so they are disposed only after it is drawn.
         using PdfCanvasImage photo = LoadImage(canvas, "Jpeg", "baboon.jpg", PdfCanvasImageFormat.Jpeg);
         using PdfCanvasImage translucentPhoto = LoadImage(canvas, "Jpx", "baboon-alpha.jp2", PdfCanvasImageFormat.Jpeg2000);
-        using PdfCanvasImage pixelated = CreatePixelImage(canvas, interpolate: false);
-        using PdfCanvasImage interpolated = CreatePixelImage(canvas, interpolate: true);
+        using PdfCanvasImage pixelated = CreatePixelImage(canvas, PdfImageInterpolation.Nearest);
+        using PdfCanvasImage interpolated = CreatePixelImage(canvas, PdfImageInterpolation.Smooth);
 
         // White paper, so the image is opaque.
         canvas.DrawPath(CreateRectangle(0f, 0f, PageWidth, PageHeight), CreateFill(1f, 1f, 1f));
@@ -256,7 +257,7 @@ internal static class CanvasExamples
         canvas.DrawPath(CreateRectangle(105f, 30f, 95f, 20f), CreateFill(0.9f, 0.3f, 0.1f));
         canvas.DrawImage(translucentPhoto, new PdfRectangle(105f, 0f, 200f, 80f), imagePaint);
 
-        // The same pixels enlarged, without and with interpolation.
+        // The same pixels enlarged by the nearest pixel and smoothly. An image is created with its interpolation.
         canvas.DrawImage(pixelated, new PdfRectangle(0f, 90f, 95f, 170f), imagePaint);
         canvas.DrawImage(interpolated, new PdfRectangle(105f, 90f, 200f, 170f), imagePaint);
     }
@@ -556,7 +557,7 @@ internal static class CanvasExamples
     /// <summary>
     /// Creates an image of a few RGB pixels made in memory.
     /// </summary>
-    private static PdfCanvasImage CreatePixelImage(PdfCanvas canvas, bool interpolate)
+    private static PdfCanvasImage CreatePixelImage(PdfCanvas canvas, PdfImageInterpolation interpolation)
     {
         const int size = 4;
         PdfImageChannel[] rgbChannels = [PdfImageChannel.Component(0), PdfImageChannel.Component(1), PdfImageChannel.Component(2)];
@@ -575,7 +576,7 @@ internal static class CanvasExamples
             }
         }
 
-        PdfCanvasImageOptions options = new() { Interpolate = interpolate };
+        PdfCanvasImageOptions options = new() { Interpolation = interpolation };
 
         return canvas.CreateImage(samples, PdfDeviceRgbColorSpaceConverter.Instance, options);
     }

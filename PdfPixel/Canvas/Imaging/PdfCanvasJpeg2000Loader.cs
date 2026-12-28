@@ -72,7 +72,7 @@ internal sealed class PdfCanvasJpeg2000Loader : PdfCanvasImageLoader
             Resources.MemoryPool,
             Resources.ImageCache);
 
-        return new PdfCanvasImage(decoder, data, options.Interpolate, maskKind);
+        return new PdfCanvasImage(decoder, data, options.Interpolation, maskKind);
     }
 
     /// <summary>

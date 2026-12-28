@@ -47,7 +47,7 @@ public sealed class PdfImageSourceSteps
     public int ComponentCount { get; }
 
     /// <summary>
-    /// Gets how the source is interpolated where it is enlarged.
+    /// Gets how the source is resampled to its destination.
     /// </summary>
     public PdfImageSourceInterpolation Interpolation { get; }
 
@@ -65,7 +65,7 @@ public sealed class PdfImageSourceSteps
     /// <summary>
     /// Returns the steps of an image's colors: <paramref name="decode"/> applied to its codes, or to the palette's indices
     /// when there is a <paramref name="palette"/>, and the shape of its <paramref name="colorKey"/> as an extra channel
-    /// when there is one. A 1-bit image is enlarged by area.
+    /// when there is one. A 1-bit image is enlarged by area, unless it asks for one mode enlarged or shrunk.
     /// </summary>
     public static PdfImageSourceSteps ForColors(PdfImageSampleInfo samples, PdfRange[] decode, int[]? colorKey, PdfPalette? palette)
     {
@@ -109,7 +109,8 @@ public sealed class PdfImageSourceSteps
     }
 
     /// <summary>
-    /// Returns the steps of a stencil mask, its bits as coverage, never interpolated.
+    /// Returns the steps of a stencil mask, its bits as coverage, never interpolated unless it asks for one mode enlarged
+    /// or shrunk.
     /// </summary>
     public static PdfImageSourceSteps ForStencil(PdfImageSampleInfo samples)
     {
@@ -141,6 +142,33 @@ public sealed class PdfImageSourceSteps
         }
 
         return new PdfImageSourceSteps(samples, null, null, null, 1, interpolation);
+    }
+
+    /// <summary>
+    /// Returns the fewest samples per axis <paramref name="image"/> is decoded with to be drawn at
+    /// <paramref name="destinationSize"/>: all of them when it is resampled by <see cref="PdfImageInterpolation.Nearest"/>
+    /// or <see cref="PdfImageInterpolation.Linear"/>, which read the samples themselves, not a reduced decode of them.
+    /// </summary>
+    public static PdfIntegerSize GetTargetSize(IPdfImage image, in PdfIntegerSize destinationSize)
+    {
+        if (image == null)
+        {
+            throw new ArgumentNullException(nameof(image));
+        }
+
+        switch (image.Interpolation)
+        {
+            case PdfImageInterpolation.Default:
+            case PdfImageInterpolation.Smooth:
+                return destinationSize;
+
+            case PdfImageInterpolation.Nearest:
+            case PdfImageInterpolation.Linear:
+                return new PdfIntegerSize(image.Decoder.Width, image.Decoder.Height);
+
+            default:
+                throw new NotSupportedException($"Image interpolation {image.Interpolation} is not supported.");
+        }
     }
 
     /// <summary>
@@ -238,9 +266,8 @@ public sealed class PdfImageSourceSteps
 
     /// <summary>
     /// Returns the float output rows of the source, read from the samples the decoder of <paramref name="image"/>
-    /// selected and resized to the destination of <paramref name="horizontal"/> and <paramref name="vertical"/>: by box over the samples a
-    /// destination pixel covers, interpolated where an axis grows by <see cref="Interpolation"/>, and only unpacked
-    /// where both axes map one sample to one pixel.
+    /// selected and resized to the destination of <paramref name="horizontal"/> and <paramref name="vertical"/>, as
+    /// <see cref="Interpolation"/> and the image's own <see cref="IPdfImage.Interpolation"/> say.
     /// </summary>
     /// <param name="image">The image whose selected samples are read.</param>
     /// <param name="readsAlpha">Whether the selected alpha is read instead of the selected colors.</param>
@@ -294,20 +321,9 @@ public sealed class PdfImageSourceSteps
         switch (Interpolation)
         {
             case PdfImageSourceInterpolation.AsRequested:
-                if (image.Interpolate)
-                {
-                    return CreateInterpolatedResize(PdfImageRowInterpolationMode.Linear, horizontal, vertical);
-                }
-                else
-                {
-                    return CreateUninterpolatedResize(horizontal, vertical);
-                }
-
             case PdfImageSourceInterpolation.ByArea:
-                return CreateInterpolatedResize(PdfImageRowInterpolationMode.Area, horizontal, vertical);
-
             case PdfImageSourceInterpolation.Never:
-                return CreateUninterpolatedResize(horizontal, vertical);
+                return CreateImageResize(image.Interpolation, horizontal, vertical);
 
             case PdfImageSourceInterpolation.ByCoveredArea:
                 return CreateResampling(PdfImageRowInterpolationMode.Area, horizontal, vertical);
@@ -317,6 +333,43 @@ public sealed class PdfImageSourceSteps
 
             default:
                 throw new NotSupportedException($"Source interpolation {Interpolation} is not supported.");
+        }
+    }
+
+    /// <summary>
+    /// Returns the resampling <paramref name="imageInterpolation"/> asks for by one mode, enlarged or shrunk, otherwise
+    /// the resize averaging where an axis shrinks and choosing by <see cref="Interpolation"/> where it grows.
+    /// </summary>
+    private (IPdfImageRowProcessingStep[] Steps, PdfIntegerRectangle Window) CreateImageResize(
+        PdfImageInterpolation imageInterpolation,
+        in PdfImageRowAxisMapping horizontal,
+        in PdfImageRowAxisMapping vertical)
+    {
+        switch (imageInterpolation)
+        {
+            case PdfImageInterpolation.Default:
+            case PdfImageInterpolation.Smooth:
+                if (Interpolation == PdfImageSourceInterpolation.ByArea)
+                {
+                    return CreateInterpolatedResize(PdfImageRowInterpolationMode.Area, horizontal, vertical);
+                }
+                else if (Interpolation == PdfImageSourceInterpolation.AsRequested && imageInterpolation == PdfImageInterpolation.Smooth)
+                {
+                    return CreateInterpolatedResize(PdfImageRowInterpolationMode.Linear, horizontal, vertical);
+                }
+                else
+                {
+                    return CreateUninterpolatedResize(horizontal, vertical);
+                }
+
+            case PdfImageInterpolation.Nearest:
+                return CreateResampling(PdfImageRowInterpolationMode.Point, horizontal, vertical);
+
+            case PdfImageInterpolation.Linear:
+                return CreateResampling(PdfImageRowInterpolationMode.Linear, horizontal, vertical);
+
+            default:
+                throw new NotSupportedException($"Image interpolation {imageInterpolation} is not supported.");
         }
     }
 

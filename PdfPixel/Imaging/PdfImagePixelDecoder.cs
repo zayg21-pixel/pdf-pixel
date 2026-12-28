@@ -74,7 +74,7 @@ internal static class PdfImagePixelDecoder
         IPdfExecutionObserver observer,
         PdfMemoryPool memoryPool)
     {
-        PdfImageSampleInfo samples = image.Decoder.SelectSamples(outputSize, null, cacheParameters, observer).Samples;
+        PdfImageSampleInfo samples = image.Decoder.SelectSamples(PdfImageSourceSteps.GetTargetSize(image, outputSize), null, cacheParameters, observer).Samples;
         bool paintsOnZero = PdfImageSourceSteps.PaintsOnZero(samples.Decode);
         PdfImageSamples pixels = new(outputSize.Width, outputSize.Height, PdfImageSampleFormat.Integer, 8, RgbaChannels, isPremultiplied: false);
 
@@ -105,7 +105,7 @@ internal static class PdfImagePixelDecoder
         IPdfExecutionObserver observer,
         PdfMemoryPool memoryPool)
     {
-        PdfImageDecodeInfo decodeInfo = image.Decoder.SelectSamples(outputSize, null, parameters.ImageCacheParameters, observer);
+        PdfImageDecodeInfo decodeInfo = image.Decoder.SelectSamples(PdfImageSourceSteps.GetTargetSize(image, outputSize), null, parameters.ImageCacheParameters, observer);
         PdfImageSampleInfo samples = decodeInfo.Samples;
         PdfColorSpaceConverter colorSpace = samples.ColorSpace;
         PdfColorSpaceConverter componentColorSpace = colorSpace;
@@ -178,7 +178,7 @@ internal static class PdfImagePixelDecoder
         {
             case PdfImageMaskKind.SoftMask when maskImage != null:
             {
-                PdfImageSampleInfo maskSamples = maskImage.Decoder.SelectSamples(outputSize, null, parameters.ImageCacheParameters, observer).Samples;
+                PdfImageSampleInfo maskSamples = maskImage.Decoder.SelectSamples(PdfImageSourceSteps.GetTargetSize(maskImage, outputSize), null, parameters.ImageCacheParameters, observer).Samples;
                 PdfImageSourceSteps maskSteps = PdfImageSourceSteps.ForMask(maskSamples, PdfImageSourceSteps.GetMaskDecode(maskSamples.Decode));
 
                 return (CreateOutputRows(maskSteps, maskImage, readsAlpha: false, invertsSamples: false, maskSamples, outputSize, observer, memoryPool), maskImage.Matte);
@@ -200,7 +200,7 @@ internal static class PdfImagePixelDecoder
             }
             case PdfImageMaskKind.Mask when maskImage != null:
             {
-                PdfImageSampleInfo maskSamples = maskImage.Decoder.SelectSamples(outputSize, null, parameters.ImageCacheParameters, observer).Samples;
+                PdfImageSampleInfo maskSamples = maskImage.Decoder.SelectSamples(PdfImageSourceSteps.GetTargetSize(maskImage, outputSize), null, parameters.ImageCacheParameters, observer).Samples;
                 bool paintsOnZero = PdfImageSourceSteps.PaintsOnZero(maskSamples.Decode);
                 PdfImageSourceSteps stencilSteps = PdfImageSourceSteps.ForStencil(maskSamples);
 
