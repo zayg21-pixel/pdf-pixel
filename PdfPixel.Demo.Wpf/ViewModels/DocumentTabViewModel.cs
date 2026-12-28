@@ -71,7 +71,7 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
         _actionHandler = new DocumentActionHandler(this, openTab, _loggerFactory.CreateLogger<DocumentActionHandler>());
         _fontSubstitutor = PdfFontSubstitutorFactory.Create(_loggerFactory);
         _reader = new PdfDocumentReader(_loggerFactory, _fontSubstitutor, _memoryPool);
-        _canvasResources = new PdfCanvasResources(_loggerFactory, _memoryPool);
+        _canvasResources = new PdfCanvasResources(_loggerFactory, _fontSubstitutor, _memoryPool);
 
         PanelInterface = new PdfPanelInterface();
         _textHighlightHandler = new TextHighlightHandler(PanelInterface, _canvasResources);
@@ -510,8 +510,8 @@ public class DocumentTabViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         CloseDocument();
-        _fontSubstitutor.Dispose();
         _canvasResources.Dispose();
+        _fontSubstitutor.Dispose();
         _memoryPool.Dispose();
     }
 }

@@ -42,15 +42,9 @@ internal static class PdfAnnotationTextRenderer
         in PdfPoint origin,
         PdfPaint paint)
     {
-        float baseline = origin.Y - text.FirstBaseline;
+        PdfMatrix layoutMatrix = PdfMatrix.CreateScaleTranslation(1f, -1f, origin.X, origin.Y);
 
-        foreach (PdfTextLine line in text.Lines)
-        {
-            PdfMatrix lineMatrix = PdfMatrix.CreateScaleTranslation(text.FontSize, -text.FontSize, origin.X + line.Left, baseline);
-
-            processor.Process(new DrawShapedTextCommand(PdfMatrix.Concat(matrix, lineMatrix), text.GetGlyphs(line).ToArray(), paint));
-            baseline -= text.LineHeight;
-        }
+        text.Draw(processor, PdfMatrix.Concat(matrix, layoutMatrix), paint);
     }
 
     /// <summary>

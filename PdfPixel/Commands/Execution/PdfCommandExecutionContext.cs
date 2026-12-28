@@ -15,6 +15,18 @@ namespace PdfPixel.Commands.Execution;
 public sealed class PdfCommandExecutionContext
 {
     /// <summary>
+    /// Initializes a new execution context for commands that come from no document, with execution parameters and an
+    /// observer.
+    /// </summary>
+    public PdfCommandExecutionContext(
+        PdfCommandExecutionParameters parameters,
+        IPdfExecutionObserver executionObserver,
+        PdfRectangle? visibleRegion = null)
+        : this(parameters, PdfOptionalContentStates.Empty, PdfAnnotationStates.Empty, executionObserver, visibleRegion)
+    {
+    }
+
+    /// <summary>
     /// Initializes a new execution context with execution parameters, the optional content states, the annotation
     /// states and an observer.
     /// </summary>

@@ -87,7 +87,7 @@ public sealed class PdfOptionalContentProperties
     {
         if (DefaultConfiguration == null)
         {
-            return new PdfOptionalContentStates(new Dictionary<PdfReference, bool>());
+            return PdfOptionalContentStates.Empty;
         }
         else
         {

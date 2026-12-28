@@ -14,6 +14,11 @@ public sealed class PdfOptionalContentStates : IEquatable<PdfOptionalContentStat
     internal PdfOptionalContentStates(IReadOnlyDictionary<PdfReference, bool> states) => _states = states;
 
     /// <summary>
+    /// Gets the states that hold no group.
+    /// </summary>
+    public static PdfOptionalContentStates Empty { get; } = new(new Dictionary<PdfReference, bool>());
+
+    /// <summary>
     /// Returns whether <paramref name="group"/> is ON, or <see langword="null"/> when the snapshot does not hold the group.
     /// </summary>
     /// <param name="group">Reference of the optional content group.</param>

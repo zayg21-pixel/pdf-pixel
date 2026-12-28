@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using PdfPixel.Fonts.Substitution;
 using PdfPixel.Imaging;
 using PdfPixel.Memory;
 using PdfPixel.Streams;
@@ -14,13 +15,15 @@ public sealed class PdfCanvasResources : IDisposable
     /// <summary>
     /// Initializes resources with an empty image cache.
     /// </summary>
-    /// <param name="loggerFactory">The logger factory of the decoders.</param>
+    /// <param name="loggerFactory">The logger factory of the decoders and fonts.</param>
+    /// <param name="fontSubstitutor">The source of the fonts, disposed after the resources.</param>
     /// <param name="memoryPool">The pool decoded data is rented from, disposed after the resources.</param>
-    public PdfCanvasResources(ILoggerFactory loggerFactory, PdfMemoryPool memoryPool)
+    public PdfCanvasResources(ILoggerFactory loggerFactory, IFontSubstitutor fontSubstitutor, PdfMemoryPool memoryPool)
     {
         LoggerFactory = loggerFactory ?? throw new ArgumentNullException(nameof(loggerFactory));
         MemoryPool = memoryPool ?? throw new ArgumentNullException(nameof(memoryPool));
         StreamDecoder = new PdfStreamDecoder(loggerFactory, memoryPool);
+        FontProvider = new FontProvider(fontSubstitutor, loggerFactory);
     }
 
     internal ILoggerFactory LoggerFactory { get; }
@@ -31,8 +34,14 @@ public sealed class PdfCanvasResources : IDisposable
 
     internal PdfImageCache ImageCache { get; } = new();
 
+    internal FontProvider FontProvider { get; }
+
     /// <summary>
-    /// Returns the decoded image data to the memory pool.
+    /// Returns the decoded image data to the memory pool and releases the fonts.
     /// </summary>
-    public void Dispose() => ImageCache.Clear();
+    public void Dispose()
+    {
+        ImageCache.Clear();
+        FontProvider.Dispose();
+    }
 }

@@ -36,6 +36,7 @@ internal sealed class PdfTextShaper
     /// </summary>
     public PdfCharacterInfo[] Shape(string text)
     {
+        // TODO: [MEDIUM] add support for ligatures, kerning, right-to-left text, vertical alignment and vertical writing
         PdfValueList<PdfCharacterInfo> characters = new();
         int index = 0;
 

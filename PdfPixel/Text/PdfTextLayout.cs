@@ -1,4 +1,7 @@
+using PdfPixel.Color.Paint;
+using PdfPixel.Commands;
 using PdfPixel.Fonts;
+using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using System;
 using System.Collections.Generic;
@@ -75,6 +78,43 @@ public sealed class PdfTextLayout
     internal IReadOnlyList<PdfTextLine> Lines => _lines;
 
     internal ReadOnlySpan<ShapedGlyph> GetGlyphs(PdfTextLine line) => _glyphs.Span.Slice(line.GlyphStart, line.GlyphCount);
+
+    /// <summary>
+    /// Draws the lines together, as one object.
+    /// </summary>
+    /// <param name="processor">The command processor to emit commands to.</param>
+    /// <param name="matrix">The matrix from the space of the layout, y down from its top-left corner.</param>
+    /// <param name="paint">The paint the text is drawn with.</param>
+    internal void Draw(IPdfCommandProcessor processor, in PdfMatrix matrix, PdfPaint paint)
+    {
+        ShapedGlyph[] glyphs = _glyphs.Span.ToArray();
+        float lineOffset = 0f;
+
+        foreach (PdfTextLine line in _lines)
+        {
+            float lineLeft = line.Left / _horizontalScale;
+            int lineEnd = line.GlyphStart + line.GlyphCount;
+
+            for (int index = line.GlyphStart; index < lineEnd; index++)
+            {
+                ShapedGlyph glyph = glyphs[index];
+                glyphs[index] = new ShapedGlyph(
+                    glyph.CharacterInfo,
+                    glyph.IsCharacterStart,
+                    glyph.GlyphId,
+                    glyph.Advance,
+                    glyph.Scale,
+                    lineLeft + glyph.X,
+                    lineOffset);
+            }
+
+            lineOffset += LineHeight / FontSize;
+        }
+
+        PdfMatrix textMatrix = PdfMatrix.CreateScaleTranslation(_horizontalScale, FontSize, 0f, FirstBaseline);
+
+        processor.Process(new DrawShapedTextCommand(PdfMatrix.Concat(matrix, textMatrix), glyphs, paint));
+    }
 
     private void AddLines(in ReadOnlySpan<PdfCharacterInfo> paragraph, float? maximumWidth)
     {

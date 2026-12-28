@@ -2,11 +2,13 @@ using PdfPixel.Canvas.Imaging;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
+using PdfPixel.Fonts.Substitution;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging;
 using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
 using PdfPixel.Shading;
+using PdfPixel.Text;
 using System;
 using System.IO;
 
@@ -113,6 +115,32 @@ public sealed class PdfCanvas
     }
 
     /// <summary>
+    /// Lays out <paramref name="text"/> in lines. Characters <paramref name="font"/> lacks are taken from other fonts.
+    /// </summary>
+    /// <param name="text">The text, its paragraphs separated by line breaks.</param>
+    /// <param name="font">The family and style of the font.</param>
+    /// <param name="fontSize">The size of the font.</param>
+    /// <param name="options">How the lines are laid out; <see langword="null"/> for the defaults.</param>
+    /// <returns>The text, valid until the resources of the canvas are disposed.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="fontSize"/> is not positive.</exception>
+    public PdfTextLayout CreateText(string text, in PdfSubstitutionInfo font, float fontSize, PdfTextLayoutOptions? options = null)
+    {
+        if (text == null)
+        {
+            throw new ArgumentNullException(nameof(text));
+        }
+
+        if (fontSize <= 0f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(fontSize), fontSize, "The font size must be positive.");
+        }
+
+        PdfTextShaper shaper = _resources.FontProvider.GetNamedFont(font).Shaper;
+
+        return new PdfTextLayout(text, shaper, fontSize, options ?? new PdfTextLayoutOptions());
+    }
+
+    /// <summary>
     /// Saves the current matrix, clip and drawing state, restored by the matching <see cref="Restore"/>.
     /// </summary>
     public void Save() => _processor.Process(SaveStateCommand.Instance);
@@ -153,6 +181,22 @@ public sealed class PdfCanvas
         Concat(placement);
         _processor.Process(command);
         Restore();
+    }
+
+    /// <summary>
+    /// Fills or strokes <paramref name="text"/>, or adds it to the clip, as the style of <paramref name="paint"/> says.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="origin">The top-left corner of the text.</param>
+    /// <param name="paint">The paint the text is drawn with.</param>
+    public void DrawText(PdfTextLayout text, in PdfPoint origin, PdfPaint paint)
+    {
+        if (text == null)
+        {
+            throw new ArgumentNullException(nameof(text));
+        }
+
+        text.Draw(_processor, PdfMatrix.CreateTranslation(origin.X, origin.Y), paint);
     }
 
     /// <summary>
