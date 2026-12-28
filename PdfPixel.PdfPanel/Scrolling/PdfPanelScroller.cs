@@ -29,7 +29,7 @@ public sealed class PdfPanelScroller
     /// <summary>
     /// Time in seconds in which a movement slows down to 37% of its speed.
     /// </summary>
-    private const float SlowdownTime = 0.325f;
+    private const float SlowdownTime = 0.5f;
 
     private const float DoubleTapScaleFactor = 2f;
 

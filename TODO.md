@@ -34,8 +34,3 @@ Open items by project. Levels in brackets are the ones given in the code comment
 ## PdfPixel.PdfPanel
 
 - [MEDIUM] Draw dynamic annotations without the document locker when their recording reads nothing from the document ([PdfPanelTiles.cs](PdfPixel.PdfPanel/Rendering/PdfPanelTiles.cs))
-
-## PdfPixel.PdfPanel.Maui, PdfPixel.Demo.Maui
-
-- Migrate to raster targets (does not build now)
-- Return both projects to `PdfPixel.slnx` and CI

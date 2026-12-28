@@ -7,8 +7,9 @@ namespace PdfPixel.PdfPanel.Rendering;
 
 /// <summary>
 /// One tile of a page on the tile grid of a scale and tile size, covering at least the part of its grid cell on the
-/// page (<see cref="PdfPageContentTiler.GetTilePixels"/>): its rasterized content, the host's target the content is shown on with the page's overlay drawn over it, both of the
-/// tile's own size, and the settings it was rasterized with, empty until it is rasterized.
+/// page (<see cref="PdfPageContentTiler.GetTilePixels"/>): its rasterized content and the settings it was
+/// rasterized with, empty until it is rasterized, and, while it is in view, the host's target the content is shown on
+/// with the page's overlay drawn over it, content and target of the tile's own size.
 /// </summary>
 internal sealed class PdfPageTile : IDisposable
 {
@@ -57,15 +58,15 @@ internal sealed class PdfPageTile : IDisposable
     /// <summary>
     /// Gets whether the tile was rasterized.
     /// </summary>
-    public bool IsRasterized => Target != null;
+    public bool IsRasterized => Content != null;
 
     /// <summary>
-    /// Gets the host's target the tile is shown on, or <see langword="null"/> while it is empty.
+    /// Gets or sets the host's target the tile is shown on, or <see langword="null"/> while it is empty or out of view.
     /// </summary>
-    public IPdfPanelRasterTarget? Target { get; private set; }
+    public IPdfPanelRasterTarget? Target { get; set; }
 
     /// <summary>
-    /// Gets the rasterized pixels of the tile, without the overlay, in the layout of <see cref="Target"/>, or
+    /// Gets the rasterized pixels of the tile, without the overlay, in the layout of a target, or
     /// <see langword="null"/> while it is empty.
     /// </summary>
     public PdfMemoryBlock? Content { get; private set; }
@@ -97,12 +98,10 @@ internal sealed class PdfPageTile : IDisposable
     public bool IsOutOfDate(PdfPageTileSettings settings, PdfPanelPage page) => Settings == null || Settings.IsOutOfDate(Destination, settings, page);
 
     /// <summary>
-    /// Records that the tile was rasterized into <paramref name="content"/> with <paramref name="settings"/>, to be
-    /// shown on <paramref name="target"/>.
+    /// Records that the tile was rasterized into <paramref name="content"/> with <paramref name="settings"/>.
     /// </summary>
-    public void SetRasterized(IPdfPanelRasterTarget target, in PdfMemoryBlock content, PdfPageTileSettings settings)
+    public void SetRasterized(in PdfMemoryBlock content, PdfPageTileSettings settings)
     {
-        Target = target;
         Content = content;
         Settings = settings;
     }

@@ -6,8 +6,9 @@ using System.Collections.Generic;
 namespace PdfPixel.PdfPanel.Rendering;
 
 /// <summary>
-/// The tiles of one page: a tile for every grid point of the current tile grid, and the rasterized tiles of earlier
-/// grids, each kept while it is in view and the tiles of the current grid over it are not all rasterized.
+/// The tiles of one page: a tile for every grid point of the current tile grid, which covers the requested region of the
+/// page, and the shown tiles of earlier grids, each kept while it is in view and the tiles of the current grid over it are
+/// not all shown.
 /// </summary>
 internal sealed class PdfPageTiles
 {
@@ -17,6 +18,7 @@ internal sealed class PdfPageTiles
     private float _scale;
     private int _tileSize;
     private PdfIntegerRectangle _grid = PdfIntegerRectangle.Empty;
+    private PdfIntegerRectangle _visibleGrid = PdfIntegerRectangle.Empty;
     private PdfRectangle _visibleRegion = PdfRectangle.Empty;
 
     /// <summary>
@@ -56,19 +58,20 @@ internal sealed class PdfPageTiles
     public PdfAnnotationStates? DynamicStates { get; set; }
 
     /// <summary>
-    /// Makes the tile grid of the scale of <paramref name="page"/> and <paramref name="tileSize"/> over its visible
+    /// Makes the tile grid of the scale of <paramref name="page"/> and <paramref name="tileSize"/> over its requested
     /// region the current one, with an empty tile for each of its grid points the page holds no tile for and
     /// <paramref name="settings"/> the settings the tiles are drawn with. Removes the tiles of the current grid outside
-    /// it, the empty tiles of earlier grids and the tiles of earlier grids replaced. Cancels the requests asking for
-    /// tiles of earlier grids or with settings out of date.
+    /// it and the tiles of earlier grids not shown. Cancels the requests asking for tiles of earlier grids or with
+    /// settings out of date.
     /// </summary>
     /// <returns>The rasterized tiles removed.</returns>
     public List<PdfPageTile> Update(in PdfPanelFramePage page, PdfPageTileSettings settings, int tileSize)
     {
         float scale = page.Frame.Scale;
         PdfRectangle pageBounds = PdfRectangle.FromLocationAndSize(0, 0, _page.Size.Width, _page.Size.Height);
+        PdfRectangle requestedRegion = PdfRectangle.Intersect(PdfPageContentTiler.SnapToTileGrid(page.RequestedRegion, scale, tileSize), pageBounds);
         PdfRectangle visibleRegion = PdfRectangle.Intersect(PdfPageContentTiler.SnapToTileGrid(page.VisibleRegion, scale, tileSize), pageBounds);
-        PdfIntegerRectangle grid = PdfPageContentTiler.GetTileGrid(_page, visibleRegion, scale, tileSize);
+        PdfIntegerRectangle grid = PdfPageContentTiler.GetTileGrid(_page, requestedRegion, scale, tileSize);
         PdfIntegerRectangle pagePixels = PdfPageContentTiler.GetPagePixels(_page, scale);
 
         Settings = settings;
@@ -76,6 +79,7 @@ internal sealed class PdfPageTiles
         _scale = scale;
         _tileSize = tileSize;
         _grid = grid;
+        _visibleGrid = PdfPageContentTiler.GetTileGrid(_page, visibleRegion, scale, tileSize);
         _visibleRegion = visibleRegion;
 
         List<PdfPageTile> removedTiles = [];
@@ -85,7 +89,7 @@ internal sealed class PdfPageTiles
             PdfPageTile tile = _tiles[index];
             bool isOnGrid = tile.IsOnGrid(scale, tileSize);
 
-            if ((isOnGrid && !grid.Contains(tile.GridPoint)) || (!isOnGrid && !tile.IsRasterized))
+            if ((isOnGrid && !grid.Contains(tile.GridPoint)) || (!isOnGrid && tile.Target == null))
             {
                 Remove(index, removedTiles);
             }
@@ -109,14 +113,16 @@ internal sealed class PdfPageTiles
             }
         }
 
-        removedTiles.AddRange(RemoveReplacedTiles());
-
         return removedTiles;
     }
 
     /// <summary>
-    /// Removes the tiles of earlier grids whose part in view is empty or covered by rasterized tiles of the current
-    /// grid.
+    /// Returns whether <paramref name="tile"/>, one of the current grid, is in view.
+    /// </summary>
+    public bool IsVisible(PdfPageTile tile) => _visibleGrid.Contains(tile.GridPoint);
+
+    /// <summary>
+    /// Removes the tiles of earlier grids whose part in view is empty or covered by shown tiles of the current grid.
     /// </summary>
     /// <returns>The tiles removed, all rasterized.</returns>
     public List<PdfPageTile> RemoveReplacedTiles()
@@ -273,15 +279,15 @@ internal sealed class PdfPageTiles
     }
 
     /// <summary>
-    /// Returns the rasterized tiles in drawing order: the tiles of earlier grids, then the tiles of the current one.
+    /// Returns the tiles with a target in drawing order: the tiles of earlier grids, then the tiles of the current one.
     /// </summary>
-    public List<PdfPageTile> GetRasterizedTiles()
+    public List<PdfPageTile> GetShownTiles()
     {
         List<PdfPageTile> tiles = [];
 
         foreach (PdfPageTile tile in _tiles)
         {
-            if (tile.IsRasterized && !tile.IsOnGrid(_scale, _tileSize))
+            if (tile.Target != null && !tile.IsOnGrid(_scale, _tileSize))
             {
                 tiles.Add(tile);
             }
@@ -289,7 +295,7 @@ internal sealed class PdfPageTiles
 
         foreach (PdfPageTile tile in _tiles)
         {
-            if (tile.IsRasterized && tile.IsOnGrid(_scale, _tileSize))
+            if (tile.Target != null && tile.IsOnGrid(_scale, _tileSize))
             {
                 tiles.Add(tile);
             }
@@ -302,18 +308,19 @@ internal sealed class PdfPageTiles
     {
         PdfRectangle needed = PdfRectangle.Intersect(tile.Destination, _visibleRegion);
 
-        return !needed.HasArea || IsRasterizedOver(needed);
+        return !needed.HasArea || IsShownOver(needed);
     }
 
     /// <summary>
-    /// Returns whether every tile of the current grid that overlaps <paramref name="region"/> is rasterized.
+    /// Returns whether every tile of the current grid in view that overlaps <paramref name="region"/> has a target.
     /// </summary>
-    private bool IsRasterizedOver(in PdfRectangle region)
+    private bool IsShownOver(in PdfRectangle region)
     {
         foreach (PdfPageTile tile in _tiles)
         {
-            if (!tile.IsRasterized
+            if (tile.Target == null
                 && tile.IsOnGrid(_scale, _tileSize)
+                && IsVisible(tile)
                 && PdfRectangle.Intersect(tile.Destination, region).HasArea)
             {
                 return false;

@@ -12,7 +12,6 @@ using PdfPixel.Snap;
 using PdfPixel.Text;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 
 namespace PdfPixel.PdfPanel.Scheduling;
@@ -103,7 +102,6 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
     private async ValueTask ProcessContentAsync(IPdfCancellableExecutionObserver parseObserver, IPdfCancellableExecutionObserver contentObserver)
     {
         PdfPageTileSettings settings = _requestPage.Settings;
-        List<ContentUpdateTile> remainingTiles = [.. _requestPage.Tiles];
         List<PdfPageRasterizedTile> tiles = [];
         bool annotationsLoaded;
 
@@ -115,14 +113,14 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
 
             if (_tiler != null)
             {
-                await RasterizeTilesAsync(_tiler, settings, remainingTiles, tiles, contentObserver).ConfigureAwait(false);
+                await RasterizeTilesAsync(_tiler, settings, tiles, contentObserver).ConfigureAwait(false);
             }
         }
         finally
         {
-            if (remainingTiles.Count > 0)
+            if (_requestPage.Tiles.Count > 0)
             {
-                PostTiles(settings, remainingTiles, tiles);
+                PostTiles(settings, _requestPage.Tiles, tiles);
             }
         }
 
@@ -185,14 +183,11 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
     /// <summary>
     /// Rasterizes the tiles of the request page that are not cancelled with <paramref name="tiler"/> and
     /// <paramref name="settings"/>, in their order, from the content and annotation recordings of its cache entry, into
-    /// <paramref name="tiles"/>, yielding between them as <paramref name="contentObserver"/> says. Once it is cancelled,
-    /// hands over the tiles rasterized after each one and removes them from <paramref name="remainingTiles"/> and
-    /// <paramref name="tiles"/>.
+    /// <paramref name="tiles"/>, yielding between them as <paramref name="contentObserver"/> says.
     /// </summary>
     private async ValueTask RasterizeTilesAsync(
         PdfPageContentTiler tiler,
         PdfPageTileSettings settings,
-        List<ContentUpdateTile> remainingTiles,
         List<PdfPageRasterizedTile> tiles,
         IPdfCancellableExecutionObserver contentObserver)
     {
@@ -231,14 +226,6 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
                 tiles.Add(new PdfPageRasterizedTile(tile, raster));
 
                 await contentObserver.YieldAsync().ConfigureAwait(false);
-            }
-
-            if (contentObserver.IsCancelled && tiles.Count > 0)
-            {
-                ContentUpdateTile[] rasterizedTiles = [.. tiles.Select(rasterizedTile => rasterizedTile.RequestTile)];
-                PostTiles(settings, rasterizedTiles, [.. tiles]);
-                remainingTiles.RemoveAll(rasterizedTiles.Contains);
-                tiles.Clear();
             }
         }
     }

@@ -12,8 +12,6 @@ using PdfPixel.PdfPanel.Scheduling;
 using PdfPixel.PdfPanel.Text;
 using PdfPixel.PdfPanel.Thumbnails;
 using System;
-using System.Collections.Generic;
-using System.Linq;
 
 namespace PdfPixel.PdfPanel;
 
@@ -271,11 +269,18 @@ public sealed class PdfPanelContext : IDisposable
             Thumbnails.Clear();
         }
 
-        Frame = new PdfPanelFrame(this, GetVisiblePages().ToArray());
-        TileRequests.Update();
+        Frame = new PdfPanelFrame(this);
+        ContentUpdateRequest? request = TileRequests.Update();
         Annotations.Update();
         Graphics.Update();
         Tiles.Draw();
+
+        // Drawing takes the document locker, which the worker holds for long once it has the request.
+        if (request != null)
+        {
+            TileRequests.SendContentRequest(request);
+        }
+
         OnPanelRendered?.Invoke(Frame);
     }
 
@@ -332,21 +337,15 @@ public sealed class PdfPanelContext : IDisposable
     /// </summary>
     public PdfPanelPointerPosition ResolvePointerPosition(in PdfPoint panelPosition)
     {
-        for (int i = 0; i < Document.Pages.Count; i++)
+        PdfPanelFrame currentFrame = new(this);
+
+        foreach (PdfPanelFramePage page in currentFrame.Pages)
         {
-            PdfPanelPage page = Document.Pages[i];
-
-            if (!page.IsPageVisible(PanelRectangle, Scale))
+            if (page.PanelBounds.Contains(panelPosition))
             {
-                continue;
-            }
+                PdfPoint pagePosition = page.ContentToPanel.Invert().MapPoint(panelPosition);
 
-            PdfMatrix matrix = page.PanelToPageMatrix(Scale, HorizontalOffset, VerticalOffset);
-            PdfPoint pagePosition = matrix.MapPoint(panelPosition);
-
-            if (page.IsPointInPageBounds(pagePosition))
-            {
-                return new PdfPanelPointerPosition(panelPosition, new PdfPanelPagePoint(i + 1, pagePosition));
+                return new PdfPanelPointerPosition(panelPosition, new PdfPanelPagePoint(page.Page.PageNumber, pagePosition));
             }
         }
 
@@ -373,17 +372,6 @@ public sealed class PdfPanelContext : IDisposable
 
         VerticalOffset = Clamp(VerticalOffset, 0, Math.Max(0, ExtentHeight - PanelHeight));
         HorizontalOffset = Clamp(HorizontalOffset, 0, Math.Max(0, ExtentWidth - PanelWidth));
-    }
-
-    private IEnumerable<PdfPanelPage> GetVisiblePages()
-    {
-        foreach (PdfPanelPage page in Document.Pages)
-        {
-            if (page.IsPageVisible(PanelRectangle, Scale))
-            {
-                yield return page;
-            }
-        }
     }
 
     private void ApplyAutoScale()

@@ -11,6 +11,11 @@ namespace PdfPixel.PdfPanel.Rendering;
 public readonly struct PdfPanelFramePage
 {
     /// <summary>
+    /// Height of a page over its width up to which a page that fits the width of the panel is requested whole.
+    /// </summary>
+    private const float MaximumWholePageRatio = 1.5f;
+
+    /// <summary>
     /// Initializes a page of <paramref name="frame"/> whose top-left corner is at <paramref name="offset"/> from the
     /// panel's, before scaling.
     /// </summary>
@@ -20,6 +25,7 @@ public readonly struct PdfPanelFramePage
         Frame = frame;
         Rotation = page.Rotation;
         ContentToPanel = CreateContentToPanel(page, offset, frame.Scale);
+        PanelBounds = PdfSnapGrid.SnapToDevicePixels(ContentToPanel.MapRect(PdfRectangle.FromLocationAndSize(0, 0, page.Size.Width, page.Size.Height)));
     }
 
     /// <summary>
@@ -44,17 +50,15 @@ public readonly struct PdfPanelFramePage
     public PdfMatrix UprightToContent => GetContentToPage(Rotation).Invert();
 
     /// <summary>
-    /// Gets the part of the page visible in the panel, in content coordinates. It has no area when the page only
-    /// touches the edge of the panel.
+    /// Gets the part of the page visible in the panel, in content coordinates.
     /// </summary>
     public PdfRectangle VisibleRegion
     {
         get
         {
-            PdfRectangle panelBounds = PdfRectangle.FromLocationAndSize(0, 0, Frame.PanelSize.Width, Frame.PanelSize.Height);
             PdfRectangle pageBounds = PdfRectangle.FromLocationAndSize(0, 0, Page.Size.Width, Page.Size.Height);
 
-            return PdfRectangle.Intersect(ContentToPanel.Invert().MapRect(panelBounds), pageBounds);
+            return PdfRectangle.Intersect(ContentToPanel.Invert().MapRect(VisibleBounds), pageBounds);
         }
     }
 
@@ -68,6 +72,36 @@ public readonly struct PdfPanelFramePage
     /// Gets the size of the page rotated by <see cref="Rotation"/>.
     /// </summary>
     public PdfSize RotatedSize => Page.GetRotatedSize(Rotation);
+
+    /// <summary>
+    /// Gets the whole panel pixels the page is drawn on, those outside the panel included.
+    /// </summary>
+    internal PdfRectangle PanelBounds { get; }
+
+    /// <summary>
+    /// Gets the part of <see cref="PanelBounds"/> inside the panel, without area when the page is not visible.
+    /// </summary>
+    internal PdfRectangle VisibleBounds
+        => PdfRectangle.Intersect(PanelBounds, PdfRectangle.FromLocationAndSize(0, 0, Frame.PanelSize.Width, Frame.PanelSize.Height));
+
+    /// <summary>
+    /// Gets the part of the page whose content is requested, in content coordinates: the whole page when it fits the
+    /// panel, or fits its width and is not much taller than wide, otherwise <see cref="VisibleRegion"/>.
+    /// </summary>
+    internal PdfRectangle RequestedRegion
+    {
+        get
+        {
+            if (IsRequestedWhole())
+            {
+                return PdfRectangle.FromLocationAndSize(0, 0, Page.Size.Width, Page.Size.Height);
+            }
+            else
+            {
+                return VisibleRegion;
+            }
+        }
+    }
 
     /// <summary>
     /// Returns the matrix that maps panel pixels to the page rotated by <paramref name="rotation"/> degrees, with the
@@ -90,6 +124,15 @@ public readonly struct PdfPanelFramePage
         }
 
         return ContentToPanel.Invert().PostConcat(GetContentToPage(normalizedRotation));
+    }
+
+    private bool IsRequestedWhole()
+    {
+        PdfSize rotatedSize = RotatedSize;
+
+        return PanelBounds.Width <= PdfSnapGrid.SnapToWholePixel(Frame.PanelSize.Width)
+            && (PanelBounds.Height <= PdfSnapGrid.SnapToWholePixel(Frame.PanelSize.Height)
+                || rotatedSize.Height <= rotatedSize.Width * MaximumWholePageRatio);
     }
 
     private PdfMatrix GetContentToPage(int normalizedRotation)

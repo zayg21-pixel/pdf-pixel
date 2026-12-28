@@ -79,36 +79,6 @@ public static class PdfPanelPageExtensions
     }
 
     /// <summary>
-    /// Gets the bounding rectangle of the page in scaled coordinate space with unscaled offset.
-    /// </summary>
-    /// <param name="page">The page.</param>
-    /// <param name="scale">Scale factor.</param>
-    /// <returns>The page bounds with scaled dimensions.</returns>
-    public static PdfRectangle GetScaledPageBounds(this PdfPanelPage page, float scale)
-    {
-        PdfSize rotatedScaledSize = page.GetRotatedScaledSize(scale);
-        return PdfRectangle.FromLocationAndSize(page.Offset, rotatedScaledSize);
-    }
-
-    /// <summary>
-    /// Determines whether the page is visible within the specified panel rectangle.
-    /// </summary>
-    /// <param name="page">The page.</param>
-    /// <param name="panelRectangle">The panel rectangle in scaled coordinate space.</param>
-    /// <param name="scale">Scale factor.</param>
-    /// <returns><see langword="true"/> if the page intersects with the panel; otherwise, <see langword="false"/>.</returns>
-    public static bool IsPageVisible(this PdfPanelPage page, in PdfRectangle panelRectangle, float scale)
-    {
-        if (page == null)
-        {
-            throw new ArgumentNullException(nameof(page));
-        }
-
-        PdfRectangle pageBounds = page.GetScaledPageBounds(scale);
-        return PdfRectangle.IntersectsWith(panelRectangle, pageBounds);
-    }
-
-    /// <summary>
     /// Determines whether a point in page coordinates is within the page bounds.
     /// </summary>
     /// <param name="page">The page.</param>

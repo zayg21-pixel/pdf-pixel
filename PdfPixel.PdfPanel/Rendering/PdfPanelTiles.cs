@@ -18,11 +18,11 @@ namespace PdfPixel.PdfPanel.Rendering;
 
 /// <summary>
 /// Content tiles of the panel's pages, the only cache of them: which tiles each page needs at the current view, the
-/// rasterized content of every tile received, rented from the document's memory pool, and the host's target it is shown
-/// on, rented from its <see cref="IPdfPanelRasterTargetFactory"/>, both returned when the tile is released. A target shows the
-/// tile's content with the page's dynamic annotations and user interface graphics drawn over it, drawn again in place
-/// when they change. A tile of an earlier scale stays shown until it is out of view or the tiles of the current scale
-/// over it are rasterized, and is released at that moment, so the next tile rasterized reuses its target.
+/// rasterized content of every tile received, rented from the document's memory pool and returned when the tile is
+/// released, and the host's targets of the tiles in view, rented from its <see cref="IPdfPanelRasterTargetFactory"/>
+/// and returned when a tile leaves the view. A target shows the tile's content with the page's dynamic annotations and
+/// user interface graphics drawn over it, drawn again in place when they change. A tile of an earlier scale stays shown
+/// until it is out of view or the tiles of the current scale over it are shown.
 /// </summary>
 public sealed class PdfPanelTiles : IDisposable
 {
@@ -54,7 +54,7 @@ public sealed class PdfPanelTiles : IDisposable
     public event EventHandler<PdfPanelTilesChangedEventArgs>? TilesChanged;
 
     /// <summary>
-    /// Returns the rasterized tiles of <paramref name="page"/> in drawing order: the tiles of earlier scales, then the
+    /// Returns the tiles of <paramref name="page"/> to show in drawing order: the tiles of earlier scales, then the
     /// tiles of the current scale over them, each destination snapped to whole panel pixels by the page's
     /// <see cref="PdfPanelFramePage.ContentToPanel"/>, so neighboring tiles share their edges at any scale.
     /// </summary>
@@ -64,7 +64,7 @@ public sealed class PdfPanelTiles : IDisposable
 
         if (_pages.TryGetValue(page.Page.PageNumber, out PdfPageTiles? pageTiles))
         {
-            foreach (PdfPageTile tile in pageTiles.GetRasterizedTiles())
+            foreach (PdfPageTile tile in pageTiles.GetShownTiles())
             {
                 if (tile.Target != null)
                 {
@@ -77,7 +77,7 @@ public sealed class PdfPanelTiles : IDisposable
     }
 
     /// <summary>
-    /// Brings the tiles of the visible regions of the pages of the panel's frame to the tile grid of its scale and the
+    /// Brings the tiles of the requested regions of the pages of the panel's frame to the tile grid of its scale and the
     /// requested tile size, releases the tiles of the pages no longer among them and returns the request pages with the
     /// tiles each page still needs for its settings in <paramref name="pageSettings"/>, at the same index: the empty ones
     /// and the ones rasterized with other settings, except those a request sent asks for.
@@ -128,14 +128,13 @@ public sealed class PdfPanelTiles : IDisposable
             RemovePage(pageNumber);
         }
 
-        RaiseTilesChanged();
-
         return requestPages;
     }
 
     /// <summary>
     /// Draws again every target of the pages whose user interface graphics changed, and the targets under the dynamic
-    /// annotations that changed state.
+    /// annotations that changed state, brings the targets of every page to its tiles in view and raises
+    /// <see cref="TilesChanged"/> for each page whose tiles to show changed since the last time.
     /// </summary>
     internal void Draw()
     {
@@ -155,7 +154,11 @@ public sealed class PdfPanelTiles : IDisposable
             {
                 DrawTiles(page, pageTiles, page.GetChangedAnnotationRegions(previousStates, states));
             }
+
+            UpdateTargets(page, pageTiles);
         }
+
+        RaiseTilesChanged();
     }
 
     /// <summary>
@@ -267,10 +270,9 @@ public sealed class PdfPanelTiles : IDisposable
 
     /// <summary>
     /// Keeps the content of <paramref name="tiles"/>, rasterized together for one page at one scale and tile size, for
-    /// the tiles their page still holds at their grid points, draws their targets, renting the target and the content
-    /// for an empty tile, releases the tiles of earlier scales they replace and raises <see cref="TilesChanged"/> once
-    /// for the page when its tiles changed. Skips the tiles rasterized with settings out of date for the page's current
-    /// ones.
+    /// the tiles their page still holds at their grid points, brings the targets of the page to its tiles in view and
+    /// raises <see cref="TilesChanged"/> once for the page when its tiles to show changed. Skips the tiles rasterized with
+    /// settings out of date for the page's current ones.
     /// </summary>
     private void OnTilesRasterized(PdfPageRasterizedTiles tiles)
     {
@@ -295,15 +297,49 @@ public sealed class PdfPanelTiles : IDisposable
             DrawTiles(page, pageTiles, regions: null);
         }
 
-        ReleaseTiles(tiles.PageNumber, pageTiles.RemoveReplacedTiles());
+        UpdateTargets(page, pageTiles);
         RaiseTilesChanged();
     }
 
     /// <summary>
+    /// Releases the targets of the tiles of <paramref name="pageTiles"/> that left the view, rents and draws one for each
+    /// tile in view that has none and is up to date, and releases the tiles of earlier scales these replace.
+    /// </summary>
+    private void UpdateTargets(PdfPanelPage page, PdfPageTiles pageTiles)
+    {
+        PdfPageTileSettings? settings = pageTiles.Settings;
+
+        if (settings == null)
+        {
+            return;
+        }
+
+        foreach (PdfPageTile tile in pageTiles.GetGridTiles())
+        {
+            bool isVisible = pageTiles.IsVisible(tile);
+
+            if (!isVisible && tile.Target != null)
+            {
+                _targetFactory.Release(tile.Target);
+                tile.Target = null;
+                _changedPageNumbers.Add(page.PageNumber);
+            }
+            else if (isVisible && tile.Target == null && !tile.IsOutOfDate(settings, page))
+            {
+                tile.Target = _targetFactory.Rent(tile.Pixels.Width, tile.Pixels.Height);
+                DrawTile(page, pageTiles, tile);
+                _changedPageNumbers.Add(page.PageNumber);
+            }
+        }
+
+        ReleaseTiles(page.PageNumber, pageTiles.RemoveReplacedTiles());
+    }
+
+    /// <summary>
     /// Keeps the content of <paramref name="tile"/>, one of <paramref name="tiles"/>, for the tile
-    /// <paramref name="pageTiles"/> still holds at its grid point and draws its target, renting the target and the
-    /// content for an empty tile; skips it when it is out of date for <paramref name="pageSettings"/>, the page's current
-    /// settings.
+    /// <paramref name="pageTiles"/> still holds at its grid point, renting the content for an empty tile, and draws the
+    /// tile's target when it has one; skips it when it is out of date for <paramref name="pageSettings"/>, the page's
+    /// current settings.
     /// </summary>
     private void KeepTile(PdfPageRasterizedTiles tiles, PdfPageRasterizedTile tile, PdfPanelPage page, PdfPageTiles pageTiles, PdfPageTileSettings pageSettings)
     {
@@ -311,13 +347,7 @@ public sealed class PdfPanelTiles : IDisposable
 
         if (pageTile != null && !tiles.Settings.IsOutOfDate(pageTile.Destination, pageSettings, page))
         {
-            IPdfPanelRasterTarget? rasterTarget = pageTile.Target;
             PdfMemoryBlock? content = pageTile.Content;
-
-            if (rasterTarget == null)
-            {
-                rasterTarget = _targetFactory.Rent(pageTile.Pixels.Width, pageTile.Pixels.Height);
-            }
 
             if (content == null)
             {
@@ -325,9 +355,8 @@ public sealed class PdfPanelTiles : IDisposable
             }
 
             CopyRows(tile.Samples, content.Value);
-            pageTile.SetRasterized(rasterTarget, content.Value, tiles.Settings);
+            pageTile.SetRasterized(content.Value, tiles.Settings);
             DrawTile(page, pageTiles, pageTile);
-            _changedPageNumbers.Add(tiles.PageNumber);
         }
     }
 

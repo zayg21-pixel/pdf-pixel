@@ -47,7 +47,7 @@ public static partial class PdfSnapGrid
     /// Puts every edge of <paramref name="deviceRect"/> on the whole device pixel nearest to it; an axis that rounds to
     /// nothing grows one pixel from its rounded edge.
     /// </summary>
-    internal static PdfRectangle SnapToDevicePixels(in PdfRectangle deviceRect)
+    public static PdfRectangle SnapToDevicePixels(in PdfRectangle deviceRect)
     {
         float left = SnapToWholePixel(deviceRect.Left);
         float top = SnapToWholePixel(deviceRect.Top);

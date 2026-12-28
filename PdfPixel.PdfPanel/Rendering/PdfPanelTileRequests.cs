@@ -104,18 +104,18 @@ public sealed class PdfPanelTileRequests : IDisposable
     }
 
     /// <summary>
-    /// Brings the tiles of the pages of the panel's frame to its view and sends a content update request for the tiles
-    /// they still need when one of them is not asked for yet or the settings changed: at once when it is the first, a
-    /// page appeared or an annotation state changed over a tile still to rasterize, otherwise after the zoom or the
-    /// scroll delay.
+    /// Brings the tiles of the pages of the panel's frame to its view and builds a content update request for the tiles
+    /// they still need when one of them is not asked for yet or the settings changed. Returns the request when it is to
+    /// be sent at once: it is the first, a page appeared or an annotation state changed over a tile still to rasterize;
+    /// otherwise returns <see langword="null"/> and sends it after the zoom or the scroll delay.
     /// </summary>
-    internal void Update()
+    internal ContentUpdateRequest? Update()
     {
         PdfPanelFrame? frame = _context.Frame;
 
         if (frame == null)
         {
-            return;
+            return null;
         }
 
         PdfOptionalContentStates optionalContentStates = _context.Layers.GetStates();
@@ -170,7 +170,7 @@ public sealed class PdfPanelTileRequests : IDisposable
 
         if (!settingsChanged && !pagesChanged && !annotationsChanged)
         {
-            return;
+            return null;
         }
 
         ContentUpdateRequest request = new(
@@ -198,13 +198,27 @@ public sealed class PdfPanelTileRequests : IDisposable
 
         if (_sentContentRequest == null || pageAppeared || annotationsChanged || contentUpdateDelay <= TimeSpan.Zero)
         {
-            SendContentRequest(request);
+            return request;
         }
         else
         {
             _pendingContentRequest = request;
             _contentUpdateTimer.Change(contentUpdateDelay, Timeout.InfiniteTimeSpan);
+            return null;
         }
+    }
+
+    /// <summary>
+    /// Sends <paramref name="request"/> to the worker, which takes the document locker for it, in place of the one waiting
+    /// to be sent.
+    /// </summary>
+    internal void SendContentRequest(ContentUpdateRequest request)
+    {
+        _sentContentRequest = request;
+        _pendingContentRequest = null;
+        _contentUpdateTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _tiles.SetSent(request.Pages);
+        _scheduler.UpdateContent(request);
     }
 
     /// <summary>
@@ -269,15 +283,6 @@ public sealed class PdfPanelTileRequests : IDisposable
             && request.ImageCacheParameters.TileCacheCapacity == ImageTileCacheCapacity
             && request.ImageCacheParameters.WholeImageCacheCapacity == WholeImageCacheCapacity
             && request.OptionalContentStates == optionalContentStates;
-    }
-
-    private void SendContentRequest(ContentUpdateRequest request)
-    {
-        _sentContentRequest = request;
-        _pendingContentRequest = null;
-        _contentUpdateTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        _tiles.SetSent(request.Pages);
-        _scheduler.UpdateContent(request);
     }
 
     private void OnContentUpdateDue(object? state)

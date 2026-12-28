@@ -8,21 +8,25 @@ namespace PdfPixel.PdfPanel.Rendering;
 /// </summary>
 public sealed class PdfPanelFrame
 {
-    internal PdfPanelFrame(PdfPanelContext context, PdfPanelPage[] visiblePages)
+    internal PdfPanelFrame(PdfPanelContext context)
     {
         PanelSize = new PdfSize(context.PanelWidth, context.PanelHeight);
         Scale = context.Scale;
         ReferenceScale = context.ReferenceScale;
 
-        var framePages = new PdfPanelFramePage[visiblePages.Length];
+        List<PdfPanelFramePage> framePages = [];
 
-        for (int pageIndex = 0; pageIndex < visiblePages.Length; pageIndex++)
+        foreach (PdfPanelPage page in context.Document.Pages)
         {
-            PdfPanelPage page = visiblePages[pageIndex];
             PdfPoint offset = new(
                 (page.Offset.X - context.HorizontalOffset) / Scale,
                 (page.Offset.Y - context.VerticalOffset) / Scale);
-            framePages[pageIndex] = new PdfPanelFramePage(this, page, offset);
+            PdfPanelFramePage framePage = new(this, page, offset);
+
+            if (framePage.VisibleBounds.HasArea)
+            {
+                framePages.Add(framePage);
+            }
         }
 
         Pages = framePages;
