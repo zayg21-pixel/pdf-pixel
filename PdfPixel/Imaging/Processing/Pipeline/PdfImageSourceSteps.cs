@@ -321,15 +321,19 @@ public sealed class PdfImageSourceSteps
     }
 
     /// <summary>
-    /// Returns the box resize followed by the interpolation by <paramref name="mode"/> of the axes that grow, which the
-    /// box resize then keeps at their source samples; without an axis that grows, the resize without interpolation.
+    /// Returns the resampling by <paramref name="mode"/> where both axes grow, the box resize of the axis that does not
+    /// followed by the interpolation of the one that does, or the resize without interpolation where none grows.
     /// </summary>
     private (IPdfImageRowProcessingStep[] Steps, PdfIntegerRectangle Window) CreateInterpolatedResize(
         PdfImageRowInterpolationMode mode,
         in PdfImageRowAxisMapping horizontal,
         in PdfImageRowAxisMapping vertical)
     {
-        if (horizontal.Grows || vertical.Grows)
+        if (horizontal.Grows && vertical.Grows)
+        {
+            return CreateResampling(mode, horizontal, vertical);
+        }
+        else if (horizontal.Grows || vertical.Grows)
         {
             PdfImageRowAxisTaps columns = GetGrowingTaps(mode, horizontal);
             PdfImageRowAxisTaps rows = GetGrowingTaps(mode, vertical);

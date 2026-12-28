@@ -91,6 +91,62 @@ internal static class SnapElementCompositing
     }
 
     /// <summary>
+    /// Sets the pixels of <paramref name="results"/> to the colors of <paramref name="row"/>, with alpha 1.
+    /// </summary>
+    public static void CopyOpaque(in SnapSourceRow row, in Span<float> results, int componentCount)
+    {
+        switch (componentCount)
+        {
+            case 1:
+            {
+                CopyOpaque<SnapOneComponentLayout>(row, results, componentCount);
+                break;
+            }
+            case 3:
+            {
+                CopyOpaque<SnapThreeComponentLayout>(row, results, componentCount);
+                break;
+            }
+            case 4:
+            {
+                CopyOpaque<SnapFourComponentLayout>(row, results, componentCount);
+                break;
+            }
+            default:
+            {
+                CopyOpaque<SnapComponentsLayout>(row, results, componentCount);
+                break;
+            }
+        }
+    }
+
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+    private static void CopyOpaque<TLayout>(in SnapSourceRow row, in Span<float> results, int componentCount)
+        where TLayout : struct, ISnapComponentLayout
+    {
+        TLayout layout = default;
+        int chunkCount = layout.GetChunkCount(componentCount);
+        int pixelStride = componentCount + 1;
+        int colorStep = row.Color.Step * componentCount;
+        int count = row.Count;
+        ref float pixel = ref MemoryMarshal.GetReference(results);
+        ref float color = ref MemoryMarshal.GetReference(row.Color.Values);
+
+        for (int index = 0; index < count; index++)
+        {
+            for (int chunk = 0; chunk < chunkCount; chunk++)
+            {
+                layout.StorePixel(ref pixel, componentCount, chunk, layout.LoadColor(ref color, componentCount, chunk), 1f);
+            }
+
+            pixel = ref Unsafe.Add(ref pixel, pixelStride);
+            color = ref Unsafe.Add(ref color, colorStep);
+        }
+    }
+
+    /// <summary>
     /// Composites an element in a non-knockout group: P′ = (1 − αs)·P + αs·S and α′ = (1 − αs)·α + αs.
     /// </summary>
     public static void ComposeOverResult(

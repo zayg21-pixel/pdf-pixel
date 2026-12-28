@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -12,6 +13,8 @@ namespace PdfPixel.Imaging.Processing.Pipeline;
 /// </summary>
 public sealed class PdfImageRowInterpolationStep : IPdfImageRowProcessingStep
 {
+    private const int ComponentsPerVector = 4;
+
     private readonly int _components;
     private readonly PdfImageRowAxisTaps _columns;
     private readonly PdfImageRowAxisTaps _rows;
@@ -20,6 +23,8 @@ public sealed class PdfImageRowInterpolationStep : IPdfImageRowProcessingStep
     private readonly int _destinationWidth;
     private readonly int _destinationHeight;
     private readonly int _rowLength;
+    private readonly int _vectorsPerPixel;
+    private readonly int _vectorColumnCount;
     private readonly int _keptRowCount;
     private readonly float[] _keptRows;
 
@@ -47,6 +52,13 @@ public sealed class PdfImageRowInterpolationStep : IPdfImageRowProcessingStep
         _destinationWidth = columns.DestinationCount;
         _destinationHeight = rows.DestinationCount;
         _rowLength = _destinationWidth * components;
+        _vectorsPerPixel = (components + ComponentsPerVector - 1) / ComponentsPerVector;
+        _vectorColumnCount = _destinationWidth;
+
+        while (_vectorColumnCount > 0 && !FitsVectors(_vectorColumnCount - 1))
+        {
+            _vectorColumnCount--;
+        }
 
         int keptRowCount = 1;
 
@@ -120,6 +132,16 @@ public sealed class PdfImageRowInterpolationStep : IPdfImageRowProcessingStep
 
     private Span<float> GetKeptRow(int inputRowIndex) => _keptRows.AsSpan((inputRowIndex % _keptRowCount) * _rowLength, _rowLength);
 
+    // Whole vectors of a pixel can reach past its components, into the pixels after it.
+    private bool FitsVectors(int column)
+    {
+        int vectorComponents = _vectorsPerPixel * ComponentsPerVector;
+        int lastTap = _columns.GetStart(column) + _columns.GetWeights(column).Length - 1;
+
+        return (lastTap * _components) + vectorComponents <= _inputWidth * _components
+            && (column * _components) + vectorComponents <= _rowLength;
+    }
+
     /// <summary>
     /// Writes into <paramref name="destination"/> every destination column's weighted sum of <paramref name="input"/>.
     /// </summary>
@@ -131,13 +153,38 @@ public sealed class PdfImageRowInterpolationStep : IPdfImageRowProcessingStep
     private void WeighColumns(in ReadOnlySpan<float> input, in Span<float> destination)
     {
         int components = _components;
+        int vectorsPerPixel = _vectorsPerPixel;
+        int vectorColumnCount = _vectorColumnCount;
+        PdfImageRowAxisTaps columns = _columns;
         ref float source = ref MemoryMarshal.GetReference(input);
         ref float value = ref MemoryMarshal.GetReference(destination);
 
-        for (int column = 0; column < _destinationWidth; column++)
+        for (int column = 0; column < vectorColumnCount; column++)
         {
-            ReadOnlySpan<float> weights = _columns.GetWeights(column);
-            ref float first = ref Unsafe.Add(ref source, _columns.GetStart(column) * components);
+            ReadOnlySpan<float> weights = columns.GetWeights(column);
+            ref float first = ref Unsafe.Add(ref source, columns.GetStart(column) * components);
+
+            for (int vector = 0; vector < vectorsPerPixel; vector++)
+            {
+                ref float samples = ref Unsafe.Add(ref first, vector * ComponentsPerVector);
+                Vector4 sum = Vector4.Zero;
+
+                for (int tap = 0; tap < weights.Length; tap++)
+                {
+                    sum += weights[tap] * Unsafe.As<float, Vector4>(ref samples);
+                    samples = ref Unsafe.Add(ref samples, components);
+                }
+
+                Unsafe.As<float, Vector4>(ref Unsafe.Add(ref value, vector * ComponentsPerVector)) = sum;
+            }
+
+            value = ref Unsafe.Add(ref value, components);
+        }
+
+        for (int column = vectorColumnCount; column < _destinationWidth; column++)
+        {
+            ReadOnlySpan<float> weights = columns.GetWeights(column);
+            ref float first = ref Unsafe.Add(ref source, columns.GetStart(column) * components);
 
             for (int component = 0; component < components; component++)
             {
@@ -168,27 +215,41 @@ public sealed class PdfImageRowInterpolationStep : IPdfImageRowProcessingStep
         ReadOnlySpan<float> weights = _rows.GetWeights(destinationRow);
         int start = _rows.GetStart(destinationRow);
         Span<float> row = destination.Slice(0, _rowLength);
-        ref float value = ref MemoryMarshal.GetReference(row);
 
-        GetKeptRow(start).CopyTo(row);
+        row.Clear();
 
-        if (weights[0] != 1)
+        for (int tap = 0; tap < weights.Length; tap++)
         {
-            for (int index = 0; index < _rowLength; index++)
+            AddWeighted(GetKeptRow(start + tap), weights[tap], row);
+        }
+    }
+
+#if NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#else
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+#endif
+    private static void AddWeighted(in ReadOnlySpan<float> samples, float weight, in Span<float> sums)
+    {
+        ref float sample = ref MemoryMarshal.GetReference(samples);
+        ref float sum = ref MemoryMarshal.GetReference(sums);
+        int index = 0;
+
+        if (Vector.IsHardwareAccelerated)
+        {
+            Vector<float> weights = new(weight);
+            int lastVector = samples.Length - Vector<float>.Count;
+
+            for (; index <= lastVector; index += Vector<float>.Count)
             {
-                Unsafe.Add(ref value, index) *= weights[0];
+                ref Vector<float> target = ref Unsafe.As<float, Vector<float>>(ref Unsafe.Add(ref sum, index));
+                target += weights * Unsafe.As<float, Vector<float>>(ref Unsafe.Add(ref sample, index));
             }
         }
 
-        for (int tap = 1; tap < weights.Length; tap++)
+        for (; index < samples.Length; index++)
         {
-            float weight = weights[tap];
-            ref float kept = ref MemoryMarshal.GetReference(GetKeptRow(start + tap));
-
-            for (int index = 0; index < _rowLength; index++)
-            {
-                Unsafe.Add(ref value, index) += weight * Unsafe.Add(ref kept, index);
-            }
+            Unsafe.Add(ref sum, index) += weight * Unsafe.Add(ref sample, index);
         }
     }
 }

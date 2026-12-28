@@ -33,7 +33,10 @@ internal readonly struct SnapThreeComponentLayout : ISnapComponentLayout
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void StorePixel(ref float pixel, int componentCount, int chunk, Vector4 color, float alpha)
-        => Unsafe.As<float, Vector4>(ref pixel) = new Vector4(color.X, color.Y, color.Z, alpha);
+    {
+        color.W = alpha;
+        Unsafe.As<float, Vector4>(ref pixel) = color;
+    }
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

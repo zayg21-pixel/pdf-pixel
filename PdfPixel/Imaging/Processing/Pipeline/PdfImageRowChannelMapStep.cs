@@ -2,6 +2,9 @@ using PdfPixel.Parsing;
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+#if NET10_0_OR_GREATER
+using System.Runtime.Intrinsics;
+#endif
 
 namespace PdfPixel.Imaging.Processing.Pipeline;
 
@@ -20,6 +23,11 @@ public sealed class PdfImageRowChannelMapStep : IPdfImageRowProcessingStep
     private readonly int _inputChannelCount;
     private readonly int[] _inputChannels;
     private readonly int _bitsPerComponent;
+#if NET10_0_OR_GREATER
+    private readonly int _blockPixelCount;
+    private readonly Vector128<byte> _blockIndices;
+    private readonly Vector128<byte> _blockMask;
+#endif
 
     /// <summary>
     /// Initializes a step mapping pixels of <paramref name="inputChannelCount"/> channels onto
@@ -65,6 +73,18 @@ public sealed class PdfImageRowChannelMapStep : IPdfImageRowProcessingStep
         _inputChannelCount = inputChannelCount;
         _inputChannels = inputChannels;
         _bitsPerComponent = bitsPerComponent;
+
+#if NET10_0_OR_GREATER
+        // .NET 8 and 9 shuffle by non-constant indices in software, slower than the loop for 16-bit and float samples.
+        if (Vector128.IsHardwareAccelerated && bitsPerComponent % BitsPerByte == 0)
+        {
+            int sampleBytes = bitsPerComponent / BitsPerByte;
+
+            _blockPixelCount = Vector128<byte>.Count / (inputChannelCount * sampleBytes);
+            _blockIndices = CreateBlockIndices(inputChannelCount, inputChannels, sampleBytes, _blockPixelCount);
+            _blockMask = CreateBlockMask(_blockPixelCount * inputChannels.Length * sampleBytes);
+        }
+#endif
     }
 
     /// <inheritdoc />
@@ -95,6 +115,19 @@ public sealed class PdfImageRowChannelMapStep : IPdfImageRowProcessingStep
         ref byte inputReference = ref MemoryMarshal.GetReference(input);
         ref byte outputReference = ref MemoryMarshal.GetReference(output);
 
+#if NET10_0_OR_GREATER
+        if (_blockPixelCount > 0)
+        {
+            int pixelBytes = _inputChannelCount * _bitsPerComponent / BitsPerByte;
+            int outputPixelBytes = _inputChannels.Length * _bitsPerComponent / BitsPerByte;
+            int mappedCount = MapBlocks(ref inputReference, ref outputReference, pixelCount * pixelBytes, pixelCount * outputPixelBytes);
+
+            inputReference = ref Unsafe.Add(ref inputReference, mappedCount * pixelBytes);
+            outputReference = ref Unsafe.Add(ref outputReference, mappedCount * outputPixelBytes);
+            pixelCount -= mappedCount;
+        }
+#endif
+
         if (_bitsPerComponent == ByteBitsPerComponent)
         {
             Map(ref inputReference, ref outputReference, pixelCount);
@@ -114,6 +147,71 @@ public sealed class PdfImageRowChannelMapStep : IPdfImageRowProcessingStep
     }
 
     private int GetPixelCount(int inputLength) => (int)((long)inputLength * BitsPerByte / (_inputChannelCount * _bitsPerComponent));
+
+#if NET10_0_OR_GREATER
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+    private int MapBlocks(ref byte input, ref byte output, int inputLength, int outputLength)
+    {
+        if (inputLength < Vector128<byte>.Count || outputLength < Vector128<byte>.Count)
+        {
+            return 0;
+        }
+
+        Vector128<byte> indices = _blockIndices;
+        int inputStep = _blockPixelCount * _inputChannelCount * _bitsPerComponent / BitsPerByte;
+        int outputStep = _blockPixelCount * _inputChannels.Length * _bitsPerComponent / BitsPerByte;
+        int lastBlock = Math.Min((inputLength - Vector128<byte>.Count) / inputStep, (outputLength - Vector128<byte>.Count) / outputStep);
+        Vector128<byte> block = Unsafe.ReadUnaligned<Vector128<byte>>(ref input);
+
+        // Reads the next block before writing: a write can end past its pixels, over unread input when mapping in place.
+        for (int blockIndex = 0; blockIndex < lastBlock; blockIndex++)
+        {
+            input = ref Unsafe.Add(ref input, inputStep);
+            Vector128<byte> nextBlock = Unsafe.ReadUnaligned<Vector128<byte>>(ref input);
+
+            Unsafe.WriteUnaligned(ref output, Vector128.Shuffle(block, indices));
+            output = ref Unsafe.Add(ref output, outputStep);
+            block = nextBlock;
+        }
+
+        Vector128<byte> previous = Unsafe.ReadUnaligned<Vector128<byte>>(ref output);
+        Unsafe.WriteUnaligned(ref output, Vector128.ConditionalSelect(_blockMask, Vector128.Shuffle(block, indices), previous));
+
+        return (lastBlock + 1) * _blockPixelCount;
+    }
+
+    private static Vector128<byte> CreateBlockIndices(int inputChannelCount, int[] inputChannels, int sampleBytes, int pixelCount)
+    {
+        Span<byte> indices = stackalloc byte[Vector128<byte>.Count];
+        int index = 0;
+
+        indices.Clear();
+
+        for (int pixel = 0; pixel < pixelCount; pixel++)
+        {
+            foreach (int inputChannel in inputChannels)
+            {
+                for (int sampleByte = 0; sampleByte < sampleBytes; sampleByte++)
+                {
+                    indices[index] = (byte)((((pixel * inputChannelCount) + inputChannel) * sampleBytes) + sampleByte);
+                    index++;
+                }
+            }
+        }
+
+        return Vector128.Create<byte>(indices);
+    }
+
+    private static Vector128<byte> CreateBlockMask(int length)
+    {
+        Span<byte> mask = stackalloc byte[Vector128<byte>.Count];
+
+        mask.Clear();
+        mask.Slice(0, length).Fill(byte.MaxValue);
+
+        return Vector128.Create<byte>(mask);
+    }
+#endif
 
     /// <summary>
     /// Maps the pixels from the first to the last; each pixel is read before it is written and is never wider than its

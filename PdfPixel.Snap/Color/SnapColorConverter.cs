@@ -2,7 +2,6 @@ using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Transform;
 using PdfPixel.Rendering;
-using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Transparency;
 using System;
 using System.Numerics;
@@ -196,40 +195,20 @@ internal sealed class SnapColorConverter
         else
         {
             int sourceComponentCount = SourceComponentCount;
-            var sourceByteCount = (uint)(sourceComponentCount * sizeof(float));
             int vectorsLength = count * Unsafe.SizeOf<Vector4>();
-            int runStartsLength = count * sizeof(int);
+            int runIndexesLength = count * sizeof(int);
             int runColorsLength = count * sourceComponentCount * sizeof(float);
             Span<Vector4> vectors = MemoryMarshal.Cast<byte, Vector4>(buffer.Slice(0, vectorsLength));
-            Span<int> runStarts = MemoryMarshal.Cast<byte, int>(buffer.Slice(vectorsLength, runStartsLength));
-            Span<float> runColors = MemoryMarshal.Cast<byte, float>(buffer.Slice(vectorsLength + runStartsLength, runColorsLength));
-            Span<byte> mixerBuffer = buffer.Slice(vectorsLength + runStartsLength + runColorsLength);
-            ref float components = ref MemoryMarshal.GetReference(source);
-            ref float runColor = ref MemoryMarshal.GetReference(runColors);
-            ref float nextRunColor = ref runColor;
-            ref int runStart = ref MemoryMarshal.GetReference(runStarts);
-            int runCount = 0;
-
-            for (int index = 0; index < count; index++)
-            {
-                if (runCount == 0 || !SnapComponents.AreEqual(ref components, ref runColor, sourceComponentCount))
-                {
-                    runColor = ref nextRunColor;
-                    Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref runColor), ref Unsafe.As<float, byte>(ref components), sourceByteCount);
-                    runStart = index;
-                    nextRunColor = ref Unsafe.Add(ref nextRunColor, sourceComponentCount);
-                    runStart = ref Unsafe.Add(ref runStart, 1);
-                    runCount++;
-                }
-
-                components = ref Unsafe.Add(ref components, sourceStride);
-            }
+            Span<int> runIndexes = MemoryMarshal.Cast<byte, int>(buffer.Slice(vectorsLength, runIndexesLength));
+            Span<float> runColors = MemoryMarshal.Cast<byte, float>(buffer.Slice(vectorsLength + runIndexesLength, runColorsLength));
+            Span<byte> mixerBuffer = buffer.Slice(vectorsLength + runIndexesLength + runColorsLength);
+            int runCount = CollectRuns(source, sourceStride, sourceComponentCount, count, runColors, runIndexes);
 
             ConvertColors(runColors, destination, runCount, vectors, mixerBuffer);
 
             if (runCount < count)
             {
-                SpreadRuns(ref MemoryMarshal.GetReference(destination), runStarts.Slice(0, runCount), count);
+                SpreadRuns(destination, _componentCount, runIndexes, count);
             }
         }
     }
@@ -294,33 +273,6 @@ internal sealed class SnapColorConverter
                 ApplyTransferFunction(_transferFunction, ref color);
                 color = ref Unsafe.Add(ref color, componentCount);
             }
-        }
-    }
-
-    /// <summary>
-    /// Copies the first of the <paramref name="count"/> colors at <paramref name="destination"/>, one for each of
-    /// <paramref name="runStarts"/>, over their runs, the last one first, as a run never starts before its color.
-    /// </summary>
-    private void SpreadRuns(ref float destination, in ReadOnlySpan<int> runStarts, int count)
-    {
-        int componentCount = _componentCount;
-        int lastRun = runStarts.Length - 1;
-        int runEnd = count;
-        ref int runStart = ref Unsafe.Add(ref MemoryMarshal.GetReference(runStarts), lastRun);
-        ref float runColor = ref Unsafe.Add(ref destination, lastRun * componentCount);
-        ref float color = ref Unsafe.Add(ref destination, (count - 1) * componentCount);
-
-        for (int run = lastRun; run >= 0; run--)
-        {
-            for (int index = runEnd - 1; index >= runStart; index--)
-            {
-                Unsafe.CopyBlockUnaligned(ref Unsafe.As<float, byte>(ref color), ref Unsafe.As<float, byte>(ref runColor), _componentByteCount);
-                color = ref Unsafe.Subtract(ref color, componentCount);
-            }
-
-            runEnd = runStart;
-            runStart = ref Unsafe.Subtract(ref runStart, 1);
-            runColor = ref Unsafe.Subtract(ref runColor, componentCount);
         }
     }
 
@@ -416,6 +368,145 @@ internal sealed class SnapColorConverter
                 ref float value = ref Unsafe.Add(ref destination, component);
                 value = transferFunction.Transfer(_processComponentCount, component, value);
             }
+        }
+    }
+
+    private static int CollectRuns(
+        in ReadOnlySpan<float> source,
+        int sourceStride,
+        int componentCount,
+        int count,
+        in Span<float> runColors,
+        in Span<int> runIndexes)
+    {
+        switch (componentCount)
+        {
+            case 1:
+            {
+                return CollectRuns<SnapOneComponentLayout>(source, sourceStride, componentCount, count, runColors, runIndexes);
+            }
+            case 3:
+            {
+                return CollectRuns<SnapThreeComponentLayout>(source, sourceStride, componentCount, count, runColors, runIndexes);
+            }
+            case 4:
+            {
+                return CollectRuns<SnapFourComponentLayout>(source, sourceStride, componentCount, count, runColors, runIndexes);
+            }
+            default:
+            {
+                return CollectRuns<SnapComponentsLayout>(source, sourceStride, componentCount, count, runColors, runIndexes);
+            }
+        }
+    }
+
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+    private static int CollectRuns<TLayout>(
+        in ReadOnlySpan<float> source,
+        int sourceStride,
+        int componentCount,
+        int count,
+        in Span<float> runColors,
+        in Span<int> runIndexes)
+        where TLayout : struct, ISnapComponentLayout
+    {
+        TLayout layout = default;
+        int chunkCount = layout.GetChunkCount(componentCount);
+        ref float components = ref MemoryMarshal.GetReference(source);
+        ref float firstRunColor = ref MemoryMarshal.GetReference(runColors);
+        ref int firstRunIndex = ref MemoryMarshal.GetReference(runIndexes);
+        int runIndex = 0;
+
+        CopyColor(layout, ref components, ref firstRunColor, componentCount, chunkCount);
+        firstRunIndex = 0;
+
+        for (int index = 1; index < count; index++)
+        {
+            ref float previousComponents = ref components;
+            components = ref Unsafe.Add(ref components, sourceStride);
+
+            // Every color is written, without a branch on whether it starts a run: that branch is unpredictable.
+            runIndex += GetRunIncrement(layout, ref previousComponents, ref components, componentCount, chunkCount);
+            CopyColor(layout, ref components, ref Unsafe.Add(ref firstRunColor, runIndex * componentCount), componentCount, chunkCount);
+            Unsafe.Add(ref firstRunIndex, index) = runIndex;
+        }
+
+        return runIndex + 1;
+    }
+
+    private static void SpreadRuns(in Span<float> destination, int componentCount, in ReadOnlySpan<int> runIndexes, int count)
+    {
+        switch (componentCount)
+        {
+            case 1:
+            {
+                SpreadRuns<SnapOneComponentLayout>(destination, componentCount, runIndexes, count);
+                break;
+            }
+            case 3:
+            {
+                SpreadRuns<SnapThreeComponentLayout>(destination, componentCount, runIndexes, count);
+                break;
+            }
+            case 4:
+            {
+                SpreadRuns<SnapFourComponentLayout>(destination, componentCount, runIndexes, count);
+                break;
+            }
+            default:
+            {
+                SpreadRuns<SnapComponentsLayout>(destination, componentCount, runIndexes, count);
+                break;
+            }
+        }
+    }
+
+#if !NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+    private static void SpreadRuns<TLayout>(in Span<float> destination, int componentCount, in ReadOnlySpan<int> runIndexes, int count)
+        where TLayout : struct, ISnapComponentLayout
+    {
+        TLayout layout = default;
+        int chunkCount = layout.GetChunkCount(componentCount);
+        ref float firstColor = ref MemoryMarshal.GetReference(destination);
+        ref int firstRunIndex = ref MemoryMarshal.GetReference(runIndexes);
+        ref float color = ref Unsafe.Add(ref firstColor, (count - 1) * componentCount);
+
+        // Last to first: a run's color is never after the colors it is copied over.
+        for (int index = count - 1; index > 0; index--)
+        {
+            ref float runColor = ref Unsafe.Add(ref firstColor, Unsafe.Add(ref firstRunIndex, index) * componentCount);
+            CopyColor(layout, ref runColor, ref color, componentCount, chunkCount);
+            color = ref Unsafe.Subtract(ref color, componentCount);
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int GetRunIncrement<TLayout>(TLayout layout, ref float previousComponents, ref float components, int componentCount, int chunkCount)
+        where TLayout : struct, ISnapComponentLayout
+    {
+        int increment = 0;
+
+        for (int chunk = 0; chunk < chunkCount; chunk++)
+        {
+            Vector4 previousColor = layout.LoadColor(ref previousComponents, componentCount, chunk);
+            Vector4 color = layout.LoadColor(ref components, componentCount, chunk);
+            increment |= (color == previousColor) ? 0 : 1;
+        }
+
+        return increment;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void CopyColor<TLayout>(TLayout layout, ref float source, ref float destination, int componentCount, int chunkCount)
+        where TLayout : struct, ISnapComponentLayout
+    {
+        for (int chunk = 0; chunk < chunkCount; chunk++)
+        {
+            layout.StoreColor(ref destination, componentCount, chunk, layout.LoadColor(ref source, componentCount, chunk));
         }
     }
 

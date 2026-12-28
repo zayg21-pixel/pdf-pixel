@@ -82,6 +82,10 @@ internal sealed partial class SnapLayer
         {
             FillOpaque(row, groupShapes, groupAlphas);
         }
+        else if (opaque && row.Shape.IsOne)
+        {
+            CopyOpaque(row, groupShapes, groupAlphas);
+        }
         else
         {
             using SnapLayerRun run = OpenComposedRun(row, opaque);
@@ -101,6 +105,15 @@ internal sealed partial class SnapLayer
         row.Color.Values.Slice(0, _componentCount).CopyTo(pixel);
         pixel[_componentCount] = 1f;
         _pixels.Fill(row.Y, row.Left, row.Count, pixel);
+        groupShapes.Fill(1f);
+        groupAlphas.Fill(1f);
+    }
+
+    private void CopyOpaque(in SnapSourceRow row, in Span<float> groupShapes, in Span<float> groupAlphas)
+    {
+        using SnapLayerRun run = _pixels.Overwrite(row.Y, row.Left, row.Count);
+
+        SnapElementCompositing.CopyOpaque(row, run.Values, _componentCount);
         groupShapes.Fill(1f);
         groupAlphas.Fill(1f);
     }

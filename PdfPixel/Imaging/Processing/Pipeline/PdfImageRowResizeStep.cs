@@ -1,5 +1,7 @@
 using PdfPixel.Geometry;
+using PdfPixel.Parsing;
 using System;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -15,6 +17,7 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
 {
     private const int ByteBitsPerComponent = 8;
     private const int MaximumBitsPerComponent = 16;
+    private const int ComponentsPerVector = 4;
 
     private readonly int _components;
     private readonly int _bitsPerComponent;
@@ -27,7 +30,11 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
     private readonly float[] _columnScales;
     private readonly int[] _rowStarts;
     private readonly int[] _rowEnds;
-    private readonly long[] _sums;
+    private readonly bool _countsBits;
+    private readonly long[] _bitCounts;
+    private readonly float[] _sourceSums;
+    private readonly int _vectorsPerPixel;
+    private readonly int _vectorColumnCount;
 
     private int _nextDestinationRow;
 
@@ -67,7 +74,7 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
         _columnScales = new float[destinationWidth];
         _rowStarts = new int[destinationHeight];
         _rowEnds = new int[destinationHeight];
-        _sums = new long[destinationWidth * components];
+        _countsBits = bitsPerComponent == 1 && components == 1;
 
         int columnStart = horizontal.SourceCount;
         int columnEnd = 0;
@@ -86,6 +93,16 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
         {
             _columnStarts[destinationColumn] = (_columnStarts[destinationColumn] - columnStart) * components;
             _columnEnds[destinationColumn] = (_columnEnds[destinationColumn] - columnStart) * components;
+        }
+
+        _bitCounts = _countsBits ? new long[destinationWidth] : [];
+        _sourceSums = _countsBits ? [] : new float[(columnEnd - columnStart) * components];
+        _vectorsPerPixel = (components + ComponentsPerVector - 1) / ComponentsPerVector;
+        _vectorColumnCount = destinationWidth;
+
+        while (_vectorColumnCount > 0 && !FitsVectors(_vectorColumnCount - 1))
+        {
+            _vectorColumnCount--;
         }
 
         int rowStart = vertical.GetFootprint(0).Start;
@@ -126,7 +143,7 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
     public PdfIntegerRectangle SourceWindow { get; }
 
     /// <inheritdoc />
-    public int GetOutputLength(int inputLength) => _sums.Length * sizeof(float);
+    public int GetOutputLength(int inputLength) => _destinationWidth * _components * sizeof(float);
 
     /// <inheritdoc />
     public PdfImageOutputRow GetOutputRow(int inputRowIndex)
@@ -170,16 +187,27 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
 
             if (inputRowIndex == rowStart)
             {
-                _sums.AsSpan().Clear();
+                _bitCounts.AsSpan().Clear();
+                _sourceSums.AsSpan().Clear();
             }
 
-            AccumulateRow(ref MemoryMarshal.GetReference(input));
+            AccumulateRow(input);
             writesRow = inputRowIndex == rowEnd - 1;
         }
 
         if (writesRow)
         {
-            WriteAverages(MemoryMarshal.Cast<byte, float>(output), rowEnd - rowStart);
+            Span<float> destination = MemoryMarshal.Cast<byte, float>(output);
+
+            if (_countsBits)
+            {
+                WriteBitAverages(destination, rowEnd - rowStart);
+            }
+            else
+            {
+                WriteAverages(destination, rowEnd - rowStart);
+            }
+
             _nextDestinationRow++;
         }
     }
@@ -205,22 +233,28 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
     private bool IsSameFootprint(int destinationRow, int start, int end)
         => _rowStarts[destinationRow] == start && _rowEnds[destinationRow] == end;
 
-    /// <summary>
-    /// Adds the samples of the source row at <paramref name="row"/> to the sums of every destination sample.
-    /// </summary>
-    private void AccumulateRow(ref byte row)
+    // Whole vectors of a pixel can reach past its components, into the pixels after it.
+    private bool FitsVectors(int column)
     {
-        if (_bitsPerComponent == 1 && _components == 1)
+        int vectorComponents = _vectorsPerPixel * ComponentsPerVector;
+
+        return _columnEnds[column] - _components + vectorComponents <= _sourceSums.Length
+            && (column * _components) + vectorComponents <= _destinationWidth * _components;
+    }
+
+    private void AccumulateRow(in ReadOnlySpan<byte> row)
+    {
+        if (_countsBits)
         {
-            AccumulateBits(ref row);
+            AccumulateBits(ref MemoryMarshal.GetReference(row));
         }
         else if (_bitsPerComponent == ByteBitsPerComponent)
         {
-            AccumulateBytes(ref row);
+            AccumulateBytes(ref MemoryMarshal.GetReference(row));
         }
         else
         {
-            AccumulateCodes(ref row);
+            AccumulateCodes(row);
         }
     }
 
@@ -231,13 +265,13 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
 #endif
     private void AccumulateBits(ref byte row)
     {
-        ref long sum = ref MemoryMarshal.GetReference(_sums.AsSpan());
+        ref long count = ref MemoryMarshal.GetReference(_bitCounts.AsSpan());
         ref int columnStart = ref MemoryMarshal.GetReference(_columnStarts.AsSpan());
         ref int columnEnd = ref MemoryMarshal.GetReference(_columnEnds.AsSpan());
 
         for (int column = 0; column < _destinationWidth; column++)
         {
-            Unsafe.Add(ref sum, column) += PdfPackedSamples.CountSetBits(ref row, Unsafe.Add(ref columnStart, column), Unsafe.Add(ref columnEnd, column));
+            Unsafe.Add(ref count, column) += PdfPackedSamples.CountSetBits(ref row, Unsafe.Add(ref columnStart, column), Unsafe.Add(ref columnEnd, column));
         }
     }
 
@@ -248,24 +282,33 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
 #endif
     private void AccumulateBytes(ref byte row)
     {
-        int components = _components;
-        ref long sum = ref MemoryMarshal.GetReference(_sums.AsSpan());
-        ref int columnStart = ref MemoryMarshal.GetReference(_columnStarts.AsSpan());
-        ref int columnEnd = ref MemoryMarshal.GetReference(_columnEnds.AsSpan());
+        int sampleCount = _sourceSums.Length;
+        ref float sum = ref MemoryMarshal.GetReference(_sourceSums.AsSpan());
+        int sample = 0;
 
-        for (int column = 0; column < _destinationWidth; column++)
+        if (Vector.IsHardwareAccelerated)
         {
-            int sampleEnd = Unsafe.Add(ref columnEnd, column);
+            int floatCount = Vector<float>.Count;
+            int lastBlock = sampleCount - Vector<byte>.Count;
 
-            for (int sample = Unsafe.Add(ref columnStart, column); sample < sampleEnd; sample += components)
+            for (; sample <= lastBlock; sample += Vector<byte>.Count)
             {
-                for (int component = 0; component < components; component++)
-                {
-                    Unsafe.Add(ref sum, component) += Unsafe.Add(ref row, sample + component);
-                }
-            }
+                Vector<byte> bytes = Unsafe.ReadUnaligned<Vector<byte>>(ref Unsafe.Add(ref row, sample));
+                Vector.Widen(bytes, out Vector<ushort> lowWords, out Vector<ushort> highWords);
+                Vector.Widen(lowWords, out Vector<uint> first, out Vector<uint> second);
+                Vector.Widen(highWords, out Vector<uint> third, out Vector<uint> fourth);
 
-            sum = ref Unsafe.Add(ref sum, components);
+                ref float block = ref Unsafe.Add(ref sum, sample);
+                Unsafe.As<float, Vector<float>>(ref block) += Vector.ConvertToSingle(Vector.AsVectorInt32(first));
+                Unsafe.As<float, Vector<float>>(ref Unsafe.Add(ref block, floatCount)) += Vector.ConvertToSingle(Vector.AsVectorInt32(second));
+                Unsafe.As<float, Vector<float>>(ref Unsafe.Add(ref block, floatCount * 2)) += Vector.ConvertToSingle(Vector.AsVectorInt32(third));
+                Unsafe.As<float, Vector<float>>(ref Unsafe.Add(ref block, floatCount * 3)) += Vector.ConvertToSingle(Vector.AsVectorInt32(fourth));
+            }
+        }
+
+        for (; sample < sampleCount; sample++)
+        {
+            Unsafe.Add(ref sum, sample) += Unsafe.Add(ref row, sample);
         }
     }
 
@@ -274,27 +317,33 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
 #else
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void AccumulateCodes(ref byte row)
+    private void AccumulateCodes(in ReadOnlySpan<byte> row)
     {
-        int components = _components;
-        int bitsPerComponent = _bitsPerComponent;
-        ref long sum = ref MemoryMarshal.GetReference(_sums.AsSpan());
-        ref int columnStart = ref MemoryMarshal.GetReference(_columnStarts.AsSpan());
-        ref int columnEnd = ref MemoryMarshal.GetReference(_columnEnds.AsSpan());
+        UintBitReaderFixedLength reader = new(row, _bitsPerComponent);
+        int sampleCount = _sourceSums.Length;
+        ref float sum = ref MemoryMarshal.GetReference(_sourceSums.AsSpan());
+
+        for (int sample = 0; sample < sampleCount; sample++)
+        {
+            Unsafe.Add(ref sum, sample) += reader.Read();
+        }
+    }
+
+#if NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#else
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+#endif
+    private void WriteBitAverages(in Span<float> destination, int rowCount)
+    {
+        float rowScale = 1f / rowCount;
+        ref long count = ref MemoryMarshal.GetReference(_bitCounts.AsSpan());
+        ref float columnScale = ref MemoryMarshal.GetReference(_columnScales.AsSpan());
+        ref float value = ref MemoryMarshal.GetReference(destination);
 
         for (int column = 0; column < _destinationWidth; column++)
         {
-            int sampleEnd = Unsafe.Add(ref columnEnd, column);
-
-            for (int sample = Unsafe.Add(ref columnStart, column); sample < sampleEnd; sample += components)
-            {
-                for (int component = 0; component < components; component++)
-                {
-                    Unsafe.Add(ref sum, component) += PdfPackedSamples.Read(ref row, sample + component, bitsPerComponent);
-                }
-            }
-
-            sum = ref Unsafe.Add(ref sum, components);
+            Unsafe.Add(ref value, column) = Unsafe.Add(ref count, column) * (Unsafe.Add(ref columnScale, column) * rowScale);
         }
     }
 
@@ -311,20 +360,54 @@ public sealed class PdfImageRowResizeStep : IPdfImageRowProcessingStep
     {
         int components = _components;
         float rowScale = 1f / rowCount;
-        ref long sum = ref MemoryMarshal.GetReference(_sums.AsSpan());
+        int vectorsPerPixel = _vectorsPerPixel;
+        int vectorColumnCount = _vectorColumnCount;
+        ref float sourceSum = ref MemoryMarshal.GetReference(_sourceSums.AsSpan());
+        ref int columnStart = ref MemoryMarshal.GetReference(_columnStarts.AsSpan());
+        ref int columnEnd = ref MemoryMarshal.GetReference(_columnEnds.AsSpan());
         ref float columnScale = ref MemoryMarshal.GetReference(_columnScales.AsSpan());
         ref float value = ref MemoryMarshal.GetReference(destination);
 
-        for (int column = 0; column < _destinationWidth; column++)
+        for (int column = 0; column < vectorColumnCount; column++)
         {
             float scale = Unsafe.Add(ref columnScale, column) * rowScale;
+            int sampleStart = Unsafe.Add(ref columnStart, column);
+            int sampleEnd = Unsafe.Add(ref columnEnd, column);
+
+            for (int vector = 0; vector < vectorsPerPixel; vector++)
+            {
+                int offset = vector * ComponentsPerVector;
+                Vector4 sum = Vector4.Zero;
+
+                for (int sample = sampleStart; sample < sampleEnd; sample += components)
+                {
+                    sum += Unsafe.As<float, Vector4>(ref Unsafe.Add(ref sourceSum, sample + offset));
+                }
+
+                Unsafe.As<float, Vector4>(ref Unsafe.Add(ref value, offset)) = sum * scale;
+            }
+
+            value = ref Unsafe.Add(ref value, components);
+        }
+
+        for (int column = vectorColumnCount; column < _destinationWidth; column++)
+        {
+            float scale = Unsafe.Add(ref columnScale, column) * rowScale;
+            int sampleStart = Unsafe.Add(ref columnStart, column);
+            int sampleEnd = Unsafe.Add(ref columnEnd, column);
 
             for (int component = 0; component < components; component++)
             {
-                Unsafe.Add(ref value, component) = Unsafe.Add(ref sum, component) * scale;
+                float sum = 0;
+
+                for (int sample = sampleStart; sample < sampleEnd; sample += components)
+                {
+                    sum += Unsafe.Add(ref sourceSum, sample + component);
+                }
+
+                Unsafe.Add(ref value, component) = sum * scale;
             }
 
-            sum = ref Unsafe.Add(ref sum, components);
             value = ref Unsafe.Add(ref value, components);
         }
     }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Imaging.Processing.Pipeline;
 
@@ -81,12 +82,14 @@ public sealed class PdfImageRowAxisTaps
     /// <summary>
     /// Returns the first input sample destination sample <paramref name="destinationIndex"/> takes.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int GetStart(int destinationIndex) => _starts[destinationIndex];
 
     /// <summary>
     /// Returns the weights of the input samples destination sample <paramref name="destinationIndex"/> takes, from
     /// <see cref="GetStart"/> on.
     /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ReadOnlySpan<float> GetWeights(int destinationIndex)
         => _weights.AsSpan(_weightOffsets[destinationIndex], _counts[destinationIndex]);
 
