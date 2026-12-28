@@ -234,10 +234,18 @@ public sealed class PdfPaint : IEquatable<PdfPaint>
         => new(Style, ColorSpace, Color, Pattern, _ownState.WithColorConversion(renderingIntent, _ownState.UseBlackPointCompensation, _ownState.TransferFunction));
 
     /// <summary>
-    /// Returns a copy of this paint with <see cref="Pattern"/> replaced.
+    /// Returns a copy of this paint with <see cref="Pattern"/> replaced. An uncolored tiling pattern is painted in
+    /// <see cref="Color"/>; any other pattern has its own colors.
     /// </summary>
-    internal PdfPaint WithPattern(PdfPattern pattern)
-        => new(Style, ColorSpace, Color, pattern, _ownState);
+    public PdfPaint WithPattern(PdfPattern pattern)
+    {
+        if (pattern == null)
+        {
+            throw new ArgumentNullException(nameof(pattern));
+        }
+
+        return new PdfPaint(Style, ColorSpace, Color, pattern, _ownState);
+    }
 
     /// <summary>
     /// Returns a copy of this paint with <see cref="RenderingIntent"/>, <see cref="UseBlackPointCompensation"/> and

@@ -564,13 +564,13 @@ internal static class JpegHeaderParser
 
     private static void ParseApp2Icc(in ReadOnlySpan<byte> payload, JpegHeader header, List<JpegIccSegmentInfo> iccProfileSegments)
     {
-        const string ICC = "ICC_PROFILE\0";
+        const string iccSignature = "ICC_PROFILE\0";
         if (payload.Length >= 14)
         {
             var match = true;
-            for (int i = 0; i < ICC.Length; i++)
+            for (int i = 0; i < iccSignature.Length; i++)
             {
-                if (payload[i] != (byte)ICC[i])
+                if (payload[i] != (byte)iccSignature[i])
                 {
                     match = false;
                     break;

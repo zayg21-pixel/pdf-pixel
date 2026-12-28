@@ -17,6 +17,7 @@ internal static class Program
 
         PdfExamples.Run();
         ContentExamples.Run();
+        CanvasExamples.Run();
         JpegExamples.Run();
         JpxExamples.Run();
         Jbig2Examples.Run();

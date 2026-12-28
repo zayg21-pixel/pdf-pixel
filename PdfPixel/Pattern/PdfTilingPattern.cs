@@ -1,6 +1,8 @@
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
+using PdfPixel.Resources;
 using PdfPixel.Transparency;
+using System;
 
 namespace PdfPixel.Pattern;
 
@@ -10,19 +12,45 @@ namespace PdfPixel.Pattern;
 /// </summary>
 public sealed class PdfTilingPattern : PdfPattern, IPdfGroupContent
 {
+    private static readonly PdfTransparencyGroupContext CellGroup = new(null, isolated: false, knockout: false);
+
+    /// <summary>
+    /// Initializes the pattern repeating <paramref name="recording"/>.
+    /// </summary>
+    /// <param name="recording">The recorded commands of one cell.</param>
+    /// <param name="tiling">How the cell repeats.</param>
+    /// <param name="paintType">
+    /// Whether the cell keeps its own colors or is painted in the color of the paint holding the pattern.
+    /// </param>
+    /// <param name="matrix">
+    /// The matrix from the cell's space into the space of the page, recording or layer the pattern is painted in. The
+    /// current matrix does not move the pattern.
+    /// </param>
+    public PdfTilingPattern(PdfCommandRecorder recording, PdfTiling tiling, PdfTilingPaintType paintType, in PdfMatrix matrix)
+        : this(
+            recording ?? throw new ArgumentNullException(nameof(recording)),
+            resources: null,
+            tiling ?? throw new ArgumentNullException(nameof(tiling)),
+            paintType,
+            PdfTilingType.ConstantSpacing,
+            matrix)
+    {
+    }
+
     internal PdfTilingPattern(
         PdfCommandRecorder recording,
-        PdfGroup group,
-        PdfTransparencyGroupContext transparencyGroup,
+        PdfResourceNode? resources,
         PdfTiling tiling,
         PdfTilingPaintType? paintType,
         PdfTilingType? tilingType,
         in PdfMatrix matrix)
         : base(matrix, PdfPatternType.Tiling)
     {
+        bool uncolored = paintType == PdfTilingPaintType.Uncolored;
+
         Recording = recording;
-        Group = group;
-        TransparencyGroup = transparencyGroup;
+        Group = new PdfGroup(isRoot: false, matrix, resources, CellGroup, bounds: null, uncolored);
+        TransparencyGroup = CellGroup;
         Tiling = tiling;
         PaintType = paintType;
         TilingType = tilingType;

@@ -125,21 +125,21 @@ internal sealed class JpxInverseMct
     private static void ApplyInverseIct(in Span<int> comp0, in Span<int> comp1, in Span<int> comp2, int pixelCount)
     {
         // 13-bit fixed-point coefficients
-        const int FracBits = 13;
-        const int Half = 1 << (FracBits - 1);
-        const int Cr_R = 11485;   // round(1.402 * 8192)
-        const int Cb_G = -2819;   // round(-0.34413 * 8192)
-        const int Cr_G = -5850;   // round(-0.71414 * 8192)
-        const int Cb_B = 14516;   // round(1.772 * 8192)
+        const int fractionBits = 13;
+        const int half = 1 << (fractionBits - 1);
+        const int crToRed = 11485;     // round(1.402 * 8192)
+        const int cbToGreen = -2819;   // round(-0.34413 * 8192)
+        const int crToGreen = -5850;   // round(-0.71414 * 8192)
+        const int cbToBlue = 14516;    // round(1.772 * 8192)
 
         for (int i = 0; i < pixelCount; i++)
         {
             int y = comp0[i];
             int cb = comp1[i];
             int cr = comp2[i];
-            comp0[i] = y + (((Cr_R * cr) + Half) >> FracBits);
-            comp1[i] = y + (((Cb_G * cb) + (Cr_G * cr) + Half) >> FracBits);
-            comp2[i] = y + (((Cb_B * cb) + Half) >> FracBits);
+            comp0[i] = y + (((crToRed * cr) + half) >> fractionBits);
+            comp1[i] = y + (((cbToGreen * cb) + (crToGreen * cr) + half) >> fractionBits);
+            comp2[i] = y + (((cbToBlue * cb) + half) >> fractionBits);
         }
     }
 }

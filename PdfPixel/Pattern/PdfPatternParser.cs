@@ -8,7 +8,6 @@ using PdfPixel.Rendering;
 using PdfPixel.Resources;
 using PdfPixel.Shading;
 using PdfPixel.Tagging;
-using PdfPixel.Transparency;
 using System;
 
 namespace PdfPixel.Pattern;
@@ -17,8 +16,6 @@ internal static class PdfPatternParser
 {
     private const int TilingPatternType = 1;
     private const int ShadingPatternType = 2;
-
-    private static readonly PdfTransparencyGroupContext CellGroup = new(null, isolated: false, knockout: false);
 
     /// <summary>
     /// Parses a pattern object: a tiling pattern with its cell recorded, or a shading pattern with its shading decoded.
@@ -121,10 +118,7 @@ internal static class PdfPatternParser
             return null;
         }
 
-        bool uncolored = paintType == PdfTilingPaintType.Uncolored;
-        PdfGroup group = new(isRoot: false, matrix, resources, CellGroup, bounds: null, uncolored);
-
-        return new PdfTilingPattern(recording, group, CellGroup, new PdfTiling(boundingBox, xStep, yStep), paintType, tilingType, matrix);
+        return new PdfTilingPattern(recording, resources, new PdfTiling(boundingBox, xStep, yStep), paintType, tilingType, matrix);
     }
 
     /// <summary>

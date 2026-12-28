@@ -1,6 +1,7 @@
 using PdfPixel.Geometry;
 using PdfPixel.Rendering;
 using PdfPixel.Shading;
+using System;
 
 namespace PdfPixel.Pattern;
 
@@ -10,6 +11,19 @@ namespace PdfPixel.Pattern;
 /// </summary>
 public sealed class PdfShadingPattern : PdfPattern
 {
+    /// <summary>
+    /// Initializes the pattern painting with <paramref name="shading"/>.
+    /// </summary>
+    /// <param name="shading">The shading, whose background is painted where it gives no color.</param>
+    /// <param name="matrix">
+    /// The matrix from the shading's space into the space of the page, recording or layer the pattern is painted in. The
+    /// current matrix does not move the pattern.
+    /// </param>
+    public PdfShadingPattern(PdfShading shading, in PdfMatrix matrix)
+        : this(shading ?? throw new ArgumentNullException(nameof(shading)), matrix, extGState: null)
+    {
+    }
+
     /// <summary>
     /// Initializes a new instance of the <see cref="PdfShadingPattern"/> class with the specified parameters.
     /// </summary>
