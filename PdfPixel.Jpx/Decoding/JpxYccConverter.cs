@@ -37,9 +37,9 @@ internal static class JpxYccConverter
 
             for (; column <= lastBlock; column += Vector<int>.Count)
             {
-                ref Vector<int> lumaVector = ref VectorAt(ref lumaStart, column);
-                ref Vector<int> blueDifferenceVector = ref VectorAt(ref blueDifferenceStart, column);
-                ref Vector<int> redDifferenceVector = ref VectorAt(ref redDifferenceStart, column);
+                ref Vector<int> lumaVector = ref JpxVectorUtilities.VectorAt(ref lumaStart, column);
+                ref Vector<int> blueDifferenceVector = ref JpxVectorUtilities.VectorAt(ref blueDifferenceStart, column);
+                ref Vector<int> redDifferenceVector = ref JpxVectorUtilities.VectorAt(ref redDifferenceStart, column);
                 Vector<int> lumaSamples = lumaVector;
                 Vector<float> blueSamples = Vector.ConvertToSingle(blueDifferenceVector - offsetVector);
                 Vector<float> redSamples = Vector.ConvertToSingle(redDifferenceVector - offsetVector);
@@ -67,11 +67,4 @@ internal static class JpxYccConverter
             redDifferenceSample = Math.Min(Math.Max(lumaValue + (int)(blueValue * BlueFromBlueDifference), 0), maximum);
         }
     }
-
-    /// <summary>
-    /// Views the samples at <paramref name="index"/> from <paramref name="start"/> as one vector.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static ref Vector<int> VectorAt(ref int start, int index)
-        => ref Unsafe.As<int, Vector<int>>(ref Unsafe.Add(ref start, index));
 }

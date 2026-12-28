@@ -1,5 +1,9 @@
 using System;
+#if !NETSTANDARD2_0
+using System.Numerics;
+#endif
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Jpx.Decoding;
 
@@ -78,15 +82,14 @@ internal sealed class JpxInverseMct
         Span<int> comp0 = tile.GetComponentData(0);
         Span<int> comp1 = tile.GetComponentData(1);
         Span<int> comp2 = tile.GetComponentData(2);
-        int pixelCount = comp0.Length;
 
         if (_isReversible)
         {
-            ApplyInverseRct(comp0, comp1, comp2, pixelCount);
+            ApplyInverseRct(comp0, comp1, comp2);
         }
         else
         {
-            ApplyInverseIct(comp0, comp1, comp2, pixelCount);
+            ApplyInverseIct(comp0, comp1, comp2);
         }
     }
 
@@ -99,17 +102,46 @@ internal sealed class JpxInverseMct
 #else
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
 #endif
-    private static void ApplyInverseRct(in Span<int> comp0, in Span<int> comp1, in Span<int> comp2, int pixelCount)
+    private static void ApplyInverseRct(in Span<int> comp0, in Span<int> comp1, in Span<int> comp2)
     {
-        for (int i = 0; i < pixelCount; i++)
+        ref int start0 = ref MemoryMarshal.GetReference(comp0);
+        ref int start1 = ref MemoryMarshal.GetReference(comp1);
+        ref int start2 = ref MemoryMarshal.GetReference(comp2);
+        int i = 0;
+
+#if !NETSTANDARD2_0
+        if (Vector.IsHardwareAccelerated)
         {
-            int y = comp0[i];
-            int cb = comp1[i];
-            int cr = comp2[i];
-            int g = y - ((cb + cr) >> 2);
-            comp0[i] = cr + g;
-            comp1[i] = g;
-            comp2[i] = cb + g;
+            int lastBlock = comp0.Length - Vector<int>.Count;
+
+            for (; i <= lastBlock; i += Vector<int>.Count)
+            {
+                ref Vector<int> vector0 = ref JpxVectorUtilities.VectorAt(ref start0, i);
+                ref Vector<int> vector1 = ref JpxVectorUtilities.VectorAt(ref start1, i);
+                ref Vector<int> vector2 = ref JpxVectorUtilities.VectorAt(ref start2, i);
+                Vector<int> cb = vector1;
+                Vector<int> cr = vector2;
+                Vector<int> g = vector0 - ((cb + cr) >> 2);
+
+                vector0 = cr + g;
+                vector1 = g;
+                vector2 = cb + g;
+            }
+        }
+#endif
+
+        for (; i < comp0.Length; i++)
+        {
+            ref int sample0 = ref Unsafe.Add(ref start0, i);
+            ref int sample1 = ref Unsafe.Add(ref start1, i);
+            ref int sample2 = ref Unsafe.Add(ref start2, i);
+            int cb = sample1;
+            int cr = sample2;
+            int g = sample0 - ((cb + cr) >> 2);
+
+            sample0 = cr + g;
+            sample1 = g;
+            sample2 = cb + g;
         }
     }
 
@@ -122,7 +154,7 @@ internal sealed class JpxInverseMct
 #else
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
 #endif
-    private static void ApplyInverseIct(in Span<int> comp0, in Span<int> comp1, in Span<int> comp2, int pixelCount)
+    private static void ApplyInverseIct(in Span<int> comp0, in Span<int> comp1, in Span<int> comp2)
     {
         // 13-bit fixed-point coefficients
         const int fractionBits = 13;
@@ -132,14 +164,45 @@ internal sealed class JpxInverseMct
         const int crToGreen = -5850;   // round(-0.71414 * 8192)
         const int cbToBlue = 14516;    // round(1.772 * 8192)
 
-        for (int i = 0; i < pixelCount; i++)
+        ref int start0 = ref MemoryMarshal.GetReference(comp0);
+        ref int start1 = ref MemoryMarshal.GetReference(comp1);
+        ref int start2 = ref MemoryMarshal.GetReference(comp2);
+        int i = 0;
+
+#if !NETSTANDARD2_0
+        if (Vector.IsHardwareAccelerated)
         {
-            int y = comp0[i];
-            int cb = comp1[i];
-            int cr = comp2[i];
-            comp0[i] = y + (((crToRed * cr) + half) >> fractionBits);
-            comp1[i] = y + (((cbToGreen * cb) + (crToGreen * cr) + half) >> fractionBits);
-            comp2[i] = y + (((cbToBlue * cb) + half) >> fractionBits);
+            Vector<int> halfVector = new(half);
+            int lastBlock = comp0.Length - Vector<int>.Count;
+
+            for (; i <= lastBlock; i += Vector<int>.Count)
+            {
+                ref Vector<int> vector0 = ref JpxVectorUtilities.VectorAt(ref start0, i);
+                ref Vector<int> vector1 = ref JpxVectorUtilities.VectorAt(ref start1, i);
+                ref Vector<int> vector2 = ref JpxVectorUtilities.VectorAt(ref start2, i);
+                Vector<int> y = vector0;
+                Vector<int> cb = vector1;
+                Vector<int> cr = vector2;
+
+                vector0 = y + (((cr * crToRed) + halfVector) >> fractionBits);
+                vector1 = y + (((cb * cbToGreen) + (cr * crToGreen) + halfVector) >> fractionBits);
+                vector2 = y + (((cb * cbToBlue) + halfVector) >> fractionBits);
+            }
+        }
+#endif
+
+        for (; i < comp0.Length; i++)
+        {
+            ref int sample0 = ref Unsafe.Add(ref start0, i);
+            ref int sample1 = ref Unsafe.Add(ref start1, i);
+            ref int sample2 = ref Unsafe.Add(ref start2, i);
+            int y = sample0;
+            int cb = sample1;
+            int cr = sample2;
+
+            sample0 = y + (((crToRed * cr) + half) >> fractionBits);
+            sample1 = y + (((cbToGreen * cb) + (crToGreen * cr) + half) >> fractionBits);
+            sample2 = y + (((cbToBlue * cb) + half) >> fractionBits);
         }
     }
 }
