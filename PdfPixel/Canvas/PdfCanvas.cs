@@ -9,6 +9,7 @@ using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
 using PdfPixel.Shading;
 using PdfPixel.Text;
+using PdfPixel.Transparency;
 using System;
 using System.IO;
 
@@ -20,6 +21,10 @@ namespace PdfPixel.Canvas;
 /// </summary>
 public sealed class PdfCanvas
 {
+    private static readonly PdfTransparencyGroupContext DefaultLayerGroup = new(colorSpace: null, isolated: true, knockout: false);
+
+    private static readonly PdfTransparencyGroupContext SoftMaskGroup = new(PdfDeviceGrayColorSpaceConverter.Instance, isolated: true, knockout: false);
+
     private readonly IPdfCommandProcessor _processor;
     private readonly PdfCanvasResources _resources;
 
@@ -33,6 +38,14 @@ public sealed class PdfCanvas
         _processor = processor ?? throw new ArgumentNullException(nameof(processor));
         _resources = resources ?? throw new ArgumentNullException(nameof(resources));
     }
+
+    /// <summary>
+    /// Creates a canvas with the resources of this one that draws onto <paramref name="recording"/>, for a layer, a soft
+    /// mask or anything drawn later.
+    /// </summary>
+    /// <param name="recording">The recorder that receives what is drawn.</param>
+    /// <returns>The canvas, whose current state is its own.</returns>
+    public PdfCanvas CreateLayer(PdfCommandRecorder recording) => new(recording, _resources);
 
     /// <summary>
     /// Creates an image from the image file in <paramref name="data"/>.
@@ -211,6 +224,75 @@ public sealed class PdfCanvas
     /// </summary>
     /// <param name="recording">The recorded commands.</param>
     public void DrawRecording(PdfCommandRecorder recording) => _processor.Process(new DrawGroupCommand(recording));
+
+    /// <summary>
+    /// Draws <paramref name="recording"/> as one object, inside a save and restore: its content is composited first, then
+    /// drawn with <paramref name="paint"/>.
+    /// </summary>
+    /// <param name="recording">The recorded commands.</param>
+    /// <param name="paint">The paint the layer is drawn with, whose color is not used.</param>
+    /// <param name="group">
+    /// How the content is composited; <see langword="null"/> for an isolated group in the color space it is drawn on.
+    /// </param>
+    public void DrawLayer(PdfCommandRecorder recording, PdfPaint paint, PdfTransparencyGroupContext? group = null)
+    {
+        PdfGroup layerGroup = new(
+            isRoot: false,
+            PdfMatrix.Identity,
+            resources: null,
+            group ?? DefaultLayerGroup,
+            bounds: null,
+            uncolored: false);
+
+        _processor.Process(new DrawGroupCommand(recording, layerGroup, paint, backdropPaint: null));
+    }
+
+    /// <summary>
+    /// Masks what is drawn next with <paramref name="recording"/>, until <see cref="ClearSoftMask"/> or the matching
+    /// <see cref="Restore"/>. The mask stays where the current matrix places it and replaces the one set before.
+    /// </summary>
+    /// <param name="recording">The recorded commands of the mask.</param>
+    /// <param name="bounds">The area of the mask, outside which nothing is drawn.</param>
+    /// <param name="subtype">
+    /// Whether the mask is the alpha of <paramref name="recording"/> or its luminosity over black.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="subtype"/> is neither alpha nor luminosity.</exception>
+    public void SetSoftMask(PdfCommandRecorder recording, in PdfRectangle bounds, PdfSoftMaskSubtype subtype)
+    {
+        PdfGroup maskGroup = new(
+            isRoot: false,
+            PdfMatrix.Identity,
+            resources: null,
+            SoftMaskGroup,
+            bounds,
+            uncolored: false);
+
+        PdfSoftMaskSource mask = new(
+            subtype,
+            recording,
+            maskGroup,
+            SoftMaskGroup,
+            bounds,
+            GetSoftMaskBackdrop(subtype),
+            transferFunction: null);
+
+        _processor.Process(new SetSoftMaskCommand(mask));
+    }
+
+    /// <summary>
+    /// Removes the soft mask.
+    /// </summary>
+    public void ClearSoftMask() => _processor.Process(ClearSoftMaskCommand.Instance);
+
+    private static PdfPaint? GetSoftMaskBackdrop(PdfSoftMaskSubtype subtype)
+    {
+        return subtype switch
+        {
+            PdfSoftMaskSubtype.Alpha => null,
+            PdfSoftMaskSubtype.Luminosity => new PdfPaint(PdfPaintStyle.Fill),
+            _ => throw new ArgumentOutOfRangeException(nameof(subtype), subtype, "The mask must be alpha or luminosity.")
+        };
+    }
 
     private PdfMemoryBlockStream CopyToMemory(Stream data)
     {
