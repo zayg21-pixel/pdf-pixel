@@ -3,29 +3,27 @@ using Microsoft.Maui.Devices;
 using PdfPixel.Geometry;
 using PdfPixel.Navigation;
 using PdfPixel.PdfPanel.Actions;
+using PdfPixel.PdfPanel.Annotations;
 using PdfPixel.PdfPanel.Layout;
+using PdfPixel.PdfPanel.Maui.Drawing;
 using PdfPixel.PdfPanel.Mvvm;
 using PdfPixel.PdfPanel.Rendering;
-using PdfPixel.Skia;
-using SkiaSharp;
-using SkiaSharp.Views.Maui;
-using SkiaSharp.Views.Maui.Controls;
+using PdfPixel.PdfPanel.Scrolling;
 using System;
 using System.Diagnostics.CodeAnalysis;
 
 namespace PdfPixel.PdfPanel.Maui;
 
 /// <summary>
-/// Represents a view that displays a PDF document using SkiaSharp.
+/// Represents a view that displays a PDF document.
 /// </summary>
 [SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable")]
-public partial class MauiPdfPanel : SKCanvasView
+public partial class MauiPdfPanel : GraphicsView
 {
+    private readonly MauiRasterTargetFactory _targetFactory;
+    private readonly MauiPanelPages _pages;
+
     private PdfPanelContext? _context;
-    private IPdfPanelRenderTargetFactory? _renderTargetFactory;
-    private CpuSkSurfaceFactory? _surfaceFactory;
-    private SKImage? _presentedImage;
-    private PdfPanelFrame? _presentedFrame;
     private bool _isRedrawPending;
     private bool _updatingScale;
     private bool _updatingPages;
@@ -36,11 +34,18 @@ public partial class MauiPdfPanel : SKCanvasView
     /// </summary>
     public MauiPdfPanel()
     {
-        EnableTouchEvents = true;
+        _targetFactory = new MauiRasterTargetFactory(Invalidate);
+        _pages = new MauiPanelPages(_targetFactory);
+        _pages.Drawn += OnPagesDrawn;
+        Drawable = _pages;
         PageLayout = new PdfPanelVerticalLayout();
         Configuration = new PdfPanelConfiguration();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        StartInteraction += OnTouchStarted;
+        DragInteraction += OnTouchMoved;
+        EndInteraction += OnTouchEnded;
+        CancelInteraction += OnTouchCancelled;
     }
 
     /// <summary>
@@ -69,6 +74,7 @@ public partial class MauiPdfPanel : SKCanvasView
     /// <param name="pageNumber">The 1-based page number.</param>
     public void ScrollToPage(int pageNumber)
     {
+        _scroller?.Stop();
         _context?.ScrollToPage(pageNumber);
         RequestRedraw();
     }
@@ -91,18 +97,6 @@ public partial class MauiPdfPanel : SKCanvasView
         RequestRedraw();
     }
 
-    /// <summary>
-    /// Shows <paramref name="image"/> rendered for <paramref name="frame"/> on the next paint of the canvas.
-    /// </summary>
-    internal void Present(SKImage image, PdfPanelFrame frame)
-    {
-        _presentedImage?.Dispose();
-        _presentedImage = image;
-        _presentedFrame = frame;
-
-        InvalidateSurface();
-    }
-
     /// <inheritdoc />
     protected override void OnSizeAllocated(double width, double height)
     {
@@ -114,55 +108,16 @@ public partial class MauiPdfPanel : SKCanvasView
         RequestRedraw();
     }
 
-    /// <inheritdoc />
-    protected override void OnPaintSurface(SKPaintSurfaceEventArgs e)
-    {
-        if (e == null)
-        {
-            throw new ArgumentNullException(nameof(e));
-        }
+    private void OnLoaded(object? sender, EventArgs e) => RequestRedraw();
 
-        base.OnPaintSurface(e);
-
-        SKCanvas canvas = e.Surface.Canvas;
-        canvas.Clear((Configuration ?? PdfPanelConfiguration.Default).PanelBackgroundColor.ToSkiaColor());
-
-        if (_presentedImage == null || _presentedFrame == null)
-        {
-            return;
-        }
-
-        canvas.DrawImage(_presentedImage, 0, 0, SKSamplingOptions.Default);
-    }
-
-    private void OnLoaded(object? sender, EventArgs e)
-    {
-        _surfaceFactory = new CpuSkSurfaceFactory(SKImageInfo.PlatformColorType, SKAlphaType.Premul);
-        _renderTargetFactory = new MauiPdfPanelRenderTargetFactory(this);
-
-        RequestRedraw();
-    }
-
-    private void OnUnloaded(object? sender, EventArgs e)
-    {
-        DisposeContext();
-        _context = null;
-
-        _surfaceFactory?.Dispose();
-        _surfaceFactory = null;
-        _renderTargetFactory = null;
-
-        _presentedImage?.Dispose();
-        _presentedImage = null;
-        _presentedFrame = null;
-    }
+    private void OnUnloaded(object? sender, EventArgs e) => DisposeContext();
 
     private void ResetContent()
     {
         ZoomScale = 1;
         CurrentPage = 1;
 
-        _context?.Reset();
+        DisposeContext();
     }
 
     /// <summary>
@@ -179,17 +134,23 @@ public partial class MauiPdfPanel : SKCanvasView
         Dispatcher.Dispatch(Redraw);
     }
 
+    /// <summary>
+    /// Updates and renders the panel, then has the view draw it.
+    /// </summary>
     private void Redraw()
     {
         _isRedrawPending = false;
 
-        if (!CanRedraw())
+        if (CanRedraw())
         {
-            return;
+            TimeSpan time = _clock.Elapsed;
+            _scroller?.Advance(in time);
+            Update();
+            _context?.Render();
         }
 
-        Update();
-        _context?.Render();
+        _pages.Update(_context, HostScale, Configuration ?? PdfPanelConfiguration.Default);
+        Invalidate();
     }
 
     private void Update()
@@ -224,18 +185,22 @@ public partial class MauiPdfPanel : SKCanvasView
             return;
         }
 
-        if (Document == null || _surfaceFactory == null || _renderTargetFactory == null)
+        if (Document == null)
         {
             return;
         }
 
         DisposeContext();
 
-        _context = new PdfPanelContext(Document, _surfaceFactory, _renderTargetFactory);
+        _context = new PdfPanelContext(Document, _targetFactory);
+        _scroller = new PdfPanelScroller(_context);
         _context.ReferenceScale = ReferenceScale;
         _context.Scale = (float)ZoomScale * _context.ReferenceScale;
         _context.AutoScaleMode = AutoScaleMode;
+        _context.TileRequests.TileChannelOrder = PdfPanelTileChannelOrder.Rgba;
         _context.Actions.ActionRequested += OnActionRequested;
+        _context.Tiles.TilesChanged += OnTilesChanged;
+        _context.Annotations.AnnotationsLoaded += OnAnnotationsLoaded;
 
         if (_pendingDestination != null)
         {
@@ -252,10 +217,23 @@ public partial class MauiPdfPanel : SKCanvasView
         }
 
         _context.Actions.ActionRequested -= OnActionRequested;
+        _context.Tiles.TilesChanged -= OnTilesChanged;
+        _context.Annotations.AnnotationsLoaded -= OnAnnotationsLoaded;
+        _pages.Clear();
         _context.Dispose();
+        _context = null;
+        _scroller = null;
+        Invalidate();
     }
 
     private void OnConfigurationChanged(object? sender, EventArgs e) => RequestRedraw();
+
+    private void OnTilesChanged(object? sender, PdfPanelTilesChangedEventArgs e) => Invalidate();
+
+    /// <summary>
+    /// Renders the panel again, which draws the bubbles of the page whose annotations were loaded.
+    /// </summary>
+    private void OnAnnotationsLoaded(object? sender, PdfPanelAnnotationsLoadedEventArgs e) => RequestRedraw();
 
     /// <summary>
     /// Scrolls to <paramref name="destination"/> through the context of the current pages, or once that context is created.
@@ -269,6 +247,7 @@ public partial class MauiPdfPanel : SKCanvasView
             return;
         }
 
+        _scroller?.Stop();
         _context.Actions.ScrollToDestination(destination);
         RequestRedraw();
     }
@@ -287,6 +266,8 @@ public partial class MauiPdfPanel : SKCanvasView
         _context.ReferenceScale = ReferenceScale;
         _context.Layout = PageLayout;
         (Configuration ?? PdfPanelConfiguration.Default).ApplyConfiguration(_context);
+        _context.Graphics.OnPageRendering = PanelInterface?.OnPageRendering;
+        _context.OnPanelRendered = PanelInterface?.OnPanelRendered;
 
         _context.Synchronize();
 
@@ -320,6 +301,7 @@ public partial class MauiPdfPanel : SKCanvasView
                     break;
                 }
             case PdfPanelInterfaceAction.RequestRedraw:
+            case PdfPanelInterfaceAction.RequestPresent:
                 {
                     RequestRedraw();
                     break;

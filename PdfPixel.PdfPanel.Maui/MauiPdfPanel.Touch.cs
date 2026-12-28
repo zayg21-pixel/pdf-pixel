@@ -1,183 +1,82 @@
+using Microsoft.Maui.Controls;
 using PdfPixel.Geometry;
 using PdfPixel.PdfPanel.Input;
-using SkiaSharp;
-using SkiaSharp.Views.Maui;
+using PdfPixel.PdfPanel.Scrolling;
 using System;
-using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 
 namespace PdfPixel.PdfPanel.Maui;
 
 /// <summary>
-/// Contains the touch input of the panel: one finger scrolls, two fingers zoom and scroll, a tap clicks.
+/// Contains the touch input of the panel.
 /// </summary>
 public partial class MauiPdfPanel
 {
     /// <summary>
-    /// Distance a finger travels from the press position before a touch stops being a tap, in device pixels.
+    /// Number of finger identifiers in each set of fingers.
     /// </summary>
-    private const float TapDistance = 16f;
+    private const int MaximumFingerCount = 100;
 
-    private readonly Dictionary<long, SKPoint> _touchLocations = [];
-    private SKPoint _tapLocation;
-    private bool _isTapCandidate;
-    private float _pinchStartDistance;
-    private float _pinchStartScale;
-    private SKPoint _pinchCenter;
-
-    /// <inheritdoc />
-    protected override void OnTouch(SKTouchEventArgs e)
-    {
-        if (e == null)
-        {
-            throw new ArgumentNullException(nameof(e));
-        }
-
-        base.OnTouch(e);
-
-        switch (e.ActionType)
-        {
-            case SKTouchAction.Pressed:
-                {
-                    OnTouchPressed(e.Id, e.Location);
-                    break;
-                }
-            case SKTouchAction.Moved:
-                {
-                    OnTouchMoved(e.Id, e.Location);
-                    break;
-                }
-            case SKTouchAction.Released:
-                {
-                    OnTouchReleased(e.Id, e.Location);
-                    break;
-                }
-            case SKTouchAction.Cancelled:
-                {
-                    _touchLocations.Remove(e.Id);
-                    _isTapCandidate = false;
-                    break;
-                }
-        }
-
-        e.Handled = true;
-    }
-
-    private void OnTouchPressed(long id, SKPoint location)
-    {
-        _touchLocations[id] = location;
-
-        if (_touchLocations.Count == 1)
-        {
-            _tapLocation = location;
-            _isTapCandidate = true;
-        }
-        else
-        {
-            _isTapCandidate = false;
-            StartPinch();
-        }
-    }
-
-    private void OnTouchMoved(long id, SKPoint location)
-    {
-        if (_context == null || !_touchLocations.TryGetValue(id, out SKPoint previousLocation))
-        {
-            return;
-        }
-
-        _touchLocations[id] = location;
-
-        if (_touchLocations.Count == 1)
-        {
-            if (_isTapCandidate && SKPoint.Distance(_tapLocation, location) >= TapDistance)
-            {
-                _isTapCandidate = false;
-            }
-
-            _context.HorizontalOffset -= location.X - previousLocation.X;
-            _context.VerticalOffset -= location.Y - previousLocation.Y;
-        }
-        else
-        {
-            UpdatePinch(_context);
-        }
-
-        RequestRedraw();
-    }
-
-    private void OnTouchReleased(long id, SKPoint location)
-    {
-        _touchLocations.Remove(id);
-
-        if (_touchLocations.Count == 0 && _isTapCandidate)
-        {
-            _isTapCandidate = false;
-            Click(location);
-        }
-        else if (_touchLocations.Count > 1)
-        {
-            StartPinch();
-        }
-    }
-
-    private void StartPinch()
-    {
-        if (_context == null)
-        {
-            return;
-        }
-
-        (SKPoint first, SKPoint second) = GetPinchLocations();
-
-        _pinchStartDistance = SKPoint.Distance(first, second);
-        _pinchStartScale = _context.Scale;
-        _pinchCenter = GetCenter(first, second);
-    }
-
-    private void UpdatePinch(PdfPanelContext context)
-    {
-        (SKPoint first, SKPoint second) = GetPinchLocations();
-
-        SKPoint center = GetCenter(first, second);
-        context.HorizontalOffset -= center.X - _pinchCenter.X;
-        context.VerticalOffset -= center.Y - _pinchCenter.Y;
-        _pinchCenter = center;
-
-        if (_pinchStartDistance > 0)
-        {
-            float scale = _pinchStartScale * SKPoint.Distance(first, second) / _pinchStartDistance;
-            context.Zoom(scale, center.X, center.Y);
-        }
-    }
-
-    private (SKPoint First, SKPoint Second) GetPinchLocations()
-    {
-        SKPoint[] locations = _touchLocations.Values.Take(2).ToArray();
-
-        return (locations[0], locations[1]);
-    }
-
-    private static SKPoint GetCenter(SKPoint first, SKPoint second) => new((first.X + second.X) / 2, (first.Y + second.Y) / 2);
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private PdfPanelScroller? _scroller;
 
     /// <summary>
-    /// Reports a press and a release at <paramref name="location"/> to the panel input, then the pointer leaving the panel.
+    /// Number of the set of fingers touching the view. The view does not tell which finger is which, so all of them are
+    /// new ones once a finger was added or lifted.
     /// </summary>
-    private void Click(SKPoint location)
+    private long _fingerSet;
+
+    private void OnTouchStarted(object? sender, TouchEventArgs e)
     {
-        if (_context == null)
+        _fingerSet++;
+        UpdateTouches(e);
+    }
+
+    private void OnTouchMoved(object? sender, TouchEventArgs e) => UpdateTouches(e);
+
+    /// <summary>
+    /// Reports that no finger is left when the last one was lifted. The view still lists a lifted finger, so the others
+    /// are reported when they move.
+    /// </summary>
+    private void OnTouchEnded(object? sender, TouchEventArgs e)
+    {
+        _fingerSet++;
+
+        if (e.Touches.Length == 1)
         {
-            return;
+            TimeSpan time = _clock.Elapsed;
+            _context?.Touch.Update([], in time);
+            RequestRedraw();
         }
+    }
 
-        _context.Input.PointerPosition = new PdfPoint(location.X, location.Y);
-        _context.Input.PointerState = PdfPanelButtonState.Pressed;
-        _context.Synchronize();
-
-        _context.Input.PointerState = PdfPanelButtonState.Default;
-        _context.Synchronize();
-
-        _context.Input.PointerPosition = null;
+    private void OnTouchCancelled(object? sender, EventArgs e)
+    {
+        TimeSpan time = _clock.Elapsed;
+        _context?.Touch.Cancel(in time);
         RequestRedraw();
+    }
+
+    private void UpdateTouches(TouchEventArgs e)
+    {
+        PdfPanelTouchPoint[] touches = e.Touches
+            .Select((touch, index) => new PdfPanelTouchPoint((_fingerSet * MaximumFingerCount) + index, new PdfPoint(touch.X * HostScale, touch.Y * HostScale)))
+            .ToArray();
+
+        TimeSpan time = _clock.Elapsed;
+        _context?.Touch.Update(touches, in time);
+        RequestRedraw();
+    }
+
+    /// <summary>
+    /// Continues a movement with the next frame once one is drawn.
+    /// </summary>
+    private void OnPagesDrawn(object? sender, EventArgs e)
+    {
+        if (_scroller?.IsMoving == true)
+        {
+            RequestRedraw();
+        }
     }
 }

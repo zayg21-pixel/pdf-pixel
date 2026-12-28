@@ -37,6 +37,7 @@ public sealed class PdfPanelAnnotations
         _input.PointerClicked += OnPointerClicked;
         _input.PointerExited += OnPointerExited;
         _input.DragStarted += OnDragStarted;
+        _context.Touch.DoubleTapped += OnDoubleTapped;
         _panelDocument.AnnotationsLoaded += OnAnnotationsLoaded;
     }
 
@@ -244,7 +245,7 @@ public sealed class PdfPanelAnnotations
             return;
         }
 
-        PdfAnnotationPopup? annotation = HitTest(args);
+        PdfAnnotationPopup? annotation = HitTest(args.Position);
 
         if (annotation == null || !annotation.PageAnnotation.Content.IsVisible(isActive: true))
         {
@@ -259,6 +260,14 @@ public sealed class PdfPanelAnnotations
 
     private void OnPointerExited(object? sender, EventArgs args) => Clear();
 
+    private void OnDoubleTapped(object? sender, PdfPanelTouchEventArgs args)
+    {
+        if (HitTest(args.Position) != null)
+        {
+            args.IsHandled = true;
+        }
+    }
+
     private void OnAnnotationsLoaded(object? sender, PdfPanelAnnotationsLoadedEventArgs args) => AnnotationsLoaded?.Invoke(this, args);
 
     private void UpdateActiveAnnotation(PdfPanelPointerEventArgs args)
@@ -269,7 +278,7 @@ public sealed class PdfPanelAnnotations
             return;
         }
 
-        PdfAnnotationPopup? annotation = HitTest(args);
+        PdfAnnotationPopup? annotation = HitTest(args.Position);
 
         ActiveAnnotation = annotation;
         ActiveAnnotationState = GetPointerState(annotation);
@@ -297,9 +306,9 @@ public sealed class PdfPanelAnnotations
             : PdfPanelPointerState.Hovered;
     }
 
-    private PdfAnnotationPopup? HitTest(PdfPanelPointerEventArgs args)
+    private PdfAnnotationPopup? HitTest(in PdfPanelPointerPosition position)
     {
-        PdfPanelPagePoint? pagePoint = args.Position.PagePoint;
+        PdfPanelPagePoint? pagePoint = position.PagePoint;
 
         if (pagePoint == null)
         {
@@ -345,6 +354,7 @@ public sealed class PdfPanelAnnotations
         _input.PointerClicked -= OnPointerClicked;
         _input.PointerExited -= OnPointerExited;
         _input.DragStarted -= OnDragStarted;
+        _context.Touch.DoubleTapped -= OnDoubleTapped;
         _panelDocument.AnnotationsLoaded -= OnAnnotationsLoaded;
     }
 

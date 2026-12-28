@@ -39,7 +39,3 @@ Open items by project. Levels in brackets are the ones given in the code comment
 
 - Migrate to raster targets (does not build now)
 - Return both projects to `PdfPixel.slnx` and CI
-
-## PdfPixel.Tests
-
-- Feature tests of the canvas, geometry, Snap, core and panel: one small case per feature with an exact expected result

@@ -15,6 +15,8 @@ public partial class MainPage : ContentPage
     private static readonly PickOptions PdfPickOptions = CreatePdfPickOptions();
 
     private readonly ILoggerFactory _loggerFactory;
+    private readonly PdfMemoryPool _memoryPool = new(isThreadSafe: true);
+    private readonly PdfFontSubstitutor _fontSubstitutor;
     private readonly PdfDocumentReader _reader;
     private readonly object _documentLocker = new();
     private PdfPanelDocument? _document;
@@ -24,8 +26,8 @@ public partial class MainPage : ContentPage
         InitializeComponent();
 
         _loggerFactory = loggerFactory;
-        PdfMemoryPool memoryPool = new(isThreadSafe: true);
-        _reader = new PdfDocumentReader(loggerFactory, PdfFontSubstitutorFactory.Create(loggerFactory), memoryPool);
+        _fontSubstitutor = PdfFontSubstitutorFactory.Create(loggerFactory);
+        _reader = new PdfDocumentReader(loggerFactory, _fontSubstitutor, _memoryPool);
 
         PdfPanelConfiguration configuration = new()
         {

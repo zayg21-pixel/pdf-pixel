@@ -54,6 +54,7 @@ public sealed class PdfPanelContext : IDisposable
         _scheduler.ClearExtractedContent();
 
         Input = new PdfPanelInput();
+        Touch = new PdfPanelTouch(this);
         Graphics = new PdfPanelGraphics(this);
         Annotations = new PdfPanelAnnotations(this, document, Input, Graphics);
         Text = new PdfPanelText(Document, Input, Graphics);
@@ -151,6 +152,11 @@ public sealed class PdfPanelContext : IDisposable
     /// Pointer and key input of the panel.
     /// </summary>
     public PdfPanelInput Input { get; }
+
+    /// <summary>
+    /// Touch input of the panel.
+    /// </summary>
+    public PdfPanelTouch Touch { get; }
 
     /// <summary>
     /// Text extraction and text selection of the panel.

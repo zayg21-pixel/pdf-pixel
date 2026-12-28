@@ -26,8 +26,8 @@ jobs:
             10.0.x
             11.0.x
 
-      - name: Install WASM tools
-        run: dotnet workload install wasm-tools-net10
+      - name: Install WASM and MAUI workloads
+        run: dotnet workload install wasm-tools-net10 maui-android
 
       - name: Restore
         run: dotnet restore PdfPixel.slnx
