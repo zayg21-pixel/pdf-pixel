@@ -1,6 +1,9 @@
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Resources;
 using PdfPixel.Transparency;
+using System;
+using System.Collections.Generic;
 
 namespace PdfPixel.Commands;
 
@@ -79,6 +82,21 @@ public sealed class PdfGroup
     /// cell or a Type 3 glyph that sets no color.
     /// </summary>
     public bool Uncolored { get; }
+
+    /// <summary>
+    /// Returns the spot colorants <see cref="Resources"/> and their nested resources declare, one per name.
+    /// </summary>
+    public IReadOnlyList<PdfNamedColorant> GetSpotColorants()
+    {
+        if (Resources == null)
+        {
+            return Array.Empty<PdfNamedColorant>();
+        }
+        else
+        {
+            return Resources.GetSpotColorants();
+        }
+    }
 
     /// <inheritdoc />
     public override string ToString()

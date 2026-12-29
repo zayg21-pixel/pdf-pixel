@@ -114,12 +114,10 @@ internal sealed class PdfPage : IPdfPageInternal
         if (pageOutputIntents == null)
         {
             OutputIntents = document.OutputIntents;
-            DeviceColorMapping = document.DeviceColorMapping;
         }
         else
         {
             OutputIntents = pageOutputIntents;
-            DeviceColorMapping = PdfDeviceColorMapping.FromOutputIntents(pageOutputIntents);
         }
     }
 
@@ -192,9 +190,6 @@ internal sealed class PdfPage : IPdfPageInternal
     /// <inheritdoc/>
     public IReadOnlyList<PdfOutputIntent>? OutputIntents { get; }
 
-    /// <inheritdoc/>
-    public PdfDeviceColorMapping DeviceColorMapping { get; }
-
     PdfResourceNode IPdfContentHost.Resources => _resources;
 
     PdfPageResources IPdfPageInternal.PageResources => _pageResources;
@@ -245,16 +240,11 @@ internal sealed class PdfPage : IPdfPageInternal
     }
 
     /// <inheritdoc/>
-    public DrawGroupCommand CreatePageGroup(PdfCommandRecorder content, PdfPaint paperPaint)
+    public DrawGroupCommand CreatePageGroup(PdfCommandRecorder content, PdfPaint? paperPaint)
     {
         if (content == null)
         {
             throw new ArgumentNullException(nameof(content));
-        }
-
-        if (paperPaint == null)
-        {
-            throw new ArgumentNullException(nameof(paperPaint));
         }
 
         PdfColorSpaceConverter? colorSpace = null;

@@ -52,7 +52,7 @@ public readonly struct PdfColor : IEquatable<PdfColor>
     /// DeviceCMYK for four.
     /// </summary>
     /// <returns>The device color space, or <see langword="null"/> for any other component count.</returns>
-    public PdfColorSpaceConverter? GetDeviceColorSpace() => PdfColorSpaceResolver.ResolveDeviceConverter(Components.Length);
+    public PdfColorSpaceConverter? GetDeviceColorSpace() => PdfColorSpaceConverter.GetDeviceColorSpace(Components.Length);
 
     /// <inheritdoc/>
     public bool Equals(PdfColor other) => Components.Span.SequenceEqual(other.Components.Span);

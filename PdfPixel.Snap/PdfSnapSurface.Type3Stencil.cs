@@ -78,7 +78,7 @@ public sealed partial class PdfSnapSurface
 
         PdfIntegerRectangle layerBounds = new(0, 0, stencilBounds.Width, stencilBounds.Height);
         PdfTransparencyGroupContext layerGroup = new(PdfDeviceGrayColorSpaceConverter.Instance, isolated: true, knockout: false);
-        SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(layerGroup, parent: null, PdfDeviceColorMapping.None);
+        SnapLayerGroup resolvedGroup = SnapLayerGroup.ResolveRoot(layerGroup, PdfDeviceColorMapping.None, PdfDeviceColorMapping.None);
         using PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(layerBounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
         block.Span.Clear();
         using SnapLayer layer = SnapLayer.OpenCanvas(
@@ -89,7 +89,7 @@ public sealed partial class PdfSnapSurface
             Scratch,
             _cache);
         PdfMatrix layerPlacement = PdfMatrix.CreateTranslation(-stencilBounds.Left, -stencilBounds.Top).PreConcat(placement);
-        BeginLocalDrawing(layer, layerPlacement, visibleRegion: null);
+        BeginLocalDrawing(layer, layerPlacement, _state.ContentColorMapping, visibleRegion: null);
 
         try
         {

@@ -267,8 +267,7 @@ internal partial class PdfColorSpaceResolver
     {
         bool isSpecial = alternate is PdfPatternColorSpaceConverter
             || alternate is PdfIndexedColorSpaceConverter
-            || alternate is PdfSeparationColorSpaceConverter
-            || alternate is PdfDeviceNColorSpaceConverter;
+            || alternate is PdfTintColorSpaceConverter;
 
         if (isSpecial || alternate.Components > MaximumAlternateComponentCount)
         {

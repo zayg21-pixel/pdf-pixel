@@ -55,7 +55,7 @@ internal sealed class PdfCanvasJpeg2000Loader : PdfCanvasImageLoader
                 colorChannelCount--;
             }
 
-            colorSpace = PdfColorSpaceResolver.ResolveDeviceConverter(colorChannelCount);
+            colorSpace = PdfColorSpaceConverter.GetDeviceColorSpace(colorChannelCount);
         }
 
         PdfImageMaskKind maskKind = GetMaskKind(header);

@@ -41,7 +41,7 @@ internal sealed class SnapColorConverter
         _copiesSpotColorants = key.SourceSpotColorants.Count > 0 && !key.MixesSpotColorants;
         IsIdentity = key.TransferFunction == null
             && spotMixer == null
-            && ReferenceEquals(key.SourceColorSpace, key.TargetColorSpace);
+            && ReferenceEquals(key.SourceDeviceColorMapping.Interpret(key.SourceColorSpace), key.TargetDeviceColorMapping.Interpret(key.TargetColorSpace));
 
         _colorTransform = PdfColorTransformFactory.Create(
             key.SourceColorSpace,
@@ -64,8 +64,7 @@ internal sealed class SnapColorConverter
 
         _processByteCount = (uint)(targetComponentCount * sizeof(float));
         _componentByteCount = (uint)(_componentCount * sizeof(float));
-        _paintsAllSpotColorants = key.SourceColorSpace is PdfSeparationColorSpaceConverter separation
-            && separation.Colorants[0].Colorant == PdfColorant.All;
+        _paintsAllSpotColorants = key.SourceColorSpace is PdfTintColorSpaceConverter { PaintsAllColorants: true };
         _unpaintedProcessValue = (key.TargetColorSpace.GetBlendingColorModel() == SnapBlendingColorModel.Cmyk) ? 0f : 1f;
 
         PdfColorantMapping? mapping = PdfColorTransformFactory.GetColorantMapping(key.SourceColorSpace, key.TargetColorSpace, key.TargetSpotColorants.Colorants);
@@ -94,7 +93,11 @@ internal sealed class SnapColorConverter
 
         if (key.TargetColorSpace is PdfDeviceCmykColorSpaceConverter)
         {
-            _deviceCmykTransform = PdfColorTransformFactory.CreateDeviceCmykTransform(key.SourceColorSpace, key.TargetColorSpace);
+            _deviceCmykTransform = PdfColorTransformFactory.CreateDeviceCmykTransform(
+                key.SourceColorSpace,
+                key.SourceDeviceColorMapping,
+                key.TargetColorSpace,
+                key.TargetDeviceColorMapping);
         }
     }
 

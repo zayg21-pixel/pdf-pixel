@@ -157,23 +157,16 @@ internal sealed class SnapSpotMixer
     /// </summary>
     private static Vector3 GetSolid(PdfNamedColorant colorant, in SnapColorConverterKey key, PdfSnapCache cache, SnapScratchBuffer scratch)
     {
-        PdfColorSpaceConverter colorSpace;
-        PdfColorSpaceConverter alternateSpace;
-        int component;
+        PdfTintColorSpaceConverter colorSpace = colorant.ColorSpace;
+        int component = colorant.Component;
 
         if (colorant.Separation != null)
         {
             colorSpace = colorant.Separation;
-            alternateSpace = colorant.Separation.AlternateSpace;
             component = 0;
         }
-        else
-        {
-            colorSpace = colorant.ColorSpace;
-            alternateSpace = colorant.AlternateSpace;
-            component = colorant.Component;
-        }
 
+        PdfColorSpaceConverter alternateSpace = colorSpace.AlternateSpace;
         SnapColorConverter toProfileConnection = GetToProfileConnection(colorSpace, key.SourceDeviceColorMapping, key, cache, scratch);
         SnapColorConverter alternateToProfileConnection = GetToProfileConnection(alternateSpace, key.SourceDeviceColorMapping, key, cache, scratch);
         var tints = new float[toProfileConnection.SourceComponentCount];

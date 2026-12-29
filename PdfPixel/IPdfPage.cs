@@ -10,7 +10,6 @@ using PdfPixel.Measures;
 using PdfPixel.Objects;
 using PdfPixel.Annotations;
 using PdfPixel.Color;
-using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 
 namespace PdfPixel;
@@ -134,12 +133,6 @@ public interface IPdfPage : IPdfAssociatedFilesHost
     IReadOnlyList<PdfOutputIntent>? OutputIntents { get; }
 
     /// <summary>
-    /// Gets the mapping of device colors the output intents in effect for the page describe, the document's when the
-    /// page has no output intents of its own.
-    /// </summary>
-    PdfDeviceColorMapping DeviceColorMapping { get; }
-
-    /// <summary>
     /// Returns the annotations of the page (/Annots) in array order, each bound to the page.
     /// </summary>
     IReadOnlyList<PdfPageAnnotation> GetAnnotations();
@@ -156,6 +149,9 @@ public interface IPdfPage : IPdfAssociatedFilesHost
     /// Returns the command that draws <paramref name="content"/> as the page group over the paper.
     /// </summary>
     /// <param name="content">The recording drawn as the page group.</param>
-    /// <param name="paperPaint">The opaque paint of the paper the page group is composited onto, filling the clip.</param>
-    DrawGroupCommand CreatePageGroup(PdfCommandRecorder content, PdfPaint paperPaint);
+    /// <param name="paperPaint">
+    /// The opaque paint of the paper the page group is composited onto, filling the clip, or <see langword="null"/> to
+    /// draw the page group without paper.
+    /// </param>
+    DrawGroupCommand CreatePageGroup(PdfCommandRecorder content, PdfPaint? paperPaint);
 }

@@ -1,5 +1,4 @@
 using PdfPixel.Color.ColorSpace;
-using PdfPixel.Resources;
 using System;
 using System.Collections.Generic;
 
@@ -25,65 +24,38 @@ internal sealed class SnapSpotColorants : IEquatable<SnapSpotColorants>
     public PdfNamedColorant this[int index] => _colorants[index];
 
     /// <summary>
-    /// Returns one spot colorant per name the color spaces of <paramref name="resources"/> and its nested hosts declare,
-    /// as the first space naming it shows it, while a space's new colorants all fit within <see cref="MaximumCount"/>.
+    /// Returns the spot colorants of <paramref name="colorants"/> a layer keeps: those a color space adds are kept only
+    /// when all of them fit within <see cref="MaximumCount"/>.
     /// </summary>
-    public static SnapSpotColorants FromResources(PdfResourceNode resources)
+    public static SnapSpotColorants FromColorants(IReadOnlyList<PdfNamedColorant> colorants)
     {
-        List<PdfNamedColorant> colorants = [];
+        List<PdfNamedColorant> keptColorants = [];
+        List<PdfNamedColorant> spaceColorants = [];
 
-        AddColorants(resources, colorants);
-
-        foreach (PdfResourceNode nestedResources in resources.GetNestedResources())
+        for (int index = 0; index < colorants.Count; index++)
         {
-            AddColorants(nestedResources, colorants);
+            PdfNamedColorant colorant = colorants[index];
+            spaceColorants.Add(colorant);
+
+            if (index == colorants.Count - 1 || !ReferenceEquals(colorants[index + 1].ColorSpace, colorant.ColorSpace))
+            {
+                if (keptColorants.Count + spaceColorants.Count <= MaximumCount)
+                {
+                    keptColorants.AddRange(spaceColorants);
+                }
+
+                spaceColorants.Clear();
+            }
         }
 
-        if (colorants.Count == 0)
+        if (keptColorants.Count == 0)
         {
             return Empty;
         }
         else
         {
-            return new SnapSpotColorants([.. colorants]);
+            return new SnapSpotColorants([.. keptColorants]);
         }
-    }
-
-    /// <summary>
-    /// Adds the spot colorants of the color spaces <paramref name="resources"/> declare that
-    /// <paramref name="colorants"/> does not name yet, a color space only when all its new colorants fit.
-    /// </summary>
-    private static void AddColorants(PdfResourceNode resources, List<PdfNamedColorant> colorants)
-    {
-        foreach (PdfColorSpaceConverter spotColorSpace in resources.GetSpotColorSpaces())
-        {
-            List<PdfNamedColorant> newColorants = [];
-
-            foreach (PdfNamedColorant colorant in spotColorSpace.Colorants)
-            {
-                if (colorant.IsSpot && !ContainsName(colorants, colorant) && !ContainsName(newColorants, colorant))
-                {
-                    newColorants.Add(colorant);
-                }
-            }
-
-            if (colorants.Count + newColorants.Count <= MaximumCount)
-            {
-                colorants.AddRange(newColorants);
-            }
-        }
-    }
-
-    private static bool ContainsName(List<PdfNamedColorant> colorants, PdfNamedColorant colorant)
-    {
-        var contains = false;
-
-        foreach (PdfNamedColorant existingColorant in colorants)
-        {
-            contains |= existingColorant.Name == colorant.Name;
-        }
-
-        return contains;
     }
 
     /// <inheritdoc />

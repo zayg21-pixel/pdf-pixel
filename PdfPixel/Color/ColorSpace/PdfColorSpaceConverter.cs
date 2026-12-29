@@ -32,6 +32,33 @@ public abstract class PdfColorSpaceConverter
     public virtual IReadOnlyList<PdfNamedColorant> Colorants => Array.Empty<PdfNamedColorant>();
 
     /// <summary>
+    /// Returns the device color space of <paramref name="componentCount"/> components: DeviceGray for one, DeviceRGB for
+    /// three, DeviceCMYK for four, or <see langword="null"/> for any other count.
+    /// </summary>
+    public static PdfColorSpaceConverter? GetDeviceColorSpace(int componentCount)
+    {
+        switch (componentCount)
+        {
+            case 1:
+            {
+                return PdfDeviceGrayColorSpaceConverter.Instance;
+            }
+            case 3:
+            {
+                return PdfDeviceRgbColorSpaceConverter.Instance;
+            }
+            case 4:
+            {
+                return PdfDeviceCmykColorSpaceConverter.Instance;
+            }
+            default:
+            {
+                return null;
+            }
+        }
+    }
+
+    /// <summary>
     /// Returns the component values of the initial color the CS and cs operators set for this color space.
     /// </summary>
     internal virtual float[] GetInitialComponents() => new float[Components];

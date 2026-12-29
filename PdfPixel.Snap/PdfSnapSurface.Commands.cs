@@ -261,29 +261,20 @@ public sealed partial class PdfSnapSurface
             patternBase = outer.PatternBase;
         }
 
-        _state.Host = new SnapHost(_savedStates.Count, GetHostMapping(group))
+        PdfDeviceColorMapping defaultColorSpaces = PdfDeviceColorMapping.None;
+
+        if (group.Resources != null)
+        {
+            defaultColorSpaces = group.Resources.DeviceColorMapping;
+        }
+
+        _state.Host = new SnapHost(_savedStates.Count, defaultColorSpaces, PdfDeviceColorMapping.Resolve(defaultColorSpaces, _state.ContentColorMapping))
         {
             PatternBase = patternBase,
             TintPaint = tintPaint,
             GroupPaint = groupPaint,
             IsType3GlyphContent = isType3Glyph || outer.IsType3GlyphContent
         };
-    }
-
-    /// <summary>
-    /// Returns the color spaces device colors in the host of <paramref name="group"/> are interpreted in: its default
-    /// color spaces, then the root mapping.
-    /// </summary>
-    private PdfDeviceColorMapping GetHostMapping(PdfGroup group)
-    {
-        PdfDeviceColorMapping hostMapping = PdfDeviceColorMapping.None;
-
-        if (group.Resources != null)
-        {
-            hostMapping = group.Resources.DeviceColorMapping;
-        }
-
-        return PdfDeviceColorMapping.Resolve(hostMapping, _executionContext.Parameters.DeviceColorMapping);
     }
 
     /// <summary>
@@ -310,7 +301,7 @@ public sealed partial class PdfSnapSurface
         Concat(state.Matrix);
         int savesAfterOwnSave = _savedStates.Count;
         SnapHost outer = _state.Host;
-        _state.Host = new SnapHost(savesAfterOwnSave, outer.DeviceColorMapping)
+        _state.Host = new SnapHost(savesAfterOwnSave, PdfDeviceColorMapping.None, _state.ContentColorMapping)
         {
             PatternBase = _state.DeviceMatrix,
             TintPaint = outer.TintPaint,

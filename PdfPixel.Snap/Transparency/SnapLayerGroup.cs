@@ -13,12 +13,14 @@ internal sealed class SnapLayerGroup
     private SnapLayerGroup(
         PdfColorSpaceConverter colorSpace,
         PdfDeviceColorMapping deviceColorMapping,
+        PdfDeviceColorMapping contentColorMapping,
         bool isolated,
         bool knockout,
         SnapSpotColorants spotColorants)
     {
         ColorSpace = colorSpace;
         DeviceColorMapping = deviceColorMapping;
+        ContentColorMapping = contentColorMapping;
         Isolated = isolated;
         Knockout = knockout;
         SpotColorants = spotColorants;
@@ -33,6 +35,11 @@ internal sealed class SnapLayerGroup
     /// Gets the color spaces device colors of <see cref="ColorSpace"/> are interpreted in.
     /// </summary>
     public PdfDeviceColorMapping DeviceColorMapping { get; }
+
+    /// <summary>
+    /// Gets the color spaces device colors painted in the group are interpreted in when no default color space is.
+    /// </summary>
+    public PdfDeviceColorMapping ContentColorMapping { get; }
 
     /// <summary>
     /// Gets the spot colorants the layer keeps after the components of its color space.
@@ -55,66 +62,82 @@ internal sealed class SnapLayerGroup
     public bool Knockout { get; }
 
     /// <summary>
-    /// Resolves <paramref name="group"/> opened in <paramref name="parent"/>, or as a root without one; a color space it
-    /// declares is interpreted in <paramref name="hostMapping"/> (11.6.6, Table 147).
+    /// Resolves <paramref name="group"/> opened in <paramref name="parent"/>; a device color space it declares is
+    /// replaced by the one <paramref name="defaultColorSpaces"/>, of the content drawing the group, give it (11.6.6,
+    /// Table 147), its device colors otherwise interpreted in <paramref name="contentColorMapping"/>, in which a CIE-based
+    /// color space it declares replaces the device color space of as many colorants (11.7.2).
     /// </summary>
-    public static SnapLayerGroup Resolve(PdfTransparencyGroupContext group, SnapLayer? parent, PdfDeviceColorMapping hostMapping)
+    public static SnapLayerGroup Resolve(
+        PdfTransparencyGroupContext group,
+        SnapLayer parent,
+        PdfDeviceColorMapping defaultColorSpaces,
+        PdfDeviceColorMapping contentColorMapping)
     {
-        bool isolated = group.Isolated || parent == null;
-        PdfColorSpaceConverter? declaredColorSpace = GetDeclaredColorSpace(group, parent, isolated);
+        PdfColorSpaceConverter? declaredColorSpace = null;
 
-        if (parent == null)
+        if (group.Isolated)
         {
-            PdfColorSpaceConverter colorSpace = declaredColorSpace ?? PdfDeviceRgbColorSpaceConverter.Instance;
-
-            return new SnapLayerGroup(colorSpace, hostMapping, isolated, group.Knockout, SnapSpotColorants.Empty);
+            declaredColorSpace = GetDeclaredColorSpace(group, defaultColorSpaces);
         }
-        else if (declaredColorSpace == null)
+
+        if (declaredColorSpace == null)
         {
-            return new SnapLayerGroup(parent.ColorSpace, parent.DeviceColorMapping, isolated, group.Knockout, parent.SpotColorants);
+            return new SnapLayerGroup(parent.ColorSpace, parent.DeviceColorMapping, contentColorMapping, group.Isolated, group.Knockout, parent.SpotColorants);
+        }
+        else if (declaredColorSpace.IsDevice)
+        {
+            PdfColorSpaceConverter colorSpace = GetNearestCieColorSpace(parent, declaredColorSpace.Components) ?? declaredColorSpace;
+
+            return new SnapLayerGroup(colorSpace, contentColorMapping, contentColorMapping, group.Isolated, group.Knockout, parent.SpotColorants);
         }
         else
         {
-            return new SnapLayerGroup(declaredColorSpace, hostMapping, isolated, group.Knockout, parent.SpotColorants);
+            PdfDeviceColorMapping groupColorMapping = contentColorMapping.WithColorSpace(declaredColorSpace);
+
+            return new SnapLayerGroup(declaredColorSpace, contentColorMapping, groupColorMapping, group.Isolated, group.Knockout, parent.SpotColorants);
         }
+    }
+
+    /// <summary>
+    /// Resolves <paramref name="group"/> opened without a parent, its device colors and those painted in it interpreted in
+    /// <paramref name="deviceColorMapping"/>; the color space it declares is found as <see cref="Resolve"/> does.
+    /// </summary>
+    public static SnapLayerGroup ResolveRoot(
+        PdfTransparencyGroupContext group,
+        PdfDeviceColorMapping defaultColorSpaces,
+        PdfDeviceColorMapping deviceColorMapping)
+    {
+        PdfColorSpaceConverter? declaredColorSpace = GetDeclaredColorSpace(group, defaultColorSpaces);
+        PdfColorSpaceConverter colorSpace = declaredColorSpace ?? PdfDeviceRgbColorSpaceConverter.Instance;
+
+        return new SnapLayerGroup(colorSpace, deviceColorMapping, deviceColorMapping, isolated: true, group.Knockout, SnapSpotColorants.Empty);
     }
 
     /// <summary>
     /// Returns the group keeping <paramref name="spotColorants"/>.
     /// </summary>
     public SnapLayerGroup WithSpotColorants(SnapSpotColorants spotColorants)
-        => new(ColorSpace, DeviceColorMapping, Isolated, Knockout, spotColorants);
+        => new(ColorSpace, DeviceColorMapping, ContentColorMapping, Isolated, Knockout, spotColorants);
 
     /// <summary>
-    /// Returns the group compositing in <paramref name="colorSpace"/>, interpreted in the group's mapping.
+    /// Returns the group compositing in <paramref name="colorSpace"/>, its device colors interpreted in
+    /// <paramref name="deviceColorMapping"/>.
     /// </summary>
-    public SnapLayerGroup WithColorSpace(PdfColorSpaceConverter colorSpace)
-        => new(colorSpace, DeviceColorMapping, Isolated, Knockout, SpotColorants);
+    public SnapLayerGroup WithColorSpace(PdfColorSpaceConverter colorSpace, PdfDeviceColorMapping deviceColorMapping)
+        => new(colorSpace, deviceColorMapping, ContentColorMapping, Isolated, Knockout, SpotColorants);
 
     /// <summary>
-    /// Returns the color space an isolated group declares to composite in (11.7.2), or <see langword="null"/> when it
-    /// takes its parent's.
+    /// Returns the blending color space <paramref name="group"/> declares, or <see langword="null"/> when it declares none.
     /// </summary>
-    private static PdfColorSpaceConverter? GetDeclaredColorSpace(PdfTransparencyGroupContext group, SnapLayer? parent, bool isolated)
+    private static PdfColorSpaceConverter? GetDeclaredColorSpace(PdfTransparencyGroupContext group, PdfDeviceColorMapping defaultColorSpaces)
     {
-        PdfColorSpaceConverter? declaredColorSpace = null;
-
-        if (group.ColorSpace != null)
-        {
-            declaredColorSpace = group.ColorSpace.GetBlendingColorSpace();
-        }
-
-        if (!isolated || declaredColorSpace == null)
+        if (group.ColorSpace == null)
         {
             return null;
         }
-        else if (declaredColorSpace.IsDevice)
-        {
-            return GetNearestCieColorSpace(parent, declaredColorSpace.Components) ?? declaredColorSpace;
-        }
         else
         {
-            return declaredColorSpace;
+            return defaultColorSpaces.Interpret(group.ColorSpace).GetBlendingColorSpace();
         }
     }
 
@@ -122,7 +145,7 @@ internal sealed class SnapLayerGroup
     /// Returns the nearest CIE-based blending color space of <paramref name="componentCount"/> colorants among
     /// <paramref name="layer"/> and its ancestors, or <see langword="null"/> when none is.
     /// </summary>
-    private static PdfColorSpaceConverter? GetNearestCieColorSpace(SnapLayer? layer, int componentCount)
+    private static PdfColorSpaceConverter? GetNearestCieColorSpace(SnapLayer layer, int componentCount)
     {
         for (SnapLayer? ancestor = layer; ancestor != null; ancestor = ancestor.Parent)
         {

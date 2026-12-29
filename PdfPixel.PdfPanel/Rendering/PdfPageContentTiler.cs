@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Annotations;
+using PdfPixel.Color;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Commands.Execution;
@@ -251,7 +252,7 @@ internal sealed class PdfPageContentTiler : IDisposable
             ApplyOverprint = settings.ApplyOverprint,
             ApplyTransferFunction = settings.ApplyTransferFunction,
             CollectContent = false,
-            DeviceColorMapping = page.PdfPage.DeviceColorMapping,
+            OutputIntent = page.PdfPage.GetOutputIntentColorSpace(),
             ImageCacheParameters = imageCacheParameters
         };
         PdfAnnotationStates drawnStates = PdfAnnotationStates.Empty;

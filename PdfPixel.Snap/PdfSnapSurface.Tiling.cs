@@ -1,3 +1,4 @@
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
@@ -72,7 +73,7 @@ public sealed partial class PdfSnapSurface
             Scratch,
             _cache);
 
-        BeginGroupContent(layer);
+        BeginGroupContent(layer, resolvedGroup);
         DrawTiledRecording(pattern, tiling, tintPaint);
         Restore();
 
@@ -157,7 +158,7 @@ public sealed partial class PdfSnapSurface
         PdfMatrix windowMatrix = PdfMatrix.CreateScale(window.Horizontal.Scale, window.Vertical.Scale).PreConcat(PdfMatrix.CreateTranslation(-area.Left, -area.Top));
 
         PdfIntegerRectangle windowBounds = new(0, 0, width, height);
-        SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(windowGroup, parent: null, _state.Target.DeviceColorMapping)
+        SnapLayerGroup resolvedGroup = SnapLayerGroup.ResolveRoot(windowGroup, PdfDeviceColorMapping.None, _state.Target.DeviceColorMapping)
             .WithSpotColorants(_state.Target.SpotColorants);
         using PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(windowBounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
         using SnapLayer layer = SnapLayer.OpenElement(
@@ -168,7 +169,7 @@ public sealed partial class PdfSnapSurface
             keepsShape: true,
             Scratch,
             _cache);
-        BeginLocalDrawing(layer, windowMatrix, visibleRegion: null);
+        BeginLocalDrawing(layer, windowMatrix, _state.ContentColorMapping, visibleRegion: null);
 
         try
         {

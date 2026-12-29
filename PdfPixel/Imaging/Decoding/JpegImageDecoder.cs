@@ -44,7 +44,7 @@ internal sealed class JpegImageDecoder : PdfRowImageDecoder
     protected override PdfImageSampleInfo SelectDecodedSamples(in PdfIntegerSize targetSize, IPdfExecutionObserver? observer)
     {
         JpegHeader header = EnsureHeader(observer);
-        PdfColorSpaceConverter colorSpace = ResolveColorSpace(PdfColorSpaceResolver.ResolveDeviceConverter(header.ComponentCount));
+        PdfColorSpaceConverter colorSpace = ResolveColorSpace(PdfColorSpaceConverter.GetDeviceColorSpace(header.ComponentCount));
         PdfIntegerSize sampleSize = GetSampleSize(header);
         int descaleFactor = SelectDescaleFactor(sampleSize, targetSize, colorSpace, MaxDescaleFactor);
 

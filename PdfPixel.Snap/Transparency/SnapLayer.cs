@@ -110,9 +110,9 @@ internal sealed partial class SnapLayer : IDisposable
     public PdfColorSpaceConverter ColorSpace { get; }
 
     /// <summary>
-    /// Gets or sets the color spaces device colors of <see cref="ColorSpace"/> are interpreted in.
+    /// Gets the color spaces device colors of <see cref="ColorSpace"/> are interpreted in.
     /// </summary>
-    public PdfDeviceColorMapping DeviceColorMapping { get; set; }
+    public PdfDeviceColorMapping DeviceColorMapping { get; }
 
     /// <summary>
     /// Gets the spot colorants the layer keeps after the components of its color space.
@@ -183,26 +183,27 @@ internal sealed partial class SnapLayer : IDisposable
     }
 
     /// <summary>
-    /// Returns the converter of <paramref name="paint"/> into the layer's components through <paramref name="mapping"/>
-    /// and <paramref name="transferFunction"/>.
+    /// Returns the converter of <paramref name="paint"/>, its device colors interpreted in
+    /// <paramref name="sourceDeviceColorMapping"/>, into the layer's components through
+    /// <paramref name="transferFunction"/>.
     /// </summary>
-    public SnapColorConverter GetConverter(PdfPaint paint, PdfDeviceColorMapping mapping, PdfTransferFunction? transferFunction)
-        => GetConverter(paint, mapping, SnapSpotColorants.Empty, transferFunction);
+    public SnapColorConverter GetConverter(PdfPaint paint, PdfDeviceColorMapping sourceDeviceColorMapping, PdfTransferFunction? transferFunction)
+        => GetConverter(paint, sourceDeviceColorMapping, SnapSpotColorants.Empty, transferFunction);
 
     /// <summary>
-    /// Returns the converter of <paramref name="paint"/>, followed by <paramref name="spotColorants"/>, into the layer's
-    /// components.
+    /// Returns the converter of <paramref name="paint"/>, followed by <paramref name="sourceSpotColorants"/>, into the
+    /// layer's components.
     /// </summary>
     private SnapColorConverter GetConverter(
         PdfPaint paint,
-        PdfDeviceColorMapping mapping,
-        SnapSpotColorants spotColorants,
+        PdfDeviceColorMapping sourceDeviceColorMapping,
+        SnapSpotColorants sourceSpotColorants,
         PdfTransferFunction? transferFunction)
     {
         SnapColorConverterKey key = new(
             paint.ColorSpace,
-            mapping,
-            spotColorants,
+            sourceDeviceColorMapping,
+            sourceSpotColorants,
             paint.RenderingIntent,
             paint.UseBlackPointCompensation,
             transferFunction,

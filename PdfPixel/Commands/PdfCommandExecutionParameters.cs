@@ -1,6 +1,7 @@
 ﻿using PdfPixel.Color.ColorSpace;
 using PdfPixel.Imaging;
 using System;
+using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Commands;
 
@@ -38,10 +39,10 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
     public int MaximumTilingPatternStep { get; set; } = 1024;
 
     /// <summary>
-    /// The mapping device gray, RGB and CMYK values fall back to where the content's default color spaces leave them
-    /// device colors; a device color space this mapping leaves too is converted by its own conversion.
+    /// The color space of the output device the page is intended for, or <see langword="null"/> when it names none:
+    /// device colors of as many components are in it, and the page is composed in it.
     /// </summary>
-    public PdfDeviceColorMapping DeviceColorMapping { get; set; } = PdfDeviceColorMapping.None;
+    public PdfColorSpaceConverter? OutputIntent { get; set; }
 
     /// <summary>
     /// When the decoded data of the images drawn is dropped from the document's image cache.
@@ -66,7 +67,7 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
             && ApplyTransferFunction == other.ApplyTransferFunction
             && CollectContent == other.CollectContent
             && MaximumTilingPatternStep == other.MaximumTilingPatternStep
-            && DeviceColorMapping.Equals(other.DeviceColorMapping)
+            && ReferenceEquals(OutputIntent, other.OutputIntent)
             && ImageCacheParameters.Equals(other.ImageCacheParameters);
     }
 
@@ -82,7 +83,7 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
             ApplyTransferFunction,
             CollectContent,
             MaximumTilingPatternStep,
-            DeviceColorMapping,
+            RuntimeHelpers.GetHashCode(OutputIntent),
             ImageCacheParameters);
     }
 
@@ -114,7 +115,7 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
             ApplyTransferFunction = ApplyTransferFunction,
             CollectContent = CollectContent,
             MaximumTilingPatternStep = MaximumTilingPatternStep,
-            DeviceColorMapping = DeviceColorMapping,
+            OutputIntent = OutputIntent,
             ImageCacheParameters = ImageCacheParameters.Clone()
         };
     }

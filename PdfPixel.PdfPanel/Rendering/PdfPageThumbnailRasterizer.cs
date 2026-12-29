@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Annotations;
+using PdfPixel.Color;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Commands.Execution;
@@ -181,7 +182,7 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
         PdfIntegerRectangle renderPixels = new(0, 0, Math.Min(renderSize.Width, _surface.Width), Math.Min(renderSize.Height, _surface.Height));
         PdfCommandExecutionParameters executionParameters = new()
         {
-            DeviceColorMapping = page.PdfPage.DeviceColorMapping,
+            OutputIntent = page.PdfPage.GetOutputIntentColorSpace(),
             ImageCacheParameters = imageCacheParameters
         };
         PdfOptionalContentStates statesToRender;

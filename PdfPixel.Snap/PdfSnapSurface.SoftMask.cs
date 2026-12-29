@@ -91,7 +91,7 @@ public sealed partial class PdfSnapSurface
         }
 
         PdfTransparencyGroupContext maskGroup = new(source.Group.TransparencyGroup?.ColorSpace, isolated: true, knockout: false);
-        SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(maskGroup, parent: null, GetHostMapping(source.Group));
+        SnapLayerGroup resolvedGroup = SnapLayerGroup.ResolveRoot(maskGroup, _state.Host.DefaultColorSpaces, _contentColorMapping);
         using PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(bounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
         block.Span.Clear();
         using SnapLayer layer = SnapLayer.OpenCanvas(
@@ -101,7 +101,9 @@ public sealed partial class PdfSnapSurface
             PdfIntegerRectangle.Empty,
             Scratch,
             _cache);
-        BeginLocalDrawing(layer, _state.DeviceMatrix, _state.VisibleRegion);
+
+        // A mask group has no parent group, so the color spaces of the groups the mask is set in do not reach it.
+        BeginLocalDrawing(layer, _state.DeviceMatrix, _contentColorMapping, _state.VisibleRegion);
 
         try
         {
@@ -199,7 +201,7 @@ public sealed partial class PdfSnapSurface
         ApplyClip(builder.ToPath(), placement.PreConcat(group.Matrix));
 
         PdfIntegerRectangle bounds = GetDeviceBounds(group.Matrix.MapRect(source.BoundingBox));
-        SnapLayerGroup resolvedGroup = ResolveGroup(group, transparencyGroup);
+        SnapLayerGroup resolvedGroup = ResolveGroup(transparencyGroup);
         DrawHostWithPaint(new SnapRectangleGeometry(this, bounds), DefaultGroupPaint, source, resolvedGroup, placement, tintPaint: null, backdropPaint: null);
 
         Restore();

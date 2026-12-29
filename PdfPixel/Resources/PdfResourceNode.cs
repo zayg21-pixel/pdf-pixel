@@ -26,6 +26,7 @@ public sealed class PdfResourceNode
     private readonly PdfColorSpaceResolver _colorSpaceResolver;
     private List<PdfColorSpaceConverter>? _spotColorSpaces;
     private List<PdfResourceNode>? _nestedResources;
+    private List<PdfNamedColorant>? _spotColorants;
 
     /// <summary>
     /// Initializes a new instance.
@@ -80,6 +81,29 @@ public sealed class PdfResourceNode
         }
 
         return _nestedResources;
+    }
+
+    /// <summary>
+    /// Returns the spot colorants these resources and their nested resources declare, one per name, as the first color
+    /// space naming it shows it.
+    /// </summary>
+    public IReadOnlyList<PdfNamedColorant> GetSpotColorants()
+    {
+        if (_spotColorants == null)
+        {
+            List<PdfNamedColorant> spotColorants = [];
+
+            AddSpotColorants(this, spotColorants);
+
+            foreach (PdfResourceNode nestedResources in GetNestedResources())
+            {
+                AddSpotColorants(nestedResources, spotColorants);
+            }
+
+            _spotColorants = spotColorants;
+        }
+
+        return _spotColorants;
     }
 
     /// <summary>
@@ -297,6 +321,20 @@ public sealed class PdfResourceNode
                 {
                     nestedResources.Add(declaredResources);
                     AddNestedResources(declaredResources, nestedResources, walkedResources);
+                }
+            }
+        }
+    }
+
+    private static void AddSpotColorants(PdfResourceNode resources, List<PdfNamedColorant> spotColorants)
+    {
+        foreach (PdfColorSpaceConverter spotColorSpace in resources.GetSpotColorSpaces())
+        {
+            foreach (PdfNamedColorant colorant in spotColorSpace.Colorants)
+            {
+                if (colorant.IsSpot && !spotColorants.Exists(existingColorant => existingColorant.Name == colorant.Name))
+                {
+                    spotColorants.Add(colorant);
                 }
             }
         }

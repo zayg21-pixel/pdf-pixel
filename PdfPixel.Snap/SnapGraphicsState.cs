@@ -14,15 +14,20 @@ internal sealed class SnapGraphicsState : IDisposable
     private bool _ownsClip;
     private bool _ownsSoftMask;
 
-    public SnapGraphicsState(SnapLayer target, PdfDeviceColorMapping deviceColorMapping, PdfRectangle? visibleRegion)
-        : this(target, new SnapHost(saveCount: 0, deviceColorMapping), visibleRegion)
+    public SnapGraphicsState(
+        SnapLayer target,
+        PdfDeviceColorMapping deviceColorMapping,
+        PdfDeviceColorMapping contentColorMapping,
+        PdfRectangle? visibleRegion)
+        : this(target, new SnapHost(saveCount: 0, PdfDeviceColorMapping.None, deviceColorMapping), contentColorMapping, visibleRegion)
     {
     }
 
-    private SnapGraphicsState(SnapLayer target, SnapHost host, PdfRectangle? visibleRegion)
+    private SnapGraphicsState(SnapLayer target, SnapHost host, PdfDeviceColorMapping contentColorMapping, PdfRectangle? visibleRegion)
     {
         Target = target;
         Host = host;
+        ContentColorMapping = contentColorMapping;
         VisibleRegion = visibleRegion;
     }
 
@@ -45,19 +50,32 @@ internal sealed class SnapGraphicsState : IDisposable
     public SnapHost Host { get; set; }
 
     /// <summary>
+    /// Gets or sets what the device colors a host's default color spaces leave mean: the CIE-based color space of the
+    /// nearest group with as many colorants (ISO 32000-2 11.7.2), then the output intent, then the device mapping of the
+    /// surface.
+    /// </summary>
+    public PdfDeviceColorMapping ContentColorMapping { get; set; }
+
+    /// <summary>
     /// Returns the state a local drawing into <paramref name="target"/> starts in, its content starting at
     /// <paramref name="saveCount"/> saves: under <paramref name="deviceMatrix"/> and <paramref name="visibleRegion"/>,
-    /// with no clip, tint, group paint or soft mask, as a host of its own with the pattern base and device color mapping
-    /// of this state's host, within Type 3 glyph content when that host is.
+    /// with no clip, tint, group paint or soft mask, as a host of its own with the pattern base and default color spaces
+    /// of this state's host, its other device colors interpreted in <paramref name="contentColorMapping"/>, within Type 3
+    /// glyph content when that host is.
     /// </summary>
-    public SnapGraphicsState CreateLocal(SnapLayer target, in PdfMatrix deviceMatrix, PdfRectangle? visibleRegion, int saveCount)
+    public SnapGraphicsState CreateLocal(
+        SnapLayer target,
+        in PdfMatrix deviceMatrix,
+        PdfDeviceColorMapping contentColorMapping,
+        PdfRectangle? visibleRegion,
+        int saveCount)
     {
-        SnapHost host = new(saveCount, Host.DeviceColorMapping)
+        SnapHost host = new(saveCount, Host.DefaultColorSpaces, PdfDeviceColorMapping.Resolve(Host.DefaultColorSpaces, contentColorMapping))
         {
             PatternBase = Host.PatternBase,
             IsType3GlyphContent = Host.IsType3GlyphContent
         };
-        SnapGraphicsState state = new(target, host, visibleRegion) { DeviceMatrix = deviceMatrix };
+        SnapGraphicsState state = new(target, host, contentColorMapping, visibleRegion) { DeviceMatrix = deviceMatrix };
 
         return state;
     }
@@ -88,7 +106,7 @@ internal sealed class SnapGraphicsState : IDisposable
     /// </summary>
     public SnapGraphicsState Clone()
     {
-        SnapGraphicsState copy = new(Target, Host, VisibleRegion)
+        SnapGraphicsState copy = new(Target, Host, ContentColorMapping, VisibleRegion)
         {
             DeviceMatrix = DeviceMatrix,
             Clip = Clip,

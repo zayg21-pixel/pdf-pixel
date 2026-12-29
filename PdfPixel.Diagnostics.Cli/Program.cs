@@ -400,7 +400,7 @@ internal sealed class Program
                 // Bundles the rendering options and the objects above into the state every drawing
                 // command reads from while the recordings are replayed.
                 PdfCommandExecutionContext executionContext = new(
-                    new PdfCommandExecutionParameters { DeviceColorMapping = page.DeviceColorMapping },
+                    new PdfCommandExecutionParameters { OutputIntent = page.GetOutputIntentColorSpace() },
                     optionalContentStates,
                     PdfAnnotationStates.Empty,
                     executionObserver,

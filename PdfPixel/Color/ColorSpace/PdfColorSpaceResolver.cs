@@ -112,27 +112,6 @@ internal sealed partial class PdfColorSpaceResolver
     }
 
     /// <summary>
-    /// Resolve a device converter given component count (1 = Gray,3 = RGB,4 = CMYK).
-    /// </summary>
-    public static PdfColorSpaceConverter? ResolveDeviceConverter(int components)
-    {
-        switch (components)
-        {
-            case 1:
-                return ResolveDeviceConverter(PdfColorSpaceType.DeviceGray);
-
-            case 3:
-                return ResolveDeviceConverter(PdfColorSpaceType.DeviceRGB);
-
-            case 4:
-                return ResolveDeviceConverter(PdfColorSpaceType.DeviceCMYK);
-
-            default:
-                return null;
-        }
-    }
-
-    /// <summary>
     /// Resolve a specific device color space.
     /// </summary>
     public static PdfColorSpaceConverter ResolveDeviceConverter(PdfColorSpaceType colorSpace)

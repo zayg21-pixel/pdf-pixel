@@ -148,7 +148,7 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
         if (_readsOpacityChannel && header.OpacityChannelIndex >= 0)
         {
             int[] opacityChannel = [header.OpacityChannelIndex];
-            PdfColorSpaceConverter? grayColorSpace = PdfColorSpaceResolver.ResolveDeviceConverter(1);
+            PdfColorSpaceConverter? grayColorSpace = PdfColorSpaceConverter.GetDeviceColorSpace(1);
 
             if (grayColorSpace == null)
             {
@@ -249,7 +249,7 @@ internal sealed class JpxImageDecoder : PdfTiledImageDecoder
 
             if (dataColorSpace == null)
             {
-                dataColorSpace = PdfColorSpaceResolver.ResolveDeviceConverter(channelCount);
+                dataColorSpace = PdfColorSpaceConverter.GetDeviceColorSpace(channelCount);
             }
 
             _yccMode = GetYccMode(header, selected);

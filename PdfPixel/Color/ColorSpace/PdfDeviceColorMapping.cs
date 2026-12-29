@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Color.ColorSpace;
@@ -69,6 +68,40 @@ public sealed class PdfDeviceColorMapping : IEquatable<PdfDeviceColorMapping>
     }
 
     /// <summary>
+    /// Returns the mapping with the device color space of the component count of <paramref name="colorSpace"/>
+    /// interpreted in it.
+    /// </summary>
+    /// <param name="colorSpace">A color space of 1, 3 or 4 components.</param>
+    /// <exception cref="ArgumentException">The color space has another number of components.</exception>
+    public PdfDeviceColorMapping WithColorSpace(PdfColorSpaceConverter colorSpace)
+    {
+        if (colorSpace == null)
+        {
+            throw new ArgumentNullException(nameof(colorSpace));
+        }
+
+        switch (colorSpace.Components)
+        {
+            case 1:
+            {
+                return new PdfDeviceColorMapping(colorSpace, Rgb, Cmyk);
+            }
+            case 3:
+            {
+                return new PdfDeviceColorMapping(Gray, colorSpace, Cmyk);
+            }
+            case 4:
+            {
+                return new PdfDeviceColorMapping(Gray, Rgb, colorSpace);
+            }
+            default:
+            {
+                throw new ArgumentException("No device color space has the number of components of the color space.", nameof(colorSpace));
+            }
+        }
+    }
+
+    /// <summary>
     /// Returns the color space the values of <paramref name="converter"/> are interpreted in: the mapped color space
     /// for a device color space that has one, otherwise <see langword="null"/>.
     /// </summary>
@@ -96,48 +129,20 @@ public sealed class PdfDeviceColorMapping : IEquatable<PdfDeviceColorMapping>
     }
 
     /// <summary>
-    /// Returns the mapping of the output device <paramref name="outputIntents"/> describe: the destination profile of
-    /// the first intent of each component count with one; <see cref="None"/> when no intent has a profile.
+    /// Returns the color space the values of <paramref name="converter"/> are in: the mapped color space for a device
+    /// color space that has one, otherwise <paramref name="converter"/>.
     /// </summary>
-    internal static PdfDeviceColorMapping FromOutputIntents(IReadOnlyList<PdfOutputIntent>? outputIntents)
+    public PdfColorSpaceConverter Interpret(PdfColorSpaceConverter converter)
     {
-        PdfColorSpaceConverter? gray = null;
-        PdfColorSpaceConverter? rgb = null;
-        PdfColorSpaceConverter? cmyk = null;
+        PdfColorSpaceConverter? mappedColorSpace = Find(converter);
 
-        if (outputIntents != null)
+        if (mappedColorSpace == null)
         {
-            foreach (PdfOutputIntent outputIntent in outputIntents)
-            {
-                PdfIccColorSpaceConverter? profileColorSpace = outputIntent.DestinationOutputColorSpace;
-
-                if (profileColorSpace == null)
-                {
-                    continue;
-                }
-
-                if (profileColorSpace.Components == 1 && gray == null)
-                {
-                    gray = profileColorSpace;
-                }
-                else if (profileColorSpace.Components == 3 && rgb == null)
-                {
-                    rgb = profileColorSpace;
-                }
-                else if (profileColorSpace.Components == 4 && cmyk == null)
-                {
-                    cmyk = profileColorSpace;
-                }
-            }
-        }
-
-        if (gray == null && rgb == null && cmyk == null)
-        {
-            return None;
+            return converter;
         }
         else
         {
-            return new PdfDeviceColorMapping(gray, rgb, cmyk);
+            return mappedColorSpace;
         }
     }
 

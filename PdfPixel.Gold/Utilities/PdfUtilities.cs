@@ -72,24 +72,13 @@ internal static class PdfUtilities
         PdfSnapCache snapCache = new();
 
         // Snap surfaces drawing RGB into the document's memory pool.
-        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, document.MemoryPool, snapCache);
-
-        // Pages sharing their PDF's mapping share the mapping they render with, so the cache keeps its converters.
-        Dictionary<PdfDeviceColorMapping, PdfDeviceColorMapping> pageMappings = [];
+        PdfSnapSurfaceParameters surfaceParameters = new(PdfDeviceRgbColorSpaceConverter.Instance, workingMapping, document.MemoryPool, snapCache);
 
         foreach (IPdfPage page in document.Pages)
         {
             if (pageNumbers.Count > 0 && !pageNumbers.Contains(page.PageNumber))
             {
                 continue;
-            }
-
-            // Optional content groups are the PDF's layers; the default states render every layer in its
-            // default visibility state.
-            if (!pageMappings.TryGetValue(page.DeviceColorMapping, out PdfDeviceColorMapping? deviceColorMapping))
-            {
-                deviceColorMapping = PdfDeviceColorMapping.Resolve(page.DeviceColorMapping, workingMapping);
-                pageMappings.Add(page.DeviceColorMapping, deviceColorMapping);
             }
 
             // CropBox is the visible page area in PDF units; scale it to get the output image size.
@@ -105,7 +94,9 @@ internal static class PdfUtilities
             // The output pixels go back to the pool once the caller asks for the next page.
             using PdfMemoryBlock pixels = memoryPool.Rent(width * height * OutputChannelCount);
 
-            yield return (page.PageNumber, RenderPage(surfaceParameters, page, scale, width, height, pixels.Segment, deviceColorMapping, document.OptionalContentProperties.GetDefaultStates(), applyOverprint));
+            // Optional content groups are the PDF's layers; the default states render every layer in its
+            // default visibility state.
+            yield return (page.PageNumber, RenderPage(surfaceParameters, page, scale, width, height, pixels.Segment, document.OptionalContentProperties.GetDefaultStates(), applyOverprint));
         }
     }
 
@@ -116,7 +107,6 @@ internal static class PdfUtilities
         int width,
         int height,
         in Memory<byte> pixels,
-        PdfDeviceColorMapping deviceColorMapping,
         PdfOptionalContentStates optionalContentStates,
         bool applyOverprint)
     {
@@ -125,7 +115,7 @@ internal static class PdfUtilities
 
         PdfCommandExecutionParameters executionParameters = new()
         {
-            DeviceColorMapping = deviceColorMapping,
+            OutputIntent = page.GetOutputIntentColorSpace(),
             ApplyOverprint = applyOverprint
         };
 

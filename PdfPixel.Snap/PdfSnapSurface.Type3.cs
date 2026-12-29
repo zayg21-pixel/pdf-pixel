@@ -84,10 +84,11 @@ public sealed partial class PdfSnapSurface
             glyph.Recording,
             glyphPlacement.SubpixelPosition,
             _executionContext.Parameters.Antialias,
+            _state.ContentColorMapping,
             target.ColorSpace,
             target.DeviceColorMapping,
             target.SpotColorants);
-        SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(Type3RasterGroup, target, _state.Host.DeviceColorMapping);
+        SnapLayerGroup resolvedGroup = ResolveGroup(Type3RasterGroup);
         PdfIntegerRectangle drawBounds = PdfIntegerRectangle.Intersect(deviceBounds, GetDrawLimits());
         if (!_cache.Type3Rasters.TryGetValue(key, out SnapType3Raster? raster)
             || raster == null
@@ -108,7 +109,7 @@ public sealed partial class PdfSnapSurface
                     Scratch,
                     _cache);
 
-                BeginGroupContent(layer);
+                BeginGroupContent(layer, resolvedGroup);
                 Save();
                 _state.DeviceMatrix = devicePlacement;
                 EnterHost(glyph.Group, tintPaint: null, groupPaint: null, isType3Glyph: true);

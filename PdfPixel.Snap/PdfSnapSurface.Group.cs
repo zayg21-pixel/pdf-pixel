@@ -140,7 +140,7 @@ public sealed partial class PdfSnapSurface
         }
         else
         {
-            DrawTiledLayer(geometry, paint, pattern, tiling, ResolveGroup(group, transparencyGroup), tintPaint);
+            DrawTiledLayer(geometry, paint, pattern, tiling, ResolveGroup(transparencyGroup), tintPaint);
         }
     }
 
@@ -197,7 +197,7 @@ public sealed partial class PdfSnapSurface
                 Scratch,
                 _cache);
 
-            BeginGroupContent(layer);
+            BeginGroupContent(layer, resolvedGroup);
             ReplayHost(host, placement, tintPaint, groupPaint: null);
             Restore();
 
@@ -214,30 +214,59 @@ public sealed partial class PdfSnapSurface
         }
     }
 
-    private SnapLayerGroup ResolveGroup(PdfGroup group, PdfTransparencyGroupContext transparencyGroup)
-        => SnapLayerGroup.Resolve(transparencyGroup, _state.Target, GetHostMapping(group));
+    private SnapLayerGroup ResolveGroup(PdfTransparencyGroupContext transparencyGroup)
+        => SnapLayerGroup.Resolve(transparencyGroup, _state.Target, _state.Host.DefaultColorSpaces, _state.ContentColorMapping);
 
     /// <summary>
-    /// Resolves <paramref name="transparencyGroup"/> in the target; under overprint the page group keeps its declared
-    /// spot colorants and, when its content overprints and it declares no color space, blends in DeviceCMYK.
+    /// Resolves <paramref name="transparencyGroup"/> in the target; the page group keeps its spot colorants under
+    /// overprint and, when it declares no color space, blends in the one <see cref="GetPageColorSpace"/> returns.
     /// </summary>
     private SnapLayerGroup ResolveHostGroup(DrawGroupCommand command, PdfTransparencyGroupContext transparencyGroup)
     {
-        SnapLayerGroup resolvedGroup = ResolveGroup(command.Group, transparencyGroup);
+        SnapLayerGroup resolvedGroup = ResolveGroup(transparencyGroup);
 
-        if (_executionContext.Parameters.ApplyOverprint
-            && command.Group.IsRoot
-            && command.Group.Resources != null)
+        if (command.Group.IsRoot)
         {
-            resolvedGroup = resolvedGroup.WithSpotColorants(SnapSpotColorants.FromResources(command.Group.Resources));
-
-            if (transparencyGroup.ColorSpace?.GetBlendingColorSpace() == null && (command.Recording.Features & PdfRecordingFeatures.Overprint) != 0)
+            if (_executionContext.Parameters.ApplyOverprint)
             {
-                resolvedGroup = resolvedGroup.WithColorSpace(PdfDeviceCmykColorSpaceConverter.Instance);
+                resolvedGroup = resolvedGroup.WithSpotColorants(SnapSpotColorants.FromColorants(command.Group.GetSpotColorants()));
+            }
+
+            if (transparencyGroup.ColorSpace?.GetBlendingColorSpace() == null)
+            {
+                PdfColorSpaceConverter? pageColorSpace = GetPageColorSpace(command.Recording);
+
+                if (pageColorSpace != null)
+                {
+                    resolvedGroup = resolvedGroup.WithColorSpace(pageColorSpace, _state.ContentColorMapping);
+                }
             }
         }
 
         return resolvedGroup;
+    }
+
+    /// <summary>
+    /// Returns the color space a page group that declares none blends in: DeviceCMYK when <paramref name="content"/>
+    /// overprints and overprint is applied, the device color space of the output intent otherwise, or
+    /// <see langword="null"/> for the color space of the surface.
+    /// </summary>
+    private PdfColorSpaceConverter? GetPageColorSpace(PdfCommandRecorder content)
+    {
+        PdfColorSpaceConverter? outputIntent = _executionContext.Parameters.OutputIntent;
+
+        if (_executionContext.Parameters.ApplyOverprint && (content.Features & PdfRecordingFeatures.Overprint) != 0)
+        {
+            return PdfDeviceCmykColorSpaceConverter.Instance;
+        }
+        else if (outputIntent != null)
+        {
+            return PdfColorSpaceConverter.GetDeviceColorSpace(outputIntent.Components);
+        }
+        else
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -273,6 +302,7 @@ public sealed partial class PdfSnapSurface
     /// </summary>
     private bool ComposesAsSingleElement(PdfCommandRecorder recording, SnapLayerGroup resolvedGroup, PdfPaint paint)
     {
+        SnapLayer target = _state.Target;
         IPaintCommand? element = recording.GetSingleElement();
         PdfPaint? strokePaint = null;
 
@@ -284,7 +314,9 @@ public sealed partial class PdfSnapSurface
         return element?.Paint != null
             && ComposesAsElementPaint(element.Paint, resolvedGroup.Isolated, paint)
             && (strokePaint == null || ComposesAsElementPaint(strokePaint, resolvedGroup.Isolated, paint))
-            && ReferenceEquals(resolvedGroup.ColorSpace, _state.Target.ColorSpace);
+            && ReferenceEquals(resolvedGroup.ColorSpace, target.ColorSpace)
+            && ReferenceEquals(resolvedGroup.DeviceColorMapping.Find(resolvedGroup.ColorSpace), target.DeviceColorMapping.Find(target.ColorSpace))
+            && resolvedGroup.ContentColorMapping.Equals(_state.ContentColorMapping);
     }
 
     /// <summary>
@@ -311,26 +343,29 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Saves the state and makes a group's <paramref name="layer"/> the target of the content drawn into it (ISO 32000-2
-    /// 11.4), starting with no clip and no soft mask (11.6.6), until the matching restore.
+    /// Saves the state and makes the <paramref name="layer"/> of <paramref name="group"/> the target of the content drawn
+    /// into it (ISO 32000-2 11.4), its device colors interpreted as the group says (11.7.2), starting with no clip and no
+    /// soft mask (11.6.6), until the matching restore.
     /// </summary>
-    private void BeginGroupContent(SnapLayer layer)
+    private void BeginGroupContent(SnapLayer layer, SnapLayerGroup group)
     {
         Save();
         _state.Target = layer;
+        _state.ContentColorMapping = group.ContentColorMapping;
         _state.SetClip(null);
         _state.SetSoftMask(null);
     }
 
     /// <summary>
     /// Starts drawing into <paramref name="layer"/> apart from the page: under <paramref name="deviceMatrix"/> and
-    /// <paramref name="visibleRegion"/>, with no clip, soft mask, tint or group paint, as a host of its own, adding
-    /// nothing to the content tree, until <see cref="EndLocalDrawing"/>.
+    /// <paramref name="visibleRegion"/>, its device colors interpreted in <paramref name="contentColorMapping"/>, with no
+    /// clip, soft mask, tint or group paint, as a host of its own, adding nothing to the content tree, until
+    /// <see cref="EndLocalDrawing"/>.
     /// </summary>
-    private void BeginLocalDrawing(SnapLayer layer, in PdfMatrix deviceMatrix, PdfRectangle? visibleRegion)
+    private void BeginLocalDrawing(SnapLayer layer, in PdfMatrix deviceMatrix, PdfDeviceColorMapping contentColorMapping, PdfRectangle? visibleRegion)
     {
         Save();
-        _state = _state.CreateLocal(layer, deviceMatrix, visibleRegion, _savedStates.Count);
+        _state = _state.CreateLocal(layer, deviceMatrix, contentColorMapping, visibleRegion, _savedStates.Count);
     }
 
     /// <summary>

@@ -19,7 +19,8 @@ internal sealed partial class SnapLayer
     {
         SnapColorConverter? converter = null;
 
-        if (!ReferenceEquals(group.ColorSpace, ColorSpace) || !group.SpotColorants.Equals(SpotColorants))
+        if (!ReferenceEquals(group.DeviceColorMapping.Interpret(group.ColorSpace), DeviceColorMapping.Interpret(ColorSpace))
+            || !group.SpotColorants.Equals(SpotColorants))
         {
             PdfPaint groupPaint = paint.WithColorSpace(group.ColorSpace);
 

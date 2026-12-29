@@ -17,16 +17,18 @@ internal readonly struct SnapType3RasterKey : IEquatable<SnapType3RasterKey>
         PdfCommandRecorder recording,
         in PdfPoint subpixelPosition,
         bool areaCoverage,
-        PdfColorSpaceConverter colorSpace,
-        PdfDeviceColorMapping deviceColorMapping,
-        SnapSpotColorants spotColorants)
+        PdfDeviceColorMapping sourceDeviceColorMapping,
+        PdfColorSpaceConverter targetColorSpace,
+        PdfDeviceColorMapping targetDeviceColorMapping,
+        SnapSpotColorants targetSpotColorants)
     {
         Recording = recording;
         SubpixelPosition = subpixelPosition;
         AreaCoverage = areaCoverage;
-        ColorSpace = colorSpace;
-        DeviceColorMapping = deviceColorMapping;
-        SpotColorants = spotColorants;
+        SourceDeviceColorMapping = sourceDeviceColorMapping;
+        TargetColorSpace = targetColorSpace;
+        TargetDeviceColorMapping = targetDeviceColorMapping;
+        TargetSpotColorants = targetSpotColorants;
     }
 
     public PdfCommandRecorder Recording { get; }
@@ -42,19 +44,25 @@ internal readonly struct SnapType3RasterKey : IEquatable<SnapType3RasterKey>
     public bool AreaCoverage { get; }
 
     /// <summary>
-    /// Gets the blending color space of the layer the raster composites into.
+    /// Gets the color spaces device colors of the glyph description that its default color spaces leave are
+    /// interpreted in.
     /// </summary>
-    public PdfColorSpaceConverter ColorSpace { get; }
+    public PdfDeviceColorMapping SourceDeviceColorMapping { get; }
 
     /// <summary>
-    /// Gets the color spaces device colors of <see cref="ColorSpace"/> are interpreted in.
+    /// Gets the blending color space of the layer the raster composites into.
     /// </summary>
-    public PdfDeviceColorMapping DeviceColorMapping { get; }
+    public PdfColorSpaceConverter TargetColorSpace { get; }
+
+    /// <summary>
+    /// Gets the color spaces device colors of <see cref="TargetColorSpace"/> are interpreted in.
+    /// </summary>
+    public PdfDeviceColorMapping TargetDeviceColorMapping { get; }
 
     /// <summary>
     /// Gets the spot colorants the layer the raster composites into keeps.
     /// </summary>
-    public SnapSpotColorants SpotColorants { get; }
+    public SnapSpotColorants TargetSpotColorants { get; }
 
     /// <inheritdoc />
     public bool Equals(SnapType3RasterKey other)
@@ -62,9 +70,10 @@ internal readonly struct SnapType3RasterKey : IEquatable<SnapType3RasterKey>
         return ReferenceEquals(Recording, other.Recording)
             && SubpixelPosition == other.SubpixelPosition
             && AreaCoverage == other.AreaCoverage
-            && ReferenceEquals(ColorSpace, other.ColorSpace)
-            && DeviceColorMapping.Equals(other.DeviceColorMapping)
-            && SpotColorants.Equals(other.SpotColorants);
+            && SourceDeviceColorMapping.Equals(other.SourceDeviceColorMapping)
+            && ReferenceEquals(TargetColorSpace, other.TargetColorSpace)
+            && TargetDeviceColorMapping.Equals(other.TargetDeviceColorMapping)
+            && TargetSpotColorants.Equals(other.TargetSpotColorants);
     }
 
     /// <inheritdoc />
@@ -77,6 +86,6 @@ internal readonly struct SnapType3RasterKey : IEquatable<SnapType3RasterKey>
             RuntimeHelpers.GetHashCode(Recording),
             SubpixelPosition.X,
             SubpixelPosition.Y,
-            RuntimeHelpers.GetHashCode(ColorSpace));
+            RuntimeHelpers.GetHashCode(TargetColorSpace));
     }
 }

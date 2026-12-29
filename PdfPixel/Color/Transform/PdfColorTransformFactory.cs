@@ -1,6 +1,5 @@
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Icc;
-using PdfPixel.Functions;
 using PdfPixel.Objects;
 using PdfPixel.Rendering;
 using System;
@@ -78,7 +77,7 @@ public static class PdfColorTransformFactory
     /// <summary>
     /// Returns the target components the colorants of a Separation or DeviceN space paint directly, or
     /// <see langword="null"/> when its tints convert through the alternate space (ISO 32000-2 8.6.6.4, 8.6.6.5, 11.7.3).
-    /// Process colorants paint directly only into a DeviceCMYK target.
+    /// Process colorants paint directly only into a DeviceCMYK or ICC CMYK target (11.7.2).
     /// </summary>
     /// <param name="sourceColorSpace">The color space of the colors painted.</param>
     /// <param name="targetColorSpace">
@@ -107,8 +106,8 @@ public static class PdfColorTransformFactory
             throw new ArgumentNullException(nameof(targetSpotColorants));
         }
 
-        bool targetIsDeviceCmyk = targetColorSpace is PdfDeviceCmykColorSpaceConverter;
-        TargetColorants target = new(targetColorSpace.Components, targetIsDeviceCmyk, targetSpotColorants);
+        bool targetIsCmyk = IsCmyk(targetColorSpace);
+        TargetColorants target = new(targetColorSpace.Components, targetIsCmyk, targetSpotColorants);
 
         return MapColorants(sourceColorSpace.Colorants, target);
     }
@@ -121,14 +120,23 @@ public static class PdfColorTransformFactory
     /// <see langword="null"/>.
     /// </summary>
     /// <param name="sourceColorSpace">The color space of the colors painted.</param>
+    /// <param name="sourceMapping">The color spaces device colors of the source are interpreted in.</param>
     /// <param name="targetColorSpace">The color space the colors are painted into.</param>
+    /// <param name="targetMapping">The color spaces device colors of the target are interpreted in.</param>
     public static IPdfColorTransform? CreateDeviceCmykTransform(
         PdfColorSpaceConverter sourceColorSpace,
-        PdfColorSpaceConverter targetColorSpace)
+        PdfDeviceColorMapping sourceMapping,
+        PdfColorSpaceConverter targetColorSpace,
+        PdfDeviceColorMapping targetMapping)
     {
         if (sourceColorSpace == null)
         {
             throw new ArgumentNullException(nameof(sourceColorSpace));
+        }
+
+        if (sourceMapping == null)
+        {
+            throw new ArgumentNullException(nameof(sourceMapping));
         }
 
         if (targetColorSpace == null)
@@ -136,14 +144,25 @@ public static class PdfColorTransformFactory
             throw new ArgumentNullException(nameof(targetColorSpace));
         }
 
-        bool targetIsDeviceCmyk = targetColorSpace is PdfDeviceCmykColorSpaceConverter;
+        if (targetMapping == null)
+        {
+            throw new ArgumentNullException(nameof(targetMapping));
+        }
 
-        return CreateDeviceCmykTransform(sourceColorSpace, targetIsDeviceCmyk);
+        // A default color space replaces DeviceCMYK, and its colors are no longer device colors.
+        if (!ReferenceEquals(sourceMapping.Cmyk, targetMapping.Cmyk))
+        {
+            return null;
+        }
+
+        bool targetIsCmyk = IsCmyk(targetColorSpace);
+
+        return CreateDeviceCmykTransform(sourceColorSpace, targetIsCmyk);
     }
 
     private static IPdfColorTransform? CreateDeviceCmykTransform(
         PdfColorSpaceConverter sourceColorSpace,
-        bool targetIsDeviceCmyk)
+        bool targetIsCmyk)
     {
         if (sourceColorSpace is PdfDeviceCmykColorSpaceConverter)
         {
@@ -154,7 +173,7 @@ public static class PdfColorTransformFactory
         {
             case PdfIndexedColorSpaceConverter indexed:
             {
-                IPdfColorTransform? baseTransform = CreateDeviceCmykTransform(indexed.BaseColorSpace, targetIsDeviceCmyk);
+                IPdfColorTransform? baseTransform = CreateDeviceCmykTransform(indexed.BaseColorSpace, targetIsCmyk);
 
                 if (baseTransform == null)
                 {
@@ -167,30 +186,19 @@ public static class PdfColorTransformFactory
             }
             case PdfPatternColorSpaceConverter { UnderlyingColorSpace: { } underlyingColorSpace }:
             {
-                return CreateDeviceCmykTransform(underlyingColorSpace, targetIsDeviceCmyk);
+                return CreateDeviceCmykTransform(underlyingColorSpace, targetIsCmyk);
             }
-            case PdfSeparationColorSpaceConverter separation:
+            case PdfTintColorSpaceConverter tintColorSpace:
             {
-                if (separation.Colorants[0].Colorant == PdfColorant.All
-                    || separation.IsNone
-                    || GetProcessColorantMapping(separation, targetIsDeviceCmyk) != null)
+                if (tintColorSpace.PaintsAllColorants
+                    || tintColorSpace.MarksNothing
+                    || GetProcessColorantMapping(tintColorSpace, targetIsCmyk) != null)
                 {
                     return null;
                 }
                 else
                 {
-                    return CreateTintDeviceCmykTransform(separation.TintTransform, separation.AlternateSpace);
-                }
-            }
-            case PdfDeviceNColorSpaceConverter deviceN:
-            {
-                if (deviceN.IsAllNone || GetProcessColorantMapping(deviceN, targetIsDeviceCmyk) != null)
-                {
-                    return null;
-                }
-                else
-                {
-                    return CreateTintDeviceCmykTransform(deviceN.TintTransform, deviceN.AlternateSpace);
+                    return CreateTintDeviceCmykTransform(tintColorSpace);
                 }
             }
             default:
@@ -200,13 +208,15 @@ public static class PdfColorTransformFactory
         }
     }
 
-    private static PdfTintColorTransform? CreateTintDeviceCmykTransform(PdfFunction tintTransform, PdfColorSpaceConverter alternateSpace)
+    private static PdfTintColorTransform? CreateTintDeviceCmykTransform(PdfTintColorSpaceConverter colorSpace)
     {
+        PdfColorSpaceConverter alternateSpace = colorSpace.AlternateSpace;
+
         if (alternateSpace is PdfDeviceCmykColorSpaceConverter)
         {
             PdfChainedColorTransform alternateTransform = new(new ChainedColorTransform(), alternateSpace.Components, alternateSpace.Components);
 
-            return new PdfTintColorTransform(tintTransform, alternateTransform);
+            return new PdfTintColorTransform(colorSpace.TintTransform, alternateTransform);
         }
         else
         {
@@ -222,30 +232,17 @@ public static class PdfColorTransformFactory
             {
                 return new PdfPaletteColorTransform(indexed.Palette, CreateTransform(indexed.BaseColorSpace, target));
             }
-            case PdfSeparationColorSpaceConverter separation:
+            case PdfTintColorSpaceConverter tintColorSpace:
             {
-                PdfColorantMapping? colorantMapping = GetProcessColorantMapping(separation, target.IsDeviceCmyk);
+                PdfColorantMapping? colorantMapping = GetProcessColorantMapping(tintColorSpace, IsCmyk(target.ColorSpace));
 
-                if (separation.Colorants[0].Colorant == PdfColorant.All)
+                if (tintColorSpace.PaintsAllColorants)
                 {
                     return new PdfAllColorantsColorTransform(target.Components, isSubtractive: IsCmyk(target.ColorSpace));
                 }
                 else if (colorantMapping == null)
                 {
-                    return new PdfTintColorTransform(separation.TintTransform, CreateTargetTransform(separation.AlternateSpace, target));
-                }
-                else
-                {
-                    return new PdfColorantColorTransform(colorantMapping, target.Components);
-                }
-            }
-            case PdfDeviceNColorSpaceConverter deviceN:
-            {
-                PdfColorantMapping? colorantMapping = GetProcessColorantMapping(deviceN, target.IsDeviceCmyk);
-
-                if (colorantMapping == null)
-                {
-                    return new PdfTintColorTransform(deviceN.TintTransform, CreateTargetTransform(deviceN.AlternateSpace, target));
+                    return new PdfTintColorTransform(tintColorSpace.TintTransform, CreateTargetTransform(tintColorSpace.AlternateSpace, target));
                 }
                 else
                 {
@@ -265,16 +262,22 @@ public static class PdfColorTransformFactory
 
     /// <summary>
     /// Returns the transform from <paramref name="colorSpace"/>, a device color space when it is a device color, into
-    /// the target: unchanged into the same color space, by the DeviceGray formulas between device colors, otherwise
-    /// through the profile connection space, each side through the color space its mapping gives it.
+    /// the target: unchanged into the same color space, by the DeviceGray formulas between device colors both mappings
+    /// interpret alike, otherwise through the profile connection space, each side through the color space its mapping
+    /// gives it.
     /// </summary>
     private static PdfChainedColorTransform CreateTargetTransform(PdfColorSpaceConverter colorSpace, in TargetInfo target)
     {
         PdfColorSpaceConverter targetColorSpace = target.ColorSpace;
         int targetComponentCount = targetColorSpace.Components;
-        ChainedColorTransform? deviceGrayTransform = GetDeviceGrayTransform(colorSpace, targetColorSpace);
+        ChainedColorTransform? deviceGrayTransform = null;
 
-        if (ReferenceEquals(colorSpace, targetColorSpace))
+        if (ReferenceEquals(target.SourceMapping.Find(colorSpace), target.TargetMapping.Find(colorSpace)))
+        {
+            deviceGrayTransform = GetDeviceGrayTransform(colorSpace, targetColorSpace);
+        }
+
+        if (ReferenceEquals(target.SourceMapping.Interpret(colorSpace), target.TargetMapping.Interpret(targetColorSpace)))
         {
             return new PdfChainedColorTransform(new ChainedColorTransform(), colorSpace.Components, targetComponentCount);
         }
@@ -380,11 +383,11 @@ public static class PdfColorTransformFactory
 
     /// <summary>
     /// Returns the process components the colorants of <paramref name="sourceColorSpace"/> paint directly into a
-    /// DeviceCMYK device color, or <see langword="null"/>.
+    /// CMYK target, or <see langword="null"/>.
     /// </summary>
-    private static PdfColorantMapping? GetProcessColorantMapping(PdfColorSpaceConverter sourceColorSpace, bool targetIsDeviceCmyk)
+    private static PdfColorantMapping? GetProcessColorantMapping(PdfColorSpaceConverter sourceColorSpace, bool targetIsCmyk)
     {
-        TargetColorants target = new(PdfDeviceCmykColorSpaceConverter.Instance.Components, targetIsDeviceCmyk, NoSpotColorants);
+        TargetColorants target = new(PdfDeviceCmykColorSpaceConverter.Instance.Components, targetIsCmyk, NoSpotColorants);
 
         return MapColorants(sourceColorSpace.Colorants, target);
     }
@@ -530,8 +533,6 @@ public static class PdfColorTransformFactory
         public PdfColorSpaceConverter ColorSpace { get; }
 
         public int Components => ColorSpace.Components;
-
-        public bool IsDeviceCmyk => ColorSpace is PdfDeviceCmykColorSpaceConverter;
 
         public PdfDeviceColorMapping SourceMapping { get; }
 

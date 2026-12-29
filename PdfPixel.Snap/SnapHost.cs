@@ -12,9 +12,10 @@ namespace PdfPixel.Snap;
 /// </summary>
 internal sealed class SnapHost
 {
-    public SnapHost(int saveCount, PdfDeviceColorMapping deviceColorMapping)
+    public SnapHost(int saveCount, PdfDeviceColorMapping defaultColorSpaces, PdfDeviceColorMapping deviceColorMapping)
     {
         SaveCount = saveCount;
+        DefaultColorSpaces = defaultColorSpaces;
         DeviceColorMapping = deviceColorMapping;
     }
 
@@ -24,10 +25,15 @@ internal sealed class SnapHost
     public int SaveCount { get; }
 
     /// <summary>
-    /// Gets or sets the color spaces device colors are interpreted in: the default color spaces of the host, then the
-    /// root mapping.
+    /// Gets the default color spaces of the host (ISO 32000-2 8.6.5.6).
     /// </summary>
-    public PdfDeviceColorMapping DeviceColorMapping { get; set; }
+    public PdfDeviceColorMapping DefaultColorSpaces { get; }
+
+    /// <summary>
+    /// Gets the color spaces device colors are interpreted in: the default color spaces of the host, then the
+    /// <see cref="SnapGraphicsState.ContentColorMapping"/> it was entered with.
+    /// </summary>
+    public PdfDeviceColorMapping DeviceColorMapping { get; }
 
     /// <summary>
     /// Gets or sets the device matrix of the content space of the host, the space its patterns are placed in.

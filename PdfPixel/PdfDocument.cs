@@ -85,7 +85,6 @@ internal sealed class PdfDocument : IPdfDocumentInternal
             catalog = GetCatalog(crossReference);
             Destinations = PdfDestinationResolver.FromCatalog(catalog);
             OutputIntents = GetOutputIntents(catalog);
-            DeviceColorMapping = PdfDeviceColorMapping.FromOutputIntents(OutputIntents);
             Pages = pageExtractor.ExtractPages(catalog);
         }
         catch (PdfInvalidDocumentException ex)
@@ -98,7 +97,6 @@ internal sealed class PdfDocument : IPdfDocumentInternal
             catalog = GetCatalog(crossReference);
             Destinations = PdfDestinationResolver.FromCatalog(catalog);
             OutputIntents = GetOutputIntents(catalog);
-            DeviceColorMapping = PdfDeviceColorMapping.FromOutputIntents(OutputIntents);
             Pages = pageExtractor.ExtractPages(catalog);
         }
 
@@ -216,9 +214,6 @@ internal sealed class PdfDocument : IPdfDocumentInternal
 
     /// <inheritdoc />
     public IReadOnlyList<PdfOutputIntent>? OutputIntents { get; }
-
-    /// <inheritdoc />
-    public PdfDeviceColorMapping DeviceColorMapping { get; }
 
     /// <inheritdoc />
     public PdfMetadata? Metadata { get; }

@@ -163,7 +163,7 @@ public sealed partial class PdfSnapSurface
 
     private void OpenTextObjectGroup(SnapTextObject textObject, in PdfIntegerRectangle bounds)
     {
-        SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(TextObjectGroup, textObject.Parent, _state.Host.DeviceColorMapping);
+        SnapLayerGroup resolvedGroup = SnapLayerGroup.Resolve(TextObjectGroup, textObject.Parent, _state.Host.DefaultColorSpaces, _state.ContentColorMapping);
         PdfMemoryBlock block = Scratch.MemoryPool.Rent(SnapLayer.GetResultLength(bounds, resolvedGroup), (int)PdfSnapMemoryCategory.Layers);
         textObject.GroupBlock = block;
         PdfImageSamples result = SnapLayer.CreateResult(bounds, resolvedGroup, block.Segment);

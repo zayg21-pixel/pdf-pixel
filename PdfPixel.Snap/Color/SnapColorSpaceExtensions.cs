@@ -69,8 +69,7 @@ internal static class SnapColorSpaceExtensions
             paintedColorSpace = indexedColorSpace.BaseColorSpace;
         }
 
-        return paintedColorSpace is PdfSeparationColorSpaceConverter { IsNone: true }
-            || paintedColorSpace is PdfDeviceNColorSpaceConverter { IsAllNone: true };
+        return paintedColorSpace is PdfTintColorSpaceConverter { MarksNothing: true };
     }
 
     /// <summary>

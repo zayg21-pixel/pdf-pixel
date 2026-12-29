@@ -27,7 +27,7 @@ public sealed class PdfIccColorSpaceConverter : PdfColorSpaceConverter
         }
         else
         {
-            Alternate = PdfColorSpaceResolver.ResolveDeviceConverter(n) ?? PdfDeviceRgbColorSpaceConverter.Instance;
+            Alternate = GetDeviceColorSpace(n) ?? PdfDeviceRgbColorSpaceConverter.Instance;
         }
 
         if (range?.Length == n * 2)
