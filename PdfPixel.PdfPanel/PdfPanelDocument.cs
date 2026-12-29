@@ -187,22 +187,22 @@ public sealed class PdfPanelDocument : IDisposable
     }
 
     /// <summary>
-    /// Raises <see cref="TilesRasterized"/> for <paramref name="tiles"/> on the synchronization context, then releases
-    /// their rasters.
+    /// Raises <see cref="TilesRasterized"/> for <paramref name="tiles"/> on the synchronization context, whose handler
+    /// owns them from then on, or disposes them when no panel is left to handle it.
     /// </summary>
     internal void NotifyTilesRasterized(PdfPageRasterizedTiles tiles) => Post(() => RaiseTilesRasterized(tiles));
 
     private void RaiseTilesRasterized(PdfPageRasterizedTiles tiles)
     {
-        try
+        if (TilesRasterized != null)
         {
-            TilesRasterized?.Invoke(tiles);
+            TilesRasterized(tiles);
         }
-        finally
+        else
         {
             foreach (PdfPageRasterizedTile tile in tiles.Tiles)
             {
-                tile.Raster.Dispose();
+                tile.Dispose();
             }
         }
     }

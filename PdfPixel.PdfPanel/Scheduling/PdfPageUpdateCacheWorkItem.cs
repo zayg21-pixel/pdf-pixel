@@ -4,6 +4,7 @@ using PdfPixel.Commands;
 using PdfPixel.Commands.Execution;
 using PdfPixel.Content;
 using PdfPixel.Geometry;
+using PdfPixel.Memory;
 using PdfPixel.PdfPanel.Annotations;
 using PdfPixel.PdfPanel.Caching;
 using PdfPixel.PdfPanel.Input;
@@ -219,11 +220,11 @@ internal sealed class PdfPageUpdateCacheWorkItem : IWorkItem
 
         foreach (ContentUpdateTile tile in _requestPage.Tiles)
         {
-            PdfPageRaster? raster = tiler.RasterizeTile(_requestPage, _request.Scale, settings, _request.ImageCacheParameters, pageGroup, annotations, tile);
+            PdfMemoryBlock? tileContent = tiler.RasterizeTile(_requestPage, _request.Scale, settings, _request.ImageCacheParameters, pageGroup, annotations, tile);
 
-            if (raster != null)
+            if (tileContent != null)
             {
-                tiles.Add(new PdfPageRasterizedTile(tile, raster));
+                tiles.Add(new PdfPageRasterizedTile(tile, tileContent.Value));
 
                 await contentObserver.YieldAsync().ConfigureAwait(false);
             }

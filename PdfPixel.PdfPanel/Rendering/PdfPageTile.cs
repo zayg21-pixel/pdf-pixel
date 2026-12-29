@@ -14,6 +14,7 @@ namespace PdfPixel.PdfPanel.Rendering;
 internal sealed class PdfPageTile : IDisposable
 {
     private ContentUpdatePage? _requestPage;
+    private PdfPageRasterizedTile? _rasterizedTile;
 
     /// <summary>
     /// Initializes an empty tile at <paramref name="gridPoint"/> of the tile grid of <paramref name="scale"/> and
@@ -58,7 +59,7 @@ internal sealed class PdfPageTile : IDisposable
     /// <summary>
     /// Gets whether the tile was rasterized.
     /// </summary>
-    public bool IsRasterized => Content != null;
+    public bool IsRasterized => _rasterizedTile != null;
 
     /// <summary>
     /// Gets or sets the host's target the tile is shown on, or <see langword="null"/> while it is empty or out of view.
@@ -69,7 +70,7 @@ internal sealed class PdfPageTile : IDisposable
     /// Gets the rasterized pixels of the tile, without the overlay, in the layout of a target, or
     /// <see langword="null"/> while it is empty.
     /// </summary>
-    public PdfMemoryBlock? Content { get; private set; }
+    public PdfMemoryBlock? Content => _rasterizedTile?.Content;
 
     /// <summary>
     /// Gets the settings the tile was rasterized with, or <see langword="null"/> while it is empty.
@@ -98,11 +99,13 @@ internal sealed class PdfPageTile : IDisposable
     public bool IsOutOfDate(PdfPageTileSettings settings, PdfPanelPage page) => Settings == null || Settings.IsOutOfDate(Destination, settings, page);
 
     /// <summary>
-    /// Records that the tile was rasterized into <paramref name="content"/> with <paramref name="settings"/>.
+    /// Records that the tile was rasterized as <paramref name="rasterizedTile"/>, which it then owns, with
+    /// <paramref name="settings"/>, and disposes the one it had.
     /// </summary>
-    public void SetRasterized(in PdfMemoryBlock content, PdfPageTileSettings settings)
+    public void SetRasterized(PdfPageRasterizedTile rasterizedTile, PdfPageTileSettings settings)
     {
-        Content = content;
+        _rasterizedTile?.Dispose();
+        _rasterizedTile = rasterizedTile;
         Settings = settings;
     }
 
@@ -160,11 +163,13 @@ internal sealed class PdfPageTile : IDisposable
     }
 
     /// <summary>
-    /// Cancels the rasterization of the tile.
+    /// Cancels the rasterization of the tile and releases its content.
     /// </summary>
     public void Dispose()
     {
         Observer.Cancel();
         Observer.Dispose();
+        _rasterizedTile?.Dispose();
+        _rasterizedTile = null;
     }
 }

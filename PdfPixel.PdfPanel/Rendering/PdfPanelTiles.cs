@@ -222,8 +222,8 @@ public sealed class PdfPanelTiles : IDisposable
     }
 
     /// <summary>
-    /// Returns the targets and content of <paramref name="tiles"/>, which belong to the page of
-    /// <paramref name="pageNumber"/> and are no longer held, to their pools.
+    /// Returns the targets of <paramref name="tiles"/>, which belong to the page of <paramref name="pageNumber"/> and are
+    /// no longer held, to their factory.
     /// </summary>
     private void ReleaseTiles(int pageNumber, List<PdfPageTile> tiles)
     {
@@ -243,11 +243,6 @@ public sealed class PdfPanelTiles : IDisposable
             if (tile.Target != null)
             {
                 _targetFactory.Release(tile.Target);
-            }
-
-            if (tile.Content != null)
-            {
-                tile.Content.Value.Dispose();
             }
         }
     }
@@ -271,13 +266,18 @@ public sealed class PdfPanelTiles : IDisposable
     /// <summary>
     /// Keeps the content of <paramref name="tiles"/>, rasterized together for one page at one scale and tile size, for
     /// the tiles their page still holds at their grid points, brings the targets of the page to its tiles in view and
-    /// raises <see cref="TilesChanged"/> once for the page when its tiles to show changed. Skips the tiles rasterized with
-    /// settings out of date for the page's current ones.
+    /// raises <see cref="TilesChanged"/> once for the page when its tiles to show changed. Disposes the tiles it does not
+    /// keep, such as those rasterized with settings out of date for the page's current ones.
     /// </summary>
     private void OnTilesRasterized(PdfPageRasterizedTiles tiles)
     {
         if (!_pages.TryGetValue(tiles.PageNumber, out PdfPageTiles? pageTiles) || pageTiles.Settings == null)
         {
+            foreach (PdfPageRasterizedTile tile in tiles.Tiles)
+            {
+                tile.Dispose();
+            }
+
             return;
         }
 
@@ -336,10 +336,10 @@ public sealed class PdfPanelTiles : IDisposable
     }
 
     /// <summary>
-    /// Keeps the content of <paramref name="tile"/>, one of <paramref name="tiles"/>, for the tile
-    /// <paramref name="pageTiles"/> still holds at its grid point, renting the content for an empty tile, and draws the
-    /// tile's target when it has one; skips it when it is out of date for <paramref name="pageSettings"/>, the page's
-    /// current settings.
+    /// Keeps <paramref name="tile"/>, one of <paramref name="tiles"/>, as the content of the tile
+    /// <paramref name="pageTiles"/> still holds at its grid point and draws that tile's target when it has one; disposes
+    /// it when there is no such tile or it is out of date for <paramref name="pageSettings"/>, the page's current
+    /// settings.
     /// </summary>
     private void KeepTile(PdfPageRasterizedTiles tiles, PdfPageRasterizedTile tile, PdfPanelPage page, PdfPageTiles pageTiles, PdfPageTileSettings pageSettings)
     {
@@ -347,32 +347,17 @@ public sealed class PdfPanelTiles : IDisposable
 
         if (pageTile != null && !tiles.Settings.IsOutOfDate(pageTile.Destination, pageSettings, page))
         {
-            PdfMemoryBlock? content = pageTile.Content;
-
-            if (content == null)
-            {
-                content = _panelDocument.Document.MemoryPool.Rent(tile.Samples.RowBytes * tile.Samples.Height, (int)PdfPanelMemoryCategory.TileContent);
-            }
-
-            CopyRows(tile.Samples, content.Value);
-            pageTile.SetRasterized(content.Value, tiles.Settings);
+            pageTile.SetRasterized(tile, tiles.Settings);
             DrawTile(page, pageTiles, pageTile);
+        }
+        else
+        {
+            tile.Dispose();
         }
     }
 
     private PdfAnnotationStates? CreateDynamicStates(PdfPanelPage page, PdfPageTiles pageTiles)
         => _context.Annotations.CreateDynamicStates(page, pageTiles.Rotation, pageTiles.Scale, _context.ReferenceScale);
-
-    private static void CopyRows(PdfImageSamples samples, in PdfMemoryBlock content)
-    {
-        int rowBytes = samples.RowBytes;
-        Span<byte> contentBytes = content.Span;
-
-        for (int row = 0; row < samples.Height; row++)
-        {
-            samples.GetRow(row).Slice(0, rowBytes).CopyTo(contentBytes.Slice(row * rowBytes, rowBytes));
-        }
-    }
 
     /// <summary>
     /// Draws again the targets of the rasterized tiles of the current grid of <paramref name="pageTiles"/> that overlap
@@ -441,9 +426,6 @@ public sealed class PdfPanelTiles : IDisposable
 
                 if (annotations != null)
                 {
-                    // TODO: [MEDIUM] inspect the annotation recording once and draw it without the document locker when it holds
-                    // nothing that reads the document (images, text, shadings with lazily read data): almost always it is
-                    // plain graphics
                     lock (_panelDocument.DocumentLocker)
                     {
                         surface.Process(SaveStateCommand.Instance);

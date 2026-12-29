@@ -165,7 +165,7 @@ internal sealed class WpfPanelPages
 
     /// <summary>
     /// Requests the thumbnail of the page of <paramref name="pageVisual"/> as its placeholder while placeholders are
-    /// drawn, and releases it when they are not.
+    /// drawn, unless the page is requested whole, and releases it when they are not.
     /// </summary>
     private void UpdatePlaceholder(WpfPageVisual pageVisual)
     {
@@ -178,7 +178,7 @@ internal sealed class WpfPanelPages
         {
             ReleasePlaceholder(pageVisual);
         }
-        else if (pageVisual.PlaceholderRequest == null)
+        else if (pageVisual.PlaceholderRequest == null && !pageVisual.FramePage.IsRequestedWhole)
         {
             pageVisual.PlaceholderRequest = _context.Thumbnails.Request(pageVisual.FramePage.Page.PageNumber, PlaceholderTargetFactory);
             pageVisual.PlaceholderRequest.Ready += OnPlaceholderReady;

@@ -1,23 +1,22 @@
-using PdfPixel.Imaging.Processing.Pipeline;
-using PdfPixel.PdfPanel.Caching;
+using PdfPixel.Memory;
 using PdfPixel.PdfPanel.Scheduling;
+using System;
 
 namespace PdfPixel.PdfPanel.Rendering;
 
 /// <summary>
-/// A tile the tiler rasterized, on its way to the panel with the other tiles of its page's pass: where it lies and its
-/// pixels, returned to their pool once the panel has read them.
+/// A tile the tiler rasterized: where it lies and its content, returned to its pool when disposed. It reaches the panel
+/// with the other tiles of its page's pass, and the panel owns it from then on.
 /// </summary>
-internal sealed class PdfPageRasterizedTile
+internal sealed class PdfPageRasterizedTile : IDisposable
 {
     /// <summary>
-    /// Initializes the tile rasterized for <paramref name="requestTile"/>, its pixels <paramref name="raster"/>, a square
-    /// of the tile size.
+    /// Initializes the tile rasterized for <paramref name="requestTile"/> into <paramref name="content"/>, which it owns.
     /// </summary>
-    public PdfPageRasterizedTile(ContentUpdateTile requestTile, PdfPageRaster raster)
+    public PdfPageRasterizedTile(ContentUpdateTile requestTile, in PdfMemoryBlock content)
     {
         RequestTile = requestTile;
-        Raster = raster;
+        Content = content;
     }
 
     /// <summary>
@@ -26,12 +25,10 @@ internal sealed class PdfPageRasterizedTile
     public ContentUpdateTile RequestTile { get; }
 
     /// <summary>
-    /// Gets the raster holding the pixels of the tile.
+    /// Gets the pixels of the tile, without the overlay, in the layout of a target; valid until the tile is disposed.
     /// </summary>
-    public PdfPageRaster Raster { get; }
+    public PdfMemoryBlock Content { get; }
 
-    /// <summary>
-    /// Gets the pixels of the tile, valid until its raster is released.
-    /// </summary>
-    public PdfImageSamples Samples => Raster.Samples;
+    /// <inheritdoc />
+    public void Dispose() => Content.Dispose();
 }

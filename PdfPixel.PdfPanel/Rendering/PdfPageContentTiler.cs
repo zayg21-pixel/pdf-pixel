@@ -14,8 +14,6 @@ using PdfPixel.Snap;
 using PdfPixel.Snap.Rasterization;
 using System;
 using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace PdfPixel.PdfPanel.Rendering;
 
@@ -31,9 +29,8 @@ internal sealed class PdfPageContentTiler : IDisposable
     private const int SmallestTileSide = 64;
 
     private readonly PdfMemoryPool _memoryPool;
-    private readonly PdfMemoryBlock _tileBlock;
-    private readonly PdfImageSamples _tileSamples;
-    private readonly PdfSnapSurface _surface;
+    private readonly PdfSnapSurfaceParameters _surfaceParameters;
+    private readonly ILogger<PdfSnapSurface> _surfaceLogger;
     private bool _disposed;
 
     /// <summary>
@@ -42,7 +39,7 @@ internal sealed class PdfPageContentTiler : IDisposable
     /// <param name="panelDocument">Document whose pages are tiled.</param>
     /// <param name="tileSize">Edge length of a tile in device pixels.</param>
     /// <param name="channelOrder">Order of the channels of the tiles' pixels.</param>
-    /// <param name="surfaceParameters">Parameters of the Snap surface the tiles are rasterized on.</param>
+    /// <param name="surfaceParameters">Parameters of the Snap surfaces the tiles are rasterized on.</param>
     public PdfPageContentTiler(PdfPanelDocument panelDocument, int tileSize, PdfPanelTileChannelOrder channelOrder, PdfSnapSurfaceParameters surfaceParameters)
     {
         if (panelDocument == null)
@@ -54,16 +51,8 @@ internal sealed class PdfPageContentTiler : IDisposable
         ChannelOrder = channelOrder;
 
         _memoryPool = panelDocument.Document.MemoryPool;
-
-        PdfCommandExecutionContext initialContext = new(
-            new PdfCommandExecutionParameters(),
-            panelDocument.Document.OptionalContentProperties.GetDefaultStates(),
-            PdfAnnotationStates.Empty,
-            new PdfCancellationExecutionObserver(CancellationToken.None));
-
-        _tileBlock = _memoryPool.Rent(tileSize * tileSize * PdfPageRasterExtensions.RasterBytesPerPixel, (int)PdfPanelMemoryCategory.Surfaces);
-        _tileSamples = PdfPageRasterExtensions.CreateRasterSamples(_tileBlock.Segment, tileSize, tileSize, channelOrder);
-        _surface = new PdfSnapSurface(_tileSamples, surfaceParameters, initialContext, panelDocument.Document.LoggerFactory.CreateLogger<PdfSnapSurface>());
+        _surfaceParameters = surfaceParameters;
+        _surfaceLogger = panelDocument.Document.LoggerFactory.CreateLogger<PdfSnapSurface>();
     }
 
     /// <summary>
@@ -79,14 +68,14 @@ internal sealed class PdfPageContentTiler : IDisposable
     /// <summary>
     /// Rasterizes <paramref name="tile"/>, one of the tiles of <paramref name="page"/>, at <paramref name="scale"/> with
     /// <paramref name="settings"/>: <paramref name="pageGroup"/> over the paper and <paramref name="annotations"/> over
-    /// it, its images' decoded data kept with <paramref name="imageCacheParameters"/>, onto a raster rented from the
-    /// document's memory pool, which the caller owns.
+    /// it, its images' decoded data kept with <paramref name="imageCacheParameters"/>, straight into the content of the
+    /// tile, rented from the document's memory pool.
     /// </summary>
     /// <returns>
-    /// The raster, or <see langword="null"/> when the tile's observer cancelled the rasterization or the tiler is
-    /// disposed.
+    /// The content, which the caller owns, or <see langword="null"/> when the tile's observer cancelled the rasterization
+    /// or the tiler is disposed.
     /// </returns>
-    public PdfPageRaster? RasterizeTile(
+    public PdfMemoryBlock? RasterizeTile(
         ContentUpdatePage page,
         float scale,
         PdfPageTileSettings settings,
@@ -134,24 +123,27 @@ internal sealed class PdfPageContentTiler : IDisposable
                 return null;
             }
 
+            PdfMemoryBlock content = _memoryPool.Rent(tilePixels.Width * tilePixels.Height * PdfPageRasterExtensions.RasterBytesPerPixel, (int)PdfPanelMemoryCategory.TileContent);
+            var isRasterized = false;
+
             try
             {
-                DrawTile(executionContext, page.Page, pageGroup, annotations, scale, tilePixels);
+                DrawTile(content, executionContext, page.Page, pageGroup, annotations, scale, tilePixels);
+                isRasterized = !observer.IsCancelled;
             }
             catch (OperationCanceledException)
             {
-                return null;
+                isRasterized = false;
             }
-
-            if (observer.IsCancelled)
+            finally
             {
-                return null;
+                if (!isRasterized)
+                {
+                    content.Dispose();
+                }
             }
 
-            PdfPageRaster raster = PdfPageRaster.Rent(_memoryPool, tilePixels.Width, tilePixels.Height, ChannelOrder, PdfPanelMemoryCategory.Tiles);
-            _tileSamples.CopyRegion(new PdfIntegerRectangle(0, 0, tilePixels.Width, tilePixels.Height), raster.Samples);
-
-            return raster;
+            return isRasterized ? content : null;
         }
     }
 
@@ -330,11 +322,12 @@ internal sealed class PdfPageContentTiler : IDisposable
     }
 
     /// <summary>
-    /// Draws the tile at <paramref name="tilePixels"/> on the tile surface, from its top-left corner: the page group over
-    /// the paper and the static annotations over it, in the PDF coordinates of <paramref name="page"/>, clipped to the
-    /// tile. Called under the document locker.
+    /// Draws the tile at <paramref name="tilePixels"/> into <paramref name="content"/>: the page group over the paper and
+    /// the static annotations over it, in the PDF coordinates of <paramref name="page"/>, clipped to the tile. Called
+    /// under the document locker.
     /// </summary>
     private void DrawTile(
+        in PdfMemoryBlock content,
         PdfCommandExecutionContext executionContext,
         PdfPanelPage page,
         DrawGroupCommand pageGroup,
@@ -342,17 +335,16 @@ internal sealed class PdfPageContentTiler : IDisposable
         float scale,
         in PdfIntegerRectangle tilePixels)
     {
-        executionContext.ContentScopes.Reset();
-        _surface.Reset();
-        _surface.UpdateContext(executionContext);
+        PdfImageSamples samples = PdfPageRasterExtensions.CreateRasterSamples(content.Segment, tilePixels.Width, tilePixels.Height, ChannelOrder);
+        using PdfSnapSurface surface = new(samples, _surfaceParameters, executionContext, _surfaceLogger);
 
-        TransformToTile(_surface, tilePixels, scale);
-        _surface.Process(new ConcatMatrixCommand(page.PdfToPageMatrix));
-        _surface.Process(pageGroup);
+        TransformToTile(surface, tilePixels, scale);
+        surface.Process(new ConcatMatrixCommand(page.PdfToPageMatrix));
+        surface.Process(pageGroup);
 
         if (annotations != null)
         {
-            _surface.Process(new DrawGroupCommand(annotations));
+            surface.Process(new DrawGroupCommand(annotations));
         }
     }
 
@@ -378,10 +370,5 @@ internal sealed class PdfPageContentTiler : IDisposable
     }
 
     /// <inheritdoc />
-    public void Dispose()
-    {
-        _disposed = true;
-        _surface.Dispose();
-        _tileBlock.Dispose();
-    }
+    public void Dispose() => _disposed = true;
 }

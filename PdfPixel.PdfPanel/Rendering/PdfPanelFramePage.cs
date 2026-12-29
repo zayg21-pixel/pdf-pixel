@@ -74,6 +74,22 @@ public readonly struct PdfPanelFramePage
     public PdfSize RotatedSize => Page.GetRotatedSize(Rotation);
 
     /// <summary>
+    /// Gets whether the content of the whole page is requested, its part outside the panel included, so that it needs no
+    /// placeholder: the page fits the panel, or fits its width and is not much taller than wide.
+    /// </summary>
+    public bool IsRequestedWhole
+    {
+        get
+        {
+            PdfSize rotatedSize = RotatedSize;
+
+            return PanelBounds.Width <= PdfSnapGrid.SnapToWholePixel(Frame.PanelSize.Width)
+                && (PanelBounds.Height <= PdfSnapGrid.SnapToWholePixel(Frame.PanelSize.Height)
+                    || rotatedSize.Height <= rotatedSize.Width * MaximumWholePageRatio);
+        }
+    }
+
+    /// <summary>
     /// Gets the whole panel pixels the page is drawn on, those outside the panel included.
     /// </summary>
     internal PdfRectangle PanelBounds { get; }
@@ -85,14 +101,14 @@ public readonly struct PdfPanelFramePage
         => PdfRectangle.Intersect(PanelBounds, PdfRectangle.FromLocationAndSize(0, 0, Frame.PanelSize.Width, Frame.PanelSize.Height));
 
     /// <summary>
-    /// Gets the part of the page whose content is requested, in content coordinates: the whole page when it fits the
-    /// panel, or fits its width and is not much taller than wide, otherwise <see cref="VisibleRegion"/>.
+    /// Gets the part of the page whose content is requested, in content coordinates: the whole page when
+    /// <see cref="IsRequestedWhole"/>, otherwise <see cref="VisibleRegion"/>.
     /// </summary>
     internal PdfRectangle RequestedRegion
     {
         get
         {
-            if (IsRequestedWhole())
+            if (IsRequestedWhole)
             {
                 return PdfRectangle.FromLocationAndSize(0, 0, Page.Size.Width, Page.Size.Height);
             }
@@ -124,15 +140,6 @@ public readonly struct PdfPanelFramePage
         }
 
         return ContentToPanel.Invert().PostConcat(GetContentToPage(normalizedRotation));
-    }
-
-    private bool IsRequestedWhole()
-    {
-        PdfSize rotatedSize = RotatedSize;
-
-        return PanelBounds.Width <= PdfSnapGrid.SnapToWholePixel(Frame.PanelSize.Width)
-            && (PanelBounds.Height <= PdfSnapGrid.SnapToWholePixel(Frame.PanelSize.Height)
-                || rotatedSize.Height <= rotatedSize.Width * MaximumWholePageRatio);
     }
 
     private PdfMatrix GetContentToPage(int normalizedRotation)

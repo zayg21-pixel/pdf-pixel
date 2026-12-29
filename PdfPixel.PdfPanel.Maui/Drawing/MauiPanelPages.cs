@@ -102,8 +102,8 @@ internal sealed class MauiPanelPages : IDrawable
     }
 
     /// <summary>
-    /// Requests the placeholders of the pages that became visible and releases those of the pages that left, or all of
-    /// them when <paramref name="placeholderMode"/> shows none.
+    /// Requests the placeholders of the visible pages that are not requested whole and releases those of the pages that
+    /// left, or all of them when <paramref name="placeholderMode"/> shows none.
     /// </summary>
     private void UpdatePlaceholders(PdfPanelContext context, PdfPanelThumbnailPlaceholderMode placeholderMode)
     {
@@ -116,7 +116,7 @@ internal sealed class MauiPanelPages : IDrawable
                 int visiblePageNumber = framePage.Page.PageNumber;
                 visiblePageNumbers.Add(visiblePageNumber);
 
-                if (!_placeholders.ContainsKey(visiblePageNumber))
+                if (!framePage.IsRequestedWhole && !_placeholders.ContainsKey(visiblePageNumber))
                 {
                     _placeholders.Add(visiblePageNumber, context.Thumbnails.Request(visiblePageNumber, _targetFactory));
                 }

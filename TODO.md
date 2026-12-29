@@ -30,7 +30,3 @@ Open items by project. Levels in brackets are the ones given in the code comment
 ## PdfPixel.Snap
 
 - Separations preview: turn individual color components (process and spot) on and off
-
-## PdfPixel.PdfPanel
-
-- [MEDIUM] Draw dynamic annotations without the document locker when their recording reads nothing from the document ([PdfPanelTiles.cs](PdfPixel.PdfPanel/Rendering/PdfPanelTiles.cs))

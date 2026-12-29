@@ -29,9 +29,9 @@ internal sealed class WebPlaceholders
     }
 
     /// <summary>
-    /// Requests the thumbnails of the pages that became visible in <paramref name="context"/> unless
+    /// Requests the thumbnails of the visible pages of <paramref name="context"/> that are not requested whole, unless
     /// <paramref name="placeholderMode"/> is <see cref="PdfPanelThumbnailPlaceholderMode.None"/>, and disposes the
-    /// requests of the other pages.
+    /// requests of the pages that left.
     /// </summary>
     public void Update(PdfPanelContext context, PdfPanelThumbnailPlaceholderMode placeholderMode)
     {
@@ -44,7 +44,7 @@ internal sealed class WebPlaceholders
                 int visiblePageNumber = page.Page.PageNumber;
                 visiblePageNumbers.Add(visiblePageNumber);
 
-                if (!_requests.ContainsKey(visiblePageNumber))
+                if (!page.IsRequestedWhole && !_requests.ContainsKey(visiblePageNumber))
                 {
                     PdfPanelThumbnailRequest request = context.Thumbnails.Request(visiblePageNumber, _targetFactory);
                     request.Ready += _ready;
