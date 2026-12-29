@@ -201,7 +201,7 @@ public sealed partial class PdfSnapSurface
             SnapLayer group = textObject.Group;
             SnapLayer parent = textObject.Parent;
             PdfIntegerRectangle bounds = group.ElementBounds;
-            SnapColorConverter? converter = parent.GetGroupConverter(group, DefaultGroupPaint);
+            SnapColorConverter? converter = parent.GetGroupConverter(group, DefaultGroupPaint, visibleColorants: null);
             Span<SnapCoverageRun> rowRuns = stackalloc SnapCoverageRun[1];
             rowRuns[0] = new SnapCoverageRun(bounds.Left, bounds.Width, isFull: true);
 

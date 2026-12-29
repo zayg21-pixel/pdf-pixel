@@ -147,7 +147,7 @@ internal static class AnalyzeCommand
 
             // The samples are this page's output rather than something the document holds on to; the
             // enumerator keeps them until the next page, so they are left out of the memory held.
-            long outputBytes = renderedPage.Samples.Pixels.Length;
+            long outputBytes = renderedPage.Samples.Span.Length;
 
             PageMemory? pageMemory = null;
 

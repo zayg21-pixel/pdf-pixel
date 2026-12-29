@@ -15,7 +15,7 @@ namespace PdfPixel.Color.Transform;
 /// </summary>
 public static class PdfColorTransformFactory
 {
-    private static readonly PdfNamedColorant[] NoSpotColorants = [];
+    private static readonly PdfString[] NoNamedColorants = [];
 
     private static readonly Vector4 RgbGrayWeights = new(0.3f, 0.59f, 0.11f, 0f);
     private static readonly Vector4 CmykGrayWeights = new(0.3f, 0.59f, 0.11f, 1f);
@@ -77,19 +77,20 @@ public static class PdfColorTransformFactory
     /// <summary>
     /// Returns the target components the colorants of a Separation or DeviceN space paint directly, or
     /// <see langword="null"/> when its tints convert through the alternate space (ISO 32000-2 8.6.6.4, 8.6.6.5, 11.7.3).
-    /// Process colorants paint directly only into a DeviceCMYK or ICC CMYK target (11.7.2).
+    /// Process colorants the target does not name paint directly only into a DeviceCMYK or ICC CMYK target (11.7.2).
     /// </summary>
     /// <param name="sourceColorSpace">The color space of the colors painted.</param>
     /// <param name="targetColorSpace">
     /// The color space the colors are painted into, a device color space only when it is a device color.
     /// </param>
-    /// <param name="targetSpotColorants">
-    /// The spot colorants of the target, painted after its components; a source spot colorant paints the one of its name.
+    /// <param name="targetNamedColorants">
+    /// The names of the colorants the target holds after its components; a source colorant paints the one of its name,
+    /// a process colorant too.
     /// </param>
     public static PdfColorantMapping? GetColorantMapping(
         PdfColorSpaceConverter sourceColorSpace,
         PdfColorSpaceConverter targetColorSpace,
-        IReadOnlyList<PdfNamedColorant> targetSpotColorants)
+        IReadOnlyList<PdfString> targetNamedColorants)
     {
         if (sourceColorSpace == null)
         {
@@ -101,15 +102,44 @@ public static class PdfColorTransformFactory
             throw new ArgumentNullException(nameof(targetColorSpace));
         }
 
-        if (targetSpotColorants == null)
+        if (targetNamedColorants == null)
         {
-            throw new ArgumentNullException(nameof(targetSpotColorants));
+            throw new ArgumentNullException(nameof(targetNamedColorants));
         }
 
         bool targetIsCmyk = IsCmyk(targetColorSpace);
-        TargetColorants target = new(targetColorSpace.Components, targetIsCmyk, targetSpotColorants);
+        TargetColorants target = new(targetColorSpace.Components, targetIsCmyk, targetNamedColorants);
 
         return MapColorants(sourceColorSpace.Colorants, target);
+    }
+
+    /// <summary>
+    /// Returns the target component the colorant <paramref name="name"/> paints directly, or <see langword="null"/> when
+    /// the target has none for it.
+    /// </summary>
+    /// <param name="name">The name of the colorant.</param>
+    /// <param name="targetColorSpace">
+    /// The color space painted into; Cyan, Magenta, Yellow and Black name the components of a CMYK one.
+    /// </param>
+    /// <param name="targetNamedColorants">The names of the colorants the target holds after its components.</param>
+    public static int? FindColorantComponent(
+        in PdfString name,
+        PdfColorSpaceConverter targetColorSpace,
+        IReadOnlyList<PdfString> targetNamedColorants)
+    {
+        if (targetColorSpace == null)
+        {
+            throw new ArgumentNullException(nameof(targetColorSpace));
+        }
+
+        if (targetNamedColorants == null)
+        {
+            throw new ArgumentNullException(nameof(targetNamedColorants));
+        }
+
+        TargetColorants target = new(targetColorSpace.Components, IsCmyk(targetColorSpace), targetNamedColorants);
+
+        return FindTargetIndex(name, GetProcessColorantIndex(name.AsEnum<PdfColorant>()), target);
     }
 
     /// <summary>
@@ -387,7 +417,7 @@ public static class PdfColorTransformFactory
     /// </summary>
     private static PdfColorantMapping? GetProcessColorantMapping(PdfColorSpaceConverter sourceColorSpace, bool targetIsCmyk)
     {
-        TargetColorants target = new(PdfDeviceCmykColorSpaceConverter.Instance.Components, targetIsCmyk, NoSpotColorants);
+        TargetColorants target = new(PdfDeviceCmykColorSpaceConverter.Instance.Components, targetIsCmyk, NoNamedColorants);
 
         return MapColorants(sourceColorSpace.Colorants, target);
     }
@@ -429,21 +459,37 @@ public static class PdfColorTransformFactory
 
     private static int? GetTargetIndex(PdfNamedColorant colorant, in TargetColorants target)
     {
-        int? targetIndex = null;
+        int? processIndex = GetProcessColorantIndex(colorant.Colorant);
+        PdfString? name = null;
 
         if (colorant.IsSpot)
         {
-            for (int spotIndex = 0; spotIndex < target.SpotColorants.Count && targetIndex == null; spotIndex++)
+            name = colorant.Name;
+        }
+        else if (processIndex != null)
+        {
+            // An NChannel space may name a process colorant differently.
+            name = colorant.Colorant.AsPdfString();
+        }
+
+        return FindTargetIndex(name, processIndex, target);
+    }
+
+    private static int? FindTargetIndex(PdfString? name, int? processIndex, in TargetColorants target)
+    {
+        int? targetIndex = null;
+
+        for (int namedIndex = 0; namedIndex < target.NamedColorants.Count && targetIndex == null; namedIndex++)
+        {
+            if (target.NamedColorants[namedIndex] == name)
             {
-                if (target.SpotColorants[spotIndex].Name == colorant.Name)
-                {
-                    targetIndex = target.ComponentCount + spotIndex;
-                }
+                targetIndex = target.ComponentCount + namedIndex;
             }
         }
-        else if (target.HasProcessColorants)
+
+        if (targetIndex == null && target.HasProcessColorants)
         {
-            targetIndex = GetProcessColorantIndex(colorant.Colorant);
+            targetIndex = processIndex;
         }
 
         return targetIndex;
@@ -548,17 +594,17 @@ public static class PdfColorTransformFactory
     /// </summary>
     private readonly struct TargetColorants
     {
-        public TargetColorants(int componentCount, bool hasProcessColorants, IReadOnlyList<PdfNamedColorant> spotColorants)
+        public TargetColorants(int componentCount, bool hasProcessColorants, IReadOnlyList<PdfString> namedColorants)
         {
             ComponentCount = componentCount;
             HasProcessColorants = hasProcessColorants;
-            SpotColorants = spotColorants;
+            NamedColorants = namedColorants;
         }
 
         public int ComponentCount { get; }
 
         public bool HasProcessColorants { get; }
 
-        public IReadOnlyList<PdfNamedColorant> SpotColorants { get; }
+        public IReadOnlyList<PdfString> NamedColorants { get; }
     }
 }

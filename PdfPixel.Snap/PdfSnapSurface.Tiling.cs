@@ -23,7 +23,7 @@ public sealed partial class PdfSnapSurface
     {
         PdfTiling tiling = pattern.Tiling;
 
-        if ((pattern.Recording.Features & (PdfRecordingFeatures.NonNormalBlendMode | PdfRecordingFeatures.Overprint)) != 0
+        if (!IgnoresBackdrop(pattern.Recording)
             || tiling.XStep <= 0
             || tiling.YStep <= 0)
         {

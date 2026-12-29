@@ -1,5 +1,6 @@
 using PdfPixel.Color.Transform;
 using PdfPixel.Functions;
+using PdfPixel.Objects;
 using System.Collections.Generic;
 
 namespace PdfPixel.Color.ColorSpace;
@@ -9,6 +10,36 @@ namespace PdfPixel.Color.ColorSpace;
 /// </summary>
 public abstract class PdfTintColorSpaceConverter : PdfColorSpaceConverter
 {
+    /// <summary>
+    /// The name of the cyan process colorant.
+    /// </summary>
+    public static readonly PdfString CyanColorantName = PdfColorant.Cyan.AsPdfString();
+
+    /// <summary>
+    /// The name of the magenta process colorant.
+    /// </summary>
+    public static readonly PdfString MagentaColorantName = PdfColorant.Magenta.AsPdfString();
+
+    /// <summary>
+    /// The name of the yellow process colorant.
+    /// </summary>
+    public static readonly PdfString YellowColorantName = PdfColorant.Yellow.AsPdfString();
+
+    /// <summary>
+    /// The name of the black process colorant.
+    /// </summary>
+    public static readonly PdfString BlackColorantName = PdfColorant.Black.AsPdfString();
+
+    /// <summary>
+    /// The name that stands for every colorant at once (ISO 32000-2 8.6.6.4).
+    /// </summary>
+    public static readonly PdfString AllColorantName = PdfColorant.All.AsPdfString();
+
+    /// <summary>
+    /// The name that stands for no colorant: painting in it marks nothing (ISO 32000-2 8.6.6.4).
+    /// </summary>
+    public static readonly PdfString NoneColorantName = PdfColorant.None.AsPdfString();
+
     private protected PdfTintColorSpaceConverter(PdfColorSpaceConverter alternateSpace, PdfFunction tintTransform)
     {
         AlternateSpace = alternateSpace;

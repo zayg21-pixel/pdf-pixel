@@ -65,7 +65,8 @@ Rules, and what exists where the code does not show it. How something works belo
 
 - Apply overprint only where the blending space is CMYK; never simulate it in RGB.
 - Paint process colorants directly only into DeviceCMYK and ICC CMYK; in any other space, use the alternate.
-- Mix spot colorants only where the page group composes into the root.
+- Mix spot colorants only where the page group composes into the root, and never when the root names colorants: the page then keeps the root's list instead of its own.
+- Name the colorants of a root on the channels of its samples (`PdfImageChannel.Colorant`), never in the surface parameters.
 - Convert device colors through a `PdfDeviceColorMapping` on each side; never replace a device space with its profile.
 - Read device colors through `Default*`, then the nearest group with a CIE-based space of as many components, then the output intent, then the surface (11.7.2), though Acrobat ignores the group.
 - Return null for an absent color space, never a guessed device space.

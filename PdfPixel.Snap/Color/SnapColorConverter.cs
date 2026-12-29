@@ -30,9 +30,11 @@ internal sealed class SnapColorConverter
     private readonly bool _copiesSpotColorants;
     private readonly bool _paintsAllSpotColorants;
     private readonly float _unpaintedProcessValue;
+    private readonly ulong _hiddenComponents;
 
     public SnapColorConverter(in SnapColorConverterKey key, SnapSpotMixer? spotMixer)
     {
+        _hiddenComponents = key.HiddenComponents;
         int targetComponentCount = key.TargetColorSpace.Components;
         _processComponentCount = targetComponentCount;
         _componentCount = targetComponentCount + key.TargetSpotColorants.Count;
@@ -67,7 +69,7 @@ internal sealed class SnapColorConverter
         _paintsAllSpotColorants = key.SourceColorSpace is PdfTintColorSpaceConverter { PaintsAllColorants: true };
         _unpaintedProcessValue = (key.TargetColorSpace.GetBlendingColorModel() == SnapBlendingColorModel.Cmyk) ? 0f : 1f;
 
-        PdfColorantMapping? mapping = PdfColorTransformFactory.GetColorantMapping(key.SourceColorSpace, key.TargetColorSpace, key.TargetSpotColorants.Colorants);
+        PdfColorantMapping? mapping = PdfColorTransformFactory.GetColorantMapping(key.SourceColorSpace, key.TargetColorSpace, key.TargetSpotColorants.Names);
 
         if (mapping == null)
         {
@@ -207,11 +209,35 @@ internal sealed class SnapColorConverter
             Span<byte> mixerBuffer = buffer.Slice(vectorsLength + runIndexesLength + runColorsLength);
             int runCount = CollectRuns(source, sourceStride, sourceComponentCount, count, runColors, runIndexes);
 
+            if (_hiddenComponents != 0)
+            {
+                ClearHiddenComponents(runColors, runCount);
+            }
+
             ConvertColors(runColors, destination, runCount, vectors, mixerBuffer);
 
             if (runCount < count)
             {
                 SpreadRuns(destination, _componentCount, runIndexes, count);
+            }
+        }
+    }
+
+    private void ClearHiddenComponents(in Span<float> colors, int count)
+    {
+        int componentCount = SourceComponentCount;
+
+        for (int component = 0; component < componentCount; component++)
+        {
+            if ((_hiddenComponents & (1ul << component)) != 0)
+            {
+                ref float value = ref Unsafe.Add(ref MemoryMarshal.GetReference(colors), component);
+
+                for (int index = 0; index < count; index++)
+                {
+                    value = 0;
+                    value = ref Unsafe.Add(ref value, componentCount);
+                }
             }
         }
     }
@@ -537,7 +563,11 @@ internal sealed class SnapColorConverter
         return unpaintedComponents;
     }
 
-    private static ulong GetComponentBits(int firstComponent, int endComponent)
+    /// <summary>
+    /// Returns the components from <paramref name="firstComponent"/> up to <paramref name="endComponent"/>, one bit each
+    /// from bit 0.
+    /// </summary>
+    public static ulong GetComponentBits(int firstComponent, int endComponent)
     {
         ulong bits = 0;
 

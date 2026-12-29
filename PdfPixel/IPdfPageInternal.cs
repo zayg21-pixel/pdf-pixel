@@ -12,6 +12,11 @@ namespace PdfPixel;
 internal interface IPdfPageInternal : IPdfPage, IPdfContentHost
 {
     /// <summary>
+    /// Resources of the page.
+    /// </summary>
+    new PdfResourceNode Resources { get; }
+
+    /// <summary>
     /// Page resources snapshot used to resolve inheritable attributes.
     /// </summary>
     PdfPageResources PageResources { get; }

@@ -18,15 +18,16 @@ Open items by project. Levels in brackets are the ones given in the code comment
 - [LOW] Old-style lossless JPEG, JPEGProc 14 ([TiffRowDecoder.Validation.cs](PdfPixel.Tiff/TiffRowDecoder.Validation.cs))
 - [LOW] Planar YCbCr with subsampled chroma ([TiffRowDecoder.Validation.cs](PdfPixel.Tiff/TiffRowDecoder.Validation.cs))
 
+## Export
+
+- PNG as an extension method of `PdfImageSamples`, in place of `PdfImageSamplesPngEncoder`
+- PWG Raster as an extension method of `PdfImageSamples`: sRGB, gray and CMYK
+- PSD as an extension method of `PdfImageSamples`: gray, RGB and CMYK, with spot colorants as named channels and their display colors
+
 ## Printing
 
-- Snap export target: the root keeps the color components of the page, spots included, instead of mixing the spots
-- Public ink list of a page: name and display color of each component, in channel order, available before the surface is created
-- Choice of components: all inks of the page, or only those the device has, the other spots mixed
-- PWG Raster writer over the export target (8 and 16 bits; sRGB, gray, CMYK, DeviceN)
-- IPP Everywhere client: read the printer's capabilities, stream the pages
-- Test: a page with spots drawn onto a root with the same spots
+Printing on a device through the API of the platform, implemented by each panel.
 
-## PdfPixel.Snap
-
-- Separations preview: turn individual color components (process and spot) on and off
+- WPF: Windows printing
+- MAUI: Android printing
+- Web: browser printing

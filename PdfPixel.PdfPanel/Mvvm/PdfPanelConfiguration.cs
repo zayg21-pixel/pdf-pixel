@@ -1,5 +1,6 @@
 using PdfPixel.Color;
 using PdfPixel.Color.Paint;
+using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.PdfPanel.Content;
 using PdfPixel.PdfPanel.Layout;
@@ -46,7 +47,7 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
     private PdfIntegerSize _thumbnailRenderMaximumSize = PdfPanelThumbnails.DefaultRenderMaximumSize;
     private PdfPanelThumbnailPlaceholderMode _thumbnailPlaceholderMode = DefaultThumbnailPlaceholderMode;
     private bool _antialias = PdfPanelTileRequests.DefaultAntialias;
-    private bool _applyOverprint = PdfPanelTileRequests.DefaultApplyOverprint;
+    private PdfColorantSeparation _colorantSeparation = PdfPanelTileRequests.DefaultColorantSeparation;
     private bool _applyTransferFunction = PdfPanelTileRequests.DefaultApplyTransferFunction;
     private int _tileSize = PdfPanelTileRequests.DefaultTileSize;
     private TimeSpan _scrollContentUpdateDelay = PdfPanelTileRequests.DefaultScrollContentUpdateDelay;
@@ -282,12 +283,12 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Whether page content is drawn with overprint and spot colorants, as a press would print it.
+    /// When page content is drawn with overprint and spot colorants, as a press would print it.
     /// </summary>
-    public bool ApplyOverprint
+    public PdfColorantSeparation ColorantSeparation
     {
-        get => _applyOverprint;
-        set => SetProperty(ref _applyOverprint, value, nameof(ApplyOverprint));
+        get => _colorantSeparation;
+        set => SetProperty(ref _colorantSeparation, value, nameof(ColorantSeparation));
     }
 
     /// <summary>
@@ -396,7 +397,7 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
         context.Thumbnails.UsePageThumbnails = UsePageThumbnails;
         context.Thumbnails.RenderMaximumSize = ThumbnailRenderMaximumSize;
         context.TileRequests.Antialias = Antialias;
-        context.TileRequests.ApplyOverprint = ApplyOverprint;
+        context.TileRequests.ColorantSeparation = ColorantSeparation;
         context.TileRequests.ApplyTransferFunction = ApplyTransferFunction;
         context.TileRequests.TileSize = TileSize;
         context.TileRequests.ScrollContentUpdateDelay = ScrollContentUpdateDelay;

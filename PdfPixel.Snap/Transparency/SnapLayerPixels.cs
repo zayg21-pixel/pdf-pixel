@@ -24,17 +24,17 @@ internal sealed class SnapLayerPixels
     private float[] _readValues = [];
     private float[] _runValues = [];
 
-    public SnapLayerPixels(PdfImageSamples samples, in PdfIntegerRectangle bounds, int componentCount)
+    public SnapLayerPixels(PdfImageSamples samples, in PdfIntegerRectangle bounds, SnapLayerGroup group)
     {
         _samples = samples;
         _left = bounds.Left;
         _top = bounds.Top;
-        _pixelStride = componentCount + 1;
+        _pixelStride = group.ComponentCount + 1;
         _samplePixelBytes = samples.Channels.Count * samples.BitsPerComponent / BitsPerByte;
 
-        if (!IsNative(samples, componentCount))
+        if (!IsNative(samples, group))
         {
-            PdfImageSamples layerLayout = new(0, 0, PdfImageSampleFormat.Float, FloatBitsPerComponent, CreateLayerChannels(componentCount), isPremultiplied: true);
+            PdfImageSamples layerLayout = new(0, 0, PdfImageSampleFormat.Float, FloatBitsPerComponent, CreateLayerChannels(group), isPremultiplied: true);
 
             _readConverter = new PdfImageSamplesConverter(samples, layerLayout);
             _writeConverter = new PdfImageSamplesConverter(layerLayout, samples);
@@ -175,8 +175,10 @@ internal sealed class SnapLayerPixels
         return values.AsSpan(0, length);
     }
 
-    private static bool IsNative(PdfImageSamples samples, int componentCount)
+    private static bool IsNative(PdfImageSamples samples, SnapLayerGroup group)
     {
+        int componentCount = group.ComponentCount;
+
         if (samples.Format != PdfImageSampleFormat.Float
             || samples.BitsPerComponent != FloatBitsPerComponent
             || !samples.IsPremultiplied
@@ -187,7 +189,7 @@ internal sealed class SnapLayerPixels
 
         for (int component = 0; component < componentCount; component++)
         {
-            if (samples.Channels[component] != PdfImageChannel.Component(component))
+            if (samples.Channels[component] != GetLayerChannel(group, component))
             {
                 return false;
             }
@@ -197,19 +199,35 @@ internal sealed class SnapLayerPixels
     }
 
     /// <summary>
-    /// Returns the channels of a layer's own layout: its components, then alpha.
+    /// Returns the channels of the own layout of a layer of <paramref name="group"/>: the components of its color space,
+    /// its spot colorants, then alpha.
     /// </summary>
-    public static PdfImageChannel[] CreateLayerChannels(int componentCount)
+    public static PdfImageChannel[] CreateLayerChannels(SnapLayerGroup group)
     {
+        int componentCount = group.ComponentCount;
         var channels = new PdfImageChannel[componentCount + 1];
 
         for (int component = 0; component < componentCount; component++)
         {
-            channels[component] = PdfImageChannel.Component(component);
+            channels[component] = GetLayerChannel(group, component);
         }
 
         channels[componentCount] = PdfImageChannel.Alpha;
 
         return channels;
+    }
+
+    private static PdfImageChannel GetLayerChannel(SnapLayerGroup group, int component)
+    {
+        int processComponentCount = group.ColorSpace.Components;
+
+        if (component < processComponentCount)
+        {
+            return PdfImageChannel.Component(component);
+        }
+        else
+        {
+            return PdfImageChannel.Colorant(group.SpotColorants.Names[component - processComponentCount]);
+        }
     }
 }

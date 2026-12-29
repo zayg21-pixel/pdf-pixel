@@ -47,13 +47,13 @@ public static class PdfImageSamplesPngEncoder
         else if (channels.Count == 1)
         {
             info.ColorType = PngColorType.Grayscale;
-            pixels = samples.Pixels;
+            pixels = samples.Span;
             rowBytes = samples.RowBytes;
         }
         else if (channels.Count == RgbChannelCount)
         {
             info.ColorType = PngColorType.Truecolor;
-            pixels = samples.Pixels;
+            pixels = samples.Span;
             rowBytes = samples.RowBytes;
         }
         else if (channels.Count == RgbaChannelCount && IsOpaque(samples))
@@ -69,7 +69,7 @@ public static class PdfImageSamplesPngEncoder
         else if (channels.Count == RgbaChannelCount)
         {
             info.ColorType = PngColorType.TruecolorAlpha;
-            pixels = samples.Pixels;
+            pixels = samples.Span;
             rowBytes = samples.RowBytes;
         }
         else
@@ -88,7 +88,7 @@ public static class PdfImageSamplesPngEncoder
     /// </summary>
     private static byte[] ExpandAlpha(PdfImageSamples samples)
     {
-        ReadOnlySpan<byte> alpha = samples.Pixels;
+        ReadOnlySpan<byte> alpha = samples.Span;
         var pixels = new byte[alpha.Length * 2];
 
         for (int index = 0; index < alpha.Length; index++)
@@ -101,7 +101,7 @@ public static class PdfImageSamplesPngEncoder
 
     private static bool IsOpaque(PdfImageSamples samples)
     {
-        ReadOnlySpan<byte> pixels = samples.Pixels;
+        ReadOnlySpan<byte> pixels = samples.Span;
 
         for (int index = RgbaChannelCount - 1; index < pixels.Length; index += RgbaChannelCount)
         {
@@ -119,7 +119,7 @@ public static class PdfImageSamplesPngEncoder
     /// </summary>
     private static byte[] DropAlpha(PdfImageSamples samples)
     {
-        ReadOnlySpan<byte> source = samples.Pixels;
+        ReadOnlySpan<byte> source = samples.Span;
         int pixelCount = source.Length / RgbaChannelCount;
         var pixels = new byte[pixelCount * 3];
 

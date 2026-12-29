@@ -43,7 +43,12 @@ internal static class PdfUtilities
     {
         IReadOnlyList<int> pageNumbers = entry.Pages;
         string? password = entry.Password;
-        bool applyOverprint = entry.Overprint != false;
+        var colorantSeparation = PdfColorantSeparation.Automatic;
+
+        if (entry.Overprint == false)
+        {
+            colorantSeparation = PdfColorantSeparation.Never;
+        }
 
         if (!File.Exists(pdfPath))
         {
@@ -96,7 +101,7 @@ internal static class PdfUtilities
 
             // Optional content groups are the PDF's layers; the default states render every layer in its
             // default visibility state.
-            yield return (page.PageNumber, RenderPage(surfaceParameters, page, scale, width, height, pixels.Segment, document.OptionalContentProperties.GetDefaultStates(), applyOverprint));
+            yield return (page.PageNumber, RenderPage(surfaceParameters, page, scale, width, height, pixels.Segment, document.OptionalContentProperties.GetDefaultStates(), colorantSeparation));
         }
     }
 
@@ -108,7 +113,7 @@ internal static class PdfUtilities
         int height,
         in Memory<byte> pixels,
         PdfOptionalContentStates optionalContentStates,
-        bool applyOverprint)
+        PdfColorantSeparation colorantSeparation)
     {
         // Lets a long-running render be cancelled cooperatively; CancellationToken.None never cancels.
         IPdfExecutionObserver executionObserver = new PdfCancellationExecutionObserver(CancellationToken.None);
@@ -116,7 +121,7 @@ internal static class PdfUtilities
         PdfCommandExecutionParameters executionParameters = new()
         {
             OutputIntent = page.GetOutputIntentColorSpace(),
-            ApplyOverprint = applyOverprint
+            ColorantSeparation = colorantSeparation
         };
 
         // Bundles the rendering options and the objects above into the state every drawing command

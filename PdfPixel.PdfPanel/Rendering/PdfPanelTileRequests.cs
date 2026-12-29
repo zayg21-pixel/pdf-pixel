@@ -1,4 +1,5 @@
 using PdfPixel.Annotations;
+using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging;
 using PdfPixel.OptionalContent;
@@ -18,7 +19,7 @@ namespace PdfPixel.PdfPanel.Rendering;
 public sealed class PdfPanelTileRequests : IDisposable
 {
     internal const bool DefaultAntialias = true;
-    internal const bool DefaultApplyOverprint = true;
+    internal const PdfColorantSeparation DefaultColorantSeparation = PdfColorantSeparation.Automatic;
     internal const bool DefaultApplyTransferFunction = true;
     internal const int DefaultTileSize = 512;
     internal const PdfPanelTileChannelOrder DefaultTileChannelOrder = PdfPanelTileChannelOrder.Rgba;
@@ -49,9 +50,9 @@ public sealed class PdfPanelTileRequests : IDisposable
     public bool Antialias { get; set; } = DefaultAntialias;
 
     /// <summary>
-    /// If true - page content is drawn with overprint and spot colorants, as a press would print it.
+    /// When page content is drawn with overprint and spot colorants, as a press would print it.
     /// </summary>
-    public bool ApplyOverprint { get; set; } = DefaultApplyOverprint;
+    public PdfColorantSeparation ColorantSeparation { get; set; } = DefaultColorantSeparation;
 
     /// <summary>
     /// If true - page content is drawn with the transfer functions it sets.
@@ -133,7 +134,7 @@ public sealed class PdfPanelTileRequests : IDisposable
             PdfAnnotationStates? annotationStates = PdfPanelAnnotations.CreateStaticStates(frame.Pages[pageIndex]);
             pageSettings[pageIndex] = new PdfPageTileSettings(
                 Antialias,
-                ApplyOverprint,
+                ColorantSeparation,
                 ApplyTransferFunction,
                 optionalContentStates,
                 annotationStates);
@@ -179,7 +180,7 @@ public sealed class PdfPanelTileRequests : IDisposable
             TileSize,
             TileChannelOrder,
             Antialias,
-            ApplyOverprint,
+            ColorantSeparation,
             ApplyTransferFunction,
             CreateImageCacheParameters(),
             optionalContentStates,
@@ -248,7 +249,7 @@ public sealed class PdfPanelTileRequests : IDisposable
 
         PdfPageTileSettings previousSettings = new(
             requestPage.Settings.Antialias,
-            requestPage.Settings.ApplyOverprint,
+            requestPage.Settings.ColorantSeparation,
             requestPage.Settings.ApplyTransferFunction,
             requestPage.Settings.OptionalContentStates,
             previousStates);
@@ -278,7 +279,7 @@ public sealed class PdfPanelTileRequests : IDisposable
             && request.TileSize == TileSize
             && request.TileChannelOrder == TileChannelOrder
             && request.Antialias == Antialias
-            && request.ApplyOverprint == ApplyOverprint
+            && request.ColorantSeparation == ColorantSeparation
             && request.ApplyTransferFunction == ApplyTransferFunction
             && request.ImageCacheParameters.TileCacheCapacity == ImageTileCacheCapacity
             && request.ImageCacheParameters.WholeImageCacheCapacity == WholeImageCacheCapacity

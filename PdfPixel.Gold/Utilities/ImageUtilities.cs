@@ -62,8 +62,8 @@ internal static class ImageUtilities
     /// </summary>
     public static int CountDifferentPixels(PdfImageSamples golden, PdfImageSamples rendered)
     {
-        ReadOnlySpan<byte> goldenPixels = golden.Pixels;
-        ReadOnlySpan<byte> renderedPixels = rendered.Pixels;
+        ReadOnlySpan<byte> goldenPixels = golden.Span;
+        ReadOnlySpan<byte> renderedPixels = rendered.Span;
 
         if (goldenPixels.SequenceEqual(renderedPixels))
         {
@@ -89,8 +89,8 @@ internal static class ImageUtilities
     /// </summary>
     public static PdfImageSamples CreateDiffImage(PdfImageSamples golden, PdfImageSamples rendered)
     {
-        ReadOnlySpan<byte> goldenPixels = golden.Pixels;
-        ReadOnlySpan<byte> renderedPixels = rendered.Pixels;
+        ReadOnlySpan<byte> goldenPixels = golden.Span;
+        ReadOnlySpan<byte> renderedPixels = rendered.Span;
         PdfImageSamples diff = CreateRgbaSamples(golden.Width, golden.Height);
 
         for (int row = 0; row < diff.Height; row++)

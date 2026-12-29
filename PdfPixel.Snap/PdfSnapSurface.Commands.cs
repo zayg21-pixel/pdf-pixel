@@ -94,7 +94,17 @@ public sealed partial class PdfSnapSurface
             case PdfCommandKind.DrawGroup:
             {
                 var groupCommand = (DrawGroupCommand)command;
-                DrawGroup(groupCommand, ApplyGroupPaint(groupCommand.Paint));
+                PdfPaint paint = ApplyGroupPaint(groupCommand.Paint);
+
+                if (groupCommand.Group.IsRoot)
+                {
+                    DrawPageGroup(groupCommand, paint);
+                }
+                else
+                {
+                    DrawGroup(groupCommand, paint);
+                }
+
                 break;
             }
             case PdfCommandKind.DrawType3Text:

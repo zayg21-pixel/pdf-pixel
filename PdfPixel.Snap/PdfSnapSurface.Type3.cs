@@ -159,7 +159,7 @@ public sealed partial class PdfSnapSurface
     /// </summary>
     private bool ComposesAsIsolatedGroup(PdfCommandRecorder recording, SnapLayer target)
     {
-        return (recording.Features & (PdfRecordingFeatures.NonNormalBlendMode | PdfRecordingFeatures.Overprint)) == 0
+        return IgnoresBackdrop(recording)
             && _state.SoftMask == null
             && (_state.Clip == null || _state.Clip.IsRectangle)
             && !target.ReadsGroupShape

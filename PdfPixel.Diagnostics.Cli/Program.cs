@@ -16,6 +16,7 @@ using PdfPixel.Encryption;
 using PdfPixel.Imaging.Encoding;
 using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
+using PdfPixel.Objects;
 using PdfPixel.Snap;
 
 namespace PdfPixel.Diagnostics;
@@ -97,6 +98,16 @@ internal sealed class Program
             Description = "Renders only a centered square of this many pixels of the scaled page, the way a viewer draws its visible area."
         };
 
+        Option<bool> listColorantsOption = new("--list-colorants")
+        {
+            Description = "Prints the colorants of each page in range, without rendering."
+        };
+
+        Option<string[]> colorantOption = new("--colorant")
+        {
+            Description = "Name of a colorant to show, as --list-colorants prints it; repeat it for more. The others are left out. Shows all by default."
+        };
+
         RootCommand rootCommand = new("Records and replays a PDF page, reporting decode and rasterization timings.")
         {
             pdfArgument,
@@ -110,7 +121,9 @@ internal sealed class Program
             passwordOption,
             profileOption,
             textOnlyOption,
-            viewportOption
+            viewportOption,
+            listColorantsOption,
+            colorantOption
         };
 
         rootCommand.SetAction(parseResult =>
@@ -127,7 +140,9 @@ internal sealed class Program
                 parseResult.GetValue(passwordOption),
                 parseResult.GetValue(profileOption),
                 parseResult.GetValue(textOnlyOption),
-                parseResult.GetValue(viewportOption));
+                parseResult.GetValue(viewportOption),
+                parseResult.GetValue(listColorantsOption),
+                parseResult.GetValue(colorantOption) ?? []);
 
             return 0;
         });
@@ -147,7 +162,9 @@ internal sealed class Program
         string? password,
         ProfileMode profile,
         bool textOnly,
-        int? viewport)
+        int? viewport,
+        bool listColorants,
+        string[] colorantNames)
     {
         if (pdfFile == null)
         {
@@ -183,6 +200,12 @@ internal sealed class Program
             return;
         }
 
+        if (listColorants)
+        {
+            ListColorants(reader, pdfPath, firstPage, lastPage, password);
+            return;
+        }
+
         // Per-page timings of every iteration, indexed [page - firstPage][iteration], for the per-page summary.
         double[][] recordMilliseconds = new double[lastPage - firstPage + 1][];
         double[][] renderMilliseconds = new double[lastPage - firstPage + 1][];
@@ -215,6 +238,7 @@ internal sealed class Program
                     profile,
                     textOnly,
                     viewport,
+                    colorantNames,
                     recordMilliseconds,
                     renderMilliseconds);
 
@@ -261,6 +285,23 @@ internal sealed class Program
         return document.Pages.Count;
     }
 
+    // Prints the names --colorant takes: Cyan, Magenta, Yellow and Black, then the page's spot colorants.
+    private static void ListColorants(PdfDocumentReader reader, string pdfPath, int firstPage, int lastPage, string? password)
+    {
+        using MemoryStream documentStream = new(File.ReadAllBytes(pdfPath));
+        using IPdfDocument document = reader.Read(documentStream, request => (request.Reason == PdfCredentialRequestReason.CredentialRequired && password != null) ? new PdfPasswordCredential(password) : null);
+
+        for (int pageNumber = firstPage; pageNumber <= lastPage; pageNumber++)
+        {
+            Console.WriteLine($"Page {pageNumber}:");
+
+            foreach (PdfImageChannel channel in PdfImageChannel.FromPage(document.Pages[pageNumber - 1]))
+            {
+                Console.WriteLine($"\t{channel}");
+            }
+        }
+    }
+
     private static void MeasureIteration(
         PdfDocumentReader reader,
         ILoggerFactory loggerFactory,
@@ -279,6 +320,7 @@ internal sealed class Program
         ProfileMode profile,
         bool textOnly,
         int? viewport,
+        string[] colorantNames,
         double[][] recordMilliseconds,
         double[][] renderMilliseconds)
     {
@@ -397,10 +439,19 @@ internal sealed class Program
                     bounds = new PdfIntegerRectangle(0, 0, 1, 1);
                 }
 
+                PdfCommandExecutionParameters executionParameters = new() { OutputIntent = page.GetOutputIntentColorSpace() };
+
+                // Colorants can only be left out while they are separate, before they are mixed into RGB.
+                if (colorantNames.Length > 0)
+                {
+                    executionParameters.ColorantSeparation = PdfColorantSeparation.Always;
+                    executionParameters.VisibleColorants = Array.ConvertAll(colorantNames, PdfString.FromString);
+                }
+
                 // Bundles the rendering options and the objects above into the state every drawing
                 // command reads from while the recordings are replayed.
                 PdfCommandExecutionContext executionContext = new(
-                    new PdfCommandExecutionParameters { OutputIntent = page.GetOutputIntentColorSpace() },
+                    executionParameters,
                     optionalContentStates,
                     PdfAnnotationStates.Empty,
                     executionObserver,

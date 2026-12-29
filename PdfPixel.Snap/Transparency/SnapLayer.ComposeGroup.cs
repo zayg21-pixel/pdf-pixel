@@ -1,10 +1,13 @@
 using PdfPixel.Color.Paint;
+using PdfPixel.Color.Transform;
 using PdfPixel.Geometry;
+using PdfPixel.Objects;
 using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Rasterization;
 using PdfPixel.Transparency;
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
 namespace PdfPixel.Snap.Transparency;
@@ -13,9 +16,10 @@ internal sealed partial class SnapLayer
 {
     /// <summary>
     /// Returns the converter for a closed <paramref name="group"/>'s colors and spot colorants into this layer's (11.7.2,
-    /// 11.7.3), or <see langword="null"/> when both match.
+    /// 11.7.3), leaving out the colorants <paramref name="visibleColorants"/> does not name when it is given, or
+    /// <see langword="null"/> when both match.
     /// </summary>
-    public SnapColorConverter? GetGroupConverter(SnapLayer group, PdfPaint paint)
+    public SnapColorConverter? GetGroupConverter(SnapLayer group, PdfPaint paint, IReadOnlyList<PdfString>? visibleColorants)
     {
         SnapColorConverter? converter = null;
 
@@ -24,10 +28,44 @@ internal sealed partial class SnapLayer
         {
             PdfPaint groupPaint = paint.WithColorSpace(group.ColorSpace);
 
-            converter = GetConverter(groupPaint, group.DeviceColorMapping, group.SpotColorants, transferFunction: null);
+            ulong hiddenComponents = 0;
+
+            if (visibleColorants != null)
+            {
+                hiddenComponents = group.GetHiddenComponents(visibleColorants);
+            }
+
+            converter = GetConverter(groupPaint, group.DeviceColorMapping, group.SpotColorants, transferFunction: null, hiddenComponents);
         }
 
         return converter;
+    }
+
+    /// <summary>
+    /// Returns the components holding a colorant <paramref name="visibleColorants"/> does not name, one bit each from
+    /// bit 0; the components of a color space other than CMYK hold no colorant.
+    /// </summary>
+    private ulong GetHiddenComponents(IReadOnlyList<PdfString> visibleColorants)
+    {
+        ulong visibleComponents = 0;
+        int firstColorant = 0;
+
+        if (ColorSpace.GetBlendingColorModel() != SnapBlendingColorModel.Cmyk)
+        {
+            firstColorant = ColorSpace.Components;
+        }
+
+        foreach (PdfString name in visibleColorants)
+        {
+            int? component = PdfColorTransformFactory.FindColorantComponent(name, ColorSpace, SpotColorants.Names);
+
+            if (component != null)
+            {
+                visibleComponents |= 1ul << component.Value;
+            }
+        }
+
+        return SnapColorConverter.GetComponentBits(firstColorant, _componentCount) & ~visibleComponents;
     }
 
     /// <summary>

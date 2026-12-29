@@ -19,7 +19,7 @@ public sealed partial class PdfSnapSurface
     private void DrawFillAndStroke<TElement>(TElement element, PdfPaint fillPaint, PdfPaint strokePaint)
         where TElement : ISnapFillStrokeElement
     {
-        if (fillPaint.Overprint && strokePaint.Overprint && fillPaint.Alpha == strokePaint.Alpha)
+        if (AppliesOverprint(fillPaint) && AppliesOverprint(strokePaint) && fillPaint.Alpha == strokePaint.Alpha)
         {
             if (_state.SoftMask == null && fillPaint.IsOpaqueNormal)
             {
@@ -36,7 +36,7 @@ public sealed partial class PdfSnapSurface
         }
         else if (_state.SoftMask == null
             && strokePaint.IsOpaqueNormal
-            && !strokePaint.Overprint
+            && !AppliesOverprint(strokePaint)
             && strokePaint.Pattern == null)
         {
             element.Draw(this, fillPaint);

@@ -1,8 +1,10 @@
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
+using PdfPixel.Objects;
 using PdfPixel.Snap.Clipping;
 using PdfPixel.Snap.Transparency;
 using System;
+using System.Collections.Generic;
 
 namespace PdfPixel.Snap;
 
@@ -18,16 +20,23 @@ internal sealed class SnapGraphicsState : IDisposable
         SnapLayer target,
         PdfDeviceColorMapping deviceColorMapping,
         PdfDeviceColorMapping contentColorMapping,
+        bool separatesColorants,
         PdfRectangle? visibleRegion)
-        : this(target, new SnapHost(saveCount: 0, PdfDeviceColorMapping.None, deviceColorMapping), contentColorMapping, visibleRegion)
+        : this(target, new SnapHost(saveCount: 0, PdfDeviceColorMapping.None, deviceColorMapping), contentColorMapping, separatesColorants, visibleRegion)
     {
     }
 
-    private SnapGraphicsState(SnapLayer target, SnapHost host, PdfDeviceColorMapping contentColorMapping, PdfRectangle? visibleRegion)
+    private SnapGraphicsState(
+        SnapLayer target,
+        SnapHost host,
+        PdfDeviceColorMapping contentColorMapping,
+        bool separatesColorants,
+        PdfRectangle? visibleRegion)
     {
         Target = target;
         Host = host;
         ContentColorMapping = contentColorMapping;
+        SeparatesColorants = separatesColorants;
         VisibleRegion = visibleRegion;
     }
 
@@ -57,6 +66,16 @@ internal sealed class SnapGraphicsState : IDisposable
     public PdfDeviceColorMapping ContentColorMapping { get; set; }
 
     /// <summary>
+    /// Gets or sets whether colorants are separated: the page keeps its spot colorants, and overprint is applied.
+    /// </summary>
+    public bool SeparatesColorants { get; set; }
+
+    /// <summary>
+    /// Gets or sets the names of the colorants shown of a page mixed into the target, or <see langword="null"/> for all.
+    /// </summary>
+    public IReadOnlyList<PdfString>? VisibleColorants { get; set; }
+
+    /// <summary>
     /// Returns the state a local drawing into <paramref name="target"/> starts in, its content starting at
     /// <paramref name="saveCount"/> saves: under <paramref name="deviceMatrix"/> and <paramref name="visibleRegion"/>,
     /// with no clip, tint, group paint or soft mask, as a host of its own with the pattern base and default color spaces
@@ -75,7 +94,7 @@ internal sealed class SnapGraphicsState : IDisposable
             PatternBase = Host.PatternBase,
             IsType3GlyphContent = Host.IsType3GlyphContent
         };
-        SnapGraphicsState state = new(target, host, contentColorMapping, visibleRegion) { DeviceMatrix = deviceMatrix };
+        SnapGraphicsState state = new(target, host, contentColorMapping, SeparatesColorants, visibleRegion) { DeviceMatrix = deviceMatrix };
 
         return state;
     }
@@ -106,11 +125,12 @@ internal sealed class SnapGraphicsState : IDisposable
     /// </summary>
     public SnapGraphicsState Clone()
     {
-        SnapGraphicsState copy = new(Target, Host, ContentColorMapping, VisibleRegion)
+        SnapGraphicsState copy = new(Target, Host, ContentColorMapping, SeparatesColorants, VisibleRegion)
         {
             DeviceMatrix = DeviceMatrix,
             Clip = Clip,
-            SoftMask = SoftMask
+            SoftMask = SoftMask,
+            VisibleColorants = VisibleColorants
         };
 
         return copy;

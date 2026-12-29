@@ -1,7 +1,9 @@
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
+using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Memory;
+using PdfPixel.Objects;
 using PdfPixel.Rendering;
 using PdfPixel.Snap.Clipping;
 using PdfPixel.Snap.Color;
@@ -9,6 +11,7 @@ using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Rasterization;
 using PdfPixel.Snap.Transparency;
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Snap;
@@ -26,6 +29,8 @@ public sealed partial class PdfSnapSurface
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => _state.Target.ComponentCount;
     }
+
+    internal IReadOnlyList<PdfString>? VisibleColorants => _state.VisibleColorants;
 
     /// <summary>
     /// Gets the pixels drawing can reach: the current group within the current clip.
@@ -119,13 +124,36 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
+    /// Returns whether <paramref name="paint"/> overprints: it asks to, and the colorants it is painted into are
+    /// separated.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool AppliesOverprint(PdfPaint paint) => _state.SeparatesColorants && paint.Overprint;
+
+    /// <summary>
+    /// Returns whether <paramref name="recording"/> composites the same over any backdrop: it neither blends with one nor
+    /// overprints it.
+    /// </summary>
+    private bool IgnoresBackdrop(PdfCommandRecorder recording)
+    {
+        var backdropFeatures = PdfRecordingFeatures.NonNormalBlendMode;
+
+        if (_state.SeparatesColorants)
+        {
+            backdropFeatures |= PdfRecordingFeatures.Overprint;
+        }
+
+        return (recording.Features & backdropFeatures) == 0;
+    }
+
+    /// <summary>
     /// Returns the target components an element painted in colors converted by <paramref name="converter"/> leaves to
     /// the backdrop (ISO 32000-2 11.7.4): when overprint is applied, those its colorants do not name.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private ulong GetKeptComponents(PdfPaint paint, SnapColorConverter converter)
     {
-        if (_executionContext.Parameters.ApplyOverprint && paint.Overprint)
+        if (AppliesOverprint(paint))
         {
             return converter.UnpaintedComponents;
         }
@@ -145,7 +173,7 @@ public sealed partial class PdfSnapSurface
         SnapColorConverter converter = GetTargetConverter(colorPaint);
         ulong keptComponents = GetKeptComponents(colorPaint, converter);
 
-        if (_executionContext.Parameters.ApplyOverprint && colorPaint.Overprint && colorPaint.OverprintMode == PdfOverprintMode.NonZero)
+        if (AppliesOverprint(colorPaint) && colorPaint.OverprintMode == PdfOverprintMode.NonZero)
         {
             keptComponents |= converter.GetZeroTintComponents(colorPaint.Color.Components.Span);
         }

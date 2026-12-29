@@ -19,7 +19,7 @@ internal readonly struct SnapGroupRowPainter : ISnapRowPainter
     {
         _surface = surface;
         _group = group;
-        _converter = surface.Target.GetGroupConverter(group, paint);
+        _converter = surface.Target.GetGroupConverter(group, paint, surface.VisibleColorants);
         _paint = paint;
     }
 

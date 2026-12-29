@@ -21,8 +21,10 @@ internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKe
         PdfTransferFunction? transferFunction,
         PdfColorSpaceConverter targetColorSpace,
         PdfDeviceColorMapping targetDeviceColorMapping,
-        SnapSpotColorants targetSpotColorants)
+        SnapSpotColorants targetSpotColorants,
+        ulong hiddenComponents)
     {
+        HiddenComponents = hiddenComponents;
         SourceColorSpace = sourceColorSpace;
         SourceDeviceColorMapping = sourceDeviceColorMapping;
         SourceSpotColorants = sourceSpotColorants;
@@ -65,6 +67,11 @@ internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKe
     public SnapSpotColorants TargetSpotColorants { get; }
 
     /// <summary>
+    /// Gets the components of the source taken as 0, spot colorants included, one bit each from bit 0.
+    /// </summary>
+    public ulong HiddenComponents { get; }
+
+    /// <summary>
     /// Gets whether the source's spot colorants are mixed into the target's process components: the source carries
     /// spot colorants the target does not keep as they are.
     /// </summary>
@@ -81,7 +88,8 @@ internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKe
             && ReferenceEquals(TransferFunction, other.TransferFunction)
             && ReferenceEquals(TargetColorSpace, other.TargetColorSpace)
             && TargetDeviceColorMapping.Equals(other.TargetDeviceColorMapping)
-            && TargetSpotColorants.Equals(other.TargetSpotColorants);
+            && TargetSpotColorants.Equals(other.TargetSpotColorants)
+            && HiddenComponents == other.HiddenComponents;
     }
 
     /// <inheritdoc />
@@ -101,6 +109,7 @@ internal readonly struct SnapColorConverterKey : IEquatable<SnapColorConverterKe
         hash.Add(RuntimeHelpers.GetHashCode(TargetColorSpace));
         hash.Add(TargetDeviceColorMapping);
         hash.Add(TargetSpotColorants);
+        hash.Add(HiddenComponents);
 
         return hash.ToHashCode();
     }

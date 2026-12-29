@@ -1,3 +1,4 @@
+using PdfPixel.Commands;
 using PdfPixel.Imaging;
 using PdfPixel.OptionalContent;
 using PdfPixel.PdfPanel.Rendering;
@@ -18,7 +19,7 @@ internal sealed class ContentUpdateRequest
         int tileSize,
         PdfPanelTileChannelOrder tileChannelOrder,
         bool antialias,
-        bool applyOverprint,
+        PdfColorantSeparation colorantSeparation,
         bool applyTransferFunction,
         PdfImageCacheParameters imageCacheParameters,
         PdfOptionalContentStates optionalContentStates,
@@ -29,7 +30,7 @@ internal sealed class ContentUpdateRequest
         TileSize = tileSize;
         TileChannelOrder = tileChannelOrder;
         Antialias = antialias;
-        ApplyOverprint = applyOverprint;
+        ColorantSeparation = colorantSeparation;
         ApplyTransferFunction = applyTransferFunction;
         ImageCacheParameters = imageCacheParameters;
         OptionalContentStates = optionalContentStates;
@@ -62,9 +63,9 @@ internal sealed class ContentUpdateRequest
     public bool Antialias { get; }
 
     /// <summary>
-    /// Whether the tiles are rasterized with overprint and spot colorants.
+    /// When the tiles are rasterized with overprint and spot colorants.
     /// </summary>
-    public bool ApplyOverprint { get; }
+    public PdfColorantSeparation ColorantSeparation { get; }
 
     /// <summary>
     /// Whether the tiles are rasterized with the content's transfer functions.

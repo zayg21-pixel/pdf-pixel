@@ -11,6 +11,7 @@ using PdfPixel.Objects;
 using PdfPixel.Annotations;
 using PdfPixel.Color;
 using PdfPixel.Color.Paint;
+using PdfPixel.Resources;
 
 namespace PdfPixel;
 
@@ -131,6 +132,11 @@ public interface IPdfPage : IPdfAssociatedFilesHost
     /// otherwise the document's; <see langword="null"/> when neither has any.
     /// </summary>
     IReadOnlyList<PdfOutputIntent>? OutputIntents { get; }
+
+    /// <summary>
+    /// Gets the resources of the page, those it inherits included; empty when it has none.
+    /// </summary>
+    PdfResourceNode Resources { get; }
 
     /// <summary>
     /// Returns the annotations of the page (/Annots) in array order, each bound to the page.

@@ -249,7 +249,7 @@ internal sealed class PdfPageContentTiler : IDisposable
         PdfCommandExecutionParameters executionParameters = new()
         {
             Antialias = settings.Antialias,
-            ApplyOverprint = settings.ApplyOverprint,
+            ColorantSeparation = settings.ColorantSeparation,
             ApplyTransferFunction = settings.ApplyTransferFunction,
             CollectContent = false,
             OutputIntent = page.PdfPage.GetOutputIntentColorSpace(),

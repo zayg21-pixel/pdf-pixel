@@ -43,7 +43,7 @@ internal sealed class GoldEntry
     public string? Password { get; set; }
 
     /// <summary>
-    /// False when the PDF is rendered without overprint. Absent when overprint is applied.
+    /// False when the PDF is rendered without overprint and spot colorants. Absent when its pages decide.
     /// </summary>
     public bool? Overprint { get; set; }
 }

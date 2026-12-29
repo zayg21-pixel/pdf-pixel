@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
+using PdfPixel.Color.Transform;
 using PdfPixel.Commands;
 using PdfPixel.Commands.Execution;
 using PdfPixel.Content;
@@ -8,6 +9,7 @@ using PdfPixel.Geometry;
 using PdfPixel.Imaging.Decoding;
 using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
+using PdfPixel.Objects;
 using PdfPixel.Snap.Color;
 using PdfPixel.Snap.Rasterization;
 using PdfPixel.Snap.Text;
@@ -65,7 +67,11 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     }
 
     /// <summary>
-    /// Initializes a surface drawing onto <paramref name="samples"/>, keeping what they hold as already painted.
+    /// Initializes a surface drawing onto <paramref name="samples"/>, keeping what they hold as already painted. Their
+    /// channels hold the components of the root color space, and the colorants they name, which replace the spot
+    /// colorants of the pages drawn and need <see cref="PdfColorantSeparation.Always"/>; a spot colorant no channel names
+    /// is painted through its alternate color space. Cyan, Magenta, Yellow and Black name the components of a CMYK root
+    /// color space.
     /// </summary>
     /// <param name="samples">
     /// The samples drawn onto, the size of the surface, owned by the caller; zero-sized for a surface that draws nothing.
@@ -74,7 +80,7 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     /// <param name="executionContext">The execution context commands are drawn with.</param>
     /// <param name="logger">The logger failed and unsupported commands are reported to.</param>
     public PdfSnapSurface(PdfImageSamples samples, PdfSnapSurfaceParameters parameters, PdfCommandExecutionContext executionContext, ILogger<PdfSnapSurface> logger)
-        : this(GetCallerSamples(samples ?? throw new ArgumentNullException(nameof(samples))), rootBlock: null, parameters, executionContext, logger)
+        : this(GetCallerSamples(samples, parameters), rootBlock: null, parameters, executionContext, logger)
     {
     }
 
@@ -98,11 +104,13 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         _executionContext = executionContext ?? throw new ArgumentNullException(nameof(executionContext));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         PdfIntegerRectangle rootBounds = new(0, 0, Width, Height);
-        SnapLayerGroup resolvedRootGroup = ResolveRootGroup(parameters);
+        SnapLayerGroup resolvedRootGroup = ResolveRootGroup(parameters).WithSpotColorants(GetSpotColorants(rootSamples));
+        ValidateSeparation(resolvedRootGroup.SpotColorants, executionContext);
+        ValidateChannels(rootSamples, resolvedRootGroup);
         _rootBlock = rootBlock;
         _root = SnapLayer.OpenCanvas(rootSamples, rootBounds, resolvedRootGroup, rootBounds, Scratch, _cache);
         _contentColorMapping = GetContentColorMapping(_root.DeviceColorMapping, executionContext.Parameters.OutputIntent);
-        _state = new SnapGraphicsState(_root, _root.DeviceColorMapping, _contentColorMapping, executionContext.VisibleRegion);
+        _state = CreateRootState();
     }
 
     /// <summary>
@@ -140,14 +148,18 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
             throw new InvalidOperationException("The execution context can only be updated outside groups.");
         }
 
+        ValidateSeparation(_root.SpotColorants, executionContext);
+
         _executionContext = executionContext;
         _state.VisibleRegion = executionContext.VisibleRegion;
         _contentColorMapping = GetContentColorMapping(_root.DeviceColorMapping, executionContext.Parameters.OutputIntent);
         _state.ContentColorMapping = _contentColorMapping;
+        _state.SeparatesColorants = SeparatesRootColorants(executionContext);
 
         foreach (SnapGraphicsState savedState in _savedStates)
         {
             savedState.ContentColorMapping = _contentColorMapping;
+            savedState.SeparatesColorants = _state.SeparatesColorants;
         }
     }
 
@@ -159,8 +171,20 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     {
         DisposeStates();
         _savedStates.Clear();
-        _state = new SnapGraphicsState(_root, _root.DeviceColorMapping, _contentColorMapping, _executionContext.VisibleRegion);
+        _state = CreateRootState();
     }
+
+    /// <summary>
+    /// Returns the state drawing onto the root layer starts in.
+    /// </summary>
+    private SnapGraphicsState CreateRootState()
+        => new(_root, _root.DeviceColorMapping, _contentColorMapping, SeparatesRootColorants(_executionContext), _executionContext.VisibleRegion);
+
+    /// <summary>
+    /// Returns whether colorants are separated in what is drawn outside a page group.
+    /// </summary>
+    private static bool SeparatesRootColorants(PdfCommandExecutionContext executionContext)
+        => executionContext.Parameters.ColorantSeparation != PdfColorantSeparation.Never;
 
     private void Save()
     {
@@ -203,6 +227,69 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     }
 
     /// <summary>
+    /// Returns the colorants the channels of <paramref name="samples"/> name, in their order.
+    /// </summary>
+    private static SnapSpotColorants GetSpotColorants(PdfImageSamples samples)
+    {
+        List<PdfString> names = [];
+
+        foreach (PdfImageChannel channel in samples.Channels)
+        {
+            if (channel.ColorantName is PdfString name)
+            {
+                if (name == PdfTintColorSpaceConverter.AllColorantName || name == PdfTintColorSpaceConverter.NoneColorantName)
+                {
+                    throw new ArgumentException($"A channel cannot be named {name}: it names no single colorant.", nameof(samples));
+                }
+
+                if (names.Contains(name))
+                {
+                    throw new ArgumentException($"More than one channel is named {name}.", nameof(samples));
+                }
+
+                names.Add(name);
+            }
+        }
+
+        if (names.Count > SnapSpotColorants.MaximumCount)
+        {
+            throw new ArgumentException($"Samples hold at most {SnapSpotColorants.MaximumCount} named channels.", nameof(samples));
+        }
+
+        return SnapSpotColorants.FromNames(names);
+    }
+
+    /// <summary>
+    /// Throws when a surface with <paramref name="spotColorants"/> is drawn on without always separating colorants.
+    /// </summary>
+    private static void ValidateSeparation(SnapSpotColorants spotColorants, PdfCommandExecutionContext executionContext)
+    {
+        if (spotColorants.Count > 0 && executionContext.Parameters.ColorantSeparation != PdfColorantSeparation.Always)
+        {
+            throw new ArgumentException("A surface with spot colorants is drawn on only when colorants are always separated.", nameof(executionContext));
+        }
+    }
+
+    /// <summary>
+    /// Throws when <paramref name="samples"/> do not hold one channel for each component of <paramref name="rootGroup"/>,
+    /// alpha aside.
+    /// </summary>
+    private static void ValidateChannels(PdfImageSamples samples, SnapLayerGroup rootGroup)
+    {
+        int componentCount = samples.Channels.Count;
+
+        if (samples.HasAlpha)
+        {
+            componentCount--;
+        }
+
+        if (componentCount != rootGroup.ComponentCount)
+        {
+            throw new ArgumentException($"The samples hold {componentCount} color channels, the surface has {rootGroup.ComponentCount} components.", nameof(samples));
+        }
+    }
+
+    /// <summary>
     /// Returns what device colors in the content mean: <paramref name="outputIntent"/> for those of its component
     /// count, <paramref name="deviceColorMapping"/> for the others.
     /// </summary>
@@ -218,14 +305,50 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         }
     }
 
-    private static PdfImageSamples GetCallerSamples(PdfImageSamples samples)
+    /// <summary>
+    /// Returns the pixels of <paramref name="samples"/>, where a channel naming a component of a CMYK root color space
+    /// holds that component.
+    /// </summary>
+    private static PdfImageSamples GetCallerSamples(PdfImageSamples samples, PdfSnapSurfaceParameters parameters)
     {
+        if (samples == null)
+        {
+            throw new ArgumentNullException(nameof(samples));
+        }
+
+        if (parameters == null)
+        {
+            throw new ArgumentNullException(nameof(parameters));
+        }
+
         if (samples.HasAlpha && !samples.IsPremultiplied)
         {
             throw new NotSupportedException("Samples with alpha are drawn on only when it is premultiplied.");
         }
 
-        return samples;
+        if (parameters.RootColorSpace.GetBlendingColorModel() == SnapBlendingColorModel.Cmyk)
+        {
+            PdfImageChannel[] channels = [.. samples.Channels];
+
+            for (int index = 0; index < channels.Length; index++)
+            {
+                if (channels[index].ColorantName is PdfString name)
+                {
+                    int? component = PdfColorTransformFactory.FindColorantComponent(name, parameters.RootColorSpace, SnapSpotColorants.Empty.Names);
+
+                    if (component != null)
+                    {
+                        channels[index] = PdfImageChannel.Component(component.Value);
+                    }
+                }
+            }
+
+            return new PdfImageSamples(samples.Memory, samples.Width, samples.Height, samples.Format, samples.BitsPerComponent, channels, samples.IsPremultiplied);
+        }
+        else
+        {
+            return samples;
+        }
     }
 
     private static PdfMemoryBlock RentRootBlock(int width, int height, PdfSnapSurfaceParameters parameters)

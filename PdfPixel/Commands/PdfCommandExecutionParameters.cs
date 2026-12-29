@@ -1,6 +1,9 @@
 ﻿using PdfPixel.Color.ColorSpace;
 using PdfPixel.Imaging;
+using PdfPixel.Objects;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 
 namespace PdfPixel.Commands;
@@ -17,10 +20,17 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
     public bool Antialias { get; set; } = true;
 
     /// <summary>
-    /// Whether overprint is applied, spot colorants kept as their own components; otherwise every object paints all
-    /// components, spot colorants through their alternates.
+    /// When the colorants of a page are separated, its spot colorants kept as their own components and overprint applied.
     /// </summary>
-    public bool ApplyOverprint { get; set; } = true;
+    public PdfColorantSeparation ColorantSeparation { get; set; } = PdfColorantSeparation.Automatic;
+
+    /// <summary>
+    /// The names of the colorants shown where the separated colorants of a page are mixed into the colors of the surface,
+    /// Cyan, Magenta, Yellow and Black included, or <see langword="null"/> to show all of them. What the others cover
+    /// stays knocked out. The process colors of a page that blends in no CMYK color space, and annotations, are always
+    /// shown.
+    /// </summary>
+    public IReadOnlyList<PdfString>? VisibleColorants { get; set; }
 
     /// <summary>
     /// Whether the transfer functions of the graphics state are applied to the colors painted; a soft mask's transfer
@@ -63,7 +73,8 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
         }
 
         return Antialias == other.Antialias
-            && ApplyOverprint == other.ApplyOverprint
+            && ColorantSeparation == other.ColorantSeparation
+            && HasSameVisibleColorants(other)
             && ApplyTransferFunction == other.ApplyTransferFunction
             && CollectContent == other.CollectContent
             && MaximumTilingPatternStep == other.MaximumTilingPatternStep
@@ -79,7 +90,8 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
     {
         return HashCode.Combine(
             Antialias,
-            ApplyOverprint,
+            ColorantSeparation,
+            VisibleColorants?.Count,
             ApplyTransferFunction,
             CollectContent,
             MaximumTilingPatternStep,
@@ -111,7 +123,8 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
         return new()
         {
             Antialias = Antialias,
-            ApplyOverprint = ApplyOverprint,
+            ColorantSeparation = ColorantSeparation,
+            VisibleColorants = VisibleColorants,
             ApplyTransferFunction = ApplyTransferFunction,
             CollectContent = CollectContent,
             MaximumTilingPatternStep = MaximumTilingPatternStep,
@@ -121,4 +134,16 @@ public class PdfCommandExecutionParameters : IEquatable<PdfCommandExecutionParam
     }
 
     object ICloneable.Clone() => Clone();
+
+    private bool HasSameVisibleColorants(PdfCommandExecutionParameters other)
+    {
+        if (VisibleColorants == null || other.VisibleColorants == null)
+        {
+            return VisibleColorants == other.VisibleColorants;
+        }
+        else
+        {
+            return VisibleColorants.SequenceEqual(other.VisibleColorants);
+        }
+    }
 }

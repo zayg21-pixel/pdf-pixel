@@ -36,7 +36,7 @@ internal sealed class MauiRasterTarget : IPdfPanelRasterTarget, IDisposable
         }
 
         byte[] pixels = _factory.GetPixels(samples.Width, samples.Height);
-        samples.Pixels.CopyTo(pixels);
+        samples.Span.CopyTo(pixels);
         Show(pixels, samples.Width, samples.Height);
     }
 

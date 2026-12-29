@@ -29,7 +29,7 @@ internal readonly struct SnapBackdropGroupRowPainter : ISnapRowPainter
 
         _surface = surface;
         _group = group;
-        _converter = target.GetGroupConverter(group, paint);
+        _converter = target.GetGroupConverter(group, paint, surface.VisibleColorants);
         _paint = paint;
         _backdropColor = backdropColor;
         _backdropElement = new SnapElement(backdropPaint, backdropAlpha, keptComponents: 0);

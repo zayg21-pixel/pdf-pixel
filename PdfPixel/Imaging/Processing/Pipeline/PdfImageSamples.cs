@@ -134,14 +134,14 @@ public sealed class PdfImageSamples : IPdfImageRowTarget
     public int RowBytes { get; }
 
     /// <summary>
-    /// Gets a read-only view over all rows, with no padding between rows.
+    /// Gets a view over all rows, with no padding between rows.
     /// </summary>
-    public ReadOnlySpan<byte> Pixels => _buffer.Span.Slice(0, _length);
+    public Span<byte> Span => _buffer.Span.Slice(0, _length);
 
     /// <summary>
     /// Gets the memory of all rows, with no padding between rows.
     /// </summary>
-    internal ReadOnlyMemory<byte> Memory => _buffer.Slice(0, _length);
+    public Memory<byte> Memory => _buffer.Slice(0, _length);
 
     /// <inheritdoc />
     public Span<byte> GetRow(int rowIndex) => _buffer.Span.Slice(rowIndex * RowBytes, RowBytes);

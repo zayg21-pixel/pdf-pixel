@@ -34,7 +34,6 @@ internal sealed class PdfPage : IPdfPageInternal
     private readonly PdfReference? _pageReference;
     private readonly List<PdfObjectStream> _contentStreams;
     private readonly PdfPageResources _pageResources;
-    private readonly PdfResourceNode _resources;
     private readonly PdfTransparencyGroup? _transparencyGroup;
     private PdfPageAnnotation[]? _annotations;
 
@@ -89,7 +88,7 @@ internal sealed class PdfPage : IPdfPageInternal
         TrimBox = ResolveBoundary(pageDictionary.GetArray(PdfTokens.TrimBoxKey).GetRectangle(), media, crop);
         ArtBox = ResolveBoundary(pageDictionary.GetArray(PdfTokens.ArtBoxKey).GetRectangle(), media, crop);
         Rotation = pageResources.Rotate ?? 0;
-        _resources = pageResources.Resources ?? PdfResourceNode.CreateEmpty(document);
+        Resources = pageResources.Resources ?? PdfResourceNode.CreateEmpty(document);
         PageLabel = pageLabel;
         _pageDictionary = pageDictionary;
 
@@ -190,7 +189,8 @@ internal sealed class PdfPage : IPdfPageInternal
     /// <inheritdoc/>
     public IReadOnlyList<PdfOutputIntent>? OutputIntents { get; }
 
-    PdfResourceNode IPdfContentHost.Resources => _resources;
+    /// <inheritdoc/>
+    public PdfResourceNode Resources { get; }
 
     PdfPageResources IPdfPageInternal.PageResources => _pageResources;
 
@@ -257,7 +257,7 @@ internal sealed class PdfPage : IPdfPageInternal
         }
 
         PdfTransparencyGroupContext pageGroupContext = new(colorSpace, isolated: true, knockout);
-        PdfGroup pageGroup = new(isRoot: true, PdfMatrix.Identity, _resources, pageGroupContext, bounds: null, uncolored: false);
+        PdfGroup pageGroup = new(isRoot: true, PdfMatrix.Identity, Resources, pageGroupContext, bounds: null, uncolored: false);
         PdfPaint paint = new(PdfPaintStyle.Fill);
 
         return new DrawGroupCommand(content, pageGroup, paint, paperPaint);

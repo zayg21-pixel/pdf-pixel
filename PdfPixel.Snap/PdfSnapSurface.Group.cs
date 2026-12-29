@@ -9,11 +9,58 @@ using PdfPixel.Snap.Painting;
 using PdfPixel.Snap.Rasterization;
 using PdfPixel.Snap.Transparency;
 using PdfPixel.Transparency;
+using System;
 
 namespace PdfPixel.Snap;
 
 public sealed partial class PdfSnapSurface
 {
+    /// <summary>
+    /// Draws the page group, its colorants separated or not for everything in it. Those not visible are left out where
+    /// they are mixed; a surface naming colorants chooses them by its channels.
+    /// </summary>
+    private void DrawPageGroup(DrawGroupCommand command, PdfPaint paint)
+    {
+        Save();
+        _state.SeparatesColorants = SeparatesPageColorants(command, _executionContext.Parameters.ColorantSeparation);
+
+        if (_state.SeparatesColorants && _root.SpotColorants.Count == 0)
+        {
+            _state.VisibleColorants = _executionContext.Parameters.VisibleColorants;
+        }
+
+        DrawGroup(command, paint);
+        Restore();
+    }
+
+    /// <summary>
+    /// Returns whether the colorants of the page <paramref name="command"/> draws are separated under
+    /// <paramref name="colorantSeparation"/>.
+    /// </summary>
+    private static bool SeparatesPageColorants(DrawGroupCommand command, PdfColorantSeparation colorantSeparation)
+    {
+        switch (colorantSeparation)
+        {
+            case PdfColorantSeparation.Never:
+            {
+                return false;
+            }
+            case PdfColorantSeparation.Automatic:
+            {
+                return (command.Recording.Features & PdfRecordingFeatures.Overprint) != 0
+                    || command.Group.Resources?.GetSpotColorants().Count > 0;
+            }
+            case PdfColorantSeparation.Always:
+            {
+                return true;
+            }
+            default:
+            {
+                throw new ArgumentOutOfRangeException(nameof(colorantSeparation), colorantSeparation, message: null);
+            }
+        }
+    }
+
     /// <summary>
     /// Draws the content of a host over its backdrop, when it has one, filling the clip.
     /// </summary>
@@ -218,8 +265,9 @@ public sealed partial class PdfSnapSurface
         => SnapLayerGroup.Resolve(transparencyGroup, _state.Target, _state.Host.DefaultColorSpaces, _state.ContentColorMapping);
 
     /// <summary>
-    /// Resolves <paramref name="transparencyGroup"/> in the target; the page group keeps its spot colorants under
-    /// overprint and, when it declares no color space, blends in the one <see cref="GetPageColorSpace"/> returns.
+    /// Resolves <paramref name="transparencyGroup"/> in the target; the page group keeps the spot colorants of the surface,
+    /// or its own on a surface without them when they are separated, and, when it declares no color space, blends in the
+    /// one <see cref="GetPageColorSpace"/> returns.
     /// </summary>
     private SnapLayerGroup ResolveHostGroup(DrawGroupCommand command, PdfTransparencyGroupContext transparencyGroup)
     {
@@ -227,14 +275,16 @@ public sealed partial class PdfSnapSurface
 
         if (command.Group.IsRoot)
         {
-            if (_executionContext.Parameters.ApplyOverprint)
+            if (_state.SeparatesColorants
+                && resolvedGroup.SpotColorants.Count == 0
+                && command.Group.Resources != null)
             {
-                resolvedGroup = resolvedGroup.WithSpotColorants(SnapSpotColorants.FromColorants(command.Group.GetSpotColorants()));
+                resolvedGroup = resolvedGroup.WithSpotColorants(SnapSpotColorants.FromColorants(command.Group.Resources.GetSpotColorants()));
             }
 
             if (transparencyGroup.ColorSpace?.GetBlendingColorSpace() == null)
             {
-                PdfColorSpaceConverter? pageColorSpace = GetPageColorSpace(command.Recording);
+                PdfColorSpaceConverter? pageColorSpace = GetPageColorSpace();
 
                 if (pageColorSpace != null)
                 {
@@ -247,15 +297,15 @@ public sealed partial class PdfSnapSurface
     }
 
     /// <summary>
-    /// Returns the color space a page group that declares none blends in: DeviceCMYK when <paramref name="content"/>
-    /// overprints and overprint is applied, the device color space of the output intent otherwise, or
-    /// <see langword="null"/> for the color space of the surface.
+    /// Returns the color space a page group that declares none blends in: DeviceCMYK when its colorants are separated,
+    /// the device color space of the output intent otherwise, or <see langword="null"/> for the color space of the
+    /// surface.
     /// </summary>
-    private PdfColorSpaceConverter? GetPageColorSpace(PdfCommandRecorder content)
+    private PdfColorSpaceConverter? GetPageColorSpace()
     {
         PdfColorSpaceConverter? outputIntent = _executionContext.Parameters.OutputIntent;
 
-        if (_executionContext.Parameters.ApplyOverprint && (content.Features & PdfRecordingFeatures.Overprint) != 0)
+        if (_state.SeparatesColorants)
         {
             return PdfDeviceCmykColorSpaceConverter.Instance;
         }
@@ -323,10 +373,10 @@ public sealed partial class PdfSnapSurface
     /// Returns whether <paramref name="elementPaint"/> is of Normal blend mode, its alpha taken as shape as
     /// <paramref name="paint"/>'s is, overprinting only in a non-isolated group.
     /// </summary>
-    private static bool ComposesAsElementPaint(PdfPaint elementPaint, bool isolated, PdfPaint paint)
+    private bool ComposesAsElementPaint(PdfPaint elementPaint, bool isolated, PdfPaint paint)
     {
         return elementPaint.BlendMode.IsNormal()
-            && (!elementPaint.Overprint || !isolated)
+            && (!AppliesOverprint(elementPaint) || !isolated)
             && elementPaint.AlphaIsShape == paint.AlphaIsShape;
     }
 
@@ -345,13 +395,14 @@ public sealed partial class PdfSnapSurface
     /// <summary>
     /// Saves the state and makes the <paramref name="layer"/> of <paramref name="group"/> the target of the content drawn
     /// into it (ISO 32000-2 11.4), its device colors interpreted as the group says (11.7.2), starting with no clip and no
-    /// soft mask (11.6.6), until the matching restore.
+    /// soft mask (11.6.6) and with every colorant visible, until the matching restore.
     /// </summary>
     private void BeginGroupContent(SnapLayer layer, SnapLayerGroup group)
     {
         Save();
         _state.Target = layer;
         _state.ContentColorMapping = group.ContentColorMapping;
+        _state.VisibleColorants = null;
         _state.SetClip(null);
         _state.SetSoftMask(null);
     }

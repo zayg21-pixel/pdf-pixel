@@ -21,6 +21,9 @@ export type PdfPixelAutoScaleMode = 'noAutoScale' | 'scaleToWidth' | 'scaleToHei
 /** Pages whose thumbnails are requested and drawn in place of pages that have no content tiles yet. */
 export type PdfPixelThumbnailPlaceholderMode = 'none' | 'visiblePages';
 
+/** Pages whose colorants are separated: none, those that have spot colorants or overprint, or all. */
+export type PdfPixelColorantSeparation = 'never' | 'automatic' | 'always';
+
 /** Fit type of a destination (ISO 32000 Table 149). */
 export type PdfPixelFitType = 'XYZ' | 'Fit' | 'FitH' | 'FitV' | 'FitR' | 'FitB' | 'FitBH' | 'FitBV';
 
@@ -62,8 +65,8 @@ export interface PdfPixelConfiguration {
     /** With 'none', no thumbnail is drawn in place of a page, even when it exists. */
     thumbnailPlaceholderMode?: PdfPixelThumbnailPlaceholderMode;
     antialias?: boolean;
-    /** Draw page content with overprint and spot colorants, as a press would print it. */
-    applyOverprint?: boolean;
+    /** When page content is drawn with overprint and spot colorants, as a press would print it. */
+    colorantSeparation?: PdfPixelColorantSeparation;
     /** Draw page content with the transfer functions it sets. */
     applyTransferFunction?: boolean;
     /** Edge length of a single content tile, in device pixels. */

@@ -37,7 +37,8 @@ internal sealed class SnapSpotMixer
             transferFunction: null,
             key.TargetColorSpace,
             key.TargetDeviceColorMapping,
-            key.TargetSpotColorants);
+            key.TargetSpotColorants,
+            hiddenComponents: 0);
 
         _toProfileConnection = GetToProfileConnection(key.SourceColorSpace, key.SourceDeviceColorMapping, key, cache, scratch);
         _fromProfileConnection = cache.GetColorConverter(fromProfileConnectionKey, scratch);
@@ -195,7 +196,8 @@ internal sealed class SnapSpotMixer
             transferFunction: null,
             SnapXyzColorSpaceConverter.Instance,
             PdfDeviceColorMapping.None,
-            SnapSpotColorants.Empty);
+            SnapSpotColorants.Empty,
+            hiddenComponents: 0);
 
         return cache.GetColorConverter(toProfileConnectionKey, scratch);
     }

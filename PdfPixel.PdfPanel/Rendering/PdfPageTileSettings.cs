@@ -1,4 +1,5 @@
 using PdfPixel.Annotations;
+using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.OptionalContent;
 using PdfPixel.PdfPanel.Annotations;
@@ -6,8 +7,8 @@ using PdfPixel.PdfPanel.Annotations;
 namespace PdfPixel.PdfPanel.Rendering;
 
 /// <summary>
-/// What the tiles of a page are rasterized with: antialiasing, overprint, transfer functions, the optional content
-/// states and the states of the page's static annotations.
+/// What the tiles of a page are rasterized with: antialiasing, colorant separation, transfer functions, the optional
+/// content states and the states of the page's static annotations.
 /// </summary>
 internal sealed class PdfPageTileSettings
 {
@@ -17,13 +18,13 @@ internal sealed class PdfPageTileSettings
     /// </summary>
     public PdfPageTileSettings(
         bool antialias,
-        bool applyOverprint,
+        PdfColorantSeparation colorantSeparation,
         bool applyTransferFunction,
         PdfOptionalContentStates optionalContentStates,
         PdfAnnotationStates? annotationStates)
     {
         Antialias = antialias;
-        ApplyOverprint = applyOverprint;
+        ColorantSeparation = colorantSeparation;
         ApplyTransferFunction = applyTransferFunction;
         OptionalContentStates = optionalContentStates;
         AnnotationStates = annotationStates;
@@ -35,9 +36,9 @@ internal sealed class PdfPageTileSettings
     public bool Antialias { get; }
 
     /// <summary>
-    /// Gets whether the tiles are rasterized with overprint and spot colorants.
+    /// Gets when the tiles are rasterized with overprint and spot colorants.
     /// </summary>
-    public bool ApplyOverprint { get; }
+    public PdfColorantSeparation ColorantSeparation { get; }
 
     /// <summary>
     /// Gets whether the tiles are rasterized with the content's transfer functions.
@@ -59,7 +60,7 @@ internal sealed class PdfPageTileSettings
     /// Returns the settings with <paramref name="annotationStates"/> as the states of the page's annotations.
     /// </summary>
     public PdfPageTileSettings WithAnnotationStates(PdfAnnotationStates annotationStates)
-        => new(Antialias, ApplyOverprint, ApplyTransferFunction, OptionalContentStates, annotationStates);
+        => new(Antialias, ColorantSeparation, ApplyTransferFunction, OptionalContentStates, annotationStates);
 
     /// <summary>
     /// Returns whether the pixels of <paramref name="destination"/> of <paramref name="page"/> rasterized with these
@@ -68,7 +69,7 @@ internal sealed class PdfPageTileSettings
     public bool IsOutOfDate(in PdfRectangle destination, PdfPageTileSettings settings, PdfPanelPage page)
     {
         if (Antialias != settings.Antialias
-            || ApplyOverprint != settings.ApplyOverprint
+            || ColorantSeparation != settings.ColorantSeparation
             || ApplyTransferFunction != settings.ApplyTransferFunction
             || OptionalContentStates != settings.OptionalContentStates)
         {

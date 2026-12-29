@@ -16,6 +16,7 @@ internal static class Program
         Console.WriteLine();
 
         PdfExamples.Run();
+        ColorantExamples.Run();
         ContentExamples.Run();
         CanvasExamples.Run();
         JpegExamples.Run();

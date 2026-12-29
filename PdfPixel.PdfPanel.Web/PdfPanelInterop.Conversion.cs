@@ -1,6 +1,7 @@
 using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
+using PdfPixel.Commands;
 using PdfPixel.Encryption;
 using PdfPixel.Geometry;
 using PdfPixel.Navigation;
@@ -43,7 +44,7 @@ internal static partial class PdfPanelInterop
         target.UsePageThumbnails = ReadBoolean(source, "usePageThumbnails", target.UsePageThumbnails);
         target.ThumbnailPlaceholderMode = ReadThumbnailPlaceholderMode(source, "thumbnailPlaceholderMode", target.ThumbnailPlaceholderMode);
         target.Antialias = ReadBoolean(source, "antialias", target.Antialias);
-        target.ApplyOverprint = ReadBoolean(source, "applyOverprint", target.ApplyOverprint);
+        target.ColorantSeparation = ReadColorantSeparation(source, "colorantSeparation", target.ColorantSeparation);
         target.ApplyTransferFunction = ReadBoolean(source, "applyTransferFunction", target.ApplyTransferFunction);
         target.TileSize = ReadInt32(source, "tileSize", target.TileSize);
         target.ScrollContentUpdateDelay = ReadMilliseconds(source, "scrollContentUpdateDelay", target.ScrollContentUpdateDelay);
@@ -232,6 +233,22 @@ internal static partial class PdfPanelInterop
         {
             "none" => PdfPanelThumbnailPlaceholderMode.None,
             "visiblePages" => PdfPanelThumbnailPlaceholderMode.VisiblePages,
+            _ => currentValue
+        };
+    }
+
+    private static PdfColorantSeparation ReadColorantSeparation(JSObject source, string name, PdfColorantSeparation currentValue)
+    {
+        if (!source.HasProperty(name))
+        {
+            return currentValue;
+        }
+
+        return source.GetPropertyAsString(name) switch
+        {
+            "never" => PdfColorantSeparation.Never,
+            "automatic" => PdfColorantSeparation.Automatic,
+            "always" => PdfColorantSeparation.Always,
             _ => currentValue
         };
     }

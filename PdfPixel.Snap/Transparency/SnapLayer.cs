@@ -53,7 +53,7 @@ internal sealed partial class SnapLayer : IDisposable
 
         _componentCount = group.ComponentCount;
         _pixelStride = _componentCount + 1;
-        _pixels = new SnapLayerPixels(result, Bounds, _componentCount);
+        _pixels = new SnapLayerPixels(result, Bounds, group);
         _rowSpans = new SnapRowSpans(Bounds, _scratch.MemoryPool);
         Result = result;
 
@@ -188,17 +188,18 @@ internal sealed partial class SnapLayer : IDisposable
     /// <paramref name="transferFunction"/>.
     /// </summary>
     public SnapColorConverter GetConverter(PdfPaint paint, PdfDeviceColorMapping sourceDeviceColorMapping, PdfTransferFunction? transferFunction)
-        => GetConverter(paint, sourceDeviceColorMapping, SnapSpotColorants.Empty, transferFunction);
+        => GetConverter(paint, sourceDeviceColorMapping, SnapSpotColorants.Empty, transferFunction, hiddenComponents: 0);
 
     /// <summary>
     /// Returns the converter of <paramref name="paint"/>, followed by <paramref name="sourceSpotColorants"/>, into the
-    /// layer's components.
+    /// layer's components, leaving out its <paramref name="hiddenComponents"/>, one bit each from bit 0.
     /// </summary>
     private SnapColorConverter GetConverter(
         PdfPaint paint,
         PdfDeviceColorMapping sourceDeviceColorMapping,
         SnapSpotColorants sourceSpotColorants,
-        PdfTransferFunction? transferFunction)
+        PdfTransferFunction? transferFunction,
+        ulong hiddenComponents)
     {
         SnapColorConverterKey key = new(
             paint.ColorSpace,
@@ -209,7 +210,8 @@ internal sealed partial class SnapLayer : IDisposable
             transferFunction,
             ColorSpace,
             DeviceColorMapping,
-            SpotColorants);
+            SpotColorants,
+            hiddenComponents);
 
         return _cache.GetColorConverter(key, _scratch);
     }
@@ -327,7 +329,7 @@ internal sealed partial class SnapLayer : IDisposable
     public static PdfImageSamples CreateResult(in PdfIntegerRectangle bounds, SnapLayerGroup group, in Memory<byte> block)
     {
         PdfIntegerRectangle layerBounds = GetLayerBounds(bounds);
-        PdfImageChannel[] channels = SnapLayerPixels.CreateLayerChannels(group.ComponentCount);
+        PdfImageChannel[] channels = SnapLayerPixels.CreateLayerChannels(group);
 
         return new PdfImageSamples(block, layerBounds.Width, layerBounds.Height, PdfImageSampleFormat.Float, ResultBitsPerComponent, channels, isPremultiplied: true);
     }
