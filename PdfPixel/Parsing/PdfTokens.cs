@@ -421,6 +421,17 @@ internal static class PdfTokens
     public static readonly PdfString BCKey = (PdfString)"BC"u8;                       // Border color of a widget
     public static readonly PdfString BGKey = (PdfString)"BG"u8;                       // Background color of a widget
     public static readonly PdfString CAKey = (PdfString)"CA"u8;                       // Normal caption of a widget
+    public static readonly PdfString RolloverCaptionKey = (PdfString)"RC"u8;          // Rollover caption of a push button
+    public static readonly PdfString ACKey = (PdfString)"AC"u8;                       // Down caption of a push button
+    public static readonly PdfString NormalIconKey = (PdfString)"I"u8;                // Normal icon of a push button
+    public static readonly PdfString RolloverIconKey = (PdfString)"RI"u8;             // Rollover icon of a push button
+    public static readonly PdfString IXKey = (PdfString)"IX"u8;                       // Down icon of a push button
+    public static readonly PdfString IFKey = (PdfString)"IF"u8;                       // Icon fit dictionary of a push button
+    public static readonly PdfString TPKey = (PdfString)"TP"u8;                       // Position of the caption relative to the icon
+    public static readonly PdfString SWKey = (PdfString)"SW"u8;                       // When an icon is scaled
+    public static readonly PdfString IconScaleTypeKey = (PdfString)"S"u8;             // How an icon is scaled
+    public static readonly PdfString IconPositionKey = (PdfString)"A"u8;              // Fractions of the space left of and below an icon
+    public static readonly PdfString FBKey = (PdfString)"FB"u8;                       // Whether an icon ignores the border width
 
     // Signature dictionary keys
     public static readonly PdfString SubFilterKey = (PdfString)"SubFilter"u8;                     // Encoding of the signature value

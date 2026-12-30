@@ -40,11 +40,7 @@ internal static class PdfAnnotationAppearanceRenderer
             return false;
         }
 
-        processor.Process(SaveStateCommand.Instance);
-
-        RenderFormAppearance(processor, appearanceForm, annotation.Rectangle, annotation.BlendMode, page, renderer, renderingParameters, observer);
-
-        processor.Process(RestoreStateCommand.Instance);
+        RenderFormIn(processor, appearanceForm, annotation.Rectangle, annotation.BlendMode, page, renderer, renderingParameters, observer);
 
         return true;
     }
@@ -78,24 +74,30 @@ internal static class PdfAnnotationAppearanceRenderer
     }
 
     /// <summary>
-    /// Renders a Form XObject appearance.
+    /// Draws <paramref name="form"/> with its bounding box scaled to fill <paramref name="rectangle"/>.
     /// </summary>
-    private static void RenderFormAppearance(
+    /// <param name="processor">The command processor to emit commands to.</param>
+    /// <param name="form">The form to draw.</param>
+    /// <param name="rectangle">The rectangle the bounding box of the form lands on.</param>
+    /// <param name="blendMode">The blend mode to draw with, or null for the default one.</param>
+    /// <param name="page">The PDF page containing the annotation.</param>
+    /// <param name="renderer">The renderer context.</param>
+    /// <param name="renderingParameters">Parameters for PDF page rendering.</param>
+    /// <param name="observer">Observer for long-running operations.</param>
+    public static void RenderFormIn(
         IPdfCommandProcessor processor,
-        PdfForm formXObject,
-        in PdfRectangle annotationRect,
+        PdfForm form,
+        in PdfRectangle rectangle,
         PdfBlendMode? blendMode,
         IPdfPageInternal page,
         PdfRenderer renderer,
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfRectangle appearanceBoundingBox = formXObject.BoundingBox;
-        PdfMatrix matrix = formXObject.Matrix;
+        PdfRectangle transformedBoundingBox = form.Matrix.MapRect(form.BoundingBox);
+        PdfMatrix alignmentMatrix = ComputeAlignmentMatrix(transformedBoundingBox, rectangle);
 
-        PdfRectangle transformedBoundingBox = matrix.MapRect(appearanceBoundingBox);
-        PdfMatrix alignmentMatrix = ComputeAlignmentMatrix(transformedBoundingBox, annotationRect);
-
+        processor.Process(SaveStateCommand.Instance);
         processor.Process(new ConcatMatrixCommand(alignmentMatrix));
 
         PdfGraphicsState state = new(page.Resources, page.MediaBox, new HashSet<uint>(), observer, renderingParameters);
@@ -106,7 +108,9 @@ internal static class PdfAnnotationAppearanceRenderer
             state.StrokePaint = state.StrokePaint.WithBlendMode(blendMode.Value);
         }
 
-        renderer.DrawForm(processor, formXObject, state);
+        renderer.DrawForm(processor, form, state);
+
+        processor.Process(RestoreStateCommand.Instance);
     }
 
     /// <summary>

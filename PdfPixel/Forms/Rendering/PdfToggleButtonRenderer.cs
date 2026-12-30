@@ -14,8 +14,6 @@ namespace PdfPixel.Forms.Rendering;
 /// </summary>
 internal static class PdfToggleButtonRenderer
 {
-    private const float DefaultCornerRadius = 1f;
-
     public static void Render(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
@@ -29,20 +27,12 @@ internal static class PdfToggleButtonRenderer
         IPdfExecutionObserver observer)
     {
         PdfRectangle box = widget.Rectangle;
-        PdfAnnotationBorderStyle borderStyle;
+        PdfAnnotationBorderStyle? borderStyle = widget.BorderStyle;
 
-        if (isRound && widget.BorderStyle?.StyleType != PdfAnnotationBorderStyleType.Underline)
+        if (isRound && borderStyle?.StyleType != PdfAnnotationBorderStyleType.Underline)
         {
             box = CreateCenteredSquare(box);
-            borderStyle = CreateBorderStyle(widget.BorderStyle, box.Width / 2f);
-        }
-        else if (widget.BorderStyle?.HasRoundedCorners == true)
-        {
-            borderStyle = widget.BorderStyle;
-        }
-        else
-        {
-            borderStyle = CreateBorderStyle(widget.BorderStyle, DefaultCornerRadius);
+            borderStyle = PdfAppearanceRenderer.CreateBorderStyle(borderStyle, box.Width / 2f);
         }
 
         PdfAppearanceRenderer.DrawFieldBox(processor, box, borderStyle, widget.AppearanceCharacteristics);
@@ -52,7 +42,7 @@ internal static class PdfToggleButtonRenderer
             return;
         }
 
-        PdfRectangle markBox = box.Inflate(-borderStyle.StrokeStyle.LineWidth);
+        PdfRectangle markBox = box.Inflate(-PdfAppearanceRenderer.GetStrokeStyle(borderStyle).LineWidth);
         PdfAnnotationIconDefinition? icon = PdfAnnotationGraphics.GetAnnotationIcon(mark.ToString(), PdfAnnotationVisualStateKind.Normal);
 
         if (icon == null || markBox.Width <= 0f || markBox.Height <= 0f)
@@ -71,14 +61,5 @@ internal static class PdfToggleButtonRenderer
         float top = rectangle.Top + ((rectangle.Height - size) / 2f);
 
         return new PdfRectangle(left, top, left + size, top + size);
-    }
-
-    private static PdfAnnotationBorderStyle CreateBorderStyle(PdfAnnotationBorderStyle? borderStyle, float cornerRadius)
-    {
-        return new(
-            borderStyle?.StyleType ?? PdfAnnotationBorderStyleType.Solid,
-            PdfAppearanceRenderer.GetStrokeStyle(borderStyle),
-            cornerRadius,
-            cornerRadius);
     }
 }

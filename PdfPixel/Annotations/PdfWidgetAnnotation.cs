@@ -47,13 +47,20 @@ public class PdfWidgetAnnotation : PdfAnnotation
     {
         get
         {
+            PdfAnnotationVisualStateKind states = base.SupportedStates;
+
+            if (states == PdfAnnotationVisualStateKind.None && Field != null)
+            {
+                states = Field.GetFallbackStates(this);
+            }
+
             if (HighlightMode == PdfWidgetHighlightMode.Push || HighlightMode == PdfWidgetHighlightMode.Toggle)
             {
-                return base.SupportedStates;
+                return states;
             }
             else
             {
-                return base.SupportedStates & ~PdfAnnotationVisualStateKind.Down;
+                return states & ~PdfAnnotationVisualStateKind.Down;
             }
         }
     }
@@ -79,7 +86,7 @@ public class PdfWidgetAnnotation : PdfAnnotation
     {
         if (Field != null)
         {
-            Field.RenderFallback(processor, page, this, renderer, renderingParameters, observer);
+            Field.RenderFallback(processor, page, this, visualStateKind, renderer, renderingParameters, observer);
         }
         else
         {

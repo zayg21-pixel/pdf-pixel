@@ -76,12 +76,18 @@ public abstract class PdfTerminalFormField : PdfFormField
     }
 
     /// <summary>
+    /// Returns the visual states <paramref name="widget"/> is drawn differently in when it has no appearance stream.
+    /// </summary>
+    internal virtual PdfAnnotationVisualStateKind GetFallbackStates(PdfWidgetAnnotation widget) => PdfAnnotationVisualStateKind.None;
+
+    /// <summary>
     /// Draws <paramref name="widget"/> when it has no appearance stream to draw.
     /// </summary>
     internal virtual void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfWidgetAnnotation widget,
+        PdfAnnotationVisualStateKind visualState,
         PdfRenderer renderer,
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)

@@ -23,6 +23,7 @@ namespace PdfPixel.Forms.Rendering;
 internal static class PdfAppearanceRenderer
 {
     private const float DefaultFontSize = 12f;
+    private const float DefaultFieldCornerRadius = 1f;
 
     /// <summary>
     /// Acrobat's default resource names for the standard 14 fonts.
@@ -147,6 +148,33 @@ internal static class PdfAppearanceRenderer
     public static PdfStrokeStyle GetStrokeStyle(PdfAnnotationBorderStyle? borderStyle) => borderStyle?.StrokeStyle ?? DefaultBorderStrokeStyle;
 
     /// <summary>
+    /// Returns the border style the box of a field is drawn with: <paramref name="borderStyle"/>, with slightly rounded
+    /// corners when it has square ones.
+    /// </summary>
+    public static PdfAnnotationBorderStyle GetFieldBorderStyle(PdfAnnotationBorderStyle? borderStyle)
+    {
+        if (borderStyle != null && (borderStyle.HasRoundedCorners || borderStyle.StyleType == PdfAnnotationBorderStyleType.Underline))
+        {
+            return borderStyle;
+        }
+
+        return CreateBorderStyle(borderStyle, DefaultFieldCornerRadius);
+    }
+
+    /// <summary>
+    /// Returns <paramref name="borderStyle"/>, solid of width 1 when it is null, with corners of
+    /// <paramref name="cornerRadius"/>.
+    /// </summary>
+    public static PdfAnnotationBorderStyle CreateBorderStyle(PdfAnnotationBorderStyle? borderStyle, float cornerRadius)
+    {
+        return new(
+            borderStyle?.StyleType ?? PdfAnnotationBorderStyleType.Solid,
+            GetStrokeStyle(borderStyle),
+            cornerRadius,
+            cornerRadius);
+    }
+
+    /// <summary>
     /// Draws the background and the border of a field, the background up to the outer edge of the border.
     /// </summary>
     public static void DrawFieldBox(
@@ -157,16 +185,17 @@ internal static class PdfAppearanceRenderer
     {
         PdfPaint? backgroundPaint = PdfAnnotationPaintFactory.ResolvePaint(characteristics?.BackgroundColor);
         PdfPaint? borderPaint = PdfAnnotationPaintFactory.ResolvePaint(characteristics?.BorderColor);
+        PdfAnnotationBorderStyle fieldBorderStyle = GetFieldBorderStyle(borderStyle);
 
         if (backgroundPaint != null)
         {
-            PdfPath backgroundPath = CreateFieldBackgroundPath(box, borderStyle, hasBorder: borderPaint != null);
+            PdfPath backgroundPath = CreateFieldBackgroundPath(box, fieldBorderStyle, hasBorder: borderPaint != null);
             processor.Process(new DrawPathCommand(backgroundPath, backgroundPaint));
         }
 
         if (borderPaint != null)
         {
-            DrawBorder(processor, box, borderStyle, borderEffect: default, borderPaint);
+            DrawBorder(processor, box, fieldBorderStyle, borderEffect: default, borderPaint);
         }
     }
 
@@ -195,18 +224,64 @@ internal static class PdfAppearanceRenderer
     {
         ResolveAutoSize(state);
 
-        PdfNamedFont font = GetNamedFont(document, state);
-        PdfTextLayoutOptions options = CreateLayoutOptions(state.TextState, textBox.Width, alignment);
-        PdfTextLayout layout = new(text, font.Shaper, state.TextState.FontSize, options);
+        PdfTextLayout layout = CreateTextLayout(document, state, text, textBox.Width, alignment);
 
+        return DrawTextLayout(processor, renderer, document, state, layout, new PdfPoint(textBox.Left, textBox.Bottom));
+    }
+
+    /// <summary>
+    /// Lays out <paramref name="text"/> in the font and size of <paramref name="state"/>, wrapped to
+    /// <paramref name="maximumWidth"/> when it is given.
+    /// </summary>
+    public static PdfTextLayout CreateTextLayout(
+        IPdfDocumentInternal document,
+        PdfGraphicsState state,
+        string text,
+        float? maximumWidth,
+        PdfTextAlignment alignment)
+    {
+        PdfNamedFont font = GetNamedFont(document, state);
+        PdfTextLayoutOptions options = CreateLayoutOptions(state.TextState, maximumWidth, alignment);
+
+        return new PdfTextLayout(text, font.Shaper, state.TextState.FontSize, options);
+    }
+
+    /// <summary>
+    /// Sets the font size of <paramref name="state"/> to the largest one <paramref name="text"/> fits
+    /// <paramref name="size"/> in without wrapping.
+    /// </summary>
+    public static void FitFontSize(IPdfDocumentInternal document, PdfGraphicsState state, string text, in PdfSize size)
+    {
+        state.TextState = state.TextState.WithFontSize(DefaultFontSize);
+
+        PdfTextLayout layout = CreateTextLayout(document, state, text, maximumWidth: null, PdfTextAlignment.Left);
+        float scale = Math.Min(size.Width / layout.Width, size.Height / layout.Height);
+
+        state.TextState = state.TextState.WithFontSize(DefaultFontSize * scale);
+    }
+
+    /// <summary>
+    /// Draws <paramref name="layout"/> from <paramref name="origin"/>, its top-left corner, down, in the font, size and
+    /// paint of <paramref name="state"/>.
+    /// </summary>
+    /// <returns>The area the lines take: across the widest line, and from the top down by one line height per line.</returns>
+    public static PdfRectangle DrawTextLayout(
+        IPdfCommandProcessor processor,
+        PdfRenderer renderer,
+        IPdfDocumentInternal document,
+        PdfGraphicsState state,
+        PdfTextLayout layout,
+        in PdfPoint origin)
+    {
+        PdfNamedFont font = GetNamedFont(document, state);
         PdfMatrix textMatrix = state.TextMatrix;
-        float baseline = textBox.Bottom - layout.FirstBaseline;
+        float baseline = origin.Y - layout.FirstBaseline;
         float textLeft = float.PositiveInfinity;
         float textRight = float.NegativeInfinity;
 
         foreach (PdfTextLine line in layout.Lines)
         {
-            float lineStart = textBox.Left + line.Left;
+            float lineStart = origin.X + line.Left;
 
             state.TextMatrix = new PdfMatrix(textMatrix.ScaleX, textMatrix.SkewX, lineStart, textMatrix.SkewY, textMatrix.ScaleY, baseline);
             renderer.DrawTextSequence(processor, layout.GetGlyphs(line), state, font);
@@ -216,10 +291,10 @@ internal static class PdfAppearanceRenderer
             baseline -= layout.LineHeight;
         }
 
-        return new PdfRectangle(textLeft, textBox.Bottom - layout.Height, textRight, textBox.Bottom);
+        return new PdfRectangle(textLeft, origin.Y - layout.Height, textRight, origin.Y);
     }
 
-    private static PdfTextLayoutOptions CreateLayoutOptions(PdfTextState textState, float maximumWidth, PdfTextAlignment alignment)
+    private static PdfTextLayoutOptions CreateLayoutOptions(PdfTextState textState, float? maximumWidth, PdfTextAlignment alignment)
     {
         PdfTextLayoutOptions options = new()
         {
@@ -293,18 +368,18 @@ internal static class PdfAppearanceRenderer
         return borderEffect.Apply(rectanglePath, lineWidth);
     }
 
-    private static PdfPath CreateFieldBackgroundPath(in PdfRectangle box, PdfAnnotationBorderStyle? borderStyle, bool hasBorder)
+    private static PdfPath CreateFieldBackgroundPath(in PdfRectangle box, PdfAnnotationBorderStyle borderStyle, bool hasBorder)
     {
         PdfAnnotationBorderStyle? cornerStyle = borderStyle;
 
-        if (borderStyle?.StyleType == PdfAnnotationBorderStyleType.Underline)
+        if (borderStyle.StyleType == PdfAnnotationBorderStyleType.Underline)
         {
             cornerStyle = null;
         }
         else if (hasBorder)
         {
             // The radii of the border are those of the middle of its line.
-            cornerStyle = borderStyle?.WithCornerOffset(borderStyle.StrokeStyle.LineWidth / 2f);
+            cornerStyle = borderStyle.WithCornerOffset(borderStyle.StrokeStyle.LineWidth / 2f);
         }
 
         return PdfAnnotationGeometry.CreateRectanglePath(box, cornerStyle);

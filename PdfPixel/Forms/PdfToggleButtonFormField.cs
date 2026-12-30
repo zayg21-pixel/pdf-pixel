@@ -71,6 +71,7 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfAppearance
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfWidgetAnnotation widget,
+        PdfAnnotationVisualStateKind visualState,
         PdfRenderer renderer,
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
