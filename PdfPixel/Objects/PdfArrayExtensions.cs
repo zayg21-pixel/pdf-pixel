@@ -81,4 +81,20 @@ internal static class PdfArrayExtensions
 
         return names.ToArray();
     }
+
+    /// <summary>
+    /// Returns the strings of a <see cref="PdfArray"/> in order, with an empty string for an entry that is not a string.
+    /// </summary>
+    /// <param name="array">Source PDF array.</param>
+    /// <returns>New string array of the length of <paramref name="array"/>.</returns>
+    public static PdfString[] GetStrings(this PdfArray array)
+    {
+        var strings = new PdfString[array.Count];
+        for (int index = 0; index < strings.Length; index++)
+        {
+            strings[index] = array.GetStringOrDefault(index);
+        }
+
+        return strings;
+    }
 }

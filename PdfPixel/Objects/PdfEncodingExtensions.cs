@@ -10,6 +10,18 @@ public static class PdfEncodingExtensions
 {
     private const int ReplacementCharacter = 0xFFFD;
 
+    // The codes PDFDocEncoding maps differently from Latin-1: 0x18-0x1F and 0x80-0xA0.
+    private const byte PdfDocLowStart = 0x18;
+    private const byte PdfDocHighStart = 0x80;
+    private const string PdfDocLowCharacters = "\u02D8\u02C7\u02C6\u02D9\u02DD\u02DB\u02DA\u02DC";
+
+    private static readonly char[] PdfDocHighCharacters =
+    [
+        '\u2022', '\u2020', '\u2021', '\u2026', '\u2014', '\u2013', '\u0192', '\u2044', '\u2039', '\u203A', '\u2212',
+        '\u2030', '\u201E', '\u201C', '\u201D', '\u2018', '\u2019', '\u201A', '\u2122', '\uFB01', '\uFB02', '\u0141',
+        '\u0152', '\u0160', '\u0178', '\u017D', '\u0131', '\u0142', '\u0153', '\u0161', '\u017E', '\u009F', '\u20AC'
+    ];
+
     /// <summary>
     /// The PDF default string encoding (ISO-8859-1 / Latin-1).
     /// </summary>
@@ -39,7 +51,7 @@ public static class PdfEncodingExtensions
 
     /// <summary>
     /// Decodes a <see cref="PdfString"/> into a .NET string using PDF string rules.
-    /// Detects UTF-16BE/UTF-16LE/UTF-8 BOMs and decodes accordingly; otherwise falls back to <see cref="PdfDefault"/>.
+    /// Detects UTF-16BE/UTF-16LE/UTF-8 BOMs and decodes accordingly; otherwise decodes as PDFDocEncoding.
     /// </summary>
     /// <param name="value">The PDF string to decode.</param>
     /// <param name="keepEscapeSequence">If true, keeps the language escape sequences bracketed by 0x1B.</param>
@@ -88,20 +100,12 @@ public static class PdfEncodingExtensions
 
             if (encoding != null)
             {
-                try
-                {
-                    string decoded = encoding.GetString(span);
-                    return CleanupEscapeSequence(decoded, keepEscapeSequence);
-                }
-                catch (DecoderFallbackException)
-                {
-                    // Fall back to ISO-8859-1 below
-                }
+                return CleanupEscapeSequence(encoding.GetString(span), keepEscapeSequence);
             }
         }
 
-        string result = PdfDefault.GetString(value.Value);
-        return CleanupEscapeSequence(result, keepEscapeSequence);
+        // Language escape sequences exist in Unicode strings only, 0x1B is a character here.
+        return DecodePdfDocEncoding(value.Value.Span);
     }
 
     /// <summary>
@@ -130,6 +134,27 @@ public static class PdfEncodingExtensions
         }
 
         return text[index];
+    }
+
+    /// <summary>
+    /// Decodes PDFDocEncoding (Annex D.3); codes it leaves undefined read as in Latin-1.
+    /// </summary>
+    private static string DecodePdfDocEncoding(in ReadOnlySpan<byte> bytes)
+    {
+        var characters = new char[bytes.Length];
+
+        for (int index = 0; index < bytes.Length; index++)
+        {
+            byte code = bytes[index];
+            characters[index] = code switch
+            {
+                >= PdfDocLowStart and < PdfDocLowStart + 8 => PdfDocLowCharacters[code - PdfDocLowStart],
+                >= PdfDocHighStart and <= 0xA0 => PdfDocHighCharacters[code - PdfDocHighStart],
+                _ => (char)code
+            };
+        }
+
+        return new string(characters);
     }
 
     private static string CleanupEscapeSequence(string result, bool keepEscapeSequence)

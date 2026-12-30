@@ -9,6 +9,11 @@ namespace PdfPixel.Parsing;
 /// </summary>
 internal static class PdfDateParser
 {
+    // Year, month, day, hour, minute and second used for the missing ones.
+    private const string DefaultComponents = "00010101000000";
+    private const int YearLength = 4;
+    private const string UtcOffset = "+00:00";
+
     /// <summary>
     /// Parses a PDF date string into a DateTime object.
     /// </summary>
@@ -39,47 +44,56 @@ internal static class PdfDateParser
         string dateString = pdfString.Value.ToString();
 
         // Must start with "D:"
-        if (!dateString.StartsWith("D:"))
+        if (!dateString.StartsWith("D:", StringComparison.Ordinal))
         {
             return null;
         }
 
         string dateContent = dateString.Substring(2); // Remove "D:" prefix
 
-        // Pad with defaults for missing components: D:YYYY -> D:YYYY0101000000
-        string paddedDate = dateContent.PadRight(14, '0');
-
-        // If we have timezone info, preserve it
-        string timezonePart = string.Empty;
-        if (dateContent.Length > 14)
+        int digitCount = 0;
+        while (digitCount < DefaultComponents.Length && digitCount < dateContent.Length && IsDigit(dateContent[digitCount]))
         {
-            timezonePart = dateContent.Substring(14);
+            digitCount++;
         }
 
-        // Convert PDF timezone format +05'30 to standard +0530
-        if (timezonePart.Length >= 6 && timezonePart.Contains("'"))
+        if (digitCount < YearLength)
         {
-            timezonePart = timezonePart.Replace("'", string.Empty);
+            return null;
         }
 
-        string fullDateString = paddedDate + timezonePart;
+        string dateTimePart = DefaultComponents.Remove(0, digitCount).Insert(0, dateContent.Substring(0, digitCount));
+        string offsetPart = NormalizeOffset(dateContent.Substring(digitCount));
 
-        // Try to parse with timezone first
-        if (timezonePart.Length > 0)
+        // An invalid offset is ignored, the date is then taken as UTC.
+        return ParseNormalizedDate(dateTimePart + offsetPart) ?? ParseNormalizedDate(dateTimePart + UtcOffset);
+    }
+
+    /// <summary>
+    /// Converts a PDF offset (+05'30', +05'30, +05 or Z) to the form +05:30.
+    /// </summary>
+    private static string NormalizeOffset(string offset)
+    {
+        string compactOffset = offset.Replace("'", string.Empty);
+        if (compactOffset.Length < 3 || (compactOffset[0] != '+' && compactOffset[0] != '-'))
         {
-            string format = (timezonePart == "Z") ? "yyyyMMddHHmmss'Z'" : "yyyyMMddHHmmsszzz";
-            if (DateTime.TryParseExact(fullDateString, format, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime resultWithTz))
-            {
-                return resultWithTz.ToUniversalTime();
-            }
+            return UtcOffset;
         }
 
-        // Try to parse without timezone
-        if (DateTime.TryParseExact(paddedDate, "yyyyMMddHHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime result))
+        string hours = compactOffset.Substring(0, 3);
+        string minutes = (compactOffset.Length >= 5) ? compactOffset.Substring(3, 2) : "00";
+        return $"{hours}:{minutes}";
+    }
+
+    private static DateTime? ParseNormalizedDate(string date)
+    {
+        if (DateTime.TryParseExact(date, "yyyyMMddHHmmsszzz", CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out DateTime result))
         {
-            return DateTime.SpecifyKind(result, DateTimeKind.Utc);
+            return result;
         }
 
         return null;
     }
+
+    private static bool IsDigit(char character) => character >= '0' && character <= '9';
 }

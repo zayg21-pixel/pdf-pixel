@@ -91,6 +91,9 @@ internal sealed class PdfDocument : IPdfDocumentInternal
         {
             _logger.LogWarning(ex, "Loading from the cross-reference table failed; starting recovery scan.");
             _objectCache.Reset();
+
+            // The strings of the encryption dictionary are not encrypted, so it is read without a decryptor.
+            Decryptor = null;
             crossReference = new PdfXrefRecoveryScanner(this).Scan();
             _objectCache.Load(crossReference.ObjectIndex);
             Decryptor = crossReference.GetDecryptor(onCredentialRequested);
@@ -134,6 +137,8 @@ internal sealed class PdfDocument : IPdfDocumentInternal
         Threads = PdfThreads.FromCatalog(catalog);
         Permissions = Decryptor?.Parameters.UserAccessPermissions;
         InteractiveForm = PdfInteractiveForm.FromCatalog(catalog);
+
+        // TODO: [LOW] parse the signature permissions (/Perms), the document security store (/DSS) and the legal attestation (/Legal)
     }
 
     /// <inheritdoc/>

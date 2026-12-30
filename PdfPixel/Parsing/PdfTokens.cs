@@ -404,6 +404,9 @@ internal static class PdfTokens
     public static readonly PdfString AcroFormKey = (PdfString)"AcroForm"u8;           // Catalog AcroForm dictionary
     public static readonly PdfString FieldsKey = (PdfString)"Fields"u8;               // Form fields array
     public static readonly PdfString FieldTypeKey = (PdfString)"FT"u8;                // Field type
+    public static readonly PdfString PartialFieldNameKey = (PdfString)"T"u8;          // Partial field name
+    public static readonly PdfString AlternateFieldNameKey = (PdfString)"TU"u8;       // Alternate field name for the user interface
+    public static readonly PdfString MappingFieldNameKey = (PdfString)"TM"u8;         // Mapping field name for export
     public static readonly PdfString ValueKey = (PdfString)"V"u8;                     // Field value (reuses "V")
     public static readonly PdfString DefaultValueKey = (PdfString)"DV"u8;             // Default field value
     public static readonly PdfString QuadKey = (PdfString)"Q"u8;                      // Quadding/alignment (0=left, 1=center, 2=right)
@@ -415,6 +418,23 @@ internal static class PdfTokens
     public static readonly PdfString TopIndexKey = (PdfString)"TI"u8;                 // Top index for list box
     public static readonly PdfString IndicesKey = (PdfString)"I"u8;                   // Selected indices for list box
     public static readonly PdfString AppearanceCharacteristicsKey = (PdfString)"MK"u8; // Appearance characteristics dictionary
+
+    // Signature dictionary keys
+    public static readonly PdfString SubFilterKey = (PdfString)"SubFilter"u8;                     // Encoding of the signature value
+    public static readonly PdfString CertificatesKey = (PdfString)"Cert"u8;                       // Certificate chain, one string or an array
+    public static readonly PdfString ByteRangeKey = (PdfString)"ByteRange"u8;                     // Signed parts of the file
+    public static readonly PdfString SignatureReferencesKey = (PdfString)"Reference"u8;           // Signature reference dictionaries
+    public static readonly PdfString SignatureChangesKey = (PdfString)"Changes"u8;                // Changes since the previous signature
+    public static readonly PdfString LocationKey = (PdfString)"Location"u8;                       // Location of the signing
+    public static readonly PdfString ReasonKey = (PdfString)"Reason"u8;                           // Reason for the signing
+    public static readonly PdfString ContactInformationKey = (PdfString)"ContactInfo"u8;          // Contact information of the signer
+    public static readonly PdfString AuthenticationTimeKey = (PdfString)"Prop_AuthTime"u8;        // Seconds since the signer was authenticated
+    public static readonly PdfString AuthenticationTypeKey = (PdfString)"Prop_AuthType"u8;        // How the signer was authenticated
+    public static readonly PdfString TransformMethodKey = (PdfString)"TransformMethod"u8;         // Transform method of a signature reference
+    public static readonly PdfString TransformParametersKey = (PdfString)"TransformParams"u8;     // Transform parameters of a signature reference
+    public static readonly PdfString DigestMethodKey = (PdfString)"DigestMethod"u8;               // Digest algorithm of a signature reference
+    public static readonly PdfString SignatureReferenceDataKey = (PdfString)"Data"u8;             // Object a signature reference applies to
+    public static readonly PdfString FieldModificationActionKey = (PdfString)"Action"u8;          // Which fields a FieldMDP transform locks
 
     // Structure tree keys
     public static readonly PdfString StructTreeRootKey = (PdfString)"StructTreeRoot"u8;

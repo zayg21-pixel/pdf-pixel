@@ -1724,6 +1724,14 @@ endobj
    /C [0.8 0 0] /IC [1 0.9 0.6] /BS << /W 2 /S /D /D [8 2 2 2] >> >>
 endobj
 
+371 0 obj
+<< /Type /Annot /Subtype /Square
+   /Rect [530 730 610 810]
+   /T (Border style - BS S with D)
+   /Contents (Square: BS /S with a dash array. Expected: solid outline, the dash array is for dashed borders only.)
+   /C [0.8 0 0] /IC [1 0.9 0.6] /BS << /W 2 /S /S /D [6 3] >> >>
+endobj
+
 214 0 obj
 << /Type /Annot /Subtype /Square
    /Rect [30 730 110 810]
@@ -3398,7 +3406,7 @@ endobj
 << /Type /Page /Parent 230 0 R /MediaBox [0 0 840 840]
    /Resources << /Font << /F1 1 0 R >> >>
    /Contents 267 0 R
-   /Annots [209 0 R 210 0 R 211 0 R 212 0 R 213 0 R] >>
+   /Annots [209 0 R 210 0 R 211 0 R 212 0 R 213 0 R 371 0 R] >>
 endobj
 
 269 0 obj
@@ -4472,7 +4480,7 @@ xref
 0 1
 0000000000 65535 f 
 trailer
-<< /Size 371 /Root 273 0 R >>
+<< /Size 372 /Root 273 0 R >>
 startxref
 0
 %%EOF

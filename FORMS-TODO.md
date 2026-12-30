@@ -4,10 +4,7 @@ Open items in order, one at a time.
 
 ## 1. Draw and process on the page
 
-1. Field tree from `/Fields` and `/Kids`
-   - Inherited values and full names; guard against cycles
-   - Alternate and mapping names from `/TU` and `/TM`
-   - Widgets linked to their fields, merged with the field or separate
+1. Fields, created from the widgets
    - Check in Acrobat whether `/DA` on a separate widget is honored
 2. Forms test file, `PdfPixel.Gold/TestFiles/FormFallback.pdf`
 3. Background and border from `/MK`

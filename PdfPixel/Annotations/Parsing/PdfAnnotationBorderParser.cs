@@ -13,6 +13,11 @@ namespace PdfPixel.Annotations.Parsing;
 internal static class PdfAnnotationBorderParser
 {
     /// <summary>
+    /// Length of the dashes and gaps of a dashed border without a dash array.
+    /// </summary>
+    private const float DefaultDashLength = 3f;
+
+    /// <summary>
     /// Creates a <see cref="PdfAnnotationBorderStyle"/> from a border style dictionary and/or legacy
     /// border array.
     /// </summary>
@@ -27,10 +32,9 @@ internal static class PdfAnnotationBorderParser
             PdfAnnotationBorderStyleType style = borderStyleDictionary.GetNameOrDefault(PdfTokens.SKey).AsEnum<PdfAnnotationBorderStyleType>();
 
             float[]? dashPattern = null;
-            PdfArray? dashArray = borderStyleDictionary.GetArray(PdfTokens.DashArrayKey);
-            if (dashArray?.Count > 0)
+            if (style == PdfAnnotationBorderStyleType.Dashed)
             {
-                float[] rawPattern = dashArray.GetFloatArray();
+                float[] rawPattern = borderStyleDictionary.GetArray(PdfTokens.DashArrayKey)?.GetFloatArray() ?? [DefaultDashLength];
                 dashPattern = GraphicsStateOperators.GetDashPattern(rawPattern);
             }
 

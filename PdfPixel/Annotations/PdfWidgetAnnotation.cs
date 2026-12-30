@@ -1,5 +1,6 @@
 using PdfPixel.Actions;
 using PdfPixel.Commands;
+using PdfPixel.Forms;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Rendering;
@@ -23,7 +24,13 @@ public class PdfWidgetAnnotation : PdfAnnotation
         HighlightMode = dictionary.GetName(PdfTokens.HighlightModeKey);
         AppearanceCharacteristics = dictionary.GetDictionary(PdfTokens.AppearanceCharacteristicsKey);
         Action = PdfAction.GetAction(dictionary, PdfTokens.AKey);
+        Field = PdfFormField.GetWidgetField(dictionary, annotationObject.Reference);
     }
+
+    /// <summary>
+    /// Gets the field the widget shows, or <see langword="null"/> when it belongs to none.
+    /// </summary>
+    public PdfTerminalFormField? Field { get; }
 
     /// <summary>
     /// Gets the highlighting mode.

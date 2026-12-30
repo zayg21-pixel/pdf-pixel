@@ -92,7 +92,8 @@ Rules, and what exists where the code does not show it. How something works belo
 
 ### Forms
 
-- Resolve inherited field values once at load, top-down; never walk from a field to its parents later.
+- Create fields only from the widgets, through the object cache; never rely on `/Fields`.
+- Resolve inherited field values once, when the field is created from its parent; never walk to the parents later.
 - Replace an inherited default appearance string whole; never merge two.
 - Run a default appearance through the content operators; never build a parsed model of it.
 - Draw field text from Unicode, never through a font's codes.
