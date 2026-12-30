@@ -1,4 +1,5 @@
 using PdfPixel.Fonts;
+using PdfPixel.Fonts.Mapping;
 using PdfPixel.Objects;
 using PdfPixel.Rendering;
 using System;
@@ -35,7 +36,7 @@ public static class ShapedGlyphBuilder
             return;
         }
 
-        bool isVertical = font.WritingMode == Fonts.Mapping.CMapWritingMode.Vertical;
+        bool isVertical = font.WritingMode == PdfCMapWritingMode.Vertical;
 
         PdfArray? array = arrayOperand.AsArray();
         float x = 0f;
@@ -121,7 +122,7 @@ public static class ShapedGlyphBuilder
 #endif
     private static void AddShapedGlyphs(in ReadOnlySpan<PdfCharacterCode> codes, PdfFont font, PdfGraphicsState state, PdfValueList<ShapedGlyph> output, ref float x, ref float y)
     {
-        bool isVertical = font.WritingMode == Fonts.Mapping.CMapWritingMode.Vertical;
+        bool isVertical = font.WritingMode == PdfCMapWritingMode.Vertical;
 
         for (int codeIndex = 0; codeIndex < codes.Length; codeIndex++)
         {

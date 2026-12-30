@@ -6,4 +6,4 @@ Part of [PDF Pixel](https://github.com/zayg21-pixel/pdf-pixel), where it backs t
 
 See [PdfPixel.Examples](https://github.com/zayg21-pixel/pdf-pixel/tree/main/PdfPixel.Examples) for runnable usage examples.
 
-Bundles the URW Core 35 fonts under the SIL Open Font License 1.1; see `notices/PdfPixel.Fonts.txt` in the package.
+Bundles the URW Core 35 fonts under the SIL Open Font License 1.1, and the CMaps, CID-to-Unicode tables and glyph lists of Adobe under the BSD 3-Clause License; see `notices/PdfPixel.Fonts.txt` in the package.

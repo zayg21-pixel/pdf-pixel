@@ -5,15 +5,15 @@ namespace PdfPixel.Fonts.Mapping;
 /// A codespace range identifies the inclusive Start/End bounds of code values,
 /// interpreted as big-endian unsigned integers, that are valid for the given Length.
 /// </summary>
-public readonly struct CodeSpaceRange
+public readonly struct PdfCodeSpaceRange
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="CodeSpaceRange"/> struct.
+    /// Initializes a new instance of the <see cref="PdfCodeSpaceRange"/> struct.
     /// </summary>
     /// <param name="length">Code byte length (1..4).</param>
     /// <param name="start">Inclusive start of the valid code value interval.</param>
     /// <param name="end">Inclusive end of the valid code value interval.</param>
-    public CodeSpaceRange(int length, uint start, uint end)
+    public PdfCodeSpaceRange(int length, uint start, uint end)
     {
         Length = length;
         Start = start;

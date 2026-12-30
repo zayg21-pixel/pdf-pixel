@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using PdfPixel.Fonts;
 using PdfPixel.Fonts.Mapping;
-using PdfPixel.Objects;
 
 namespace PdfPixel.ResourceGenerator.Cmaps;
 
@@ -117,7 +117,7 @@ public static class CmapCompressor
         {
             stream.WriteByte((byte)BlockId.CodeSpaceRanges);
             WriteVarUInt(stream, (uint)cmap.CodeSpaceRanges.Count);
-            foreach (CodeSpaceRange range in cmap.CodeSpaceRanges)
+            foreach (PdfCodeSpaceRange range in cmap.CodeSpaceRanges)
             {
                 stream.WriteByte((byte)range.Length);
                 WriteVarUInt(stream, range.Start);
@@ -325,7 +325,7 @@ public static class CmapCompressor
         WriteVarUInt(stream, zigzag);
     }
 
-    private static void WriteString(FileStream stream, PdfString? value)
+    private static void WriteString(FileStream stream, PdfFontString? value)
     {
         ReadOnlyMemory<byte> bytes = value?.Value ?? ReadOnlyMemory<byte>.Empty;
         WriteVarUInt(stream, (uint)bytes.Length);

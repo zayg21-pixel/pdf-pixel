@@ -3,11 +3,11 @@ using System.Collections.Generic;
 namespace PdfPixel.Fonts.Mapping;
 
 /// <summary>
-/// Comparer for <see cref="CidRangeMap"/> that orders ranges first by length,
+/// Comparer for <see cref="PdfCidRangeMap"/> that orders ranges first by length,
 /// then by start code value, and finally by end code value. This ordering enables
 /// binary search by code value when ranges are kept sorted.
 /// </summary>
-internal sealed class CidRangeComparer : IComparer<CidRangeMap>
+internal sealed class CidRangeComparer : IComparer<PdfCidRangeMap>
 {
     /// <summary>
     /// Singleton instance to avoid allocations.
@@ -18,7 +18,7 @@ internal sealed class CidRangeComparer : IComparer<CidRangeMap>
     {
     }
 
-    public int Compare(CidRangeMap x, CidRangeMap y)
+    public int Compare(PdfCidRangeMap x, PdfCidRangeMap y)
     {
         if (x.Length != y.Length)
         {

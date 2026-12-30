@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using PdfPixel.Fonts.Mapping;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Text;
 using System;

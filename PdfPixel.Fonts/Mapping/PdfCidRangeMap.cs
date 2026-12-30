@@ -9,16 +9,16 @@ namespace PdfPixel.Fonts.Mapping;
 /// For a given input code value V where Start &lt;= V &lt;= End, the mapped CID
 /// is computed as StartCid + (V - Start).
 /// </summary>
-public readonly struct CidRangeMap
+public readonly struct PdfCidRangeMap
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="CidRangeMap"/> struct.
+    /// Initializes a new instance of the <see cref="PdfCidRangeMap"/> struct.
     /// </summary>
     /// <param name="length">Code byte length this range applies to (1..4).</param>
     /// <param name="start">Inclusive start of the code value (big-endian).</param>
     /// <param name="end">Inclusive end of the code value (big-endian).</param>
     /// <param name="startCid">CID start value for the mapping.</param>
-    public CidRangeMap(int length, uint start, uint end, int startCid)
+    public PdfCidRangeMap(int length, uint start, uint end, int startCid)
     {
         Length = length;
         Start = start;

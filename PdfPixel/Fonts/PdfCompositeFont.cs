@@ -15,15 +15,15 @@ namespace PdfPixel.Fonts;
 /// </summary>
 public class PdfCompositeFont : PdfFont
 {
-    private readonly CMapWritingMode _writingMode;
+    private readonly PdfCMapWritingMode _writingMode;
     private readonly Dictionary<uint, string>? _toUnicode;
 
     internal PdfCompositeFont(PdfDictionary dictionary)
         : base(dictionary)
     {
         DescendantFonts = LoadDescendantFonts(dictionary);
-        CodeToCidCMap = PdfCMap.GetCMap(dictionary, PdfTokens.EncodingKey);
-        _writingMode = CodeToCidCMap?.WritingMode ?? CMapWritingMode.Horizontal;
+        CodeToCidCMap = PdfCMapLoader.GetCMap(dictionary, PdfTokens.EncodingKey);
+        _writingMode = CodeToCidCMap?.WritingMode ?? PdfCMapWritingMode.Horizontal;
         _toUnicode = PdfToUnicodeMapProvider.GetToUnicodeMap(PrimaryDescendant?.CidSystemInfo);
     }
 
@@ -40,7 +40,7 @@ public class PdfCompositeFont : PdfFont
     /// <summary>
     /// The writing mode (horizontal or vertical) determined from the CMap's WMode entry.
     /// </summary>
-    protected internal override CMapWritingMode WritingMode => _writingMode;
+    protected internal override PdfCMapWritingMode WritingMode => _writingMode;
 
     /// <summary>
     /// The substitution info inherited from the primary descendant CID font, or the default value when no descendant is present.
@@ -96,7 +96,7 @@ public class PdfCompositeFont : PdfFont
     /// <returns>The <see cref="PdfVerticalMetric"/> for the character code.</returns>
     public override PdfVerticalMetric GetVerticalDisplacement(in PdfCharacterCode code)
     {
-        if (_writingMode == CMapWritingMode.Horizontal)
+        if (_writingMode == PdfCMapWritingMode.Horizontal)
         {
             return default;
         }
@@ -270,7 +270,7 @@ public class PdfCompositeFont : PdfFont
             || descendant.Type != PdfFontSubType.CidFontType2
             || descendant.Typeface != null
             || descendant.CidSystemInfo == null
-            || descendant.CidSystemInfo.Ordering != PdfTokens.IdentityKey)
+            || descendant.CidSystemInfo.Ordering?.ToPdfString() != PdfTokens.IdentityKey)
         {
             return default;
         }

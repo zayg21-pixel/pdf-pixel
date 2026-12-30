@@ -16,7 +16,7 @@ internal static class PdfCMapUtilities
     /// <param name="list">Target list for ranges of a specific code length.</param>
     /// <param name="range">Range to insert.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void InsertUnicodeRangeSorted(List<UnicodeRangeMap>? list, in UnicodeRangeMap range)
+    public static void InsertUnicodeRangeSorted(List<PdfUnicodeRangeMap>? list, in PdfUnicodeRangeMap range)
     {
         if (list == null)
         {
@@ -38,7 +38,7 @@ internal static class PdfCMapUtilities
     /// <param name="list">Target list for ranges of a specific code length.</param>
     /// <param name="range">Range to insert.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static void InsertCidRangeSorted(List<CidRangeMap>? list, in CidRangeMap range)
+    public static void InsertCidRangeSorted(List<PdfCidRangeMap>? list, in PdfCidRangeMap range)
     {
         if (list == null)
         {
@@ -61,14 +61,14 @@ internal static class PdfCMapUtilities
     /// <param name="ranges">Sorted list of ranges for a given length.</param>
     /// <param name="value">Code value interpreted as big-endian.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static int BinarySearchUnicode(List<UnicodeRangeMap> ranges, uint value)
+    public static int BinarySearchUnicode(List<PdfUnicodeRangeMap> ranges, uint value)
     {
         int low = 0;
         int high = ranges.Count - 1;
         while (low <= high)
         {
             int mid = low + ((high - low) / 2);
-            UnicodeRangeMap r = ranges[mid];
+            PdfUnicodeRangeMap r = ranges[mid];
             if (value < r.Start)
             {
                 high = mid - 1;
@@ -93,14 +93,14 @@ internal static class PdfCMapUtilities
     /// <param name="ranges">Sorted list of ranges for a given length.</param>
     /// <param name="value">Code value interpreted as big-endian.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static int BinarySearchCid(List<CidRangeMap> ranges, uint value)
+    public static int BinarySearchCid(List<PdfCidRangeMap> ranges, uint value)
     {
         int low = 0;
         int high = ranges.Count - 1;
         while (low <= high)
         {
             int mid = low + ((high - low) / 2);
-            CidRangeMap r = ranges[mid];
+            PdfCidRangeMap r = ranges[mid];
             if (value < r.Start)
             {
                 high = mid - 1;

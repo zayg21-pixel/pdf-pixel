@@ -7,6 +7,7 @@ Open items by project. Levels in brackets are the ones given in the code comment
 - Forms and widget annotations: see [FORMS-TODO.md](FORMS-TODO.md)
 - [MEDIUM] User text: ligatures, kerning, right-to-left text, vertical alignment and vertical writing ([PdfTextShaper.cs](PdfPixel/Text/PdfTextShaper.cs))
 - [MEDIUM] File specification: `/CI` collection items, with portable collections ([PdfFileSpecification.cs](PdfPixel/Files/PdfFileSpecification.cs))
+- Draw our own annotation icons in place of the Material Symbols ones, which require a notice ([AnnotationIcons.xml](PdfPixel/EmbeddedData/AnnotationIcons.xml))
 
 ## PdfPixel.Fonts
 

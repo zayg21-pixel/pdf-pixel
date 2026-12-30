@@ -1,4 +1,4 @@
-using PdfPixel.Fonts;
+using PdfPixel.Fonts.Mapping;
 using PdfPixel.Geometry;
 using System;
 

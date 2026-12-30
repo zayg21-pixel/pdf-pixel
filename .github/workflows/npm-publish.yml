@@ -42,7 +42,6 @@ jobs:
           cp PdfPixel.PdfPanel.Web/npm/package.json PdfPixel.PdfPanel.Web/npm/README.md package/
           cp LICENSE package/
           cp PdfPixel/NOTICE.txt package/licenses/PdfPixel.NOTICE.txt
-          cp PdfPixel.Color/NOTICE.txt package/licenses/PdfPixel.Color.NOTICE.txt
           cp PdfPixel.Fonts/NOTICE.txt package/licenses/PdfPixel.Fonts.NOTICE.txt
           cd package
           npm version "$(cat ../Version.txt)" --no-git-tag-version

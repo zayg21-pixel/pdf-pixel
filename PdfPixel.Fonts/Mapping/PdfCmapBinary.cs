@@ -1,6 +1,5 @@
 using System;
 using System.Globalization;
-using PdfPixel.Objects;
 
 namespace PdfPixel.Fonts.Mapping;
 
@@ -24,7 +23,7 @@ public static class PdfCmapBinary
     /// Parses a CMap from the custom binary format written by this class.
     /// If an OverridesHeader block is present, the provided baseResolver will be used to merge the cluster base.
     /// </summary>
-    public static PdfCMap ParseCMapBinary(in ReadOnlyMemory<byte> data, Func<PdfString, PdfCMap?> baseResolver)
+    public static PdfCMap ParseCMapBinary(in ReadOnlyMemory<byte> data, Func<PdfFontString, PdfCMap?> baseResolver)
     {
         PdfCMap cmap = new();
         int offset = 0;
@@ -57,7 +56,7 @@ public static class PdfCmapBinary
                     uint clusterIndex = ReadVarUInt(span, ref offset);
                     if (baseResolver != null)
                     {
-                        PdfCMap? baseCmap = baseResolver(PdfString.FromString(clusterIndex.ToString(CultureInfo.InvariantCulture)));
+                        PdfCMap? baseCmap = baseResolver(PdfFontString.FromString(clusterIndex.ToString(CultureInfo.InvariantCulture)));
                         if (baseCmap != null)
                         {
                             cmap.MergeFrom(baseCmap);
@@ -76,11 +75,11 @@ public static class PdfCmapBinary
                 case CMapBinaryBlockId.CidSystemInfo:
                 {
                     uint regLen = ReadVarUInt(span, ref offset);
-                    PdfString registry = data.Slice(offset, (int)regLen);
+                    PdfFontString registry = data.Slice(offset, (int)regLen);
                     offset += (int)regLen;
 
                     uint ordLen = ReadVarUInt(span, ref offset);
-                    PdfString ordering = data.Slice(offset, (int)ordLen);
+                    PdfFontString ordering = data.Slice(offset, (int)ordLen);
                     offset += (int)ordLen;
 
                     uint supplement = ReadVarUInt(span, ref offset);
@@ -91,7 +90,7 @@ public static class PdfCmapBinary
                 case CMapBinaryBlockId.WMode:
                 {
                     uint wmode = ReadVarUInt(span, ref offset);
-                    cmap.WritingMode = (CMapWritingMode)wmode;
+                    cmap.WritingMode = (PdfCMapWritingMode)wmode;
                     break;
                 }
                 case CMapBinaryBlockId.Ranges:

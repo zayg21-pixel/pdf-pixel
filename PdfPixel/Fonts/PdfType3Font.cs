@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Commands;
+using PdfPixel.Fonts.Mapping;
 using PdfPixel.Geometry;
 using PdfPixel.Memory;
 using PdfPixel.Objects;

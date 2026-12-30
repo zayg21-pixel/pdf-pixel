@@ -1,3 +1,4 @@
+using PdfPixel.Fonts.Mapping;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 

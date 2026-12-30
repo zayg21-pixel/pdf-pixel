@@ -9,16 +9,16 @@ namespace PdfPixel.Fonts.Mapping;
 /// For a given input code value V where Start &lt;= V &lt;= End, the mapped Unicode
 /// scalar value is computed as StartUnicode + (V - Start).
 /// </summary>
-public readonly struct UnicodeRangeMap
+public readonly struct PdfUnicodeRangeMap
 {
     /// <summary>
-    /// Initializes a new instance of the <see cref="UnicodeRangeMap"/> struct.
+    /// Initializes a new instance of the <see cref="PdfUnicodeRangeMap"/> struct.
     /// </summary>
     /// <param name="length">Code byte length this range applies to (1..4).</param>
     /// <param name="start">Inclusive start of the code value (big-endian).</param>
     /// <param name="end">Inclusive end of the code value (big-endian).</param>
     /// <param name="startUnicode">Unicode scalar start value for the mapping.</param>
-    public UnicodeRangeMap(int length, uint start, uint end, int startUnicode)
+    public PdfUnicodeRangeMap(int length, uint start, uint end, int startUnicode)
     {
         Length = length;
         Start = start;

@@ -31,7 +31,7 @@ internal sealed class PdfDocument : IPdfDocumentInternal
     private readonly ILogger<PdfDocument> _logger;
     private readonly PdfNameTable _nameTable = new();
     private readonly PdfDocumentObjectCache _objectCache;
-    private readonly CMapCache _cMapCache;
+    private readonly PdfCMapCache _cMapCache;
     private readonly PdfStreamDecoder _streamDecoder;
     private readonly Stream _stream;
     private readonly PdfTreeReader _treeReader;
@@ -65,7 +65,7 @@ internal sealed class PdfDocument : IPdfDocumentInternal
         _objectCache = new PdfDocumentObjectCache(this);
         _colorSpaceResolver = new PdfColorSpaceResolver(this);
         _stream = fileStream;
-        _cMapCache = new CMapCache(_logger);
+        _cMapCache = new PdfCMapCache(_logger);
         _treeReader = new PdfTreeReader(loggerFactory.CreateLogger<PdfTreeReader>());
 
         Header = PdfFileHeader.FromStream(_stream);
@@ -248,7 +248,7 @@ internal sealed class PdfDocument : IPdfDocumentInternal
         }
     }
 
-    CMapCache IPdfDocumentInternal.CMapCache => _cMapCache;
+    PdfCMapCache IPdfDocumentInternal.CMapCache => _cMapCache;
 
     PdfStreamDecoder IPdfDocumentInternal.StreamDecoder => _streamDecoder;
 

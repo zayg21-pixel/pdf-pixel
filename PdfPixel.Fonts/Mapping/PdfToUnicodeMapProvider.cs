@@ -1,4 +1,4 @@
-﻿using PdfPixel.EmbeddedData;
+﻿using PdfPixel.Fonts.EmbeddedData;
 using System;
 using System.Collections.Generic;
 
@@ -11,41 +11,41 @@ public static class PdfToUnicodeMapProvider
 {
     private static readonly Lazy<Dictionary<uint, string>> _japanToUnicode = new(() =>
     {
-        byte[] resource = PdfResourceLoader.GetResource("External.CidToUnicode.Adobe-Japan1-UCS2.bin");
+        byte[] resource = FontResourceLoader.GetResource("External.CidToUnicode.Adobe-Japan1-UCS2.bin");
         Dictionary<uint, string> dict = [];
-        PdfTextResourceConverter.ReadFromCidToUnicodeMapBlob(resource, dict);
+        FontResourceConverter.ReadFromCidToUnicodeMapBlob(resource, dict);
         return dict;
     });
 
     private static readonly Lazy<Dictionary<uint, string>> _cnsToUnicode = new(() =>
     {
-        byte[] resource = PdfResourceLoader.GetResource("External.CidToUnicode.Adobe-CNS1-UCS2.bin");
+        byte[] resource = FontResourceLoader.GetResource("External.CidToUnicode.Adobe-CNS1-UCS2.bin");
         Dictionary<uint, string> dict = [];
-        PdfTextResourceConverter.ReadFromCidToUnicodeMapBlob(resource, dict);
+        FontResourceConverter.ReadFromCidToUnicodeMapBlob(resource, dict);
         return dict;
     });
 
     private static readonly Lazy<Dictionary<uint, string>> _gbToUnicode = new(() =>
     {
-        byte[] resource = PdfResourceLoader.GetResource("External.CidToUnicode.Adobe-GB1-UCS2.bin");
+        byte[] resource = FontResourceLoader.GetResource("External.CidToUnicode.Adobe-GB1-UCS2.bin");
         Dictionary<uint, string> dict = [];
-        PdfTextResourceConverter.ReadFromCidToUnicodeMapBlob(resource, dict);
+        FontResourceConverter.ReadFromCidToUnicodeMapBlob(resource, dict);
         return dict;
     });
 
     private static readonly Lazy<Dictionary<uint, string>> _koreaToUnicode = new(() =>
     {
-        byte[] resource = PdfResourceLoader.GetResource("External.CidToUnicode.Adobe-Korea1-UCS2.bin");
+        byte[] resource = FontResourceLoader.GetResource("External.CidToUnicode.Adobe-Korea1-UCS2.bin");
         Dictionary<uint, string> dict = [];
-        PdfTextResourceConverter.ReadFromCidToUnicodeMapBlob(resource, dict);
+        FontResourceConverter.ReadFromCidToUnicodeMapBlob(resource, dict);
         return dict;
     });
 
     private static readonly Lazy<Dictionary<uint, string>> _krToUnicode = new(() =>
     {
-        byte[] resource = PdfResourceLoader.GetResource("External.CidToUnicode.Adobe-KR-UCS2.bin");
+        byte[] resource = FontResourceLoader.GetResource("External.CidToUnicode.Adobe-KR-UCS2.bin");
         Dictionary<uint, string> dict = [];
-        PdfTextResourceConverter.ReadFromCidToUnicodeMapBlob(resource, dict);
+        FontResourceConverter.ReadFromCidToUnicodeMapBlob(resource, dict);
         return dict;
     });
 

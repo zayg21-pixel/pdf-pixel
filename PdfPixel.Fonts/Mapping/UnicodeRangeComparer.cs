@@ -3,11 +3,11 @@ using System.Collections.Generic;
 namespace PdfPixel.Fonts.Mapping;
 
 /// <summary>
-/// Comparer for <see cref="UnicodeRangeMap"/> that orders ranges first by length,
+/// Comparer for <see cref="PdfUnicodeRangeMap"/> that orders ranges first by length,
 /// then by start code value, and finally by end code value. This ordering enables
 /// binary search by code value when ranges are kept sorted.
 /// </summary>
-internal sealed class UnicodeRangeComparer : IComparer<UnicodeRangeMap>
+internal sealed class UnicodeRangeComparer : IComparer<PdfUnicodeRangeMap>
 {
     /// <summary>
     /// Singleton instance to avoid allocations.
@@ -18,7 +18,7 @@ internal sealed class UnicodeRangeComparer : IComparer<UnicodeRangeMap>
     {
     }
 
-    public int Compare(UnicodeRangeMap x, UnicodeRangeMap y)
+    public int Compare(PdfUnicodeRangeMap x, PdfUnicodeRangeMap y)
     {
         if (x.Length != y.Length)
         {

@@ -1,6 +1,5 @@
 using System;
 using System.Text;
-using PdfPixel.Objects;
 
 namespace PdfPixel.Fonts.Mapping;
 
@@ -46,7 +45,7 @@ public static class PdfCMapScanner
     /// through <paramref name="cmapProvider"/>, and returns a <see cref="PdfCMap"/> populated from
     /// them.
     /// </summary>
-    public static PdfCMap Scan(in ReadOnlySpan<byte> data, Func<PdfString, PdfCMap?> cmapProvider)
+    public static PdfCMap Scan(in ReadOnlySpan<byte> data, Func<PdfFontString, PdfCMap?> cmapProvider)
     {
         if (cmapProvider == null)
         {
@@ -58,8 +57,8 @@ public static class PdfCMapScanner
         int lastNameStart = 0;
         int lastNameLength = 0;
         var inCidSystemInfo = false;
-        PdfString? registry = null;
-        PdfString? ordering = null;
+        PdfFontString? registry = null;
+        PdfFontString? ordering = null;
         int? supplement = null;
 
         while (position < data.Length)
@@ -88,14 +87,14 @@ public static class PdfCMapScanner
                 {
                     if (TryReadInteger(data, ref position, out int writingMode))
                     {
-                        cmap.WritingMode = (CMapWritingMode)writingMode;
+                        cmap.WritingMode = (PdfCMapWritingMode)writingMode;
                     }
                 }
                 else if (name.SequenceEqual(CMapNameEntry))
                 {
                     if (TryReadName(data, ref position, out ReadOnlySpan<byte> cmapName))
                     {
-                        cmap.Name = (PdfString)cmapName;
+                        cmap.Name = (PdfFontString)cmapName;
                     }
                 }
                 else if (name.SequenceEqual(CidSystemInfoEntry))
@@ -147,7 +146,7 @@ public static class PdfCMapScanner
             }
             else if (token.SequenceEqual(UseCMapOperator) && lastNameLength > 0)
             {
-                PdfCMap? baseCMap = cmapProvider((PdfString)data.Slice(lastNameStart, lastNameLength));
+                PdfCMap? baseCMap = cmapProvider((PdfFontString)data.Slice(lastNameStart, lastNameLength));
 
                 if (baseCMap != null)
                 {
@@ -168,15 +167,15 @@ public static class PdfCMapScanner
         in ReadOnlySpan<byte> data,
         ref int position,
         in ReadOnlySpan<byte> name,
-        ref PdfString? registry,
-        ref PdfString? ordering,
+        ref PdfFontString? registry,
+        ref PdfFontString? ordering,
         ref int? supplement)
     {
         if (name.SequenceEqual(RegistryEntry))
         {
             if (TryReadLiteralString(data, ref position, out ReadOnlySpan<byte> registryValue))
             {
-                registry = (PdfString)registryValue;
+                registry = (PdfFontString)registryValue;
             }
 
             return;
@@ -186,7 +185,7 @@ public static class PdfCMapScanner
         {
             if (TryReadLiteralString(data, ref position, out ReadOnlySpan<byte> orderingValue))
             {
-                ordering = (PdfString)orderingValue;
+                ordering = (PdfFontString)orderingValue;
             }
 
             return;
@@ -337,7 +336,11 @@ public static class PdfCMapScanner
             span = span.Slice(2);
         }
 
-        return Objects.PdfEncodingExtensions.GetString(Encoding.BigEndianUnicode, span);
+#if NETSTANDARD2_0
+        return Encoding.BigEndianUnicode.GetString(span.ToArray());
+#else
+        return Encoding.BigEndianUnicode.GetString(span);
+#endif
     }
 
     private static bool TryReadHexString(in ReadOnlySpan<byte> data, ref int position, in Span<byte> destination, out int length)

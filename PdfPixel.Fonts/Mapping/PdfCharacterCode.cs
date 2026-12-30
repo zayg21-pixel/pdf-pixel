@@ -1,6 +1,6 @@
 using System;
 
-namespace PdfPixel.Fonts;
+namespace PdfPixel.Fonts.Mapping;
 
 /// <summary>
 /// Immutable representation of a PDF character code of 1 to 4 bytes.

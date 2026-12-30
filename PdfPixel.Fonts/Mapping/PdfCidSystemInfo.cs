@@ -1,10 +1,7 @@
-using PdfPixel.Objects;
-using PdfPixel.Parsing;
-
-namespace PdfPixel.Fonts;
+namespace PdfPixel.Fonts.Mapping;
 
 /// <summary>
-/// Represents the CIDSystemInfo dictionary for a PDF font, describing the character collection registry, ordering, and supplement.
+/// Represents the CIDSystemInfo of a CID font or a CMap, describing the character collection registry, ordering, and supplement.
 /// </summary>
 public class PdfCidSystemInfo
 {
@@ -14,7 +11,7 @@ public class PdfCidSystemInfo
     /// <param name="registry">The registry name, or <see langword="null"/> when absent.</param>
     /// <param name="ordering">The ordering name, or <see langword="null"/> when absent.</param>
     /// <param name="supplement">The supplement number.</param>
-    internal PdfCidSystemInfo(PdfString? registry, PdfString? ordering, int supplement)
+    public PdfCidSystemInfo(PdfFontString? registry, PdfFontString? ordering, int supplement)
     {
         Registry = registry;
         Ordering = ordering;
@@ -22,26 +19,14 @@ public class PdfCidSystemInfo
     }
 
     /// <summary>
-    /// Reads the CIDSystemInfo <paramref name="dictionary"/>.
-    /// </summary>
-    /// <param name="dictionary">The CIDSystemInfo dictionary.</param>
-    internal PdfCidSystemInfo(PdfDictionary dictionary)
-        : this(
-            dictionary.GetString(PdfTokens.RegistryKey),
-            dictionary.GetString(PdfTokens.OrderingKey),
-            dictionary.GetIntegerOrDefault(PdfTokens.SupplementKey))
-    {
-    }
-
-    /// <summary>
     /// The registry name identifying the character collection (e.g., "Adobe").
     /// </summary>
-    public PdfString? Registry { get; }
+    public PdfFontString? Registry { get; }
 
     /// <summary>
     /// The ordering name specifying the character collection (e.g., "GB1", "CNS1").
     /// </summary>
-    public PdfString? Ordering { get; }
+    public PdfFontString? Ordering { get; }
 
     /// <summary>
     /// The supplement number indicating the version of the character collection.

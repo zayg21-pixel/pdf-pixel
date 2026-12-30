@@ -11,7 +11,7 @@ public static class AdobeGlyphList
 {
     static AdobeGlyphList()
     {
-        byte[] aglData = FontResourceLoader.GetResource("glyphlist.bin");
+        byte[] aglData = FontResourceLoader.GetResource("External.GlyphNames.glyphlist.bin");
         CharacterMap = new Dictionary<PdfFontString, string>();
         FontResourceConverter.ReadFromCharacterMapBlob(aglData, CharacterMap);
 
@@ -22,7 +22,7 @@ public static class AdobeGlyphList
         // Zapf Dingbats glyph names (e.g. "a1", "a224") collide with the arbitrary
         // "aNNN"-style names some PDF producers assign to unrelated glyphs in other fonts.
         // Kept in a separate map so only actual Zapf Dingbats fonts consult it.
-        byte[] aglZapfDingbatsData = FontResourceLoader.GetResource("zapfdingbats.bin");
+        byte[] aglZapfDingbatsData = FontResourceLoader.GetResource("External.GlyphNames.zapfdingbats.bin");
         ZapfDingbatsCharacterMap = new Dictionary<PdfFontString, string>();
         FontResourceConverter.ReadFromCharacterMapBlob(aglZapfDingbatsData, ZapfDingbatsCharacterMap);
     }

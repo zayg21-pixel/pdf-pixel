@@ -41,7 +41,7 @@ internal static class CmapClustering
 
         for (int len = 1; len <= 4; len++)
         {
-            List<CidRangeMap>? ranges = cmap.GetCidRanges(len);
+            List<PdfCidRangeMap>? ranges = cmap.GetCidRanges(len);
             if (ranges == null)
             {
                 continue;
@@ -54,7 +54,7 @@ internal static class CmapClustering
                 signature[codeLength] = columns;
             }
 
-            foreach (CidRangeMap range in ranges)
+            foreach (PdfCidRangeMap range in ranges)
             {
                 for (uint code = range.Start; code <= range.End; code++)
                 {

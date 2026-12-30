@@ -7,7 +7,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="EmbeddedData\**\*.bin" />
-    <EmbeddedResource Include="EmbeddedData\Standard14Fonts\*.otf" />
+    <EmbeddedResource Include="EmbeddedData\External\Standard14Fonts\*.otf" />
     <None Include="NOTICE.txt" Pack="true" PackagePath="notices\PdfPixel.Fonts.txt" />
   </ItemGroup>
 

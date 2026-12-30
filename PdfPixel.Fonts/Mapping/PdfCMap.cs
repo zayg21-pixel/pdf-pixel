@@ -1,6 +1,3 @@
-using PdfPixel.Memory;
-using PdfPixel.Objects;
-using PdfPixel.Parsing;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -14,18 +11,13 @@ namespace PdfPixel.Fonts.Mapping;
 /// </summary>
 public class PdfCMap
 {
-    /// <summary>
-    /// The longest /UseCMap chain followed when loading an embedded CMap stream.
-    /// </summary>
-    private const int MaxUseCMapDepth = 8;
-
     private readonly Dictionary<PdfCharacterCode, string> _characterCodeToUnicode = [];
     private readonly Dictionary<PdfCharacterCode, int> _codeToCid = [];
 
-    private readonly LengthBuckets<UnicodeRangeMap> _unicodeRangesByLength = new();
-    private readonly LengthBuckets<CidRangeMap> _cidRangesByLength = new();
+    private readonly LengthBuckets<PdfUnicodeRangeMap> _unicodeRangesByLength = new();
+    private readonly LengthBuckets<PdfCidRangeMap> _cidRangesByLength = new();
 
-    private readonly List<CodeSpaceRange> _codeSpaceRanges = [];
+    private readonly List<PdfCodeSpaceRange> _codeSpaceRanges = [];
 
     /// <summary>
     /// True if any codespace ranges are present.
@@ -42,7 +34,7 @@ public class PdfCMap
     /// <summary>
     /// A read-only view of the codespace ranges declared on this CMap.
     /// </summary>
-    public IReadOnlyList<CodeSpaceRange> CodeSpaceRanges => _codeSpaceRanges;
+    public IReadOnlyList<PdfCodeSpaceRange> CodeSpaceRanges => _codeSpaceRanges;
 
     /// <summary>
     /// True when this CMap has no codespace ranges and no character mappings of any kind.
@@ -62,17 +54,17 @@ public class PdfCMap
     /// <summary>
     /// Defined CMap name.
     /// </summary>
-    public PdfString? Name { get; internal set; }
+    public PdfFontString? Name { get; set; }
 
     /// <summary>
     /// System info for CID mappings, if applicable.
     /// </summary>
-    public PdfCidSystemInfo? CidSystemInfo { get; internal set; }
+    public PdfCidSystemInfo? CidSystemInfo { get; set; }
 
     /// <summary>
     /// Writing mode (/WMode) for this CMap (horizontal/vertical).
     /// </summary>
-    public CMapWritingMode WritingMode { get; internal set; }
+    public PdfCMapWritingMode WritingMode { get; set; }
 
     /// <summary>
     /// A read-only view of the explicit character-code-to-CID mapping entries stored in this CMap.
@@ -100,11 +92,11 @@ public class PdfCMap
 
         if (vEnd < vStart)
         {
-            _codeSpaceRanges.Add(new CodeSpaceRange(start.Length, vEnd, vStart));
+            _codeSpaceRanges.Add(new PdfCodeSpaceRange(start.Length, vEnd, vStart));
         }
         else
         {
-            _codeSpaceRanges.Add(new CodeSpaceRange(start.Length, vStart, vEnd));
+            _codeSpaceRanges.Add(new PdfCodeSpaceRange(start.Length, vStart, vEnd));
         }
     }
 
@@ -123,7 +115,7 @@ public class PdfCMap
         int longestMatch = 0;
         for (int i = 0; i < _codeSpaceRanges.Count; i++)
         {
-            CodeSpaceRange range = _codeSpaceRanges[i];
+            PdfCodeSpaceRange range = _codeSpaceRanges[i];
             if (input.Length < range.Length)
             {
                 continue;
@@ -146,7 +138,7 @@ public class PdfCMap
     // numerically 0xE0E0E0 sits inside [0xE08080, 0xEFBFBF], even though its second byte, E0, is
     // not a valid UTF-8 continuation byte (which the range restricts to 80-BF at that position).
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool MatchesEveryBytePosition(in ReadOnlySpan<byte> candidate, in CodeSpaceRange range)
+    private static bool MatchesEveryBytePosition(in ReadOnlySpan<byte> candidate, in PdfCodeSpaceRange range)
     {
         for (int position = 0; position < range.Length; position++)
         {
@@ -203,8 +195,8 @@ public class PdfCMap
             vEnd = temp;
         }
 
-        List<UnicodeRangeMap>? list = _unicodeRangesByLength[len];
-        PdfCMapUtilities.InsertUnicodeRangeSorted(list, new UnicodeRangeMap(len, vStart, vEnd, startUnicode));
+        List<PdfUnicodeRangeMap>? list = _unicodeRangesByLength[len];
+        PdfCMapUtilities.InsertUnicodeRangeSorted(list, new PdfUnicodeRangeMap(len, vStart, vEnd, startUnicode));
     }
 
     /// <summary>
@@ -229,8 +221,8 @@ public class PdfCMap
             vEnd = temp;
         }
 
-        List<CidRangeMap>? list = _cidRangesByLength[len];
-        PdfCMapUtilities.InsertCidRangeSorted(list, new CidRangeMap(len, vStart, vEnd, startCid));
+        List<PdfCidRangeMap>? list = _cidRangesByLength[len];
+        PdfCMapUtilities.InsertCidRangeSorted(list, new PdfCidRangeMap(len, vStart, vEnd, startCid));
     }
 
     /// <summary>
@@ -250,7 +242,7 @@ public class PdfCMap
         }
 
         uint value = code.Value;
-        List<UnicodeRangeMap>? ranges = _unicodeRangesByLength[len];
+        List<PdfUnicodeRangeMap>? ranges = _unicodeRangesByLength[len];
         if (ranges == null || ranges.Count == 0)
         {
             return null;
@@ -259,7 +251,7 @@ public class PdfCMap
         int index = PdfCMapUtilities.BinarySearchUnicode(ranges, value);
         if (index >= 0)
         {
-            UnicodeRangeMap r = ranges[index];
+            PdfUnicodeRangeMap r = ranges[index];
             var delta = (int)(value - r.Start);
             int codePoint = r.StartUnicode + delta;
             if (IsValidCodePoint(codePoint))
@@ -289,13 +281,13 @@ public class PdfCMap
         }
 
         uint value = code.Value;
-        List<CidRangeMap>? ranges = _cidRangesByLength[len];
+        List<PdfCidRangeMap>? ranges = _cidRangesByLength[len];
         if (ranges != null && ranges.Count > 0)
         {
             int index = PdfCMapUtilities.BinarySearchCid(ranges, value);
             if (index >= 0)
             {
-                CidRangeMap r = ranges[index];
+                PdfCidRangeMap r = ranges[index];
                 var delta = (int)(value - r.Start);
                 cid = r.StartCid + delta;
                 return true;
@@ -375,7 +367,7 @@ public class PdfCMap
 
         for (int len = LengthBuckets<object>.MinLength; len <= LengthBuckets<object>.MaxLength; len++)
         {
-            List<UnicodeRangeMap>? otherUnicodeRanges = other._unicodeRangesByLength[len];
+            List<PdfUnicodeRangeMap>? otherUnicodeRanges = other._unicodeRangesByLength[len];
             if (otherUnicodeRanges != null)
             {
                 for (int i = 0; i < otherUnicodeRanges.Count; i++)
@@ -384,7 +376,7 @@ public class PdfCMap
                 }
             }
 
-            List<CidRangeMap>? otherCidRanges = other._cidRangesByLength[len];
+            List<PdfCidRangeMap>? otherCidRanges = other._cidRangesByLength[len];
             if (otherCidRanges != null)
             {
                 for (int i = 0; i < otherCidRanges.Count; i++)
@@ -398,105 +390,18 @@ public class PdfCMap
     /// <summary>
     /// Returns the CID range mappings stored for the given code byte length (1..4), or <see langword="null"/> if none.
     /// </summary>
-    public List<CidRangeMap>? GetCidRanges(int codeLength) => _cidRangesByLength[codeLength];
+    public List<PdfCidRangeMap>? GetCidRanges(int codeLength) => _cidRangesByLength[codeLength];
 
     /// <summary>
     /// Returns the Unicode range mappings stored for the given code byte length (1..4), or <see langword="null"/> if none.
     /// </summary>
-    public List<UnicodeRangeMap>? GetUnicodeRanges(int codeLength) => _unicodeRangesByLength[codeLength];
+    public List<PdfUnicodeRangeMap>? GetUnicodeRanges(int codeLength) => _unicodeRangesByLength[codeLength];
 
     /// <summary>
     /// Returns <see langword="true"/> when <paramref name="codePoint"/> is a valid Unicode scalar value:
     /// in the range [0, 0x10FFFF] and not in the surrogate range [0xD800, 0xDFFF].
     /// </summary>
     public static bool IsValidCodePoint(int codePoint) => codePoint >= 0 && codePoint <= 0x10FFFF && (codePoint < 0xD800 || codePoint > 0xDFFF);
-
-    /// <summary>
-    /// The CMap held by <paramref name="key"/> of <paramref name="dictionary"/>: the predefined CMap it names,
-    /// or the embedded CMap stream it points at. Returns <see langword="null"/> when absent or not parsable.
-    /// </summary>
-    /// <param name="dictionary">Dictionary holding the CMap entry.</param>
-    /// <param name="key">Key of the CMap entry.</param>
-    /// <param name="useCMapDepth">The number of /UseCMap entries followed to reach this entry.</param>
-    internal static PdfCMap? GetCMap(PdfDictionary dictionary, in PdfString key, int useCMapDepth = 0)
-    {
-        PdfCMap? embeddedCMap = dictionary.Document.ObjectCache.GetOrCreate(dictionary, key, cmapObject => FromObject(cmapObject, useCMapDepth), requiresStream: true);
-        if (embeddedCMap != null)
-        {
-            return embeddedCMap;
-        }
-
-        PdfString? predefinedName = dictionary.GetName(key);
-        if (predefinedName == null)
-        {
-            return null;
-        }
-
-        return dictionary.Document.CMapCache.GetCmap(predefinedName.Value);
-    }
-
-    /// <summary>
-    /// Parses a CMap stream object into a <see cref="PdfCMap"/>, applying the CMap entries of its stream
-    /// dictionary on top of the stream body.
-    /// Returns <see langword="null"/> when the stream carries no data or does not parse.
-    /// </summary>
-    /// <param name="cmapObject">The CMap stream object to parse.</param>
-    /// <param name="useCMapDepth">The number of /UseCMap entries followed to reach this stream.</param>
-    private static PdfCMap? FromObject(PdfObject cmapObject, int useCMapDepth)
-    {
-        using PdfMemoryBlock dataBlock = cmapObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
-        if (dataBlock.Length == 0)
-        {
-            return null;
-        }
-
-        PdfCMap result = PdfCMapScanner.Scan(dataBlock.Span, cmapObject.Document.CMapCache.GetCmap);
-
-        result.ApplyCMapStreamDictionary(cmapObject.Dictionary, useCMapDepth);
-
-        return result;
-    }
-
-    /// <summary>
-    /// Applies the /CMapName, /CIDSystemInfo, /WMode and /UseCMap entries of a CMap stream dictionary to this
-    /// CMap parsed from the stream body. /CMapName replaces the parsed name; /CIDSystemInfo and /WMode fill in
-    /// what the body left at its default; /UseCMap contributes the mappings and codespace ranges of the CMap it
-    /// designates, which the body's own entries take precedence over.
-    /// </summary>
-    /// <param name="cmapDictionary">The stream dictionary of the CMap being loaded.</param>
-    /// <param name="useCMapDepth">The number of /UseCMap entries followed to reach this dictionary.</param>
-    private void ApplyCMapStreamDictionary(PdfDictionary cmapDictionary, int useCMapDepth)
-    {
-        if (useCMapDepth < MaxUseCMapDepth)
-        {
-            PdfCMap? baseCMap = GetCMap(cmapDictionary, PdfTokens.UseCMapKey, useCMapDepth + 1);
-            if (baseCMap != null)
-            {
-                MergeFrom(baseCMap);
-            }
-        }
-
-        PdfString? cmapName = cmapDictionary.GetName(PdfTokens.CMapNameKey);
-        if (cmapName != null)
-        {
-            Name = cmapName;
-        }
-
-        PdfDictionary? cidSystemInfo = cmapDictionary.GetDictionary(PdfTokens.CidSystemInfoKey);
-        if (CidSystemInfo == null && cidSystemInfo != null)
-        {
-            CidSystemInfo = new PdfCidSystemInfo(cidSystemInfo);
-        }
-
-        if (WritingMode == CMapWritingMode.Horizontal)
-        {
-            int? writingMode = cmapDictionary.GetInteger(PdfTokens.WModeKey);
-            if (writingMode != null)
-            {
-                WritingMode = (CMapWritingMode)writingMode.Value;
-            }
-        }
-    }
 
     private static bool IsRangeBucketsEmpty<T>(LengthBuckets<T> buckets)
     {

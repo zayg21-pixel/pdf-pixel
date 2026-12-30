@@ -1,3 +1,4 @@
+using PdfPixel.Fonts.Mapping;
 using PdfPixel.Geometry;
 
 namespace PdfPixel.Fonts;

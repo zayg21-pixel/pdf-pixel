@@ -72,6 +72,61 @@ internal static class FontResourceConverter
     }
 
     /// <summary>
+    /// Reads a binary blob and reconstructs the CID-to-Unicode map.
+    /// </summary>
+    /// <param name="blob">The binary blob.</param>
+    /// <param name="target">Target dictionary to store mappings.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="blob"/> is null.</exception>
+    /// <exception cref="FormatException">Thrown when the blob is malformed.</exception>
+    public static void ReadFromCidToUnicodeMapBlob(byte[] blob, Dictionary<uint, string> target)
+    {
+        if (blob == null)
+        {
+            throw new ArgumentNullException(nameof(blob));
+        }
+
+        if (target == null)
+        {
+            throw new ArgumentNullException(nameof(target));
+        }
+
+        int index = 0;
+        while (index < blob.Length)
+        {
+            if (index + 4 > blob.Length)
+            {
+                throw new FormatException("Unexpected end of blob while reading CID.");
+            }
+
+            uint cid = BinaryPrimitives.ReadUInt32LittleEndian(blob.AsSpan(index, 4));
+            index += 4;
+
+            if (index + 1 > blob.Length)
+            {
+                throw new FormatException("Unexpected end of blob while reading value length.");
+            }
+
+            int valueLength = blob[index];
+            index++;
+
+            if (index + valueLength > blob.Length)
+            {
+                throw new FormatException("Unexpected end of blob while reading value bytes.");
+            }
+
+            string value = Encoding.UTF8.GetString(blob, index, valueLength);
+            index += valueLength;
+
+            target[cid] = value;
+        }
+
+        if (index != blob.Length)
+        {
+            throw new FormatException("Blob parsing ended at unexpected position.");
+        }
+    }
+
+    /// <summary>
     /// Decodes a blob back into an array of <see cref="PdfFontString"/>.
     /// </summary>
     /// <param name="blob">Binary blob.</param>

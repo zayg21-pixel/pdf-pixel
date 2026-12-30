@@ -30,7 +30,7 @@ public class PdfCidFont : PdfFont
         _logger = LoggerFactory.CreateLogger<PdfCidFont>();
         Widths = PdfCidFontWidths.Parse(dictionary);
         VerticalMetrics = PdfCidFontVerticalMetrics.Parse(dictionary);
-        CidSystemInfo = LoadCidSystemInfo(dictionary);
+        CidSystemInfo = PdfCMapLoader.GetCidSystemInfo(dictionary);
         CidToGidMap = LoadCidToGidMap(dictionary);
         _typeface = GetTypeface();
 
@@ -156,17 +156,6 @@ public class PdfCidFont : PdfFont
         }
 
         return cffPdfTypeface.CffTypeface.Fonts[0];
-    }
-
-    private static PdfCidSystemInfo? LoadCidSystemInfo(PdfDictionary dictionary)
-    {
-        PdfDictionary? cidSystemInfoDict = dictionary.GetDictionary(PdfTokens.CidSystemInfoKey);
-        if (cidSystemInfoDict == null)
-        {
-            return null;
-        }
-
-        return new PdfCidSystemInfo(cidSystemInfoDict);
     }
 
     private static PdfCidToGidMap? LoadCidToGidMap(PdfDictionary dictionary)

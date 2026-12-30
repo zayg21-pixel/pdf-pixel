@@ -66,7 +66,7 @@ internal sealed class PdfTextRenderer
 
         PdfTextState textState = state.TextState;
 
-        if (textState.Font != null && textState.Font.WritingMode == Fonts.Mapping.CMapWritingMode.Vertical)
+        if (textState.Font != null && textState.Font.WritingMode == Fonts.Mapping.PdfCMapWritingMode.Vertical)
         {
             return new PdfSize(0, -PdfTextRenderUtilities.GetTextHeight(glyphs) * textState.FontSize);
         }

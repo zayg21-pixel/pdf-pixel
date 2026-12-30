@@ -58,10 +58,10 @@ internal static class CidToUnicodeFromPdfCMapGenerator
 
         for (int len = 1; len <= 4; len++)
         {
-            List<UnicodeRangeMap>? ranges = cmap.GetUnicodeRanges(len);
+            List<PdfUnicodeRangeMap>? ranges = cmap.GetUnicodeRanges(len);
             if (ranges != null)
             {
-                foreach (UnicodeRangeMap range in ranges)
+                foreach (PdfUnicodeRangeMap range in ranges)
                 {
                     for (uint code = range.Start; code <= range.End; code++)
                     {

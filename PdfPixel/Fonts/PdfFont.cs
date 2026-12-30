@@ -34,7 +34,7 @@ public abstract class PdfFont
         LoggerFactory = dictionary.Document.LoggerFactory;
         Type = dictionary.GetNameOrDefault(PdfTokens.SubtypeKey).AsEnum<PdfFontSubType>();
         BaseFont = dictionary.GetString(PdfTokens.BaseFontKey);
-        ToUnicodeCMap = PdfCMap.GetCMap(dictionary, PdfTokens.ToUnicodeKey);
+        ToUnicodeCMap = PdfCMapLoader.GetCMap(dictionary, PdfTokens.ToUnicodeKey);
         FontDescriptor = PdfFontDescriptor.GetFontDescriptor(dictionary, PdfTokens.FontDescriptorKey);
 
 
@@ -62,7 +62,7 @@ public abstract class PdfFont
     /// <summary>
     /// Writing mode for this font's CMap (horizontal/vertical).
     /// </summary>
-    protected internal virtual CMapWritingMode WritingMode { get; } = CMapWritingMode.Horizontal;
+    protected internal virtual PdfCMapWritingMode WritingMode { get; } = PdfCMapWritingMode.Horizontal;
 
     /// <summary>
     /// Information required for font substitution.
@@ -293,7 +293,7 @@ public abstract class PdfFont
         float offsetY;
         float advancement;
 
-        if (WritingMode == CMapWritingMode.Vertical)
+        if (WritingMode == PdfCMapWritingMode.Vertical)
         {
             offsetX = -(verticalMetric.V1X ?? totalWidth / 2f);
             offsetY = verticalMetric.V1;

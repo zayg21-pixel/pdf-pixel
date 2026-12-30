@@ -14,7 +14,7 @@ namespace PdfPixel.Fonts;
 /// </summary>
 public static class Standard14TypefaceLoader
 {
-    private const string ResourceDirectory = "Standard14Fonts";
+    private const string ResourceDirectory = "External.Standard14Fonts";
 
     private static readonly Dictionary<PdfFontStandardName, Standard14FontFiles> FontFilesByName = new()
     {

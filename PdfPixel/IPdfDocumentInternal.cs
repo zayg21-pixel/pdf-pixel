@@ -54,7 +54,7 @@ internal interface IPdfDocumentInternal : IPdfDocument
     /// <summary>
     /// Gets the CMap cache manager for the document.
     /// </summary>
-    CMapCache CMapCache { get; }
+    PdfCMapCache CMapCache { get; }
 
     /// <summary>
     /// Gets the stream decoder for decoding PDF streams.
