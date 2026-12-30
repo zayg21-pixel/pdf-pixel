@@ -64,15 +64,7 @@ internal static class PdfAnnotationGeometry
     public static PdfPath CreateRectanglePath(in PdfRectangle rectangle, PdfAnnotationBorderStyle? borderStyle)
     {
         PdfPathBuilder builder = new();
-
-        if (borderStyle != null && borderStyle.HorizontalCornerRadius > 0f && borderStyle.VerticalCornerRadius > 0f)
-        {
-            builder.AddRoundRect(rectangle, borderStyle.HorizontalCornerRadius, borderStyle.VerticalCornerRadius);
-        }
-        else
-        {
-            builder.AddRect(rectangle);
-        }
+        builder.AddRoundRect(rectangle, borderStyle?.HorizontalCornerRadius ?? 0f, borderStyle?.VerticalCornerRadius ?? 0f);
 
         return builder.ToPath();
     }

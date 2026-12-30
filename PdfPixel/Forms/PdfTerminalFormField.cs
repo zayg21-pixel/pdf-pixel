@@ -1,6 +1,9 @@
 using PdfPixel.Annotations;
+using PdfPixel.Commands;
+using PdfPixel.Forms.Rendering;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
+using PdfPixel.Rendering;
 using PdfPixel.Text;
 using System.Collections.Generic;
 
@@ -70,6 +73,20 @@ public abstract class PdfTerminalFormField : PdfFormField
         }
 
         return _widgets;
+    }
+
+    /// <summary>
+    /// Draws <paramref name="widget"/> when it has no appearance stream to draw.
+    /// </summary>
+    internal virtual void RenderFallback(
+        IPdfCommandProcessor processor,
+        IPdfPageInternal page,
+        PdfWidgetAnnotation widget,
+        PdfRenderer renderer,
+        PdfRenderingParameters renderingParameters,
+        IPdfExecutionObserver observer)
+    {
+        PdfAppearanceRenderer.DrawFieldBox(processor, widget.Rectangle, widget.BorderStyle, widget.AppearanceCharacteristics);
     }
 
     private static List<PdfReference> ReadWidgetReferences(in PdfReference reference, PdfDictionary dictionary)

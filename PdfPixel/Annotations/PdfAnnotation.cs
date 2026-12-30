@@ -45,7 +45,7 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
 
         Flags = (PdfAnnotationFlags)annotationObject.Dictionary.GetIntegerOrDefault(PdfTokens.FKey);
         IsHidden = (Flags & PdfAnnotationFlags.Hidden) != 0;
-        AppearanceState = annotationObject.Dictionary.GetString(PdfTokens.AppearanceStateKey);
+        AppearanceState = PdfAppearanceState.FromName(annotationObject.Dictionary.GetString(PdfTokens.AppearanceStateKey));
         Appearance = PdfAnnotationAppearance.FromDictionary(annotationObject.Dictionary.GetDictionary(PdfTokens.AppearanceKey), AppearanceState);
 
         PdfDictionary? borderStyleDict = annotationObject.Dictionary.GetDictionary(PdfTokens.BorderStyleKey);
@@ -148,7 +148,7 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
     /// Gets the appearance state that, along with the appearance dictionary, controls
     /// the annotation's appearance.
     /// </summary>
-    public PdfString? AppearanceState { get; }
+    public PdfAppearanceState? AppearanceState { get; }
 
     /// <summary>
     /// Gets the border style of the annotation, or null when absent.
@@ -333,7 +333,7 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
     {
         processor.Process(SaveStateCommand.Instance);
 
-        if (Appearance != null)
+        if (Appearance != null && Appearance.SupportedStates != PdfAnnotationVisualStateKind.None)
         {
             PdfPathBuilder clipBuilder = new();
             clipBuilder.AddRect(Rectangle);

@@ -200,6 +200,12 @@ public static class PdfPathExtensions
             throw new ArgumentNullException(nameof(path));
         }
 
+        if (cornerRadiusX <= 0f || cornerRadiusY <= 0f)
+        {
+            path.AddRect(rect);
+            return;
+        }
+
         float radiusX = Math.Min(cornerRadiusX, rect.Width / 2f);
         float radiusY = Math.Min(cornerRadiusY, rect.Height / 2f);
         float offsetX = radiusX * OvalKappa;

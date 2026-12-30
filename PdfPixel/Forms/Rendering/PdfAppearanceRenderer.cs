@@ -142,6 +142,35 @@ internal static class PdfAppearanceRenderer
     }
 
     /// <summary>
+    /// Returns the stroke style of <paramref name="borderStyle"/>, solid of width 1 when it is null.
+    /// </summary>
+    public static PdfStrokeStyle GetStrokeStyle(PdfAnnotationBorderStyle? borderStyle) => borderStyle?.StrokeStyle ?? DefaultBorderStrokeStyle;
+
+    /// <summary>
+    /// Draws the background and the border of a field, the background up to the outer edge of the border.
+    /// </summary>
+    public static void DrawFieldBox(
+        IPdfCommandProcessor processor,
+        in PdfRectangle box,
+        PdfAnnotationBorderStyle? borderStyle,
+        PdfAppearanceCharacteristics? characteristics)
+    {
+        PdfPaint? backgroundPaint = PdfAnnotationPaintFactory.ResolvePaint(characteristics?.BackgroundColor);
+        PdfPaint? borderPaint = PdfAnnotationPaintFactory.ResolvePaint(characteristics?.BorderColor);
+
+        if (backgroundPaint != null)
+        {
+            PdfPath backgroundPath = CreateFieldBackgroundPath(box, borderStyle, hasBorder: borderPaint != null);
+            processor.Process(new DrawPathCommand(backgroundPath, backgroundPaint));
+        }
+
+        if (borderPaint != null)
+        {
+            DrawBorder(processor, box, borderStyle, borderEffect: default, borderPaint);
+        }
+    }
+
+    /// <summary>
     /// Draws <paramref name="text"/> from the top of <paramref name="textBox"/> down, wrapped to its width and aligned
     /// by <paramref name="alignment"/>, in the font, size and paint of <paramref name="state"/>, at 12 points when the
     /// size is 0 (auto size).
@@ -264,6 +293,23 @@ internal static class PdfAppearanceRenderer
         return borderEffect.Apply(rectanglePath, lineWidth);
     }
 
+    private static PdfPath CreateFieldBackgroundPath(in PdfRectangle box, PdfAnnotationBorderStyle? borderStyle, bool hasBorder)
+    {
+        PdfAnnotationBorderStyle? cornerStyle = borderStyle;
+
+        if (borderStyle?.StyleType == PdfAnnotationBorderStyleType.Underline)
+        {
+            cornerStyle = null;
+        }
+        else if (hasBorder)
+        {
+            // The radii of the border are those of the middle of its line.
+            cornerStyle = borderStyle?.WithCornerOffset(borderStyle.StrokeStyle.LineWidth / 2f);
+        }
+
+        return PdfAnnotationGeometry.CreateRectanglePath(box, cornerStyle);
+    }
+
     private static PdfPath CreateUnderlinePath(in PdfRectangle box, float lineWidth)
     {
         float lineY = box.Top + (lineWidth / 2f);
@@ -282,8 +328,6 @@ internal static class PdfAppearanceRenderer
             state.TextState = state.TextState.WithFontSize(DefaultFontSize);
         }
     }
-
-    private static PdfStrokeStyle GetStrokeStyle(PdfAnnotationBorderStyle? borderStyle) => borderStyle?.StrokeStyle ?? DefaultBorderStrokeStyle;
 
     private static PdfNamedFont GetNamedFont(IPdfDocumentInternal document, PdfGraphicsState state)
     {

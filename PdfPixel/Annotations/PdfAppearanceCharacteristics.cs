@@ -9,11 +9,12 @@ namespace PdfPixel.Annotations;
 /// </summary>
 public sealed class PdfAppearanceCharacteristics
 {
-    // TODO: parse the rotation (/R), the captions (/CA, /RC, /AC), the icons (/I, /RI, /IX, /IF) and the text position (/TP).
+    // TODO: parse the rotation (/R), the rollover and down captions (/RC, /AC), the icons (/I, /RI, /IX, /IF) and the text position (/TP).
     private PdfAppearanceCharacteristics(PdfDictionary dictionary)
     {
         BorderColor = PdfColor.FromArray(dictionary.GetArray(PdfTokens.BCKey));
         BackgroundColor = PdfColor.FromArray(dictionary.GetArray(PdfTokens.BGKey));
+        Caption = dictionary.GetString(PdfTokens.CAKey);
     }
 
     /// <summary>
@@ -25,6 +26,12 @@ public sealed class PdfAppearanceCharacteristics
     /// Gets the color of the background (/BG), or <see langword="null"/> when absent.
     /// </summary>
     public PdfColor? BackgroundColor { get; }
+
+    /// <summary>
+    /// Gets the caption of a button, or the mark of a check box or radio button (/CA), or <see langword="null"/> when
+    /// absent.
+    /// </summary>
+    public PdfString? Caption { get; }
 
     /// <summary>
     /// The appearance characteristics of <paramref name="dictionary"/>, or <see langword="null"/> when it is absent.

@@ -1,10 +1,7 @@
 using PdfPixel.Actions;
-using PdfPixel.Annotations.Rendering;
-using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Forms;
 using PdfPixel.Forms.Rendering;
-using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Rendering;
@@ -60,17 +57,13 @@ public class PdfWidgetAnnotation : PdfAnnotation
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfPaint? backgroundPaint = PdfAnnotationPaintFactory.ResolvePaint(AppearanceCharacteristics?.BackgroundColor);
-        if (backgroundPaint != null)
+        if (Field != null)
         {
-            PdfPath backgroundPath = PdfAnnotationGeometry.CreateRectanglePath(Rectangle, BorderStyle);
-            processor.Process(new DrawPathCommand(backgroundPath, backgroundPaint));
+            Field.RenderFallback(processor, page, this, renderer, renderingParameters, observer);
         }
-
-        PdfPaint? borderPaint = PdfAnnotationPaintFactory.ResolvePaint(AppearanceCharacteristics?.BorderColor);
-        if (borderPaint != null)
+        else
         {
-            PdfAppearanceRenderer.DrawBorder(processor, Rectangle, BorderStyle, borderEffect: default, borderPaint);
+            PdfAppearanceRenderer.DrawFieldBox(processor, Rectangle, BorderStyle, AppearanceCharacteristics);
         }
     }
 }

@@ -1,4 +1,5 @@
 using PdfPixel.Geometry;
+using System;
 
 namespace PdfPixel.Annotations;
 
@@ -41,4 +42,27 @@ public sealed class PdfAnnotationBorderStyle
     /// Gets the vertical radius of the border's rounded corners, 0 for square corners.
     /// </summary>
     public float VerticalCornerRadius { get; }
+
+    /// <summary>
+    /// Gets whether the border has rounded corners.
+    /// </summary>
+    public bool HasRoundedCorners => HorizontalCornerRadius > 0f && VerticalCornerRadius > 0f;
+
+    /// <summary>
+    /// Returns this style with the corners of an outline <paramref name="distance"/> outside the border, or inside it
+    /// when negative. Square corners stay square.
+    /// </summary>
+    internal PdfAnnotationBorderStyle WithCornerOffset(float distance)
+    {
+        if (!HasRoundedCorners)
+        {
+            return this;
+        }
+
+        return new PdfAnnotationBorderStyle(
+            StyleType,
+            StrokeStyle,
+            Math.Max(HorizontalCornerRadius + distance, 0f),
+            Math.Max(VerticalCornerRadius + distance, 0f));
+    }
 }

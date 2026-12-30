@@ -11,7 +11,6 @@ Open items in order, one at a time. The cases and their expected results are in
    - Beveled and inset borders, for squares and circles too
    - Check in Acrobat whether the text padding grows with them
 3. Check box
-   - Draw nothing when the appearance has no stream for the current state
 4. Radio button
 5. Text field
    - Single line

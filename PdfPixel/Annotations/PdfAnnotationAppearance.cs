@@ -2,6 +2,7 @@ using PdfPixel.Forms;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Resources;
+using System.Collections.Generic;
 
 namespace PdfPixel.Annotations;
 
@@ -10,11 +11,12 @@ namespace PdfPixel.Annotations;
 /// </summary>
 public sealed class PdfAnnotationAppearance
 {
-    private PdfAnnotationAppearance(PdfForm? normal, PdfForm? rollover, PdfForm? down)
+    private PdfAnnotationAppearance(PdfForm? normal, PdfForm? rollover, PdfForm? down, IReadOnlyList<PdfAppearanceState> appearanceStates)
     {
         Normal = normal;
         Rollover = rollover;
         Down = down;
+        AppearanceStates = appearanceStates;
 
         var supportedStates = PdfAnnotationVisualStateKind.None;
 
@@ -57,12 +59,17 @@ public sealed class PdfAnnotationAppearance
     public PdfAnnotationVisualStateKind SupportedStates { get; }
 
     /// <summary>
+    /// Gets the appearance states the normal state (N) has a stream for, empty when it has one stream for all of them.
+    /// </summary>
+    public IReadOnlyList<PdfAppearanceState> AppearanceStates { get; }
+
+    /// <summary>
     /// Creates the parsed appearance of an annotation.
     /// </summary>
     /// <param name="appearanceDictionary">The appearance dictionary (AP), or null when the annotation carries none.</param>
     /// <param name="appearanceState">The appearance state (AS) that selects the stream inside a state sub-dictionary.</param>
-    /// <returns>The parsed appearance, or null when no visual state resolves to an appearance stream.</returns>
-    internal static PdfAnnotationAppearance? FromDictionary(PdfDictionary? appearanceDictionary, PdfString? appearanceState)
+    /// <returns>The parsed appearance, or null when it has no appearance stream.</returns>
+    internal static PdfAnnotationAppearance? FromDictionary(PdfDictionary? appearanceDictionary, PdfAppearanceState? appearanceState)
     {
         if (appearanceDictionary == null)
         {
@@ -73,12 +80,31 @@ public sealed class PdfAnnotationAppearance
         PdfForm? rollover = ResolveState(appearanceDictionary, PdfTokens.RolloverKey, appearanceState);
         PdfForm? down = ResolveState(appearanceDictionary, PdfTokens.DownKey, appearanceState);
 
-        if (normal == null && rollover == null && down == null)
+        List<PdfAppearanceState> appearanceStates = ReadAppearanceStates(appearanceDictionary);
+
+        if (normal == null && rollover == null && down == null && appearanceStates.Count == 0)
         {
             return null;
         }
 
-        return new PdfAnnotationAppearance(normal, rollover, down);
+        return new PdfAnnotationAppearance(normal, rollover, down, appearanceStates);
+    }
+
+    /// <summary>
+    /// Returns the first of <see cref="AppearanceStates"/> other than <see cref="PdfAppearanceState.Off"/>, or
+    /// <see langword="null"/> when there is none.
+    /// </summary>
+    public PdfAppearanceState? FindOnState()
+    {
+        foreach (PdfAppearanceState state in AppearanceStates)
+        {
+            if (!state.IsOff)
+            {
+                return state;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -97,11 +123,37 @@ public sealed class PdfAnnotationAppearance
         };
     }
 
+    private static List<PdfAppearanceState> ReadAppearanceStates(PdfDictionary appearanceDictionary)
+    {
+        List<PdfAppearanceState> states = [];
+
+        if (PdfXObject.GetXObject(appearanceDictionary, PdfTokens.NKey) != null)
+        {
+            return states;
+        }
+
+        PdfDictionary? stateDictionary = appearanceDictionary.GetDictionary(PdfTokens.NKey);
+        if (stateDictionary == null)
+        {
+            return states;
+        }
+
+        foreach (PdfString name in stateDictionary.Keys)
+        {
+            if (PdfXObject.GetXObject(stateDictionary, name) is PdfForm)
+            {
+                states.Add(new PdfAppearanceState(name));
+            }
+        }
+
+        return states;
+    }
+
     /// <summary>
     /// Resolves a single appearance state entry to its stream, selecting through
     /// <paramref name="appearanceState"/> when the entry holds a sub-dictionary of streams.
     /// </summary>
-    private static PdfForm? ResolveState(PdfDictionary appearanceDictionary, in PdfString stateKey, PdfString? appearanceState)
+    private static PdfForm? ResolveState(PdfDictionary appearanceDictionary, in PdfString stateKey, PdfAppearanceState? appearanceState)
     {
         PdfXObject? stateXObject = PdfXObject.GetXObject(appearanceDictionary, stateKey);
 
@@ -122,6 +174,6 @@ public sealed class PdfAnnotationAppearance
             return null;
         }
 
-        return PdfXObject.GetXObject(stateDictionary, appearanceState.Value) as PdfForm;
+        return PdfXObject.GetXObject(stateDictionary, appearanceState.Value.Name) as PdfForm;
     }
 }
