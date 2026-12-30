@@ -42,8 +42,7 @@ public class PngWriterTests
     public void RoundTrip_ReproducesSamples(string fileName)
     {
         byte[] data = File.ReadAllBytes(Path.Combine(PngFolder, fileName));
-        PngImageInfo sourceInfo = PngImageInfo.Parse(data);
-        (byte[] samples, int rowBytes) = ReadSamples(sourceInfo, data);
+        (PngImageInfo sourceInfo, byte[] samples) = ReadSamples(data);
 
         foreach (bool adaptiveFiltering in new[] { false, true })
         {
@@ -54,17 +53,13 @@ public class PngWriterTests
                 PngImageInfo writtenInfo = CopyHeader(sourceInfo);
                 writtenInfo.InterlaceMethod = interlaceMethod;
 
-                using MemoryStream written = new();
-                PngWriter.Write(written, writtenInfo, samples, rowBytes, adaptiveFiltering, CompressionLevel.Optimal);
-                byte[] writtenBytes = written.ToArray();
+                byte[] writtenBytes = WriteSamples(writtenInfo, samples, new PngWritingParameters { UseAdaptiveFiltering = adaptiveFiltering });
 
-                PngImageInfo readBackInfo = PngImageInfo.Parse(writtenBytes);
+                (PngImageInfo readBackInfo, byte[] readBackSamples) = ReadSamples(writtenBytes);
                 Assert.Equal(interlaceMethod, readBackInfo.InterlaceMethod);
-
-                (byte[] readBackSamples, _) = ReadSamples(readBackInfo, writtenBytes);
                 Assert.True(samples.AsSpan().SequenceEqual(readBackSamples), $"Samples differ after writing {variant}.");
 
-                AssertDecodesToGolden(readBackInfo, writtenBytes, fileName, variant);
+                AssertDecodesToGolden(writtenBytes, fileName, variant);
             }
         }
     }
@@ -76,12 +71,10 @@ public class PngWriterTests
     public void Metadata_RoundTrips()
     {
         byte[] data = File.ReadAllBytes(Path.Combine(PngFolder, "rgb8-metadata.png"));
-        PngImageInfo sourceInfo = PngImageInfo.Parse(data);
-        (byte[] samples, int rowBytes) = ReadSamples(sourceInfo, data);
+        (PngImageInfo sourceInfo, byte[] samples) = ReadSamples(data);
 
-        using MemoryStream written = new();
-        PngWriter.Write(written, sourceInfo, samples, rowBytes, adaptiveFiltering: true, CompressionLevel.Fastest);
-        PngImageInfo readBackInfo = PngImageInfo.Parse(written.ToArray());
+        byte[] writtenBytes = WriteSamples(sourceInfo, samples, new PngWritingParameters { CompressionLevel = CompressionLevel.Fastest });
+        (PngImageInfo readBackInfo, _) = ReadSamples(writtenBytes);
 
         Assert.Equal(sourceInfo.IccProfileName, readBackInfo.IccProfileName);
         Assert.Equal(sourceInfo.IccProfile, readBackInfo.IccProfile);
@@ -104,25 +97,42 @@ public class PngWriterTests
         PngImageInfo info = new() { Width = 2, Height = 2, BitDepth = 8, ColorType = PngColorType.IndexedColor };
         byte[] samples = new byte[4];
 
-        using MemoryStream written = new();
-
-        Assert.Throws<ArgumentException>(() => PngWriter.Write(written, info, samples, 2, adaptiveFiltering: true, CompressionLevel.Optimal));
+        Assert.Throws<ArgumentException>(() => WriteSamples(info, samples, PngWritingParameters.Default));
     }
 
     /// <summary>
-    /// Decodes every row of an image into one buffer of packed rows.
+    /// Reads every chunk of a file and its rows into one buffer of packed rows.
     /// </summary>
-    private static (byte[] Samples, int RowBytes) ReadSamples(PngImageInfo info, byte[] data)
+    private static (PngImageInfo Info, byte[] Samples) ReadSamples(byte[] data)
     {
-        using PngRowDecoder decoder = new(info, data, PngArrayAllocator.Instance);
-        var samples = new byte[decoder.RowBytes * decoder.Height];
+        using MemoryStream input = new(data);
+        using PngRowReader reader = new(input, PngReadingParameters.Default);
+        var rowBuffer = new byte[reader.RowBytes];
+        var samples = new byte[reader.RowBytes * reader.Height];
 
-        for (int row = 0; row < decoder.Height; row++)
+        while (reader.TryReadRow(rowBuffer))
         {
-            Assert.True(decoder.TryReadRow(samples.AsSpan(row * decoder.RowBytes, decoder.RowBytes)));
+            rowBuffer.CopyTo(samples, (reader.CurrentRow - 1) * reader.RowBytes);
         }
 
-        return (samples, decoder.RowBytes);
+        Assert.Equal(reader.Height, reader.CurrentRow);
+
+        return (reader.Info, samples);
+    }
+
+    private static byte[] WriteSamples(PngImageInfo info, byte[] samples, PngWritingParameters parameters)
+    {
+        using MemoryStream output = new();
+        using PngRowWriter writer = new(output, info, parameters);
+
+        for (int row = 0; row < info.Height; row++)
+        {
+            writer.WriteRow(samples.AsSpan(row * writer.RowBytes, writer.RowBytes));
+        }
+
+        writer.Finish();
+
+        return output.ToArray();
     }
 
     /// <summary>
@@ -146,9 +156,11 @@ public class PngWriterTests
     /// <summary>
     /// Decodes a written file and requires it to match the golden of the corpus file it came from.
     /// </summary>
-    private static void AssertDecodesToGolden(PngImageInfo info, byte[] png, string fileName, string variant)
+    private static void AssertDecodesToGolden(byte[] png, string fileName, string variant)
     {
-        PngDecodingTests.DecodedImage decoded = PngDecodingTests.Decode(info, png, descaleFactor: 1);
+        using MemoryStream input = new(png);
+        using PngRowReader reader = new(input, PngReadingParameters.Default);
+        PngDecodingTests.DecodedImage decoded = PngDecodingTests.Decode(reader);
         PngDecodingTests.DecodedImage golden = PngDecodingTests.LoadGolden(PngDecodingTests.ResolveGolden(fileName));
 
         Assert.Equal(golden.Width, decoded.Width);

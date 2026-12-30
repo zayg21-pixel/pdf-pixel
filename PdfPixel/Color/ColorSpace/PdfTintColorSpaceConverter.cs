@@ -31,6 +31,11 @@ public abstract class PdfTintColorSpaceConverter : PdfColorSpaceConverter
     public static readonly PdfString BlackColorantName = PdfColorant.Black.AsPdfString();
 
     /// <summary>
+    /// The names of the cyan, magenta, yellow and black process colorants, in the order of the CMYK components.
+    /// </summary>
+    public static readonly IReadOnlyList<PdfString> CmykColorantNames = [CyanColorantName, MagentaColorantName, YellowColorantName, BlackColorantName];
+
+    /// <summary>
     /// The name that stands for every colorant at once (ISO 32000-2 8.6.6.4).
     /// </summary>
     public static readonly PdfString AllColorantName = PdfColorant.All.AsPdfString();

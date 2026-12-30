@@ -1,7 +1,8 @@
 namespace PdfPixel.Png;
 
 /// <summary>
-/// Supplies the memory a <see cref="PngRowDecoder"/> keeps the rows of an interlaced image in.
+/// Supplies the memory a <see cref="PngRowReader"/> or <see cref="PngRowWriter"/> keeps the rows of an interlaced
+/// image in.
 /// </summary>
 public interface IPngMemoryAllocator
 {

@@ -1,5 +1,6 @@
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Imaging;
-using PdfPixel.Imaging.Encoding;
+using PdfPixel.Imaging.Export;
 using PdfPixel.Png;
 
 namespace PdfPixel.Gold.Utilities;
@@ -22,16 +23,19 @@ internal static class ImageUtilities
     /// <summary>
     /// Writes a rendered page as a PNG, replacing any file already there.
     /// </summary>
-    public static void SavePng(PdfImageSamples samples, string path) => File.WriteAllBytes(path, PdfImageSamplesPngEncoder.Encode(samples));
+    public static void SavePng(PdfImageSamples samples, string path)
+    {
+        using FileStream output = File.Create(path);
+        samples.WritePng(output, PdfDeviceRgbColorSpaceConverter.Instance, PdfImageSamplesPngOptions.Default);
+    }
 
     /// <summary>
     /// Reads an 8-bit RGB PNG written by an earlier run as opaque 8-bit RGBA samples.
     /// </summary>
     public static PdfImageSamples LoadPng(string path)
     {
-        byte[] png = File.ReadAllBytes(path);
-        PngImageInfo info = PngImageInfo.Parse(png);
-        using PngRowDecoder rows = new(info, png, PngArrayAllocator.Instance);
+        using FileStream png = File.OpenRead(path);
+        using PngRowReader rows = new(png, PngReadingParameters.Default);
 
         if (rows.ColorType != PngColorType.Truecolor
             || rows.ComponentCount != PngComponentCount

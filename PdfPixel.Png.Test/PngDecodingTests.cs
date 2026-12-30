@@ -133,10 +133,10 @@ public class PngDecodingTests
     [InlineData("rgb8-adam7-odd.png", 8)]
     public void Descale_PicksEveryNthPixel(string fileName, int descaleFactor)
     {
-        byte[] data = File.ReadAllBytes(Path.Combine(PngFolder, fileName));
-        PngImageInfo info = PngImageInfo.Parse(data);
+        using FileStream input = File.OpenRead(Path.Combine(PngFolder, fileName));
+        using PngRowReader reader = new(input, new PngReadingParameters { DescaleFactor = descaleFactor });
 
-        DecodedImage decoded = Decode(info, data, descaleFactor);
+        DecodedImage decoded = Decode(reader);
 
         DecodedImage golden = LoadGolden(ResolveGolden(fileName));
         ReadOnlySpan<byte> goldenPixels = golden.Pixels;
@@ -165,8 +165,10 @@ public class PngDecodingTests
     [Fact]
     public void Metadata_IsRead()
     {
-        byte[] data = File.ReadAllBytes(Path.Combine(PngFolder, "rgb8-metadata.png"));
-        PngImageInfo info = PngImageInfo.Parse(data);
+        using FileStream input = File.OpenRead(Path.Combine(PngFolder, "rgb8-metadata.png"));
+        using PngRowReader reader = new(input, PngReadingParameters.Default);
+        DecodedImage decoded = Decode(reader);
+        PngImageInfo info = reader.Info;
 
         byte[] expectedProfile = File.ReadAllBytes(Path.Combine(PngFolder, "rgb8-metadata.icc"));
 
@@ -187,7 +189,7 @@ public class PngDecodingTests
         Assert.NotNull(info.Exif);
         Assert.Equal((byte)'M', info.Exif[0]);
 
-        AssertMatchesGolden("rgb8-metadata.png", Decode(info, data, 1), ResolveGolden("rgb8-metadata.png"));
+        AssertMatchesGolden("rgb8-metadata.png", decoded, ResolveGolden("rgb8-metadata.png"));
     }
 
     /// <summary>
@@ -196,46 +198,39 @@ public class PngDecodingTests
     [Fact]
     public void AncillaryCrcFailure_SkipsChunk()
     {
-        byte[] data = File.ReadAllBytes(Path.Combine(PngFolder, "rgb8-crc-ancillary.png"));
-        PngImageInfo info = PngImageInfo.Parse(data);
+        using FileStream input = File.OpenRead(Path.Combine(PngFolder, "rgb8-crc-ancillary.png"));
+        using PngRowReader reader = new(input, PngReadingParameters.Default);
+        DecodedImage decoded = Decode(reader);
 
-        Assert.Null(info.PhysicalDimensions);
+        Assert.Null(reader.Info.PhysicalDimensions);
 
-        AssertMatchesGolden("rgb8-crc-ancillary.png", Decode(info, data, 1), ResolveGolden("rgb8-crc-ancillary.png"));
+        AssertMatchesGolden("rgb8-crc-ancillary.png", decoded, ResolveGolden("rgb8-crc-ancillary.png"));
     }
 
     /// <summary>
     /// A critical chunk failing its CRC makes the file unreadable.
     /// </summary>
     [Fact]
-    public void CriticalCrcFailure_Throws()
-    {
-        byte[] data = File.ReadAllBytes(Path.Combine(PngFolder, "rgb8-crc-critical.png"));
-
-        Assert.Throws<InvalidDataException>(() => PngImageInfo.Parse(data));
-    }
+    public void CriticalCrcFailure_Throws() => Assert.Throws<InvalidDataException>(() => DecodeFile("rgb8-crc-critical.png"));
 
     /// <summary>
-    /// A file cut off inside its image data is rejected before any row is decoded.
+    /// A file cut off inside its image data is rejected while its rows are read.
     /// </summary>
     [Fact]
-    public void TruncatedFile_Throws()
-    {
-        byte[] data = File.ReadAllBytes(Path.Combine(PngFolder, "rgb8-truncated.png"));
-
-        Assert.Throws<InvalidDataException>(() => PngImageInfo.Parse(data));
-    }
+    public void TruncatedFile_Throws() => Assert.Throws<InvalidDataException>(() => DecodeFile("rgb8-truncated.png"));
 
     /// <summary>
     /// Decodes a corpus file and requires it to reproduce its golden image sample for sample.
     /// </summary>
     /// <param name="fileName">Corpus file to decode.</param>
-    private void AssertDecodesToGolden(string fileName)
-    {
-        byte[] data = File.ReadAllBytes(Path.Combine(PngFolder, fileName));
-        PngImageInfo info = PngImageInfo.Parse(data);
+    private void AssertDecodesToGolden(string fileName) => AssertMatchesGolden(fileName, DecodeFile(fileName), ResolveGolden(fileName));
 
-        AssertMatchesGolden(fileName, Decode(info, data, 1), ResolveGolden(fileName));
+    private static DecodedImage DecodeFile(string fileName)
+    {
+        using FileStream input = File.OpenRead(Path.Combine(PngFolder, fileName));
+        using PngRowReader reader = new(input, PngReadingParameters.Default);
+
+        return Decode(reader);
     }
 
     private void AssertMatchesGolden(string fileName, DecodedImage decoded, string goldenPath)
@@ -367,43 +362,48 @@ public class PngDecodingTests
         PngImageInfo info = new() { Width = decoded.Width, Height = decoded.Height, ColorType = PngColorType.TruecolorAlpha };
 
         using FileStream output = File.Create(decodedPath);
-        PngWriter.Write(output, info, decoded.Pixels, decoded.Width * BytesPerPixel, adaptiveFiltering: true, CompressionLevel.Fastest);
+        using PngRowWriter writer = new(output, info, new PngWritingParameters { CompressionLevel = CompressionLevel.Fastest });
+
+        for (int row = 0; row < decoded.Height; row++)
+        {
+            writer.WriteRow(decoded.Pixels.AsSpan(row * writer.RowBytes, writer.RowBytes));
+        }
+
+        writer.Finish();
 
         return decodedPath;
     }
 
     /// <summary>
-    /// Runs the PNG row decoder over a file and maps its samples onto straight RGBA the way libpng expands
-    /// them to 8 bits, applying the palette and the transparency chunk.
+    /// Reads every row of a file and maps its samples onto straight RGBA the way libpng expands them to 8 bits,
+    /// applying the palette and the transparency chunk.
     /// </summary>
-    internal static DecodedImage Decode(PngImageInfo info, byte[] data, int descaleFactor)
+    internal static DecodedImage Decode(PngRowReader reader)
     {
-        using PngRowDecoder decoder = new(info, data, PngArrayAllocator.Instance, descaleFactor);
-
-        byte[] rowBuffer = new byte[decoder.RowBytes];
-        byte[] pixels = new byte[decoder.Width * decoder.Height * BytesPerPixel];
-        int[] samples = new int[decoder.ComponentCount];
+        byte[] rowBuffer = new byte[reader.RowBytes];
+        byte[] pixels = new byte[reader.Width * reader.Height * BytesPerPixel];
+        int[] samples = new int[reader.ComponentCount];
 
         int row = 0;
-        while (decoder.TryReadRow(rowBuffer))
+        while (reader.TryReadRow(rowBuffer))
         {
-            for (int x = 0; x < decoder.Width; x++)
+            for (int x = 0; x < reader.Width; x++)
             {
-                for (int component = 0; component < decoder.ComponentCount; component++)
+                for (int component = 0; component < reader.ComponentCount; component++)
                 {
-                    samples[component] = ReadSample(rowBuffer, (x * decoder.ComponentCount) + component, decoder.BitsPerComponent);
+                    samples[component] = ReadSample(rowBuffer, (x * reader.ComponentCount) + component, reader.BitsPerComponent);
                 }
 
-                int destination = ((row * decoder.Width) + x) * BytesPerPixel;
-                WriteRgba(info, decoder.BitsPerComponent, samples, pixels.AsSpan(destination, BytesPerPixel));
+                int destination = ((row * reader.Width) + x) * BytesPerPixel;
+                WriteRgba(reader.Info, reader.BitsPerComponent, samples, pixels.AsSpan(destination, BytesPerPixel));
             }
 
             row++;
         }
 
-        Assert.Equal(decoder.Height, row);
+        Assert.Equal(reader.Height, row);
 
-        return new DecodedImage(decoder.Width, decoder.Height, pixels);
+        return new DecodedImage(reader.Width, reader.Height, pixels);
     }
 
     private static void WriteRgba(PngImageInfo info, int bits, int[] samples, Span<byte> rgba)

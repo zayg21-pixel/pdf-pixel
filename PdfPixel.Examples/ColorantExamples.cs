@@ -13,7 +13,7 @@ using PdfPixel.Commands.Execution;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging;
-using PdfPixel.Imaging.Encoding;
+using PdfPixel.Imaging.Export;
 using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Snap;
@@ -102,15 +102,6 @@ internal static class ColorantExamples
             }
         }
 
-        // The names of the process colorants, reserved by the PDF specification.
-        PdfString[] processColorants =
-        [
-            PdfTintColorSpaceConverter.CyanColorantName,
-            PdfTintColorSpaceConverter.MagentaColorantName,
-            PdfTintColorSpaceConverter.YellowColorantName,
-            PdfTintColorSpaceConverter.BlackColorantName
-        ];
-
         // Colorants can be left out only while they are separate, so keep them apart until they are mixed into RGB.
         PdfCommandExecutionParameters spotOnly = new()
         {
@@ -119,10 +110,11 @@ internal static class ColorantExamples
         };
         RenderPage("the spot colorants", "visible-spot.png", document, page, spotOnly);
 
+        // The names of the process colorants, reserved by the PDF specification: Cyan, Magenta, Yellow and Black.
         PdfCommandExecutionParameters processOnly = new()
         {
             ColorantSeparation = PdfColorantSeparation.Always,
-            VisibleColorants = processColorants
+            VisibleColorants = PdfTintColorSpaceConverter.CmykColorantNames
         };
         RenderPage("the process colorants", "visible-process.png", document, page, processOnly);
     }
@@ -152,7 +144,8 @@ internal static class ColorantExamples
         DrawPage(document, page, pixels, PdfDeviceRgbColorSpaceConverter.Instance, executionParameters, paperPaint);
 
         string outputPath = ExamplePaths.Output(Format, outputFileName);
-        File.WriteAllBytes(outputPath, PdfImageSamplesPngEncoder.Encode(pixels));
+        using FileStream output = File.Create(outputPath);
+        pixels.WritePng(output, PdfDeviceRgbColorSpaceConverter.Instance, PdfImageSamplesPngOptions.Default);
 
         Console.WriteLine($"[Colorants]   {description} -> {ExamplePaths.Relative(outputPath)}");
     }
@@ -184,19 +177,16 @@ internal static class ColorantExamples
             // Converts row by row, as when sending the plate to a device; the whole plate is kept here only for the PNG.
             for (int rowIndex = 0; rowIndex < plate.Height; rowIndex++)
             {
-                Span<byte> plateRow = plate.GetRow(rowIndex);
-                converter.Convert(separations.GetRow(rowIndex), plateRow);
-
-                // A sample is the amount of ink, where a grayscale PNG stores the amount of light.
-                for (int column = 0; column < plateRow.Length; column++)
-                {
-                    plateRow[column] = (byte)(byte.MaxValue - plateRow[column]);
-                }
+                converter.Convert(separations.GetRow(rowIndex), plate.GetRow(rowIndex));
             }
 
             // Colorant names may hold any character, so the file is numbered in channel order.
             string outputPath = ExamplePaths.Output(Format, $"plate-{channelIndex}.png");
-            File.WriteAllBytes(outputPath, PdfImageSamplesPngEncoder.Encode(plate));
+            using FileStream output = File.Create(outputPath);
+
+            // A sample is the amount of ink; the PNG stores a single ink as gray. Its channel is named, so there is no
+            // color space to give.
+            plate.WritePng(output, colorSpace: null, PdfImageSamplesPngOptions.Default);
 
             Console.WriteLine($"[Colorants]   plate of {colorantChannels[channelIndex]} -> {ExamplePaths.Relative(outputPath)}");
         }

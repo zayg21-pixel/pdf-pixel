@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.IO.Compression;
 using PdfPixel.Ccitt;
 using PdfPixel.Png;
 
@@ -41,18 +40,21 @@ internal static class CcittExamples
             byteAlign: false,
             endOfBlock: true);
 
-        // Rows come out packed to 1 bit per pixel, most significant bit first.
-        var rows = new byte[decoder.RowStride * Height];
-
-        for (int row = 0; row < Height && decoder.DecodeNextRow(rows.AsSpan(row * decoder.RowStride, decoder.RowStride)); row++)
-        {
-        }
-
         // With BlackIs1 off a clear bit is black, which is what PNG reads too.
         PngImageInfo pngInfo = new() { Width = Width, Height = Height, BitDepth = 1, ColorType = PngColorType.Grayscale };
         string outputPath = ExamplePaths.Output(Format, "baboon-g4.png");
         using FileStream output = File.Create(outputPath);
-        PngWriter.Write(output, pngInfo, rows, decoder.RowStride, adaptiveFiltering: true, CompressionLevel.Optimal);
+        using PngRowWriter writer = new(output, pngInfo, PngWritingParameters.Default);
+
+        // Rows come out packed to 1 bit per pixel, most significant bit first.
+        var rowBuffer = new byte[decoder.RowStride];
+
+        for (int row = 0; row < Height && decoder.DecodeNextRow(rowBuffer); row++)
+        {
+            writer.WriteRow(rowBuffer);
+        }
+
+        writer.Finish();
 
         Console.WriteLine($"[Ccitt]   {Width}x{Height}, {decoder.RowsDecoded} row(s) -> {ExamplePaths.Relative(outputPath)}");
     }

@@ -7,7 +7,7 @@ using PdfPixel.Commands;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging;
-using PdfPixel.Imaging.Encoding;
+using PdfPixel.Imaging.Export;
 using PdfPixel.Memory;
 using PdfPixel.Snap;
 using System.Diagnostics;
@@ -129,8 +129,8 @@ internal sealed class Program
 
             // Writes the pixels as a PNG file; opaque pixels are stored without alpha.
             string outputPath = Path.Combine(outputDirectory, $"{page.PageNumber}.png");
-            byte[] png = PdfImageSamplesPngEncoder.Encode(pixels);
-            File.WriteAllBytes(outputPath, png);
+            using FileStream output = File.Create(outputPath);
+            pixels.WritePng(output, PdfDeviceRgbColorSpaceConverter.Instance, PdfImageSamplesPngOptions.Default);
 
             logger.LogInformation("Exported page {PageNumber} to {OutputPath}", page.PageNumber, outputPath);
         }

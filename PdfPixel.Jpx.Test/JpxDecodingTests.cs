@@ -256,14 +256,14 @@ public class JpxDecodingTests
 
     private static SampledImage LoadGolden(string goldenPath)
     {
-        byte[] data = File.ReadAllBytes(goldenPath);
-        using PngRowDecoder decoder = new(PngImageInfo.Parse(data), data, PngArrayAllocator.Instance);
-        SampledImage golden = CreateImage(decoder.Width, decoder.Height, decoder.ComponentCount, decoder.BitsPerComponent);
-        byte[] rowBuffer = new byte[decoder.RowBytes];
+        using FileStream input = File.OpenRead(goldenPath);
+        using PngRowReader reader = new(input, PngReadingParameters.Default);
+        SampledImage golden = CreateImage(reader.Width, reader.Height, reader.ComponentCount, reader.BitsPerComponent);
+        byte[] rowBuffer = new byte[reader.RowBytes];
 
         for (int row = 0; row < golden.Height; row++)
         {
-            Assert.True(decoder.TryReadRow(rowBuffer), $"Golden image ends before row {row}: {goldenPath}");
+            Assert.True(reader.TryReadRow(rowBuffer), $"Golden image ends before row {row}: {goldenPath}");
             UnpackRow(rowBuffer, golden, row);
         }
 
@@ -302,7 +302,14 @@ public class JpxDecodingTests
         };
 
         using FileStream output = File.Create(decodedPath);
-        PngWriter.Write(output, info, pixels, decoded.Width * decoded.ComponentCount * bytesPerSample, adaptiveFiltering: true, CompressionLevel.Fastest);
+        using PngRowWriter writer = new(output, info, new PngWritingParameters { CompressionLevel = CompressionLevel.Fastest });
+
+        for (int row = 0; row < decoded.Height; row++)
+        {
+            writer.WriteRow(pixels.AsSpan(row * writer.RowBytes, writer.RowBytes));
+        }
+
+        writer.Finish();
 
         return decodedPath;
     }

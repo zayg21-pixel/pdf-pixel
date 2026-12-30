@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.IO.Compression;
 using PdfPixel.Jpx;
 using PdfPixel.Png;
 
@@ -62,22 +61,23 @@ internal static class JpxExamples
         // The converter assembles the tile grid into image rows, decoding each tile row as it is reached.
         JpxTileToRowConverter converter = new(tileReader);
 
-        // Rows arrive bit-packed at the codestream's own precision, one byte per component here.
-        int rowBytes = ((converter.Width * converter.ComponentCount * converter.BitsPerComponent) + 7) / 8;
-        var rowBuffer = new byte[rowBytes];
-        var samples = new byte[rowBytes * converter.Height];
-
-        for (int row = 0; row < converter.Height && converter.TryGetNextRow(rowBuffer); row++)
-        {
-            rowBuffer.CopyTo(samples.AsSpan(row * rowBytes));
-        }
-
         // A cdef box can declare an opacity component, which the converter appends to the colors.
         PngColorType colorType = (converter.ComponentCount == 4) ? PngColorType.TruecolorAlpha : PngColorType.Truecolor;
         PngImageInfo pngInfo = new() { Width = converter.Width, Height = converter.Height, BitDepth = 8, ColorType = colorType };
         string outputPath = ExamplePaths.Output(Format, outputFileName);
         using FileStream output = File.Create(outputPath);
-        PngWriter.Write(output, pngInfo, samples, rowBytes, adaptiveFiltering: true, CompressionLevel.Optimal);
+        using PngRowWriter writer = new(output, pngInfo, PngWritingParameters.Default);
+
+        // Rows arrive bit-packed at the codestream's own precision, one byte per component here.
+        int rowBytes = ((converter.Width * converter.ComponentCount * converter.BitsPerComponent) + 7) / 8;
+        var rowBuffer = new byte[rowBytes];
+
+        for (int row = 0; row < converter.Height && converter.TryGetNextRow(rowBuffer); row++)
+        {
+            writer.WriteRow(rowBuffer);
+        }
+
+        writer.Finish();
 
         Console.WriteLine($"[Jpx]   {converter.Width}x{converter.Height} -> {ExamplePaths.Relative(outputPath)}");
     }
@@ -114,7 +114,14 @@ internal static class JpxExamples
         PngImageInfo pngInfo = new() { Width = bounds.Width, Height = bounds.Height, BitDepth = 8, ColorType = PngColorType.Truecolor };
         string outputPath = ExamplePaths.Output(Format, outputFileName);
         using FileStream output = File.Create(outputPath);
-        PngWriter.Write(output, pngInfo, samples, rowBytes, adaptiveFiltering: true, CompressionLevel.Optimal);
+        using PngRowWriter writer = new(output, pngInfo, PngWritingParameters.Default);
+
+        for (int row = 0; row < bounds.Height; row++)
+        {
+            writer.WriteRow(samples.AsSpan(row * rowBytes, rowBytes));
+        }
+
+        writer.Finish();
 
         Console.WriteLine($"[Jpx]   {bounds.Width}x{bounds.Height} -> {ExamplePaths.Relative(outputPath)}");
     }

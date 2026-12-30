@@ -145,11 +145,10 @@ internal static class ContentExamples
 
             IPdfImage image = imageCommand.Content;
 
-            // Decodes the whole image at its stored size and encodes it as a PNG file.
-            byte[] png = image.DecodePng(decodingParameters, memoryPool, executionObserver);
-
+            // Decodes the whole image at its stored size and writes it as a PNG file.
             string outputPath = ExamplePaths.Output(Format, $"image-{entryIndex}.png");
-            File.WriteAllBytes(outputPath, png);
+            using FileStream output = File.Create(outputPath);
+            image.DecodePng(output, decodingParameters, memoryPool, executionObserver);
 
             // /Alt of the /Span marked content or the structure element around the image.
             string description = entry.AlternateDescription?.DecodePdfString() ?? "no alternate description";

@@ -13,7 +13,7 @@ using PdfPixel.Fonts.Substitution;
 using PdfPixel.Functions;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging;
-using PdfPixel.Imaging.Encoding;
+using PdfPixel.Imaging.Export;
 using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Pattern;
@@ -536,8 +536,8 @@ internal static class CanvasExamples
         }
 
         string outputPath = ExamplePaths.Output(Format, outputFileName);
-        byte[] png = PdfImageSamplesPngEncoder.Encode(pixels);
-        File.WriteAllBytes(outputPath, png);
+        using FileStream output = File.Create(outputPath);
+        pixels.WritePng(output, PdfDeviceRgbColorSpaceConverter.Instance, PdfImageSamplesPngOptions.Default);
 
         Console.WriteLine($"[Canvas]   {width}x{height} -> {ExamplePaths.Relative(outputPath)}");
     }

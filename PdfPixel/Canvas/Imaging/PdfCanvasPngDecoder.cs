@@ -26,7 +26,7 @@ internal sealed class PdfCanvasPngDecoder : PdfRowImageDecoder
     private readonly PdfImageSampleInfo _samples;
     private readonly byte[]? _paletteAlpha;
     private readonly PngAllocator _allocator;
-    private PngRowDecoder? _rows;
+    private PngRowReader? _rows;
 
     /// <summary>
     /// Initializes a decoder of the PNG file in <paramref name="file"/>.
@@ -117,13 +117,17 @@ internal sealed class PdfCanvasPngDecoder : PdfRowImageDecoder
     protected override PdfImageSampleInfo SelectDecodedSamples(in PdfIntegerSize targetSize, IPdfExecutionObserver? observer) => _samples;
 
     /// <summary>
-    /// Returns the decoder of the rows from the first one, or <see langword="null"/> when the data is damaged at its start.
+    /// Returns the reader of the rows from the first one, or <see langword="null"/> when the data is damaged at its start.
     /// </summary>
-    private PngRowDecoder? OpenRows()
+    private PngRowReader? OpenRows()
     {
+        PngReadingParameters parameters = new() { Allocator = _allocator };
+
         try
         {
-            return new PngRowDecoder(_info, _file.Block.Segment, _allocator);
+            _file.Position = 0;
+
+            return new PngRowReader(_file, parameters);
         }
         catch (InvalidDataException exception)
         {

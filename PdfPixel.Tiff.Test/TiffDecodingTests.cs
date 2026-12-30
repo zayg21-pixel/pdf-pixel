@@ -415,31 +415,30 @@ public class TiffDecodingTests
     /// </summary>
     private static DecodedImage LoadGolden(string goldenPath)
     {
-        byte[] data = File.ReadAllBytes(goldenPath);
-        PngImageInfo info = PngImageInfo.Parse(data);
-        using PngRowDecoder decoder = new(info, data, PngArrayAllocator.Instance);
+        using FileStream input = File.OpenRead(goldenPath);
+        using PngRowReader reader = new(input, PngReadingParameters.Default);
 
-        byte[] rowBuffer = new byte[decoder.RowBytes];
-        byte[] pixels = new byte[decoder.Width * decoder.Height * BytesPerPixel];
-        int[] samples = new int[decoder.ComponentCount];
+        byte[] rowBuffer = new byte[reader.RowBytes];
+        byte[] pixels = new byte[reader.Width * reader.Height * BytesPerPixel];
+        int[] samples = new int[reader.ComponentCount];
 
-        for (int row = 0; row < decoder.Height; row++)
+        for (int row = 0; row < reader.Height; row++)
         {
-            Assert.True(decoder.TryReadRow(rowBuffer), $"Golden image ends before row {row}: {goldenPath}");
+            Assert.True(reader.TryReadRow(rowBuffer), $"Golden image ends before row {row}: {goldenPath}");
 
-            for (int x = 0; x < decoder.Width; x++)
+            for (int x = 0; x < reader.Width; x++)
             {
-                for (int component = 0; component < decoder.ComponentCount; component++)
+                for (int component = 0; component < reader.ComponentCount; component++)
                 {
-                    samples[component] = ReadSample(rowBuffer, (x * decoder.ComponentCount) + component, decoder.BitsPerComponent);
+                    samples[component] = ReadSample(rowBuffer, (x * reader.ComponentCount) + component, reader.BitsPerComponent);
                 }
 
-                int destination = ((row * decoder.Width) + x) * BytesPerPixel;
-                WriteGoldenRgba(info, samples, pixels.AsSpan(destination, BytesPerPixel));
+                int destination = ((row * reader.Width) + x) * BytesPerPixel;
+                WriteGoldenRgba(reader.Info, samples, pixels.AsSpan(destination, BytesPerPixel));
             }
         }
 
-        return new DecodedImage(decoder.Width, decoder.Height, pixels);
+        return new DecodedImage(reader.Width, reader.Height, pixels);
     }
 
     private static void WriteGoldenRgba(PngImageInfo info, int[] samples, Span<byte> rgba)
@@ -488,7 +487,14 @@ public class TiffDecodingTests
         PngImageInfo info = new() { Width = decoded.Width, Height = decoded.Height, ColorType = PngColorType.TruecolorAlpha };
 
         using FileStream output = File.Create(decodedPath);
-        PngWriter.Write(output, info, decoded.Pixels, decoded.Width * BytesPerPixel, adaptiveFiltering: true, CompressionLevel.Fastest);
+        using PngRowWriter writer = new(output, info, new PngWritingParameters { CompressionLevel = CompressionLevel.Fastest });
+
+        for (int row = 0; row < decoded.Height; row++)
+        {
+            writer.WriteRow(decoded.Pixels.AsSpan(row * writer.RowBytes, writer.RowBytes));
+        }
+
+        writer.Finish();
 
         return decodedPath;
     }

@@ -1,7 +1,7 @@
 using PdfPixel.Png.Decoding;
+using PdfPixel.Png.Parsing;
 using PdfPixel.Png.Streams;
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;
@@ -9,15 +9,15 @@ using System.Runtime.CompilerServices;
 namespace PdfPixel.Png;
 
 /// <summary>
-/// Decodes a PNG image row by row into interleaved samples of <see cref="BitsPerComponent"/> bits, packed MSB-first
+/// Reads a PNG file row by row into interleaved samples of <see cref="BitsPerComponent"/> bits, packed MSB-first
 /// with 16-bit samples big-endian. Indexed-color images produce palette indices.
 /// </summary>
-public sealed class PngRowDecoder : IDisposable
+public sealed class PngRowReader : IDisposable
 {
     private const int MaxFilterType = 4;
 
     private readonly IPngMemoryAllocator _allocator;
-    private readonly DeflateStream _inflater;
+    private readonly PngChunkReader _chunks;
     private readonly int _sourceWidth;
     private readonly int _sourceHeight;
     private readonly int _bitsPerPixel;
@@ -26,65 +26,68 @@ public sealed class PngRowDecoder : IDisposable
     private readonly int _descaleFactor;
     private readonly bool _isInterlaced;
     private readonly int _storedRowStep;
+    private DeflateStream? _inflater;
     private IPngMemory? _storedRows;
     private byte[] _currentRow;
     private byte[] _previousRow;
     private int _nextSourceRow;
 
     /// <summary>
-    /// Initializes a decoder for the image a PNG file holds.
+    /// Initializes a reader and reads the chunks before the image data.
     /// </summary>
-    /// <param name="info">Image info read from the file.</param>
-    /// <param name="data">Complete PNG file the info was read from.</param>
-    /// <param name="allocator">Allocator of the memory the rows of an interlaced image are kept in.</param>
-    /// <param name="descaleFactor">Reduction of the decoded size: 1, 2, 4 or 8. A reduced image holds every
-    /// <paramref name="descaleFactor"/>-th pixel of every <paramref name="descaleFactor"/>-th row.</param>
-    /// <exception cref="InvalidOperationException"><paramref name="info"/> was not read from a file.</exception>
-    /// <exception cref="InvalidDataException">The image data does not start with a valid zlib header.</exception>
-    public PngRowDecoder(PngImageInfo info, in ReadOnlyMemory<byte> data, IPngMemoryAllocator allocator, int descaleFactor = 1)
+    /// <param name="source">Stream the file is read from, at its start, left open.</param>
+    /// <param name="parameters">How the image is read.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The descale factor is not 1, 2, 4 or 8.</exception>
+    /// <exception cref="InvalidDataException">The file is not a PNG file, or a critical chunk is missing, damaged or unknown.</exception>
+    public PngRowReader(Stream source, PngReadingParameters parameters)
     {
-        if (info == null)
+        if (source == null)
         {
-            throw new ArgumentNullException(nameof(info));
+            throw new ArgumentNullException(nameof(source));
         }
 
-        if (allocator == null)
+        if (parameters == null)
         {
-            throw new ArgumentNullException(nameof(allocator));
+            throw new ArgumentNullException(nameof(parameters));
         }
+
+        int descaleFactor = parameters.DescaleFactor;
 
         if (descaleFactor != 1 && descaleFactor != 2 && descaleFactor != 4 && descaleFactor != 8)
         {
-            throw new ArgumentOutOfRangeException(nameof(descaleFactor), "Descale factor must be 1, 2, 4 or 8.");
+            throw new ArgumentOutOfRangeException(nameof(parameters), "Descale factor must be 1, 2, 4 or 8.");
         }
 
-        List<PngDataSegment> imageData = info.ImageData
-            ?? throw new InvalidOperationException("PNG image info was not read from a file and has no image data.");
+        _chunks = new PngChunkReader(source);
+        Info = _chunks.Info;
 
-        PngLayout.ValidateHeader(info.Width, info.Height, info.BitDepth, info.ColorType);
-
-        _allocator = allocator;
-        _sourceWidth = info.Width;
-        _sourceHeight = info.Height;
+        _allocator = parameters.Allocator;
+        _sourceWidth = Info.Width;
+        _sourceHeight = Info.Height;
         _descaleFactor = descaleFactor;
-        _isInterlaced = info.InterlaceMethod == PngInterlaceMethod.Adam7;
+        _isInterlaced = Info.InterlaceMethod == PngInterlaceMethod.Adam7;
         _storedRowStep = (descaleFactor == 1) ? 2 : descaleFactor;
 
-        ColorType = info.ColorType;
-        BitsPerComponent = info.BitDepth;
-        ComponentCount = PngLayout.GetChannelCount(info.ColorType);
+        ColorType = Info.ColorType;
+        BitsPerComponent = Info.BitDepth;
+        ComponentCount = PngLayout.GetChannelCount(Info.ColorType);
         Width = (_sourceWidth + descaleFactor - 1) / descaleFactor;
         Height = (_sourceHeight + descaleFactor - 1) / descaleFactor;
 
-        _bitsPerPixel = PngLayout.GetBitsPerPixel(info.BitDepth, info.ColorType);
+        _bitsPerPixel = PngLayout.GetBitsPerPixel(Info.BitDepth, Info.ColorType);
         _filterBytesPerPixel = PngLayout.GetFilterBytesPerPixel(_bitsPerPixel);
         _sourceRowBytes = PngLayout.GetRowBytes(_sourceWidth, _bitsPerPixel);
         RowBytes = PngLayout.GetRowBytes(Width, _bitsPerPixel);
 
         _currentRow = new byte[_sourceRowBytes + 1];
         _previousRow = new byte[_sourceRowBytes + 1];
-        _inflater = PngZlibDecoder.Open(new PngSegmentStream(data, imageData));
     }
+
+    /// <summary>
+    /// Image header and the other chunks of the file. Chunks stored after the image data are added once
+    /// <see cref="TryReadRow"/> returns false.
+    /// </summary>
+    public PngImageInfo Info { get; }
 
     /// <summary>
     /// Width of the produced image in pixels.
@@ -131,6 +134,8 @@ public sealed class PngRowDecoder : IDisposable
     {
         if (CurrentRow >= Height)
         {
+            _chunks.ReadToEnd();
+
             return false;
         }
 
@@ -277,6 +282,8 @@ public sealed class PngRowDecoder : IDisposable
     /// </summary>
     private void ReadFilteredRow(int rowBytes)
     {
+        _inflater ??= PngZlibDecoder.Open(new PngImageDataReadStream(_chunks));
+
         int length = rowBytes + 1;
         int offset = 0;
 
@@ -314,11 +321,11 @@ public sealed class PngRowDecoder : IDisposable
     }
 
     /// <summary>
-    /// Gives back the memory of the decoder; no further row can be read.
+    /// Gives back the memory of the reader; no further row can be read.
     /// </summary>
     public void Dispose()
     {
-        _inflater.Dispose();
+        _inflater?.Dispose();
         _storedRows?.Dispose();
         _storedRows = null;
     }

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using PdfPixel.Color;
@@ -54,15 +53,18 @@ internal static class TiffExamples
         // Decompresses strips or tiles as rows are reached, and undoes the predictor this file was written with.
         TiffRowDecoder decoder = new(directory, fileBytes);
 
+        PngImageInfo pngInfo = new() { Width = decoder.Width, Height = decoder.Height, BitDepth = 8, ColorType = PngColorType.Truecolor };
+        string outputPath = ExamplePaths.Output(Format, "baboon-cmyk-srgb.png");
+        using FileStream output = File.Create(outputPath);
+        using PngRowWriter writer = new(output, pngInfo, PngWritingParameters.Default);
+
         // Rows arrive as interleaved samples at BitsPerComponent, one byte per ink for this 8-bit file.
         var rowBuffer = new byte[decoder.RowBytes];
-        var pixels = new RgbPacked[decoder.Width * decoder.Height];
+        var pixelRow = new RgbPacked[decoder.Width];
         var components = new float[decoder.ComponentCount];
 
         for (int row = 0; row < decoder.Height && decoder.TryReadRow(rowBuffer); row++)
         {
-            Span<RgbPacked> pixelRow = pixels.AsSpan(row * decoder.Width, decoder.Width);
-
             for (int x = 0; x < decoder.Width; x++)
             {
                 // The sampler takes ink amounts in the 0-1 range and returns straight sRGB, also 0-1.
@@ -76,15 +78,12 @@ internal static class TiffExamples
                 // Scales, clamps and rounds the four lanes at once, then stores three of them.
                 ColorVectorUtilities.Load01ToRgb(color, ref pixelRow[x]);
             }
+
+            // RgbPacked is three tightly-packed bytes, so the buffer reinterprets as a 24-bit PNG row.
+            writer.WriteRow(MemoryMarshal.AsBytes<RgbPacked>(pixelRow));
         }
 
-        // RgbPacked is three tightly-packed bytes, so the buffer reinterprets as 24-bit PNG rows.
-        ReadOnlySpan<byte> rows = MemoryMarshal.AsBytes<RgbPacked>(pixels);
-
-        PngImageInfo pngInfo = new() { Width = decoder.Width, Height = decoder.Height, BitDepth = 8, ColorType = PngColorType.Truecolor };
-        string outputPath = ExamplePaths.Output(Format, "baboon-cmyk-srgb.png");
-        using FileStream output = File.Create(outputPath);
-        PngWriter.Write(output, pngInfo, rows, decoder.Width * 3, adaptiveFiltering: true, CompressionLevel.Optimal);
+        writer.Finish();
 
         Console.WriteLine(
             $"[Tiff]   {profile.Header.ColorSpace} profile, {decoder.Width}x{decoder.Height} -> {ExamplePaths.Relative(outputPath)}");

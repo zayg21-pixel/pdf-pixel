@@ -2,83 +2,117 @@ using PdfPixel.Png.Decoding;
 using PdfPixel.Png.Streams;
 using System;
 using System.Buffers.Binary;
-using System.Collections.Generic;
 using System.IO;
 using System.IO.Hashing;
 
 namespace PdfPixel.Png.Parsing;
 
 /// <summary>
-/// Parses PNG chunk data into <see cref="PngImageInfo"/>.
+/// Reads the signature and the chunks of a PNG file from a stream.
 /// </summary>
-internal static class PngChunkParser
+internal sealed class PngChunkReader
 {
-    private const int ChunkOverhead = 12;
-    private const int MaxChunkLength = int.MaxValue;
+    private const int BlockLength = 4096;
+    private const int ChunkHeaderLength = 8;
+    private const int ChunkLengthLength = 4;
+    private const int CrcLength = 4;
     private const int MaxKeywordLength = 79;
 
+    private readonly Stream _source;
+    private readonly byte[] _block = new byte[BlockLength];
+    private readonly Crc32 _crc = new();
+    private uint _chunkType;
+    private int _remaining;
+    private bool _hasImageEnd;
+
     /// <summary>
-    /// Reads every chunk of a PNG file up to IEND, without decompressing the image data.
+    /// Reads the chunks up to the first image data.
     /// </summary>
-    /// <param name="data">Complete PNG file.</param>
-    /// <returns>The image header and the data of every other chunk.</returns>
     /// <exception cref="InvalidDataException">The file is not a PNG file, or a critical chunk is missing, damaged or unknown.</exception>
-    public static PngImageInfo Parse(in ReadOnlySpan<byte> data)
+    public PngChunkReader(Stream source)
     {
-        if (data.Length < PngLayout.Signature.Length || !data.Slice(0, PngLayout.Signature.Length).SequenceEqual(PngLayout.Signature))
+        _source = source;
+
+        ReadBlock(PngLayout.Signature.Length);
+        if (!_block.AsSpan(0, PngLayout.Signature.Length).SequenceEqual(PngLayout.Signature))
         {
             throw new InvalidDataException("PNG file does not start with the PNG signature.");
         }
 
-        PngImageInfo? info = null;
-        List<PngDataSegment> imageData = [];
-        var hasImageEnd = false;
-        int offset = PngLayout.Signature.Length;
-
-        while (offset < data.Length && !hasImageEnd)
+        ReadChunkHeader();
+        if (_chunkType != PngChunkType.ImageHeader)
         {
-            if (data.Length - offset < ChunkOverhead)
-            {
-                throw new InvalidDataException($"PNG file ends inside the chunk header at offset {offset}.");
-            }
+            throw new InvalidDataException("PNG file does not start with an IHDR chunk.");
+        }
 
-            uint length = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(offset));
-            uint type = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(offset + 4));
+        Info = ReadImageHeader(ReadChunkData());
 
-            if (length > MaxChunkLength || length > (uint)(data.Length - offset - ChunkOverhead))
-            {
-                throw new InvalidDataException($"PNG chunk {FormatType(type)} at offset {offset} runs past the end of the file.");
-            }
+        if (!MoveToImageData())
+        {
+            throw new InvalidDataException("PNG file holds no image data.");
+        }
 
-            int dataOffset = offset + 8;
-            ReadOnlySpan<byte> chunkData = data.Slice(dataOffset, (int)length);
-            uint storedCrc = BinaryPrimitives.ReadUInt32BigEndian(data.Slice(dataOffset + (int)length));
-            bool isAncillary = (type & PngChunkType.AncillaryBit) != 0;
+        if (Info.ColorType == PngColorType.IndexedColor && Info.Palette == null)
+        {
+            throw new InvalidDataException("Indexed-color PNG image has no PLTE chunk.");
+        }
+    }
 
-            offset = dataOffset + (int)length + 4;
+    /// <summary>
+    /// Gets the image header and the data of every other chunk read so far.
+    /// </summary>
+    public PngImageInfo Info { get; }
 
-            if (Crc32.HashToUInt32(data.Slice(dataOffset - 4, (int)length + 4)) != storedCrc)
-            {
-                if (isAncillary)
-                {
-                    continue;
-                }
+    /// <summary>
+    /// Reads up to <paramref name="count"/> bytes of the compressed image data; returns 0 after its end.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The file ends inside a chunk, or a critical chunk is damaged or unknown.</exception>
+    public int ReadImageData(byte[] buffer, int offset, int count)
+    {
+        if (_remaining == 0 && !MoveToImageData())
+        {
+            return 0;
+        }
 
-                throw new InvalidDataException($"PNG chunk {FormatType(type)} at offset {dataOffset - 8} fails its CRC check.");
-            }
+        int read = _source.Read(buffer, offset, Math.Min(count, _remaining));
+        if (read <= 0)
+        {
+            throw CreateTruncatedException();
+        }
 
-            if (info == null)
-            {
-                if (type != PngChunkType.ImageHeader)
-                {
-                    throw new InvalidDataException("PNG file does not start with an IHDR chunk.");
-                }
+        _crc.Append(buffer.AsSpan(offset, read));
+        _remaining -= read;
 
-                info = ReadImageHeader(chunkData);
-                continue;
-            }
+        if (_remaining == 0)
+        {
+            CheckCriticalCrc();
+        }
 
-            switch (type)
+        return read;
+    }
+
+    /// <summary>
+    /// Reads the chunks up to IEND, skipping the image data left.
+    /// </summary>
+    /// <exception cref="InvalidDataException">The file ends without IEND, or a critical chunk is damaged or unknown.</exception>
+    public void ReadToEnd()
+    {
+        while (_remaining > 0 || MoveToImageData())
+        {
+            ReadImageData(_block, 0, _block.Length);
+        }
+    }
+
+    /// <summary>
+    /// Reads chunks until one with image data starts; returns false at IEND.
+    /// </summary>
+    private bool MoveToImageData()
+    {
+        while (!_hasImageEnd)
+        {
+            ReadChunkHeader();
+
+            switch (_chunkType)
             {
                 case PngChunkType.ImageHeader:
                 {
@@ -86,56 +120,124 @@ internal static class PngChunkParser
                 }
                 case PngChunkType.Palette:
                 {
-                    info.Palette = ReadPalette(chunkData);
+                    Info.Palette = ReadPalette(ReadChunkData());
                     break;
                 }
                 case PngChunkType.ImageData:
                 {
-                    imageData.Add(new PngDataSegment(dataOffset, (int)length));
+                    if (_remaining > 0)
+                    {
+                        return true;
+                    }
+
+                    CheckCriticalCrc();
                     break;
                 }
                 case PngChunkType.ImageEnd:
                 {
-                    hasImageEnd = true;
+                    ReadChunkData();
+                    _hasImageEnd = true;
                     break;
                 }
                 default:
                 {
-                    if (!isAncillary)
+                    if ((_chunkType & PngChunkType.AncillaryBit) == 0)
                     {
-                        throw new InvalidDataException($"PNG file holds the unknown critical chunk {FormatType(type)}.");
+                        throw new InvalidDataException($"PNG file holds the unknown critical chunk {FormatType(_chunkType)}.");
                     }
 
-                    ReadAncillaryChunk(type, chunkData, info);
+                    byte[] data = ReadChunkBytes();
+                    if (IsCrcValid())
+                    {
+                        ReadAncillaryChunk(_chunkType, data, Info);
+                    }
+
                     break;
                 }
             }
         }
 
-        if (info == null)
-        {
-            throw new InvalidDataException("PNG file holds no IHDR chunk.");
-        }
-
-        if (!hasImageEnd)
-        {
-            throw new InvalidDataException("PNG file ends without an IEND chunk.");
-        }
-
-        if (imageData.Count == 0)
-        {
-            throw new InvalidDataException("PNG file holds no IDAT chunk.");
-        }
-
-        if (info.ColorType == PngColorType.IndexedColor && info.Palette == null)
-        {
-            throw new InvalidDataException("Indexed-color PNG image has no PLTE chunk.");
-        }
-
-        info.ImageData = imageData;
-
-        return info;
+        return false;
     }
+
+    private void ReadChunkHeader()
+    {
+        ReadBlock(ChunkHeaderLength);
+
+        uint length = BinaryPrimitives.ReadUInt32BigEndian(_block);
+        _chunkType = BinaryPrimitives.ReadUInt32BigEndian(_block.AsSpan(ChunkLengthLength));
+
+        if (length > int.MaxValue)
+        {
+            throw new InvalidDataException($"PNG chunk {FormatType(_chunkType)} is longer than the PNG maximum.");
+        }
+
+        _remaining = (int)length;
+        _crc.Reset();
+        _crc.Append(_block.AsSpan(ChunkLengthLength, ChunkHeaderLength - ChunkLengthLength));
+    }
+
+    /// <summary>
+    /// Reads the data of a critical chunk and checks its CRC.
+    /// </summary>
+    private byte[] ReadChunkData()
+    {
+        byte[] data = ReadChunkBytes();
+        CheckCriticalCrc();
+
+        return data;
+    }
+
+    private byte[] ReadChunkBytes()
+    {
+        // Grows as data arrives: the length of a damaged chunk may be far beyond the end of the file.
+        using MemoryStream data = new();
+
+        while (_remaining > 0)
+        {
+            int length = Math.Min(_remaining, _block.Length);
+            ReadBlock(length);
+            _crc.Append(_block.AsSpan(0, length));
+            data.Write(_block, 0, length);
+            _remaining -= length;
+        }
+
+        return data.ToArray();
+    }
+
+    private void CheckCriticalCrc()
+    {
+        if (!IsCrcValid())
+        {
+            throw new InvalidDataException($"PNG chunk {FormatType(_chunkType)} fails its CRC check.");
+        }
+    }
+
+    private bool IsCrcValid()
+    {
+        uint crc = _crc.GetCurrentHashAsUInt32();
+        ReadBlock(CrcLength);
+
+        return BinaryPrimitives.ReadUInt32BigEndian(_block) == crc;
+    }
+
+    private void ReadBlock(int length)
+    {
+        int offset = 0;
+
+        while (offset < length)
+        {
+            int read = _source.Read(_block, offset, length - offset);
+            if (read <= 0)
+            {
+                throw CreateTruncatedException();
+            }
+
+            offset += read;
+        }
+    }
+
+    private static InvalidDataException CreateTruncatedException() => new("PNG file ends before its IEND chunk.");
 
     private static PngImageInfo ReadImageHeader(in ReadOnlySpan<byte> data)
     {

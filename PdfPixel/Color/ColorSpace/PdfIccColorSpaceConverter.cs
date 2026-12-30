@@ -58,6 +58,7 @@ public sealed class PdfIccColorSpaceConverter : PdfColorSpaceConverter
     internal PdfIccColorSpaceConverter(int n, PdfColorSpaceConverter? alternate, byte[]? iccProfileBytes, float[]? range, PdfMetadata? metadata)
         : this(n, alternate, GetProfile(iccProfileBytes), range, metadata)
     {
+        ProfileData = iccProfileBytes;
     }
 
     /// <summary>
@@ -70,9 +71,25 @@ public sealed class PdfIccColorSpaceConverter : PdfColorSpaceConverter
     }
 
     /// <summary>
+    /// Initializes an ICCBased color space with the components of the ICC profile <paramref name="profileData"/> holds.
+    /// </summary>
+    /// <exception cref="ArgumentException">The profile has neither 1, 3 nor 4 channels.</exception>
+    public PdfIccColorSpaceConverter(byte[] profileData)
+        : this(IccProfile.Parse(profileData))
+    {
+        ProfileData = profileData;
+    }
+
+    /// <summary>
     /// Gets the embedded ICC profile, or null when the space carries none or it could not be parsed.
     /// </summary>
     public IccProfile? Profile { get; }
+
+    /// <summary>
+    /// Gets the bytes of the embedded ICC profile, or null when the space carries none or was created from a parsed
+    /// profile.
+    /// </summary>
+    public byte[]? ProfileData { get; }
 
     /// <summary>
     /// Gets the metadata stream of the profile (/Metadata), or <see langword="null"/> when absent.

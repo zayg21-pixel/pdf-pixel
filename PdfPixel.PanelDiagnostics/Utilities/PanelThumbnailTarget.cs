@@ -1,6 +1,7 @@
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging;
-using PdfPixel.Imaging.Encoding;
+using PdfPixel.Imaging.Export;
 using PdfPixel.PdfPanel.Caching;
 using PdfPixel.PdfPanel.Rendering;
 
@@ -44,7 +45,8 @@ internal sealed class PanelThumbnailTarget : IPdfPanelRasterTarget, IPdfPanelPoo
 
         if (path != null)
         {
-            File.WriteAllBytes(path, PdfImageSamplesPngEncoder.Encode(samples));
+            using FileStream output = File.Create(path);
+            samples.WritePng(output, PdfDeviceRgbColorSpaceConverter.Instance, PdfImageSamplesPngOptions.Default);
         }
     }
 

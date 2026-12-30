@@ -28,7 +28,9 @@ internal sealed class PdfCanvasPngLoader : PdfCanvasImageLoader
 
         try
         {
-            info = PngImageInfo.Parse(data.Block.Span);
+            data.Position = 0;
+            using PngRowReader reader = new(data, PngReadingParameters.Default);
+            info = reader.Info;
         }
         catch (Exception exception)
         {

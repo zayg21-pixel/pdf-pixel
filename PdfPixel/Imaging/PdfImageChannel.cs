@@ -66,13 +66,12 @@ public readonly struct PdfImageChannel : IEquatable<PdfImageChannel>
             throw new ArgumentNullException(nameof(page));
         }
 
-        List<PdfImageChannel> channels =
-        [
-            Colorant(PdfTintColorSpaceConverter.CyanColorantName),
-            Colorant(PdfTintColorSpaceConverter.MagentaColorantName),
-            Colorant(PdfTintColorSpaceConverter.YellowColorantName),
-            Colorant(PdfTintColorSpaceConverter.BlackColorantName)
-        ];
+        List<PdfImageChannel> channels = [];
+
+        foreach (PdfString processName in PdfTintColorSpaceConverter.CmykColorantNames)
+        {
+            channels.Add(Colorant(processName));
+        }
 
         foreach (PdfNamedColorant colorant in page.Resources.GetSpotColorants())
         {

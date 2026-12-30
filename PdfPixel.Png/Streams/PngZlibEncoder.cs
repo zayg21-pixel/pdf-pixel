@@ -13,18 +13,17 @@ internal sealed class PngZlibEncoder : IDisposable
     private const uint AdlerModulo = 65521;
     private const byte CompressionMethodAndWindow = 0x78;
 
-    private readonly MemoryStream _output = new();
     private readonly DeflateStream _deflateStream;
 
     private uint _adlerLow = 1;
     private uint _adlerHigh;
 
-    public PngZlibEncoder(CompressionLevel compressionLevel)
+    public PngZlibEncoder(Stream output, CompressionLevel compressionLevel)
     {
-        _output.WriteByte(CompressionMethodAndWindow);
-        _output.WriteByte(GetFlags(compressionLevel));
+        output.WriteByte(CompressionMethodAndWindow);
+        output.WriteByte(GetFlags(compressionLevel));
 
-        _deflateStream = new DeflateStream(_output, compressionLevel, leaveOpen: true);
+        _deflateStream = new DeflateStream(output, compressionLevel, leaveOpen: true);
     }
 
     public void Write(byte[] buffer, int offset, int count)
@@ -39,25 +38,16 @@ internal sealed class PngZlibEncoder : IDisposable
     }
 
     /// <summary>
-    /// Ends the deflate data, appends the Adler-32 trailer and returns the whole zlib stream.
+    /// Ends the deflate data and appends the Adler-32 trailer.
     /// </summary>
-    public byte[] Finish()
+    public void Finish()
     {
+        Stream output = _deflateStream.BaseStream;
         _deflateStream.Dispose();
 
         var adler = new byte[4];
         BinaryPrimitives.WriteUInt32BigEndian(adler, (_adlerHigh << 16) | _adlerLow);
-        _output.Write(adler, 0, adler.Length);
-
-        return _output.ToArray();
-    }
-
-    public static byte[] Compress(byte[] data, CompressionLevel compressionLevel)
-    {
-        using PngZlibEncoder encoder = new(compressionLevel);
-        encoder.Write(data, 0, data.Length);
-
-        return encoder.Finish();
+        output.Write(adler, 0, adler.Length);
     }
 
     /// <summary>
@@ -79,9 +69,5 @@ internal sealed class PngZlibEncoder : IDisposable
         return (byte)((remainder == 0) ? flags : flags + 31 - remainder);
     }
 
-    public void Dispose()
-    {
-        _deflateStream.Dispose();
-        _output.Dispose();
-    }
+    public void Dispose() => _deflateStream.Dispose();
 }

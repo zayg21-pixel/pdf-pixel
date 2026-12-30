@@ -14,7 +14,7 @@ using PdfPixel.OptionalContent;
 using PdfPixel.Text;
 using PdfPixel.Encryption;
 using PdfPixel.Imaging;
-using PdfPixel.Imaging.Encoding;
+using PdfPixel.Imaging.Export;
 using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Snap;
@@ -547,7 +547,8 @@ internal sealed class Program
     {
         string outputPath = Path.Combine(outputDirectory, $"{pageNumber}.png");
 
-        File.WriteAllBytes(outputPath, PdfImageSamplesPngEncoder.Encode(samples));
+        using FileStream output = File.Create(outputPath);
+        samples.WritePng(output, PdfDeviceRgbColorSpaceConverter.Instance, PdfImageSamplesPngOptions.Default);
 
         logger.LogInformation("Exported page {PageNumber} to {OutputPath}", pageNumber, outputPath);
     }

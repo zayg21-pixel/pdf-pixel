@@ -68,10 +68,10 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
 
     /// <summary>
     /// Initializes a surface drawing onto <paramref name="samples"/>, keeping what they hold as already painted. Their
-    /// channels hold the components of the root color space, and the colorants they name, which replace the spot
-    /// colorants of the pages drawn and need <see cref="PdfColorantSeparation.Always"/>; a spot colorant no channel names
-    /// is painted through its alternate color space. Cyan, Magenta, Yellow and Black name the components of a CMYK root
-    /// color space.
+    /// channels, in any order, hold every component of the root color space, and the colorants they name, which replace
+    /// the spot colorants of the pages drawn and need <see cref="PdfColorantSeparation.Always"/>; a spot colorant no
+    /// channel names is painted through its alternate color space. Cyan, Magenta, Yellow and Black name the components of
+    /// a CMYK root color space.
     /// </summary>
     /// <param name="samples">
     /// The samples drawn onto, the size of the surface, owned by the caller; zero-sized for a surface that draws nothing.
@@ -79,6 +79,10 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     /// <param name="parameters">What the surface keeps for its lifetime: its root color space and memory pool.</param>
     /// <param name="executionContext">The execution context commands are drawn with.</param>
     /// <param name="logger">The logger failed and unsupported commands are reported to.</param>
+    /// <exception cref="ArgumentException">
+    /// The samples miss a component of the root color space, hold a channel twice, or name colorants that are not always
+    /// separated.
+    /// </exception>
     public PdfSnapSurface(PdfImageSamples samples, PdfSnapSurfaceParameters parameters, PdfCommandExecutionContext executionContext, ILogger<PdfSnapSurface> logger)
         : this(GetCallerSamples(samples, parameters), rootBlock: null, parameters, executionContext, logger)
     {
@@ -242,11 +246,6 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
                     throw new ArgumentException($"A channel cannot be named {name}: it names no single colorant.", nameof(samples));
                 }
 
-                if (names.Contains(name))
-                {
-                    throw new ArgumentException($"More than one channel is named {name}.", nameof(samples));
-                }
-
                 names.Add(name);
             }
         }
@@ -271,21 +270,57 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
     }
 
     /// <summary>
-    /// Throws when <paramref name="samples"/> do not hold one channel for each component of <paramref name="rootGroup"/>,
-    /// alpha aside.
+    /// Throws when <paramref name="samples"/> do not hold exactly one channel for each component of the color space of
+    /// <paramref name="rootGroup"/>, hold another component, or hold a channel twice.
     /// </summary>
     private static void ValidateChannels(PdfImageSamples samples, SnapLayerGroup rootGroup)
     {
-        int componentCount = samples.Channels.Count;
+        HashSet<PdfImageChannel> channels = [];
 
-        if (samples.HasAlpha)
+        foreach (PdfImageChannel channel in samples.Channels)
         {
-            componentCount--;
+            if (channel.ComponentIndex >= rootGroup.ColorSpace.Components)
+            {
+                throw new ArgumentException($"The samples hold the channel {channel}, the root color space has {rootGroup.ColorSpace.Components} components.", nameof(samples));
+            }
+
+            if (!channels.Add(channel))
+            {
+                throw new ArgumentException($"The samples hold more than one channel {GetChannelName(channel, rootGroup.ColorSpace)}.", nameof(samples));
+            }
         }
 
-        if (componentCount != rootGroup.ComponentCount)
+        List<string> missingNames = [];
+
+        for (int component = 0; component < rootGroup.ColorSpace.Components; component++)
         {
-            throw new ArgumentException($"The samples hold {componentCount} color channels, the surface has {rootGroup.ComponentCount} components.", nameof(samples));
+            PdfImageChannel channel = PdfImageChannel.Component(component);
+
+            if (!channels.Contains(channel))
+            {
+                missingNames.Add(GetChannelName(channel, rootGroup.ColorSpace));
+            }
+        }
+
+        if (missingNames.Count > 0)
+        {
+            throw new ArgumentException($"The samples hold no channel for {string.Join(", ", missingNames)}.", nameof(samples));
+        }
+    }
+
+    /// <summary>
+    /// Returns the name of <paramref name="channel"/> in messages: that of the colorant for a component of a CMYK
+    /// <paramref name="rootColorSpace"/>.
+    /// </summary>
+    private static string GetChannelName(in PdfImageChannel channel, PdfColorSpaceConverter rootColorSpace)
+    {
+        if (channel.ComponentIndex is int component && rootColorSpace.GetBlendingColorModel() == SnapBlendingColorModel.Cmyk)
+        {
+            return PdfTintColorSpaceConverter.CmykColorantNames[component].ToString();
+        }
+        else
+        {
+            return channel.ToString();
         }
     }
 

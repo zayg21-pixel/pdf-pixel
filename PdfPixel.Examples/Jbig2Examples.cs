@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.IO.Compression;
 using PdfPixel.Jbig2;
 using PdfPixel.Png;
 
@@ -45,7 +44,14 @@ internal static class Jbig2Examples
         PngImageInfo pngInfo = new() { Width = bitmap.Width, Height = bitmap.Height, BitDepth = 1, ColorType = PngColorType.Grayscale };
         string outputPath = ExamplePaths.Output(Format, "baboon.png");
         using FileStream output = File.Create(outputPath);
-        PngWriter.Write(output, pngInfo, rows, bitmap.Stride, adaptiveFiltering: true, CompressionLevel.Optimal);
+        using PngRowWriter writer = new(output, pngInfo, PngWritingParameters.Default);
+
+        for (int row = 0; row < bitmap.Height; row++)
+        {
+            writer.WriteRow(rows.AsSpan(row * bitmap.Stride, bitmap.Stride));
+        }
+
+        writer.Finish();
 
         Console.WriteLine($"[Jbig2]   {bitmap.Width}x{bitmap.Height} -> {ExamplePaths.Relative(outputPath)}");
     }

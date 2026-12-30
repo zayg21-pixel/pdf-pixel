@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.IO.Compression;
 using PdfPixel.Png;
 
 namespace PdfPixel.Examples;
@@ -41,38 +40,38 @@ internal static class PngExamples
     {
         Console.WriteLine($"[Png] Decoding {sourceFileName} {description}...");
 
-        // The decoder reads the image data straight out of the file in memory.
-        byte[] fileBytes = File.ReadAllBytes(ExamplePaths.Input(Format, sourceFileName));
+        using FileStream input = File.OpenRead(ExamplePaths.Input(Format, sourceFileName));
 
-        // Reads every chunk up to IEND: the image header, palette, transparency and ICC profile.
-        // The image data is located here, but not decompressed.
-        PngImageInfo info = PngImageInfo.Parse(fileBytes);
-
-        // Inflates and unfilters the image data as rows are reached.
-        using PngRowDecoder decoder = new(info, fileBytes, PngArrayAllocator.Instance, descaleFactor);
-
-        // Rows arrive as interleaved samples at the file's own bit depth, one byte per sample here.
-        var samples = new byte[decoder.RowBytes * decoder.Height];
-
-        for (int row = 0; row < decoder.Height && decoder.TryReadRow(samples.AsSpan(row * decoder.RowBytes, decoder.RowBytes)); row++)
-        {
-        }
+        // Reads the chunks before the image data: the image header, palette, transparency and ICC profile.
+        // The image data is inflated and unfiltered as rows are reached.
+        PngReadingParameters readingParameters = new() { DescaleFactor = descaleFactor };
+        using PngRowReader reader = new(input, readingParameters);
 
         // The output keeps the source's color type and bit depth, at the decoded size and not interlaced.
         PngImageInfo outputInfo = new()
         {
-            Width = decoder.Width,
-            Height = decoder.Height,
-            BitDepth = decoder.BitsPerComponent,
-            ColorType = decoder.ColorType
+            Width = reader.Width,
+            Height = reader.Height,
+            BitDepth = reader.BitsPerComponent,
+            ColorType = reader.ColorType
         };
 
-        // Adaptive filtering picks a PNG filter per row before deflating.
+        // By default adaptive filtering picks a PNG filter per row before deflating.
         string outputPath = ExamplePaths.Output(Format, outputFileName);
         using FileStream output = File.Create(outputPath);
-        PngWriter.Write(output, outputInfo, samples, decoder.RowBytes, adaptiveFiltering: true, CompressionLevel.Optimal);
+        using PngRowWriter writer = new(output, outputInfo, PngWritingParameters.Default);
 
-        Console.WriteLine($"[Png]   {decoder.Width}x{decoder.Height} -> {ExamplePaths.Relative(outputPath)}");
+        // Rows are interleaved samples at the file's own bit depth, in the same layout on both sides.
+        var rowBuffer = new byte[reader.RowBytes];
+
+        while (reader.TryReadRow(rowBuffer))
+        {
+            writer.WriteRow(rowBuffer);
+        }
+
+        writer.Finish();
+
+        Console.WriteLine($"[Png]   {reader.Width}x{reader.Height} -> {ExamplePaths.Relative(outputPath)}");
     }
 
     /// <summary>
@@ -82,40 +81,43 @@ internal static class PngExamples
     {
         Console.WriteLine($"[Png] Expanding the palette of {PaletteSourceFile}...");
 
-        byte[] fileBytes = File.ReadAllBytes(ExamplePaths.Input(Format, PaletteSourceFile));
-        PngImageInfo info = PngImageInfo.Parse(fileBytes);
+        using FileStream input = File.OpenRead(ExamplePaths.Input(Format, PaletteSourceFile));
+        using PngRowReader reader = new(input, PngReadingParameters.Default);
 
         // PLTE holds red, green and blue bytes per entry; an indexed-color file always carries one.
-        byte[] palette = info.Palette ?? throw new InvalidDataException($"{PaletteSourceFile} has no palette.");
+        byte[] palette = reader.Info.Palette ?? throw new InvalidDataException($"{PaletteSourceFile} has no palette.");
 
         // tRNS gives the alpha of the leading palette entries; entries past its end are opaque.
-        byte[] paletteAlpha = info.PaletteAlpha ?? [];
+        byte[] paletteAlpha = reader.Info.PaletteAlpha ?? [];
+
+        PngImageInfo outputInfo = new() { Width = reader.Width, Height = reader.Height, BitDepth = 8, ColorType = PngColorType.TruecolorAlpha };
+
+        string outputPath = ExamplePaths.Output(Format, "baboon-palette-rgba.png");
+        using FileStream output = File.Create(outputPath);
+        using PngRowWriter writer = new(output, outputInfo, PngWritingParameters.Default);
 
         // An indexed-color image decodes to one palette index per pixel, 8 bits each in this file.
-        using PngRowDecoder decoder = new(info, fileBytes, PngArrayAllocator.Instance);
-        var indices = new byte[decoder.RowBytes];
-        var rgba = new byte[decoder.Width * decoder.Height * 4];
+        var indices = new byte[reader.RowBytes];
+        var rgba = new byte[writer.RowBytes];
 
-        for (int row = 0; row < decoder.Height && decoder.TryReadRow(indices); row++)
+        while (reader.TryReadRow(indices))
         {
-            for (int x = 0; x < decoder.Width; x++)
+            for (int x = 0; x < reader.Width; x++)
             {
                 int index = indices[x];
-                int target = ((row * decoder.Width) + x) * 4;
+                int target = x * 4;
 
                 rgba[target] = palette[index * 3];
                 rgba[target + 1] = palette[(index * 3) + 1];
                 rgba[target + 2] = palette[(index * 3) + 2];
                 rgba[target + 3] = (index < paletteAlpha.Length) ? paletteAlpha[index] : byte.MaxValue;
             }
+
+            writer.WriteRow(rgba);
         }
 
-        PngImageInfo outputInfo = new() { Width = decoder.Width, Height = decoder.Height, BitDepth = 8, ColorType = PngColorType.TruecolorAlpha };
+        writer.Finish();
 
-        string outputPath = ExamplePaths.Output(Format, "baboon-palette-rgba.png");
-        using FileStream output = File.Create(outputPath);
-        PngWriter.Write(output, outputInfo, rgba, decoder.Width * 4, adaptiveFiltering: true, CompressionLevel.Optimal);
-
-        Console.WriteLine($"[Png]   {palette.Length / 3} palette entries, {paletteAlpha.Length} with alpha, {decoder.Width}x{decoder.Height} -> {ExamplePaths.Relative(outputPath)}");
+        Console.WriteLine($"[Png]   {palette.Length / 3} palette entries, {paletteAlpha.Length} with alpha, {reader.Width}x{reader.Height} -> {ExamplePaths.Relative(outputPath)}");
     }
 }

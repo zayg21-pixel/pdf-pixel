@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using PdfPixel.Color;
@@ -80,21 +79,22 @@ internal static class JpegExamples
         // Picks the baseline or the progressive decoder to match the frame type in the header.
         IJpegDecoder decoder = JpegDecoderFactory.Create(header, fileBytes, options);
 
-        // Rows arrive one at a time as interleaved samples, one byte per component.
-        var samples = new byte[decodingParameters.OutputStride * decodingParameters.OutputHeight];
-        var rowBuffer = new byte[decodingParameters.OutputStride];
-
-        for (int row = 0; row < decodingParameters.OutputHeight && decoder.TryReadRow(rowBuffer); row++)
-        {
-            rowBuffer.CopyTo(samples.AsSpan(row * decodingParameters.OutputStride));
-        }
-
         // A single-component JPEG is gray, three are RGB. OutputStride is one row of samples.
         PngColorType colorType = (header.ComponentCount == 1) ? PngColorType.Grayscale : PngColorType.Truecolor;
         PngImageInfo pngInfo = new() { Width = decodingParameters.OutputWidth, Height = decodingParameters.OutputHeight, BitDepth = 8, ColorType = colorType };
         string outputPath = ExamplePaths.Output(Format, outputFileName);
         using FileStream output = File.Create(outputPath);
-        PngWriter.Write(output, pngInfo, samples, decodingParameters.OutputStride, adaptiveFiltering: true, CompressionLevel.Optimal);
+        using PngRowWriter writer = new(output, pngInfo, PngWritingParameters.Default);
+
+        // Rows arrive one at a time as interleaved samples, one byte per component.
+        var rowBuffer = new byte[decodingParameters.OutputStride];
+
+        for (int row = 0; row < decodingParameters.OutputHeight && decoder.TryReadRow(rowBuffer); row++)
+        {
+            writer.WriteRow(rowBuffer);
+        }
+
+        writer.Finish();
 
         Console.WriteLine($"[Jpeg]   {decodingParameters.OutputWidth}x{decodingParameters.OutputHeight} -> {ExamplePaths.Relative(outputPath)}");
     }
@@ -129,14 +129,18 @@ internal static class JpegExamples
         JpegDecodingParameters decodingParameters = new(header, options.DescaleFactor, options.RegionsOfInterest);
         IJpegDecoder decoder = JpegDecoderFactory.Create(header, fileBytes, options);
 
+        PngImageInfo pngInfo = new() { Width = decodingParameters.OutputWidth, Height = decodingParameters.OutputHeight, BitDepth = 8, ColorType = PngColorType.Truecolor };
+
+        string outputPath = ExamplePaths.Output(Format, "baboon-cmyk-srgb.png");
+        using FileStream output = File.Create(outputPath);
+        using PngRowWriter writer = new(output, pngInfo, PngWritingParameters.Default);
+
         var rowBuffer = new byte[decodingParameters.OutputStride];
-        var pixels = new RgbPacked[decodingParameters.OutputWidth * decodingParameters.OutputHeight];
+        var pixelRow = new RgbPacked[decodingParameters.OutputWidth];
         var components = new float[header.ComponentCount];
 
         for (int row = 0; row < decodingParameters.OutputHeight && decoder.TryReadRow(rowBuffer); row++)
         {
-            Span<RgbPacked> pixelRow = pixels.AsSpan(row * decodingParameters.OutputWidth, decodingParameters.OutputWidth);
-
             for (int x = 0; x < decodingParameters.OutputWidth; x++)
             {
                 // The sampler takes components in the 0-1 range and returns straight sRGB, also 0-1.
@@ -150,16 +154,12 @@ internal static class JpegExamples
                 // Scales, clamps and rounds the four lanes at once, then stores three of them.
                 ColorVectorUtilities.Load01ToRgb(color, ref pixelRow[x]);
             }
+
+            // RgbPacked is three tightly-packed bytes, so the buffer reinterprets as a 24-bit PNG row.
+            writer.WriteRow(MemoryMarshal.AsBytes<RgbPacked>(pixelRow));
         }
 
-        // RgbPacked is three tightly-packed bytes, so the buffer reinterprets as 24-bit PNG rows.
-        ReadOnlySpan<byte> rows = MemoryMarshal.AsBytes<RgbPacked>(pixels);
-
-        PngImageInfo pngInfo = new() { Width = decodingParameters.OutputWidth, Height = decodingParameters.OutputHeight, BitDepth = 8, ColorType = PngColorType.Truecolor };
-
-        string outputPath = ExamplePaths.Output(Format, "baboon-cmyk-srgb.png");
-        using FileStream output = File.Create(outputPath);
-        PngWriter.Write(output, pngInfo, rows, decodingParameters.OutputWidth * 3, adaptiveFiltering: true, CompressionLevel.Optimal);
+        writer.Finish();
 
         Console.WriteLine(
             $"[Jpeg]   {profile.Header.ColorSpace} profile, {decodingParameters.OutputWidth}x{decodingParameters.OutputHeight} -> {ExamplePaths.Relative(outputPath)}");
