@@ -212,8 +212,7 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
     /// <param name="renderer">The renderer context for rendering appearance streams.</param>
     /// <param name="renderingParameters">Parameters for PDF page rendering.</param>
     /// <param name="observer">Observer for long-running operations.</param>
-    /// <returns>True if the annotation was rendered, false otherwise.</returns>
-    internal virtual bool Render(
+    internal virtual void Render(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -234,14 +233,12 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
             processor.Process(new BeginScopeCommand(annotationScope));
         }
 
-        bool rendered = RenderContent(processor, page, visualStateKind, renderer, renderingParameters, observer);
+        RenderContent(processor, page, visualStateKind, renderer, renderingParameters, observer);
 
         if (annotationScope != null)
         {
             processor.Process(new EndScopeCommand());
         }
-
-        return rendered;
     }
 
     /// <summary>
@@ -253,8 +250,7 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
     /// <param name="renderer">The renderer context.</param>
     /// <param name="renderingParameters">Parameters for PDF page rendering.</param>
     /// <param name="observer">Observer for long-running operations.</param>
-    /// <returns>True if fallback rendering was emitted, false if no fallback is available.</returns>
-    internal abstract bool RenderFallback(
+    internal abstract void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -327,7 +323,7 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
         return $"{Subtype} Annotation";
     }
 
-    private bool RenderContent(
+    private void RenderContent(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -346,26 +342,22 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
             if (RenderAppearanceStream(processor, page, visualStateKind, renderer, renderingParameters, observer))
             {
                 processor.Process(RestoreStateCommand.Instance);
-                return true;
+                return;
             }
         }
-
-        bool rendered;
 
         if (UsesOpacityLayer)
         {
             PdfCommandRecorder recorder = new();
-            rendered = RenderFallback(recorder, page, visualStateKind, renderer, renderingParameters, observer);
+            RenderFallback(recorder, page, visualStateKind, renderer, renderingParameters, observer);
             PdfAnnotationGraphics.DrawOpacityGroup(processor, ContentBounds, recorder, Opacity);
         }
         else
         {
-            rendered = RenderFallback(processor, page, visualStateKind, renderer, renderingParameters, observer);
+            RenderFallback(processor, page, visualStateKind, renderer, renderingParameters, observer);
         }
 
         processor.Process(RestoreStateCommand.Instance);
-
-        return rendered;
     }
 
     /// <summary>

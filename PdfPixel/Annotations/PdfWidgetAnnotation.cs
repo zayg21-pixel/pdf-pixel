@@ -1,6 +1,10 @@
 using PdfPixel.Actions;
+using PdfPixel.Annotations.Rendering;
+using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Forms;
+using PdfPixel.Forms.Rendering;
+using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Rendering;
@@ -22,7 +26,7 @@ public class PdfWidgetAnnotation : PdfAnnotation
         PdfDictionary dictionary = annotationObject.Dictionary;
 
         HighlightMode = dictionary.GetName(PdfTokens.HighlightModeKey);
-        AppearanceCharacteristics = dictionary.GetDictionary(PdfTokens.AppearanceCharacteristicsKey);
+        AppearanceCharacteristics = PdfAppearanceCharacteristics.FromDictionary(dictionary.GetDictionary(PdfTokens.AppearanceCharacteristicsKey));
         Action = PdfAction.GetAction(dictionary, PdfTokens.AKey);
         Field = PdfFormField.GetWidgetField(dictionary, annotationObject.Reference);
     }
@@ -38,9 +42,9 @@ public class PdfWidgetAnnotation : PdfAnnotation
     public PdfString? HighlightMode { get; }
 
     /// <summary>
-    /// Gets the appearance characteristics dictionary.
+    /// Gets the appearance characteristics, or <see langword="null"/> when absent.
     /// </summary>
-    public PdfDictionary? AppearanceCharacteristics { get; }
+    public PdfAppearanceCharacteristics? AppearanceCharacteristics { get; }
 
     /// <summary>
     /// Gets the action to be performed when the widget is activated.
@@ -48,7 +52,7 @@ public class PdfWidgetAnnotation : PdfAnnotation
     public PdfAction? Action { get; }
 
     /// <inheritdoc />
-    internal override bool RenderFallback(
+    internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -56,6 +60,17 @@ public class PdfWidgetAnnotation : PdfAnnotation
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        return false;
+        PdfPaint? backgroundPaint = PdfAnnotationPaintFactory.ResolvePaint(AppearanceCharacteristics?.BackgroundColor);
+        if (backgroundPaint != null)
+        {
+            PdfPath backgroundPath = PdfAnnotationGeometry.CreateRectanglePath(Rectangle, BorderStyle);
+            processor.Process(new DrawPathCommand(backgroundPath, backgroundPaint));
+        }
+
+        PdfPaint? borderPaint = PdfAnnotationPaintFactory.ResolvePaint(AppearanceCharacteristics?.BorderColor);
+        if (borderPaint != null)
+        {
+            PdfAppearanceRenderer.DrawBorder(processor, Rectangle, BorderStyle, borderEffect: default, borderPaint);
+        }
     }
 }

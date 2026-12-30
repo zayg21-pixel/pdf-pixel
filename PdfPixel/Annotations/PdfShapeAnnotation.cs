@@ -80,7 +80,7 @@ public abstract class PdfShapeAnnotation : PdfMarkupAnnotation
         }
     }
 
-    internal override bool RenderFallback(
+    internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -93,7 +93,7 @@ public abstract class PdfShapeAnnotation : PdfMarkupAnnotation
 
         if (shapePath == null)
         {
-            return false;
+            return;
         }
 
         PdfPath effectPath = BorderEffect.Apply(shapePath, strokeStyle.LineWidth);
@@ -111,8 +111,6 @@ public abstract class PdfShapeAnnotation : PdfMarkupAnnotation
             PdfPaint strokePaint = PdfAnnotationPaintFactory.CreateStrokePaint(borderPaint, strokeStyle, BorderEffect);
             processor.Process(new DrawPathCommand(effectPath, strokePaint));
         }
-
-        return true;
     }
 
     /// <summary>

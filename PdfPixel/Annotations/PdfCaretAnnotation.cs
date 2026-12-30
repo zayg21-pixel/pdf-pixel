@@ -71,7 +71,7 @@ public class PdfCaretAnnotation : PdfMarkupAnnotation
     internal override PdfPath GetHoverPath(float tolerance)
         => PdfAnnotationGeometry.CreateRectanglePath(MarkRectangle.Inflate(tolerance), borderStyle: null);
 
-    internal override bool RenderFallback(
+    internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -83,11 +83,10 @@ public class PdfCaretAnnotation : PdfMarkupAnnotation
 
         if (icon == null)
         {
-            return false;
+            return;
         }
 
         PdfPaint? paint = PdfAnnotationPaintFactory.ResolvePaint(Color);
         PdfAnnotationGraphics.RenderIcon(processor, icon, MarkRectangle, paint, paint);
-        return true;
     }
 }

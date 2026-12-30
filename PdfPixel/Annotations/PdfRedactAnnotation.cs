@@ -122,7 +122,7 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
     /// <param name="tolerance">Distance the hover area reaches beyond what is drawn.</param>
     internal override PdfPath GetHoverPath(float tolerance) => _regionPath.Inflate(tolerance);
 
-    internal override bool RenderFallback(
+    internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -134,8 +134,6 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
         {
             RenderOverlay(processor, page, renderer, renderingParameters, observer);
         }
-
-        return true;
     }
 
     /// <summary>

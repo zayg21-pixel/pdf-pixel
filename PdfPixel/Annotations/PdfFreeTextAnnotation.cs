@@ -91,7 +91,7 @@ public class PdfFreeTextAnnotation : PdfMarkupAnnotation
     internal override PdfPath GetHoverPath(float tolerance)
         => PdfAnnotationGeometry.CreateRectanglePath(ContentRectangle.Inflate(tolerance), borderStyle: null);
 
-    internal override bool RenderFallback(
+    internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -121,8 +121,6 @@ public class PdfFreeTextAnnotation : PdfMarkupAnnotation
             PdfRectangle textBox = ContentRectangle.Inflate(-2f * strokeStyle.LineWidth);
             PdfAppearanceRenderer.DrawText(processor, renderer, Document, state, Contents.Value.DecodePdfString(), textBox, TextAlignment);
         }
-
-        return true;
     }
 
     private void DrawCalloutLine(

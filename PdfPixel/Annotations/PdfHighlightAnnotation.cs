@@ -24,7 +24,7 @@ public class PdfHighlightAnnotation : PdfTextMarkupAnnotation
     /// <inheritdoc/>
     protected override bool UsesOpacityLayer => false;
 
-    internal override bool RenderFallback(
+    internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -35,7 +35,7 @@ public class PdfHighlightAnnotation : PdfTextMarkupAnnotation
         PdfQuadrilateral[] quads = Quadrilaterals;
         if (quads.Length == 0)
         {
-            return false;
+            return;
         }
 
         PdfPaint? paint = PdfAnnotationPaintFactory.ResolvePaint(Color);
@@ -46,8 +46,6 @@ public class PdfHighlightAnnotation : PdfTextMarkupAnnotation
 
             processor.Process(new DrawPathCommand(path.ToPath(), PdfAnnotationPaintFactory.CreateHighlightPaint(paint, Opacity)));
         }
-
-        return true;
     }
 
     /// <summary>

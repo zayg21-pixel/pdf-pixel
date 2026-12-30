@@ -22,7 +22,7 @@ public class PdfUnderlineAnnotation : PdfTextMarkupAnnotation
     {
     }
 
-    internal override bool RenderFallback(
+    internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -33,7 +33,7 @@ public class PdfUnderlineAnnotation : PdfTextMarkupAnnotation
         PdfQuadrilateral[] quads = Quadrilaterals;
         if (quads.Length == 0)
         {
-            return false;
+            return;
         }
 
         PdfPaint? linePaint = PdfAnnotationPaintFactory.ResolvePaint(Color);
@@ -55,8 +55,6 @@ public class PdfUnderlineAnnotation : PdfTextMarkupAnnotation
                 processor.Process(new DrawPathCommand(linePath.ToPath(), paint));
             }
         }
-
-        return true;
     }
 
     /// <summary>

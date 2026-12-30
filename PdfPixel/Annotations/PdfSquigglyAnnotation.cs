@@ -21,7 +21,7 @@ public class PdfSquigglyAnnotation : PdfTextMarkupAnnotation
     {
     }
 
-    internal override bool RenderFallback(
+    internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -32,7 +32,7 @@ public class PdfSquigglyAnnotation : PdfTextMarkupAnnotation
         PdfQuadrilateral[] quads = Quadrilaterals;
         if (quads.Length == 0)
         {
-            return false;
+            return;
         }
 
         PdfPaint? linePaint = PdfAnnotationPaintFactory.ResolvePaint(Color);
@@ -51,8 +51,6 @@ public class PdfSquigglyAnnotation : PdfTextMarkupAnnotation
                 processor.Process(new DrawPathCommand(path.ToPath(), paint));
             }
         }
-
-        return true;
     }
 
     // Quadrilateral height divided by 6.

@@ -72,7 +72,7 @@ public class PdfFileAttachmentAnnotation : PdfMarkupAnnotation
     /// </summary>
     public PdfFileAttachmentIcon Icon { get; }
 
-    internal override bool RenderFallback(
+    internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -84,11 +84,10 @@ public class PdfFileAttachmentAnnotation : PdfMarkupAnnotation
 
         if (iconDefinition == null)
         {
-            return false;
+            return;
         }
 
         PdfAnnotationGraphics.RenderIcon(processor, iconDefinition, Rectangle, PdfAnnotationGraphics.IconExteriorPaint, PdfAnnotationPaintFactory.ResolvePaint(Color));
-        return true;
     }
 
     /// <summary>

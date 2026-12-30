@@ -85,7 +85,7 @@ public class PdfStampAnnotation : PdfMarkupAnnotation
     /// </summary>
     public PdfString? RawStampName { get; }
 
-    internal override bool RenderFallback(
+    internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -97,7 +97,7 @@ public class PdfStampAnnotation : PdfMarkupAnnotation
 
         if (labelText == null)
         {
-            return false;
+            return;
         }
 
         float opacity = (visualStateKind == PdfAnnotationVisualStateKind.Rollover) ? 0.75f : 1.0f;
@@ -124,8 +124,6 @@ public class PdfStampAnnotation : PdfMarkupAnnotation
 
         DrawImpression(processor, borderPath, label, shadowTiltMatrix, tiltedBorderWidth, shadowPaint);
         DrawImpression(processor, borderPath, label, tiltMatrix, tiltedBorderWidth, paint);
-
-        return true;
     }
 
     private PdfTextLayout? CreateLabel(string labelText, PdfTextShaper shaper)

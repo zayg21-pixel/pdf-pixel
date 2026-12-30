@@ -99,7 +99,7 @@ public class PdfInkAnnotation : PdfMarkupAnnotation
         }
     }
 
-    internal override bool RenderFallback(
+    internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -109,7 +109,7 @@ public class PdfInkAnnotation : PdfMarkupAnnotation
     {
         if (DrawingPath == null)
         {
-            return false;
+            return;
         }
 
         PdfPaint? inkPaint = PdfAnnotationPaintFactory.ResolvePaint(Color);
@@ -117,8 +117,6 @@ public class PdfInkAnnotation : PdfMarkupAnnotation
         {
             processor.Process(new DrawPathCommand(DrawingPath, PdfAnnotationPaintFactory.CreateStrokePaint(inkPaint, StrokeStyle)));
         }
-
-        return true;
     }
 
     private static PdfPath? CreateInkListPath(PdfPoint[][] inkList)

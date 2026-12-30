@@ -128,7 +128,15 @@ internal static class PdfAppearanceRenderer
             return;
         }
 
-        PdfPath borderPath = CreateBorderPath(box, borderStyle, lineWidth, borderEffect);
+        PdfPath borderPath;
+        if (borderStyle?.StyleType == PdfAnnotationBorderStyleType.Underline)
+        {
+            borderPath = CreateUnderlinePath(box, lineWidth);
+        }
+        else
+        {
+            borderPath = CreateBorderPath(box, borderStyle, lineWidth, borderEffect);
+        }
 
         processor.Process(new DrawPathCommand(borderPath, PdfAnnotationPaintFactory.CreateStrokePaint(paint, strokeStyle, borderEffect)));
     }
@@ -254,6 +262,17 @@ internal static class PdfAppearanceRenderer
         PdfPath rectanglePath = PdfAnnotationGeometry.CreateRectanglePath(box.Inflate(-lineWidth / 2f), borderStyle);
 
         return borderEffect.Apply(rectanglePath, lineWidth);
+    }
+
+    private static PdfPath CreateUnderlinePath(in PdfRectangle box, float lineWidth)
+    {
+        float lineY = box.Top + (lineWidth / 2f);
+
+        PdfPathBuilder builder = new();
+        builder.MoveTo(box.Left, lineY);
+        builder.LineTo(box.Right, lineY);
+
+        return builder.ToPath();
     }
 
     private static void ResolveAutoSize(PdfGraphicsState state)

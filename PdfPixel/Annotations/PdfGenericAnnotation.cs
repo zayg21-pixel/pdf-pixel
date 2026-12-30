@@ -20,7 +20,7 @@ public class PdfGenericAnnotation : PdfAnnotation
     {
     }
 
-    internal override bool RenderFallback(
+    internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -29,7 +29,6 @@ public class PdfGenericAnnotation : PdfAnnotation
         IPdfExecutionObserver observer)
     {
         // Generic annotations don't provide custom fallback rendering
-        return false;
     }
 
     /// <summary>

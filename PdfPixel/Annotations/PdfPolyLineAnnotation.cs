@@ -130,7 +130,7 @@ public class PdfPolyLineAnnotation : PdfMarkupAnnotation
         }
     }
 
-    internal override bool RenderFallback(
+    internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -142,7 +142,7 @@ public class PdfPolyLineAnnotation : PdfMarkupAnnotation
 
         if (DrawingPath == null || pathEnds == null)
         {
-            return false;
+            return;
         }
 
         PdfPathEnds ends = pathEnds.Value;
@@ -183,8 +183,6 @@ public class PdfPolyLineAnnotation : PdfMarkupAnnotation
                 linePaint,
                 interiorPaint);
         }
-
-        return true;
     }
 
     /// <summary>

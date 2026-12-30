@@ -33,7 +33,7 @@ public class PdfPopupAnnotation : PdfAnnotation
     /// </summary>
     public bool IsOpen { get; }
 
-    internal override bool RenderFallback(
+    internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -41,7 +41,6 @@ public class PdfPopupAnnotation : PdfAnnotation
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        return false;
     }
 
     /// <summary>

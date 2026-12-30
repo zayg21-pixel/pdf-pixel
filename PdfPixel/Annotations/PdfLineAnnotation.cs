@@ -188,7 +188,7 @@ public class PdfLineAnnotation : PdfMarkupAnnotation
         }
     }
 
-    internal override bool RenderFallback(
+    internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -198,7 +198,7 @@ public class PdfLineAnnotation : PdfMarkupAnnotation
     {
         if (DrawingLine == null)
         {
-            return false;
+            return;
         }
 
         PdfPoint lineStart = DrawingLine[0];
@@ -256,8 +256,6 @@ public class PdfLineAnnotation : PdfMarkupAnnotation
                 linePaint,
                 interiorPaint);
         }
-
-        return true;
     }
 
     /// <summary>

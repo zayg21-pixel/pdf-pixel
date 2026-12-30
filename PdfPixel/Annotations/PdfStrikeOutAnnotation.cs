@@ -21,7 +21,7 @@ public class PdfStrikeOutAnnotation : PdfTextMarkupAnnotation
     {
     }
 
-    internal override bool RenderFallback(
+    internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -32,7 +32,7 @@ public class PdfStrikeOutAnnotation : PdfTextMarkupAnnotation
         PdfQuadrilateral[] quads = Quadrilaterals;
         if (quads.Length == 0)
         {
-            return false;
+            return;
         }
 
         PdfPaint? linePaint = PdfAnnotationPaintFactory.ResolvePaint(Color);
@@ -52,8 +52,6 @@ public class PdfStrikeOutAnnotation : PdfTextMarkupAnnotation
                 processor.Process(new DrawPathCommand(linePath.ToPath(), paint));
             }
         }
-
-        return true;
     }
 
     /// <summary>

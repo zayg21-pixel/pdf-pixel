@@ -418,6 +418,8 @@ internal static class PdfTokens
     public static readonly PdfString TopIndexKey = (PdfString)"TI"u8;                 // Top index for list box
     public static readonly PdfString IndicesKey = (PdfString)"I"u8;                   // Selected indices for list box
     public static readonly PdfString AppearanceCharacteristicsKey = (PdfString)"MK"u8; // Appearance characteristics dictionary
+    public static readonly PdfString BCKey = (PdfString)"BC"u8;                       // Border color of a widget
+    public static readonly PdfString BGKey = (PdfString)"BG"u8;                       // Background color of a widget
 
     // Signature dictionary keys
     public static readonly PdfString SubFilterKey = (PdfString)"SubFilter"u8;                     // Encoding of the signature value

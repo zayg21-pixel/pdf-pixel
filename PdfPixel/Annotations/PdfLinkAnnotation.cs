@@ -117,7 +117,7 @@ public class PdfLinkAnnotation : PdfAnnotation
         return rendered;
     }
 
-    internal override bool RenderFallback(
+    internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -137,8 +137,6 @@ public class PdfLinkAnnotation : PdfAnnotation
         {
             RenderHighlight(processor, strokeStyle);
         }
-
-        return true;
     }
 
     /// <summary>

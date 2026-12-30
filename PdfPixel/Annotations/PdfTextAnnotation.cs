@@ -90,7 +90,7 @@ public class PdfTextAnnotation : PdfMarkupAnnotation
     /// </summary>
     public PdfString? State { get; }
 
-    internal override bool RenderFallback(
+    internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,
@@ -104,11 +104,10 @@ public class PdfTextAnnotation : PdfMarkupAnnotation
 
         if (iconDefinition == null)
         {
-            return false;
+            return;
         }
 
         PdfAnnotationGraphics.RenderIcon(processor, iconDefinition, ContentBounds, PdfAnnotationGraphics.IconExteriorPaint, PdfAnnotationPaintFactory.ResolvePaint(Color));
-        return true;
     }
 
     /// <summary>

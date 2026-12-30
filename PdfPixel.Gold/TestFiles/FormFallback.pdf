@@ -1,0 +1,2958 @@
+%PDF-1.7
+%‚„œ”
+% FormFallback.pdf - graphical unit tests for the fallback rendering of form fields.
+%
+% Rules
+% - One page per field type, then the features shared by all types.
+% - One case per feature, valid PDF only. The page prints the name of each case and what is expected.
+%   "Check" marks a result that is not settled yet and has to be compared with Acrobat.
+% - No widget has an appearance stream, except the cases that name one.
+% - NeedAppearances is not set, for the cases with an appearance stream. To have a viewer build all
+%   appearances itself, add /NeedAppearances true to the form (7 0 obj).
+% - Pages are 840 x 840 with margins of 20. Cells are 200 wide, and 100 or 200 high.
+%   Cell (column c, row r), row 0 at the top: left = 20 + 200c, top = 820 - height * r.
+%   The widgets start 10 from the left and 8 below the top of the cell.
+% - Objects: 1-6 fonts, 7 form, 8 catalog, 9 page tree, 20-27 streams and the layer the cases use,
+%   then for every page its fields and widgets, the page and its content.
+% - Pages:
+%    1. Background and border
+%    2. Check box
+%    3. Radio button
+%    4. Text field
+%    5. Comb and password
+%    6. Multiline text field
+%    7. Combo box
+%    8. List box
+%    9. Push button
+%   10. Push button icon
+%   11. Rotation
+%   12. Signature and shared features
+% - Not covered until supported: rich text (RV, DS), signed signatures, XFA.
+% - Edit by hand. The xref is a stub with a bogus startxref: readers repair it by scanning the objects,
+%   so no offsets need maintaining. Keep /Root in the trailer pointing at the catalog, and list every
+%   root field in the form.
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>
+endobj
+
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>
+endobj
+
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >>
+endobj
+
+7 0 obj
+<< /DR << /Font << /Helv 1 0 R /HeBo 2 0 R /TiRo 3 0 R /TiBo 4 0 R /Cour 5 0 R /ZaDb 6 0 R >> >>
+   /DA (/Helv 0 Tf 0 0 1 rg)
+   /Fields [
+      41 0 R 42 0 R 43 0 R 44 0 R 45 0 R 46 0 R 47 0 R 48 0 R 49 0 R 50 0 R
+      51 0 R 52 0 R 53 0 R 54 0 R 55 0 R 56 0 R 57 0 R 58 0 R 59 0 R 60 0 R
+      61 0 R 62 0 R 63 0 R 64 0 R 65 0 R 66 0 R 67 0 R 68 0 R 71 0 R 72 0 R
+      73 0 R 74 0 R 75 0 R 76 0 R 77 0 R 78 0 R 79 0 R 80 0 R 81 0 R 82 0 R
+      83 0 R 84 0 R 85 0 R 86 0 R 87 0 R 88 0 R 89 0 R 90 0 R 91 0 R 92 0 R
+      93 0 R 94 0 R 95 0 R 96 0 R 97 0 R 98 0 R 99 0 R 100 0 R 101 0 R 102 0 R
+      103 0 R 104 0 R 109 0 R 112 0 R 115 0 R 118 0 R 121 0 R 124 0 R 127 0 R 130 0 R
+      133 0 R 136 0 R 139 0 R 142 0 R 145 0 R 148 0 R 151 0 R 154 0 R 157 0 R 160 0 R
+      164 0 R 168 0 R 171 0 R 175 0 R 176 0 R 177 0 R 178 0 R 179 0 R 180 0 R 181 0 R
+      182 0 R 183 0 R 184 0 R 185 0 R 186 0 R 187 0 R 188 0 R 189 0 R 190 0 R 191 0 R
+      192 0 R 193 0 R 194 0 R 195 0 R 196 0 R 197 0 R 198 0 R 199 0 R 200 0 R 201 0 R
+      202 0 R 203 0 R 206 0 R 207 0 R 208 0 R 209 0 R 210 0 R 211 0 R 212 0 R 213 0 R
+      214 0 R 215 0 R 216 0 R 217 0 R 218 0 R 219 0 R 220 0 R 221 0 R 222 0 R 223 0 R
+      226 0 R 227 0 R 228 0 R 229 0 R 230 0 R 231 0 R 232 0 R 233 0 R 234 0 R 235 0 R
+      236 0 R 237 0 R 238 0 R 239 0 R 242 0 R 243 0 R 244 0 R 245 0 R 246 0 R 247 0 R
+      248 0 R 249 0 R 250 0 R 251 0 R 252 0 R 253 0 R 254 0 R 257 0 R 258 0 R 259 0 R
+      260 0 R 261 0 R 262 0 R 263 0 R 264 0 R 265 0 R 266 0 R 267 0 R 268 0 R 269 0 R
+      270 0 R 271 0 R 274 0 R 275 0 R 276 0 R 277 0 R 278 0 R 279 0 R 280 0 R 281 0 R
+      282 0 R 283 0 R 284 0 R 285 0 R 286 0 R 287 0 R 288 0 R 289 0 R 290 0 R 291 0 R
+      292 0 R 293 0 R 294 0 R 297 0 R 298 0 R 299 0 R 300 0 R 301 0 R 302 0 R 303 0 R
+      304 0 R 305 0 R 306 0 R 307 0 R 308 0 R 309 0 R 310 0 R 311 0 R 312 0 R 313 0 R
+      314 0 R 315 0 R 316 0 R 317 0 R 318 0 R 319 0 R 320 0 R 321 0 R 324 0 R 325 0 R
+      326 0 R 327 0 R 328 0 R 330 0 R 331 0 R 332 0 R 333 0 R 334 0 R 335 0 R 337 0 R
+      338 0 R 339 0 R 340 0 R 341 0 R 342 0 R 344 0 R 345 0 R 346 0 R 347 0 R 348 0 R
+      349 0 R 351 0 R 354 0 R 355 0 R 356 0 R 357 0 R 358 0 R 361 0 R 363 0 R 365 0 R
+      368 0 R 370 0 R 371 0 R 372 0 R 373 0 R 374 0 R 375 0 R 376 0 R
+   ] >>
+endobj
+
+8 0 obj
+<< /Type /Catalog /Pages 9 0 R /AcroForm 7 0 R
+   /OCProperties << /OCGs [27 0 R] /D << /OFF [27 0 R] >> >> >>
+endobj
+
+9 0 obj
+<< /Type /Pages /Count 12
+   /Kids [69 0 R 107 0 R 173 0 R 204 0 R 224 0 R 240 0 R 255 0 R 272 0 R 295 0 R 322 0 R 352 0 R 377 0 R] >>
+endobj
+
+20 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 30 30] /Length 25 >>
+stream
+0 0.7 0 rg 0 0 30 30 re f
+endstream
+endobj
+
+21 0 obj
+<<  /Length 19 >>
+stream
+Text from a stream.
+endstream
+endobj
+
+22 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Length 51 >>
+stream
+q 0 0 1 rg 0 0 20 20 re f 1 1 0 rg 0 0 10 20 re f Q
+endstream
+endobj
+
+23 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 100 100] /Length 54 >>
+stream
+q 0 0 1 rg 0 0 100 100 re f 1 1 0 rg 0 0 50 100 re f Q
+endstream
+endobj
+
+24 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Length 23 >>
+stream
+1 0 0 rg 0 0 20 20 re f
+endstream
+endobj
+
+25 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Length 25 >>
+stream
+0 0.7 0 rg 0 0 20 20 re f
+endstream
+endobj
+
+26 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Matrix [0 1 -1 0 0 0] /Length 51 >>
+stream
+q 0 0 1 rg 0 0 20 20 re f 1 1 0 rg 0 0 10 20 re f Q
+endstream
+endobj
+
+27 0 obj
+<< /Type /OCG /Name (Hidden layer) >>
+endobj
+
+% Page 1: Background and border
+
+41 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 788 210 812]
+   /T (Background and border - No MK)
+   /FT /Tx >>
+endobj
+
+42 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 788 410 812]
+   /T (Background and border - BG gray)
+   /FT /Tx /MK << /BG [0.8] >> >>
+endobj
+
+43 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 788 610 812]
+   /T (Background and border - BG RGB)
+   /FT /Tx /MK << /BG [1 1 0] >> >>
+endobj
+
+44 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 788 810 812]
+   /T (Background and border - BG CMYK)
+   /FT /Tx /MK << /BG [0.3 0 0 0] >> >>
+endobj
+
+45 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 688 210 712]
+   /T (Background and border - BC and BG empty arrays)
+   /FT /Tx /MK << /BC [] /BG [] >> >>
+endobj
+
+46 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 688 410 712]
+   /T (Background and border - BC gray)
+   /FT /Tx /MK << /BC [0.5] >> >>
+endobj
+
+47 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 688 610 712]
+   /T (Background and border - BC RGB)
+   /FT /Tx /MK << /BC [1 0 0] >> >>
+endobj
+
+48 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 688 810 712]
+   /T (Background and border - BC CMYK)
+   /FT /Tx /MK << /BC [0 1 0 0] >> >>
+endobj
+
+49 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 588 210 612]
+   /T (Background and border - BC and BG)
+   /FT /Tx /MK << /BC [1 0 0]/BG [0.8 1 0.8] >> >>
+endobj
+
+50 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 588 410 612]
+   /T (Background and border - BS W 3)
+   /FT /Tx /MK << /BC [1 0 0]/BG [0.8 1 0.8] >> /BS << /S /S /W 3 >> >>
+endobj
+
+51 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 588 610 612]
+   /T (Background and border - BS W 0)
+   /FT /Tx /MK << /BC [1 0 0]/BG [0.8 1 0.8] >> /BS << /S /S /W 0 >> >>
+endobj
+
+52 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 588 810 612]
+   /T (Background and border - Border [0 0 3])
+   /FT /Tx /MK << /BC [1 0 0]/BG [0.8 1 0.8] >> /Border [0 0 3] >>
+endobj
+
+53 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 488 210 512]
+   /T (Background and border - BS wins over Border)
+   /FT /Tx /MK << /BC [1 0 0]/BG [0.8 1 0.8] >> /Border [0 0 5] /BS << /S /S /W 1 >> >>
+endobj
+
+54 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 488 410 512]
+   /T (Background and border - Border [10 10 2])
+   /FT /Tx /MK << /BC [1 0 0]/BG [0.8 1 0.8] >> /Border [10 10 2] >>
+endobj
+
+55 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 488 610 512]
+   /T (Background and border - Border with dashes 4 2)
+   /FT /Tx /MK << /BC [1 0 0]/BG [0.8 1 0.8] >> /Border [0 0 2 [4 2]] >>
+endobj
+
+56 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 488 810 512]
+   /T (Background and border - Dashed, no D)
+   /FT /Tx /MK << /BC [1 0 0]/BG [0.8 1 0.8] >> /BS << /S /D /W 2 >> >>
+endobj
+
+57 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 388 210 412]
+   /T (Background and border - Dashed, D [6 2])
+   /FT /Tx /MK << /BC [1 0 0]/BG [0.8 1 0.8] >> /BS << /S /D /W 2 /D [6 2] >> >>
+endobj
+
+58 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 388 410 412]
+   /T (Background and border - Beveled, W 1)
+   /FT /Tx /MK << /BC [1 0 0]/BG [0.8 1 0.8] >> /BS << /S /B /W 1 >> >>
+endobj
+
+59 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 376 610 412]
+   /T (Background and border - Beveled, W 3)
+   /FT /Tx /MK << /BC [1 0 0]/BG [0.8 1 0.8] >> /BS << /S /B /W 3 >> >>
+endobj
+
+60 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 376 810 412]
+   /T (Background and border - Beveled, dark BG, W 2)
+   /FT /Tx /MK << /BC [0 0 0.5] /BG [0 0 1] >> /BS << /S /B /W 2 >> >>
+endobj
+
+61 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 276 210 312]
+   /T (Background and border - Beveled, no BG, W 2)
+   /FT /Tx /MK << /BC [1 0 0] >> /BS << /S /B /W 2 >> >>
+endobj
+
+62 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 276 410 312]
+   /T (Background and border - Beveled, no BC, W 2)
+   /FT /Tx /MK << /BG [0.8 1 0.8] >> /BS << /S /B /W 2 >> >>
+endobj
+
+63 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 288 610 312]
+   /T (Background and border - Inset, W 1)
+   /FT /Tx /MK << /BC [1 0 0]/BG [0.8 1 0.8] >> /BS << /S /I /W 1 >> >>
+endobj
+
+64 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 276 810 312]
+   /T (Background and border - Inset, W 3)
+   /FT /Tx /MK << /BC [1 0 0]/BG [0.8 1 0.8] >> /BS << /S /I /W 3 >> >>
+endobj
+
+65 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 176 210 212]
+   /T (Background and border - Inset, no BG, W 2)
+   /FT /Tx /MK << /BC [1 0 0] >> /BS << /S /I /W 2 >> >>
+endobj
+
+66 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 176 410 212]
+   /T (Background and border - Inset, no BC, W 2)
+   /FT /Tx /MK << /BG [0.8 1 0.8] >> /BS << /S /I /W 2 >> >>
+endobj
+
+67 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 188 610 212]
+   /T (Background and border - Underline, W 1)
+   /FT /Tx /MK << /BC [1 0 0]/BG [0.8 1 0.8] >> /BS << /S /U /W 1 >> >>
+endobj
+
+68 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 188 810 212]
+   /T (Background and border - Underline, W 3)
+   /FT /Tx /MK << /BC [1 0 0]/BG [0.8 1 0.8] >> /BS << /S /U /W 3 >> >>
+endobj
+
+69 0 obj
+<< /Type /Page /Parent 9 0 R /MediaBox [0 0 840 840] /Contents 70 0 R
+   /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >>
+   /Annots [
+      41 0 R 42 0 R 43 0 R 44 0 R 45 0 R 46 0 R 47 0 R 48 0 R 49 0 R 50 0 R
+      51 0 R 52 0 R 53 0 R 54 0 R 55 0 R 56 0 R 57 0 R 58 0 R 59 0 R 60 0 R
+      61 0 R 62 0 R 63 0 R 64 0 R 65 0 R 66 0 R 67 0 R 68 0 R
+   ] >>
+endobj
+
+70 0 obj
+<<  /Length 3740 >>
+stream
+0.85 G 0.5 w
+20 20 m 20 820 l S
+220 20 m 220 820 l S
+420 20 m 420 820 l S
+620 20 m 620 820 l S
+820 20 m 820 820 l S
+20 20 m 820 20 l S
+20 120 m 820 120 l S
+20 220 m 820 220 l S
+20 320 m 820 320 l S
+20 420 m 820 420 l S
+20 520 m 820 520 l S
+20 620 m 820 620 l S
+20 720 m 820 720 l S
+20 820 m 820 820 l S
+BT 0 g /F2 9 Tf 20 826 Td (1. Background and border) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 743 Td (No MK) Tj /F1 6.5 Tf T* (Nothing drawn.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 743 Td (BG gray) Tj /F1 6.5 Tf T* (Gray background to the edges of the Rect, no border.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 743 Td (BG RGB) Tj /F1 6.5 Tf T* (Yellow background to the edges, no border.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 743 Td (BG CMYK) Tj /F1 6.5 Tf T* (Light cyan background, no border.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 643 Td (BC and BG empty arrays) Tj /F1 6.5 Tf T* (Nothing drawn, both are transparent.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 643 Td (BC gray) Tj /F1 6.5 Tf T* (Gray solid border of width 1, inside the Rect.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 643 Td (BC RGB) Tj /F1 6.5 Tf T* (Red solid border of width 1.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 643 Td (BC CMYK) Tj /F1 6.5 Tf T* (Magenta solid border of width 1.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 543 Td (BC and BG) Tj /F1 6.5 Tf T* (Pale green background, red border of width 1.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 543 Td (BS W 3) Tj /F1 6.5 Tf T* (Red border of width 3, inside the Rect.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 543 Td (BS W 0) Tj /F1 6.5 Tf T* (Background only, no border.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 543 Td (Border [0 0 3]) Tj /F1 6.5 Tf T* (Red border of width 3.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (BS wins over Border) Tj /F1 6.5 Tf T* (Red border of width 1, not 5.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 443 Td (Border [10 10 2]) Tj /F1 6.5 Tf T* (Check whether the corners are rounded.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 443 Td (Border with dashes 4 2) Tj /F1 6.5 Tf T* (Dashed red border of width 2, background in the gaps.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 443 Td (Dashed, no D) Tj /F1 6.5 Tf T* (Dashes and gaps of 3, background in the gaps.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 343 Td (Dashed, D [6 2]) Tj /F1 6.5 Tf T* (Dashes of 6, gaps of 2.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 343 Td (Beveled, W 1) Tj /F1 6.5 Tf T* (Red outline; inside it white at the left and top, darker) Tj T* (background at the right and bottom.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 343 Td (Beveled, W 3) Tj /F1 6.5 Tf T* (The same with an outline and a bevel of 3 each.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 343 Td (Beveled, dark BG, W 2) Tj /F1 6.5 Tf T* (The right and bottom edges darker than the blue) Tj T* (background.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (Beveled, no BG, W 2) Tj /F1 6.5 Tf T* (Check the color of the right and bottom edges.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 243 Td (Beveled, no BC, W 2) Tj /F1 6.5 Tf T* (Check whether the bevel is drawn without a border color.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 243 Td (Inset, W 1) Tj /F1 6.5 Tf T* (Red outline; inside it gray at the left and top, light) Tj T* (gray at the right and bottom.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 243 Td (Inset, W 3) Tj /F1 6.5 Tf T* (The same with an outline and an inset of 3 each.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 143 Td (Inset, no BG, W 2) Tj /F1 6.5 Tf T* (The same edges without a background.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 143 Td (Inset, no BC, W 2) Tj /F1 6.5 Tf T* (Check whether the inset is drawn without a border color.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 143 Td (Underline, W 1) Tj /F1 6.5 Tf T* (Background, red line along the bottom only.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 143 Td (Underline, W 3) Tj /F1 6.5 Tf T* (Background, red line of 3 along the bottom only.) Tj ET
+endstream
+endobj
+
+% Page 2: Check box
+
+71 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 782 60 812]
+   /T (Check box - No CA 1)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] >>  >>
+endobj
+
+72 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [80 782 110 812]
+   /T (Check box - No CA 2)
+   /FT /Btn /V /Off /AS /Off /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] >>  >>
+endobj
+
+73 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 782 260 812]
+   /T (Check box - CA 4 1)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (4) >>  >>
+endobj
+
+74 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [280 782 310 812]
+   /T (Check box - CA 4 2)
+   /FT /Btn /V /Off /AS /Off /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (4) >>  >>
+endobj
+
+75 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 782 460 812]
+   /T (Check box - CA l 1)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >>  >>
+endobj
+
+76 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [480 782 510 812]
+   /T (Check box - CA l 2)
+   /FT /Btn /V /Off /AS /Off /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >>  >>
+endobj
+
+77 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 782 660 812]
+   /T (Check box - CA 8 1)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (8) >>  >>
+endobj
+
+78 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [680 782 710 812]
+   /T (Check box - CA 8 2)
+   /FT /Btn /V /Off /AS /Off /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (8) >>  >>
+endobj
+
+79 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 682 60 712]
+   /T (Check box - CA u 1)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (u) >>  >>
+endobj
+
+80 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [80 682 110 712]
+   /T (Check box - CA u 2)
+   /FT /Btn /V /Off /AS /Off /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (u) >>  >>
+endobj
+
+81 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 682 260 712]
+   /T (Check box - CA n 1)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (n) >>  >>
+endobj
+
+82 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [280 682 310 712]
+   /T (Check box - CA n 2)
+   /FT /Btn /V /Off /AS /Off /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (n) >>  >>
+endobj
+
+83 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 682 460 712]
+   /T (Check box - CA H 1)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (H) >>  >>
+endobj
+
+84 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [480 682 510 712]
+   /T (Check box - CA H 2)
+   /FT /Btn /V /Off /AS /Off /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (H) >>  >>
+endobj
+
+85 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 682 660 712]
+   /T (Check box - No MK 1)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g)   >>
+endobj
+
+86 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [680 682 710 712]
+   /T (Check box - No MK 2)
+   /FT /Btn /V /Off /AS /Off /DA (/ZaDb 0 Tf 0 g)   >>
+endobj
+
+87 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 582 60 612]
+   /T (Check box - Color from DA)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 0 1 rg) /MK << /BC [0 0 0] /BG [1 1 1] /CA (4) >> >>
+endobj
+
+88 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 572 270 612]
+   /T (Check box - Font size 12)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 12 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (4) >> >>
+endobj
+
+89 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 588 550 612]
+   /T (Check box - Auto size, wide box)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (4) >> >>
+endobj
+
+90 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 562 644 612]
+   /T (Check box - Auto size, narrow box)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (4) >> >>
+endobj
+
+91 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 503 39 512]
+   /T (Check box - Small box)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (4) >> >>
+endobj
+
+92 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 482 260 512]
+   /T (Check box - Border W 3 1)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (8) >> /BS << /S /S /W 3 >> >>
+endobj
+
+93 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [280 482 310 512]
+   /T (Check box - Border W 3 2)
+   /FT /Btn /V /Off /AS /Off /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (8) >> /BS << /S /S /W 3 >> >>
+endobj
+
+94 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 482 460 512]
+   /T (Check box - Dashed 1)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (4) >> /BS << /S /D /W 1 >> >>
+endobj
+
+95 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [480 482 510 512]
+   /T (Check box - Dashed 2)
+   /FT /Btn /V /Off /AS /Off /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (4) >> /BS << /S /D /W 1 >> >>
+endobj
+
+96 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 482 660 512]
+   /T (Check box - Beveled 1)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (4) >> /BS << /S /B /W 2 >> >>
+endobj
+
+97 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [680 482 710 512]
+   /T (Check box - Beveled 2)
+   /FT /Btn /V /Off /AS /Off /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (4) >> /BS << /S /B /W 2 >> >>
+endobj
+
+98 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 382 60 412]
+   /T (Check box - Inset 1)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (4) >> /BS << /S /I /W 2 >> >>
+endobj
+
+99 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [80 382 110 412]
+   /T (Check box - Inset 2)
+   /FT /Btn /V /Off /AS /Off /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (4) >> /BS << /S /I /W 2 >> >>
+endobj
+
+100 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 382 260 412]
+   /T (Check box - V without AS)
+   /FT /Btn /V /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (4) >> >>
+endobj
+
+101 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 382 460 412]
+   /T (Check box - No V, no AS)
+   /FT /Btn /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (4) >> >>
+endobj
+
+102 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 382 660 412]
+   /T (Check box - Appearance for the on state only, off)
+   /FT /Btn /V /Off /AS /Off /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (4) >> /AP << /N << /Yes 20 0 R >> >> >>
+endobj
+
+103 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 282 60 312]
+   /T (Check box - Appearance for the on state only, on)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] /CA (4) >> /AP << /N << /Yes 20 0 R >> >> >>
+endobj
+
+104 0 obj
+<< /T (Check box - Two widgets, one value)
+   /FT /Btn /V /Left /DA (/ZaDb 0 Tf 0 g)
+   /Kids [105 0 R 106 0 R] >>
+endobj
+
+105 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 282 260 312]
+   /Parent 104 0 R
+   /AS /Left /MK << /BC [0 0 0] /BG [1 1 1] /CA (4) >> >>
+endobj
+
+106 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [280 282 310 312]
+   /Parent 104 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [1 1 1] /CA (4) >> >>
+endobj
+
+107 0 obj
+<< /Type /Page /Parent 9 0 R /MediaBox [0 0 840 840] /Contents 108 0 R
+   /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >>
+   /Annots [
+      71 0 R 72 0 R 73 0 R 74 0 R 75 0 R 76 0 R 77 0 R 78 0 R 79 0 R 80 0 R
+      81 0 R 82 0 R 83 0 R 84 0 R 85 0 R 86 0 R 87 0 R 88 0 R 89 0 R 90 0 R
+      91 0 R 92 0 R 93 0 R 94 0 R 95 0 R 96 0 R 97 0 R 98 0 R 99 0 R 100 0 R
+      101 0 R 102 0 R 103 0 R 105 0 R 106 0 R
+   ] >>
+endobj
+
+108 0 obj
+<<  /Length 2767 >>
+stream
+0.85 G 0.5 w
+20 20 m 20 820 l S
+220 20 m 220 820 l S
+420 20 m 420 820 l S
+620 20 m 620 820 l S
+820 20 m 820 820 l S
+20 20 m 820 20 l S
+20 120 m 820 120 l S
+20 220 m 820 220 l S
+20 320 m 820 320 l S
+20 420 m 820 420 l S
+20 520 m 820 520 l S
+20 620 m 820 620 l S
+20 720 m 820 720 l S
+20 820 m 820 820 l S
+BT 0 g /F2 9 Tf 20 826 Td (2. Check box) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 743 Td (No CA) Tj /F1 6.5 Tf T* (Left on, a check mark; right off, an empty box.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 743 Td (CA 4) Tj /F1 6.5 Tf T* (Left on, a check mark; right off.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 743 Td (CA l) Tj /F1 6.5 Tf T* (Left on, a filled circle; right off. Square boxes.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 743 Td (CA 8) Tj /F1 6.5 Tf T* (Left on, a cross; right off.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 643 Td (CA u) Tj /F1 6.5 Tf T* (Left on, a diamond; right off.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 643 Td (CA n) Tj /F1 6.5 Tf T* (Left on, a square; right off.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 643 Td (CA H) Tj /F1 6.5 Tf T* (Left on, a star; right off.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 643 Td (No MK) Tj /F1 6.5 Tf T* (Left on, a check mark without a box; right off, nothing) Tj T* (drawn.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 543 Td (Color from DA) Tj /F1 6.5 Tf T* (Blue check mark.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 543 Td (Font size 12) Tj /F1 6.5 Tf T* (Check mark of 12 points, centered.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 543 Td (Auto size, wide box) Tj /F1 6.5 Tf T* (Check mark as high as the box allows, centered.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 543 Td (Auto size, narrow box) Tj /F1 6.5 Tf T* (Check mark as wide as the box allows, centered.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (Small box) Tj /F1 6.5 Tf T* (Check mark in a box of 9 points.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 443 Td (Border W 3) Tj /F1 6.5 Tf T* (Mark smaller by the wider border.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 443 Td (Dashed) Tj /F1 6.5 Tf T* (Dashed box.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 443 Td (Beveled) Tj /F1 6.5 Tf T* (Beveled box.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 343 Td (Inset) Tj /F1 6.5 Tf T* (Inset box.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 343 Td (V without AS) Tj /F1 6.5 Tf T* (Check: on, since AS is only required with appearance) Tj T* (states.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 343 Td (No V, no AS) Tj /F1 6.5 Tf T* (Off: an empty box.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 343 Td (Appearance for the on state only, off) Tj /F1 6.5 Tf T* (Check: nothing, or an empty box.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (Appearance for the on state only, on) Tj /F1 6.5 Tf T* (The green stream of the state, no check mark.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 243 Td (Two widgets, one value) Tj /F1 6.5 Tf T* (Left on, right off: one field with V /Left.) Tj ET
+endstream
+endobj
+
+% Page 3: Radio button
+
+109 0 obj
+<< /T (Radio button - No CA)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 0 Tf 0 g)
+   /Kids [110 0 R 111 0 R] >>
+endobj
+
+110 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 782 60 812]
+   /Parent 109 0 R
+   /AS /One /MK << /BC [0 0 0] /BG [1 1 1] >>  >>
+endobj
+
+111 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [80 782 110 812]
+   /Parent 109 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [1 1 1] >>  >>
+endobj
+
+112 0 obj
+<< /T (Radio button - CA l)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 0 Tf 0 g)
+   /Kids [113 0 R 114 0 R] >>
+endobj
+
+113 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 782 260 812]
+   /Parent 112 0 R
+   /AS /One /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >>  >>
+endobj
+
+114 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [280 782 310 812]
+   /Parent 112 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >>  >>
+endobj
+
+115 0 obj
+<< /T (Radio button - CA 4)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 0 Tf 0 g)
+   /Kids [116 0 R 117 0 R] >>
+endobj
+
+116 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 782 460 812]
+   /Parent 115 0 R
+   /AS /One /MK << /BC [0 0 0] /BG [1 1 1] /CA (4) >>  >>
+endobj
+
+117 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [480 782 510 812]
+   /Parent 115 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [1 1 1] /CA (4) >>  >>
+endobj
+
+118 0 obj
+<< /T (Radio button - CA 8)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 0 Tf 0 g)
+   /Kids [119 0 R 120 0 R] >>
+endobj
+
+119 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 782 660 812]
+   /Parent 118 0 R
+   /AS /One /MK << /BC [0 0 0] /BG [1 1 1] /CA (8) >>  >>
+endobj
+
+120 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [680 782 710 812]
+   /Parent 118 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [1 1 1] /CA (8) >>  >>
+endobj
+
+121 0 obj
+<< /T (Radio button - CA u)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 0 Tf 0 g)
+   /Kids [122 0 R 123 0 R] >>
+endobj
+
+122 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 682 60 712]
+   /Parent 121 0 R
+   /AS /One /MK << /BC [0 0 0] /BG [1 1 1] /CA (u) >>  >>
+endobj
+
+123 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [80 682 110 712]
+   /Parent 121 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [1 1 1] /CA (u) >>  >>
+endobj
+
+124 0 obj
+<< /T (Radio button - CA n)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 0 Tf 0 g)
+   /Kids [125 0 R 126 0 R] >>
+endobj
+
+125 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 682 260 712]
+   /Parent 124 0 R
+   /AS /One /MK << /BC [0 0 0] /BG [1 1 1] /CA (n) >>  >>
+endobj
+
+126 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [280 682 310 712]
+   /Parent 124 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [1 1 1] /CA (n) >>  >>
+endobj
+
+127 0 obj
+<< /T (Radio button - CA H)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 0 Tf 0 g)
+   /Kids [128 0 R 129 0 R] >>
+endobj
+
+128 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 682 460 712]
+   /Parent 127 0 R
+   /AS /One /MK << /BC [0 0 0] /BG [1 1 1] /CA (H) >>  >>
+endobj
+
+129 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [480 682 510 712]
+   /Parent 127 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [1 1 1] /CA (H) >>  >>
+endobj
+
+130 0 obj
+<< /T (Radio button - No MK)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 0 Tf 0 g)
+   /Kids [131 0 R 132 0 R] >>
+endobj
+
+131 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 682 660 712]
+   /Parent 130 0 R
+   /AS /One   >>
+endobj
+
+132 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [680 682 710 712]
+   /Parent 130 0 R
+   /AS /Off   >>
+endobj
+
+133 0 obj
+<< /T (Radio button - Colors)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 0 Tf 0 0 1 rg)
+   /Kids [134 0 R 135 0 R] >>
+endobj
+
+134 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 582 60 612]
+   /Parent 133 0 R
+   /AS /One /MK << /BC [1 0 0]/BG [0.8 1 0.8] /CA (l) >>  >>
+endobj
+
+135 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [80 582 110 612]
+   /Parent 133 0 R
+   /AS /Off /MK << /BC [1 0 0]/BG [0.8 1 0.8] /CA (l) >>  >>
+endobj
+
+136 0 obj
+<< /T (Radio button - Font size 12)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 12 Tf 0 g)
+   /Kids [137 0 R 138 0 R] >>
+endobj
+
+137 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 572 270 612]
+   /Parent 136 0 R
+   /AS /One /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >>  >>
+endobj
+
+138 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [290 572 330 612]
+   /Parent 136 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >>  >>
+endobj
+
+139 0 obj
+<< /T (Radio button - Wide widget)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 0 Tf 0 g)
+   /Kids [140 0 R 141 0 R] >>
+endobj
+
+140 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 588 500 612]
+   /Parent 139 0 R
+   /AS /One /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >>  >>
+endobj
+
+141 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [520 588 590 612]
+   /Parent 139 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >>  >>
+endobj
+
+142 0 obj
+<< /T (Radio button - Border W 3)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 0 Tf 0 g)
+   /Kids [143 0 R 144 0 R] >>
+endobj
+
+143 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 582 660 612]
+   /Parent 142 0 R
+   /AS /One /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >> /BS << /S /S /W 3 >> >>
+endobj
+
+144 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [680 582 710 612]
+   /Parent 142 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >> /BS << /S /S /W 3 >> >>
+endobj
+
+145 0 obj
+<< /T (Radio button - Dashed)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 0 Tf 0 g)
+   /Kids [146 0 R 147 0 R] >>
+endobj
+
+146 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 482 60 512]
+   /Parent 145 0 R
+   /AS /One /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >> /BS << /S /D /W 1 >> >>
+endobj
+
+147 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [80 482 110 512]
+   /Parent 145 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >> /BS << /S /D /W 1 >> >>
+endobj
+
+148 0 obj
+<< /T (Radio button - Beveled, circle)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 0 Tf 0 g)
+   /Kids [149 0 R 150 0 R] >>
+endobj
+
+149 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 482 260 512]
+   /Parent 148 0 R
+   /AS /One /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (l) >> /BS << /S /B /W 2 >> >>
+endobj
+
+150 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [280 482 310 512]
+   /Parent 148 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (l) >> /BS << /S /B /W 2 >> >>
+endobj
+
+151 0 obj
+<< /T (Radio button - Inset, circle)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 0 Tf 0 g)
+   /Kids [152 0 R 153 0 R] >>
+endobj
+
+152 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 482 460 512]
+   /Parent 151 0 R
+   /AS /One /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >> /BS << /S /I /W 2 >> >>
+endobj
+
+153 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [480 482 510 512]
+   /Parent 151 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >> /BS << /S /I /W 2 >> >>
+endobj
+
+154 0 obj
+<< /T (Radio button - Beveled, CA 8)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 0 Tf 0 g)
+   /Kids [155 0 R 156 0 R] >>
+endobj
+
+155 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 482 660 512]
+   /Parent 154 0 R
+   /AS /One /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (8) >> /BS << /S /B /W 2 >> >>
+endobj
+
+156 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [680 482 710 512]
+   /Parent 154 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (8) >> /BS << /S /B /W 2 >> >>
+endobj
+
+157 0 obj
+<< /T (Radio button - Underline, circle)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 0 Tf 0 g)
+   /Kids [158 0 R 159 0 R] >>
+endobj
+
+158 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 382 60 412]
+   /Parent 157 0 R
+   /AS /One /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >> /BS << /S /U /W 2 >> >>
+endobj
+
+159 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [80 382 110 412]
+   /Parent 157 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >> /BS << /S /U /W 2 >> >>
+endobj
+
+160 0 obj
+<< /T (Radio button - Group of three)
+   /FT /Btn /Ff 49152 /V /Two /DA (/ZaDb 0 Tf 0 g)
+   /Kids [161 0 R 162 0 R 163 0 R] >>
+endobj
+
+161 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 388 254 412]
+   /Parent 160 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >> >>
+endobj
+
+162 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [270 388 294 412]
+   /Parent 160 0 R
+   /AS /Two /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >> >>
+endobj
+
+163 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [310 388 334 412]
+   /Parent 160 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >> >>
+endobj
+
+164 0 obj
+<< /T (Radio button - In unison)
+   /FT /Btn /Ff 33603584 /V /One /DA (/ZaDb 0 Tf 0 g)
+   /Kids [165 0 R 166 0 R 167 0 R] >>
+endobj
+
+165 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 388 454 412]
+   /Parent 164 0 R
+   /AS /One /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >> >>
+endobj
+
+166 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [470 388 494 412]
+   /Parent 164 0 R
+   /AS /One /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >> >>
+endobj
+
+167 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [510 388 534 412]
+   /Parent 164 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [1 1 1] /CA (l) >> >>
+endobj
+
+168 0 obj
+<< /T (Radio button - Nothing selected)
+   /FT /Btn /Ff 49152 /V /Off /DA (/ZaDb 0 Tf 0 g)
+   /Kids [169 0 R 170 0 R] >>
+endobj
+
+169 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 382 660 412]
+   /Parent 168 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [1 1 1] >> >>
+endobj
+
+170 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [680 382 710 412]
+   /Parent 168 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [1 1 1] >> >>
+endobj
+
+171 0 obj
+<< /T (Radio button - Appearance for the on state only, off)
+   /FT /Btn /Ff 49152 /V /Off /DA (/ZaDb 0 Tf 0 g)
+   /Kids [172 0 R] >>
+endobj
+
+172 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 282 60 312]
+   /Parent 171 0 R
+   /AS /Off /MK << /BC [0 0 0] /BG [1 1 1] >> /AP << /N << /One 20 0 R >> >> >>
+endobj
+
+173 0 obj
+<< /Type /Page /Parent 9 0 R /MediaBox [0 0 840 840] /Contents 174 0 R
+   /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >>
+   /Annots [
+      110 0 R 111 0 R 113 0 R 114 0 R 116 0 R 117 0 R 119 0 R 120 0 R 122 0 R 123 0 R
+      125 0 R 126 0 R 128 0 R 129 0 R 131 0 R 132 0 R 134 0 R 135 0 R 137 0 R 138 0 R
+      140 0 R 141 0 R 143 0 R 144 0 R 146 0 R 147 0 R 149 0 R 150 0 R 152 0 R 153 0 R
+      155 0 R 156 0 R 158 0 R 159 0 R 161 0 R 162 0 R 163 0 R 165 0 R 166 0 R 167 0 R
+      169 0 R 170 0 R 172 0 R
+   ] >>
+endobj
+
+174 0 obj
+<<  /Length 2788 >>
+stream
+0.85 G 0.5 w
+20 20 m 20 820 l S
+220 20 m 220 820 l S
+420 20 m 420 820 l S
+620 20 m 620 820 l S
+820 20 m 820 820 l S
+20 20 m 820 20 l S
+20 120 m 820 120 l S
+20 220 m 820 220 l S
+20 320 m 820 320 l S
+20 420 m 820 420 l S
+20 520 m 820 520 l S
+20 620 m 820 620 l S
+20 720 m 820 720 l S
+20 820 m 820 820 l S
+BT 0 g /F2 9 Tf 20 826 Td (3. Radio button) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 743 Td (No CA) Tj /F1 6.5 Tf T* (Left on, a filled circle in a round border; right off,) Tj T* (an empty circle.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 743 Td (CA l) Tj /F1 6.5 Tf T* (Left on, a filled circle in a round border; right off.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 743 Td (CA 4) Tj /F1 6.5 Tf T* (Left on, a check mark; right off. Square boxes.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 743 Td (CA 8) Tj /F1 6.5 Tf T* (Left on, a cross; right off. Square boxes.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 643 Td (CA u) Tj /F1 6.5 Tf T* (Left on, a diamond; right off. Square boxes.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 643 Td (CA n) Tj /F1 6.5 Tf T* (Left on, a square; right off. Square boxes.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 643 Td (CA H) Tj /F1 6.5 Tf T* (Left on, a star; right off. Square boxes.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 643 Td (No MK) Tj /F1 6.5 Tf T* (Left on, a filled circle without a border; right off,) Tj T* (nothing drawn.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 543 Td (Colors) Tj /F1 6.5 Tf T* (Red round border, pale green round background, blue dot.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 543 Td (Font size 12) Tj /F1 6.5 Tf T* (Dot of the 12 point font, centered.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 543 Td (Wide widget) Tj /F1 6.5 Tf T* (Circle as high as the widget, centered.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 543 Td (Border W 3) Tj /F1 6.5 Tf T* (Round border of width 3.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (Dashed) Tj /F1 6.5 Tf T* (Round dashed border.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 443 Td (Beveled, circle) Tj /F1 6.5 Tf T* (Round bevel: light at the top left, dark at the bottom) Tj T* (right.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 443 Td (Inset, circle) Tj /F1 6.5 Tf T* (Round inset: dark at the top left, light at the bottom) Tj T* (right.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 443 Td (Beveled, CA 8) Tj /F1 6.5 Tf T* (Square bevel.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 343 Td (Underline, circle) Tj /F1 6.5 Tf T* (Check what the round border becomes.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 343 Td (Group of three) Tj /F1 6.5 Tf T* (Only the middle one on.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 343 Td (In unison) Tj /F1 6.5 Tf T* (First and second on, third off.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 343 Td (Nothing selected) Tj /F1 6.5 Tf T* (Both off.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (Appearance for the on state only, off) Tj /F1 6.5 Tf T* (Check: nothing, or an empty circle.) Tj ET
+endstream
+endobj
+
+% Page 4: Text field
+
+175 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 788 210 812]
+   /T (Text field - Font size 12)
+   /FT /Tx /V (Text) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+176 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 788 410 812]
+   /T (Text field - Q 1)
+   /FT /Tx /V (Text) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Q 1 >>
+endobj
+
+177 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 788 610 812]
+   /T (Text field - Q 2)
+   /FT /Tx /V (Text) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Q 2 >>
+endobj
+
+178 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 762 810 812]
+   /T (Text field - Tall field)
+   /FT /Tx /V (Text) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+179 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 688 210 712]
+   /T (Text field - Auto size)
+   /FT /Tx /V (Auto size) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 0 Tf 0 g) >>
+endobj
+
+180 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 662 410 712]
+   /T (Text field - Auto size, tall)
+   /FT /Tx /V (Auto) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 0 Tf 0 g) >>
+endobj
+
+181 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 688 610 712]
+   /T (Text field - Auto size, long value)
+   /FT /Tx /V (A value that is much longer than its field is wide) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 0 Tf 0 g) >>
+endobj
+
+182 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 704 810 712]
+   /T (Text field - Auto size, low field)
+   /FT /Tx /V (Auto size) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 0 Tf 0 g) >>
+endobj
+
+183 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 588 210 612]
+   /T (Text field - Long value)
+   /FT /Tx /V (A value that is much longer than its field is wide) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+184 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 588 410 612]
+   /T (Text field - Long value, Q 1)
+   /FT /Tx /V (A value that is much longer than its field is wide) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Q 1 >>
+endobj
+
+185 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 588 610 612]
+   /T (Text field - Long value, Q 2)
+   /FT /Tx /V (A value that is much longer than its field is wide) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Q 2 >>
+endobj
+
+186 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 592 810 612]
+   /T (Text field - Font larger than the field)
+   /FT /Tx /V (Large) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 30 Tf 0 g) >>
+endobj
+
+187 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 488 210 512]
+   /T (Text field - No V)
+   /FT /Tx /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+188 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 488 410 512]
+   /T (Text field - DV only)
+   /FT /Tx /DV (Default) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+189 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 488 610 512]
+   /T (Text field - Color RGB)
+   /FT /Tx /V (Text) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 1 0 0 rg) >>
+endobj
+
+190 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 488 810 512]
+   /T (Text field - Color CMYK)
+   /FT /Tx /V (Text) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 0.5 1 0 k) >>
+endobj
+
+191 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 388 110 412]
+   /T (Text field - TiRo and Cour 1)
+   /FT /Tx /V (Times) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/TiRo 12 Tf 0 g) >>
+endobj
+
+192 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [130 388 210 412]
+   /T (Text field - TiRo and Cour 2)
+   /FT /Tx /V (Courier) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Cour 12 Tf 0 g) >>
+endobj
+
+193 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 388 410 412]
+   /T (Text field - DA of the form)
+   /FT /Tx /V (Form DA) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >>  >>
+endobj
+
+194 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 388 610 412]
+   /T (Text field - Tc 3)
+   /FT /Tx /V (Spacing) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 3 Tc 0 g) >>
+endobj
+
+195 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 388 810 412]
+   /T (Text field - Tz 150)
+   /FT /Tx /V (Stretched) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 150 Tz 0 g) >>
+endobj
+
+196 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 288 210 312]
+   /T (Text field - PDFDocEncoding)
+   /FT /Tx /V (\200 \240 \215quoted\216 caf\351) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+197 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 288 410 312]
+   /T (Text field - UTF-16)
+   /FT /Tx /V <FEFF039503BB03BB03B703BD03B903BA03AC0020041F04400438043204350442> /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+198 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 288 610 312]
+   /T (Text field - Line break)
+   /FT /Tx /V (First\nSecond) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+199 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 288 810 312]
+   /T (Text field - V as a stream)
+   /FT /Tx /V 21 0 R /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+200 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 182 210 212]
+   /T (Text field - Border W 3)
+   /FT /Tx /V (Text) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /BS << /S /S /W 3 >> >>
+endobj
+
+201 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 182 410 212]
+   /T (Text field - Beveled, W 3)
+   /FT /Tx /V (Text) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /BS << /S /B /W 3 >> >>
+endobj
+
+202 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 182 610 212]
+   /T (Text field - Inset, W 3)
+   /FT /Tx /V (Text) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /BS << /S /I /W 3 >> >>
+endobj
+
+203 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 188 810 212]
+   /T (Text field - No MK)
+   /FT /Tx /V (Text) /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+204 0 obj
+<< /Type /Page /Parent 9 0 R /MediaBox [0 0 840 840] /Contents 205 0 R
+   /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >>
+   /Annots [
+      175 0 R 176 0 R 177 0 R 178 0 R 179 0 R 180 0 R 181 0 R 182 0 R 183 0 R 184 0 R
+      185 0 R 186 0 R 187 0 R 188 0 R 189 0 R 190 0 R 191 0 R 192 0 R 193 0 R 194 0 R
+      195 0 R 196 0 R 197 0 R 198 0 R 199 0 R 200 0 R 201 0 R 202 0 R 203 0 R
+   ] >>
+endobj
+
+205 0 obj
+<<  /Length 3280 >>
+stream
+0.85 G 0.5 w
+20 20 m 20 820 l S
+220 20 m 220 820 l S
+420 20 m 420 820 l S
+620 20 m 620 820 l S
+820 20 m 820 820 l S
+20 20 m 820 20 l S
+20 120 m 820 120 l S
+20 220 m 820 220 l S
+20 320 m 820 320 l S
+20 420 m 820 420 l S
+20 520 m 820 520 l S
+20 620 m 820 620 l S
+20 720 m 820 720 l S
+20 820 m 820 820 l S
+BT 0 g /F2 9 Tf 20 826 Td (4. Text field) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 743 Td (Font size 12) Tj /F1 6.5 Tf T* (Black Helvetica of 12, at the left, vertically centered.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 743 Td (Q 1) Tj /F1 6.5 Tf T* (Centered.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 743 Td (Q 2) Tj /F1 6.5 Tf T* (At the right.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 743 Td (Tall field) Tj /F1 6.5 Tf T* (One line, vertically centered.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 643 Td (Auto size) Tj /F1 6.5 Tf T* (The size follows the height of the field.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 643 Td (Auto size, tall) Tj /F1 6.5 Tf T* (Check the largest size used.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 643 Td (Auto size, long value) Tj /F1 6.5 Tf T* (Smaller, the whole value fits the width.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 643 Td (Auto size, low field) Tj /F1 6.5 Tf T* (Small text in a field of 8 points.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 543 Td (Long value) Tj /F1 6.5 Tf T* (Clipped at the right, inside the border.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 543 Td (Long value, Q 1) Tj /F1 6.5 Tf T* (Check which part is shown.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 543 Td (Long value, Q 2) Tj /F1 6.5 Tf T* (Check which part is shown.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 543 Td (Font larger than the field) Tj /F1 6.5 Tf T* (Clipped at the border.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (No V) Tj /F1 6.5 Tf T* (Empty box.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 443 Td (DV only) Tj /F1 6.5 Tf T* (Empty box: the default value is not shown.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 443 Td (Color RGB) Tj /F1 6.5 Tf T* (Red text.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 443 Td (Color CMYK) Tj /F1 6.5 Tf T* (Orange text.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 343 Td (TiRo and Cour) Tj /F1 6.5 Tf T* (Times at the left, Courier at the right.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 343 Td (DA of the form) Tj /F1 6.5 Tf T* (No DA on the field: Helvetica, blue, auto size.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 343 Td (Tc 3) Tj /F1 6.5 Tf T* (Letters spaced by 3 more.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 343 Td (Tz 150) Tj /F1 6.5 Tf T* (Letters stretched to 150 percent.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (PDFDocEncoding) Tj /F1 6.5 Tf T* (Bullet, euro sign, quotes and e acute.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 243 Td (UTF-16) Tj /F1 6.5 Tf T* (Greek and Cyrillic text, from a fallback font.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 243 Td (Line break) Tj /F1 6.5 Tf T* (Check: one line, with or without a space.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 243 Td (V as a stream) Tj /F1 6.5 Tf T* (The text of the stream.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 143 Td (Border W 3) Tj /F1 6.5 Tf T* (The padding grows with the border.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 143 Td (Beveled, W 3) Tj /F1 6.5 Tf T* (The text starts after the bevel.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 143 Td (Inset, W 3) Tj /F1 6.5 Tf T* (The text starts after the inset.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 143 Td (No MK) Tj /F1 6.5 Tf T* (Text only.) Tj ET
+endstream
+endobj
+
+% Page 5: Comb and password
+
+206 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 788 210 812]
+   /T (Comb and password - Comb, 8 cells)
+   /FT /Tx /V (ABCDEFGH) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 16777216 /MaxLen 8 >>
+endobj
+
+207 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 788 410 812]
+   /T (Comb and password - Comb, partly filled)
+   /FT /Tx /V (ABC) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 16777216 /MaxLen 8 >>
+endobj
+
+208 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 788 610 812]
+   /T (Comb and password - Comb, Q 1)
+   /FT /Tx /V (ABC) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 16777216 /MaxLen 8 /Q 1 >>
+endobj
+
+209 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 788 810 812]
+   /T (Comb and password - Comb, Q 2)
+   /FT /Tx /V (ABC) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 16777216 /MaxLen 8 /Q 2 >>
+endobj
+
+210 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 688 210 712]
+   /T (Comb and password - Comb, empty)
+   /FT /Tx /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 16777216 /MaxLen 8 >>
+endobj
+
+211 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 688 410 712]
+   /T (Comb and password - Comb, auto size)
+   /FT /Tx /V (ABCDEFGH) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 0 Tf 0 g) /Ff 16777216 /MaxLen 8 >>
+endobj
+
+212 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 688 610 712]
+   /T (Comb and password - Comb, narrow and wide letters)
+   /FT /Tx /V (iWlMj1) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 16777216 /MaxLen 6 >>
+endobj
+
+213 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 688 810 712]
+   /T (Comb and password - Comb, no BC)
+   /FT /Tx /V (ABCD) /MK << /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 16777216 /MaxLen 8 >>
+endobj
+
+214 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 582 210 612]
+   /T (Comb and password - Comb, border W 3)
+   /FT /Tx /V (ABC) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 16777216 /MaxLen 6 /BS << /S /S /W 3 >> >>
+endobj
+
+215 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 588 410 612]
+   /T (Comb and password - Comb, dashed)
+   /FT /Tx /V (ABC) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 16777216 /MaxLen 6 /BS << /S /D /W 1 >> >>
+endobj
+
+216 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 582 610 612]
+   /T (Comb and password - Comb, beveled)
+   /FT /Tx /V (ABC) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 16777216 /MaxLen 6 /BS << /S /B /W 2 >> >>
+endobj
+
+217 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 582 810 612]
+   /T (Comb and password - Comb, inset)
+   /FT /Tx /V (ABC) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 16777216 /MaxLen 6 /BS << /S /I /W 2 >> >>
+endobj
+
+218 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 488 210 512]
+   /T (Comb and password - Comb, underline)
+   /FT /Tx /V (ABC) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 16777216 /MaxLen 6 /BS << /S /U /W 2 >> >>
+endobj
+
+219 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 488 410 512]
+   /T (Comb and password - MaxLen without comb)
+   /FT /Tx /V (ABCDEFGH) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /MaxLen 8 >>
+endobj
+
+220 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 488 610 512]
+   /T (Comb and password - Password)
+   /FT /Tx /V (secret) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 8192 >>
+endobj
+
+221 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 488 810 512]
+   /T (Comb and password - Password, Q 1)
+   /FT /Tx /V (secret) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 8192 /Q 1 >>
+endobj
+
+222 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 388 210 412]
+   /T (Comb and password - Password, auto size)
+   /FT /Tx /V (secret) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 0 Tf 0 g) /Ff 8192 >>
+endobj
+
+223 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 388 410 412]
+   /T (Comb and password - Password, no V)
+   /FT /Tx /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 8192 >>
+endobj
+
+224 0 obj
+<< /Type /Page /Parent 9 0 R /MediaBox [0 0 840 840] /Contents 225 0 R
+   /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >>
+   /Annots [
+      206 0 R 207 0 R 208 0 R 209 0 R 210 0 R 211 0 R 212 0 R 213 0 R 214 0 R 215 0 R
+      216 0 R 217 0 R 218 0 R 219 0 R 220 0 R 221 0 R 222 0 R 223 0 R
+   ] >>
+endobj
+
+225 0 obj
+<<  /Length 2248 >>
+stream
+0.85 G 0.5 w
+20 20 m 20 820 l S
+220 20 m 220 820 l S
+420 20 m 420 820 l S
+620 20 m 620 820 l S
+820 20 m 820 820 l S
+20 20 m 820 20 l S
+20 120 m 820 120 l S
+20 220 m 820 220 l S
+20 320 m 820 320 l S
+20 420 m 820 420 l S
+20 520 m 820 520 l S
+20 620 m 820 620 l S
+20 720 m 820 720 l S
+20 820 m 820 820 l S
+BT 0 g /F2 9 Tf 20 826 Td (5. Comb and password) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 743 Td (Comb, 8 cells) Tj /F1 6.5 Tf T* (One centered letter per cell, dividers in the border) Tj T* (color.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 743 Td (Comb, partly filled) Tj /F1 6.5 Tf T* (Letters in the first 3 cells, all dividers drawn.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 743 Td (Comb, Q 1) Tj /F1 6.5 Tf T* (Check which cells are filled.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 743 Td (Comb, Q 2) Tj /F1 6.5 Tf T* (Check which cells are filled.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 643 Td (Comb, empty) Tj /F1 6.5 Tf T* (Dividers only.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 643 Td (Comb, auto size) Tj /F1 6.5 Tf T* (Check the size.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 643 Td (Comb, narrow and wide letters) Tj /F1 6.5 Tf T* (Every letter centered in its cell.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 643 Td (Comb, no BC) Tj /F1 6.5 Tf T* (Letters in their cells, no dividers.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 543 Td (Comb, border W 3) Tj /F1 6.5 Tf T* (Dividers of width 3.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 543 Td (Comb, dashed) Tj /F1 6.5 Tf T* (Check whether the dividers are dashed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 543 Td (Comb, beveled) Tj /F1 6.5 Tf T* (Check the dividers.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 543 Td (Comb, inset) Tj /F1 6.5 Tf T* (Check the dividers.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (Comb, underline) Tj /F1 6.5 Tf T* (Check the dividers.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 443 Td (MaxLen without comb) Tj /F1 6.5 Tf T* (Plain text, no cells.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 443 Td (Password) Tj /F1 6.5 Tf T* (Six asterisks, never the value.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 443 Td (Password, Q 1) Tj /F1 6.5 Tf T* (The asterisks centered.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 343 Td (Password, auto size) Tj /F1 6.5 Tf T* (Check the size.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 343 Td (Password, no V) Tj /F1 6.5 Tf T* (Empty box.) Tj ET
+endstream
+endobj
+
+% Page 6: Multiline text field
+
+226 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 672 210 812]
+   /T (Multiline text field - Wrapping)
+   /FT /Tx /V (Several words that do not fit on one line wrap between the words when they reach the right edge of the field.) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 4096 >>
+endobj
+
+227 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 672 410 812]
+   /T (Multiline text field - Q 1)
+   /FT /Tx /V (Several words that do not fit on one line wrap between the words when they reach the right edge of the field.) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 4096 /Q 1 >>
+endobj
+
+228 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 672 610 812]
+   /T (Multiline text field - Q 2)
+   /FT /Tx /V (Several words that do not fit on one line wrap between the words when they reach the right edge of the field.) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 4096 /Q 2 >>
+endobj
+
+229 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 672 810 812]
+   /T (Multiline text field - Line breaks)
+   /FT /Tx /V (One\nTwo\rThree\r\n\r\nFive) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 4096 >>
+endobj
+
+230 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 472 210 612]
+   /T (Multiline text field - Auto size, short value)
+   /FT /Tx /V (Short value) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 0 Tf 0 g) /Ff 4096 >>
+endobj
+
+231 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 472 410 612]
+   /T (Multiline text field - Auto size, long value)
+   /FT /Tx /V (Several words that do not fit on one line wrap between the words when they reach the right edge of the field. Several words that do not fit on one line wrap between the words when they reach the right edge of the field. Several words that do not fit on one line wrap between the words when they reach the right edge of the field. Several words that do not fit on one line wrap between the words when they reach the right edge of the field. Several words that do not fit on one line wrap between the words when they reach the right edge of the field. ) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 0 Tf 0 g) /Ff 4096 >>
+endobj
+
+232 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 512 610 612]
+   /T (Multiline text field - Too many lines)
+   /FT /Tx /V (Several words that do not fit on one line wrap between the words when they reach the right edge of the field. Several words that do not fit on one line wrap between the words when they reach the right edge of the field. Several words that do not fit on one line wrap between the words when they reach the right edge of the field. Several words that do not fit on one line wrap between the words when they reach the right edge of the field. ) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 4096 >>
+endobj
+
+233 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 472 810 612]
+   /T (Multiline text field - Long word)
+   /FT /Tx /V (A_word_without_any_spaces_that_is_wider_than_the_field) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 4096 >>
+endobj
+
+234 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 272 210 412]
+   /T (Multiline text field - TL 24)
+   /FT /Tx /V (Several words that do not fit on one line wrap between the words when they reach the right edge of the field.) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 24 TL 0 g) /Ff 4096 >>
+endobj
+
+235 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 272 410 412]
+   /T (Multiline text field - Font size 8, TiRo)
+   /FT /Tx /V (Several words that do not fit on one line wrap between the words when they reach the right edge of the field.) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/TiRo 8 Tf 0 g) /Ff 4096 >>
+endobj
+
+236 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 272 610 412]
+   /T (Multiline text field - Border W 3)
+   /FT /Tx /V (Several words that do not fit on one line wrap between the words when they reach the right edge of the field.) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 4096 /BS << /S /S /W 3 >> >>
+endobj
+
+237 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 272 810 412]
+   /T (Multiline text field - Beveled, W 3)
+   /FT /Tx /V (Several words that do not fit on one line wrap between the words when they reach the right edge of the field.) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 4096 /BS << /S /B /W 3 >> >>
+endobj
+
+238 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 72 210 212]
+   /T (Multiline text field - UTF-16)
+   /FT /Tx /V <FEFF0397002003B303C103AE03B303BF03C103B7002003B103BB03B503C003BF03CD002E00200411044B0441044204400430044F0020043B0438044104300020043F0440044B043304300435044200200447043504400435043700200441043E04310430043A0443002E> /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 4096 >>
+endobj
+
+239 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 72 410 212]
+   /T (Multiline text field - V as a stream)
+   /FT /Tx /V 21 0 R /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 4096 >>
+endobj
+
+240 0 obj
+<< /Type /Page /Parent 9 0 R /MediaBox [0 0 840 840] /Contents 241 0 R
+   /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >>
+   /Annots [
+      226 0 R 227 0 R 228 0 R 229 0 R 230 0 R 231 0 R 232 0 R 233 0 R 234 0 R 235 0 R
+      236 0 R 237 0 R 238 0 R 239 0 R
+   ] >>
+endobj
+
+241 0 obj
+<<  /Length 1822 >>
+stream
+0.85 G 0.5 w
+20 20 m 20 820 l S
+220 20 m 220 820 l S
+420 20 m 420 820 l S
+620 20 m 620 820 l S
+820 20 m 820 820 l S
+20 20 m 820 20 l S
+20 220 m 820 220 l S
+20 420 m 820 420 l S
+20 620 m 820 620 l S
+20 820 m 820 820 l S
+BT 0 g /F2 9 Tf 20 826 Td (6. Multiline text field) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 643 Td (Wrapping) Tj /F1 6.5 Tf T* (Lines wrapped between words, from the top down.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 643 Td (Q 1) Tj /F1 6.5 Tf T* (Every line centered.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 643 Td (Q 2) Tj /F1 6.5 Tf T* (Every line at the right.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 643 Td (Line breaks) Tj /F1 6.5 Tf T* (Five lines, the fourth empty: LF, CR and CR LF each) Tj T* (break once.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (Auto size, short value) Tj /F1 6.5 Tf T* (Check the largest size used.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 443 Td (Auto size, long value) Tj /F1 6.5 Tf T* (Smaller, the whole value fits.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 443 Td (Too many lines) Tj /F1 6.5 Tf T* (Clipped at the bottom, inside the border.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 443 Td (Long word) Tj /F1 6.5 Tf T* (Check: broken at the right edge, or clipped.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (TL 24) Tj /F1 6.5 Tf T* (Check whether the leading is applied.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 243 Td (Font size 8, TiRo) Tj /F1 6.5 Tf T* (Small Times text.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 243 Td (Border W 3) Tj /F1 6.5 Tf T* (The padding grows with the border.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 243 Td (Beveled, W 3) Tj /F1 6.5 Tf T* (The text starts after the bevel.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 43 Td (UTF-16) Tj /F1 6.5 Tf T* (Greek and Cyrillic text wrapped, from a fallback font.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 43 Td (V as a stream) Tj /F1 6.5 Tf T* (The text of the stream.) Tj ET
+endstream
+endobj
+
+% Page 7: Combo box
+
+242 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 788 210 812]
+   /T (Combo box - V)
+   /FT /Ch /Ff 131072 /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /V (Banana) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+243 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 788 410 812]
+   /T (Combo box - Export values)
+   /FT /Ch /Ff 131072 /Opt [[(a) (Apple)] [(b) (Banana)] [(c) (Cherry)]] /V (b) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+244 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 788 610 812]
+   /T (Combo box - Q 1)
+   /FT /Ch /Ff 131072 /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /V (Banana) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Q 1 >>
+endobj
+
+245 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 788 810 812]
+   /T (Combo box - Q 2)
+   /FT /Ch /Ff 131072 /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /V (Banana) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Q 2 >>
+endobj
+
+246 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 688 210 712]
+   /T (Combo box - No V)
+   /FT /Ch /Ff 131072 /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+247 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 688 410 712]
+   /T (Combo box - Editable, value not in Opt)
+   /FT /Ch /Ff 393216 /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /V (Mango) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+248 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 688 610 712]
+   /T (Combo box - Auto size)
+   /FT /Ch /Ff 131072 /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /V (Banana) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 0 Tf 0 g) >>
+endobj
+
+249 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 688 810 712]
+   /T (Combo box - Long value)
+   /FT /Ch /Ff 131072 /Opt [(A value that is much longer than its field is wide)] /V (A value that is much longer than its field is wide) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+250 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 588 210 612]
+   /T (Combo box - Color and font)
+   /FT /Ch /Ff 131072 /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /V (Banana) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/TiRo 12 Tf 1 0 0 rg) >>
+endobj
+
+251 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 588 410 612]
+   /T (Combo box - UTF-16 option)
+   /FT /Ch /Ff 131072 /Opt [<FEFF039C03AE03BB03BF> (Banana)] /V <FEFF039C03AE03BB03BF> /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+252 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 582 610 612]
+   /T (Combo box - Beveled)
+   /FT /Ch /Ff 131072 /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /V (Banana) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /BS << /S /B /W 2 >> >>
+endobj
+
+253 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 582 810 612]
+   /T (Combo box - Inset)
+   /FT /Ch /Ff 131072 /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /V (Banana) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /BS << /S /I /W 2 >> >>
+endobj
+
+254 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 488 210 512]
+   /T (Combo box - No MK)
+   /FT /Ch /Ff 131072 /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /V (Banana) /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+255 0 obj
+<< /Type /Page /Parent 9 0 R /MediaBox [0 0 840 840] /Contents 256 0 R
+   /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >>
+   /Annots [
+      242 0 R 243 0 R 244 0 R 245 0 R 246 0 R 247 0 R 248 0 R 249 0 R 250 0 R 251 0 R
+      252 0 R 253 0 R 254 0 R
+   ] >>
+endobj
+
+256 0 obj
+<<  /Length 1569 >>
+stream
+0.85 G 0.5 w
+20 20 m 20 820 l S
+220 20 m 220 820 l S
+420 20 m 420 820 l S
+620 20 m 620 820 l S
+820 20 m 820 820 l S
+20 20 m 820 20 l S
+20 120 m 820 120 l S
+20 220 m 820 220 l S
+20 320 m 820 320 l S
+20 420 m 820 420 l S
+20 520 m 820 520 l S
+20 620 m 820 620 l S
+20 720 m 820 720 l S
+20 820 m 820 820 l S
+BT 0 g /F2 9 Tf 20 826 Td (7. Combo box) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 743 Td (V) Tj /F1 6.5 Tf T* (Banana at the left; check for a drop-down arrow.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 743 Td (Export values) Tj /F1 6.5 Tf T* (Banana, not b.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 743 Td (Q 1) Tj /F1 6.5 Tf T* (Centered.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 743 Td (Q 2) Tj /F1 6.5 Tf T* (At the right.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 643 Td (No V) Tj /F1 6.5 Tf T* (Empty box.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 643 Td (Editable, value not in Opt) Tj /F1 6.5 Tf T* (Mango.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 643 Td (Auto size) Tj /F1 6.5 Tf T* (The size follows the height of the field.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 643 Td (Long value) Tj /F1 6.5 Tf T* (Clipped at the right.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 543 Td (Color and font) Tj /F1 6.5 Tf T* (Red Times.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 543 Td (UTF-16 option) Tj /F1 6.5 Tf T* (Greek text, from a fallback font.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 543 Td (Beveled) Tj /F1 6.5 Tf T* (The text starts after the bevel.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 543 Td (Inset) Tj /F1 6.5 Tf T* (The text starts after the inset.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (No MK) Tj /F1 6.5 Tf T* (Text only.) Tj ET
+endstream
+endobj
+
+% Page 8: List box
+
+257 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 672 210 812]
+   /T (List box - No V)
+   /FT /Ch /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+258 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 672 410 812]
+   /T (List box - V)
+   /FT /Ch /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /V (Banana) /I [1] >>
+endobj
+
+259 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 672 610 812]
+   /T (List box - V without I)
+   /FT /Ch /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /V (Banana) >>
+endobj
+
+260 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 672 810 812]
+   /T (List box - Multiple selection)
+   /FT /Ch /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 2097152 /V [(Banana) (Date)] /I [1 3] >>
+endobj
+
+261 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 472 210 612]
+   /T (List box - Export values)
+   /FT /Ch /Opt [[(a) (Apple)] [(b) (Banana)] [(c) (Cherry)]] /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /V (b) /I [1] >>
+endobj
+
+262 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 542 410 612]
+   /T (List box - TI 3)
+   /FT /Ch /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /TI 3 >>
+endobj
+
+263 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 542 610 612]
+   /T (List box - TI 3, selection above)
+   /FT /Ch /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /TI 3 /V (Banana) /I [1] >>
+endobj
+
+264 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 552 810 612]
+   /T (List box - Too many options)
+   /FT /Ch /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+265 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 272 210 412]
+   /T (List box - Q 1)
+   /FT /Ch /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Q 1 /V (Banana) /I [1] >>
+endobj
+
+266 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 272 410 412]
+   /T (List box - Q 2)
+   /FT /Ch /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Q 2 /V (Banana) /I [1] >>
+endobj
+
+267 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 272 610 412]
+   /T (List box - Auto size)
+   /FT /Ch /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 0 Tf 0 g) /V (Banana) /I [1] >>
+endobj
+
+268 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 272 810 412]
+   /T (List box - Color and font)
+   /FT /Ch /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/TiRo 10 Tf 1 0 0 rg) /V (Banana) /I [1] >>
+endobj
+
+269 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 72 210 212]
+   /T (List box - Beveled, W 3)
+   /FT /Ch /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /V (Banana) /I [1] /BS << /S /B /W 3 >> >>
+endobj
+
+270 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 72 410 212]
+   /T (List box - Inset, W 3)
+   /FT /Ch /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /V (Banana) /I [1] /BS << /S /I /W 3 >> >>
+endobj
+
+271 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 72 610 212]
+   /T (List box - Same export value twice)
+   /FT /Ch /Opt [[(x) (First)] [(x) (Second)] [(y) (Third)]] /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /V (x) /I [1] >>
+endobj
+
+272 0 obj
+<< /Type /Page /Parent 9 0 R /MediaBox [0 0 840 840] /Contents 273 0 R
+   /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >>
+   /Annots [
+      257 0 R 258 0 R 259 0 R 260 0 R 261 0 R 262 0 R 263 0 R 264 0 R 265 0 R 266 0 R
+      267 0 R 268 0 R 269 0 R 270 0 R 271 0 R
+   ] >>
+endobj
+
+273 0 obj
+<<  /Length 1855 >>
+stream
+0.85 G 0.5 w
+20 20 m 20 820 l S
+220 20 m 220 820 l S
+420 20 m 420 820 l S
+620 20 m 620 820 l S
+820 20 m 820 820 l S
+20 20 m 820 20 l S
+20 220 m 820 220 l S
+20 420 m 820 420 l S
+20 620 m 820 620 l S
+20 820 m 820 820 l S
+BT 0 g /F2 9 Tf 20 826 Td (8. List box) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 643 Td (No V) Tj /F1 6.5 Tf T* (All options from the top, nothing selected.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 643 Td (V) Tj /F1 6.5 Tf T* (Banana on a selection background.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 643 Td (V without I) Tj /F1 6.5 Tf T* (Banana selected.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 643 Td (Multiple selection) Tj /F1 6.5 Tf T* (Banana and Date selected.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (Export values) Tj /F1 6.5 Tf T* (Apple, Banana, Cherry; Banana selected.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 443 Td (TI 3) Tj /F1 6.5 Tf T* (Starts at Date.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 443 Td (TI 3, selection above) Tj /F1 6.5 Tf T* (Starts at Date, no selection visible.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 443 Td (Too many options) Tj /F1 6.5 Tf T* (Clipped at the bottom, inside the border.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (Q 1) Tj /F1 6.5 Tf T* (Every option centered.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 243 Td (Q 2) Tj /F1 6.5 Tf T* (Every option at the right.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 243 Td (Auto size) Tj /F1 6.5 Tf T* (Check the size.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 243 Td (Color and font) Tj /F1 6.5 Tf T* (Red Times of 10; check the color of the selected option.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 43 Td (Beveled, W 3) Tj /F1 6.5 Tf T* (The options start after the bevel.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 43 Td (Inset, W 3) Tj /F1 6.5 Tf T* (The options start after the inset.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 43 Td (Same export value twice) Tj /F1 6.5 Tf T* (Only the second option selected, from I.) Tj ET
+endstream
+endobj
+
+% Page 9: Push button
+
+274 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 782 210 812]
+   /T (Push button - CA)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Button) >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+275 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 782 410 812]
+   /T (Push button - No CA)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+276 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 782 610 812]
+   /T (Push button - Beveled)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Button) >> /DA (/Helv 12 Tf 0 g) /BS << /S /B /W 2 >> >>
+endobj
+
+277 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 782 810 812]
+   /T (Push button - Inset)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Button) >> /DA (/Helv 12 Tf 0 g) /BS << /S /I /W 2 >> >>
+endobj
+
+278 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 682 210 712]
+   /T (Push button - Dashed)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Button) >> /DA (/Helv 12 Tf 0 g) /BS << /S /D /W 1 >> >>
+endobj
+
+279 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 682 410 712]
+   /T (Push button - Underline)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Button) >> /DA (/Helv 12 Tf 0 g) /BS << /S /U /W 2 >> >>
+endobj
+
+280 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 682 610 712]
+   /T (Push button - Auto size)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Button) >> /DA (/Helv 0 Tf 0 g)  >>
+endobj
+
+281 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 682 810 712]
+   /T (Push button - Auto size, long caption)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (A value that is much longer than its field is wide) >> /DA (/Helv 0 Tf 0 g)  >>
+endobj
+
+282 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 582 210 612]
+   /T (Push button - Long caption)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (A value that is much longer than its field is wide) >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+283 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 568 410 612]
+   /T (Push button - Line break)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (First\nSecond) >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+284 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 582 610 612]
+   /T (Push button - Color and font)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0.5] /BG [0 0 1] /CA (Button) >> /DA (/TiBo 12 Tf 1 g) /BS << /S /B /W 2 >> >>
+endobj
+
+285 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 582 810 612]
+   /T (Push button - UTF-16)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA <FEFF039A03BF03C503BC03C003AF0020041A043D043E043F043A0430> >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+286 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 482 210 512]
+   /T (Push button - No MK)
+   /FT /Btn /Ff 65536 /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+287 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 482 410 512]
+   /T (Push button - Caption without colors)
+   /FT /Btn /Ff 65536 /MK << /CA (Button) >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+288 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 482 610 512]
+   /T (Push button - RC and AC, H P)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Normal) /RC (Over) /AC (Down) >> /DA (/Helv 12 Tf 0 g) /H /P /BS << /S /B /W 2 >> >>
+endobj
+
+289 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 482 810 512]
+   /T (Push button - H N)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (H None) >> /DA (/Helv 12 Tf 0 g) /H /N >>
+endobj
+
+290 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 382 210 412]
+   /T (Push button - H I)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (H Invert) >> /DA (/Helv 12 Tf 0 g) /H /I >>
+endobj
+
+291 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 382 410 412]
+   /T (Push button - No H)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (No H) >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+292 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 382 610 412]
+   /T (Push button - H O)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (H Outline) >> /DA (/Helv 12 Tf 0 g) /H /O >>
+endobj
+
+293 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 382 810 412]
+   /T (Push button - H P, no AC)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (H Push) >> /DA (/Helv 12 Tf 0 g) /H /P /BS << /S /B /W 2 >> >>
+endobj
+
+294 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 282 210 312]
+   /T (Push button - H T)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (H Toggle) >> /DA (/Helv 12 Tf 0 g) /H /T /BS << /S /B /W 2 >> >>
+endobj
+
+295 0 obj
+<< /Type /Page /Parent 9 0 R /MediaBox [0 0 840 840] /Contents 296 0 R
+   /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >>
+   /Annots [
+      274 0 R 275 0 R 276 0 R 277 0 R 278 0 R 279 0 R 280 0 R 281 0 R 282 0 R 283 0 R
+      284 0 R 285 0 R 286 0 R 287 0 R 288 0 R 289 0 R 290 0 R 291 0 R 292 0 R 293 0 R
+      294 0 R
+   ] >>
+endobj
+
+296 0 obj
+<<  /Length 2429 >>
+stream
+0.85 G 0.5 w
+20 20 m 20 820 l S
+220 20 m 220 820 l S
+420 20 m 420 820 l S
+620 20 m 620 820 l S
+820 20 m 820 820 l S
+20 20 m 820 20 l S
+20 120 m 820 120 l S
+20 220 m 820 220 l S
+20 320 m 820 320 l S
+20 420 m 820 420 l S
+20 520 m 820 520 l S
+20 620 m 820 620 l S
+20 720 m 820 720 l S
+20 820 m 820 820 l S
+BT 0 g /F2 9 Tf 20 826 Td (9. Push button) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 743 Td (CA) Tj /F1 6.5 Tf T* (Caption centered both ways.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 743 Td (No CA) Tj /F1 6.5 Tf T* (Background and border only.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 743 Td (Beveled) Tj /F1 6.5 Tf T* (Beveled, caption centered.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 743 Td (Inset) Tj /F1 6.5 Tf T* (Inset, caption centered.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 643 Td (Dashed) Tj /F1 6.5 Tf T* (Dashed border.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 643 Td (Underline) Tj /F1 6.5 Tf T* (Line along the bottom.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 643 Td (Auto size) Tj /F1 6.5 Tf T* (Check the size.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 643 Td (Auto size, long caption) Tj /F1 6.5 Tf T* (Smaller, the whole caption fits.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 543 Td (Long caption) Tj /F1 6.5 Tf T* (Check: clipped, wrapped or cut at both sides.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 543 Td (Line break) Tj /F1 6.5 Tf T* (Check: one or two lines.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 543 Td (Color and font) Tj /F1 6.5 Tf T* (White Times bold on blue.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 543 Td (UTF-16) Tj /F1 6.5 Tf T* (Greek and Cyrillic text, from a fallback font.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (No MK) Tj /F1 6.5 Tf T* (Nothing drawn.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 443 Td (Caption without colors) Tj /F1 6.5 Tf T* (Caption only.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 443 Td (RC and AC, H P) Tj /F1 6.5 Tf T* (Normal; Over on hover; Down while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 443 Td (H N) Tj /F1 6.5 Tf T* (No change while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 343 Td (H I) Tj /F1 6.5 Tf T* (Colors inverted while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 343 Td (No H) Tj /F1 6.5 Tf T* (The same as H I: Invert is the default.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 343 Td (H O) Tj /F1 6.5 Tf T* (Border inverted while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 343 Td (H P, no AC) Tj /F1 6.5 Tf T* (Looks pushed in while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (H T) Tj /F1 6.5 Tf T* (The same as H P.) Tj ET
+endstream
+endobj
+
+% Page 10: Push button icon
+
+297 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 760 210 812]
+   /T (Push button icon - No TP)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R  >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+298 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 760 410 812]
+   /T (Push button icon - TP 1)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R /TP 1 >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+299 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 760 610 812]
+   /T (Push button icon - TP 2)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R /TP 2 >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+300 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 760 810 812]
+   /T (Push button icon - TP 3)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R /TP 3 >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+301 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 660 210 712]
+   /T (Push button icon - TP 4)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R /TP 4 >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+302 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 660 410 712]
+   /T (Push button icon - TP 5)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R /TP 5 >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+303 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 660 610 712]
+   /T (Push button icon - TP 6)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R /TP 6 >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+304 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 660 810 712]
+   /T (Push button icon - SW A)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R /TP 1 /IF << /SW /A >> >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+305 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 560 210 612]
+   /T (Push button icon - SW N)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R /TP 1 /IF << /SW /N >> >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+306 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 560 410 612]
+   /T (Push button icon - SW B, smaller icon)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R /TP 1 /IF << /SW /B >> >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+307 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 560 610 612]
+   /T (Push button icon - SW B, bigger icon)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /I 23 0 R /TP 1 /IF << /SW /B >> >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+308 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 560 810 612]
+   /T (Push button icon - SW S, smaller icon)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R /TP 1 /IF << /SW /S >> >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+309 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 460 210 512]
+   /T (Push button icon - SW S, bigger icon)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /I 23 0 R /TP 1 /IF << /SW /S >> >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+310 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 460 410 512]
+   /T (Push button icon - SW N, bigger icon)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /I 23 0 R /TP 1 /IF << /SW /N >> >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+311 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 460 610 512]
+   /T (Push button icon - S A)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R /TP 1 /IF << /S /A >> >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+312 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 460 810 512]
+   /T (Push button icon - S P)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R /TP 1 /IF << /S /P >> >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+313 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 360 210 412]
+   /T (Push button icon - A [0 0])
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R /TP 1 /IF << /A [0 0] >> >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+314 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 360 410 412]
+   /T (Push button icon - A [1 1])
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R /TP 1 /IF << /A [1 1] >> >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+315 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 360 610 412]
+   /T (Push button icon - SW N, A [0 0])
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R /TP 1 /IF << /SW /N /A [0 0] >> >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+316 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 360 810 412]
+   /T (Push button icon - SW N, A [1 1])
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R /TP 1 /IF << /SW /N /A [1 1] >> >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+317 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 260 210 312]
+   /T (Push button icon - FB true, W 3)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R /TP 1 /IF << /FB true >> >> /DA (/Helv 12 Tf 0 g) /BS << /S /S /W 3 >> >>
+endobj
+
+318 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 260 410 312]
+   /T (Push button icon - FB false, W 3)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R /TP 1 /IF << /FB false >> >> /DA (/Helv 12 Tf 0 g) /BS << /S /S /W 3 >> >>
+endobj
+
+319 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 260 610 312]
+   /T (Push button icon - RI and IX, H P)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R /TP 1 /RI 24 0 R /IX 25 0 R >> /DA (/Helv 12 Tf 0 g) /H /P >>
+endobj
+
+320 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 260 810 312]
+   /T (Push button icon - Beveled)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Caption) /I 22 0 R /TP 1 >> /DA (/Helv 12 Tf 0 g) /BS << /S /B /W 3 >> >>
+endobj
+
+321 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 160 210 212]
+   /T (Push button icon - Icon with a Matrix)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /I 26 0 R /TP 1 >> /DA (/Helv 12 Tf 0 g)  >>
+endobj
+
+322 0 obj
+<< /Type /Page /Parent 9 0 R /MediaBox [0 0 840 840] /Contents 323 0 R
+   /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >>
+   /Annots [
+      297 0 R 298 0 R 299 0 R 300 0 R 301 0 R 302 0 R 303 0 R 304 0 R 305 0 R 306 0 R
+      307 0 R 308 0 R 309 0 R 310 0 R 311 0 R 312 0 R 313 0 R 314 0 R 315 0 R 316 0 R
+      317 0 R 318 0 R 319 0 R 320 0 R 321 0 R
+   ] >>
+endobj
+
+323 0 obj
+<<  /Length 3033 >>
+stream
+0.85 G 0.5 w
+20 20 m 20 820 l S
+220 20 m 220 820 l S
+420 20 m 420 820 l S
+620 20 m 620 820 l S
+820 20 m 820 820 l S
+20 20 m 820 20 l S
+20 120 m 820 120 l S
+20 220 m 820 220 l S
+20 320 m 820 320 l S
+20 420 m 820 420 l S
+20 520 m 820 520 l S
+20 620 m 820 620 l S
+20 720 m 820 720 l S
+20 820 m 820 820 l S
+BT 0 g /F2 9 Tf 20 826 Td (10. Push button icon) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 743 Td (No TP) Tj /F1 6.5 Tf T* (Caption only: TP 0 is the default.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 743 Td (TP 1) Tj /F1 6.5 Tf T* (Icon only: a blue square with a yellow left half.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 743 Td (TP 2) Tj /F1 6.5 Tf T* (Caption below the icon.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 743 Td (TP 3) Tj /F1 6.5 Tf T* (Caption above the icon.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 643 Td (TP 4) Tj /F1 6.5 Tf T* (Caption at the right of the icon.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 643 Td (TP 5) Tj /F1 6.5 Tf T* (Caption at the left of the icon.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 643 Td (TP 6) Tj /F1 6.5 Tf T* (Caption over the icon.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 643 Td (SW A) Tj /F1 6.5 Tf T* (Always scaled: the icon fills the height.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 543 Td (SW N) Tj /F1 6.5 Tf T* (Never scaled: 20 points wide.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 543 Td (SW B, smaller icon) Tj /F1 6.5 Tf T* (Scaled only when bigger than the button: stays at 20.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 543 Td (SW B, bigger icon) Tj /F1 6.5 Tf T* (Scaled down to the button.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 543 Td (SW S, smaller icon) Tj /F1 6.5 Tf T* (Scaled up to the button.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (SW S, bigger icon) Tj /F1 6.5 Tf T* (Not scaled, clipped by the button.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 443 Td (SW N, bigger icon) Tj /F1 6.5 Tf T* (Not scaled, clipped by the button.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 443 Td (S A) Tj /F1 6.5 Tf T* (Anamorphic: the icon stretched over the whole button.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 443 Td (S P) Tj /F1 6.5 Tf T* (Proportional: the icon stays square.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 343 Td (A [0 0]) Tj /F1 6.5 Tf T* (Icon at the left.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 343 Td (A [1 1]) Tj /F1 6.5 Tf T* (Icon at the right.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 343 Td (SW N, A [0 0]) Tj /F1 6.5 Tf T* (Unscaled icon at the bottom left.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 343 Td (SW N, A [1 1]) Tj /F1 6.5 Tf T* (Unscaled icon at the top right.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (FB true, W 3) Tj /F1 6.5 Tf T* (Icon scaled to the whole Rect, ignoring the border.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 243 Td (FB false, W 3) Tj /F1 6.5 Tf T* (Icon scaled to the area inside the border.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 243 Td (RI and IX, H P) Tj /F1 6.5 Tf T* (Square; red on hover, green while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 243 Td (Beveled) Tj /F1 6.5 Tf T* (Icon inside the bevel.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 143 Td (Icon with a Matrix) Tj /F1 6.5 Tf T* (The icon turned: the yellow half at the bottom.) Tj ET
+endstream
+endobj
+
+% Page 11: Rotation
+
+324 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 772 170 812]
+   /T (Rotation - Text field, R 0)
+   /FT /Tx /V (Rotated) /DA (/Helv 12 Tf 0 g) /MK << /R 0 /BC [0 0 0] /BG [0.9 0.95 1] >> /BS << /S /B /W 2 >> >>
+endobj
+
+325 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 772 370 812]
+   /T (Rotation - Multiline, R 0)
+   /FT /Tx /Ff 4096 /V (Several words that wrap) /DA (/Helv 12 Tf 0 g) /MK << /R 0 /BC [0 0 0] /BG [0.9 0.95 1] >> >>
+endobj
+
+326 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 772 570 812]
+   /T (Rotation - Comb, R 0)
+   /FT /Tx /Ff 16777216 /MaxLen 6 /V (ABCD) /DA (/Helv 12 Tf 0 g) /MK << /R 0 /BC [0 0 0] /BG [0.9 0.95 1] >> >>
+endobj
+
+327 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 782 660 812]
+   /T (Rotation - Buttons, R 0 1)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /R 0 /BC [0 0 0] /BG [0.9 0.95 1] /CA (4) >> >>
+endobj
+
+328 0 obj
+<< /T (Rotation - Buttons, R 0 2)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 0 Tf 0 g)
+   /Kids [329 0 R] >>
+endobj
+
+329 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [680 782 710 812]
+   /Parent 328 0 R
+   /AS /One /MK << /R 0 /BC [0 0 0] /BG [0.9 0.95 1] /CA (l) >> /BS << /S /I /W 2 >> >>
+endobj
+
+330 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [730 772 810 812]
+   /T (Rotation - Buttons, R 0 3)
+   /FT /Btn /Ff 65536 /DA (/Helv 12 Tf 0 g) /MK << /R 0 /BC [0 0 0] /BG [0.9 0.95 1] /CA (Push) /I 22 0 R /TP 4 >> >>
+endobj
+
+331 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 472 70 612]
+   /T (Rotation - Text field, R 90)
+   /FT /Tx /V (Rotated) /DA (/Helv 12 Tf 0 g) /MK << /R 90 /BC [0 0 0] /BG [0.9 0.95 1] >> /BS << /S /B /W 2 >> >>
+endobj
+
+332 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 472 270 612]
+   /T (Rotation - Multiline, R 90)
+   /FT /Tx /Ff 4096 /V (Several words that wrap) /DA (/Helv 12 Tf 0 g) /MK << /R 90 /BC [0 0 0] /BG [0.9 0.95 1] >> >>
+endobj
+
+333 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 472 470 612]
+   /T (Rotation - Comb, R 90)
+   /FT /Tx /Ff 16777216 /MaxLen 6 /V (ABCD) /DA (/Helv 12 Tf 0 g) /MK << /R 90 /BC [0 0 0] /BG [0.9 0.95 1] >> >>
+endobj
+
+334 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 582 660 612]
+   /T (Rotation - Buttons, R 90 1)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /R 90 /BC [0 0 0] /BG [0.9 0.95 1] /CA (4) >> >>
+endobj
+
+335 0 obj
+<< /T (Rotation - Buttons, R 90 2)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 0 Tf 0 g)
+   /Kids [336 0 R] >>
+endobj
+
+336 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [680 582 710 612]
+   /Parent 335 0 R
+   /AS /One /MK << /R 90 /BC [0 0 0] /BG [0.9 0.95 1] /CA (l) >> /BS << /S /I /W 2 >> >>
+endobj
+
+337 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [730 532 770 612]
+   /T (Rotation - Buttons, R 90 3)
+   /FT /Btn /Ff 65536 /DA (/Helv 12 Tf 0 g) /MK << /R 90 /BC [0 0 0] /BG [0.9 0.95 1] /CA (Push) /I 22 0 R /TP 4 >> >>
+endobj
+
+338 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 372 170 412]
+   /T (Rotation - Text field, R 180)
+   /FT /Tx /V (Rotated) /DA (/Helv 12 Tf 0 g) /MK << /R 180 /BC [0 0 0] /BG [0.9 0.95 1] >> /BS << /S /B /W 2 >> >>
+endobj
+
+339 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 372 370 412]
+   /T (Rotation - Multiline, R 180)
+   /FT /Tx /Ff 4096 /V (Several words that wrap) /DA (/Helv 12 Tf 0 g) /MK << /R 180 /BC [0 0 0] /BG [0.9 0.95 1] >> >>
+endobj
+
+340 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 372 570 412]
+   /T (Rotation - Comb, R 180)
+   /FT /Tx /Ff 16777216 /MaxLen 6 /V (ABCD) /DA (/Helv 12 Tf 0 g) /MK << /R 180 /BC [0 0 0] /BG [0.9 0.95 1] >> >>
+endobj
+
+341 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 382 660 412]
+   /T (Rotation - Buttons, R 180 1)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /R 180 /BC [0 0 0] /BG [0.9 0.95 1] /CA (4) >> >>
+endobj
+
+342 0 obj
+<< /T (Rotation - Buttons, R 180 2)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 0 Tf 0 g)
+   /Kids [343 0 R] >>
+endobj
+
+343 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [680 382 710 412]
+   /Parent 342 0 R
+   /AS /One /MK << /R 180 /BC [0 0 0] /BG [0.9 0.95 1] /CA (l) >> /BS << /S /I /W 2 >> >>
+endobj
+
+344 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [730 372 810 412]
+   /T (Rotation - Buttons, R 180 3)
+   /FT /Btn /Ff 65536 /DA (/Helv 12 Tf 0 g) /MK << /R 180 /BC [0 0 0] /BG [0.9 0.95 1] /CA (Push) /I 22 0 R /TP 4 >> >>
+endobj
+
+345 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 72 70 212]
+   /T (Rotation - Text field, R 270)
+   /FT /Tx /V (Rotated) /DA (/Helv 12 Tf 0 g) /MK << /R 270 /BC [0 0 0] /BG [0.9 0.95 1] >> /BS << /S /B /W 2 >> >>
+endobj
+
+346 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 72 270 212]
+   /T (Rotation - Multiline, R 270)
+   /FT /Tx /Ff 4096 /V (Several words that wrap) /DA (/Helv 12 Tf 0 g) /MK << /R 270 /BC [0 0 0] /BG [0.9 0.95 1] >> >>
+endobj
+
+347 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 72 470 212]
+   /T (Rotation - Comb, R 270)
+   /FT /Tx /Ff 16777216 /MaxLen 6 /V (ABCD) /DA (/Helv 12 Tf 0 g) /MK << /R 270 /BC [0 0 0] /BG [0.9 0.95 1] >> >>
+endobj
+
+348 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 182 660 212]
+   /T (Rotation - Buttons, R 270 1)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /R 270 /BC [0 0 0] /BG [0.9 0.95 1] /CA (4) >> >>
+endobj
+
+349 0 obj
+<< /T (Rotation - Buttons, R 270 2)
+   /FT /Btn /Ff 49152 /V /One /DA (/ZaDb 0 Tf 0 g)
+   /Kids [350 0 R] >>
+endobj
+
+350 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [680 182 710 212]
+   /Parent 349 0 R
+   /AS /One /MK << /R 270 /BC [0 0 0] /BG [0.9 0.95 1] /CA (l) >> /BS << /S /I /W 2 >> >>
+endobj
+
+351 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [730 132 770 212]
+   /T (Rotation - Buttons, R 270 3)
+   /FT /Btn /Ff 65536 /DA (/Helv 12 Tf 0 g) /MK << /R 270 /BC [0 0 0] /BG [0.9 0.95 1] /CA (Push) /I 22 0 R /TP 4 >> >>
+endobj
+
+352 0 obj
+<< /Type /Page /Parent 9 0 R /MediaBox [0 0 840 840] /Contents 353 0 R
+   /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >>
+   /Annots [
+      324 0 R 325 0 R 326 0 R 327 0 R 329 0 R 330 0 R 331 0 R 332 0 R 333 0 R 334 0 R
+      336 0 R 337 0 R 338 0 R 339 0 R 340 0 R 341 0 R 343 0 R 344 0 R 345 0 R 346 0 R
+      347 0 R 348 0 R 350 0 R 351 0 R
+   ] >>
+endobj
+
+353 0 obj
+<<  /Length 1979 >>
+stream
+0.85 G 0.5 w
+20 20 m 20 820 l S
+220 20 m 220 820 l S
+420 20 m 420 820 l S
+620 20 m 620 820 l S
+820 20 m 820 820 l S
+20 20 m 820 20 l S
+20 220 m 820 220 l S
+20 420 m 820 420 l S
+20 620 m 820 620 l S
+20 820 m 820 820 l S
+BT 0 g /F2 9 Tf 20 826 Td (11. Rotation) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 643 Td (Text field, R 0) Tj /F1 6.5 Tf T* (Text not turned.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 643 Td (Multiline, R 0) Tj /F1 6.5 Tf T* (Wrapped along the width.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 643 Td (Comb, R 0) Tj /F1 6.5 Tf T* (Cells along the width.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 643 Td (Buttons, R 0) Tj /F1 6.5 Tf T* (Nothing turned.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (Text field, R 90) Tj /F1 6.5 Tf T* (Text turned 90 degrees counterclockwise.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 443 Td (Multiline, R 90) Tj /F1 6.5 Tf T* (Wrapped along the turned width.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 443 Td (Comb, R 90) Tj /F1 6.5 Tf T* (Cells along the turned width.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 443 Td (Buttons, R 90) Tj /F1 6.5 Tf T* (The marks and the caption turned.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (Text field, R 180) Tj /F1 6.5 Tf T* (Text turned 180 degrees counterclockwise.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 243 Td (Multiline, R 180) Tj /F1 6.5 Tf T* (Wrapped along the turned width.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 243 Td (Comb, R 180) Tj /F1 6.5 Tf T* (Cells along the turned width.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 243 Td (Buttons, R 180) Tj /F1 6.5 Tf T* (The marks and the caption turned.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 43 Td (Text field, R 270) Tj /F1 6.5 Tf T* (Text turned 270 degrees counterclockwise.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 43 Td (Multiline, R 270) Tj /F1 6.5 Tf T* (Wrapped along the turned width.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 43 Td (Comb, R 270) Tj /F1 6.5 Tf T* (Cells along the turned width.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 43 Td (Buttons, R 270) Tj /F1 6.5 Tf T* (The marks and the caption turned.) Tj ET
+endstream
+endobj
+
+% Page 12: Signature and shared features
+
+354 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 762 210 812]
+   /T (Signature and shared features - Signature, unsigned, no MK)
+   /FT /Sig >>
+endobj
+
+355 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 762 410 812]
+   /T (Signature and shared features - Signature, unsigned, BC and BG)
+   /FT /Sig /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> >>
+endobj
+
+356 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 762 610 812]
+   /T (Signature and shared features - Signature, unsigned, beveled)
+   /FT /Sig /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /BS << /S /B /W 2 >> >>
+endobj
+
+357 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 762 810 812]
+   /T (Signature and shared features - Signature with an appearance)
+   /FT /Sig /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /AP << /N 20 0 R >> >>
+endobj
+
+358 0 obj
+<< /T (Signature and shared features - Field with two widgets)
+   /FT /Tx /V (Shared) /DA (/Helv 12 Tf 0 g)
+   /Kids [359 0 R 360 0 R] >>
+endobj
+
+359 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 688 110 712]
+   /Parent 358 0 R
+   /MK << /BC [1 0 0] >> >>
+endobj
+
+360 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [130 688 210 712]
+   /Parent 358 0 R
+   /MK << /BC [0 0 1]/BG [0.8 1 0.8] >> /Q 2 >>
+endobj
+
+361 0 obj
+<< /T (Signature and shared features - DA on a separate widget)
+   /FT /Tx /V (DA) /DA (/Helv 12 Tf 0 g)
+   /Kids [362 0 R] >>
+endobj
+
+362 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 688 410 712]
+   /Parent 361 0 R
+   /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 1 0 0 rg) >>
+endobj
+
+363 0 obj
+<< /T (Signature and shared features - Inherited from the parent)
+   /FT /Tx /V (Inherited) /DA (/Helv 12 Tf 0 0 1 rg) /Q 1
+   /Kids [364 0 R] >>
+endobj
+
+364 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 688 610 712]
+   /T (Kid 1) /Parent 363 0 R
+   /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> >>
+endobj
+
+365 0 obj
+<< /T (Signature and shared features - Inherited from the grandparent)
+   /FT /Tx /V (Inherited) /DA (/Helv 12 Tf 1 0 0 rg) /Q 2
+   /Kids [366 0 R] >>
+endobj
+
+366 0 obj
+<< /T (Kid 1) /Parent 365 0 R
+   /DA (/Helv 12 Tf 0 0.6 0 rg)
+   /Kids [367 0 R] >>
+endobj
+
+367 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 688 810 712]
+   /T (Kid 1) /Parent 366 0 R
+   /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> >>
+endobj
+
+368 0 obj
+<< /T (Signature and shared features - Own value over the inherited one)
+   /FT /Tx /V (Parent) /DA (/Helv 12 Tf 0 g)
+   /Kids [369 0 R] >>
+endobj
+
+369 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 588 210 612]
+   /T (Kid 1) /Parent 368 0 R
+   /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /V (Own) >>
+endobj
+
+370 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 588 410 612]
+   /T (Signature and shared features - Appearance stream)
+   /FT /Tx /V (Text) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /AP << /N 20 0 R >> >>
+endobj
+
+371 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 588 610 612]
+   /T (Signature and shared features - Read-only)
+   /FT /Tx /V (Text) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 1 >>
+endobj
+
+372 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 588 810 612]
+   /T (Signature and shared features - Required)
+   /FT /Tx /V (Text) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 2 >>
+endobj
+
+373 0 obj
+<< /Type /Annot /Subtype /Widget
+   /Rect [30 488 210 512]
+   /T (Signature and shared features - F Hidden)
+   /FT /Tx /V (Text) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /F 2 >>
+endobj
+
+374 0 obj
+<< /Type /Annot /Subtype /Widget
+   /Rect [230 488 410 512]
+   /T (Signature and shared features - F NoView)
+   /FT /Tx /V (Text) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /F 36 >>
+endobj
+
+375 0 obj
+<< /Type /Annot /Subtype /Widget
+   /Rect [430 488 610 512]
+   /T (Signature and shared features - F 0, not printed)
+   /FT /Tx /V (Text) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /F 0 >>
+endobj
+
+376 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 488 810 512]
+   /T (Signature and shared features - Hidden layer)
+   /FT /Tx /V (Text) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /OC 27 0 R >>
+endobj
+
+377 0 obj
+<< /Type /Page /Parent 9 0 R /MediaBox [0 0 840 840] /Contents 378 0 R
+   /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >>
+   /Annots [
+      354 0 R 355 0 R 356 0 R 357 0 R 359 0 R 360 0 R 362 0 R 364 0 R 367 0 R 369 0 R
+      370 0 R 371 0 R 372 0 R 373 0 R 374 0 R 375 0 R 376 0 R
+   ] >>
+endobj
+
+378 0 obj
+<<  /Length 2325 >>
+stream
+0.85 G 0.5 w
+20 20 m 20 820 l S
+220 20 m 220 820 l S
+420 20 m 420 820 l S
+620 20 m 620 820 l S
+820 20 m 820 820 l S
+20 20 m 820 20 l S
+20 120 m 820 120 l S
+20 220 m 820 220 l S
+20 320 m 820 320 l S
+20 420 m 820 420 l S
+20 520 m 820 520 l S
+20 620 m 820 620 l S
+20 720 m 820 720 l S
+20 820 m 820 820 l S
+BT 0 g /F2 9 Tf 20 826 Td (12. Signature and shared features) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 743 Td (Signature, unsigned, no MK) Tj /F1 6.5 Tf T* (Check whether anything is drawn.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 743 Td (Signature, unsigned, BC and BG) Tj /F1 6.5 Tf T* (Background and border; check for a sign here mark.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 743 Td (Signature, unsigned, beveled) Tj /F1 6.5 Tf T* (Background and bevel.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 743 Td (Signature with an appearance) Tj /F1 6.5 Tf T* (The green stream only.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 643 Td (Field with two widgets) Tj /F1 6.5 Tf T* (The same value and own colors; check whether Q of the) Tj T* (second widget is used.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 643 Td (DA on a separate widget) Tj /F1 6.5 Tf T* (Check: red from the widget, or black from the field.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 643 Td (Inherited from the parent) Tj /F1 6.5 Tf T* (FT, V, DA and Q from the parent: blue, centered.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 643 Td (Inherited from the grandparent) Tj /F1 6.5 Tf T* (The DA of the parent replaces the red one: green, at the) Tj T* (right.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 543 Td (Own value over the inherited one) Tj /F1 6.5 Tf T* (Own, not Parent.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 543 Td (Appearance stream) Tj /F1 6.5 Tf T* (The green stream, not the value.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 543 Td (Read-only) Tj /F1 6.5 Tf T* (Drawn as any other field.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 543 Td (Required) Tj /F1 6.5 Tf T* (Drawn as any other field; Acrobat may outline it in red.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (F Hidden) Tj /F1 6.5 Tf T* (Nothing drawn.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 443 Td (F NoView) Tj /F1 6.5 Tf T* (Nothing on screen; drawn when printed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 443 Td (F 0, not printed) Tj /F1 6.5 Tf T* (Drawn on screen; nothing when printed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 443 Td (Hidden layer) Tj /F1 6.5 Tf T* (Nothing drawn.) Tj ET
+endstream
+endobj
+
+xref
+0 1
+0000000000 65535 f 
+trailer
+<< /Size 379 /Root 8 0 R >>
+startxref
+0
+%%EOF
