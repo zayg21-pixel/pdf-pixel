@@ -1,9 +1,14 @@
 [ URW Core 35 Fonts 2.00 ]
 
 The Standard 14 substitution fonts are the original, unmodified OpenType files
-published at https://github.com/twardoch/urw-core35-fonts. They are embedded
-from 'EmbeddedData/External/Standard14Fonts' into 'PdfPixel.Fonts.dll', which
-ships inside this package:
+URW++ published at https://github.com/URWPP/Core_35. That repository is no longer
+online; Software Heritage preserves it at revision
+d6e74fe58d0413c3d6943db5651e7f063ff27344:
+
+    https://archive.softwareheritage.org/swh:1:rev:d6e74fe58d0413c3d6943db5651e7f063ff27344
+
+The fonts are embedded from 'EmbeddedData/External/Standard14Fonts' into
+'PdfPixel.Fonts.dll', which ships inside this package:
 
     Nimbus Roman        Regular, Bold, Italic, Bold Italic
     Nimbus Sans         Regular, Bold, Italic, Bold Italic

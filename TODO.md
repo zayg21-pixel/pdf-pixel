@@ -8,10 +8,6 @@ Open items by project. Levels in brackets are the ones given in the code comment
 - [MEDIUM] User text: ligatures, kerning, right-to-left text, vertical alignment and vertical writing ([PdfTextShaper.cs](PdfPixel/Text/PdfTextShaper.cs))
 - [MEDIUM] File specification: `/CI` collection items, with portable collections ([PdfFileSpecification.cs](PdfPixel/Files/PdfFileSpecification.cs))
 
-## PdfPixel.Fonts
-
-- Investigate generating our own Standard 14 substitutes in place of the bundled URW++ fonts, which would drop their notice
-
 ## PdfPixel.Jpx
 
 - [LOW] RGN, region of interest ([JpxHeaderParser.Codestream.cs](PdfPixel.Jpx/Parsing/JpxHeaderParser.Codestream.cs))
