@@ -16,6 +16,7 @@
     <Project Path="PdfPixel.Jpx/PdfPixel.Jpx.csproj" Id="f60689a2-d290-4f4b-a97c-18de0a8a9307" />
     <Project Path="PdfPixel.Png.Test/PdfPixel.Png.Test.csproj" />
     <Project Path="PdfPixel.Png/PdfPixel.Png.csproj" />
+    <Project Path="PdfPixel.Pwg/PdfPixel.Pwg.csproj" />
     <Project Path="PdfPixel.Tiff.Test/PdfPixel.Tiff.Test.csproj" />
     <Project Path="PdfPixel.Tiff/PdfPixel.Tiff.csproj" />
   </Folder>

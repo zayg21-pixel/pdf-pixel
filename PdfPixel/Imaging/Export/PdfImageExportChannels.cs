@@ -1,8 +1,10 @@
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Icc;
+using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Objects;
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 namespace PdfPixel.Imaging.Export;
 
@@ -96,6 +98,39 @@ internal sealed class PdfImageExportChannels
                 throw new NotSupportedException($"Samples in {colorSpace} cannot be exported.");
             }
         }
+    }
+
+    /// <summary>
+    /// Returns whether the alpha of the first <paramref name="rowCount"/> rows of <paramref name="samples"/> is opaque.
+    /// </summary>
+    /// <param name="samples">Integer samples with an alpha channel.</param>
+    /// <param name="rowCount">Number of rows to look at.</param>
+    public static bool IsOpaque(PdfImageSamples samples, int rowCount)
+    {
+        int channelCount = samples.Channels.Count;
+        int bitsPerComponent = samples.BitsPerComponent;
+        uint opaque = (1u << bitsPerComponent) - 1u;
+        int alphaIndex = 0;
+
+        while (!samples.Channels[alphaIndex].IsAlpha)
+        {
+            alphaIndex++;
+        }
+
+        for (int rowIndex = 0; rowIndex < rowCount; rowIndex++)
+        {
+            ref byte row = ref MemoryMarshal.GetReference(samples.GetRow(rowIndex));
+
+            for (int column = 0; column < samples.Width; column++)
+            {
+                if (PdfPackedSamples.Read(ref row, (column * channelCount) + alphaIndex, bitsPerComponent) != opaque)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /// <summary>

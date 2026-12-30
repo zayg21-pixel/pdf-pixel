@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>PWG Raster encoder for .NET, writing the page bitmaps of driverless printing (PWG 5102.4) row by row, in gray, RGB, CMYK or black. A standalone managed codec with no rendering dependencies.</Description>
+    <PackageTags>pwg;raster;printing;ipp;encoder</PackageTags>
+  </PropertyGroup>
+
+</Project>

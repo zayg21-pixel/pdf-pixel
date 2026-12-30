@@ -3,8 +3,8 @@ using System;
 namespace PdfPixel.Examples;
 
 /// <summary>
-/// Runs every example in turn. Each one reads from <c>Input</c> and writes a PNG to <c>Output</c>,
-/// both next to the executable.
+/// Runs every example in turn. Each one reads from <c>Input</c> and writes to <c>Output</c>, both next to the
+/// executable.
 /// </summary>
 internal static class Program
 {
@@ -17,6 +17,7 @@ internal static class Program
 
         PdfExamples.Run();
         ColorantExamples.Run();
+        ExportExamples.Run();
         ContentExamples.Run();
         CanvasExamples.Run();
         JpegExamples.Run();

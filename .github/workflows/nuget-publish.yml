@@ -34,6 +34,7 @@ jobs:
             'PdfPixel.Jpeg',
             'PdfPixel.Jpx',
             'PdfPixel.Png',
+            'PdfPixel.Pwg',
             'PdfPixel.Tiff',
             'PdfPixel.Color',
             'PdfPixel.Fonts',

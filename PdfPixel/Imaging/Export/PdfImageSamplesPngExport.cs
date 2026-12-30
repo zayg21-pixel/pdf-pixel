@@ -1,10 +1,8 @@
 using PdfPixel.Color.ColorSpace;
-using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Png;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Runtime.InteropServices;
 
 namespace PdfPixel.Imaging.Export;
 
@@ -73,7 +71,7 @@ public static class PdfImageSamplesPngExport
             throw new NotSupportedException("A PNG file holds no colorants besides gray or RGB.");
         }
 
-        bool hasAlpha = samples.HasAlpha && (channels.ColorModel == PdfImageExportColorModel.None || !IsOpaque(samples));
+        bool hasAlpha = samples.HasAlpha && (channels.ColorModel == PdfImageExportColorModel.None || !PdfImageExportChannels.IsOpaque(samples, samples.Height));
         PngColorType colorType = GetColorType(channels.ColorModel, hasAlpha);
 
         if (!IsSupportedDepth(samples.BitsPerComponent, colorType))
@@ -180,34 +178,6 @@ public static class PdfImageSamplesPngExport
                 row[index] = (byte)~row[index];
             }
         }
-    }
-
-    private static bool IsOpaque(PdfImageSamples samples)
-    {
-        int channelCount = samples.Channels.Count;
-        int bitsPerComponent = samples.BitsPerComponent;
-        uint opaque = (1u << bitsPerComponent) - 1u;
-        int alphaIndex = 0;
-
-        while (!samples.Channels[alphaIndex].IsAlpha)
-        {
-            alphaIndex++;
-        }
-
-        for (int rowIndex = 0; rowIndex < samples.Height; rowIndex++)
-        {
-            ref byte row = ref MemoryMarshal.GetReference(samples.GetRow(rowIndex));
-
-            for (int column = 0; column < samples.Width; column++)
-            {
-                if (PdfPackedSamples.Read(ref row, (column * channelCount) + alphaIndex, bitsPerComponent) != opaque)
-                {
-                    return false;
-                }
-            }
-        }
-
-        return true;
     }
 
     private static PngColorType GetColorType(PdfImageExportColorModel colorModel, bool hasAlpha)

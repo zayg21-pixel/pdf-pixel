@@ -16,6 +16,7 @@
     <ProjectReference Include="..\PdfPixel.Jpeg\PdfPixel.Jpeg.csproj" />
     <ProjectReference Include="..\PdfPixel.Jpx\PdfPixel.Jpx.csproj" />
     <ProjectReference Include="..\PdfPixel.Png\PdfPixel.Png.csproj" />
+    <ProjectReference Include="..\PdfPixel.Pwg\PdfPixel.Pwg.csproj" />
     <ProjectReference Include="..\PdfPixel.Snap\PdfPixel.Snap.csproj" />
     <ProjectReference Include="..\PdfPixel.Tiff\PdfPixel.Tiff.csproj" />
   </ItemGroup>

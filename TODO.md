@@ -23,10 +23,6 @@ Open items by project. Levels in brackets are the ones given in the code comment
 - [LOW] Old-style lossless JPEG, JPEGProc 14 ([TiffRowDecoder.Validation.cs](PdfPixel.Tiff/TiffRowDecoder.Validation.cs))
 - [LOW] Planar YCbCr with subsampled chroma ([TiffRowDecoder.Validation.cs](PdfPixel.Tiff/TiffRowDecoder.Validation.cs))
 
-## Export
-
-- PWG Raster as an extension method of `PdfImageSamples`: sRGB, gray and CMYK
-
 ## Printing
 
 Printing on a device through the API of the platform, implemented by each panel.
