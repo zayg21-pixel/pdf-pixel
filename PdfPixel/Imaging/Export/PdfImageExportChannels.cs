@@ -1,5 +1,6 @@
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Icc;
+using PdfPixel.Objects;
 using System;
 using System.Collections.Generic;
 
@@ -12,18 +13,30 @@ internal sealed class PdfImageExportChannels
 {
     private const int RgbChannelCount = 3;
 
-    private PdfImageExportChannels(PdfImageExportColorModel colorModel, PdfImageChannel[] channels)
+    private PdfImageExportChannels(PdfImageExportColorModel colorModel, List<PdfImageChannel> channels, List<PdfImageChannel> colorants)
     {
         ColorModel = colorModel;
         Channels = channels;
+        Colorants = colorants;
     }
 
     public PdfImageExportColorModel ColorModel { get; }
 
     /// <summary>
-    /// Gets the channels without alpha: gray; red, green and blue; or the inks in the order of the samples.
+    /// Gets the channels of the color model without alpha: gray; red, green and blue; cyan, magenta, yellow and black; or
+    /// the inks in the order of the samples.
     /// </summary>
     public IReadOnlyList<PdfImageChannel> Channels { get; }
+
+    /// <summary>
+    /// Gets the channels of the colorants held besides <see cref="Channels"/>, in the order of the samples.
+    /// </summary>
+    public IReadOnlyList<PdfImageChannel> Colorants { get; }
+
+    /// <summary>
+    /// Gets the names of the colorants that inks lack to be CMYK, none for inks of a Separation or DeviceN space.
+    /// </summary>
+    public IReadOnlyList<PdfString> MissingColorants { get; private set; } = [];
 
     /// <summary>
     /// Matches the channels of <paramref name="samples"/> with the components of <paramref name="colorSpace"/>.
@@ -45,10 +58,10 @@ internal sealed class PdfImageExportChannels
 
         if (channels.Count == 0)
         {
-            return new PdfImageExportChannels(PdfImageExportColorModel.None, []);
+            return new PdfImageExportChannels(PdfImageExportColorModel.None, [], []);
         }
 
-        var colorModel = PdfImageExportColorModel.Inks;
+        var colorModel = PdfImageExportColorModel.Cmyk;
 
         if (hasComponents)
         {
@@ -70,9 +83,13 @@ internal sealed class PdfImageExportChannels
             {
                 return MatchComponents(colorModel, channels, RgbChannelCount);
             }
+            case PdfImageExportColorModel.Cmyk:
+            {
+                return MatchCmyk(channels);
+            }
             case PdfImageExportColorModel.Inks:
             {
-                return new PdfImageExportChannels(colorModel, [.. channels]);
+                return new PdfImageExportChannels(colorModel, channels, []);
             }
             default:
             {
@@ -81,26 +98,102 @@ internal sealed class PdfImageExportChannels
         }
     }
 
+    /// <summary>
+    /// Returns the ICC profile describing the channels in <paramref name="colorSpace"/>, or <see langword="null"/> when
+    /// it has none for their color model.
+    /// </summary>
+    public byte[]? GetProfileData(PdfColorSpaceConverter? colorSpace)
+    {
+        if (ColorModel != PdfImageExportColorModel.Inks
+            && colorSpace is PdfIccColorSpaceConverter iccColorSpace
+            && iccColorSpace.Profile?.ChannelsCount == iccColorSpace.Components
+            && GetColorModel(iccColorSpace) == ColorModel)
+        {
+            return iccColorSpace.ProfileData;
+        }
+
+        return null;
+    }
+
     private static PdfImageExportChannels MatchComponents(PdfImageExportColorModel colorModel, List<PdfImageChannel> channels, int componentCount)
     {
-        var components = new PdfImageChannel[componentCount];
+        List<PdfImageChannel> components = [];
+        List<PdfImageChannel> colorants = [.. channels];
 
         for (int index = 0; index < componentCount; index++)
         {
-            components[index] = PdfImageChannel.Component(index);
+            PdfImageChannel component = PdfImageChannel.Component(index);
 
-            if (!channels.Contains(components[index]))
+            if (!colorants.Remove(component))
             {
-                throw new NotSupportedException($"The samples hold no channel {components[index]}.");
+                throw new NotSupportedException($"The samples hold no channel {component}.");
+            }
+
+            components.Add(component);
+        }
+
+        ValidateColorants(colorants);
+
+        return new PdfImageExportChannels(colorModel, components, colorants);
+    }
+
+    /// <summary>
+    /// Returns the channels as CMYK and the colorants besides, or as inks when one of the four is missing.
+    /// </summary>
+    private static PdfImageExportChannels MatchCmyk(List<PdfImageChannel> channels)
+    {
+        List<PdfImageChannel> components = [];
+        List<PdfImageChannel> colorants = [.. channels];
+        List<PdfString> missingColorants = [];
+
+        for (int component = 0; component < PdfTintColorSpaceConverter.CmykColorantNames.Count; component++)
+        {
+            if (FindCmykChannel(channels, component) is PdfImageChannel channel)
+            {
+                components.Add(channel);
+                colorants.Remove(channel);
+            }
+            else
+            {
+                missingColorants.Add(PdfTintColorSpaceConverter.CmykColorantNames[component]);
             }
         }
 
-        if (channels.Count != componentCount)
+        if (missingColorants.Count > 0)
         {
-            throw new NotSupportedException($"The samples hold {channels.Count} color channels, their color space has {componentCount}.");
+            return new PdfImageExportChannels(PdfImageExportColorModel.Inks, channels, []) { MissingColorants = missingColorants };
         }
 
-        return new PdfImageExportChannels(colorModel, components);
+        ValidateColorants(colorants);
+
+        return new PdfImageExportChannels(PdfImageExportColorModel.Cmyk, components, colorants);
+    }
+
+    /// <summary>
+    /// Returns the channel holding a component of a CMYK color space, by the name of its colorant or by its index.
+    /// </summary>
+    private static PdfImageChannel? FindCmykChannel(IReadOnlyList<PdfImageChannel> channels, int component)
+    {
+        foreach (PdfImageChannel channel in channels)
+        {
+            if (channel.ComponentIndex == component || channel.ColorantName == PdfTintColorSpaceConverter.CmykColorantNames[component])
+            {
+                return channel;
+            }
+        }
+
+        return null;
+    }
+
+    private static void ValidateColorants(List<PdfImageChannel> colorants)
+    {
+        foreach (PdfImageChannel channel in colorants)
+        {
+            if (channel.ComponentIndex != null)
+            {
+                throw new NotSupportedException($"The samples hold the channel {channel} twice, or their color space has no such component.");
+            }
+        }
     }
 
     private static PdfImageExportColorModel GetColorModel(PdfColorSpaceConverter colorSpace)
@@ -118,6 +211,9 @@ internal sealed class PdfImageExportChannels
                 return PdfImageExportColorModel.Rgb;
             }
             case PdfDeviceCmykColorSpaceConverter:
+            {
+                return PdfImageExportColorModel.Cmyk;
+            }
             case PdfTintColorSpaceConverter:
             {
                 return PdfImageExportColorModel.Inks;
@@ -151,6 +247,9 @@ internal sealed class PdfImageExportChannels
                 return PdfImageExportColorModel.Rgb;
             }
             case IccColorSpace.Cmyk:
+            {
+                return PdfImageExportColorModel.Cmyk;
+            }
             case IccColorSpace.Cmy:
             {
                 return PdfImageExportColorModel.Inks;

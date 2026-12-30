@@ -61,9 +61,16 @@ public static class PdfImageSamplesPngExport
 
         PdfImageExportChannels channels = PdfImageExportChannels.Match(samples, colorSpace);
 
-        if (channels.ColorModel == PdfImageExportColorModel.Inks && channels.Channels.Count > 1)
+        bool holdsInks = channels.ColorModel == PdfImageExportColorModel.Cmyk || channels.ColorModel == PdfImageExportColorModel.Inks;
+
+        if (holdsInks && channels.Channels.Count > 1)
         {
-            throw new NotSupportedException($"A PNG file holds a single ink, the samples hold {channels.Channels.Count}.");
+            throw new NotSupportedException($"A PNG file holds a single ink, the samples hold {channels.Channels.Count + channels.Colorants.Count}.");
+        }
+
+        if (channels.Colorants.Count > 0)
+        {
+            throw new NotSupportedException("A PNG file holds no colorants besides gray or RGB.");
         }
 
         bool hasAlpha = samples.HasAlpha && (channels.ColorModel == PdfImageExportColorModel.None || !IsOpaque(samples));
@@ -82,15 +89,12 @@ public static class PdfImageSamplesPngExport
             ColorType = colorType
         };
 
-        bool holdsComponents = channels.ColorModel == PdfImageExportColorModel.Gray || channels.ColorModel == PdfImageExportColorModel.Rgb;
+        byte[]? profileData = channels.GetProfileData(colorSpace);
 
-        if (holdsComponents
-            && colorSpace is PdfIccColorSpaceConverter iccColorSpace
-            && iccColorSpace.Profile?.ChannelsCount == iccColorSpace.Components
-            && iccColorSpace.ProfileData != null)
+        if (profileData != null)
         {
             info.IccProfileName = IccProfileName;
-            info.IccProfile = iccColorSpace.ProfileData;
+            info.IccProfile = profileData;
         }
 
         PngWritingParameters parameters = new() { CompressionLevel = options.CompressionLevel };

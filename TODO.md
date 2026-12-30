@@ -11,7 +11,7 @@ Open items by project. Levels in brackets are the ones given in the code comment
 ## PdfPixel.Fonts
 
 - Investigate a single source for the resources that require a copyright notice, now in both [PdfPixel](PdfPixel/NOTICE.txt) and [PdfPixel.Fonts](PdfPixel.Fonts/NOTICE.txt): probably only PdfPixel.Fonts needs them, as they are used for fonts
-- Investigate replacing the bundled URW++ fonts, the Standard 14 substitutes, with fonts under simpler license terms
+- Investigate generating our own Standard 14 substitutes in place of the bundled URW++ fonts, which would drop their notice
 
 ## PdfPixel.Jpx
 
@@ -25,9 +25,7 @@ Open items by project. Levels in brackets are the ones given in the code comment
 
 ## Export
 
-- PNG as an extension method of `PdfImageSamples`, in place of `PdfImageSamplesPngEncoder`
 - PWG Raster as an extension method of `PdfImageSamples`: sRGB, gray and CMYK
-- PSD as an extension method of `PdfImageSamples`: gray, RGB and CMYK, with spot colorants as named channels and their display colors
 
 ## Printing
 

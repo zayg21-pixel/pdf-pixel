@@ -21,7 +21,12 @@ internal enum PdfImageExportColorModel
     Rgb,
 
     /// <summary>
-    /// Amounts of ink.
+    /// Amounts of cyan, magenta, yellow and black ink.
+    /// </summary>
+    Cmyk,
+
+    /// <summary>
+    /// Amounts of any inks, cyan, magenta, yellow and black not all among them.
     /// </summary>
     Inks
 }
