@@ -9,203 +9,202 @@
   -->
 
   <!-- Bubble - interior = annotation background, exterior = annotation icon color -->
-  <Icon name="Bubble" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="M880-80 720-240H160q-33 0-56.5-23.5T80-320v-480q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v720Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="M240-400h480v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM880-80 720-240H160q-33 0-56.5-23.5T80-320v-480q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v720ZM160-320h594l46 45v-525H160v480Zm0 0v-480 480Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="Bubble" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M5 4H19Q21 4 21 6V15Q21 17 19 17H11L6.5 21V17H5Q3 17 3 15V6Q3 4 5 4Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
+    <path d="M7 8.5H17M7 12.5H14" fill="none" stroke="exterior" stroke-width="1.5" stroke-linecap="round" />
   </Icon>
-  <Icon name="Bubble" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="M880-80 720-240H160q-33 0-56.5-23.5T80-320v-480q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v720Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="M240-400h480v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM880-80 720-240H160q-33 0-56.5-23.5T80-320v-480q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v720ZM160-320h594l46 45v-525H160v480Zm0 0v-480 480Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="Bubble" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M5 4H19Q21 4 21 6V15Q21 17 19 17H11L6.5 21V17H5Q3 17 3 15V6Q3 4 5 4Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
+    <path d="M7 8.5H17M7 12.5H14" fill="none" stroke="exterior" stroke-width="1.5" stroke-linecap="round" />
   </Icon>
 
   <!--
     ═══════════════════════════════════════════════════════
     PdfTextAnnotationIcon and PdfFileAttachmentIcon
     Interior = icon background (the annotation's C), exterior = black outline.
-    Outline glyphs fill their outer contour; solid glyphs fill the glyph and stroke its edge.
     ═══════════════════════════════════════════════════════
   -->
 
   <!-- Comment -->
-  <Icon name="Comment" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="M880-80 720-240H160q-33 0-56.5-23.5T80-320v-480q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v720Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="M240-400h480v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM880-80 720-240H160q-33 0-56.5-23.5T80-320v-480q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v720ZM160-320h594l46 45v-525H160v480Zm0 0v-480 480Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="Comment" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M5 4H19Q21 4 21 6V15Q21 17 19 17H11L6.5 21V17H5Q3 17 3 15V6Q3 4 5 4Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
+    <path d="M7 8.5H17M7 12.5H14" fill="none" stroke="exterior" stroke-width="1.5" stroke-linecap="round" />
   </Icon>
-  <Icon name="Comment" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="M880-80 720-240H160q-33 0-56.5-23.5T80-320v-480q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v720Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="M240-400h480v-80H240v80Zm0-120h480v-80H240v80Zm0-120h480v-80H240v80ZM880-80 720-240H160q-33 0-56.5-23.5T80-320v-480q0-33 23.5-56.5T160-880h640q33 0 56.5 23.5T880-800v720ZM160-320h594l46 45v-525H160v480Zm0 0v-480 480Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="Comment" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M5 4H19Q21 4 21 6V15Q21 17 19 17H11L6.5 21V17H5Q3 17 3 15V6Q3 4 5 4Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
+    <path d="M7 8.5H17M7 12.5H14" fill="none" stroke="exterior" stroke-width="1.5" stroke-linecap="round" />
   </Icon>
 
   <!-- Help -->
-  <Icon name="Help" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="M513.5-254.5Q528-269 528-290t-14.5-35.5Q499-340 478-340t-35.5 14.5Q428-311 428-290t14.5 35.5Q457-240 478-240t35.5-14.5ZM442-394h74q0-33 7.5-52t42.5-52q26-26 41-49.5t15-56.5q0-56-41-86t-97-30q-57 0-92.5 30T342-618l66 26q5-18 22.5-39t53.5-21q32 0 48 17.5t16 38.5q0 20-12 37.5T506-526q-44 39-54 59t-10 73Zm38 314q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="Help" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3Z" fill="interior" stroke="exterior" stroke-width="1.5" />
+    <path d="M9.25 9.5C9.25 7.75 10.5 6.75 12 6.75C13.6 6.75 14.75 7.8 14.75 9.25C14.75 11.25 12 11.5 12 13.75" fill="none" stroke="exterior" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M12 16C12.55 16 13 16.45 13 17C13 17.55 12.55 18 12 18C11.45 18 11 17.55 11 17C11 16.45 11.45 16 12 16Z" fill="exterior" stroke="none" />
   </Icon>
-  <Icon name="Help" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="M513.5-254.5Q528-269 528-290t-14.5-35.5Q499-340 478-340t-35.5 14.5Q428-311 428-290t14.5 35.5Q457-240 478-240t35.5-14.5ZM442-394h74q0-33 7.5-52t42.5-52q26-26 41-49.5t15-56.5q0-56-41-86t-97-30q-57 0-92.5 30T342-618l66 26q5-18 22.5-39t53.5-21q32 0 48 17.5t16 38.5q0 20-12 37.5T506-526q-44 39-54 59t-10 73Zm38 314q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="Help" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3Z" fill="interior" stroke="exterior" stroke-width="1.5" />
+    <path d="M9.25 9.5C9.25 7.75 10.5 6.75 12 6.75C13.6 6.75 14.75 7.8 14.75 9.25C14.75 11.25 12 11.5 12 13.75" fill="none" stroke="exterior" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M12 16C12.55 16 13 16.45 13 17C13 17.55 12.55 18 12 18C11.45 18 11 17.55 11 17C11 16.45 11.45 16 12 16Z" fill="exterior" stroke="none" />
   </Icon>
 
   <!-- Insert -->
-  <Icon name="Insert" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="M40-40v-240h80v-400H40v-240h240v80h400v-80h240v240h-80v400h80v240H680v-80H280v80H40Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="M440-320v-240H320v-80h320v80H520v240h-80ZM40-40v-240h80v-400H40v-240h240v80h400v-80h240v240h-80v400h80v240H680v-80H280v80H40Zm240-160h400v-80h80v-400h-80v-80H280v80h-80v400h80v80ZM120-760h80v-80h-80v80Zm640 0h80v-80h-80v80Zm0 640h80v-80h-80v80Zm-640 0h80v-80h-80v80Zm80-640Zm560 0Zm0 560Zm-560 0Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="Insert" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M4 19L12 5L20 19H15.5L12 12.5L8.5 19Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
   </Icon>
-  <Icon name="Insert" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="M40-40v-240h80v-400H40v-240h240v80h400v-80h240v240h-80v400h80v240H680v-80H280v80H40Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="M440-320v-240H320v-80h320v80H520v240h-80ZM40-40v-240h80v-400H40v-240h240v80h400v-80h240v240h-80v400h80v240H680v-80H280v80H40Zm240-160h400v-80h80v-400h-80v-80H280v80h-80v400h80v80ZM120-760h80v-80h-80v80Zm640 0h80v-80h-80v80Zm0 640h80v-80h-80v80Zm-640 0h80v-80h-80v80Zm80-640Zm560 0Zm0 560Zm-560 0Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="Insert" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M4 19L12 5L20 19H15.5L12 12.5L8.5 19Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
   </Icon>
 
   <!-- Key -->
-  <Icon name="Key" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="M280-240q-100 0-170-70T40-480q0-100 70-170t170-70q67 0 121.5 33t86.5 87h352l120 120-180 180-80-60-80 60-85-60h-47q-32 54-86.5 87T280-240Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="M223.5-423.5Q200-447 200-480t23.5-56.5Q247-560 280-560t56.5 23.5Q360-513 360-480t-23.5 56.5Q313-400 280-400t-56.5-23.5ZM280-240q-100 0-170-70T40-480q0-100 70-170t170-70q67 0 121.5 33t86.5 87h352l120 120-180 180-80-60-80 60-85-60h-47q-32 54-86.5 87T280-240Zm0-80q56 0 98.5-34t56.5-86h125l58 41 82-61 71 55 75-75-40-40H435q-14-52-56.5-86T280-640q-66 0-113 47t-47 113q0 66 47 113t113 47Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="Key" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M9.5 12.12V20L11.75 22.25L14.5 19.5L13.25 18.25L14.5 17L13.25 15.75L14.5 14.5L13.25 13.25L14.5 12.12C16.19 11.2 17.25 9.43 17.25 7.5C17.25 4.6 14.9 2.25 12 2.25C9.1 2.25 6.75 4.6 6.75 7.5C6.75 9.43 7.81 11.2 9.5 12.12Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
+    <path d="M12 4.75C12.69 4.75 13.25 5.31 13.25 6C13.25 6.69 12.69 7.25 12 7.25C11.31 7.25 10.75 6.69 10.75 6C10.75 5.31 11.31 4.75 12 4.75Z" fill="exterior" stroke="none" />
   </Icon>
-  <Icon name="Key" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="M280-240q-100 0-170-70T40-480q0-100 70-170t170-70q67 0 121.5 33t86.5 87h352l120 120-180 180-80-60-80 60-85-60h-47q-32 54-86.5 87T280-240Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="M223.5-423.5Q200-447 200-480t23.5-56.5Q247-560 280-560t56.5 23.5Q360-513 360-480t-23.5 56.5Q313-400 280-400t-56.5-23.5ZM280-240q-100 0-170-70T40-480q0-100 70-170t170-70q67 0 121.5 33t86.5 87h352l120 120-180 180-80-60-80 60-85-60h-47q-32 54-86.5 87T280-240Zm0-80q56 0 98.5-34t56.5-86h125l58 41 82-61 71 55 75-75-40-40H435q-14-52-56.5-86T280-640q-66 0-113 47t-47 113q0 66 47 113t113 47Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="Key" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M9.5 12.12V20L11.75 22.25L14.5 19.5L13.25 18.25L14.5 17L13.25 15.75L14.5 14.5L13.25 13.25L14.5 12.12C16.19 11.2 17.25 9.43 17.25 7.5C17.25 4.6 14.9 2.25 12 2.25C9.1 2.25 6.75 4.6 6.75 7.5C6.75 9.43 7.81 11.2 9.5 12.12Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
+    <path d="M12 4.75C12.69 4.75 13.25 5.31 13.25 6C13.25 6.69 12.69 7.25 12 7.25C11.31 7.25 10.75 6.69 10.75 6C10.75 5.31 11.31 4.75 12 4.75Z" fill="exterior" stroke="none" />
   </Icon>
 
   <!-- NewParagraph -->
-  <Icon name="NewParagraph" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="M360-160v-240q-83 0-141.5-58.5T160-600q0-83 58.5-141.5T360-800h360v80h-80v560h-80v-560H440v560h-80Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
-    <path d="M160-110L240-110L240-160L290-160L290-240L240-240L240-290L160-290L160-240L110-240L110-160L160-160Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
+  <Icon name="NewParagraph" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M13 4H10C7.5 4 5.5 5.8 5.5 8.25C5.5 10.7 7.5 12.5 10 12.5H13Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
+    <path d="M13 4H19.5M13 4V20.5M17 4V20.5M6 15.5V21.5M3 18.5H9" fill="none" stroke="exterior" stroke-width="1.5" stroke-linecap="round" />
   </Icon>
-  <Icon name="NewParagraph" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="M360-160v-240q-83 0-141.5-58.5T160-600q0-83 58.5-141.5T360-800h360v80h-80v560h-80v-560H440v560h-80Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
-    <path d="M160-110L240-110L240-160L290-160L290-240L240-240L240-290L160-290L160-240L110-240L110-160L160-160Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
+  <Icon name="NewParagraph" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M13 4H10C7.5 4 5.5 5.8 5.5 8.25C5.5 10.7 7.5 12.5 10 12.5H13Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
+    <path d="M13 4H19.5M13 4V20.5M17 4V20.5M6 15.5V21.5M3 18.5H9" fill="none" stroke="exterior" stroke-width="1.5" stroke-linecap="round" />
   </Icon>
 
   <!-- Note -->
-  <Icon name="Note" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v400L600-120H200Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="M200-200h360v-200h200v-360H200v560Zm0 80q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v400L600-120H200Zm80-280v-80h200v80H280Zm0-160v-80h400v80H280Zm-80 360v-560 560Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="Note" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M5.5 3.5H18.5Q20.5 3.5 20.5 5.5V14.5L14.5 20.5H5.5Q3.5 20.5 3.5 18.5V5.5Q3.5 3.5 5.5 3.5Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
+    <path d="M14.5 20.5V14.5H20.5M7.5 8H16.5M7.5 12H12" fill="none" stroke="exterior" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
   </Icon>
-  <Icon name="Note" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v400L600-120H200Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="M200-200h360v-200h200v-360H200v560Zm0 80q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v400L600-120H200Zm80-280v-80h200v80H280Zm0-160v-80h400v80H280Zm-80 360v-560 560Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="Note" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M5.5 3.5H18.5Q20.5 3.5 20.5 5.5V14.5L14.5 20.5H5.5Q3.5 20.5 3.5 18.5V5.5Q3.5 3.5 5.5 3.5Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
+    <path d="M14.5 20.5V14.5H20.5M7.5 8H16.5M7.5 12H12" fill="none" stroke="exterior" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
   </Icon>
 
   <!-- Paragraph -->
-  <Icon name="Paragraph" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="M360-160v-240q-83 0-141.5-58.5T160-600q0-83 58.5-141.5T360-800h360v80h-80v560h-80v-560H440v560h-80Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
+  <Icon name="Paragraph" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M13 4H10C7.5 4 5.5 5.8 5.5 8.25C5.5 10.7 7.5 12.5 10 12.5H13Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
+    <path d="M13 4H19.5M13 4V20.5M17 4V20.5" fill="none" stroke="exterior" stroke-width="1.5" stroke-linecap="round" />
   </Icon>
-  <Icon name="Paragraph" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="M360-160v-240q-83 0-141.5-58.5T160-600q0-83 58.5-141.5T360-800h360v80h-80v560h-80v-560H440v560h-80Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
+  <Icon name="Paragraph" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M13 4H10C7.5 4 5.5 5.8 5.5 8.25C5.5 10.7 7.5 12.5 10 12.5H13Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
+    <path d="M13 4H19.5M13 4V20.5M17 4V20.5" fill="none" stroke="exterior" stroke-width="1.5" stroke-linecap="round" />
   </Icon>
 
   <!-- Check -->
-  <Icon name="Check" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
+  <Icon name="Check" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M3.5 12.5L6 10L10 14L18.5 5.5L21 8L10 19Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
   </Icon>
-  <Icon name="Check" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="M382-240 154-468l57-57 171 171 367-367 57 57-424 424Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
+  <Icon name="Check" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M3.5 12.5L6 10L10 14L18.5 5.5L21 8L10 19Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
   </Icon>
 
   <!-- Circle -->
-  <Icon name="Circle" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="Circle" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 7C14.76 7 17 9.24 17 12C17 14.76 14.76 17 12 17C9.24 17 7 14.76 7 12C7 9.24 9.24 7 12 7Z" fill="interior" fill-rule="evenodd" stroke="exterior" stroke-width="1.5" />
   </Icon>
-  <Icon name="Circle" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="Circle" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3ZM12 7C14.76 7 17 9.24 17 12C17 14.76 14.76 17 12 17C9.24 17 7 14.76 7 12C7 9.24 9.24 7 12 7Z" fill="interior" fill-rule="evenodd" stroke="exterior" stroke-width="1.5" />
   </Icon>
 
   <!-- Cross -->
-  <Icon name="Cross" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
+  <Icon name="Cross" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M6 3.5L12 9.5L18 3.5L20.5 6L14.5 12L20.5 18L18 20.5L12 14.5L6 20.5L3.5 18L9.5 12L3.5 6Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
   </Icon>
-  <Icon name="Cross" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
+  <Icon name="Cross" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M6 3.5L12 9.5L18 3.5L20.5 6L14.5 12L20.5 18L18 20.5L12 14.5L6 20.5L3.5 18L9.5 12L3.5 6Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
   </Icon>
 
   <!-- CrossHairs -->
-  <Icon name="CrossHairs" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="M440-280h80v-160h160v-80H520v-160h-80v160H280v80h160v160Zm40 200q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="CrossHairs" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3Z" fill="interior" stroke="exterior" stroke-width="1.5" />
+    <path d="M12 7.5V16.5M7.5 12H16.5" fill="none" stroke="exterior" stroke-width="1.5" stroke-linecap="round" />
   </Icon>
-  <Icon name="CrossHairs" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="M440-280h80v-160h160v-80H520v-160h-80v160H280v80h160v160Zm40 200q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="CrossHairs" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M12 3C16.97 3 21 7.03 21 12C21 16.97 16.97 21 12 21C7.03 21 3 16.97 3 12C3 7.03 7.03 3 12 3Z" fill="interior" stroke="exterior" stroke-width="1.5" />
+    <path d="M12 7.5V16.5M7.5 12H16.5" fill="none" stroke="exterior" stroke-width="1.5" stroke-linecap="round" />
   </Icon>
 
   <!-- RightArrow -->
-  <Icon name="RightArrow" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="m480-320 160-160-160-160-56 56 64 64H320v80h168l-64 64 56 56Zm0 240q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="RightArrow" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M3.5 9H12V4L20.5 12L12 20V15H3.5Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
   </Icon>
-  <Icon name="RightArrow" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="M480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="m480-320 160-160-160-160-56 56 64 64H320v80h168l-64 64 56 56Zm0 240q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="RightArrow" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M3.5 9H12V4L20.5 12L12 20V15H3.5Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
   </Icon>
 
   <!-- RightPointer -->
-  <Icon name="RightPointer" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="M320-200v-560l440 280-440 280Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
+  <Icon name="RightPointer" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M4 4L21 12L4 20L8 12Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
   </Icon>
-  <Icon name="RightPointer" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="M320-200v-560l440 280-440 280Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
+  <Icon name="RightPointer" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M4 4L21 12L4 20L8 12Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
   </Icon>
 
   <!-- Star -->
-  <Icon name="Star" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="m233-120 65-281L80-590l288-25 112-265 112 265 288 25-218 189 65 281-247-149-247 149Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
+  <Icon name="Star" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M12 3.2L14.47 9.3L21.04 9.76L15.99 14L17.58 20.39L12 16.9L6.42 20.39L8.01 14L2.96 9.76L9.53 9.3Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
   </Icon>
-  <Icon name="Star" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="m233-120 65-281L80-590l288-25 112-265 112 265 288 25-218 189 65 281-247-149-247 149Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
+  <Icon name="Star" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M12 3.2L14.47 9.3L21.04 9.76L15.99 14L17.58 20.39L12 16.9L6.42 20.39L8.01 14L2.96 9.76L9.53 9.3Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
   </Icon>
 
   <!-- UpArrow -->
-  <Icon name="UpArrow" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="M440-160v-487L216-423l-56-57 320-320 320 320-56 57-224-224v487h-80Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
+  <Icon name="UpArrow" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M9 20.5V12H4L12 3.5L20 12H15V20.5Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
   </Icon>
-  <Icon name="UpArrow" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="M440-160v-487L216-423l-56-57 320-320 320 320-56 57-224-224v487h-80Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
+  <Icon name="UpArrow" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M9 20.5V12H4L12 3.5L20 12H15V20.5Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
   </Icon>
 
   <!-- UpLeftArrow -->
-  <Icon name="UpLeftArrow" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="M744-160 280-624v264h-80v-400h400v80H336l464 464-56 56Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
+  <Icon name="UpLeftArrow" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M4 4H14L10.75 7.25L20 16.5L16.5 20L7.25 10.75L4 14Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
   </Icon>
-  <Icon name="UpLeftArrow" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="M744-160 280-624v264h-80v-400h400v80H336l464 464-56 56Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
+  <Icon name="UpLeftArrow" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M4 4H14L10.75 7.25L20 16.5L16.5 20L7.25 10.75L4 14Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
   </Icon>
 
   <!-- Graph -->
-  <Icon name="Graph" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="M640-160v-280h160v280H640Zm-240 0v-640h160v640H400Zm-240 0v-440h160v440H160Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
+  <Icon name="Graph" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M4 14H8V20.5H4ZM10 9H14V20.5H10ZM16 3.5H20V20.5H16Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
   </Icon>
-  <Icon name="Graph" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="M640-160v-280h160v280H640Zm-240 0v-640h160v640H400Zm-240 0v-440h160v440H160Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
+  <Icon name="Graph" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M4 14H8V20.5H4ZM10 9H14V20.5H10ZM16 3.5H20V20.5H16Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
   </Icon>
 
   <!-- Paperclip -->
-  <Icon name="Paperclip" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="M720-330q0 104-73 177T470-80q-104 0-177-73t-73-177v-370q0-75 52.5-127.5T400-880q75 0 127.5 52.5T580-700v350q0 46-32 78t-78 32q-46 0-78-32t-32-78v-370h80v370q0 13 8.5 21.5T470-320q13 0 21.5-8.5T500-350v-350q-1-42-29.5-71T400-800q-42 0-71 29t-29 71v370q-1 71 49 120.5T470-160q70 0 119-49.5T640-330v-390h80v390Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
+  <Icon name="Paperclip" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M19 8V15C19 18.9 15.9 21.5 12 21.5C8.1 21.5 5 18.9 5 15V7C5 4.2 7 2.5 9.75 2.5C12.5 2.5 14.5 4.2 14.5 7V14.5C14.5 16 13.4 17 12 17C10.6 17 9.5 16 9.5 14.5V8" fill="none" stroke="exterior" stroke-width="3" stroke-linecap="round" />
+    <path d="M19 8V15C19 18.9 15.9 21.5 12 21.5C8.1 21.5 5 18.9 5 15V7C5 4.2 7 2.5 9.75 2.5C12.5 2.5 14.5 4.2 14.5 7V14.5C14.5 16 13.4 17 12 17C10.6 17 9.5 16 9.5 14.5V8" fill="none" stroke="interior" stroke-width="1.25" stroke-linecap="round" />
   </Icon>
-  <Icon name="Paperclip" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="M720-330q0 104-73 177T470-80q-104 0-177-73t-73-177v-370q0-75 52.5-127.5T400-880q75 0 127.5 52.5T580-700v350q0 46-32 78t-78 32q-46 0-78-32t-32-78v-370h80v370q0 13 8.5 21.5T470-320q13 0 21.5-8.5T500-350v-350q-1-42-29.5-71T400-800q-42 0-71 29t-29 71v370q-1 71 49 120.5T470-160q70 0 119-49.5T640-330v-390h80v390Z" fill="interior" stroke="exterior" stroke-width="40" stroke-linejoin="round" />
+  <Icon name="Paperclip" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M19 8V15C19 18.9 15.9 21.5 12 21.5C8.1 21.5 5 18.9 5 15V7C5 4.2 7 2.5 9.75 2.5C12.5 2.5 14.5 4.2 14.5 7V14.5C14.5 16 13.4 17 12 17C10.6 17 9.5 16 9.5 14.5V8" fill="none" stroke="exterior" stroke-width="3" stroke-linecap="round" />
+    <path d="M19 8V15C19 18.9 15.9 21.5 12 21.5C8.1 21.5 5 18.9 5 15V7C5 4.2 7 2.5 9.75 2.5C12.5 2.5 14.5 4.2 14.5 7V14.5C14.5 16 13.4 17 12 17C10.6 17 9.5 16 9.5 14.5V8" fill="none" stroke="interior" stroke-width="1.25" stroke-linecap="round" />
   </Icon>
 
   <!-- PushPin -->
-  <Icon name="PushPin" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="M640-480l80 80v80H520v240l-40 40-40-40v-240H240v-80l80-80v-280h-40v-80h400v80h-40v280Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="m640-480 80 80v80H520v240l-40 40-40-40v-240H240v-80l80-80v-280h-40v-80h400v80h-40v280Zm-286 80h252l-46-46v-314H400v314l-46 46Zm126 0Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="PushPin" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M12 15V21.5" fill="none" stroke="exterior" stroke-width="1.5" stroke-linecap="round" />
+    <path d="M8 2.5H16V5.5H15V10.5C17 11.3 18 12.8 18 15H6C6 12.8 7 11.3 9 10.5V5.5H8Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
   </Icon>
-  <Icon name="PushPin" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="M640-480l80 80v80H520v240l-40 40-40-40v-240H240v-80l80-80v-280h-40v-80h400v80h-40v280Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="m640-480 80 80v80H520v240l-40 40-40-40v-240H240v-80l80-80v-280h-40v-80h400v80h-40v280Zm-286 80h252l-46-46v-314H400v314l-46 46Zm126 0Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="PushPin" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M12 15V21.5" fill="none" stroke="exterior" stroke-width="1.5" stroke-linecap="round" />
+    <path d="M8 2.5H16V5.5H15V10.5C17 11.3 18 12.8 18 15H6C6 12.8 7 11.3 9 10.5V5.5H8Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
   </Icon>
 
   <!-- Tag -->
-  <Icon name="Tag" width="24" height="24" viewBox="0 -960 960 960">
-    <path d="M856-390L570-104q-12 12-27 18t-30 6q-15 0-30-6t-27-18L103-457q-11-11-17-25.5T80-513v-287q0-33 23.5-56.5T160-880h287q16 0 31 6.5t26 17.5l352 353q12 12 17.5 27t5.5 30q0 15-5.5 29.5T856-390Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="M856-390L570-104q-12 12-27 18t-30 6q-15 0-30-6t-27-18L103-457q-11-11-17-25.5T80-513v-287q0-33 23.5-56.5T160-880h287q16 0 31 6.5t26 17.5l352 353q12 12 17.5 27t5.5 30q0 15-5.5 29.5T856-390ZM513-160l286-286-353-354H160v286l353 354ZM260-640q25 0 42.5-17.5T320-700q0-25-17.5-42.5T260-760q-25 0-42.5 17.5T200-700q0 25 17.5 42.5T260-640Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="Tag" width="24" height="24" viewBox="0 0 24 24">
+    <path d="M9 5.5H19.5Q21 5.5 21 7V17Q21 18.5 19.5 18.5H9L3 12Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
+    <path d="M9 10.75C9.69 10.75 10.25 11.31 10.25 12C10.25 12.69 9.69 13.25 9 13.25C8.31 13.25 7.75 12.69 7.75 12C7.75 11.31 8.31 10.75 9 10.75Z" fill="exterior" stroke="none" />
   </Icon>
-  <Icon name="Tag" width="24" height="24" viewBox="0 -960 960 960" state="Rollover" opacity="0.75">
-    <path d="M856-390L570-104q-12 12-27 18t-30 6q-15 0-30-6t-27-18L103-457q-11-11-17-25.5T80-513v-287q0-33 23.5-56.5T160-880h287q16 0 31 6.5t26 17.5l352 353q12 12 17.5 27t5.5 30q0 15-5.5 29.5T856-390Z" fill="interior" stroke="none" stroke-width="0" />
-    <path d="M856-390L570-104q-12 12-27 18t-30 6q-15 0-30-6t-27-18L103-457q-11-11-17-25.5T80-513v-287q0-33 23.5-56.5T160-880h287q16 0 31 6.5t26 17.5l352 353q12 12 17.5 27t5.5 30q0 15-5.5 29.5T856-390ZM513-160l286-286-353-354H160v286l353 354ZM260-640q25 0 42.5-17.5T320-700q0-25-17.5-42.5T260-760q-25 0-42.5 17.5T200-700q0 25 17.5 42.5T260-640Z" fill="exterior" stroke="none" stroke-width="0" />
+  <Icon name="Tag" width="24" height="24" viewBox="0 0 24 24" state="Rollover" opacity="0.75">
+    <path d="M9 5.5H19.5Q21 5.5 21 7V17Q21 18.5 19.5 18.5H9L3 12Z" fill="interior" stroke="exterior" stroke-width="1.5" stroke-linejoin="round" />
+    <path d="M9 10.75C9.69 10.75 10.25 11.31 10.25 12C10.25 12.69 9.69 13.25 9 13.25C8.31 13.25 7.75 12.69 7.75 12C7.75 11.31 8.31 10.75 9 10.75Z" fill="exterior" stroke="none" />
   </Icon>
 
 
