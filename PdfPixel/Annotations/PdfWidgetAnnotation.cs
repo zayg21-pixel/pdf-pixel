@@ -22,7 +22,7 @@ public class PdfWidgetAnnotation : PdfAnnotation
     {
         PdfDictionary dictionary = annotationObject.Dictionary;
 
-        HighlightMode = dictionary.GetName(PdfTokens.HighlightModeKey);
+        HighlightMode = dictionary.GetNameOrDefault(PdfTokens.HighlightModeKey).AsEnum<PdfWidgetHighlightMode>();
         AppearanceCharacteristics = PdfAppearanceCharacteristics.FromDictionary(dictionary.GetDictionary(PdfTokens.AppearanceCharacteristicsKey));
         Action = PdfAction.GetAction(dictionary, PdfTokens.AKey);
         Field = PdfFormField.GetWidgetField(dictionary, annotationObject.Reference);
@@ -34,9 +34,29 @@ public class PdfWidgetAnnotation : PdfAnnotation
     public PdfTerminalFormField? Field { get; }
 
     /// <summary>
-    /// Gets the highlighting mode.
+    /// Gets the highlighting mode (/H).
     /// </summary>
-    public PdfString? HighlightMode { get; }
+    public PdfWidgetHighlightMode HighlightMode { get; }
+
+    // TODO: draw the invert and outline highlighting modes, and push without a down appearance.
+    /// <summary>
+    /// Gets the visual states the widget is drawn differently in. The down appearance counts only in the
+    /// <see cref="PdfWidgetHighlightMode.Push"/> and <see cref="PdfWidgetHighlightMode.Toggle"/> highlighting modes.
+    /// </summary>
+    public override PdfAnnotationVisualStateKind SupportedStates
+    {
+        get
+        {
+            if (HighlightMode == PdfWidgetHighlightMode.Push || HighlightMode == PdfWidgetHighlightMode.Toggle)
+            {
+                return base.SupportedStates;
+            }
+            else
+            {
+                return base.SupportedStates & ~PdfAnnotationVisualStateKind.Down;
+            }
+        }
+    }
 
     /// <summary>
     /// Gets the appearance characteristics, or <see langword="null"/> when absent.

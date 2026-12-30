@@ -31,6 +31,11 @@ public enum PdfPanelActionSource
     FileAttachmentAnnotationClick,
 
     /// <summary>
+    /// A form widget activated by the pointer.
+    /// </summary>
+    WidgetAnnotationClick,
+
+    /// <summary>
     /// An outline item (bookmark) activated by the user.
     /// </summary>
     Outline

@@ -5,6 +5,7 @@ using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
+using PdfPixel.Forms;
 using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.PdfPanel.Input;
@@ -66,12 +67,9 @@ internal static class PdfAnnotationExtensions
     /// </summary>
     public static bool IsInteractive(this PdfAnnotation annotation)
     {
-        bool isReadOnly = (annotation.Flags & PdfAnnotationFlags.ReadOnly) != 0
-            && annotation is not PdfWidgetAnnotation;
-
         return !IsHiddenFromView(annotation)
-            && !isReadOnly
-            && (RespondsToPointer(annotation) || (annotation.Flags & PdfAnnotationFlags.ToggleNoView) != 0);
+            && !IsReadOnly(annotation)
+            &&(RespondsToPointer(annotation) || (annotation.Flags & PdfAnnotationFlags.ToggleNoView) != 0);
     }
 
     /// <summary>
@@ -357,17 +355,36 @@ internal static class PdfAnnotationExtensions
     }
 
     /// <summary>
-    /// Returns whether the pointer does something over the annotation: links, file attachments, redactions and text
-    /// annotations always, others when they are drawn differently under it or have content to show in a popup.
+    /// Returns whether the pointer does something over the annotation: links, file attachments, redactions, text
+    /// annotations, check boxes, radio buttons and widgets with an action always, others when they are drawn differently
+    /// under it or have content to show in a popup.
     /// </summary>
     private static bool RespondsToPointer(PdfAnnotation annotation)
     {
         return annotation switch
         {
             PdfLinkAnnotation or PdfFileAttachmentAnnotation or PdfRedactAnnotation or PdfTextAnnotation => true,
+            PdfWidgetAnnotation { Field: PdfToggleButtonFormField } => true,
+            PdfWidgetAnnotation { Action: not null } => true,
             _ => (annotation.SupportedStates & (PdfAnnotationVisualStateKind.Rollover | PdfAnnotationVisualStateKind.Down)) != 0
                 || annotation.HasPopupContent()
         };
+    }
+
+    /// <summary>
+    /// Returns whether the annotation may not interact with the user. A widget follows its field instead of its own
+    /// flag.
+    /// </summary>
+    private static bool IsReadOnly(PdfAnnotation annotation)
+    {
+        if (annotation is PdfWidgetAnnotation widget)
+        {
+            return widget.Field != null && (widget.Field.Flags & PdfFormFieldFlags.ReadOnly) != 0;
+        }
+        else
+        {
+            return (annotation.Flags & PdfAnnotationFlags.ReadOnly) != 0;
+        }
     }
 
     private static bool IsHiddenFromView(PdfAnnotation annotation)

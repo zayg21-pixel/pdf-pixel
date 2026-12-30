@@ -38,13 +38,14 @@ public sealed class DocumentActionHandler
     }
 
     /// <summary>
-    /// Performs an action the panel asks the host to perform, when a link, a file attachment or an outline item
-    /// triggered it.
+    /// Performs an action the panel asks the host to perform, when a link, a file attachment, a form widget or an
+    /// outline item triggered it.
     /// </summary>
     public void PerformAction(WpfPdfPanelActionEventArgs args)
     {
         if (args.ActionSource != PdfPanelActionSource.LinkAnnotationClick
             && args.ActionSource != PdfPanelActionSource.FileAttachmentAnnotationClick
+            && args.ActionSource != PdfPanelActionSource.WidgetAnnotationClick
             && args.ActionSource != PdfPanelActionSource.Outline)
         {
             _logger.LogInformation("{Action} from {Source} is not performed.", args.Action, args.ActionSource);

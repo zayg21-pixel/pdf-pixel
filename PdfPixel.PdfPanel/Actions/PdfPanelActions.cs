@@ -149,7 +149,7 @@ public sealed class PdfPanelActions
 
     /// <summary>
     /// Performs the action of the clicked link annotation, or navigates to its destination, or performs the action of
-    /// the clicked file attachment annotation.
+    /// the clicked file attachment annotation or form widget.
     /// </summary>
     private void SynchronizeAnnotation()
     {
@@ -165,6 +165,11 @@ public sealed class PdfPanelActions
             case PdfFileAttachmentAnnotation fileAttachment:
             {
                 PerformAction(null, fileAttachment.Action, PdfPanelActionSource.FileAttachmentAnnotationClick, clickedAnnotation);
+                break;
+            }
+            case PdfWidgetAnnotation widget:
+            {
+                PerformAction(null, widget.Action, PdfPanelActionSource.WidgetAnnotationClick, clickedAnnotation);
                 break;
             }
         }
