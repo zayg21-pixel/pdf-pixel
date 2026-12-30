@@ -93,18 +93,9 @@ internal static class PdfPushButtonRenderer
         float padding)
     {
         PdfRectangle textBox = captionBox.Inflate(-padding);
-        PdfTextLayoutOptions options = PdfAppearanceRenderer.CreateLayoutOptions(state.TextState, PdfTextAlignment.Centered);
-        options.MaximumWidth = textBox.Width;
-        options.MaximumHeight = textBox.Height;
-        options.WrapLines = false;
-
-        if (state.TextState.FontSize == 0f)
-        {
-            options.FontSizeFit = PdfTextFontSizeFit.Fill;
-        }
-
+        PdfTextLayoutOptions options = PdfFieldTextRenderer.CreateSingleLineOptions(state, textBox, PdfTextAlignment.Centered);
         PdfTextLayout layout = PdfAppearanceRenderer.CreateTextLayout(page.Document, state, caption, options);
-        PdfPoint origin = new(textBox.Left, textBox.Bottom - ((textBox.Height - layout.Height) / 2f));
+        PdfPoint origin = new(textBox.Left, PdfFieldTextRenderer.GetCenteredTop(textBox, layout));
 
         PdfAppearanceRenderer.DrawTextLayout(processor, renderer, page.Document, state, layout, origin);
     }

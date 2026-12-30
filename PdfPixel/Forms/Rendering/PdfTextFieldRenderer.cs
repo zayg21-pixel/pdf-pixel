@@ -15,8 +15,6 @@ namespace PdfPixel.Forms.Rendering;
 /// </summary>
 internal static class PdfTextFieldRenderer
 {
-    private const float MaximumPadding = 2f;
-    private const float PaddingFraction = 1f / 8f;
     private const float MinimumMultilineFontSize = 4f;
     private const char PasswordCharacter = '\u2022';
 
@@ -69,7 +67,7 @@ internal static class PdfTextFieldRenderer
         }
         else
         {
-            DrawSingleLine(processor, page, renderer, state, text, contentBox, field.TextAlignment);
+            PdfFieldTextRenderer.DrawSingleLine(processor, page, renderer, state, text, contentBox, field.TextAlignment);
         }
 
         processor.Process(RestoreStateCommand.Instance);
@@ -89,26 +87,7 @@ internal static class PdfTextFieldRenderer
             return text;
         }
 
-        return text.Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ');
-    }
-
-    private static void DrawSingleLine(
-        IPdfCommandProcessor processor,
-        IPdfPageInternal page,
-        PdfRenderer renderer,
-        PdfGraphicsState state,
-        string text,
-        in PdfRectangle contentBox,
-        PdfTextAlignment alignment)
-    {
-        PdfRectangle textBox = GetTextBox(contentBox);
-        PdfTextLayoutOptions options = CreateSingleLineOptions(state, textBox, alignment);
-        PdfTextLayout layout = PdfAppearanceRenderer.CreateTextLayout(page.Document, state, text, options);
-
-        // A line wider than the field shows its beginning.
-        float left = textBox.Left - Math.Min(layout.Lines[0].Left, 0f);
-
-        PdfAppearanceRenderer.DrawTextLayout(processor, renderer, page.Document, state, layout, new PdfPoint(left, GetCenteredTop(textBox, layout)));
+        return PdfFieldTextRenderer.JoinLines(text);
     }
 
     private static void DrawLines(
@@ -120,7 +99,7 @@ internal static class PdfTextFieldRenderer
         in PdfRectangle contentBox,
         PdfTextAlignment alignment)
     {
-        PdfRectangle textBox = GetTextBox(contentBox);
+        PdfRectangle textBox = PdfFieldTextRenderer.GetTextBox(contentBox);
         PdfTextLayoutOptions options = PdfAppearanceRenderer.CreateLayoutOptions(state.TextState, alignment);
         options.MaximumWidth = textBox.Width;
         options.MaximumHeight = textBox.Height;
@@ -147,8 +126,8 @@ internal static class PdfTextFieldRenderer
         PdfTextAlignment alignment)
     {
         float cellWidth = contentBox.Width / cellCount;
-        PdfRectangle textBox = GetTextBox(contentBox);
-        PdfTextLayoutOptions options = CreateSingleLineOptions(state, textBox, PdfTextAlignment.Left);
+        PdfRectangle textBox = PdfFieldTextRenderer.GetTextBox(contentBox);
+        PdfTextLayoutOptions options = PdfFieldTextRenderer.CreateSingleLineOptions(state, textBox, PdfTextAlignment.Left);
         options.CellWidth = cellWidth;
 
         PdfTextLayout layout = PdfAppearanceRenderer.CreateTextLayout(page.Document, state, text, options);
@@ -160,7 +139,7 @@ internal static class PdfTextFieldRenderer
             _ => 0
         };
 
-        PdfPoint origin = new(contentBox.Left + (firstCell * cellWidth), GetCenteredTop(textBox, layout));
+        PdfPoint origin = new(contentBox.Left + (firstCell * cellWidth), PdfFieldTextRenderer.GetCenteredTop(textBox, layout));
         PdfAppearanceRenderer.DrawTextLayout(processor, renderer, page.Document, state, layout, origin);
     }
 
@@ -190,28 +169,4 @@ internal static class PdfTextFieldRenderer
 
         processor.Process(new DrawPathCommand(builder.ToPath(), PdfAnnotationPaintFactory.CreateStrokePaint(borderPaint, strokeStyle)));
     }
-
-    private static PdfTextLayoutOptions CreateSingleLineOptions(PdfGraphicsState state, in PdfRectangle textBox, PdfTextAlignment alignment)
-    {
-        PdfTextLayoutOptions options = PdfAppearanceRenderer.CreateLayoutOptions(state.TextState, alignment);
-        options.MaximumWidth = textBox.Width;
-        options.MaximumHeight = textBox.Height;
-        options.WrapLines = false;
-
-        if (state.TextState.FontSize == 0f)
-        {
-            options.FontSizeFit = PdfTextFontSizeFit.Fill;
-        }
-
-        return options;
-    }
-
-    private static PdfRectangle GetTextBox(in PdfRectangle contentBox)
-    {
-        float padding = Math.Min(MaximumPadding, Math.Min(contentBox.Width, contentBox.Height) * PaddingFraction);
-
-        return contentBox.Inflate(-padding);
-    }
-
-    private static float GetCenteredTop(in PdfRectangle textBox, PdfTextLayout layout) => textBox.Bottom - ((textBox.Height - layout.Height) / 2f);
 }

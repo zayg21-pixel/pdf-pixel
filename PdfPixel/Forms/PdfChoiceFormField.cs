@@ -1,7 +1,12 @@
+using PdfPixel.Annotations;
+using PdfPixel.Commands;
+using PdfPixel.Forms.Rendering;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
+using PdfPixel.Rendering;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace PdfPixel.Forms;
 
@@ -15,7 +20,7 @@ public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfStri
         : base(reference, dictionary, parent, attributes, ReadSelection)
     {
         Options = ReadOptions(dictionary.GetArray(PdfTokens.OptKey));
-        SelectedIndices = dictionary.GetArray(PdfTokens.IndicesKey)?.GetIntegerArray();
+        SelectedIndices = FindSelectedOptions(dictionary.GetArray(PdfTokens.IndicesKey)?.GetIntegerArray() ?? Array.Empty<int>());
         TopIndex = dictionary.GetIntegerOrDefault(PdfTokens.TopIndexKey);
     }
 
@@ -25,14 +30,62 @@ public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfStri
     public IReadOnlyList<PdfChoiceFormFieldOption> Options { get; }
 
     /// <summary>
-    /// Gets the indices of the selected options (/I), or <see langword="null"/> when absent.
+    /// Gets the indices of the options the value selects, in ascending order; empty when it selects none. Of options with
+    /// the same export value, the ones listed in /I are selected.
     /// </summary>
-    public IReadOnlyList<int>? SelectedIndices { get; }
+    public IReadOnlyList<int> SelectedIndices { get; }
 
     /// <summary>
     /// Gets the index of the first option visible in a list box (/TI).
     /// </summary>
     public int TopIndex { get; }
+
+    /// <inheritdoc />
+    internal override void RenderFallback(
+        IPdfCommandProcessor processor,
+        IPdfPageInternal page,
+        PdfWidgetAnnotation widget,
+        PdfAnnotationVisualStateKind visualState,
+        PdfRenderer renderer,
+        PdfRenderingParameters renderingParameters,
+        IPdfExecutionObserver observer)
+    {
+        PdfChoiceFieldRenderer.Render(processor, page, widget, this, renderer, renderingParameters, observer);
+    }
+
+    private int[] FindSelectedOptions(int[] listedIndices)
+    {
+        string[] exportValues = Options.Select(option => option.ExportValue.DecodePdfString()).ToArray();
+        string[] displayTexts = Options.Select(option => option.DisplayText.DecodePdfString()).ToArray();
+        SortedSet<int> selectedIndices = [];
+
+        foreach (PdfString value in Value)
+        {
+            string text = value.DecodePdfString();
+            int? index = FindOption(exportValues, text, listedIndices, selectedIndices)
+                ?? FindOption(displayTexts, text, listedIndices, selectedIndices);
+
+            if (index != null)
+            {
+                selectedIndices.Add(index.Value);
+            }
+        }
+
+        return selectedIndices.ToArray();
+    }
+
+    private static int? FindOption(string[] optionTexts, string text, int[] listedIndices, SortedSet<int> selectedIndices)
+    {
+        foreach (int index in listedIndices.Concat(Enumerable.Range(0, optionTexts.Length)))
+        {
+            if (index >= 0 && index < optionTexts.Length && optionTexts[index] == text && !selectedIndices.Contains(index))
+            {
+                return index;
+            }
+        }
+
+        return null;
+    }
 
     private static List<PdfChoiceFormFieldOption> ReadOptions(PdfArray? optionArray)
     {
