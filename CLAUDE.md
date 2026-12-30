@@ -90,6 +90,15 @@ Rules, and what exists where the code does not show it. How something works belo
 - Shape, measure and lay out text outside content streams only in `PdfPixel/Text`.
 - Never make a font or `FontProvider` depend on a document; `PdfType3Font` is the exception.
 
+### Forms
+
+- Resolve inherited field values once at load, top-down; never walk from a field to its parents later.
+- Replace an inherited default appearance string whole; never merge two.
+- Run a default appearance through the content operators; never build a parsed model of it.
+- Draw field text from Unicode, never through a font's codes.
+- Edit field values on the model, from code and the panel alike; keep focus and editing state out of it.
+- Never change a field value by drawing, hover or press.
+
 ### Panel
 
 - Give each feature of the context its own namespace, never split into public and internal.
