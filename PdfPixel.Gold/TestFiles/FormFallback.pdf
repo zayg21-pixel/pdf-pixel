@@ -1604,7 +1604,7 @@ endobj
 endobj
 
 225 0 obj
-<<  /Length 2248 >>
+<<  /Length 2238 >>
 stream
 0.85 G 0.5 w
 20 20 m 20 820 l S
@@ -1636,8 +1636,8 @@ BT 0.35 g /F2 7 Tf 8 TL 430 543 Td (Comb, beveled) Tj /F1 6.5 Tf T* (Check the d
 BT 0.35 g /F2 7 Tf 8 TL 630 543 Td (Comb, inset) Tj /F1 6.5 Tf T* (Check the dividers.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (Comb, underline) Tj /F1 6.5 Tf T* (Check the dividers.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 230 443 Td (MaxLen without comb) Tj /F1 6.5 Tf T* (Plain text, no cells.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 430 443 Td (Password) Tj /F1 6.5 Tf T* (Six asterisks, never the value.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 630 443 Td (Password, Q 1) Tj /F1 6.5 Tf T* (The asterisks centered.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 443 Td (Password) Tj /F1 6.5 Tf T* (Six dots, never the value.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 443 Td (Password, Q 1) Tj /F1 6.5 Tf T* (The dots centered.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 30 343 Td (Password, auto size) Tj /F1 6.5 Tf T* (Check the size.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 230 343 Td (Password, no V) Tj /F1 6.5 Tf T* (Empty box.) Tj ET
 endstream

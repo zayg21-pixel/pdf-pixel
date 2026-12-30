@@ -17,25 +17,22 @@ public sealed class PdfTextLayout
 
     private static readonly string[] LineBreaks = ["\r\n", "\r", "\n"];
 
-    private readonly float _characterSpacing;
-    private readonly float _wordSpacing;
-    private readonly float _horizontalScale;
+    private const int FontSizeSearchSteps = 10;
+
     private readonly PdfValueList<ShapedGlyph> _glyphs = new();
     private readonly List<PdfTextLine> _lines = [];
+    private float _characterSpacing;
+    private float _wordSpacing;
+    private float _horizontalScale;
+    private float? _cellWidth;
 
     internal PdfTextLayout(string text, PdfTextShaper shaper, float fontSize, PdfTextLayoutOptions options)
     {
-        FontSize = fontSize;
         Metrics = shaper.Metrics;
-        LineHeight = options.LineHeight ?? Metrics.LineHeight * fontSize;
-        _characterSpacing = options.CharacterSpacing / fontSize;
-        _wordSpacing = options.WordSpacing / fontSize;
-        _horizontalScale = fontSize * options.HorizontalScaling;
 
-        foreach (string paragraph in text.Split(LineBreaks, StringSplitOptions.None))
-        {
-            AddLines(shaper.Shape(paragraph), options.MaximumWidth);
-        }
+        PdfCharacterInfo[][] paragraphs = Array.ConvertAll(text.Split(LineBreaks, StringSplitOptions.None), shaper.Shape);
+
+        BreakLines(paragraphs, FitFontSize(paragraphs, fontSize, options), options);
 
         float alignmentWidth = options.MaximumWidth ?? Width;
 
@@ -48,7 +45,7 @@ public sealed class PdfTextLayout
     /// <summary>
     /// Gets the size of the font.
     /// </summary>
-    public float FontSize { get; }
+    public float FontSize { get; private set; }
 
     /// <summary>
     /// Gets the metrics of the font, in em-relative units.
@@ -58,7 +55,7 @@ public sealed class PdfTextLayout
     /// <summary>
     /// Gets the distance between baselines.
     /// </summary>
-    public float LineHeight { get; }
+    public float LineHeight { get; private set; }
 
     /// <summary>
     /// Gets the width of the widest line.
@@ -114,6 +111,155 @@ public sealed class PdfTextLayout
         PdfMatrix textMatrix = PdfMatrix.CreateScaleTranslation(_horizontalScale, FontSize, 0f, FirstBaseline);
 
         processor.Process(new DrawShapedTextCommand(PdfMatrix.Concat(matrix, textMatrix), glyphs, paint));
+    }
+
+    private float FitFontSize(PdfCharacterInfo[][] paragraphs, float fontSize, PdfTextLayoutOptions options)
+    {
+        float largestSize = GetLargestFontSize(paragraphs, options);
+
+        switch (options.FontSizeFit)
+        {
+            case PdfTextFontSizeFit.None:
+                return fontSize;
+
+            case PdfTextFontSizeFit.Shrink:
+            {
+                largestSize = Math.Min(largestSize, fontSize);
+                break;
+            }
+            case PdfTextFontSizeFit.Fill:
+            {
+                largestSize = (float.IsPositiveInfinity(largestSize)) ? fontSize : largestSize;
+                break;
+            }
+            default:
+                throw new NotSupportedException($"Font size fit {options.FontSizeFit} is not supported.");
+        }
+
+        if (options.WrapLines && options.MaximumWidth != null && options.MaximumHeight != null)
+        {
+            largestSize = FitWrappedFontSize(paragraphs, largestSize, options);
+        }
+
+        return Math.Max(largestSize, options.MinimumFontSize);
+    }
+
+    private float FitWrappedFontSize(PdfCharacterInfo[][] paragraphs, float largestSize, PdfTextLayoutOptions options)
+    {
+        if (largestSize <= options.MinimumFontSize)
+        {
+            return largestSize;
+        }
+
+        BreakLines(paragraphs, largestSize, options);
+
+        if (Height <= options.MaximumHeight)
+        {
+            return largestSize;
+        }
+
+        float fittingSize = options.MinimumFontSize;
+        float exceedingSize = largestSize;
+
+        for (int step = 0; step < FontSizeSearchSteps; step++)
+        {
+            float middleSize = (fittingSize + exceedingSize) / 2f;
+            BreakLines(paragraphs, middleSize, options);
+
+            if (Height <= options.MaximumHeight)
+            {
+                fittingSize = middleSize;
+            }
+            else
+            {
+                exceedingSize = middleSize;
+            }
+        }
+
+        return fittingSize;
+    }
+
+    /// <summary>
+    /// Returns the largest size the paragraphs fit at when each takes one line, infinite when nothing limits it.
+    /// </summary>
+    private float GetLargestFontSize(PdfCharacterInfo[][] paragraphs, PdfTextLayoutOptions options)
+    {
+        float largestSize = float.PositiveInfinity;
+
+        if (options.MaximumHeight != null)
+        {
+            int lineGapCount = paragraphs.Length - 1;
+            float fixedHeight = lineGapCount * (options.LineHeight ?? 0f);
+            float relativeHeight = Metrics.Ascent - Metrics.Descent;
+
+            if (options.LineHeight == null)
+            {
+                relativeHeight += lineGapCount * Metrics.LineHeight;
+            }
+
+            largestSize = (options.MaximumHeight.Value - fixedHeight) / relativeHeight;
+        }
+
+        if (options.CellWidth != null || (options.MaximumWidth != null && !options.WrapLines))
+        {
+            foreach (PdfCharacterInfo[] paragraph in paragraphs)
+            {
+                largestSize = Math.Min(largestSize, GetLargestFontSizeByWidth(paragraph, options));
+            }
+        }
+
+        return largestSize;
+    }
+
+    private static float GetLargestFontSizeByWidth(PdfCharacterInfo[] paragraph, PdfTextLayoutOptions options)
+    {
+        float relativeWidth = 0f;
+        float widestCharacter = 0f;
+        float spacing = 0f;
+
+        foreach (PdfCharacterInfo character in paragraph)
+        {
+            relativeWidth += character.Advancement;
+            widestCharacter = Math.Max(widestCharacter, character.Advancement);
+            spacing += options.CharacterSpacing;
+
+            if (character.CharacterCode.Value == SpaceCode)
+            {
+                spacing += options.WordSpacing;
+            }
+        }
+
+        if (relativeWidth <= 0f)
+        {
+            return float.PositiveInfinity;
+        }
+
+        if (options.CellWidth != null)
+        {
+            return options.CellWidth.Value / (widestCharacter * options.HorizontalScaling);
+        }
+
+        return ((options.MaximumWidth / options.HorizontalScaling) - spacing) / relativeWidth ?? float.PositiveInfinity;
+    }
+
+    private void BreakLines(PdfCharacterInfo[][] paragraphs, float fontSize, PdfTextLayoutOptions options)
+    {
+        FontSize = fontSize;
+        LineHeight = options.LineHeight ?? Metrics.LineHeight * fontSize;
+        Width = 0f;
+        _characterSpacing = options.CharacterSpacing / fontSize;
+        _wordSpacing = options.WordSpacing / fontSize;
+        _horizontalScale = fontSize * options.HorizontalScaling;
+        _cellWidth = options.CellWidth / _horizontalScale;
+        _glyphs.Clear();
+        _lines.Clear();
+
+        float? wrapWidth = (options.WrapLines) ?options.MaximumWidth : null;
+
+        foreach (PdfCharacterInfo[] paragraph in paragraphs)
+        {
+            AddLines(paragraph, wrapWidth);
+        }
     }
 
     private void AddLines(in ReadOnlySpan<PdfCharacterInfo> paragraph, float? maximumWidth)
@@ -173,8 +319,9 @@ public sealed class PdfTextLayout
         foreach (PdfCharacterInfo character in characters)
         {
             float advance = GetAdvance(character);
+            float glyphX = (_cellWidth == null) ? x : x + ((advance - character.Advancement) / 2f);
 
-            _glyphs.Add(new ShapedGlyph(character, isCharacterStart: true, character.Gid[0], advance, character.XScale, x, 0f));
+            _glyphs.Add(new ShapedGlyph(character, isCharacterStart: true, character.Gid[0], advance, character.XScale, glyphX, 0f));
             x += advance;
         }
 
@@ -198,6 +345,11 @@ public sealed class PdfTextLayout
 
     private float GetAdvance(in PdfCharacterInfo character)
     {
+        if (_cellWidth != null)
+        {
+            return _cellWidth.Value;
+        }
+
         float advance = character.Advancement + _characterSpacing;
 
         return (character.CharacterCode.Value == SpaceCode) ? advance + _wordSpacing : advance;

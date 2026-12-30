@@ -1,6 +1,5 @@
 using PdfPixel.Annotations;
 using PdfPixel.Annotations.Rendering;
-using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Objects;
@@ -63,11 +62,8 @@ internal static class PdfPushButtonRenderer
             iconBox = GetIconBox(contentBox, captionBox, position);
         }
 
-        PdfAnnotationBorderStyle clipStyle = borderStyle.WithCornerOffset((borderWidth / 2f) - contentInset);
-        PdfPath clipPath = PdfAnnotationGeometry.CreateRectanglePath(contentBox, clipStyle);
-
         processor.Process(SaveStateCommand.Instance);
-        processor.Process(new DrawPathCommand(clipPath, new PdfPaint(PdfPaintStyle.Clip)));
+        PdfAppearanceRenderer.ClipFieldContent(processor, widget.Rectangle, borderStyle, contentInset);
 
         if (drawIcon && icon != null)
         {
@@ -97,21 +93,18 @@ internal static class PdfPushButtonRenderer
         float padding)
     {
         PdfRectangle textBox = captionBox.Inflate(-padding);
+        PdfTextLayoutOptions options = PdfAppearanceRenderer.CreateLayoutOptions(state.TextState, PdfTextAlignment.Centered);
+        options.MaximumWidth = textBox.Width;
+        options.MaximumHeight = textBox.Height;
+        options.WrapLines = false;
 
         if (state.TextState.FontSize == 0f)
         {
-            if (IsEmpty(textBox))
-            {
-                return;
-            }
-
-            PdfAppearanceRenderer.FitFontSize(page.Document, state, caption, new PdfSize(textBox.Width, textBox.Height));
+            options.FontSizeFit = PdfTextFontSizeFit.Fill;
         }
 
-        PdfTextLayout layout = PdfAppearanceRenderer.CreateTextLayout(page.Document, state, caption, maximumWidth: null, PdfTextAlignment.Centered);
-        PdfPoint origin = new(
-            textBox.Left + ((textBox.Width - layout.Width) / 2f),
-            textBox.Bottom - ((textBox.Height - layout.Height) / 2f));
+        PdfTextLayout layout = PdfAppearanceRenderer.CreateTextLayout(page.Document, state, caption, options);
+        PdfPoint origin = new(textBox.Left, textBox.Bottom - ((textBox.Height - layout.Height) / 2f));
 
         PdfAppearanceRenderer.DrawTextLayout(processor, renderer, page.Document, state, layout, origin);
     }
@@ -123,7 +116,8 @@ internal static class PdfPushButtonRenderer
             return new PdfSize(contentBox.Width * AutoSizeCaptionFraction, contentBox.Height * AutoSizeCaptionFraction);
         }
 
-        PdfTextLayout layout = PdfAppearanceRenderer.CreateTextLayout(page.Document, state, caption, maximumWidth: null, PdfTextAlignment.Centered);
+        PdfTextLayoutOptions options = PdfAppearanceRenderer.CreateLayoutOptions(state.TextState, PdfTextAlignment.Centered);
+        PdfTextLayout layout = PdfAppearanceRenderer.CreateTextLayout(page.Document, state, caption, options);
 
         return new PdfSize(
             Math.Min(layout.Width + (padding * 2f), contentBox.Width),

@@ -222,47 +222,74 @@ internal static class PdfAppearanceRenderer
         in PdfRectangle textBox,
         PdfTextAlignment alignment)
     {
-        ResolveAutoSize(state);
+        PdfTextLayoutOptions options = CreateLayoutOptions(state.TextState, alignment);
+        options.MaximumWidth = textBox.Width;
 
-        PdfTextLayout layout = CreateTextLayout(document, state, text, textBox.Width, alignment);
+        PdfTextLayout layout = CreateTextLayout(document, state, text, options);
 
         return DrawTextLayout(processor, renderer, document, state, layout, new PdfPoint(textBox.Left, textBox.Bottom));
     }
 
     /// <summary>
-    /// Lays out <paramref name="text"/> in the font and size of <paramref name="state"/>, wrapped to
-    /// <paramref name="maximumWidth"/> when it is given.
+    /// Returns options with the spacing, scaling and leading of <paramref name="textState"/>.
+    /// </summary>
+    public static PdfTextLayoutOptions CreateLayoutOptions(PdfTextState textState, PdfTextAlignment alignment)
+    {
+        PdfTextLayoutOptions options = new()
+        {
+            Alignment = alignment,
+            CharacterSpacing = textState.CharacterSpacing,
+            WordSpacing = textState.WordSpacing,
+            HorizontalScaling = textState.HorizontalScaling / 100f
+        };
+
+        if (textState.Leading > 0)
+        {
+            options.LineHeight = textState.Leading;
+        }
+
+        return options;
+    }
+
+    /// <summary>
+    /// Lays out <paramref name="text"/> in the font and size of <paramref name="state"/>, from 12 points when the size is
+    /// 0 (auto size).
     /// </summary>
     public static PdfTextLayout CreateTextLayout(
         IPdfDocumentInternal document,
         PdfGraphicsState state,
         string text,
-        float? maximumWidth,
-        PdfTextAlignment alignment)
+        PdfTextLayoutOptions options)
     {
         PdfNamedFont font = GetNamedFont(document, state);
-        PdfTextLayoutOptions options = CreateLayoutOptions(state.TextState, maximumWidth, alignment);
+        float fontSize = state.TextState.FontSize;
 
-        return new PdfTextLayout(text, font.Shaper, state.TextState.FontSize, options);
+        if (fontSize == 0f)
+        {
+            fontSize = DefaultFontSize;
+        }
+
+        return new PdfTextLayout(text, font.Shaper, fontSize, options);
     }
 
     /// <summary>
-    /// Sets the font size of <paramref name="state"/> to the largest one <paramref name="text"/> fits
-    /// <paramref name="size"/> in without wrapping.
+    /// Clips to the area <paramref name="inset"/> inside <paramref name="box"/>, with the corners of the field's border.
     /// </summary>
-    public static void FitFontSize(IPdfDocumentInternal document, PdfGraphicsState state, string text, in PdfSize size)
+    public static void ClipFieldContent(
+        IPdfCommandProcessor processor,
+        in PdfRectangle box,
+        PdfAnnotationBorderStyle borderStyle,
+        float inset)
     {
-        state.TextState = state.TextState.WithFontSize(DefaultFontSize);
+        PdfAnnotationBorderStyle clipStyle = borderStyle.WithCornerOffset((borderStyle.StrokeStyle.LineWidth / 2f) - inset);
+        PdfPath clipPath = PdfAnnotationGeometry.CreateRectanglePath(box.Inflate(-inset), clipStyle);
 
-        PdfTextLayout layout = CreateTextLayout(document, state, text, maximumWidth: null, PdfTextAlignment.Left);
-        float scale = Math.Min(size.Width / layout.Width, size.Height / layout.Height);
-
-        state.TextState = state.TextState.WithFontSize(DefaultFontSize * scale);
+        processor.Process(new DrawPathCommand(clipPath, new PdfPaint(PdfPaintStyle.Clip)));
     }
 
     /// <summary>
-    /// Draws <paramref name="layout"/> from <paramref name="origin"/>, its top-left corner, down, in the font, size and
-    /// paint of <paramref name="state"/>.
+    /// Draws <paramref name="layout"/> from <paramref name="origin"/>, its top-left corner, down, in the font and paint
+    /// of <paramref name="state"/>.
     /// </summary>
     /// <returns>The area the lines take: across the widest line, and from the top down by one line height per line.</returns>
     public static PdfRectangle DrawTextLayout(
@@ -273,6 +300,8 @@ internal static class PdfAppearanceRenderer
         PdfTextLayout layout,
         in PdfPoint origin)
     {
+        state.TextState = state.TextState.WithFontSize(layout.FontSize);
+
         PdfNamedFont font = GetNamedFont(document, state);
         PdfMatrix textMatrix = state.TextMatrix;
         float baseline = origin.Y - layout.FirstBaseline;
@@ -292,25 +321,6 @@ internal static class PdfAppearanceRenderer
         }
 
         return new PdfRectangle(textLeft, origin.Y - layout.Height, textRight, origin.Y);
-    }
-
-    private static PdfTextLayoutOptions CreateLayoutOptions(PdfTextState textState, float? maximumWidth, PdfTextAlignment alignment)
-    {
-        PdfTextLayoutOptions options = new()
-        {
-            MaximumWidth = maximumWidth,
-            Alignment = alignment,
-            CharacterSpacing = textState.CharacterSpacing,
-            WordSpacing = textState.WordSpacing,
-            HorizontalScaling = textState.HorizontalScaling / 100f
-        };
-
-        if (textState.Leading > 0)
-        {
-            options.LineHeight = textState.Leading;
-        }
-
-        return options;
     }
 
     private static void ApplyDefaultAppearance(
@@ -394,14 +404,6 @@ internal static class PdfAppearanceRenderer
         builder.LineTo(box.Right, lineY);
 
         return builder.ToPath();
-    }
-
-    private static void ResolveAutoSize(PdfGraphicsState state)
-    {
-        if (state.TextState.FontSize == 0)
-        {
-            state.TextState = state.TextState.WithFontSize(DefaultFontSize);
-        }
     }
 
     private static PdfNamedFont GetNamedFont(IPdfDocumentInternal document, PdfGraphicsState state)
