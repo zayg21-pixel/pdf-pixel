@@ -1,12 +1,13 @@
+using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
-namespace PdfPixel.Imaging.Processing.Pipeline;
+namespace PdfPixel.Imaging;
 
 /// <summary>
-/// The samples of an image or image tile, row-major from the top row.
+/// The samples of an image or a rendered page, row-major from the top row.
 /// </summary>
 public sealed class PdfImageSamples : IPdfImageRowTarget
 {

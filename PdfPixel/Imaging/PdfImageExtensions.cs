@@ -1,5 +1,4 @@
 using PdfPixel.Imaging.Encoding;
-using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
 using System;
 

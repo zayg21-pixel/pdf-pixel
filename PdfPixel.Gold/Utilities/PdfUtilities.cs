@@ -9,7 +9,7 @@ using PdfPixel.Encryption;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Geometry;
 using PdfPixel.Gold.Manifest;
-using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Imaging;
 using PdfPixel.Memory;
 using PdfPixel.OptionalContent;
 using PdfPixel.Snap;

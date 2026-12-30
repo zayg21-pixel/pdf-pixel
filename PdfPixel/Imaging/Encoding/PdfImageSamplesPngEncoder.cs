@@ -1,4 +1,3 @@
-using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Png;
 using System;
 using System.Collections.Generic;

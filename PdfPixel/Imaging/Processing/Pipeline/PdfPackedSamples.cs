@@ -1,3 +1,5 @@
+using System;
+using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 #if !NETSTANDARD2_0
 using System.Numerics;
@@ -7,12 +9,41 @@ namespace PdfPixel.Imaging.Processing.Pipeline;
 
 /// <summary>
 /// Reads and writes single samples of a row of packed samples by their index, most significant bit first, for steps
-/// that walk a row from its end, and counts the set samples of a row of 1-bit samples.
+/// that walk a row from its end, counts the set samples of a row of 1-bit samples, and measures rows.
 /// </summary>
 public static class PdfPackedSamples
 {
     private const int BitsPerByte = 8;
     private const int ByteMask = 0xFF;
+
+    /// <summary>
+    /// Returns the number of bytes of a row of <paramref name="width"/> pixels of <paramref name="pixelBits"/> bits,
+    /// the last byte padded.
+    /// </summary>
+    public static int GetRowLength(int width, int pixelBits) => (int)((((long)width * pixelBits) + BitsPerByte - 1) / BitsPerByte);
+
+    /// <summary>
+    /// Returns 16-bit sample <paramref name="sampleIndex"/> of the row at <paramref name="row"/>.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static ushort ReadShort(ref byte row, int sampleIndex)
+    {
+        ushort code = Unsafe.ReadUnaligned<ushort>(ref Unsafe.Add(ref row, sampleIndex * sizeof(ushort)));
+
+        return (BitConverter.IsLittleEndian) ? BinaryPrimitives.ReverseEndianness(code) : code;
+    }
+
+    /// <summary>
+    /// Writes <paramref name="code"/> as 16-bit sample <paramref name="sampleIndex"/> of the row at
+    /// <paramref name="row"/>.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void WriteShort(ref byte row, int sampleIndex, ushort code)
+    {
+        ushort stored = (BitConverter.IsLittleEndian) ? BinaryPrimitives.ReverseEndianness(code) : code;
+
+        Unsafe.WriteUnaligned(ref Unsafe.Add(ref row, sampleIndex * sizeof(ushort)), stored);
+    }
 
     /// <summary>
     /// Returns the number of set bits from bit <paramref name="start"/> up to, not including, bit

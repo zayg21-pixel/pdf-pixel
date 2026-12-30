@@ -6,8 +6,8 @@ using PdfPixel.Commands;
 using PdfPixel.Commands.Execution;
 using PdfPixel.Content;
 using PdfPixel.Geometry;
+using PdfPixel.Imaging;
 using PdfPixel.Imaging.Decoding;
-using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Snap.Color;
@@ -324,6 +324,11 @@ public sealed partial class PdfSnapSurface : IPdfCommandProcessor, IDisposable
         if (samples.HasAlpha && !samples.IsPremultiplied)
         {
             throw new NotSupportedException("Samples with alpha are drawn on only when it is premultiplied.");
+        }
+
+        if (samples.Format == PdfImageSampleFormat.Integer && samples.BitsPerComponent != 8 && samples.BitsPerComponent != 16)
+        {
+            throw new NotSupportedException("Integer samples are drawn on only at 8 or 16 bits.");
         }
 
         if (parameters.RootColorSpace.GetBlendingColorModel() == SnapBlendingColorModel.Cmyk)

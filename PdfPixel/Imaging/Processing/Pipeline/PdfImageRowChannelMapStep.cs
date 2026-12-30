@@ -10,8 +10,8 @@ namespace PdfPixel.Imaging.Processing.Pipeline;
 
 /// <summary>
 /// Picks and reorders the channels of packed integer samples of 1 to 16 bits or of float samples: each output channel is
-/// a copy of the input channel at its index. Every pixel that fits the row is mapped, whatever its length, the padding
-/// at its end included.
+/// a copy of the input channel at its index. Every pixel that fits both rows is mapped, whatever their length, the
+/// padding at their end included.
 /// </summary>
 public sealed class PdfImageRowChannelMapStep : IPdfImageRowProcessingStep
 {
@@ -89,7 +89,7 @@ public sealed class PdfImageRowChannelMapStep : IPdfImageRowProcessingStep
 
     /// <inheritdoc />
     public int GetOutputLength(int inputLength)
-        => (int)((((long)GetPixelCount(inputLength) * _inputChannels.Length * _bitsPerComponent) + BitsPerByte - 1) / BitsPerByte);
+        => PdfPackedSamples.GetRowLength(GetPixelCount(inputLength, _inputChannelCount), _inputChannels.Length * _bitsPerComponent);
 
     /// <inheritdoc />
     public PdfImageOutputRow GetOutputRow(int inputRowIndex) => new(inputRowIndex, hasNextRow: false);
@@ -105,12 +105,7 @@ public sealed class PdfImageRowChannelMapStep : IPdfImageRowProcessingStep
 #endif
     public void Process(ReadOnlySpan<byte> input, Span<byte> output)
     {
-        int pixelCount = GetPixelCount(input.Length);
-
-        if (output.Length < GetOutputLength(input.Length))
-        {
-            throw new ArgumentException("The output row is shorter than the mapped pixels.", nameof(output));
-        }
+        int pixelCount = Math.Min(GetPixelCount(input.Length, _inputChannelCount), GetPixelCount(output.Length, _inputChannels.Length));
 
         ref byte inputReference = ref MemoryMarshal.GetReference(input);
         ref byte outputReference = ref MemoryMarshal.GetReference(output);
@@ -146,7 +141,7 @@ public sealed class PdfImageRowChannelMapStep : IPdfImageRowProcessingStep
         }
     }
 
-    private int GetPixelCount(int inputLength) => (int)((long)inputLength * BitsPerByte / (_inputChannelCount * _bitsPerComponent));
+    private int GetPixelCount(int rowLength, int channelCount) => (int)((long)rowLength * BitsPerByte / (channelCount * _bitsPerComponent));
 
 #if NET10_0_OR_GREATER
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]

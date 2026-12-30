@@ -1,6 +1,5 @@
 using PdfPixel.Commands;
 using PdfPixel.Imaging;
-using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.OptionalContent;
 using PdfPixel.PdfPanel.Caching;
 using PdfPixel.PdfPanel.Rendering;

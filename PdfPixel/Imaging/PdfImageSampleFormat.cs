@@ -1,4 +1,4 @@
-namespace PdfPixel.Imaging.Processing.Pipeline;
+namespace PdfPixel.Imaging;
 
 /// <summary>
 /// How the samples of a <see cref="PdfImageSamples"/> are stored.

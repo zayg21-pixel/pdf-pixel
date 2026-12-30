@@ -12,11 +12,11 @@ namespace PdfPixel.Imaging.Processing.Pipeline;
 public sealed class PdfImageRowUnpackStep : IPdfImageRowProcessingStep
 {
     private const int BitsPerByte = 8;
+    private const int BitsPerShort = 16;
     private const int ByteValueCount = 256;
 
+    private readonly int? _rowSampleCount;
     private readonly int _bitsPerComponent;
-    private readonly int _sampleCount;
-    private readonly int _requiredInputBits;
     private readonly float _scale;
 
     // For 1 bit per component: the eight samples of every byte value, in reading order.
@@ -27,8 +27,9 @@ public sealed class PdfImageRowUnpackStep : IPdfImageRowProcessingStep
     /// </summary>
     /// <param name="width">Number of pixels in each row.</param>
     /// <param name="componentCount">Number of components in each pixel.</param>
-    /// <param name="bitsPerComponent">Bit depth of each sample.</param>
+    /// <param name="bitsPerComponent">Bit depth of each input sample.</param>
     public PdfImageRowUnpackStep(int width, int componentCount, int bitsPerComponent)
+        : this(bitsPerComponent)
     {
         if (width <= 0)
         {
@@ -40,17 +41,22 @@ public sealed class PdfImageRowUnpackStep : IPdfImageRowProcessingStep
             throw new ArgumentOutOfRangeException(nameof(componentCount), "Component count must be positive.");
         }
 
-        if (bitsPerComponent < 1 || bitsPerComponent > 16)
+        _rowSampleCount = width * componentCount;
+    }
+
+    /// <summary>
+    /// Initializes a step unpacking as many samples as fit both rows, the padding at the end of the input included.
+    /// </summary>
+    /// <param name="bitsPerComponent">Bit depth of each input sample.</param>
+    public PdfImageRowUnpackStep(int bitsPerComponent)
+    {
+        if (bitsPerComponent < 1 || bitsPerComponent > BitsPerShort)
         {
             throw new ArgumentOutOfRangeException(nameof(bitsPerComponent), "Bits per component must be 1 to 16.");
         }
 
         _bitsPerComponent = bitsPerComponent;
-        _sampleCount = width * componentCount;
-        _requiredInputBits = _sampleCount * bitsPerComponent;
-
-        uint maxCode = (1u << bitsPerComponent) - 1u;
-        _scale = 1f / maxCode;
+        _scale = 1f / ((1u << bitsPerComponent) - 1u);
 
         if (bitsPerComponent == 1)
         {
@@ -59,7 +65,12 @@ public sealed class PdfImageRowUnpackStep : IPdfImageRowProcessingStep
     }
 
     /// <inheritdoc />
-    public int GetOutputLength(int inputLength) => _sampleCount * sizeof(float);
+    public int GetOutputLength(int inputLength)
+    {
+        int sampleCount = _rowSampleCount ?? GetSampleCount(inputLength);
+
+        return sampleCount * sizeof(float);
+    }
 
     /// <inheritdoc />
     public PdfImageOutputRow GetOutputRow(int inputRowIndex) => new(inputRowIndex, hasNextRow: false);
@@ -75,12 +86,15 @@ public sealed class PdfImageRowUnpackStep : IPdfImageRowProcessingStep
 #endif
     public void Process(ReadOnlySpan<byte> input, Span<byte> output)
     {
-        if ((long)input.Length * 8 < _requiredInputBits)
+        int inputSampleCount = GetSampleCount(input.Length);
+        int sampleCount = _rowSampleCount ?? Math.Min(inputSampleCount, output.Length / sizeof(float));
+
+        if (inputSampleCount < sampleCount)
         {
             throw new ArgumentException("The input row holds fewer samples than the step unpacks.", nameof(input));
         }
 
-        Span<float> destination = MemoryMarshal.Cast<byte, float>(output);
+        Span<float> destination = MemoryMarshal.Cast<byte, float>(output).Slice(0, sampleCount);
         bool sharesBuffer = Unsafe.AreSame(ref MemoryMarshal.GetReference(input), ref MemoryMarshal.GetReference(output));
 
         if (_bitSamples != null)
@@ -91,15 +105,21 @@ public sealed class PdfImageRowUnpackStep : IPdfImageRowProcessingStep
         {
             UnpackFromEnd(input, destination);
         }
-        else if (_bitsPerComponent == 8)
+        else if (_bitsPerComponent == BitsPerByte)
         {
             UnpackBytes(input, destination);
+        }
+        else if (_bitsPerComponent == BitsPerShort)
+        {
+            UnpackShorts(input, destination);
         }
         else
         {
             UnpackBits(input, destination);
         }
     }
+
+    private int GetSampleCount(int inputLength) => (int)((long)inputLength * BitsPerByte / _bitsPerComponent);
 
     /// <summary>
     /// Unpacks the samples from the last to the first, so that the floats, wider than the samples, never reach a
@@ -115,7 +135,7 @@ public sealed class PdfImageRowUnpackStep : IPdfImageRowProcessingStep
         ref byte sourceReference = ref MemoryMarshal.GetReference(input);
         ref float destinationReference = ref MemoryMarshal.GetReference(destination);
 
-        for (int sampleIndex = _sampleCount - 1; sampleIndex >= 0; sampleIndex--)
+        for (int sampleIndex = destination.Length - 1; sampleIndex >= 0; sampleIndex--)
         {
             Unsafe.Add(ref destinationReference, sampleIndex) = PdfPackedSamples.Read(ref sourceReference, sampleIndex, _bitsPerComponent) * _scale;
         }
@@ -131,8 +151,8 @@ public sealed class PdfImageRowUnpackStep : IPdfImageRowProcessingStep
         ref byte sourceReference = ref MemoryMarshal.GetReference(input);
         ref EightSampleBlock samplesBlock = ref Unsafe.As<float, EightSampleBlock>(ref MemoryMarshal.GetReference(bitSamples.AsSpan()));
         ref EightSampleBlock destinationBlock = ref Unsafe.As<float, EightSampleBlock>(ref MemoryMarshal.GetReference(destination));
-        int fullByteCount = _sampleCount / BitsPerByte;
-        int remainingSamples = _sampleCount - (fullByteCount * BitsPerByte);
+        int fullByteCount = destination.Length / BitsPerByte;
+        int remainingSamples = destination.Length - (fullByteCount * BitsPerByte);
 
         // From the end, every byte's eight floats land past the bytes still to be read, the last partial byte first.
         if (remainingSamples > 0)
@@ -167,13 +187,14 @@ public sealed class PdfImageRowUnpackStep : IPdfImageRowProcessingStep
     {
         ref byte sourceReference = ref MemoryMarshal.GetReference(input);
         ref float destinationReference = ref MemoryMarshal.GetReference(destination);
+        int sampleCount = destination.Length;
         int sampleIndex = 0;
 
-        if (Vector.IsHardwareAccelerated && _sampleCount >= Vector<byte>.Count)
+        if (Vector.IsHardwareAccelerated && sampleCount >= Vector<byte>.Count)
         {
             Vector<float> scale = new(_scale);
             int floatCount = Vector<float>.Count;
-            int lastBlock = _sampleCount - Vector<byte>.Count;
+            int lastBlock = sampleCount - Vector<byte>.Count;
 
             for (; sampleIndex <= lastBlock; sampleIndex += Vector<byte>.Count)
             {
@@ -191,9 +212,25 @@ public sealed class PdfImageRowUnpackStep : IPdfImageRowProcessingStep
             }
         }
 
-        for (; sampleIndex < _sampleCount; sampleIndex++)
+        for (; sampleIndex < sampleCount; sampleIndex++)
         {
             Unsafe.Add(ref destinationReference, sampleIndex) = Unsafe.Add(ref sourceReference, sampleIndex) * _scale;
+        }
+    }
+
+#if NETSTANDARD2_0
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+#else
+    [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
+#endif
+    private void UnpackShorts(in ReadOnlySpan<byte> input, in Span<float> destination)
+    {
+        ref byte sourceReference = ref MemoryMarshal.GetReference(input);
+        ref float destinationReference = ref MemoryMarshal.GetReference(destination);
+
+        for (int sampleIndex = 0; sampleIndex < destination.Length; sampleIndex++)
+        {
+            Unsafe.Add(ref destinationReference, sampleIndex) = PdfPackedSamples.ReadShort(ref sourceReference, sampleIndex) * _scale;
         }
     }
 
@@ -207,7 +244,7 @@ public sealed class PdfImageRowUnpackStep : IPdfImageRowProcessingStep
         UintBitReaderFixedLength reader = new(input, _bitsPerComponent);
         ref float destinationReference = ref MemoryMarshal.GetReference(destination);
 
-        for (int sampleIndex = 0; sampleIndex < _sampleCount; sampleIndex++)
+        for (int sampleIndex = 0; sampleIndex < destination.Length; sampleIndex++)
         {
             Unsafe.Add(ref destinationReference, sampleIndex) = reader.Read() * _scale;
         }

@@ -57,17 +57,19 @@ public sealed class PdfImageRowUnpremultiplyStep : IPdfImageRowProcessingStep
     /// <inheritdoc />
     public void Process(ReadOnlySpan<byte> input, Span<byte> output)
     {
+        ReadOnlySpan<byte> samples = input.Slice(0, Math.Min(input.Length, output.Length));
+
         if (_sampleBytes == sizeof(byte))
         {
-            UnpremultiplyBytes(input, output);
+            UnpremultiplyBytes(samples, output);
         }
         else if (_sampleBytes == sizeof(ushort))
         {
-            UnpremultiplyShorts(MemoryMarshal.Cast<byte, ushort>(input), MemoryMarshal.Cast<byte, ushort>(output));
+            UnpremultiplyShorts(samples, output);
         }
         else
         {
-            UnpremultiplyFloats(MemoryMarshal.Cast<byte, float>(input), MemoryMarshal.Cast<byte, float>(output));
+            UnpremultiplyFloats(MemoryMarshal.Cast<byte, float>(samples), MemoryMarshal.Cast<byte, float>(output));
         }
     }
 
@@ -110,16 +112,17 @@ public sealed class PdfImageRowUnpremultiplyStep : IPdfImageRowProcessingStep
 #else
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void UnpremultiplyShorts(in ReadOnlySpan<ushort> samples, in Span<ushort> output)
+    private void UnpremultiplyShorts(in ReadOnlySpan<byte> samples, in Span<byte> output)
     {
         int stride = _componentCount + 1;
-        int width = samples.Length / stride;
-        ref ushort sample = ref MemoryMarshal.GetReference(samples);
-        ref ushort destination = ref MemoryMarshal.GetReference(output);
+        int pixelBytes = stride * sizeof(ushort);
+        int width = samples.Length / pixelBytes;
+        ref byte pixel = ref MemoryMarshal.GetReference(samples);
+        ref byte destination = ref MemoryMarshal.GetReference(output);
 
         for (int x = 0; x < width; x++)
         {
-            uint alpha = Unsafe.Add(ref sample, _componentCount);
+            uint alpha = PdfPackedSamples.ReadShort(ref pixel, _componentCount);
 
             for (int component = 0; component < _componentCount; component++)
             {
@@ -127,15 +130,15 @@ public sealed class PdfImageRowUnpremultiplyStep : IPdfImageRowProcessingStep
 
                 if (alpha != 0)
                 {
-                    value = Math.Min(ushort.MaxValue, ((Unsafe.Add(ref sample, component) * (uint)ushort.MaxValue) + (alpha / 2)) / alpha);
+                    value = Math.Min(ushort.MaxValue, ((PdfPackedSamples.ReadShort(ref pixel, component) * (uint)ushort.MaxValue) + (alpha / 2)) / alpha);
                 }
 
-                Unsafe.Add(ref destination, component) = (ushort)value;
+                PdfPackedSamples.WriteShort(ref destination, component, (ushort)value);
             }
 
-            Unsafe.Add(ref destination, _componentCount) = (ushort)alpha;
-            sample = ref Unsafe.Add(ref sample, stride);
-            destination = ref Unsafe.Add(ref destination, stride);
+            PdfPackedSamples.WriteShort(ref destination, _componentCount, (ushort)alpha);
+            pixel = ref Unsafe.Add(ref pixel, pixelBytes);
+            destination = ref Unsafe.Add(ref destination, pixelBytes);
         }
     }
 

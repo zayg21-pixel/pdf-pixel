@@ -14,7 +14,6 @@ using PdfPixel.Functions;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging;
 using PdfPixel.Imaging.Encoding;
-using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Pattern;

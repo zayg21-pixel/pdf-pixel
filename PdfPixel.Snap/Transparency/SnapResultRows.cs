@@ -1,4 +1,5 @@
 using PdfPixel.Geometry;
+using PdfPixel.Imaging;
 using PdfPixel.Imaging.Processing.Pipeline;
 using System;
 

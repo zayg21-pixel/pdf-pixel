@@ -1,4 +1,4 @@
-using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Imaging;
 using System;
 
 namespace PdfPixel.PdfPanel.Rendering;

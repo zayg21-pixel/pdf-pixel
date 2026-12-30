@@ -6,7 +6,6 @@ using PdfPixel.Commands;
 using PdfPixel.Commands.Execution;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging;
-using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
 using PdfPixel.PdfPanel.Annotations;
 using PdfPixel.PdfPanel.Caching;

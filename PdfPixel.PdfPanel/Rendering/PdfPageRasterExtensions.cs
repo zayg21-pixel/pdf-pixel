@@ -2,7 +2,7 @@ using PdfPixel.Color;
 using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
-using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Imaging;
 using System;
 
 namespace PdfPixel.PdfPanel.Rendering;

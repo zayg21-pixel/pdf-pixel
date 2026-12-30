@@ -58,17 +58,19 @@ public sealed class PdfImageRowPremultiplyStep : IPdfImageRowProcessingStep
     /// <inheritdoc />
     public void Process(ReadOnlySpan<byte> input, Span<byte> output)
     {
+        ReadOnlySpan<byte> samples = input.Slice(0, Math.Min(input.Length, output.Length));
+
         if (_sampleBytes == sizeof(byte))
         {
-            PremultiplyBytes(input, output);
+            PremultiplyBytes(samples, output);
         }
         else if (_sampleBytes == sizeof(ushort))
         {
-            PremultiplyShorts(MemoryMarshal.Cast<byte, ushort>(input), MemoryMarshal.Cast<byte, ushort>(output));
+            PremultiplyShorts(samples, output);
         }
         else
         {
-            PremultiplyFloats(MemoryMarshal.Cast<byte, float>(input), MemoryMarshal.Cast<byte, float>(output));
+            PremultiplyFloats(MemoryMarshal.Cast<byte, float>(samples), MemoryMarshal.Cast<byte, float>(output));
         }
     }
 
@@ -105,25 +107,27 @@ public sealed class PdfImageRowPremultiplyStep : IPdfImageRowProcessingStep
 #else
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
 #endif
-    private void PremultiplyShorts(in ReadOnlySpan<ushort> samples, in Span<ushort> output)
+    private void PremultiplyShorts(in ReadOnlySpan<byte> samples, in Span<byte> output)
     {
         int stride = _componentCount + 1;
-        int width = samples.Length / stride;
-        ref ushort sample = ref MemoryMarshal.GetReference(samples);
-        ref ushort destination = ref MemoryMarshal.GetReference(output);
+        int pixelBytes = stride * sizeof(ushort);
+        int width = samples.Length / pixelBytes;
+        ref byte pixel = ref MemoryMarshal.GetReference(samples);
+        ref byte destination = ref MemoryMarshal.GetReference(output);
 
         for (int x = 0; x < width; x++)
         {
-            ushort alpha = Unsafe.Add(ref sample, _componentCount);
+            ushort alpha = PdfPackedSamples.ReadShort(ref pixel, _componentCount);
 
             for (int component = 0; component < _componentCount; component++)
             {
-                Unsafe.Add(ref destination, component) = (ushort)(((Unsafe.Add(ref sample, component) * (uint)alpha) + ShortRounding) / ushort.MaxValue);
+                uint product = PdfPackedSamples.ReadShort(ref pixel, component) * (uint)alpha;
+                PdfPackedSamples.WriteShort(ref destination, component, (ushort)((product + ShortRounding) / ushort.MaxValue));
             }
 
-            Unsafe.Add(ref destination, _componentCount) = alpha;
-            sample = ref Unsafe.Add(ref sample, stride);
-            destination = ref Unsafe.Add(ref destination, stride);
+            PdfPackedSamples.WriteShort(ref destination, _componentCount, alpha);
+            pixel = ref Unsafe.Add(ref pixel, pixelBytes);
+            destination = ref Unsafe.Add(ref destination, pixelBytes);
         }
     }
 

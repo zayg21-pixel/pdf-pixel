@@ -1,16 +1,18 @@
+using PdfPixel.Imaging.Processing.Pipeline;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
-namespace PdfPixel.Imaging.Processing.Pipeline;
+namespace PdfPixel.Imaging;
 
 /// <summary>
 /// Converts pixels from the layout of one <see cref="PdfImageSamples"/> into the layout of another, whole rows or runs
-/// of any number of pixels, through the chain of row processing steps the two layouts need. A source without alpha is
-/// opaque; a target without alpha receives premultiplied colors, as composited over black.
+/// of any number of pixels starting on a byte. A source without alpha is opaque; a target without alpha receives
+/// premultiplied colors, as composited over black.
 /// </summary>
 public sealed class PdfImageSamplesConverter
 {
-    private const int ByteBitsPerComponent = 8;
+    private const int BitsPerByte = 8;
     private const int ShortBitsPerComponent = 16;
     private const int FloatBitsPerComponent = 32;
 
@@ -21,8 +23,7 @@ public sealed class PdfImageSamplesConverter
     /// Initializes a converter from the layout of <paramref name="source"/> to the layout of <paramref name="target"/>:
     /// their format, bit depth, channels and premultiplication.
     /// </summary>
-    /// <exception cref="ArgumentException">The target holds a component the source does not.</exception>
-    /// <exception cref="NotSupportedException">One of the layouts holds integer samples of other than 8 or 16 bits.</exception>
+    /// <exception cref="ArgumentException">The target holds a color component or colorant the source does not.</exception>
     public PdfImageSamplesConverter(PdfImageSamples source, PdfImageSamples target)
     {
         if (source == null)
@@ -33,11 +34,6 @@ public sealed class PdfImageSamplesConverter
         if (target == null)
         {
             throw new ArgumentNullException(nameof(target));
-        }
-
-        if (!IsConvertible(source) || !IsConvertible(target))
-        {
-            throw new NotSupportedException("Integer samples are converted only at 8 or 16 bits.");
         }
 
         foreach (PdfImageChannel channel in target.Channels)
@@ -53,13 +49,13 @@ public sealed class PdfImageSamplesConverter
 
     /// <summary>
     /// Converts the pixels of <paramref name="source"/>, in the source layout, into <paramref name="target"/>, in the
-    /// target layout; <paramref name="target"/> holds at least as many pixels.
+    /// target layout: as many as fit both, the padding after the last pixel of a row included.
     /// </summary>
     public void Convert(in ReadOnlySpan<byte> source, in Span<byte> target)
     {
         if (_steps.Length == 0)
         {
-            source.CopyTo(target);
+            source.Slice(0, Math.Min(source.Length, target.Length)).CopyTo(target);
         }
         else
         {
@@ -105,17 +101,14 @@ public sealed class PdfImageSamplesConverter
     /// <summary>
     /// Returns the steps from the layout of <paramref name="source"/> to the layout of <paramref name="target"/>: to
     /// float, an opaque alpha the source lacks, a change of premultiplication on the target's components followed by
-    /// alpha, to integer, and the target's channel order; each only when the layouts need it. Integers of the same bit
-    /// depth on both sides stay integers throughout.
+    /// alpha, to integer, and the target's channel order; each only when the layouts need it. Samples that do not fill
+    /// whole bytes are put in the target's channel order before they are packed.
     /// </summary>
     private static IPdfImageRowProcessingStep[] CreateSteps(PdfImageSamples source, PdfImageSamples target)
     {
         List<IPdfImageRowProcessingStep> steps = [];
         List<PdfImageChannel> channels = [.. source.Channels];
-        bool targetHasAlpha = IndexOf(target.Channels, PdfImageChannel.Alpha) >= 0;
-        bool keepsIntegers = source.Format == PdfImageSampleFormat.Integer
-            && target.Format == PdfImageSampleFormat.Integer
-            && source.BitsPerComponent == target.BitsPerComponent;
+        bool keepsIntegers = KeepsIntegers(source, target);
         var stepFormat = PdfImageSampleFormat.Float;
         int stepBitsPerComponent = FloatBitsPerComponent;
 
@@ -126,18 +119,16 @@ public sealed class PdfImageSamplesConverter
         }
         else if (source.Format == PdfImageSampleFormat.Integer)
         {
-            steps.Add(new PdfImageRowByteToFloatStep(source.BitsPerComponent));
+            steps.Add(new PdfImageRowUnpackStep(source.BitsPerComponent));
         }
 
-        if (targetHasAlpha && IndexOf(channels, PdfImageChannel.Alpha) < 0)
+        if (target.HasAlpha && !source.HasAlpha)
         {
             steps.Add(new PdfImageRowOpaqueAlphaStep(channels.Count, stepFormat, stepBitsPerComponent));
             channels.Add(PdfImageChannel.Alpha);
         }
 
-        IPdfImageRowProcessingStep? premultiplication = CreatePremultiplicationStep(source, target, targetHasAlpha, stepFormat, stepBitsPerComponent);
-
-        if (premultiplication != null)
+        if (ChangesPremultiplication(source, target))
         {
             List<PdfImageChannel> componentsAndAlpha = [];
 
@@ -149,14 +140,28 @@ public sealed class PdfImageSamplesConverter
                 }
             }
 
+            int componentCount = componentsAndAlpha.Count;
             componentsAndAlpha.Add(PdfImageChannel.Alpha);
             AddChannelMap(steps, channels, componentsAndAlpha, stepFormat, stepBitsPerComponent);
-            steps.Add(premultiplication);
+
+            if (source.IsPremultiplied)
+            {
+                steps.Add(new PdfImageRowUnpremultiplyStep(componentCount, stepFormat, stepBitsPerComponent));
+            }
+            else
+            {
+                steps.Add(new PdfImageRowPremultiplyStep(componentCount, stepFormat, stepBitsPerComponent));
+            }
         }
 
         if (!keepsIntegers && target.Format == PdfImageSampleFormat.Integer)
         {
-            steps.Add(new PdfImageRowFloatToByteStep(target.BitsPerComponent));
+            if (target.BitsPerComponent % BitsPerByte != 0)
+            {
+                AddChannelMap(steps, channels, target.Channels, stepFormat, stepBitsPerComponent);
+            }
+
+            steps.Add(new PdfImageRowPackStep(target.BitsPerComponent));
         }
 
         AddChannelMap(steps, channels, target.Channels, target.Format, target.BitsPerComponent);
@@ -165,38 +170,33 @@ public sealed class PdfImageSamplesConverter
     }
 
     /// <summary>
-    /// Returns the step changing the premultiplication of a source with alpha into the target's, or into
-    /// premultiplied colors for a target without alpha; <see langword="null"/> when none is needed.
+    /// Returns whether the samples stay integers throughout: at the same bit depth on both sides, 8 and 16-bit ones
+    /// always, and others when they are only copied.
     /// </summary>
-    private static IPdfImageRowProcessingStep? CreatePremultiplicationStep(
-        PdfImageSamples source,
-        PdfImageSamples target,
-        bool targetHasAlpha,
-        PdfImageSampleFormat stepFormat,
-        int stepBitsPerComponent)
+    private static bool KeepsIntegers(PdfImageSamples source, PdfImageSamples target)
     {
-        int componentCount = target.Channels.Count;
-
-        if (targetHasAlpha)
+        if (source.Format != PdfImageSampleFormat.Integer
+            || target.Format != PdfImageSampleFormat.Integer
+            || source.BitsPerComponent != target.BitsPerComponent)
         {
-            componentCount--;
+            return false;
         }
 
-        bool sourceHasAlpha = IndexOf(source.Channels, PdfImageChannel.Alpha) >= 0;
-        bool targetIsPremultiplied = target.IsPremultiplied || !targetHasAlpha;
+        return source.BitsPerComponent == BitsPerByte
+            || source.BitsPerComponent == ShortBitsPerComponent
+            || (source.Channels.SequenceEqual(target.Channels) && !ChangesPremultiplication(source, target));
+    }
 
-        if (!sourceHasAlpha || source.IsPremultiplied == targetIsPremultiplied)
-        {
-            return null;
-        }
-        else if (targetIsPremultiplied)
-        {
-            return new PdfImageRowPremultiplyStep(componentCount, stepFormat, stepBitsPerComponent);
-        }
-        else
-        {
-            return new PdfImageRowUnpremultiplyStep(componentCount, stepFormat, stepBitsPerComponent);
-        }
+    /// <summary>
+    /// Returns whether the target's color channels need the premultiplication of a source with alpha changed: into the
+    /// target's, or into premultiplied colors for a target without alpha.
+    /// </summary>
+    private static bool ChangesPremultiplication(PdfImageSamples source, PdfImageSamples target)
+    {
+        bool targetIsPremultiplied = target.IsPremultiplied || !target.HasAlpha;
+        bool targetHasColors = target.Channels.Any(channel => !channel.IsAlpha);
+
+        return source.HasAlpha && targetHasColors && source.IsPremultiplied != targetIsPremultiplied;
     }
 
     /// <summary>
@@ -225,13 +225,6 @@ public sealed class PdfImageSamplesConverter
             channels.Clear();
             channels.AddRange(targetChannels);
         }
-    }
-
-    private static bool IsConvertible(PdfImageSamples samples)
-    {
-        return samples.Format == PdfImageSampleFormat.Float
-            || samples.BitsPerComponent == ByteBitsPerComponent
-            || samples.BitsPerComponent == ShortBitsPerComponent;
     }
 
     private static int IndexOf(IReadOnlyList<PdfImageChannel> channels, in PdfImageChannel channel)

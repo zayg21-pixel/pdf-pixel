@@ -5,7 +5,6 @@ using PdfPixel.Commands;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Geometry;
 using PdfPixel.Imaging;
-using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
 using PdfPixel.Shading;
 using PdfPixel.Text;

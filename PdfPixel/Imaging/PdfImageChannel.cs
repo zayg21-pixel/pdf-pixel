@@ -4,7 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 
-namespace PdfPixel.Imaging.Processing.Pipeline;
+namespace PdfPixel.Imaging;
 
 /// <summary>
 /// What one stored channel of a pixel holds: a color component, a named colorant or alpha.

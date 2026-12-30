@@ -3,7 +3,7 @@ using PdfPixel.Diagnostics;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Gold.Manifest;
 using PdfPixel.Gold.Utilities;
-using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Imaging;
 using PdfPixel.Memory;
 using System.Diagnostics;
 

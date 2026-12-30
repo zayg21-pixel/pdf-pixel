@@ -4,7 +4,6 @@ using PdfPixel.Geometry;
 using PdfPixel.Imaging;
 using PdfPixel.Imaging.Decoding;
 using PdfPixel.Imaging.Processing;
-using PdfPixel.Imaging.Processing.Pipeline;
 using PdfPixel.Memory;
 using System;
 using System.Linq;

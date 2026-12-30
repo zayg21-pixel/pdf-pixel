@@ -2,7 +2,7 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Fonts;
 using PdfPixel.Geometry;
-using PdfPixel.Imaging.Processing.Pipeline;
+using PdfPixel.Imaging;
 using PdfPixel.Memory;
 using PdfPixel.Rendering.Text;
 using PdfPixel.Snap.Color;

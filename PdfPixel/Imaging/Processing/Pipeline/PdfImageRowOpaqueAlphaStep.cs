@@ -59,7 +59,7 @@ public sealed class PdfImageRowOpaqueAlphaStep : IPdfImageRowProcessingStep
 #endif
     public void Process(ReadOnlySpan<byte> input, Span<byte> output)
     {
-        int pixelCount = input.Length / (_channelCount * _sampleBytes);
+        int pixelCount = Math.Min(input.Length / (_channelCount * _sampleBytes), output.Length / ((_channelCount + 1) * _sampleBytes));
         ref byte source = ref MemoryMarshal.GetReference(input);
         ref byte destination = ref MemoryMarshal.GetReference(output);
 
