@@ -12,7 +12,7 @@ Open items in order, one at a time. The cases and their expected results are in
    - Check in Acrobat whether the text padding grows with them
 3. Signature field: check what Acrobat draws
 4. All fields
-   - Fallback when `NeedAppearances` is set
+   - `NeedAppearances`: compare the "Check" cases of `PdfPixel.Gold/TestFiles/FormNeedAppearances.pdf` with Acrobat
    - Rotation from `/MK`
    - Pressed effect from `/H`
 5. Actions

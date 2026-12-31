@@ -79,7 +79,7 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfString?>
         bool isOn = widget.AppearanceState != OffState;
 
         // The stream of the off state is optional (12.7.5.2.3).
-        if (!isOn && widget.Appearance?.StateNames.Count > 0)
+        if (!isOn && !NeedsAppearance && widget.Appearance?.StateNames.Count > 0)
         {
             return;
         }

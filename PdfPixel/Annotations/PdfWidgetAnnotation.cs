@@ -45,10 +45,33 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
 
     // TODO: draw the invert and outline highlighting modes, and push without a down appearance.
     /// <summary>
-    /// Gets whether the highlighting mode is <see cref="PdfWidgetHighlightMode.Push"/> or
-    /// <see cref="PdfWidgetHighlightMode.Toggle"/>, every other one overrides the down appearance.
+    /// Gets the visual states the content differs in, <see cref="PdfAnnotationVisualStateKind.Down"/> only with
+    /// <see cref="PdfWidgetHighlightMode.Push"/> and <see cref="PdfWidgetHighlightMode.Toggle"/>: every other
+    /// highlighting mode overrides the down appearance.
     /// </summary>
-    protected override bool UsesDownAppearance => HighlightMode == PdfWidgetHighlightMode.Push || HighlightMode == PdfWidgetHighlightMode.Toggle;
+    protected override PdfAnnotationVisualStateKind ContentStates
+    {
+        get
+        {
+            PdfAnnotationVisualStateKind states;
+
+            if (NeedsFallback())
+            {
+                states = FallbackStates | PdfAnnotationVisualStateKind.Normal;
+            }
+            else
+            {
+                states = base.ContentStates;
+            }
+
+            if (HighlightMode != PdfWidgetHighlightMode.Push && HighlightMode != PdfWidgetHighlightMode.Toggle)
+            {
+                states &= ~PdfAnnotationVisualStateKind.Down;
+            }
+
+            return states;
+        }
+    }
 
     /// <inheritdoc />
     protected override PdfAnnotationVisualStateKind FallbackStates => Field?.GetFallbackStates(this) ?? PdfAnnotationVisualStateKind.Normal;
@@ -60,6 +83,28 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
 
     /// <inheritdoc />
     public PdfAction? Action { get; }
+
+    /// <summary>
+    /// Draws the appearance stream, or the fallback when there is none to draw or the field needs its appearances
+    /// constructed.
+    /// </summary>
+    private protected override void DrawContent(
+        IPdfCommandProcessor processor,
+        IPdfPageInternal page,
+        PdfAnnotationVisualStateKind visualStateKind,
+        PdfRenderer renderer,
+        PdfRenderingParameters renderingParameters,
+        IPdfExecutionObserver observer)
+    {
+        if (NeedsFallback())
+        {
+            DrawFallbackContent(processor, page, visualStateKind, renderer, renderingParameters, observer);
+        }
+        else
+        {
+            base.DrawContent(processor, page, visualStateKind, renderer, renderingParameters, observer);
+        }
+    }
 
     /// <inheritdoc />
     internal override void RenderFallback(
@@ -79,4 +124,6 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
             new PdfFieldBox(this).Draw(processor);
         }
     }
+
+    private bool NeedsFallback() => Field?.NeedsAppearance ?? false;
 }

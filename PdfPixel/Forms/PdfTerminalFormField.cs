@@ -53,6 +53,12 @@ public abstract class PdfTerminalFormField : PdfFormField
     public PdfTextAlignment TextAlignment => Attributes.TextAlignment;
 
     /// <summary>
+    /// Whether the widgets are drawn from the field in place of their appearance streams. By default when the
+    /// interactive form asks for it (/NeedAppearances).
+    /// </summary>
+    internal virtual bool NeedsAppearance => _document.InteractiveForm?.NeedAppearances ?? false;
+
+    /// <summary>
     /// Returns the widgets that show the field, in order.
     /// </summary>
     public IReadOnlyList<PdfWidgetAnnotation> GetWidgets()

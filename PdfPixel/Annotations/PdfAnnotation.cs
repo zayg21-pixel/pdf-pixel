@@ -106,7 +106,26 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
     /// Gets the visual states the annotation has its own look in. It looks as in
     /// <see cref="PdfAnnotationVisualStateKind.Normal"/> in every other.
     /// </summary>
-    public PdfAnnotationVisualStateKind SupportedStates => GetContentStates() | EffectStates;
+    public PdfAnnotationVisualStateKind SupportedStates => ContentStates | EffectStates;
+
+    /// <summary>
+    /// Gets the visual states the content differs in, <see cref="PdfAnnotationVisualStateKind.Normal"/> always among
+    /// them. By default those of the appearance streams, or <see cref="FallbackStates"/> when there is none to draw.
+    /// </summary>
+    protected virtual PdfAnnotationVisualStateKind ContentStates
+    {
+        get
+        {
+            PdfAnnotationVisualStateKind states = Appearance?.GetSupportedStates(AppearanceState) ?? PdfAnnotationVisualStateKind.None;
+
+            if (states == PdfAnnotationVisualStateKind.None)
+            {
+                states = FallbackStates;
+            }
+
+            return states | PdfAnnotationVisualStateKind.Normal;
+        }
+    }
 
     /// <summary>
     /// Gets the visual states the fallback content differs in. By default only
@@ -118,11 +137,6 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
     /// Gets the visual states <see cref="RenderEffect"/> draws something in. By default none.
     /// </summary>
     protected virtual PdfAnnotationVisualStateKind EffectStates => PdfAnnotationVisualStateKind.None;
-
-    /// <summary>
-    /// Gets whether the down appearance is drawn while the annotation is pressed. By default it is.
-    /// </summary>
-    protected virtual bool UsesDownAppearance => true;
 
     /// <summary>
     /// Gets the annotation's contents, which is typically the text displayed
@@ -341,23 +355,6 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
         return $"{Subtype} Annotation";
     }
 
-    private PdfAnnotationVisualStateKind GetContentStates()
-    {
-        PdfAnnotationVisualStateKind states = Appearance?.GetSupportedStates(AppearanceState) ?? PdfAnnotationVisualStateKind.None;
-
-        if (states == PdfAnnotationVisualStateKind.None)
-        {
-            states = FallbackStates;
-        }
-
-        if (!UsesDownAppearance)
-        {
-            states &= ~PdfAnnotationVisualStateKind.Down;
-        }
-
-        return states | PdfAnnotationVisualStateKind.Normal;
-    }
-
     private void RenderContent(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
@@ -366,30 +363,12 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        bool hasOwnContent = (GetContentStates() & visualStateKind) != 0;
+        bool hasOwnContent = (ContentStates & visualStateKind) != 0;
         PdfAnnotationVisualStateKind contentState = hasOwnContent ? visualStateKind : PdfAnnotationVisualStateKind.Normal;
-        var appearanceRendered = false;
 
         processor.Process(SaveStateCommand.Instance);
 
-        if (Appearance != null && Appearance.GetSupportedStates(AppearanceState) != PdfAnnotationVisualStateKind.None)
-        {
-            processor.ClipRectangle(Rectangle);
-
-            appearanceRendered = PdfAnnotationAppearanceRenderer.RenderAppearanceStream(
-                processor,
-                this,
-                page,
-                contentState,
-                renderer,
-                renderingParameters,
-                observer);
-        }
-
-        if (!appearanceRendered)
-        {
-            RenderFallbackContent(processor, page, contentState, renderer, renderingParameters, observer);
-        }
+        DrawContent(processor, page, contentState, renderer, renderingParameters, observer);
 
         if (!hasOwnContent && (EffectStates & visualStateKind) != 0)
         {
@@ -399,7 +378,44 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
         processor.Process(RestoreStateCommand.Instance);
     }
 
-    private void RenderFallbackContent(
+    /// <summary>
+    /// Draws the content in one of <see cref="ContentStates"/>, without its effect. By default the appearance stream, or
+    /// the fallback when there is none to draw.
+    /// </summary>
+    private protected virtual void DrawContent(
+        IPdfCommandProcessor processor,
+        IPdfPageInternal page,
+        PdfAnnotationVisualStateKind visualStateKind,
+        PdfRenderer renderer,
+        PdfRenderingParameters renderingParameters,
+        IPdfExecutionObserver observer)
+    {
+        var appearanceRendered = false;
+
+        if (Appearance != null && Appearance.GetSupportedStates(AppearanceState) != PdfAnnotationVisualStateKind.None)
+        {
+            processor.ClipRectangle(Rectangle);
+
+            appearanceRendered = PdfAnnotationAppearanceRenderer.RenderAppearanceStream(
+                processor,
+                this,
+                page,
+                visualStateKind,
+                renderer,
+                renderingParameters,
+                observer);
+        }
+
+        if (!appearanceRendered)
+        {
+            DrawFallbackContent(processor, page, visualStateKind, renderer, renderingParameters, observer);
+        }
+    }
+
+    /// <summary>
+    /// Draws the fallback, composited as a group when <see cref="CreateGroupPaint"/> returns a paint.
+    /// </summary>
+    private protected void DrawFallbackContent(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfAnnotationVisualStateKind visualStateKind,

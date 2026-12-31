@@ -19,5 +19,11 @@ public sealed class PdfSignatureFormField : PdfTerminalFormField
     /// </summary>
     public PdfSignature? Signature { get; }
 
+    /// <summary>
+    /// False for a signed field: only the appearance stream has the look of a signature, the field has nothing to draw
+    /// it from.
+    /// </summary>
+    internal override bool NeedsAppearance => Signature == null && base.NeedsAppearance;
+
     // TODO: [LOW] parse the field lock (/Lock) and the seed value (/SV) dictionaries
 }
