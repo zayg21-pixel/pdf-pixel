@@ -36,13 +36,6 @@ public class PdfFileAttachmentAnnotation : PdfMarkupAnnotation, IPdfActivationAc
     protected override PdfAnnotationVisualStateKind FallbackStates => PdfAnnotationGraphics.GetAnnotationIcon(GetIconName()).SupportedStates;
 
     /// <summary>
-    /// Gets the icon rectangle grown by <paramref name="tolerance"/>.
-    /// </summary>
-    /// <param name="tolerance">Distance the hover area reaches beyond what is drawn.</param>
-    internal override PdfPath GetHoverPath(float tolerance)
-        => PdfAnnotationGeometry.CreateRectanglePath(Rectangle.Inflate(tolerance), borderStyle: null);
-
-    /// <summary>
     /// File specification of the attached file (FS), or <see langword="null"/> when absent.
     /// </summary>
     public PdfFileSpecification? FileSpecification { get; }

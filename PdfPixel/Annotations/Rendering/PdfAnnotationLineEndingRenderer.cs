@@ -12,32 +12,33 @@ namespace PdfPixel.Annotations.Rendering;
 internal static class PdfAnnotationLineEndingRenderer
 {
     /// <summary>
-    /// Draws a line ending at the specified position.
+    /// Draws a line ending at <paramref name="point"/>, oriented away from <paramref name="adjacent"/>.
     /// </summary>
     /// <param name="processor">The command processor to emit commands to.</param>
-    /// <param name="x">The X coordinate of the line ending.</param>
-    /// <param name="y">The Y coordinate of the line ending.</param>
-    /// <param name="otherX">The X coordinate of the next point (used for angle calculation).</param>
-    /// <param name="otherY">The Y coordinate of the next point (used for angle calculation).</param>
-    /// <param name="style">The line ending style.</param>
+    /// <param name="point">The end of the line.</param>
+    /// <param name="adjacent">The point the line leaves its end toward.</param>
+    /// <param name="style">The line ending style, nothing is drawn for <see cref="PdfLineEndingStyle.None"/>.</param>
     /// <param name="lineWidth">The line width for rendering.</param>
     /// <param name="linePaint">The paint whose color the ending is stroked in, or null when the line has none.</param>
     /// <param name="interiorPaint">The paint closed shapes are filled with, or null when they have no interior.</param>
     public static void DrawLineEnding(
         IPdfCommandProcessor processor,
-        float x,
-        float y,
-        float otherX,
-        float otherY,
+        in PdfPoint point,
+        in PdfPoint adjacent,
         PdfLineEndingStyle style,
         float lineWidth,
         PdfPaint? linePaint,
         PdfPaint? interiorPaint)
     {
+        if (style == PdfLineEndingStyle.None)
+        {
+            return;
+        }
+
         float endingSize = GetEndingSize(lineWidth);
 
         processor.Process(SaveStateCommand.Instance);
-        processor.Process(new ConcatMatrixCommand(GetEndingMatrix(x, y, otherX, otherY, style)));
+        processor.Process(new ConcatMatrixCommand(GetEndingMatrix(point, adjacent, style)));
 
         switch (style)
         {
@@ -188,16 +189,16 @@ internal static class PdfAnnotationLineEndingRenderer
 
     private static float GetEndingSize(float lineWidth) => lineWidth * 6f;
 
-    private static PdfMatrix GetEndingMatrix(float x, float y, float otherX, float otherY, PdfLineEndingStyle style)
+    private static PdfMatrix GetEndingMatrix(in PdfPoint point, in PdfPoint adjacent, PdfLineEndingStyle style)
     {
         if (style == PdfLineEndingStyle.Square || style == PdfLineEndingStyle.Circle)
         {
-            return PdfMatrix.CreateTranslation(x, y);
+            return PdfMatrix.CreateTranslation(point.X, point.Y);
         }
 
-        float angle = MathF.Atan2(otherY - y, otherX - x);
+        float angle = MathF.Atan2(adjacent.Y - point.Y, adjacent.X - point.X);
 
-        return PdfMatrix.Concat(PdfMatrix.CreateTranslation(x, y), PdfMatrix.CreateRotationDegrees(angle * 180 / MathF.PI));
+        return PdfMatrix.Concat(PdfMatrix.CreateTranslation(point.X, point.Y), PdfMatrix.CreateRotationDegrees(angle * 180 / MathF.PI));
     }
 
     private static PdfPath CreateClosedArrowPath(float size)

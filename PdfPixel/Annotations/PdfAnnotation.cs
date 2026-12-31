@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using PdfPixel.Geometry;
 using PdfPixel.Commands;
+using PdfPixel.Forms.Rendering;
 using PdfPixel.Objects;
 using PdfPixel.OptionalContent;
 using PdfPixel.Tagging;
@@ -51,10 +52,12 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
         PdfDictionary? borderStyleDict = annotationObject.Dictionary.GetDictionary(PdfTokens.BorderStyleKey);
         PdfArray? borderArray = annotationObject.Dictionary.GetArray(PdfTokens.BorderKey);
         BorderStyle = PdfAnnotationBorderParser.ParseBorderStyle(borderStyleDict, borderArray);
+        StrokeStyle = PdfAppearanceRenderer.GetStrokeStyle(BorderStyle);
 
         Color = PdfColor.FromArray(annotationObject.Dictionary.GetArray(PdfTokens.ColorKey));
         InteriorColor = PdfColor.FromArray(annotationObject.Dictionary.GetArray(PdfTokens.InteriorColorKey));
         Opacity = annotationObject.Dictionary.GetFloat(PdfTokens.StrokeAlphaKey) ?? 1.0f;
+        FillOpacity = annotationObject.Dictionary.GetFloat(PdfTokens.FillAlphaKey);
         PageReference = annotationObject.Dictionary.GetReference(PdfTokens.PageKey);
         StructuralParent = annotationObject.Dictionary.GetInteger(PdfTokens.StructParentKey);
         AssociatedFiles = PdfFileSpecification.GetFileSpecifications(annotationObject.Dictionary.GetArray(PdfTokens.AssociatedFilesKey));
@@ -167,6 +170,12 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
     public PdfAnnotationBorderStyle? BorderStyle { get; }
 
     /// <summary>
+    /// Gets the stroke style the lines of the annotation are drawn with: the one of <see cref="BorderStyle"/>, or solid
+    /// of width 1 when it is absent.
+    /// </summary>
+    public virtual PdfStrokeStyle StrokeStyle { get; }
+
+    /// <summary>
     /// Gets the annotation's color (/C), or <see langword="null"/> when absent.
     /// </summary>
     public PdfColor? Color { get; }
@@ -180,6 +189,14 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
     /// Gets the constant opacity of the annotation (CA entry), 1.0 when absent.
     /// </summary>
     public float Opacity { get; }
+
+    // TODO: [LOW] use it when drawing without an appearance stream, Opacity applies to everything so far.
+    /// <summary>
+    /// Gets the opacity of everything the annotation fills rather than strokes, such as its background (ca entry,
+    /// PDF 2.0), or null when absent: <see cref="Opacity"/> then applies to fills too. Not used for an annotation with an
+    /// appearance stream, which sets its own (ISO 32000-2, 12.5.2, Table 166).
+    /// </summary>
+    public float? FillOpacity { get; }
 
     /// <summary>
     /// Gets the reference of the page this annotation appears on, or null when absent.
@@ -357,9 +374,7 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
 
         if (Appearance != null && Appearance.GetSupportedStates(AppearanceState) != PdfAnnotationVisualStateKind.None)
         {
-            PdfPathBuilder clipBuilder = new();
-            clipBuilder.AddRect(Rectangle);
-            processor.Process(new DrawPathCommand(clipBuilder.ToPath(), new PdfPaint(PdfPaintStyle.Clip)));
+            processor.ClipRectangle(Rectangle);
 
             appearanceRendered = PdfAnnotationAppearanceRenderer.RenderAppearanceStream(
                 processor,

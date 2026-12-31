@@ -98,7 +98,7 @@ public abstract class PdfTerminalFormField : PdfFormField
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfAppearanceRenderer.DrawFieldBox(processor, widget.Rectangle, widget.BorderStyle, widget.AppearanceCharacteristics);
+        new PdfFieldBox(widget).Draw(processor);
     }
 
     private static List<PdfReference> ReadWidgetReferences(in PdfReference reference, PdfDictionary dictionary)

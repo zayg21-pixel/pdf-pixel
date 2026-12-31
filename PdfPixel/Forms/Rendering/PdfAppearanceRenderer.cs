@@ -23,7 +23,6 @@ namespace PdfPixel.Forms.Rendering;
 internal static class PdfAppearanceRenderer
 {
     private const float DefaultFontSize = 12f;
-    private const float DefaultFieldCornerRadius = 1f;
 
     /// <summary>
     /// Acrobat's default resource names for the standard 14 fonts.
@@ -148,20 +147,6 @@ internal static class PdfAppearanceRenderer
     public static PdfStrokeStyle GetStrokeStyle(PdfAnnotationBorderStyle? borderStyle) => borderStyle?.StrokeStyle ?? DefaultBorderStrokeStyle;
 
     /// <summary>
-    /// Returns the border style the box of a field is drawn with: <paramref name="borderStyle"/>, with slightly rounded
-    /// corners when it has square ones.
-    /// </summary>
-    public static PdfAnnotationBorderStyle GetFieldBorderStyle(PdfAnnotationBorderStyle? borderStyle)
-    {
-        if (borderStyle != null && (borderStyle.HasRoundedCorners || borderStyle.StyleType == PdfAnnotationBorderStyleType.Underline))
-        {
-            return borderStyle;
-        }
-
-        return CreateBorderStyle(borderStyle, DefaultFieldCornerRadius);
-    }
-
-    /// <summary>
     /// Returns <paramref name="borderStyle"/>, solid of width 1 when it is null, with corners of
     /// <paramref name="cornerRadius"/>.
     /// </summary>
@@ -172,31 +157,6 @@ internal static class PdfAppearanceRenderer
             GetStrokeStyle(borderStyle),
             cornerRadius,
             cornerRadius);
-    }
-
-    /// <summary>
-    /// Draws the background and the border of a field, the background up to the outer edge of the border.
-    /// </summary>
-    public static void DrawFieldBox(
-        IPdfCommandProcessor processor,
-        in PdfRectangle box,
-        PdfAnnotationBorderStyle? borderStyle,
-        PdfAppearanceCharacteristics? characteristics)
-    {
-        PdfPaint? backgroundPaint = PdfAnnotationPaintFactory.ResolvePaint(characteristics?.BackgroundColor);
-        PdfPaint? borderPaint = PdfAnnotationPaintFactory.ResolvePaint(characteristics?.BorderColor);
-        PdfAnnotationBorderStyle fieldBorderStyle = GetFieldBorderStyle(borderStyle);
-
-        if (backgroundPaint != null)
-        {
-            PdfPath backgroundPath = CreateFieldBackgroundPath(box, fieldBorderStyle, hasBorder: borderPaint != null);
-            processor.Process(new DrawPathCommand(backgroundPath, backgroundPaint));
-        }
-
-        if (borderPaint != null)
-        {
-            DrawBorder(processor, box, fieldBorderStyle, borderEffect: default, borderPaint);
-        }
     }
 
     /// <summary>
@@ -270,21 +230,6 @@ internal static class PdfAppearanceRenderer
         }
 
         return new PdfTextLayout(text, font.Shaper, fontSize, options);
-    }
-
-    /// <summary>
-    /// Clips to the area <paramref name="inset"/> inside <paramref name="box"/>, with the corners of the field's border.
-    /// </summary>
-    public static void ClipFieldContent(
-        IPdfCommandProcessor processor,
-        in PdfRectangle box,
-        PdfAnnotationBorderStyle borderStyle,
-        float inset)
-    {
-        PdfAnnotationBorderStyle clipStyle = borderStyle.WithCornerOffset((borderStyle.StrokeStyle.LineWidth / 2f) - inset);
-        PdfPath clipPath = PdfAnnotationGeometry.CreateRectanglePath(box.Inflate(-inset), clipStyle);
-
-        processor.Process(new DrawPathCommand(clipPath, new PdfPaint(PdfPaintStyle.Clip)));
     }
 
     /// <summary>
@@ -376,23 +321,6 @@ internal static class PdfAppearanceRenderer
         PdfPath rectanglePath = PdfAnnotationGeometry.CreateRectanglePath(box.Inflate(-lineWidth / 2f), borderStyle);
 
         return borderEffect.Apply(rectanglePath, lineWidth);
-    }
-
-    private static PdfPath CreateFieldBackgroundPath(in PdfRectangle box, PdfAnnotationBorderStyle borderStyle, bool hasBorder)
-    {
-        PdfAnnotationBorderStyle? cornerStyle = borderStyle;
-
-        if (borderStyle.StyleType == PdfAnnotationBorderStyleType.Underline)
-        {
-            cornerStyle = null;
-        }
-        else if (hasBorder)
-        {
-            // The radii of the border are those of the middle of its line.
-            cornerStyle = borderStyle.WithCornerOffset(borderStyle.StrokeStyle.LineWidth / 2f);
-        }
-
-        return PdfAnnotationGeometry.CreateRectanglePath(box, cornerStyle);
     }
 
     private static PdfPath CreateUnderlinePath(in PdfRectangle box, float lineWidth)

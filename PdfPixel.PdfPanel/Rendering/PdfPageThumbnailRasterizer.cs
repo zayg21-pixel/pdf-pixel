@@ -201,10 +201,6 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
             PdfAnnotationStates.Empty,
             observer);
 
-        PdfPathBuilder renderAreaBuilder = new();
-        renderAreaBuilder.AddRect(renderPixels.ToRectangle());
-        PdfPath renderArea = renderAreaBuilder.ToPath();
-
         PdfPageRaster raster;
 
         lock (page.PanelDocument.DocumentLocker)
@@ -213,7 +209,7 @@ internal sealed class PdfPageThumbnailRasterizer : IDisposable
 
             _surface.Reset();
             _surface.UpdateContext(executionContext);
-            _surface.Process(new DrawPathCommand(renderArea, new PdfPaint(PdfPaintStyle.Clip)));
+            _surface.ClipRectangle(renderPixels.ToRectangle());
             _surface.Process(new ConcatMatrixCommand(PdfMatrix.CreateScale(renderScale, renderScale)));
             _surface.Process(new ConcatMatrixCommand(page.PdfToPageMatrix));
             _surface.Process(pageGroup);

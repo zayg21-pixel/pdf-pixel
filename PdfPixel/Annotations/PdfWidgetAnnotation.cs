@@ -76,7 +76,7 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
         }
         else
         {
-            PdfAppearanceRenderer.DrawFieldBox(processor, Rectangle, BorderStyle, AppearanceCharacteristics);
+            new PdfFieldBox(this).Draw(processor);
         }
     }
 }

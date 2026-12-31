@@ -102,12 +102,11 @@ public class PdfLinkAnnotation : PdfAnnotation, IPdfActivationActionHost
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfStrokeStyle strokeStyle = BorderStyle?.StrokeStyle ?? new PdfStrokeStyle();
         PdfPaint? borderPaint = PdfAnnotationPaintFactory.ResolvePaint(Color);
 
-        if (strokeStyle.LineWidth > 0 && borderPaint != null)
+        if (StrokeStyle.LineWidth > 0 && borderPaint != null)
         {
-            DrawBorder(processor, PdfAnnotationPaintFactory.CreateStrokePaint(borderPaint, GetInsideStrokeStyle(strokeStyle)));
+            DrawBorder(processor, PdfAnnotationPaintFactory.CreateStrokePaint(borderPaint, GetInsideStrokeStyle(StrokeStyle)));
         }
     }
 
@@ -118,8 +117,6 @@ public class PdfLinkAnnotation : PdfAnnotation, IPdfActivationActionHost
     /// <param name="visualStateKind">The visual state to render the effect of.</param>
     internal override void RenderEffect(IPdfCommandProcessor processor, PdfAnnotationVisualStateKind visualStateKind)
     {
-        PdfStrokeStyle strokeStyle = BorderStyle?.StrokeStyle ?? new PdfStrokeStyle();
-
         switch (HighlightMode)
         {
             case PdfLinkHighlightMode.Invert:
@@ -129,13 +126,13 @@ public class PdfLinkAnnotation : PdfAnnotation, IPdfActivationActionHost
             }
             case PdfLinkHighlightMode.Outline:
             {
-                PdfStrokeStyle outlineStyle = (strokeStyle.LineWidth > 0) ? strokeStyle : new PdfStrokeStyle();
+                PdfStrokeStyle outlineStyle = (StrokeStyle.LineWidth > 0) ? StrokeStyle : new PdfStrokeStyle();
                 DrawBorder(processor, PdfAnnotationPaintFactory.CreateInvertStrokePaint(GetInsideStrokeStyle(outlineStyle)));
                 break;
             }
             case PdfLinkHighlightMode.Push:
             {
-                Push(processor, strokeStyle.LineWidth);
+                Push(processor, StrokeStyle.LineWidth);
                 break;
             }
         }
@@ -164,7 +161,7 @@ public class PdfLinkAnnotation : PdfAnnotation, IPdfActivationActionHost
         }
 
         processor.Process(SaveStateCommand.Instance);
-        processor.Process(new DrawPathCommand(_activePath, new PdfPaint(PdfPaintStyle.Clip)));
+        processor.ClipPath(_activePath);
         processor.Process(new DrawPathCommand(borderPath, paint));
         processor.Process(RestoreStateCommand.Instance);
     }

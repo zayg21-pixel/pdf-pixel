@@ -275,11 +275,8 @@ internal sealed class PdfPageContentTiler : IDisposable
     /// </summary>
     public static void TransformToTile(PdfSnapSurface surface, in PdfIntegerRectangle tilePixels, float scale)
     {
-        PdfPathBuilder tileArea = new();
-        tileArea.AddRect(tilePixels.ToRectangle());
-
         surface.Process(new ConcatMatrixCommand(PdfMatrix.CreateTranslation(-tilePixels.Left, -tilePixels.Top)));
-        surface.Process(new DrawPathCommand(tileArea.ToPath(), new PdfPaint(PdfPaintStyle.Clip)));
+        surface.ClipRectangle(tilePixels.ToRectangle());
         surface.Process(new ConcatMatrixCommand(PdfMatrix.CreateScale(scale, scale)));
     }
 

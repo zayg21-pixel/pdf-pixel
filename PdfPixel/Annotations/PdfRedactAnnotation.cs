@@ -164,7 +164,7 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
         }
 
         processor.Process(SaveStateCommand.Instance);
-        processor.Process(new DrawPathCommand(_regionPath, new PdfPaint(PdfPaintStyle.Clip)));
+        processor.ClipPath(_regionPath);
 
         PdfGraphicsState state = PdfAppearanceRenderer.CreateState(processor, page, renderer, DefaultAppearance, renderingParameters, observer);
         string text = OverlayText.Value.DecodePdfString();
@@ -212,7 +212,7 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
         PdfCommandRecorder cellRecorder = new();
         PdfRectangle cellBox = PdfAppearanceRenderer.DrawText(cellRecorder, renderer, Document, state, text, textBox, TextAlignment);
 
-        if (cellBox.Width <= 0f || cellBox.Height <= 0f)
+        if (!cellBox.HasArea)
         {
             return;
         }
@@ -225,7 +225,7 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
         int lastRow = (int)MathF.Ceiling((textBox.Bottom - cellBox.Top) / cellHeight) - 1;
 
         processor.Process(SaveStateCommand.Instance);
-        processor.Process(new DrawPathCommand(CreateRectanglePath(textBox), new PdfPaint(PdfPaintStyle.Clip)));
+        processor.ClipRectangle(textBox);
 
         for (int row = firstRow; row <= lastRow; row++)
         {
@@ -234,7 +234,7 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
                 PdfMatrix cellMatrix = PdfMatrix.CreateTranslation(column * cellWidth, row * cellHeight);
 
                 processor.Process(SaveStateCommand.Instance);
-                processor.Process(new DrawPathCommand(CreateRectanglePath(cellMatrix.MapRect(cellBox)), new PdfPaint(PdfPaintStyle.Clip)));
+                processor.ClipRectangle(cellMatrix.MapRect(cellBox));
                 processor.Process(new ConcatMatrixCommand(cellMatrix));
                 cellRecorder.Replay(processor);
                 processor.Process(RestoreStateCommand.Instance);
@@ -242,14 +242,6 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
         }
 
         processor.Process(RestoreStateCommand.Instance);
-    }
-
-    private static PdfPath CreateRectanglePath(in PdfRectangle rectangle)
-    {
-        PdfPathBuilder pathBuilder = new();
-        pathBuilder.AddRect(rectangle);
-
-        return pathBuilder.ToPath();
     }
 
     /// <summary>

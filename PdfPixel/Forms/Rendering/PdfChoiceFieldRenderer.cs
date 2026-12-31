@@ -35,11 +35,10 @@ internal static class PdfChoiceFieldRenderer
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfAppearanceRenderer.DrawFieldBox(processor, widget.Rectangle, widget.BorderStyle, widget.AppearanceCharacteristics);
+        PdfFieldBox fieldBox = new(widget);
+        PdfRectangle contentBox = fieldBox.ContentBox;
 
-        PdfAnnotationBorderStyle borderStyle = PdfAppearanceRenderer.GetFieldBorderStyle(widget.BorderStyle);
-        float borderWidth = borderStyle.StrokeStyle.LineWidth;
-        PdfRectangle contentBox = widget.Rectangle.Inflate(-borderWidth);
+        fieldBox.Draw(processor);
 
         if (!contentBox.HasArea)
         {
@@ -49,7 +48,7 @@ internal static class PdfChoiceFieldRenderer
         PdfGraphicsState state = PdfAppearanceRenderer.CreateState(processor, page, renderer, field.DefaultAppearance, renderingParameters, observer);
 
         processor.Process(SaveStateCommand.Instance);
-        PdfAppearanceRenderer.ClipFieldContent(processor, widget.Rectangle, borderStyle, borderWidth);
+        fieldBox.ClipContent(processor);
 
         if ((field.Flags & PdfFormFieldFlags.Combo) != 0)
         {
@@ -82,9 +81,8 @@ internal static class PdfChoiceFieldRenderer
         }
 
         PdfRectangle valueBox = new(contentBox.Left, contentBox.Top, contentBox.Right - (ArrowAreaWidth * arrowScale), contentBox.Bottom);
-        PdfPath valuePath = PdfAnnotationGeometry.CreateRectanglePath(valueBox, borderStyle: null);
 
-        processor.Process(new DrawPathCommand(valuePath, new PdfPaint(PdfPaintStyle.Clip)));
+        processor.ClipRectangle(valueBox);
         PdfFieldTextRenderer.DrawSingleLine(processor, page, renderer, state, text, valueBox, field.TextAlignment);
     }
 

@@ -45,12 +45,11 @@ public abstract class PdfShapeAnnotation : PdfMarkupAnnotation
     {
         get
         {
-            PdfStrokeStyle strokeStyle = BorderStyle?.StrokeStyle ?? new PdfStrokeStyle();
-            PdfPath? shapePath = CreateShapePath(strokeStyle.LineWidth);
+            PdfPath? shapePath = CreateShapePath(StrokeStyle.LineWidth);
 
             if (shapePath != null)
             {
-                return shapePath.GetBounds().InflateForStroke(strokeStyle).Inflate(BorderEffect.GetOutset(strokeStyle.LineWidth));
+                return shapePath.GetBounds().InflateForStroke(StrokeStyle).Inflate(BorderEffect.GetOutset(StrokeStyle.LineWidth));
             }
             else
             {
@@ -66,12 +65,11 @@ public abstract class PdfShapeAnnotation : PdfMarkupAnnotation
     /// <param name="tolerance">Distance the hover area reaches beyond what is drawn.</param>
     internal override PdfPath GetHoverPath(float tolerance)
     {
-        PdfStrokeStyle strokeStyle = BorderStyle?.StrokeStyle ?? new PdfStrokeStyle();
-        PdfPath? shapePath = CreateShapePath(strokeStyle.LineWidth);
+        PdfPath? shapePath = CreateShapePath(StrokeStyle.LineWidth);
 
         if (shapePath != null)
         {
-            float borderReach = (HasBorder(strokeStyle)) ? strokeStyle.LineWidth / 2f : 0f;
+            float borderReach = (HasBorder()) ? StrokeStyle.LineWidth / 2f : 0f;
             return shapePath.Inflate(borderReach + tolerance);
         }
         else
@@ -88,15 +86,14 @@ public abstract class PdfShapeAnnotation : PdfMarkupAnnotation
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfStrokeStyle strokeStyle = BorderStyle?.StrokeStyle ?? new PdfStrokeStyle();
-        PdfPath? shapePath = CreateShapePath(strokeStyle.LineWidth);
+        PdfPath? shapePath = CreateShapePath(StrokeStyle.LineWidth);
 
         if (shapePath == null)
         {
             return;
         }
 
-        PdfPath effectPath = BorderEffect.Apply(shapePath, strokeStyle.LineWidth);
+        PdfPath effectPath = BorderEffect.Apply(shapePath, StrokeStyle.LineWidth);
         PdfPaint? interiorPaint = PdfAnnotationPaintFactory.ResolvePaint(InteriorColor);
 
         if (interiorPaint != null)
@@ -106,9 +103,9 @@ public abstract class PdfShapeAnnotation : PdfMarkupAnnotation
 
         PdfPaint? borderPaint = PdfAnnotationPaintFactory.ResolvePaint(Color);
 
-        if (HasBorder(strokeStyle) && borderPaint != null)
+        if (HasBorder() && borderPaint != null)
         {
-            PdfPaint strokePaint = PdfAnnotationPaintFactory.CreateStrokePaint(borderPaint, strokeStyle, BorderEffect);
+            PdfPaint strokePaint = PdfAnnotationPaintFactory.CreateStrokePaint(borderPaint, StrokeStyle, BorderEffect);
             processor.Process(new DrawPathCommand(effectPath, strokePaint));
         }
     }
@@ -119,8 +116,5 @@ public abstract class PdfShapeAnnotation : PdfMarkupAnnotation
     /// </summary>
     internal abstract PdfPath? CreateShapePath(float lineWidth);
 
-    /// <summary>
-    /// Whether a border is drawn with <paramref name="strokeStyle"/>.
-    /// </summary>
-    private bool HasBorder(PdfStrokeStyle strokeStyle) => strokeStyle.LineWidth > 0 && Color?.Components.Length != 0;
+    private bool HasBorder() => StrokeStyle.LineWidth > 0 && Color?.Components.Length != 0;
 }

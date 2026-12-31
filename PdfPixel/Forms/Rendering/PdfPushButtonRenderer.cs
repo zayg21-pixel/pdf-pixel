@@ -28,19 +28,13 @@ internal static class PdfPushButtonRenderer
         IPdfExecutionObserver observer)
     {
         PdfAppearanceCharacteristics? characteristics = widget.AppearanceCharacteristics;
-        PdfAppearanceRenderer.DrawFieldBox(processor, widget.Rectangle, widget.BorderStyle, characteristics);
+        PdfFieldBox fieldBox = new(widget, ignoreBorder: characteristics?.IconFit.IgnoreBorder ?? false);
+        PdfRectangle contentBox = fieldBox.ContentBox;
+        float borderWidth = fieldBox.BorderStrokeStyle.LineWidth;
 
-        if (characteristics == null)
-        {
-            return;
-        }
+        fieldBox.Draw(processor);
 
-        PdfAnnotationBorderStyle borderStyle = PdfAppearanceRenderer.GetFieldBorderStyle(widget.BorderStyle);
-        float borderWidth = borderStyle.StrokeStyle.LineWidth;
-        float contentInset = (characteristics.IconFit.IgnoreBorder) ? 0f : borderWidth;
-        PdfRectangle contentBox = widget.Rectangle.Inflate(-contentInset);
-
-        if (IsEmpty(contentBox))
+        if (characteristics == null || !contentBox.HasArea)
         {
             return;
         }
@@ -63,13 +57,13 @@ internal static class PdfPushButtonRenderer
         }
 
         processor.Process(SaveStateCommand.Instance);
-        PdfAppearanceRenderer.ClipFieldContent(processor, widget.Rectangle, borderStyle, contentInset);
+        fieldBox.ClipContent(processor);
 
         if (drawIcon && icon != null)
         {
             PdfRectangle iconRectangle = GetIconRectangle(icon, iconBox, characteristics.IconFit);
 
-            if (!IsEmpty(iconRectangle))
+            if (iconRectangle.HasArea)
             {
                 PdfAnnotationAppearanceRenderer.RenderFormIn(processor, icon, iconRectangle, page, renderer, renderingParameters, observer);
             }
@@ -143,7 +137,7 @@ internal static class PdfPushButtonRenderer
     {
         PdfRectangle iconBounds = icon.Matrix.MapRect(icon.BoundingBox);
 
-        if (IsEmpty(iconBox) || IsEmpty(iconBounds))
+        if (!iconBox.HasArea || !iconBounds.HasArea)
         {
             return PdfRectangle.Empty;
         }
@@ -171,6 +165,4 @@ internal static class PdfPushButtonRenderer
 
         return new PdfRectangle(left, bottom, left + width, bottom + height);
     }
-
-    private static bool IsEmpty(in PdfRectangle rectangle) => rectangle.Width <= 0f || rectangle.Height <= 0f;
 }

@@ -33,7 +33,7 @@ public class PdfInkAnnotation : PdfMarkupAnnotation
             DrawingPath = CreateInkListPath(InkList);
         }
 
-        StrokeStyle = (BorderStyle?.StrokeStyle ?? new PdfStrokeStyle()).WithLineCap(PdfStrokeCap.Round).WithLineJoin(PdfStrokeJoin.Round);
+        StrokeStyle = base.StrokeStyle.WithLineCap(PdfStrokeCap.Round).WithLineJoin(PdfStrokeJoin.Round);
     }
 
     /// <summary>
@@ -74,7 +74,7 @@ public class PdfInkAnnotation : PdfMarkupAnnotation
     /// Gets the stroke style used to draw the ink paths (always round cap/join), falling back to
     /// defaults when no BS/Border entry is present.
     /// </summary>
-    public PdfStrokeStyle StrokeStyle { get; }
+    public override PdfStrokeStyle StrokeStyle { get; }
 
     /// <summary>
     /// Gets the ink that is drawn: <see cref="Path"/> when present, otherwise the smoothed strokes of

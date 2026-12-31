@@ -2,7 +2,6 @@ using PdfPixel.Annotations.Rendering;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
-using PdfPixel.Measures;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Rendering;
@@ -12,7 +11,7 @@ namespace PdfPixel.Annotations;
 /// <summary>
 /// Represents a PDF line annotation.
 /// </summary>
-public class PdfLineAnnotation : PdfMarkupAnnotation
+public class PdfLineAnnotation : PdfOpenLineAnnotation
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="PdfLineAnnotation"/> class.
@@ -40,46 +39,9 @@ public class PdfLineAnnotation : PdfMarkupAnnotation
             LeaderLinesPath = PdfAnnotationGeometry.CreateLeaderLinesPath(start, end, LeaderLineLength ?? 0f, LeaderLineExtension ?? 0f, LeaderLineOffset ?? 0f);
         }
 
-        PdfArray? lineEndingArray = annotationObject.Dictionary.GetArray(PdfTokens.LineEndingKey);
-        if (lineEndingArray?.Count >= 2)
-        {
-            StartLineEnding = lineEndingArray.GetNameOrDefault(0).AsEnum<PdfLineEndingStyle>();
-            EndLineEnding = lineEndingArray.GetNameOrDefault(1).AsEnum<PdfLineEndingStyle>();
-        }
-
         HasCaption = annotationObject.Dictionary.GetBooleanOrDefault(PdfTokens.CaptionKey);
         CaptionPosition = annotationObject.Dictionary.GetNameOrDefault(PdfTokens.CaptionPositionKey).AsEnum<PdfLineCaptionPosition>();
         CaptionOffset = annotationObject.Dictionary.GetArray(PdfTokens.CaptionOffsetKey).GetPoint() ?? PdfPoint.Empty;
-        Measure = PdfMeasure.GetMeasure(annotationObject.Dictionary, PdfTokens.MeasureKey);
-        StrokeStyle = BorderStyle?.StrokeStyle ?? new PdfStrokeStyle();
-    }
-
-    /// <summary>
-    /// Gets the starting point for bubble placement, using the line's start coordinates.
-    /// </summary>
-    public override PdfPoint ContentStart => PdfAnnotationGeometry.GetStartPoint(DrawingPath) ?? base.ContentStart;
-
-    /// <summary>
-    /// Gets the stroked bounds of the line, its leader lines and its caption grown by the reach of its line endings,
-    /// or <see cref="PdfAnnotation.Rectangle"/> when there is no line.
-    /// </summary>
-    public override PdfRectangle ContentBounds
-    {
-        get
-        {
-            PdfPath? contentPath = CreateContentPath();
-
-            if (contentPath != null)
-            {
-                float endingsReach = PdfAnnotationLineEndingRenderer.GetEndingsReach(StartLineEnding, EndLineEnding, StrokeStyle.LineWidth);
-
-                return contentPath.GetBounds().InflateForStroke(StrokeStyle).Inflate(endingsReach);
-            }
-            else
-            {
-                return base.ContentBounds;
-            }
-        }
     }
 
     /// <summary>
@@ -103,16 +65,6 @@ public class PdfLineAnnotation : PdfMarkupAnnotation
     public float EndY { get; }
 
     /// <summary>
-    /// Gets the line ending style at the start point.
-    /// </summary>
-    public PdfLineEndingStyle StartLineEnding { get; }
-
-    /// <summary>
-    /// Gets the line ending style at the end point.
-    /// </summary>
-    public PdfLineEndingStyle EndLineEnding { get; }
-
-    /// <summary>
     /// Gets the leader line length.
     /// </summary>
     public float? LeaderLineLength { get; }
@@ -126,11 +78,6 @@ public class PdfLineAnnotation : PdfMarkupAnnotation
     /// Gets the leader line offset.
     /// </summary>
     public float? LeaderLineOffset { get; }
-
-    /// <summary>
-    /// Gets the scale and units that apply to the line (/Measure), or <see langword="null"/> when absent.
-    /// </summary>
-    public PdfMeasure? Measure { get; }
 
     /// <summary>
     /// Gets whether the Contents text is shown as a caption on the line (Cap entry). Default false.
@@ -149,11 +96,6 @@ public class PdfLineAnnotation : PdfMarkupAnnotation
     public PdfPoint CaptionOffset { get; }
 
     /// <summary>
-    /// Gets the stroke style used to draw the line, falling back to defaults when no BS/Border entry is present.
-    /// </summary>
-    public PdfStrokeStyle StrokeStyle { get; }
-
-    /// <summary>
     /// Gets the start and end points of the line that is drawn, from the line coordinates moved out by the leader
     /// lines. Null when the line coordinates are absent.
     /// </summary>
@@ -162,31 +104,12 @@ public class PdfLineAnnotation : PdfMarkupAnnotation
     /// <summary>
     /// Gets <see cref="DrawingLine"/> as a path. Null when the line coordinates are absent.
     /// </summary>
-    internal PdfPath? DrawingPath { get; }
+    internal override PdfPath? DrawingPath { get; }
 
     /// <summary>
     /// Gets the leader lines that are drawn. Null when the line coordinates are absent or the leader line length is 0.
     /// </summary>
     internal PdfPath? LeaderLinesPath { get; }
-
-    /// <summary>
-    /// Gets the line, its leader lines and its caption grown by half the line width plus <paramref name="tolerance"/>,
-    /// or the hover area of the annotation when it has no line.
-    /// </summary>
-    /// <param name="tolerance">Distance the hover area reaches beyond what is drawn.</param>
-    internal override PdfPath GetHoverPath(float tolerance)
-    {
-        PdfPath? contentPath = CreateContentPath();
-
-        if (contentPath != null)
-        {
-            return contentPath.Inflate((StrokeStyle.LineWidth / 2f) + tolerance);
-        }
-        else
-        {
-            return base.GetHoverPath(tolerance);
-        }
-    }
 
     internal override void RenderFallback(
         IPdfCommandProcessor processor,
@@ -227,35 +150,7 @@ public class PdfLineAnnotation : PdfMarkupAnnotation
             }
         }
 
-        PdfPaint? interiorPaint = PdfAnnotationPaintFactory.ResolvePaint(InteriorColor);
-
-        if (StartLineEnding != PdfLineEndingStyle.None)
-        {
-            PdfAnnotationLineEndingRenderer.DrawLineEnding(
-                processor,
-                lineStart.X,
-                lineStart.Y,
-                lineEnd.X,
-                lineEnd.Y,
-                StartLineEnding,
-                StrokeStyle.LineWidth,
-                linePaint,
-                interiorPaint);
-        }
-
-        if (EndLineEnding != PdfLineEndingStyle.None)
-        {
-            PdfAnnotationLineEndingRenderer.DrawLineEnding(
-                processor,
-                lineEnd.X,
-                lineEnd.Y,
-                lineStart.X,
-                lineStart.Y,
-                EndLineEnding,
-                StrokeStyle.LineWidth,
-                linePaint,
-                interiorPaint);
-        }
+        DrawLineEndings(processor, linePaint);
     }
 
     /// <summary>
@@ -276,7 +171,7 @@ public class PdfLineAnnotation : PdfMarkupAnnotation
     /// Creates the path of the line, its leader lines and the area of its caption, or returns null when there is no
     /// line.
     /// </summary>
-    private PdfPath? CreateContentPath()
+    private protected override PdfPath? CreateContentPath()
     {
         if (DrawingLine == null)
         {

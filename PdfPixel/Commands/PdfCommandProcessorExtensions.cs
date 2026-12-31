@@ -55,9 +55,7 @@ public static class PdfCommandProcessorExtensions
         {
             PdfSize clipSize = pageBox.GetTransformedSize(rotation, scale);
 
-            PdfPathBuilder clipBuilder = new();
-            clipBuilder.AddRect(new PdfRectangle(0, 0, clipSize.Width, clipSize.Height));
-            processor.Process(new DrawPathCommand(clipBuilder.ToPath(), new PdfPaint(PdfPaintStyle.Clip)));
+            processor.ClipRectangle(new PdfRectangle(0, 0, clipSize.Width, clipSize.Height));
         }
 
         PdfMatrix pageToDevice = PdfMatrix.CreateScaleTranslation(1, -1, -pageBox.Left, pageBox.Bottom);
@@ -65,6 +63,34 @@ public static class PdfCommandProcessorExtensions
         PdfMatrix scaleMatrix = PdfMatrix.CreateScale(scale, scale);
 
         processor.Process(new ConcatMatrixCommand(pageToDevice.PostConcat(rotationMatrix).PostConcat(scaleMatrix)));
+    }
+
+    /// <summary>
+    /// Clips everything drawn until the state is restored to <paramref name="path"/>.
+    /// </summary>
+    /// <param name="processor">The processor to submit the command to.</param>
+    /// <param name="path">The path to clip to.</param>
+    public static void ClipPath(this IPdfCommandProcessor processor, PdfPath path)
+    {
+        if (processor == null)
+        {
+            throw new ArgumentNullException(nameof(processor));
+        }
+
+        processor.Process(new DrawPathCommand(path, new PdfPaint(PdfPaintStyle.Clip)));
+    }
+
+    /// <summary>
+    /// Clips everything drawn until the state is restored to <paramref name="rectangle"/>.
+    /// </summary>
+    /// <param name="processor">The processor to submit the command to.</param>
+    /// <param name="rectangle">The rectangle to clip to.</param>
+    public static void ClipRectangle(this IPdfCommandProcessor processor, in PdfRectangle rectangle)
+    {
+        PdfPathBuilder pathBuilder = new();
+        pathBuilder.AddRect(rectangle);
+
+        processor.ClipPath(pathBuilder.ToPath());
     }
 
     private static PdfMatrix CreateRotationMatrix(float width, float height, int rotation)

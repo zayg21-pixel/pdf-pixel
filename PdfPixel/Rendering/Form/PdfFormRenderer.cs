@@ -149,9 +149,7 @@ internal sealed class PdfFormRenderer
                 localGs.SoftMask = null;
             }
 
-            PdfPathBuilder clipBuilder = new();
-            clipBuilder.AddRect(formXObject.BoundingBox);
-            recorder.Process(new DrawPathCommand(clipBuilder.ToPath(), new PdfPaint(PdfPaintStyle.Clip)));
+            recorder.ClipRectangle(formXObject.BoundingBox);
 
             PdfContentStreamRenderer renderer = new(_renderer, formHost);
             PdfParseContext parseContext = new(content, formHost.Document);

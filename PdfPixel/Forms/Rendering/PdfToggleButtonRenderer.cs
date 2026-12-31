@@ -35,23 +35,23 @@ internal static class PdfToggleButtonRenderer
             borderStyle = PdfAppearanceRenderer.CreateBorderStyle(borderStyle, box.Width / 2f);
         }
 
-        PdfAppearanceRenderer.DrawFieldBox(processor, box, borderStyle, widget.AppearanceCharacteristics);
+        PdfFieldBox fieldBox = new(box, borderStyle, widget.AppearanceCharacteristics);
+        fieldBox.Draw(processor);
 
         if (!isOn)
         {
             return;
         }
 
-        PdfRectangle markBox = box.Inflate(-PdfAppearanceRenderer.GetStrokeStyle(borderStyle).LineWidth);
         PdfAnnotationIconDefinition? icon = PdfAnnotationGraphics.GetAnnotationIcon(mark.ToString()).Normal;
 
-        if (icon == null || markBox.Width <= 0f || markBox.Height <= 0f)
+        if (icon == null || !fieldBox.ContentBox.HasArea)
         {
             return;
         }
 
         PdfGraphicsState state = PdfAppearanceRenderer.CreateState(processor, page, renderer, defaultAppearance, renderingParameters, observer);
-        PdfAnnotationGraphics.RenderIcon(processor, icon, markBox, state.FillPaint, interiorPaint: null);
+        PdfAnnotationGraphics.RenderIcon(processor, icon, fieldBox.ContentBox, state.FillPaint, interiorPaint: null);
     }
 
     private static PdfRectangle CreateCenteredSquare(in PdfRectangle rectangle)

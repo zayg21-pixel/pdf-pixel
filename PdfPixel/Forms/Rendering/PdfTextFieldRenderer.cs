@@ -27,11 +27,10 @@ internal static class PdfTextFieldRenderer
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfAppearanceRenderer.DrawFieldBox(processor, widget.Rectangle, widget.BorderStyle, widget.AppearanceCharacteristics);
+        PdfFieldBox fieldBox = new(widget);
+        PdfRectangle contentBox = fieldBox.ContentBox;
 
-        PdfAnnotationBorderStyle borderStyle = PdfAppearanceRenderer.GetFieldBorderStyle(widget.BorderStyle);
-        float borderWidth = borderStyle.StrokeStyle.LineWidth;
-        PdfRectangle contentBox = widget.Rectangle.Inflate(-borderWidth);
+        fieldBox.Draw(processor);
 
         if (!contentBox.HasArea)
         {
@@ -42,7 +41,7 @@ internal static class PdfTextFieldRenderer
 
         if (cellCount != null)
         {
-            DrawCellDividers(processor, contentBox, cellCount.Value, borderStyle.StrokeStyle, widget.AppearanceCharacteristics);
+            DrawCellDividers(processor, contentBox, cellCount.Value, fieldBox.BorderStrokeStyle, widget.AppearanceCharacteristics);
         }
 
         string text = GetText(field);
@@ -55,7 +54,7 @@ internal static class PdfTextFieldRenderer
         PdfGraphicsState state = PdfAppearanceRenderer.CreateState(processor, page, renderer, field.DefaultAppearance, renderingParameters, observer);
 
         processor.Process(SaveStateCommand.Instance);
-        PdfAppearanceRenderer.ClipFieldContent(processor, widget.Rectangle, borderStyle, borderWidth);
+        fieldBox.ClipContent(processor);
 
         if (cellCount != null)
         {

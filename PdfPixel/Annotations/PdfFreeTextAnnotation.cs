@@ -89,7 +89,7 @@ public class PdfFreeTextAnnotation : PdfMarkupAnnotation
     {
         get
         {
-            float borderReach = BorderEffect.GetOutset(PdfAppearanceRenderer.GetStrokeStyle(BorderStyle).LineWidth);
+            float borderReach = BorderEffect.GetOutset(StrokeStyle.LineWidth);
             return PdfRectangle.Union(Rectangle, ContentRectangle.Inflate(borderReach));
         }
     }
@@ -114,7 +114,6 @@ public class PdfFreeTextAnnotation : PdfMarkupAnnotation
     {
         PdfGraphicsState state = PdfAppearanceRenderer.CreateState(processor, page, renderer, DefaultAppearance, renderingParameters, observer);
         PdfPaint paint = state.FillPaint;
-        PdfStrokeStyle strokeStyle = BorderStyle?.StrokeStyle ?? new PdfStrokeStyle();
 
         PdfPaint? backgroundPaint = PdfAnnotationPaintFactory.ResolvePaint(Color);
         if (backgroundPaint != null)
@@ -126,12 +125,12 @@ public class PdfFreeTextAnnotation : PdfMarkupAnnotation
 
         if (Intent == PdfAnnotationIntent.FreeTextCallout && CalloutLine != null)
         {
-            DrawCalloutLine(processor, CalloutLine, strokeStyle, paint, backgroundPaint);
+            DrawCalloutLine(processor, CalloutLine, paint, backgroundPaint);
         }
 
         if (Contents != null)
         {
-            PdfRectangle textBox = ContentRectangle.Inflate(-2f * strokeStyle.LineWidth);
+            PdfRectangle textBox = ContentRectangle.Inflate(-2f * StrokeStyle.LineWidth);
             PdfAppearanceRenderer.DrawText(processor, renderer, Document, state, Contents.Value.DecodePdfString(), textBox, TextAlignment);
         }
     }
@@ -139,7 +138,6 @@ public class PdfFreeTextAnnotation : PdfMarkupAnnotation
     private void DrawCalloutLine(
         IPdfCommandProcessor processor,
         PdfPoint[] calloutLine,
-        PdfStrokeStyle strokeStyle,
         PdfPaint paint,
         PdfPaint? backgroundPaint)
     {
@@ -149,18 +147,14 @@ public class PdfFreeTextAnnotation : PdfMarkupAnnotation
             return;
         }
 
-        processor.Process(new DrawPathCommand(calloutPath, PdfAnnotationPaintFactory.CreateStrokePaint(paint, strokeStyle)));
+        processor.Process(new DrawPathCommand(calloutPath, PdfAnnotationPaintFactory.CreateStrokePaint(paint, StrokeStyle)));
 
-        PdfPoint start = calloutLine[0];
-        PdfPoint afterStart = calloutLine[1];
         PdfAnnotationLineEndingRenderer.DrawLineEnding(
             processor,
-            start.X,
-            start.Y,
-            afterStart.X,
-            afterStart.Y,
+            calloutLine[0],
+            calloutLine[1],
             LineEnding,
-            strokeStyle.LineWidth,
+            StrokeStyle.LineWidth,
             paint,
             backgroundPaint);
     }

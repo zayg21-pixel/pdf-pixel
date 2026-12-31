@@ -299,7 +299,7 @@ internal sealed class PathOperators : IOperatorProcessor
         if (!_currentPath.IsEmpty)
         {
             PdfPath clipPath = _currentPath.ToPath(_pendingClipFillType.Value);
-            _processor.Process(new DrawPathCommand(clipPath, new PdfPaint(PdfPaintStyle.Clip)));
+            _processor.ClipPath(clipPath);
             graphicsState.IntersectClipBounds(clipPath.GetBounds());
         }
 
