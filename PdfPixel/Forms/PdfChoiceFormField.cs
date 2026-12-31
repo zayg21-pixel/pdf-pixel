@@ -17,7 +17,7 @@ namespace PdfPixel.Forms;
 public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfString>>
 {
     internal PdfChoiceFormField(in PdfReference reference, PdfDictionary dictionary, PdfFormField? parent, PdfFormFieldAttributes attributes)
-        : base(reference, dictionary, parent, attributes, ReadSelection)
+        : base(reference, dictionary, parent, attributes, ReadSelection(attributes.Value), ReadSelection(attributes.DefaultValue))
     {
         Options = ReadOptions(dictionary.GetArray(PdfTokens.OptKey));
         SelectedIndices = FindSelectedOptions(dictionary.GetArray(PdfTokens.IndicesKey)?.GetIntegerArray() ?? Array.Empty<int>());

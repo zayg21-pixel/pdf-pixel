@@ -9,7 +9,7 @@
 %   FreeText and Line captions draw their Contents, so there the drawn text is the description.
 % - No annotation has an appearance stream, except the Invisible control cases on the Flags page and
 %   the H Invert appearance case on the Link page, the BM appearance case on the Color and opacity page,
-%   and the appearance cases on the Hover and bubble page.
+%   the R appearance case on the Square page and the appearance cases on the Hover and bubble page.
 % - Pages are 840 x 840. Grid: 8 x 8 cells of 100 x 100, no gaps, 20 margins.
 %   Cell (column c, row r), row 0 at the top: left = 20 + 100c, top = 820 - 100r.
 %   A case may span several cells; it never leaves its cells.
@@ -659,6 +659,28 @@ endobj
    /T (Square - Corner radii)
    /Contents (Square: Border [12 12 2]. Expected: square with rounded corners, filled to the rounded edge.)
    /C [0.8 0 0] /IC [1 0.9 0.6] /Border [12 12 2] >>
+endobj
+
+379 0 obj
+<< /Type /Annot /Subtype /Square
+   /Rect [530 630 610 710]
+   /T (Square - R appearance)
+   /Contents (Square: appearance stream with Normal and Rollover states, no Down. Expected: blue; green on hover; blue again while pressed.)
+   /AP << /N 380 0 R /R 381 0 R >> >>
+endobj
+
+380 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 80 80] /Length 23 >>
+stream
+0 0 1 rg 0 0 80 80 re f
+endstream
+endobj
+
+381 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 80 80] /Length 23 >>
+stream
+0 1 0 rg 0 0 80 80 re f
+endstream
 endobj
 
 80 0 obj
@@ -2217,7 +2239,7 @@ endobj
 << /Type /Page /Parent 230 0 R /MediaBox [0 0 840 840]
    /Resources << /Font << /F1 1 0 R >> >>
    /Contents 237 0 R
-   /Annots [68 0 R 69 0 R 70 0 R 71 0 R 72 0 R 73 0 R 74 0 R 75 0 R 76 0 R 77 0 R 78 0 R 79 0 R] >>
+   /Annots [68 0 R 69 0 R 70 0 R 71 0 R 72 0 R 73 0 R 74 0 R 75 0 R 76 0 R 77 0 R 78 0 R 79 0 R 379 0 R] >>
 endobj
 
 239 0 obj
@@ -4540,7 +4562,7 @@ xref
 0 1
 0000000000 65535 f 
 trailer
-<< /Size 379 /Root 273 0 R >>
+<< /Size 382 /Root 273 0 R >>
 startxref
 0
 %%EOF

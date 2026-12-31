@@ -300,7 +300,7 @@ public sealed partial class PdfSnapSurface
             return;
         }
 
-        PdfCommandRecorder? recording = command.GetRecording(state.VisualState);
+        PdfCommandRecorder? recording = command.Recordings.GetValue(state.VisualState);
 
         if (recording == null)
         {

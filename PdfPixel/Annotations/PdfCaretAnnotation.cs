@@ -29,22 +29,7 @@ public class PdfCaretAnnotation : PdfMarkupAnnotation
     }
 
     /// <inheritdoc />
-    public override PdfAnnotationVisualStateKind SupportedStates
-    {
-        get
-        {
-            PdfAnnotationVisualStateKind appearanceStates = base.SupportedStates;
-
-            if (appearanceStates == PdfAnnotationVisualStateKind.None)
-            {
-                return PdfAnnotationGraphics.GetAnnotationIconStates(Symbol.ToString());
-            }
-            else
-            {
-                return appearanceStates;
-            }
-        }
-    }
+    protected override PdfAnnotationVisualStateKind FallbackStates => PdfAnnotationGraphics.GetAnnotationIcon(Symbol.ToString()).SupportedStates;
 
     /// <summary>
     /// Gets the symbol associated with this caret annotation.
@@ -79,7 +64,7 @@ public class PdfCaretAnnotation : PdfMarkupAnnotation
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfAnnotationIconDefinition? icon = PdfAnnotationGraphics.GetAnnotationIcon(Symbol.ToString(), visualStateKind);
+        PdfAnnotationIconDefinition? icon = PdfAnnotationGraphics.GetAnnotationIcon(Symbol.ToString()).GetValue(visualStateKind);
 
         if (icon == null)
         {

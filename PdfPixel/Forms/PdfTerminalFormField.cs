@@ -76,9 +76,15 @@ public abstract class PdfTerminalFormField : PdfFormField
     }
 
     /// <summary>
+    /// Returns the name of the appearance state <paramref name="widget"/> is in by the value of the field, or
+    /// <see langword="null"/> when the value selects none.
+    /// </summary>
+    internal virtual PdfString? GetAppearanceState(PdfWidgetAnnotation widget) => null;
+
+    /// <summary>
     /// Returns the visual states <paramref name="widget"/> is drawn differently in when it has no appearance stream.
     /// </summary>
-    internal virtual PdfAnnotationVisualStateKind GetFallbackStates(PdfWidgetAnnotation widget) => PdfAnnotationVisualStateKind.None;
+    internal virtual PdfAnnotationVisualStateKind GetFallbackStates(PdfWidgetAnnotation widget) => PdfAnnotationVisualStateKind.Normal;
 
     /// <summary>
     /// Draws <paramref name="widget"/> when it has no appearance stream to draw.

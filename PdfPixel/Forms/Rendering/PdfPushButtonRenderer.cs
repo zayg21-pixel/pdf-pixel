@@ -46,8 +46,8 @@ internal static class PdfPushButtonRenderer
         }
 
         PdfCaptionPosition position = characteristics.CaptionPosition;
-        string caption = characteristics.GetStateCaption(visualState)?.DecodePdfString() ?? string.Empty;
-        PdfForm? icon = characteristics.GetStateIcon(visualState);
+        string caption = characteristics.Captions.GetValue(visualState)?.DecodePdfString() ?? string.Empty;
+        PdfForm? icon = characteristics.Icons.GetValue(visualState);
         bool drawCaption = position != PdfCaptionPosition.IconOnly && caption.Length > 0;
         bool drawIcon = position != PdfCaptionPosition.CaptionOnly && icon != null;
 

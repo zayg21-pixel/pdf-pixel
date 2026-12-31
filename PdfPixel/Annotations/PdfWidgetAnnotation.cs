@@ -34,36 +34,24 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
     public PdfTerminalFormField? Field { get; }
 
     /// <summary>
+    /// Gets the name of the appearance state (/AS), the one the value of the field selects when it is absent.
+    /// </summary>
+    public override PdfString? AppearanceState => base.AppearanceState ?? Field?.GetAppearanceState(this);
+
+    /// <summary>
     /// Gets the highlighting mode (/H).
     /// </summary>
     public PdfWidgetHighlightMode HighlightMode { get; }
 
     // TODO: draw the invert and outline highlighting modes, and push without a down appearance.
     /// <summary>
-    /// Gets the visual states the widget is drawn differently in. The down appearance counts only in the
-    /// <see cref="PdfWidgetHighlightMode.Push"/> and <see cref="PdfWidgetHighlightMode.Toggle"/> highlighting modes.
+    /// Gets whether the highlighting mode is <see cref="PdfWidgetHighlightMode.Push"/> or
+    /// <see cref="PdfWidgetHighlightMode.Toggle"/>, every other one overrides the down appearance.
     /// </summary>
-    public override PdfAnnotationVisualStateKind SupportedStates
-    {
-        get
-        {
-            PdfAnnotationVisualStateKind states = base.SupportedStates;
+    protected override bool UsesDownAppearance => HighlightMode == PdfWidgetHighlightMode.Push || HighlightMode == PdfWidgetHighlightMode.Toggle;
 
-            if (states == PdfAnnotationVisualStateKind.None && Field != null)
-            {
-                states = Field.GetFallbackStates(this);
-            }
-
-            if (HighlightMode == PdfWidgetHighlightMode.Push || HighlightMode == PdfWidgetHighlightMode.Toggle)
-            {
-                return states;
-            }
-            else
-            {
-                return states & ~PdfAnnotationVisualStateKind.Down;
-            }
-        }
-    }
+    /// <inheritdoc />
+    protected override PdfAnnotationVisualStateKind FallbackStates => Field?.GetFallbackStates(this) ?? PdfAnnotationVisualStateKind.Normal;
 
     /// <summary>
     /// Gets the appearance characteristics, or <see langword="null"/> when absent.

@@ -1,4 +1,3 @@
-using PdfPixel.Annotations;
 using PdfPixel.Objects;
 
 namespace PdfPixel.Forms;
@@ -17,7 +16,7 @@ public sealed class PdfRadioButtonFormField : PdfToggleButtonFormField
     private protected override PdfToggleButtonMark DefaultMark => PdfToggleButtonMark.CircleMark;
 
     /// <inheritdoc />
-    private protected override PdfAppearanceState UnnamedState => PdfAppearanceState.Off;
+    private protected override PdfString UnnamedState => OffState;
 
     /// <inheritdoc />
     private protected override bool IsRoundBox(PdfToggleButtonMark mark) => mark == PdfToggleButtonMark.CircleMark;

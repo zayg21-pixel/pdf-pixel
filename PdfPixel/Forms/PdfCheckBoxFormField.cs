@@ -1,4 +1,3 @@
-using PdfPixel.Annotations;
 using PdfPixel.Objects;
 
 namespace PdfPixel.Forms;
@@ -17,7 +16,7 @@ public sealed class PdfCheckBoxFormField : PdfToggleButtonFormField
     private protected override PdfToggleButtonMark DefaultMark => PdfToggleButtonMark.CheckMark;
 
     /// <inheritdoc />
-    private protected override PdfAppearanceState UnnamedState => Value ?? PdfAppearanceState.Off;
+    private protected override PdfString UnnamedState => Value ?? OffState;
 
     /// <inheritdoc />
     private protected override bool IsRoundBox(PdfToggleButtonMark mark) => false;

@@ -13,13 +13,6 @@ Bugs of fields:
 
 - Check box or radio button on through `/V` without `/AS`: own mark drawn instead of the on appearance ([PdfToggleButtonFormField.cs](PdfPixel/Forms/PdfToggleButtonFormField.cs))
 
-Visual states:
-
-- Appearance or fallback states: chosen once in the base class, now in six annotation types
-- Down, rollover, normal order: written once, now in five places
-- `SupportedStates`: `Normal` for everything that is drawn, now `None` for some types
-- `/H`: applied in one place for links and widgets, now while drawing for links and in `SupportedStates` for widgets
-
 Copied primitives:
 
 - Content box, clip and empty check of fields: in the text, choice and push button renderers

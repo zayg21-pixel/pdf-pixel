@@ -53,7 +53,8 @@ internal static class PdfDocumentContentExtensions
                 down = RecordAppearance(pageAnnotation, PdfAnnotationVisualStateKind.Down, renderingParameters, observer);
             }
 
-            recorder.Process(new DrawAnnotationCommand(pageAnnotation.Content, normal, rollover, down));
+            PdfVisualStateValues<PdfCommandRecorder?> recordings = new(normal, rollover, down);
+            recorder.Process(new DrawAnnotationCommand(pageAnnotation.Content, recordings));
         }
 
         return recorder;

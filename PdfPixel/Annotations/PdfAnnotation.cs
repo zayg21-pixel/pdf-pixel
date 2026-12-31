@@ -45,8 +45,8 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
 
         Flags = (PdfAnnotationFlags)annotationObject.Dictionary.GetIntegerOrDefault(PdfTokens.FKey);
         IsHidden = (Flags & PdfAnnotationFlags.Hidden) != 0;
-        AppearanceState = PdfAppearanceState.FromName(annotationObject.Dictionary.GetString(PdfTokens.AppearanceStateKey));
-        Appearance = PdfAnnotationAppearance.FromDictionary(annotationObject.Dictionary.GetDictionary(PdfTokens.AppearanceKey), AppearanceState);
+        AppearanceState = annotationObject.Dictionary.GetString(PdfTokens.AppearanceStateKey);
+        Appearance = PdfAppearanceDictionary.FromDictionary(annotationObject.Dictionary.GetDictionary(PdfTokens.AppearanceKey));
 
         PdfDictionary? borderStyleDict = annotationObject.Dictionary.GetDictionary(PdfTokens.BorderStyleKey);
         PdfArray? borderArray = annotationObject.Dictionary.GetArray(PdfTokens.BorderKey);
@@ -100,10 +100,26 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
     public virtual PdfPoint ContentStart => new(Rectangle.Left, Rectangle.Bottom);
 
     /// <summary>
-    /// Gets the visual states the annotation is drawn in, <see cref="PdfAnnotationVisualStateKind.None"/> when it has
-    /// no appearance.
+    /// Gets the visual states the annotation has its own look in. It looks as in
+    /// <see cref="PdfAnnotationVisualStateKind.Normal"/> in every other.
     /// </summary>
-    public virtual PdfAnnotationVisualStateKind SupportedStates => Appearance?.SupportedStates ?? PdfAnnotationVisualStateKind.None;
+    public PdfAnnotationVisualStateKind SupportedStates => GetContentStates() | EffectStates;
+
+    /// <summary>
+    /// Gets the visual states the fallback content differs in. By default only
+    /// <see cref="PdfAnnotationVisualStateKind.Normal"/>.
+    /// </summary>
+    protected virtual PdfAnnotationVisualStateKind FallbackStates => PdfAnnotationVisualStateKind.Normal;
+
+    /// <summary>
+    /// Gets the visual states <see cref="RenderEffect"/> draws something in. By default none.
+    /// </summary>
+    protected virtual PdfAnnotationVisualStateKind EffectStates => PdfAnnotationVisualStateKind.None;
+
+    /// <summary>
+    /// Gets whether the down appearance is drawn while the annotation is pressed. By default it is.
+    /// </summary>
+    protected virtual bool UsesDownAppearance => true;
 
     /// <summary>
     /// Gets the annotation's contents, which is typically the text displayed
@@ -134,16 +150,16 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
     public bool IsHidden { get; set; }
 
     /// <summary>
-    /// Gets the parsed appearance that specifies how the annotation is presented visually on the page,
+    /// Gets the appearance dictionary that specifies how the annotation is presented visually on the page,
     /// or null when the annotation carries no appearance stream for any visual state.
     /// </summary>
-    public PdfAnnotationAppearance? Appearance { get; }
+    public PdfAppearanceDictionary? Appearance { get; }
 
     /// <summary>
-    /// Gets the appearance state that, along with the appearance dictionary, controls
-    /// the annotation's appearance.
+    /// Gets the name of the appearance state (/AS), which chooses among the named forms of <see cref="Appearance"/>, or
+    /// null when absent.
     /// </summary>
-    public PdfAppearanceState? AppearanceState { get; }
+    public virtual PdfString? AppearanceState { get; }
 
     /// <summary>
     /// Gets the border style of the annotation, or null when absent.
@@ -255,8 +271,8 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
         IPdfExecutionObserver observer);
 
     /// <summary>
-    /// Renders the effect of <paramref name="visualStateKind"/> over the content of the annotation, when it has no
-    /// appearance stream for that state. By default nothing.
+    /// Renders the effect of <paramref name="visualStateKind"/>, one of <see cref="EffectStates"/>, over the content of
+    /// the annotation when it has none of its own for that state. By default nothing.
     /// </summary>
     /// <param name="processor">The command processor to emit commands to.</param>
     /// <param name="visualStateKind">The visual state to render the effect of.</param>
@@ -308,6 +324,23 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
         return $"{Subtype} Annotation";
     }
 
+    private PdfAnnotationVisualStateKind GetContentStates()
+    {
+        PdfAnnotationVisualStateKind states = Appearance?.GetSupportedStates(AppearanceState) ?? PdfAnnotationVisualStateKind.None;
+
+        if (states == PdfAnnotationVisualStateKind.None)
+        {
+            states = FallbackStates;
+        }
+
+        if (!UsesDownAppearance)
+        {
+            states &= ~PdfAnnotationVisualStateKind.Down;
+        }
+
+        return states | PdfAnnotationVisualStateKind.Normal;
+    }
+
     private void RenderContent(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
@@ -316,12 +349,13 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfAnnotationVisualStateKind appearanceStates = Appearance?.SupportedStates ?? PdfAnnotationVisualStateKind.None;
+        bool hasOwnContent = (GetContentStates() & visualStateKind) != 0;
+        PdfAnnotationVisualStateKind contentState = hasOwnContent ? visualStateKind : PdfAnnotationVisualStateKind.Normal;
         var appearanceRendered = false;
 
         processor.Process(SaveStateCommand.Instance);
 
-        if (appearanceStates != PdfAnnotationVisualStateKind.None)
+        if (Appearance != null && Appearance.GetSupportedStates(AppearanceState) != PdfAnnotationVisualStateKind.None)
         {
             PdfPathBuilder clipBuilder = new();
             clipBuilder.AddRect(Rectangle);
@@ -331,7 +365,7 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
                 processor,
                 this,
                 page,
-                visualStateKind,
+                contentState,
                 renderer,
                 renderingParameters,
                 observer);
@@ -339,10 +373,10 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
 
         if (!appearanceRendered)
         {
-            RenderFallbackContent(processor, page, visualStateKind, renderer, renderingParameters, observer);
+            RenderFallbackContent(processor, page, contentState, renderer, renderingParameters, observer);
         }
 
-        if ((appearanceStates & visualStateKind) == 0)
+        if (!hasOwnContent && (EffectStates & visualStateKind) != 0)
         {
             RenderEffect(processor, visualStateKind);
         }

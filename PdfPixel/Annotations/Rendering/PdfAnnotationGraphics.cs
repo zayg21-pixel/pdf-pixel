@@ -9,6 +9,7 @@ using PdfPixel.Transparency;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Xml;
 
 namespace PdfPixel.Annotations.Rendering;
@@ -25,7 +26,9 @@ public static class PdfAnnotationGraphics
     /// </summary>
     internal static readonly PdfPaint IconExteriorPaint = PdfAnnotationPaintFactory.CreatePaint(PdfColors.GrayBlack);
 
-    private static readonly Dictionary<(string Name, PdfAnnotationVisualStateKind State), PdfAnnotationIconDefinition> Icons = [];
+    private static readonly PdfVisualStateValues<PdfAnnotationIconDefinition?> NoIcon = new(normal: null, rollover: null, down: null);
+
+    private static readonly Dictionary<string, PdfVisualStateValues<PdfAnnotationIconDefinition?>> Icons = [];
 
     private static readonly PdfTransparencyGroupContext IsolatedGroup = new(null, isolated: true, knockout: false);
 
@@ -35,71 +38,38 @@ public static class PdfAnnotationGraphics
         using MemoryStream stream = new(resourceBytes);
         using XmlReader reader = XmlReader.Create(stream);
 
+        List<PdfAnnotationIconDefinition> definitions = [];
+
         while (reader.ReadToFollowing("Icon"))
         {
-            PdfAnnotationIconDefinition definition = PdfAnnotationIconParser.Parse(reader);
-            Icons[(definition.Name, definition.VisualState)] = definition;
+            definitions.Add(PdfAnnotationIconParser.Parse(reader));
+        }
+
+        foreach (IGrouping<string, PdfAnnotationIconDefinition> icon in definitions.GroupBy(definition => definition.Name))
+        {
+            Icons[icon.Key] = CreateIconStates(icon.ToList());
         }
     }
 
     /// <summary>
-    /// Returns the icon definition for the given name and visual state, falling back to
-    /// <see cref="PdfAnnotationVisualStateKind.Rollover"/> then
-    /// <see cref="PdfAnnotationVisualStateKind.Normal"/> if the requested state is not defined.
+    /// Returns the definitions of the icon of the given name, all null when there is no such icon.
     /// </summary>
-    internal static PdfAnnotationIconDefinition? GetAnnotationIcon(string name, PdfAnnotationVisualStateKind state)
+    internal static PdfVisualStateValues<PdfAnnotationIconDefinition?> GetAnnotationIcon(string name)
     {
-        if (Icons.TryGetValue((name, state), out PdfAnnotationIconDefinition? definition))
+        if (Icons.TryGetValue(name, out PdfVisualStateValues<PdfAnnotationIconDefinition?>? icon))
         {
-            return definition;
+            return icon;
         }
-
-        if (state == PdfAnnotationVisualStateKind.Down
-            && Icons.TryGetValue((name, PdfAnnotationVisualStateKind.Rollover), out definition))
+        else
         {
-            return definition;
+            return NoIcon;
         }
-
-        Icons.TryGetValue((name, PdfAnnotationVisualStateKind.Normal), out definition);
-        return definition;
     }
 
     /// <summary>
-    /// Returns the annotation speech bubble icon for the given visual state.
+    /// Returns the definitions of the annotation speech bubble icon.
     /// </summary>
-    public static PdfAnnotationIconDefinition? GetAnnotationBubbleIcon(PdfAnnotationVisualStateKind state)
-        => GetAnnotationIcon(BubbleIconName, state);
-
-    /// <summary>
-    /// Returns the visual states the icon of the given name has a definition for, or
-    /// <see cref="PdfAnnotationVisualStateKind.None"/> when there is no such icon.
-    /// </summary>
-    internal static PdfAnnotationVisualStateKind GetAnnotationIconStates(string name)
-    {
-        var states = PdfAnnotationVisualStateKind.None;
-
-        if (Icons.ContainsKey((name, PdfAnnotationVisualStateKind.Normal)))
-        {
-            states |= PdfAnnotationVisualStateKind.Normal;
-        }
-
-        if (Icons.ContainsKey((name, PdfAnnotationVisualStateKind.Rollover)))
-        {
-            states |= PdfAnnotationVisualStateKind.Rollover;
-        }
-
-        if (Icons.ContainsKey((name, PdfAnnotationVisualStateKind.Down)))
-        {
-            states |= PdfAnnotationVisualStateKind.Down;
-        }
-
-        return states;
-    }
-
-    /// <summary>
-    /// Returns the visual states of the annotation speech bubble icon.
-    /// </summary>
-    internal static PdfAnnotationVisualStateKind GetAnnotationBubbleIconStates() => GetAnnotationIconStates(BubbleIconName);
+    public static PdfVisualStateValues<PdfAnnotationIconDefinition?> GetAnnotationBubbleIcon() => GetAnnotationIcon(BubbleIconName);
 
     /// <summary>
     /// Renders an icon definition scaled to fit <paramref name="rect"/>.
@@ -218,6 +188,18 @@ public static class PdfAnnotationGraphics
             lineWidth,
             linePaint,
             interiorPaint);
+    }
+
+    /// <summary>
+    /// An icon without a down definition keeps its rollover one while pressed.
+    /// </summary>
+    private static PdfVisualStateValues<PdfAnnotationIconDefinition?> CreateIconStates(List<PdfAnnotationIconDefinition> definitions)
+    {
+        PdfAnnotationIconDefinition? normal = definitions.LastOrDefault(definition => definition.VisualState == PdfAnnotationVisualStateKind.Normal);
+        PdfAnnotationIconDefinition? rollover = definitions.LastOrDefault(definition => definition.VisualState == PdfAnnotationVisualStateKind.Rollover);
+        PdfAnnotationIconDefinition? down = definitions.LastOrDefault(definition => definition.VisualState == PdfAnnotationVisualStateKind.Down);
+
+        return new PdfVisualStateValues<PdfAnnotationIconDefinition?>(normal, rollover, down ?? rollover);
     }
 
     private static void RenderIconPaths(

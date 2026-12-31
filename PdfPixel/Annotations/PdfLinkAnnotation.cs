@@ -59,8 +59,8 @@ public class PdfLinkAnnotation : PdfAnnotation, IPdfActivationActionHost
     }
 
     /// <inheritdoc />
-    public override PdfAnnotationVisualStateKind SupportedStates
-        => base.SupportedStates | PdfAnnotationVisualStateKind.Normal | PdfAnnotationVisualStateKind.Down;
+    protected override PdfAnnotationVisualStateKind EffectStates
+        => (HighlightMode == PdfLinkHighlightMode.None) ? PdfAnnotationVisualStateKind.None : PdfAnnotationVisualStateKind.Down;
 
     /// <inheritdoc/>
     public override PdfPoint ContentStart => Quadrilaterals[0].Third;
@@ -118,11 +118,6 @@ public class PdfLinkAnnotation : PdfAnnotation, IPdfActivationActionHost
     /// <param name="visualStateKind">The visual state to render the effect of.</param>
     internal override void RenderEffect(IPdfCommandProcessor processor, PdfAnnotationVisualStateKind visualStateKind)
     {
-        if (visualStateKind != PdfAnnotationVisualStateKind.Down)
-        {
-            return;
-        }
-
         PdfStrokeStyle strokeStyle = BorderStyle?.StrokeStyle ?? new PdfStrokeStyle();
 
         switch (HighlightMode)

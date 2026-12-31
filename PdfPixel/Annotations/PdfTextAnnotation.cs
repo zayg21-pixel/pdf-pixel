@@ -51,27 +51,7 @@ public class PdfTextAnnotation : PdfMarkupAnnotation
     public PdfTextAnnotationIcon Icon { get; }
 
     /// <inheritdoc />
-    public override PdfAnnotationVisualStateKind SupportedStates
-    {
-        get
-        {
-            PdfAnnotationVisualStateKind appearanceStates = base.SupportedStates;
-            PdfAnnotationVisualStateKind iconStates = PdfAnnotationGraphics.GetAnnotationIconStates(Icon.ToString());
-
-            if (appearanceStates != PdfAnnotationVisualStateKind.None)
-            {
-                return appearanceStates;
-            }
-            else if (iconStates != PdfAnnotationVisualStateKind.None)
-            {
-                return iconStates;
-            }
-            else
-            {
-                return PdfAnnotationGraphics.GetAnnotationBubbleIconStates();
-            }
-        }
-    }
+    protected override PdfAnnotationVisualStateKind FallbackStates => GetIconDefinitions().SupportedStates;
 
     /// <summary>
     /// Gets the icon rectangle grown by <paramref name="tolerance"/>.
@@ -98,9 +78,7 @@ public class PdfTextAnnotation : PdfMarkupAnnotation
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfAnnotationIconDefinition? iconDefinition =
-            PdfAnnotationGraphics.GetAnnotationIcon(Icon.ToString(), visualStateKind)
-                ?? PdfAnnotationGraphics.GetAnnotationBubbleIcon(visualStateKind);
+        PdfAnnotationIconDefinition? iconDefinition = GetIconDefinitions().GetValue(visualStateKind);
 
         if (iconDefinition == null)
         {
@@ -122,5 +100,22 @@ public class PdfTextAnnotation : PdfMarkupAnnotation
         }
 
         return $"Text Annotation ({Icon})";
+    }
+
+    /// <summary>
+    /// An icon we have no definition of is drawn as a bubble.
+    /// </summary>
+    private PdfVisualStateValues<PdfAnnotationIconDefinition?> GetIconDefinitions()
+    {
+        PdfVisualStateValues<PdfAnnotationIconDefinition?> definitions = PdfAnnotationGraphics.GetAnnotationIcon(Icon.ToString());
+
+        if (definitions.SupportedStates == PdfAnnotationVisualStateKind.None)
+        {
+            return PdfAnnotationGraphics.GetAnnotationBubbleIcon();
+        }
+        else
+        {
+            return definitions;
+        }
     }
 }

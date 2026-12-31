@@ -1,5 +1,4 @@
 using PdfPixel.Objects;
-using System;
 
 namespace PdfPixel.Forms;
 
@@ -14,11 +13,12 @@ public abstract class PdfValueFormField<TValue> : PdfTerminalFormField
         PdfDictionary dictionary,
         PdfFormField? parent,
         PdfFormFieldAttributes attributes,
-        Func<PdfObject?, TValue> readValue)
+        TValue value,
+        TValue defaultValue)
         : base(reference, dictionary, parent, attributes)
     {
-        Value = readValue(attributes.Value);
-        DefaultValue = readValue(attributes.DefaultValue);
+        Value = value;
+        DefaultValue = defaultValue;
     }
 
     /// <summary>

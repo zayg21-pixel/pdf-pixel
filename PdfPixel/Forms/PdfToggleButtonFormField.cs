@@ -5,17 +5,18 @@ using PdfPixel.Objects;
 using PdfPixel.Rendering;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace PdfPixel.Forms;
 
 /// <summary>
-/// A field whose widgets are turned on and off: a check box or a group of radio buttons. Its value is the appearance
-/// state of the widget that is on, or <see langword="null"/> when absent.
+/// A field whose widgets are turned on and off: a check box or a group of radio buttons. Its value is the name of the
+/// appearance state of the widget that is on, or <see langword="null"/> when absent.
 /// </summary>
-public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfAppearanceState?>
+public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfString?>
 {
     private protected PdfToggleButtonFormField(in PdfReference reference, PdfDictionary dictionary, PdfFormField? parent, PdfFormFieldAttributes attributes)
-        : base(reference, dictionary, parent, attributes, ReadState)
+        : base(reference, dictionary, parent, attributes, attributes.Value?.Value.AsName(), attributes.DefaultValue?.Value.AsName())
     {
         ExportValues = attributes.ExportValues?.GetStrings();
     }
@@ -32,9 +33,14 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfAppearance
     private protected abstract PdfToggleButtonMark DefaultMark { get; }
 
     /// <summary>
-    /// State of a widget that names neither its state nor its on state.
+    /// Name of the state of a widget that is off.
     /// </summary>
-    private protected abstract PdfAppearanceState UnnamedState { get; }
+    private protected static PdfString OffState { get; } = (PdfString)"Off"u8;
+
+    /// <summary>
+    /// State of a widget that has neither an appearance state nor named appearances.
+    /// </summary>
+    private protected abstract PdfString UnnamedState { get; }
 
     /// <summary>
     /// Returns the mark <paramref name="widget"/> shows when it is on, the default one of the field when its caption
@@ -48,17 +54,11 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfAppearance
             throw new ArgumentNullException(nameof(widget));
         }
 
-        // The caption is a character of ZapfDingbats.
-        return widget.AppearanceCharacteristics?.Caption?.DecodePdfString() switch
-        {
-            "4" => PdfToggleButtonMark.CheckMark,
-            "8" => PdfToggleButtonMark.CrossMark,
-            "l" => PdfToggleButtonMark.CircleMark,
-            "u" => PdfToggleButtonMark.DiamondMark,
-            "n" => PdfToggleButtonMark.SquareMark,
-            "H" => PdfToggleButtonMark.StarMark,
-            _ => DefaultMark
-        };
+        // The caption is a text string, it may be stored as Unicode.
+        string caption = widget.AppearanceCharacteristics?.Captions.Normal?.DecodePdfString() ?? string.Empty;
+        PdfToggleButtonMark mark = PdfString.FromString(caption).AsEnum<PdfToggleButtonMark>();
+
+        return (mark == PdfToggleButtonMark.Unknown) ? DefaultMark : mark;
     }
 
     /// <summary>
@@ -76,10 +76,10 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfAppearance
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfAppearanceState state = GetWidgetState(widget);
+        bool isOn = widget.AppearanceState != OffState;
 
         // The stream of the off state is optional (12.7.5.2.3).
-        if (state.IsOff && widget.Appearance?.AppearanceStates.Count > 0)
+        if (!isOn && widget.Appearance?.StateNames.Count > 0)
         {
             return;
         }
@@ -93,32 +93,25 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfAppearance
             DefaultAppearance,
             mark,
             isRound: IsRoundBox(mark),
-            isOn: !state.IsOff,
+            isOn,
             renderer,
             renderingParameters,
             observer);
     }
 
-    private PdfAppearanceState GetWidgetState(PdfWidgetAnnotation widget)
+    /// <inheritdoc />
+    internal override PdfString? GetAppearanceState(PdfWidgetAnnotation widget)
     {
-        if (widget.AppearanceState != null)
-        {
-            return widget.AppearanceState.Value;
-        }
-
-        PdfAppearanceState? onState = widget.Appearance?.FindOnState();
-        if (onState == null)
+        if (widget.Appearance == null || widget.Appearance.StateNames.Count == 0)
         {
             return UnnamedState;
         }
 
-        if (Value != null && Value.Value == onState.Value)
+        if (Value != null && widget.Appearance.StateNames.Contains(Value.Value))
         {
-            return onState.Value;
+            return Value.Value;
         }
 
-        return PdfAppearanceState.Off;
+        return OffState;
     }
-
-    private static PdfAppearanceState? ReadState(PdfObject? valueObject) => PdfAppearanceState.FromName(valueObject?.Value.AsName());
 }

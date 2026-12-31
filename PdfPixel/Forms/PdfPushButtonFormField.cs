@@ -20,19 +20,13 @@ public sealed class PdfPushButtonFormField : PdfTerminalFormField
     internal override PdfAnnotationVisualStateKind GetFallbackStates(PdfWidgetAnnotation widget)
     {
         PdfAppearanceCharacteristics? characteristics = widget.AppearanceCharacteristics;
-        var states = PdfAnnotationVisualStateKind.Normal;
 
-        if (characteristics?.RolloverCaption != null || characteristics?.RolloverIcon != null)
+        if (characteristics == null)
         {
-            states |= PdfAnnotationVisualStateKind.Rollover;
+            return PdfAnnotationVisualStateKind.Normal;
         }
 
-        if (characteristics?.DownCaption != null || characteristics?.DownIcon != null)
-        {
-            states |= PdfAnnotationVisualStateKind.Down;
-        }
-
-        return states;
+        return characteristics.Captions.SupportedStates | characteristics.Icons.SupportedStates;
     }
 
     /// <inheritdoc />

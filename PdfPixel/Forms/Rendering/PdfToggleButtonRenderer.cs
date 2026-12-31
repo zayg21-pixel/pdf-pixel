@@ -43,7 +43,7 @@ internal static class PdfToggleButtonRenderer
         }
 
         PdfRectangle markBox = box.Inflate(-PdfAppearanceRenderer.GetStrokeStyle(borderStyle).LineWidth);
-        PdfAnnotationIconDefinition? icon = PdfAnnotationGraphics.GetAnnotationIcon(mark.ToString(), PdfAnnotationVisualStateKind.Normal);
+        PdfAnnotationIconDefinition? icon = PdfAnnotationGraphics.GetAnnotationIcon(mark.ToString()).Normal;
 
         if (icon == null || markBox.Width <= 0f || markBox.Height <= 0f)
         {

@@ -55,7 +55,7 @@ internal static class PdfAnnotationExtensions
     /// </summary>
     public static void RenderBubble(IPdfCommandProcessor processor, in PdfPoint anchor, PdfAnnotationVisualStateKind visualState)
     {
-        PdfAnnotationIconDefinition? bubbleIcon = PdfAnnotationGraphics.GetAnnotationBubbleIcon(visualState);
+        PdfAnnotationIconDefinition? bubbleIcon = PdfAnnotationGraphics.GetAnnotationBubbleIcon().GetValue(visualState);
 
         if (bubbleIcon != null)
         {

@@ -233,9 +233,9 @@ public sealed class PdfCommandRecorder : IPdfCommandProcessor
             }
             case DrawAnnotationCommand annotation:
             {
-                return GetAppearanceFeatures(annotation.Normal)
-                    | GetAppearanceFeatures(annotation.Rollover)
-                    | GetAppearanceFeatures(annotation.Down);
+                return GetAppearanceFeatures(annotation.Recordings.Normal)
+                    | GetAppearanceFeatures(annotation.Recordings.Rollover)
+                    | GetAppearanceFeatures(annotation.Recordings.Down);
             }
             case DrawPathCommand path:
             {

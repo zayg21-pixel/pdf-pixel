@@ -50,22 +50,8 @@ public class PdfStampAnnotation : PdfMarkupAnnotation
     }
 
     /// <inheritdoc />
-    public override PdfAnnotationVisualStateKind SupportedStates
-    {
-        get
-        {
-            PdfAnnotationVisualStateKind appearanceStates = base.SupportedStates;
-
-            if (appearanceStates == PdfAnnotationVisualStateKind.None)
-            {
-                return PdfAnnotationVisualStateKind.Normal | PdfAnnotationVisualStateKind.Rollover;
-            }
-            else
-            {
-                return appearanceStates;
-            }
-        }
-    }
+    protected override PdfAnnotationVisualStateKind FallbackStates
+        => PdfAnnotationVisualStateKind.Normal | PdfAnnotationVisualStateKind.Rollover | PdfAnnotationVisualStateKind.Down;
 
     /// <summary>
     /// Gets the stamp rectangle grown by <paramref name="tolerance"/>.
@@ -100,7 +86,7 @@ public class PdfStampAnnotation : PdfMarkupAnnotation
             return;
         }
 
-        float opacity = (visualStateKind == PdfAnnotationVisualStateKind.Rollover) ? 0.75f : 1.0f;
+        float opacity = (visualStateKind == PdfAnnotationVisualStateKind.Normal) ? 1.0f : 0.75f;
         PdfPaint paint = GetStampPaint().WithAlpha(opacity);
         PdfPaint shadowPaint = ShadowPaint.WithAlpha(opacity);
 

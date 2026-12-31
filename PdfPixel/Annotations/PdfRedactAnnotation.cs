@@ -91,22 +91,8 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
     public PdfTextAlignment TextAlignment { get; }
 
     /// <inheritdoc />
-    public override PdfAnnotationVisualStateKind SupportedStates
-    {
-        get
-        {
-            PdfAnnotationVisualStateKind appearanceStates = base.SupportedStates;
-
-            if (appearanceStates == PdfAnnotationVisualStateKind.None)
-            {
-                return PdfAnnotationVisualStateKind.Normal | PdfAnnotationVisualStateKind.Rollover | PdfAnnotationVisualStateKind.Down;
-            }
-            else
-            {
-                return appearanceStates;
-            }
-        }
-    }
+    protected override PdfAnnotationVisualStateKind FallbackStates
+        => PdfAnnotationVisualStateKind.Normal | PdfAnnotationVisualStateKind.Rollover | PdfAnnotationVisualStateKind.Down;
 
     /// <summary>
     /// Returns null, the overlay covers the region completely.

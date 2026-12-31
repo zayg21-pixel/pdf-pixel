@@ -32,7 +32,7 @@ internal static class PdfAnnotationAppearanceRenderer
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfForm? appearanceForm = annotation.Appearance?.GetStream(visualStateKind);
+        PdfForm? appearanceForm = annotation.Appearance?.GetState(visualStateKind, annotation.AppearanceState);
 
         if (appearanceForm == null)
         {

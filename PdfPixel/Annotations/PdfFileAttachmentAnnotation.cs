@@ -33,22 +33,7 @@ public class PdfFileAttachmentAnnotation : PdfMarkupAnnotation, IPdfActivationAc
     }
 
     /// <inheritdoc />
-    public override PdfAnnotationVisualStateKind SupportedStates
-    {
-        get
-        {
-            PdfAnnotationVisualStateKind appearanceStates = base.SupportedStates;
-
-            if (appearanceStates == PdfAnnotationVisualStateKind.None)
-            {
-                return PdfAnnotationGraphics.GetAnnotationIconStates(GetIconName());
-            }
-            else
-            {
-                return appearanceStates;
-            }
-        }
-    }
+    protected override PdfAnnotationVisualStateKind FallbackStates => PdfAnnotationGraphics.GetAnnotationIcon(GetIconName()).SupportedStates;
 
     /// <summary>
     /// Gets the icon rectangle grown by <paramref name="tolerance"/>.
@@ -80,7 +65,7 @@ public class PdfFileAttachmentAnnotation : PdfMarkupAnnotation, IPdfActivationAc
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfAnnotationIconDefinition? iconDefinition = PdfAnnotationGraphics.GetAnnotationIcon(GetIconName(), visualStateKind);
+        PdfAnnotationIconDefinition? iconDefinition = PdfAnnotationGraphics.GetAnnotationIcon(GetIconName()).GetValue(visualStateKind);
 
         if (iconDefinition == null)
         {

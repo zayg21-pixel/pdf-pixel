@@ -13,7 +13,7 @@ namespace PdfPixel.Forms;
 public sealed class PdfTextFormField : PdfValueFormField<PdfString?>
 {
     internal PdfTextFormField(in PdfReference reference, PdfDictionary dictionary, PdfFormField? parent, PdfFormFieldAttributes attributes)
-        : base(reference, dictionary, parent, attributes, ReadText)
+        : base(reference, dictionary, parent, attributes, ReadText(attributes.Value), ReadText(attributes.DefaultValue))
     {
     }
 
