@@ -39,27 +39,22 @@ internal static class PdfDocumentAnnotationExtractor
             return Array.Empty<PdfAnnotationPopup>();
         }
 
-        HashSet<PdfReference> markupReferences = BuildMarkupReferences(pageAnnotations);
+        HashSet<PdfReference> annotationReferences = BuildAnnotationReferences(pageAnnotations);
         Dictionary<PdfReference, List<PdfMarkupAnnotation>> repliesByParent = BuildRepliesByParent(pageAnnotations);
         List<PdfAnnotationPopup> popups = [];
-        HashSet<PdfMarkupAnnotation> processedAnnotations = [];
+        HashSet<PdfAnnotation> processedAnnotations = [];
 
         foreach (PdfPageAnnotation pageAnnotation in pageAnnotations)
         {
-            if (pageAnnotation.Content is PdfMarkupAnnotation markupAnnotation)
-            {
-                if (processedAnnotations.Contains(markupAnnotation) || !IsThreadRoot(markupAnnotation, markupReferences))
-                {
-                    continue;
-                }
+            PdfAnnotation annotation = pageAnnotation.Content;
 
-                PdfAnnotationMessage[] thread = BuildThread(markupAnnotation, repliesByParent, processedAnnotations);
-                popups.Add(new PdfAnnotationPopup(panelDocument, pageAnnotation, thread));
-            }
-            else
+            if (processedAnnotations.Contains(annotation) || !IsThreadRoot(annotation, annotationReferences))
             {
-                popups.Add(new PdfAnnotationPopup(panelDocument, pageAnnotation, Array.Empty<PdfAnnotationMessage>()));
+                continue;
             }
+
+            PdfAnnotationMessage[] thread = BuildThread(annotation, repliesByParent, processedAnnotations);
+            popups.Add(new PdfAnnotationPopup(panelDocument, pageAnnotation, thread));
         }
 
         return popups.ToArray();
@@ -67,16 +62,13 @@ internal static class PdfDocumentAnnotationExtractor
 
     /// <summary>
     /// Whether <paramref name="annotation"/> starts a thread: it either replies to nothing, or replies
-    /// to an annotation that <paramref name="markupReferences"/> does not contain.
+    /// to an annotation that <paramref name="annotationReferences"/> does not contain.
     /// </summary>
-    private static bool IsThreadRoot(PdfMarkupAnnotation annotation, HashSet<PdfReference> markupReferences)
+    private static bool IsThreadRoot(PdfAnnotation annotation, HashSet<PdfReference> annotationReferences)
     {
-        if (annotation.InReplyTo == null)
-        {
-            return true;
-        }
+        PdfReference? parentReference = (annotation as PdfMarkupAnnotation)?.InReplyTo;
 
-        return !markupReferences.Contains(annotation.InReplyTo.Value);
+        return parentReference == null || !annotationReferences.Contains(parentReference.Value);
     }
 
     /// <summary>
@@ -84,9 +76,9 @@ internal static class PdfDocumentAnnotationExtractor
     /// contents produces no message of its own and its replies take its place.
     /// </summary>
     private static PdfAnnotationMessage[] BuildThread(
-        PdfMarkupAnnotation annotation,
+        PdfAnnotation annotation,
         Dictionary<PdfReference, List<PdfMarkupAnnotation>> repliesByParent,
-        HashSet<PdfMarkupAnnotation> processedAnnotations)
+        HashSet<PdfAnnotation> processedAnnotations)
     {
         if (!processedAnnotations.Add(annotation))
         {
@@ -111,21 +103,23 @@ internal static class PdfDocumentAnnotationExtractor
     }
 
     /// <summary>
-    /// Collects the references of every markup annotation on the page.
+    /// Collects the references of every annotation on the page.
     /// </summary>
-    private static HashSet<PdfReference> BuildMarkupReferences(IReadOnlyList<PdfPageAnnotation> pageAnnotations)
+    private static HashSet<PdfReference> BuildAnnotationReferences(IReadOnlyList<PdfPageAnnotation> pageAnnotations)
     {
-        HashSet<PdfReference> markupReferences = [];
+        HashSet<PdfReference> annotationReferences = [];
 
         foreach (PdfPageAnnotation pageAnnotation in pageAnnotations)
         {
-            if (pageAnnotation.Content is PdfMarkupAnnotation markupAnnotation && markupAnnotation.Reference != null)
+            PdfReference? reference = pageAnnotation.Content.Reference;
+
+            if (reference != null)
             {
-                markupReferences.Add(markupAnnotation.Reference.Value);
+                annotationReferences.Add(reference.Value);
             }
         }
 
-        return markupReferences;
+        return annotationReferences;
     }
 
     /// <summary>
@@ -160,7 +154,7 @@ internal static class PdfDocumentAnnotationExtractor
     }
 
     private static List<PdfMarkupAnnotation> FindDirectReplies(
-        PdfMarkupAnnotation annotation,
+        PdfAnnotation annotation,
         Dictionary<PdfReference, List<PdfMarkupAnnotation>> repliesByParent)
     {
         if (annotation.Reference == null)

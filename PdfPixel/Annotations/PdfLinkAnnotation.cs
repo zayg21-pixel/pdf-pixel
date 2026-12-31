@@ -15,7 +15,7 @@ namespace PdfPixel.Annotations;
 /// <summary>
 /// Represents a PDF link annotation.
 /// </summary>
-public class PdfLinkAnnotation : PdfAnnotation
+public class PdfLinkAnnotation : PdfAnnotation, IPdfActivationActionHost
 {
     private const float HighlightLineWidth = 1f;
 
@@ -79,9 +79,7 @@ public class PdfLinkAnnotation : PdfAnnotation
     /// </summary>
     public PdfDestination? Destination { get; }
 
-    /// <summary>
-    /// Gets the action to be performed when the annotation is activated, or null when absent.
-    /// </summary>
+    /// <inheritdoc />
     public PdfAction? Action { get; }
 
     /// <summary>

@@ -14,7 +14,7 @@ namespace PdfPixel.Annotations;
 /// <summary>
 /// Represents a PDF file attachment annotation.
 /// </summary>
-public class PdfFileAttachmentAnnotation : PdfMarkupAnnotation
+public class PdfFileAttachmentAnnotation : PdfMarkupAnnotation, IPdfActivationActionHost
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="PdfFileAttachmentAnnotation"/> class.
@@ -65,7 +65,7 @@ public class PdfFileAttachmentAnnotation : PdfMarkupAnnotation
     /// <summary>
     /// Launch action that opens <see cref="FileSpecification"/>, or <see langword="null"/> when the annotation has no file.
     /// </summary>
-    public PdfLaunchAction? Action { get; }
+    public PdfAction? Action { get; }
 
     /// <summary>
     /// The icon type that should be used to display this file attachment.

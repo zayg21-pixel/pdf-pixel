@@ -1,3 +1,4 @@
+using PdfPixel.Actions;
 using PdfPixel.Annotations;
 using PdfPixel.Annotations.Icons;
 using PdfPixel.Annotations.Rendering;
@@ -40,7 +41,7 @@ internal static class PdfAnnotationExtensions
     }
 
     /// <summary>
-    /// Gets whether the panel shows the annotation's content in a popup: a markup annotation with contents.
+    /// Gets whether the annotation is a markup annotation with contents, which the panel shows in a popup.
     /// </summary>
     public static bool HasPopupContent(this PdfAnnotation annotation) => annotation is PdfMarkupAnnotation && annotation.Contents != null;
 
@@ -331,25 +332,28 @@ internal static class PdfAnnotationExtensions
     }
 
     /// <summary>
-    /// Creates annotation message from an annotation's metadata.
+    /// Creates the message of an annotation from its contents, or from the address it opens when it has none. Null when
+    /// there is neither.
     /// </summary>
-    public static PdfAnnotationMessage? CreateAnnotationMessage(this PdfMarkupAnnotation annotation, PdfAnnotationMessage[] replies)
+    public static PdfAnnotationMessage? CreateAnnotationMessage(this PdfAnnotation annotation, PdfAnnotationMessage[] replies)
     {
-        if (annotation.Contents == null)
+        string? contents = annotation.Contents?.DecodePdfString();
+
+        if (string.IsNullOrEmpty(contents) && annotation is IPdfActivationActionHost { Action: PdfUriAction uriAction })
+        {
+            contents = uriAction.Uri?.DecodePdfString();
+        }
+
+        if (contents == null || contents.Length == 0)
         {
             return null;
         }
 
-        string contents = annotation.Contents.Value.DecodePdfString();
-
-        if (string.IsNullOrEmpty(contents))
-        {
-            return null;
-        }
-
-        string? title = annotation.Title?.DecodePdfString();
+        var markupAnnotation = annotation as PdfMarkupAnnotation;
+        string? title = markupAnnotation?.Title?.DecodePdfString();
         string? messageTitle = (!string.IsNullOrEmpty(title)) ? title : null;
-        DateTimeOffset? messageDate = (annotation.CreationDate.HasValue) ? new DateTimeOffset(annotation.CreationDate.Value) : (DateTimeOffset?)null;
+        DateTime? creationDate = markupAnnotation?.CreationDate;
+        DateTimeOffset? messageDate = (creationDate != null) ? new DateTimeOffset(creationDate.Value) : (DateTimeOffset?)null;
 
         return new PdfAnnotationMessage(messageDate, messageTitle, contents, replies);
     }

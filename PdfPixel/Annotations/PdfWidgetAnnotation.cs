@@ -11,7 +11,7 @@ namespace PdfPixel.Annotations;
 /// <summary>
 /// Represents a PDF widget annotation (form field visual representation).
 /// </summary>
-public class PdfWidgetAnnotation : PdfAnnotation
+public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
 {
     /// <summary>
     /// Initializes a new instance of the <see cref="PdfWidgetAnnotation"/> class.
@@ -70,9 +70,7 @@ public class PdfWidgetAnnotation : PdfAnnotation
     /// </summary>
     public PdfAppearanceCharacteristics? AppearanceCharacteristics { get; }
 
-    /// <summary>
-    /// Gets the action to be performed when the widget is activated.
-    /// </summary>
+    /// <inheritdoc />
     public PdfAction? Action { get; }
 
     /// <inheritdoc />

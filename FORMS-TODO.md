@@ -5,16 +5,9 @@ Open items in order, one at a time. The cases and their expected results are in
 
 ## 0. Fix in the fallback drawing of annotations and fields
 
-Bugs of annotations, with their cases in `PdfPixel.Gold/TestFiles/AnnotationFallback.pdf`:
-
-- Blend mode (`/BM`) ignored without an appearance stream, and always Multiply for highlights ([PdfAnnotation.cs](PdfPixel/Annotations/PdfAnnotation.cs), [PdfHighlightAnnotation.cs](PdfPixel/Annotations/PdfHighlightAnnotation.cs)); cases "Color and opacity - BM", "Highlight - BM Normal"
-- Blend mode with an appearance stream: applied, but the spec says to ignore it there; case "Color and opacity - BM appearance"
-- Pressed link with an opacity below 1: fades to white instead of being inverted ([PdfLinkAnnotation.cs](PdfPixel/Annotations/PdfLinkAnnotation.cs)); case "Link - H Invert CA"
-- Cloudy free text with an opacity below 1: clouds cut off at the rectangle; case "Border effects - FreeText cloudy CA"
-
 Separate feature, left out for now:
 
-- Opacity of fills (`/ca`): not read, `/CA` used for everything; case "Color and opacity - ca"
+- Opacity of fills (`/ca`): not read, `/CA` used for everything; case "Color and opacity - ca" in `PdfPixel.Gold/TestFiles/AnnotationFallback.pdf`
 
 Bugs of fields:
 

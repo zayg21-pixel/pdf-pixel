@@ -10,7 +10,7 @@ namespace PdfPixel.Navigation;
 /// <summary>
 /// An outline item in the document outline.
 /// </summary>
-public sealed class PdfOutlineItem
+public sealed class PdfOutlineItem : IPdfActivationActionHost
 {
     private PdfOutlineItem(
         PdfDictionary dictionary,
@@ -59,9 +59,7 @@ public sealed class PdfOutlineItem
     /// </summary>
     public PdfDestination? Destination { get; }
 
-    /// <summary>
-    /// Action performed when the item is activated (/A), or <see langword="null"/> when absent.
-    /// </summary>
+    /// <inheritdoc />
     public PdfAction? Action { get; }
 
     /// <summary>
