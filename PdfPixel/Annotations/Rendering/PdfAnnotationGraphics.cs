@@ -27,7 +27,7 @@ public static class PdfAnnotationGraphics
 
     private static readonly Dictionary<(string Name, PdfAnnotationVisualStateKind State), PdfAnnotationIconDefinition> Icons = [];
 
-    private static readonly PdfTransparencyGroupContext OpacityGroup = new(null, isolated: true, knockout: false);
+    private static readonly PdfTransparencyGroupContext IsolatedGroup = new(null, isolated: true, knockout: false);
 
     static PdfAnnotationGraphics()
     {
@@ -146,11 +146,13 @@ public static class PdfAnnotationGraphics
 
         processor.Process(SaveStateCommand.Instance);
 
-        if (icon.Opacity < 1f)
+        PdfPaint? groupPaint = PdfAnnotationPaintFactory.CreateGroupPaint(icon.Opacity, PdfBlendMode.Normal);
+
+        if (groupPaint != null)
         {
             PdfCommandRecorder recorder = new();
             RenderIconPaths(recorder, icon, iconMatrix, paint, interiorPaint);
-            DrawOpacityGroup(processor, rect, recorder, icon.Opacity);
+            DrawGroup(processor, rect, recorder, groupPaint);
         }
         else
         {
@@ -161,16 +163,16 @@ public static class PdfAnnotationGraphics
     }
 
     /// <summary>
-    /// Paints <paramref name="recorder"/> as an isolated group composited with <paramref name="opacity"/>.
+    /// Paints <paramref name="recorder"/> as an isolated group composited with <paramref name="paint"/>.
     /// </summary>
     /// <param name="processor">The command processor to emit commands to.</param>
     /// <param name="bounds">The area the recorded content can reach, in current coordinate space.</param>
     /// <param name="recorder">The recorded content.</param>
-    /// <param name="opacity">The opacity the group is composited with.</param>
-    internal static void DrawOpacityGroup(IPdfCommandProcessor processor, in PdfRectangle bounds, PdfCommandRecorder recorder, float opacity)
+    /// <param name="paint">The paint the group is composited with.</param>
+    internal static void DrawGroup(IPdfCommandProcessor processor, in PdfRectangle bounds, PdfCommandRecorder recorder, PdfPaint paint)
     {
-        PdfGroup group = new(isRoot: false, PdfMatrix.Identity, resources: null, OpacityGroup, bounds, uncolored: false);
-        processor.Process(new DrawGroupCommand(recorder, group, PdfAnnotationPaintFactory.CreateOpacityLayerPaint(opacity), backdropPaint: null));
+        PdfGroup group = new(isRoot: false, PdfMatrix.Identity, resources: null, IsolatedGroup, bounds, uncolored: false);
+        processor.Process(new DrawGroupCommand(recorder, group, paint, backdropPaint: null));
     }
 
     /// <summary>

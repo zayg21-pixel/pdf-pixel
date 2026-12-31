@@ -81,6 +81,19 @@ public class PdfFreeTextAnnotation : PdfMarkupAnnotation
     /// </summary>
     public PdfRectangle ContentRectangle { get; }
 
+    /// <summary>
+    /// Gets <see cref="PdfAnnotation.Rectangle"/> extended by the reach of <see cref="BorderEffect"/> around
+    /// <see cref="ContentRectangle"/>.
+    /// </summary>
+    public override PdfRectangle ContentBounds
+    {
+        get
+        {
+            float borderReach = BorderEffect.GetOutset(PdfAppearanceRenderer.GetStrokeStyle(BorderStyle).LineWidth);
+            return PdfRectangle.Union(Rectangle, ContentRectangle.Inflate(borderReach));
+        }
+    }
+
     /// <inheritdoc/>
     public override PdfPoint ContentStart => new(ContentRectangle.Left, ContentRectangle.Bottom);
 

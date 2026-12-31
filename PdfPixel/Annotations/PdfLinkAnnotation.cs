@@ -96,27 +96,6 @@ public class PdfLinkAnnotation : PdfAnnotation
     /// <param name="tolerance">Distance the hover area reaches beyond what is drawn.</param>
     internal override PdfPath GetHoverPath(float tolerance) => _activePath.Inflate(tolerance);
 
-    internal override bool RenderAppearanceStream(
-        IPdfCommandProcessor processor,
-        IPdfPageInternal page,
-        PdfAnnotationVisualStateKind visualStateKind,
-        PdfRenderer renderer,
-        PdfRenderingParameters renderingParameters,
-        IPdfExecutionObserver observer)
-    {
-        bool rendered = base.RenderAppearanceStream(processor, page, visualStateKind, renderer, renderingParameters, observer);
-
-        if (rendered
-            && visualStateKind == PdfAnnotationVisualStateKind.Down
-            && Appearance != null
-            && (Appearance.SupportedStates & PdfAnnotationVisualStateKind.Down) == 0)
-        {
-            RenderHighlight(processor, BorderStyle?.StrokeStyle ?? new PdfStrokeStyle());
-        }
-
-        return rendered;
-    }
-
     internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
@@ -132,10 +111,40 @@ public class PdfLinkAnnotation : PdfAnnotation
         {
             DrawBorder(processor, PdfAnnotationPaintFactory.CreateStrokePaint(borderPaint, GetInsideStrokeStyle(strokeStyle)));
         }
+    }
 
-        if (visualStateKind == PdfAnnotationVisualStateKind.Down)
+    /// <summary>
+    /// Renders the effect of <see cref="HighlightMode"/> while the link is pressed.
+    /// </summary>
+    /// <param name="processor">The command processor to emit commands to.</param>
+    /// <param name="visualStateKind">The visual state to render the effect of.</param>
+    internal override void RenderEffect(IPdfCommandProcessor processor, PdfAnnotationVisualStateKind visualStateKind)
+    {
+        if (visualStateKind != PdfAnnotationVisualStateKind.Down)
         {
-            RenderHighlight(processor, strokeStyle);
+            return;
+        }
+
+        PdfStrokeStyle strokeStyle = BorderStyle?.StrokeStyle ?? new PdfStrokeStyle();
+
+        switch (HighlightMode)
+        {
+            case PdfLinkHighlightMode.Invert:
+            {
+                processor.Process(new DrawPathCommand(_activePath, PdfAnnotationPaintFactory.CreateInvertFillPaint()));
+                break;
+            }
+            case PdfLinkHighlightMode.Outline:
+            {
+                PdfStrokeStyle outlineStyle = (strokeStyle.LineWidth > 0) ? strokeStyle : new PdfStrokeStyle();
+                DrawBorder(processor, PdfAnnotationPaintFactory.CreateInvertStrokePaint(GetInsideStrokeStyle(outlineStyle)));
+                break;
+            }
+            case PdfLinkHighlightMode.Push:
+            {
+                Push(processor, strokeStyle.LineWidth);
+                break;
+            }
         }
     }
 
@@ -172,29 +181,6 @@ public class PdfLinkAnnotation : PdfAnnotation
     /// <see cref="DrawBorder"/> is the border width.
     /// </summary>
     private static PdfStrokeStyle GetInsideStrokeStyle(PdfStrokeStyle strokeStyle) => strokeStyle.WithLineWidth(strokeStyle.LineWidth * 2f);
-
-    private void RenderHighlight(IPdfCommandProcessor processor, PdfStrokeStyle strokeStyle)
-    {
-        switch (HighlightMode)
-        {
-            case PdfLinkHighlightMode.Invert:
-            {
-                processor.Process(new DrawPathCommand(_activePath, PdfAnnotationPaintFactory.CreateInvertFillPaint()));
-                break;
-            }
-            case PdfLinkHighlightMode.Outline:
-            {
-                PdfStrokeStyle outlineStyle = (strokeStyle.LineWidth > 0) ? strokeStyle : new PdfStrokeStyle();
-                DrawBorder(processor, PdfAnnotationPaintFactory.CreateInvertStrokePaint(GetInsideStrokeStyle(outlineStyle)));
-                break;
-            }
-            case PdfLinkHighlightMode.Push:
-            {
-                Push(processor, strokeStyle.LineWidth);
-                break;
-            }
-        }
-    }
 
     /// <summary>
     /// Draws lines along the left and top inside every active quadrilateral, inset by <paramref name="borderWidth"/>

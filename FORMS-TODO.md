@@ -3,6 +3,39 @@
 Open items in order, one at a time. The cases and their expected results are in
 `PdfPixel.Gold/TestFiles/FormFallback.pdf`.
 
+## 0. Fix in the fallback drawing of annotations and fields
+
+Bugs of annotations, with their cases in `PdfPixel.Gold/TestFiles/AnnotationFallback.pdf`:
+
+- Blend mode (`/BM`) ignored without an appearance stream, and always Multiply for highlights ([PdfAnnotation.cs](PdfPixel/Annotations/PdfAnnotation.cs), [PdfHighlightAnnotation.cs](PdfPixel/Annotations/PdfHighlightAnnotation.cs)); cases "Color and opacity - BM", "Highlight - BM Normal"
+- Blend mode with an appearance stream: applied, but the spec says to ignore it there; case "Color and opacity - BM appearance"
+- Pressed link with an opacity below 1: fades to white instead of being inverted ([PdfLinkAnnotation.cs](PdfPixel/Annotations/PdfLinkAnnotation.cs)); case "Link - H Invert CA"
+- Cloudy free text with an opacity below 1: clouds cut off at the rectangle; case "Border effects - FreeText cloudy CA"
+
+Separate feature, left out for now:
+
+- Opacity of fills (`/ca`): not read, `/CA` used for everything; case "Color and opacity - ca"
+
+Bugs of fields:
+
+- Check box or radio button on through `/V` without `/AS`: own mark drawn instead of the on appearance ([PdfToggleButtonFormField.cs](PdfPixel/Forms/PdfToggleButtonFormField.cs))
+
+Visual states:
+
+- Appearance or fallback states: chosen once in the base class, now in six annotation types
+- Down, rollover, normal order: written once, now in five places
+- `SupportedStates`: `Normal` for everything that is drawn, now `None` for some types
+- `/H`: applied in one place for links and widgets, now while drawing for links and in `SupportedStates` for widgets
+
+Copied primitives:
+
+- Content box, clip and empty check of fields: in the text, choice and push button renderers
+- Clip to a path or rectangle: written out in seven places
+- Default stroke style: written out in nine places next to `GetStrokeStyle`
+- Both line endings: same code in line and polyline
+- Rectangle path and empty rectangle check: own copies in the redaction, push button and check box drawing
+- Hover path: overrides equal to the base one in stamp and file attachment
+
 ## 1. Draw and process on the page
 
 1. Fields, created from the widgets

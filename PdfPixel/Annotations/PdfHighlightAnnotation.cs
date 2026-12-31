@@ -4,6 +4,7 @@ using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.Rendering;
+using PdfPixel.Transparency;
 
 namespace PdfPixel.Annotations;
 
@@ -21,8 +22,12 @@ public class PdfHighlightAnnotation : PdfTextMarkupAnnotation
     {
     }
 
-    /// <inheritdoc/>
-    protected override bool UsesOpacityLayer => false;
+    /// <summary>
+    /// Creates the paint the mark is composited onto the page with, multiplied with the text beneath it unless
+    /// <see cref="PdfAnnotation.BlendMode"/> says otherwise.
+    /// </summary>
+    protected override PdfPaint? CreateGroupPaint()
+        => PdfAnnotationPaintFactory.CreateGroupPaint(Opacity, BlendMode ?? PdfBlendMode.Multiply);
 
     internal override void RenderFallback(
         IPdfCommandProcessor processor,
@@ -44,7 +49,7 @@ public class PdfHighlightAnnotation : PdfTextMarkupAnnotation
             PdfPathBuilder path = new();
             path.AddQuadrilaterals(quads);
 
-            processor.Process(new DrawPathCommand(path.ToPath(), PdfAnnotationPaintFactory.CreateHighlightPaint(paint, Opacity)));
+            processor.Process(new DrawPathCommand(path.ToPath(), paint));
         }
     }
 

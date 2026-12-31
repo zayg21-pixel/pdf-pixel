@@ -8,7 +8,8 @@
 % - One case per feature. Every annotation has Contents saying what it tests and what is expected.
 %   FreeText and Line captions draw their Contents, so there the drawn text is the description.
 % - No annotation has an appearance stream, except the Invisible control cases on the Flags page and
-%   the H Invert appearance case on the Link page, and the appearance cases on the Hover and bubble page.
+%   the H Invert appearance case on the Link page, the BM appearance case on the Color and opacity page,
+%   and the appearance cases on the Hover and bubble page.
 % - Pages are 840 x 840. Grid: 8 x 8 cells of 100 x 100, no gaps, 20 margins.
 %   Cell (column c, row r), row 0 at the top: left = 20 + 100c, top = 820 - 100r.
 %   A case may span several cells; it never leaves its cells.
@@ -1684,6 +1685,14 @@ endobj
    /C [0.8 0 0] /IC [1 0.9 0.6] /BE << /S /C /I 1 >> /RD [20 20 20 20] >>
 endobj
 
+374 0 obj
+<< /Type /Annot /Subtype /FreeText
+   /Rect [635 635 805 705]
+   /T (Border effects - FreeText cloudy CA)
+   /Contents (FreeText: Cloudy, intensity 2, CA 0.5. Expected: half transparent, the clouds complete.)
+   /DA (/Helv 10 Tf 0 g) /C [1 1 0.6] /BE << /S /C /I 2 >> /CA 0.5 >>
+endobj
+
 209 0 obj
 << /Type /Annot /Subtype /Square
    /Rect [30 730 110 810]
@@ -1786,6 +1795,38 @@ endobj
    /T (Color and opacity - CA layer)
    /Contents (Square: CA 0.5, width 16 border over the fill, on black and yellow. Expected: the border evenly half transparent, not darker where it overlaps the fill.)
    /C [0 0 1] /IC [1 0 0] /BS << /W 16 >> /CA 0.5 >>
+endobj
+
+375 0 obj
+<< /Type /Annot /Subtype /Square
+   /Rect [230 630 310 710]
+   /T (Color and opacity - BM)
+   /Contents (Square: BM /Multiply on cyan and white. Expected: blue border, the fill green on cyan and yellow on white. Acrobat ignores BM.)
+   /C [0 0 1] /IC [1 1 0] /BS << /W 8 >> /BM /Multiply >>
+endobj
+
+376 0 obj
+<< /Type /Annot /Subtype /Square
+   /Rect [330 630 410 710]
+   /T (Color and opacity - BM appearance)
+   /Contents (Square: BM /Multiply with an appearance stream on cyan and white. Expected: blue border, the fill yellow everywhere, since the appearance stream takes precedence over BM.)
+   /BM /Multiply /AP << /N 378 0 R >> >>
+endobj
+
+377 0 obj
+<< /Type /Annot /Subtype /Square
+   /Rect [430 630 510 710]
+   /T (Color and opacity - ca)
+   /Contents (Square: ca 0.3, CA 1 on black and white. Expected: opaque blue border, the yellow fill at 30 percent. Not supported yet, the fill is opaque; Acrobat ignores ca.)
+   /C [0 0 1] /IC [1 1 0] /BS << /W 8 >> /ca 0.3 /CA 1 >>
+endobj
+
+378 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 80 80] /Length 51 >>
+stream
+1 1 0 rg 0 0 80 80 re f
+0 0 1 RG 8 w 4 4 72 72 re S
+endstream
 endobj
 
 221 0 obj
@@ -2496,7 +2537,7 @@ endobj
 endobj
 
 247 0 obj
-<<  /Length 1759 >>
+<<  /Length 1807 >>
 stream
 q 0.85 G 0.5 w
 20 720 100 100 re S
@@ -2572,6 +2613,7 @@ BT /F1 12 Tf 0 g 35 650 Td (Marked text) Tj ET
 BT /F1 12 Tf 0 g 135 665 Td (Marked text) Tj ET
 BT /F1 12 Tf 0 g 0.866 0.5 -0.5 0.866 240 650 Tm (Marked text) Tj ET
 BT /F1 12 Tf 0 g 1 0 0.364 1 335 665 Tm (Marked text) Tj ET
+BT /F1 12 Tf 0 g 435 665 Td (Marked text) Tj ET
 endstream
 endobj
 
@@ -2579,7 +2621,7 @@ endobj
 << /Type /Page /Parent 230 0 R /MediaBox [0 0 840 840]
    /Resources << /Font << /F1 1 0 R >> >>
    /Contents 247 0 R
-   /Annots [115 0 R 116 0 R 117 0 R 118 0 R 119 0 R 339 0 R 340 0 R] >>
+   /Annots [115 0 R 116 0 R 117 0 R 118 0 R 119 0 R 339 0 R 340 0 R 372 0 R] >>
 endobj
 
 249 0 obj
@@ -3082,7 +3124,7 @@ endobj
 endobj
 
 261 0 obj
-<<  /Length 1756 >>
+<<  /Length 1798 >>
 stream
 q 0.85 G 0.5 w
 20 720 100 100 re S
@@ -3161,6 +3203,7 @@ BT /F1 12 Tf 0 g 438 566 Td (Press) Tj ET
 1 1 0 rg 530 540 100 20 re f
 1 1 0 rg 40 340 m 100.62 375 l 90.62 392.32 l 30 357.32 l h f
 1 1 0 rg 140 360 m 210 360 l 218 380 l 148 380 l h f
+BT /F1 12 Tf 0 g 438 466 Td (Press) Tj ET
 endstream
 endobj
 
@@ -3169,7 +3212,7 @@ endobj
    /Resources << /Font << /F1 1 0 R >> >>
    /Contents 261 0 R
    /Annots [171 0 R 172 0 R 173 0 R 174 0 R 175 0 R 176 0 R 177 0 R 178 0 R 179 0 R 180 0 R 181 0 R 182 0 R 183 0 R 184 0 R 185 0 R 186 0 R
-             294 0 R 295 0 R 296 0 R 297 0 R 347 0 R 348 0 R] >>
+             294 0 R 295 0 R 296 0 R 297 0 R 373 0 R 347 0 R 348 0 R] >>
 endobj
 
 263 0 obj
@@ -3327,7 +3370,7 @@ endobj
 << /Type /Page /Parent 230 0 R /MediaBox [0 0 840 840]
    /Resources << /Font << /F1 1 0 R >> >>
    /Contents 265 0 R
-   /Annots [199 0 R 200 0 R 201 0 R 202 0 R 203 0 R 204 0 R 205 0 R 206 0 R 207 0 R 208 0 R] >>
+   /Annots [199 0 R 200 0 R 201 0 R 202 0 R 203 0 R 204 0 R 205 0 R 206 0 R 207 0 R 208 0 R 374 0 R] >>
 endobj
 
 267 0 obj
@@ -3410,7 +3453,7 @@ endobj
 endobj
 
 269 0 obj
-<<  /Length 1404 >>
+<<  /Length 1491 >>
 stream
 q 0.85 G 0.5 w
 20 720 100 100 re S
@@ -3479,6 +3522,7 @@ q 0.85 G 0.5 w
 720 20 100 100 re S
 Q
 0 0 0 rg 20 620 100 100 re f 1 1 0 rg 120 620 100 100 re f
+0 1 1 rg 220 620 50 100 re f 0 1 1 rg 320 620 50 100 re f 0 0 0 rg 420 620 50 100 re f
 endstream
 endobj
 
@@ -3486,7 +3530,7 @@ endobj
 << /Type /Page /Parent 230 0 R /MediaBox [0 0 840 840]
    /Resources << /Font << /F1 1 0 R >> >>
    /Contents 269 0 R
-   /Annots [214 0 R 215 0 R 216 0 R 217 0 R 218 0 R 219 0 R 220 0 R] >>
+   /Annots [214 0 R 215 0 R 216 0 R 217 0 R 218 0 R 219 0 R 220 0 R 375 0 R 376 0 R 377 0 R] >>
 endobj
 
 271 0 obj
@@ -3773,6 +3817,14 @@ endobj
 stream
 0 0 1 rg 0 0 80 40 re f
 endstream
+endobj
+
+373 0 obj
+<< /Type /Annot /Subtype /Link
+   /Rect [430 450 510 490]
+   /T (Link - H Invert CA)
+   /Contents (Link: H /I, CA 0.5. Expected: half transparent blue border; the whole Rect inverted while pressed, black text turns white. Acrobat ignores CA here.)
+   /C [0 0 1] /H /I /CA 0.5 >>
 endobj
 
 299 0 obj
@@ -4179,6 +4231,14 @@ endobj
    /C [1 0.5 0] /QuadPoints [338 676 402 676 332.91 662 396.91 662] >>
 endobj
 
+372 0 obj
+<< /Type /Annot /Subtype /Highlight
+   /Rect [420 620 520 720]
+   /T (Highlight - BM Normal)
+   /Contents (Highlight: BM /Normal. Expected: orange mark that covers the text instead of multiplying with it. Acrobat ignores BM.)
+   /QuadPoints [434 676 498 676 434 662 498 662] /C [1 0.5 0] /BM /Normal >>
+endobj
+
 341 0 obj
 << /Type /Annot /Subtype /Underline
    /Rect [220 620 320 720]
@@ -4480,7 +4540,7 @@ xref
 0 1
 0000000000 65535 f 
 trailer
-<< /Size 372 /Root 273 0 R >>
+<< /Size 379 /Root 273 0 R >>
 startxref
 0
 %%EOF

@@ -71,7 +71,7 @@ internal static class PdfPushButtonRenderer
 
             if (!IsEmpty(iconRectangle))
             {
-                PdfAnnotationAppearanceRenderer.RenderFormIn(processor, icon, iconRectangle, blendMode: null, page, renderer, renderingParameters, observer);
+                PdfAnnotationAppearanceRenderer.RenderFormIn(processor, icon, iconRectangle, page, renderer, renderingParameters, observer);
             }
         }
 

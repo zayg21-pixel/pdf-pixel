@@ -100,11 +100,6 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
     public virtual PdfPoint ContentStart => new(Rectangle.Left, Rectangle.Bottom);
 
     /// <summary>
-    /// Whether fallback rendering is wrapped in a translucent layer carrying <see cref="Opacity"/>.
-    /// </summary>
-    protected virtual bool UsesOpacityLayer => Opacity < 1.0f;
-
-    /// <summary>
     /// Gets the visual states the annotation is drawn in, <see cref="PdfAnnotationVisualStateKind.None"/> when it has
     /// no appearance.
     /// </summary>
@@ -191,7 +186,8 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
     public PdfOptionalContentMembership? OptionalContent { get; }
 
     /// <summary>
-    /// Gets the blend mode the appearance stream is painted onto the page with (BM entry), or null when absent.
+    /// Gets the blend mode the annotation is painted onto the page with (BM entry), or null when absent. Not used for
+    /// an annotation with an appearance stream, which sets its own.
     /// </summary>
     public PdfBlendMode? BlendMode { get; }
 
@@ -259,32 +255,21 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
         IPdfExecutionObserver observer);
 
     /// <summary>
-    /// Renders the appearance stream for this annotation.
+    /// Renders the effect of <paramref name="visualStateKind"/> over the content of the annotation, when it has no
+    /// appearance stream for that state. By default nothing.
     /// </summary>
     /// <param name="processor">The command processor to emit commands to.</param>
-    /// <param name="page">The PDF page containing this annotation.</param>
-    /// <param name="visualStateKind">The visual state to render.</param>
-    /// <param name="renderer">The renderer context.</param>
-    /// <param name="renderingParameters">Parameters for PDF page rendering.</param>
-    /// <param name="observer">Observer for long-running operations.</param>
-    /// <returns>True if the appearance stream was rendered successfully.</returns>
-    internal virtual bool RenderAppearanceStream(
-        IPdfCommandProcessor processor,
-        IPdfPageInternal page,
-        PdfAnnotationVisualStateKind visualStateKind,
-        PdfRenderer renderer,
-        PdfRenderingParameters renderingParameters,
-        IPdfExecutionObserver observer)
+    /// <param name="visualStateKind">The visual state to render the effect of.</param>
+    internal virtual void RenderEffect(IPdfCommandProcessor processor, PdfAnnotationVisualStateKind visualStateKind)
     {
-        return PdfAnnotationAppearanceRenderer.RenderAppearanceStream(
-            processor,
-            this,
-            page,
-            visualStateKind,
-            renderer,
-            renderingParameters,
-            observer);
     }
+
+    /// <summary>
+    /// Creates the paint the fallback content is composited onto the page with as a group, or null to draw it
+    /// directly. By default it carries <see cref="Opacity"/> and <see cref="BlendMode"/>.
+    /// </summary>
+    protected virtual PdfPaint? CreateGroupPaint()
+        => PdfAnnotationPaintFactory.CreateGroupPaint(Opacity, BlendMode ?? PdfBlendMode.Normal);
 
     /// <summary>
     /// Returns the annotation rectangle after applying RD (RectDifferences) insets, or the original
@@ -331,33 +316,60 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
+        PdfAnnotationVisualStateKind appearanceStates = Appearance?.SupportedStates ?? PdfAnnotationVisualStateKind.None;
+        var appearanceRendered = false;
+
         processor.Process(SaveStateCommand.Instance);
 
-        if (Appearance != null && Appearance.SupportedStates != PdfAnnotationVisualStateKind.None)
+        if (appearanceStates != PdfAnnotationVisualStateKind.None)
         {
             PdfPathBuilder clipBuilder = new();
             clipBuilder.AddRect(Rectangle);
             processor.Process(new DrawPathCommand(clipBuilder.ToPath(), new PdfPaint(PdfPaintStyle.Clip)));
 
-            if (RenderAppearanceStream(processor, page, visualStateKind, renderer, renderingParameters, observer))
-            {
-                processor.Process(RestoreStateCommand.Instance);
-                return;
-            }
+            appearanceRendered = PdfAnnotationAppearanceRenderer.RenderAppearanceStream(
+                processor,
+                this,
+                page,
+                visualStateKind,
+                renderer,
+                renderingParameters,
+                observer);
         }
 
-        if (UsesOpacityLayer)
+        if (!appearanceRendered)
+        {
+            RenderFallbackContent(processor, page, visualStateKind, renderer, renderingParameters, observer);
+        }
+
+        if ((appearanceStates & visualStateKind) == 0)
+        {
+            RenderEffect(processor, visualStateKind);
+        }
+
+        processor.Process(RestoreStateCommand.Instance);
+    }
+
+    private void RenderFallbackContent(
+        IPdfCommandProcessor processor,
+        IPdfPageInternal page,
+        PdfAnnotationVisualStateKind visualStateKind,
+        PdfRenderer renderer,
+        PdfRenderingParameters renderingParameters,
+        IPdfExecutionObserver observer)
+    {
+        PdfPaint? groupPaint = CreateGroupPaint();
+
+        if (groupPaint != null)
         {
             PdfCommandRecorder recorder = new();
             RenderFallback(recorder, page, visualStateKind, renderer, renderingParameters, observer);
-            PdfAnnotationGraphics.DrawOpacityGroup(processor, ContentBounds, recorder, Opacity);
+            PdfAnnotationGraphics.DrawGroup(processor, ContentBounds, recorder, groupPaint);
         }
         else
         {
             RenderFallback(processor, page, visualStateKind, renderer, renderingParameters, observer);
         }
-
-        processor.Process(RestoreStateCommand.Instance);
     }
 
     /// <summary>

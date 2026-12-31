@@ -108,8 +108,10 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
         }
     }
 
-    /// <inheritdoc/>
-    protected override bool UsesOpacityLayer => false;
+    /// <summary>
+    /// Returns null, the overlay covers the region completely.
+    /// </summary>
+    protected override PdfPaint? CreateGroupPaint() => null;
 
     /// <summary>
     /// Gets the top-left point of the first quadrilateral, or the upper-left corner of the rectangle when there are none.

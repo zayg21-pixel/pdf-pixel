@@ -45,18 +45,20 @@ internal static class PdfAnnotationPaintFactory
     }
 
     /// <summary>
-    /// Fill paint used for the translucent opacity layer wrapping fallback rendering (CA entry).
+    /// Creates the paint a group is composited with, or null when content of <paramref name="opacity"/> and
+    /// <paramref name="blendMode"/> needs no group.
     /// </summary>
-    public static PdfPaint CreateOpacityLayerPaint(float opacity)
-        => PdfPaintFactory.WithGray(new PdfPaint(PdfPaintStyle.Fill), PdfPaintFactory.WhiteGray).WithAlpha(opacity);
+    public static PdfPaint? CreateGroupPaint(float opacity, PdfBlendMode blendMode)
+    {
+        if (opacity >= 1f && blendMode.IsNormal())
+        {
+            return null;
+        }
 
-    /// <summary>
-    /// Fill paint for a Highlight annotation's marked region (Multiply blend so the mark darkens the text
-    /// beneath it). Opacity rides on the paint rather than on a layer around it, which would isolate the
-    /// blend from the page it has to darken.
-    /// </summary>
-    public static PdfPaint CreateHighlightPaint(PdfPaint paint, float opacity)
-        => paint.WithAlpha(paint.Alpha * opacity).WithBlendMode(PdfBlendMode.Multiply);
+        return PdfPaintFactory.WithGray(new PdfPaint(PdfPaintStyle.Fill), PdfPaintFactory.WhiteGray)
+            .WithAlpha(opacity)
+            .WithBlendMode(blendMode);
+    }
 
     /// <summary>
     /// Fill paint that inverts the colors beneath it.
