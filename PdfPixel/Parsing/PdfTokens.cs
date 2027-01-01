@@ -667,4 +667,22 @@ internal static class PdfTokens
     // Page additional-actions keys
     public static readonly PdfString PageOpenKey = (PdfString)"O"u8;
     public static readonly PdfString PageCloseKey = (PdfString)"C"u8;
+
+    // Annotation additional-actions keys
+    public static readonly PdfString CursorEnterKey = (PdfString)"E"u8;
+    public static readonly PdfString CursorExitKey = (PdfString)"X"u8;
+    public static readonly PdfString MouseDownKey = (PdfString)"D"u8;
+    public static readonly PdfString MouseUpKey = (PdfString)"U"u8;
+    public static readonly PdfString FocusInKey = (PdfString)"Fo"u8;
+    public static readonly PdfString FocusOutKey = (PdfString)"Bl"u8;
+    public static readonly PdfString AnnotationPageOpenKey = (PdfString)"PO"u8;
+    public static readonly PdfString AnnotationPageCloseKey = (PdfString)"PC"u8;
+    public static readonly PdfString PageVisibleKey = (PdfString)"PV"u8;
+    public static readonly PdfString PageInvisibleKey = (PdfString)"PI"u8;
+
+    // Form field additional-actions keys
+    public static readonly PdfString KeystrokeKey = (PdfString)"K"u8;
+    public static readonly PdfString FormatKey = (PdfString)"F"u8;
+    public static readonly PdfString ValidateKey = (PdfString)"V"u8;
+    public static readonly PdfString CalculateKey = (PdfString)"C"u8;
 }

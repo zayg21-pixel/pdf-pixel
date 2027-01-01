@@ -1,3 +1,4 @@
+using PdfPixel.Actions;
 using PdfPixel.Annotations;
 using PdfPixel.Commands;
 using PdfPixel.Forms.Rendering;
@@ -25,6 +26,7 @@ public abstract class PdfTerminalFormField : PdfFormField
         _widgetReferences = ReadWidgetReferences(reference, dictionary);
         AlternateName = dictionary.GetString(PdfTokens.AlternateFieldNameKey);
         MappingName = dictionary.GetString(PdfTokens.MappingFieldNameKey);
+        AdditionalActions = PdfFormFieldAdditionalActions.FromField(dictionary);
     }
 
     /// <summary>
@@ -36,6 +38,11 @@ public abstract class PdfTerminalFormField : PdfFormField
     /// Gets the name the field is exported under (/TM), or <see langword="null"/> when absent.
     /// </summary>
     public PdfString? MappingName { get; }
+
+    /// <summary>
+    /// Gets the additional actions (/AA), or <see langword="null"/> when absent.
+    /// </summary>
+    public PdfFormFieldAdditionalActions? AdditionalActions { get; }
 
     /// <summary>
     /// Gets the field flags (/Ff).

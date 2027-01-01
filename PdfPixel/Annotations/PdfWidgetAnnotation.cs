@@ -32,6 +32,7 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
 
         AppearanceCharacteristics = PdfAppearanceCharacteristics.FromDictionary(dictionary.GetDictionary(PdfTokens.AppearanceCharacteristicsKey));
         Action = PdfAction.GetAction(dictionary, PdfTokens.AKey);
+        AdditionalActions = PdfAnnotationAdditionalActions.FromAnnotation(dictionary);
         Field = PdfFormField.GetWidgetField(dictionary, annotationObject.Reference);
 
         HighlightMode = dictionary.GetName(PdfTokens.HighlightModeKey)?.AsEnum<PdfWidgetHighlightMode>();
@@ -97,6 +98,11 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
 
     /// <inheritdoc />
     public PdfAction? Action { get; }
+
+    /// <summary>
+    /// Gets the additional actions (/AA), or <see langword="null"/> when absent.
+    /// </summary>
+    public PdfAnnotationAdditionalActions? AdditionalActions { get; }
 
     /// <summary>
     /// Draws the widget, with the effect of <see cref="HighlightMode"/> while it is pressed and has no appearance of its
