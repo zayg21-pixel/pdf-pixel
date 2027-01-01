@@ -78,7 +78,7 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
 
         if (_isCaretOutdated || caret != _shownCaret)
         {
-            Context.Caret.Show(Widget.PageAnnotation.Page.PageNumber, start, end, _textBox.CaretPaint);
+            Context.Caret.Show(Widget.PageAnnotation.Page.PageNumber, start, end);
             _shownCaret = caret;
             _isCaretOutdated = false;
         }

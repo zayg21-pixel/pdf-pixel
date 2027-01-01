@@ -1,7 +1,10 @@
+using PdfPixel.Color;
+using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.PdfPanel.Rendering;
+using PdfPixel.Transparency;
 using System;
 using System.Threading;
 
@@ -9,6 +12,7 @@ namespace PdfPixel.PdfPanel.Caret;
 
 /// <summary>
 /// The caret of the panel: a blinking line at the clicked place in the text, hidden while the panel has no keyboard focus.
+/// It inverts the colors under it, so that it shows on text and on any background.
 /// </summary>
 public sealed class PdfPanelCaret : IDisposable
 {
@@ -19,6 +23,11 @@ public sealed class PdfPanelCaret : IDisposable
     // The pixels smoothing adds around the line.
     private const float DrawnAreaMargin = 1f;
 
+    // White in difference mode, which inverts what is under it.
+    private static readonly PdfPaint LinePaint = new PdfPaint(PdfPaintStyle.Fill)
+        .WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, new PdfColor([1f, 1f, 1f]))
+        .WithBlendMode(PdfBlendMode.Difference);
+
     private readonly PdfPanelContext _context;
     private readonly PdfPanelGraphics _graphics;
     private TimeSpan? _blinkInterval = DefaultBlinkInterval;
@@ -26,7 +35,6 @@ public sealed class PdfPanelCaret : IDisposable
     private int? _pageNumber;
     private PdfPoint _start;
     private PdfPoint _end;
-    private PdfPaint? _paint;
     private bool _isLineShown;
     private bool _hasKeyboardFocus;
     private float _drawnUnit;
@@ -71,7 +79,7 @@ public sealed class PdfPanelCaret : IDisposable
     /// <summary>
     /// Shows the caret as a line between two points in page space, from now on for a whole blink interval.
     /// </summary>
-    internal void Show(int pageNumber, in PdfPoint start, in PdfPoint end, PdfPaint paint)
+    internal void Show(int pageNumber, in PdfPoint start, in PdfPoint end)
     {
         if (_pageNumber != pageNumber)
         {
@@ -81,7 +89,6 @@ public sealed class PdfPanelCaret : IDisposable
         _pageNumber = pageNumber;
         _start = start;
         _end = end;
-        _paint = paint;
 
         Restart();
     }
@@ -161,7 +168,7 @@ public sealed class PdfPanelCaret : IDisposable
 
     private void UpdateGraphics()
     {
-        if (_pageNumber == null || _paint == null)
+        if (_pageNumber == null)
         {
             return;
         }
@@ -178,7 +185,7 @@ public sealed class PdfPanelCaret : IDisposable
         if (bounds != null)
         {
             PdfRectangle area = bounds.Value.Inflate((Thickness + DrawnAreaMargin) * unit);
-            _graphics.SetRecording(_pageNumber.Value, PdfPanelGraphicsLayer.Caret, CreateRecording(_paint, Thickness * unit), area);
+            _graphics.SetRecording(_pageNumber.Value, PdfPanelGraphicsLayer.Caret, CreateRecording(Thickness * unit), area);
         }
 
         _drawnUnit = unit;
@@ -189,7 +196,7 @@ public sealed class PdfPanelCaret : IDisposable
     /// </summary>
     private float GetUnit() => _context.ReferenceScale / _context.Scale;
 
-    private PdfCommandRecorder CreateRecording(PdfPaint paint, float thickness)
+    private PdfCommandRecorder CreateRecording(float thickness)
     {
         PdfCommandRecorder recorder = new();
         float lengthX = _end.X - _start.X;
@@ -201,7 +208,6 @@ public sealed class PdfPanelCaret : IDisposable
             return recorder;
         }
 
-        // Filled, as the paint of text is a fill.
         float offsetX = -lengthY / length * thickness / 2f;
         float offsetY = lengthX / length * thickness / 2f;
         PdfPathBuilder line = new();
@@ -210,7 +216,7 @@ public sealed class PdfPanelCaret : IDisposable
         line.LineTo(_end.X - offsetX, _end.Y - offsetY);
         line.LineTo(_start.X - offsetX, _start.Y - offsetY);
         line.Close();
-        recorder.Process(new DrawPathCommand(line.ToPath(), paint));
+        recorder.Process(new DrawPathCommand(line.ToPath(), LinePaint));
 
         return recorder;
     }

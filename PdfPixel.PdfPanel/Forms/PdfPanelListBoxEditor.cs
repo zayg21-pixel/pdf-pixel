@@ -1,4 +1,3 @@
-using PdfPixel.Annotations;
 using PdfPixel.Commands;
 using PdfPixel.Forms;
 using PdfPixel.Forms.Rendering;
@@ -20,7 +19,7 @@ internal sealed class PdfPanelListBoxEditor : PdfPanelFieldEditor
     private IReadOnlyList<int> _originalSelectedIndices;
     private int _originalTopIndex;
     private int? _pressedIndex;
-    private bool _showsRows;
+    private bool _isShown;
 
     /// <summary>
     /// Initializes the editor of <paramref name="field"/>.
@@ -37,7 +36,6 @@ internal sealed class PdfPanelListBoxEditor : PdfPanelFieldEditor
         _listBox = new PdfPanelListBox(box, style, field.Options, field.AllowsSeveralOptions, field.SelectedIndices, field.TopIndex);
         _originalSelectedIndices = field.SelectedIndices;
         _originalTopIndex = field.TopIndex;
-        _showsRows = widget.PageAnnotation.Content is PdfWidgetAnnotation { UsesAppearanceStream: false };
     }
 
     /// <inheritdoc />
@@ -54,7 +52,7 @@ internal sealed class PdfPanelListBoxEditor : PdfPanelFieldEditor
 
         IsChanged |= pressedIndex != _pressedIndex;
         _pressedIndex = pressedIndex;
-        _showsRows = true;
+        _isShown = true;
     }
 
     /// <inheritdoc />
@@ -79,8 +77,8 @@ internal sealed class PdfPanelListBoxEditor : PdfPanelFieldEditor
     {
         PdfPoint? point = GetUprightPoint(position);
 
-        // The rows of an appearance stream are not known, so the first click only replaces it with the list box.
-        if (_showsRows && point != null)
+        // The click that opens the editor selects nothing, as in a text field.
+        if (_isShown && point != null)
         {
             _listBox.Click(point.Value, modifiers);
             IsChanged = true;

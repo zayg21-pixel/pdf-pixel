@@ -43,7 +43,6 @@ internal sealed class PdfPanelTextBox
         _acceptsOnlyFittingText = (field.Flags & PdfFormFieldFlags.DoNotScroll) != 0;
         _isPassword = (field.Flags & PdfFormFieldFlags.Password) != 0;
         IsMultiline = (field.Flags & PdfFormFieldFlags.Multiline) != 0;
-        CaretPaint = style.TextPaint;
     }
 
     /// <summary>
@@ -86,11 +85,6 @@ internal sealed class PdfPanelTextBox
     /// Whether the lines take more room than the box has.
     /// </summary>
     public bool CanScroll => GetMaximumVerticalOffset() > 0f;
-
-    /// <summary>
-    /// Paint of the caret, which has the color of the text.
-    /// </summary>
-    public PdfPaint CaretPaint { get; }
 
     /// <summary>
     /// Replaces the selection with <paramref name="text"/>, or inserts it at the caret: as much of it as the maximum length

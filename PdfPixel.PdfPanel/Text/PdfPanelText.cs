@@ -26,9 +26,6 @@ public sealed class PdfPanelText
         .WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, new PdfColor([50f / 255f, 100f / 255f, 220f / 255f]))
         .WithAlpha(80f / 255f);
 
-    private static readonly PdfPaint CaretPaint = new PdfPaint(PdfPaintStyle.Fill)
-        .WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, new PdfColor([0f, 0f, 0f]));
-
     private readonly PdfPanelContext _context;
     private readonly PdfPanelDocument _panelDocument;
     private readonly PdfPanelInput _input;
@@ -421,8 +418,7 @@ public sealed class PdfPanelText
         _caret.Show(
             pagePoint.Value.PageNumber,
             uprightToPage.MapPoint(new PdfPoint(x, box.Top)),
-            uprightToPage.MapPoint(new PdfPoint(x, box.Bottom)),
-            CaretPaint);
+            uprightToPage.MapPoint(new PdfPoint(x, box.Bottom)));
     }
 
     private void OnPointerExited(object? sender, EventArgs args) => _isPointerOverText = false;

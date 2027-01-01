@@ -164,10 +164,23 @@ public sealed class PdfFieldTextContent
 
     /// <summary>
     /// Returns the place of a caret before the character at <paramref name="textIndex"/>: a rectangle without width, as high
-    /// as the line.
+    /// as the line. After the text, it is in the middle of the next cell when that is empty.
     /// </summary>
     /// <param name="textIndex">The index in the text.</param>
-    public PdfRectangle GetCaretBounds(int textIndex) => MapToArea(_layout.GetCaretBounds(textIndex));
+    public PdfRectangle GetCaretBounds(int textIndex)
+    {
+        PdfRectangle bounds = MapToArea(_layout.GetCaretBounds(textIndex));
+
+        if (_cellCount == null || textIndex < _text.Length)
+        {
+            return bounds;
+        }
+
+        float cellCenter = bounds.Left + (_area.Width / _cellCount.Value / 2f);
+
+        // The last cell can be the end of the text.
+        return (cellCenter < _area.Right) ? new PdfRectangle(cellCenter, bounds.Top, cellCenter, bounds.Bottom) : bounds;
+    }
 
     /// <summary>
     /// Returns the index in the text of the caret place nearest to <paramref name="point"/>.
@@ -263,7 +276,9 @@ public sealed class PdfFieldTextContent
     {
         if (_cellCount != null)
         {
-            int emptyCellCount = Math.Max(_cellCount.Value - _layout.Lines[0].GlyphCount, 0);
+            // Without text, the origin is the cell the first character will be in.
+            int usedCellCount = Math.Max(_layout.Lines[0].GlyphCount, 1);
+            int emptyCellCount = Math.Max(_cellCount.Value - usedCellCount, 0);
             int firstCell = _style.Alignment switch
             {
                 PdfTextAlignment.Centered => emptyCellCount / 2,
