@@ -3,6 +3,7 @@ using PdfPixel.Color.ColorSpace;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
+using PdfPixel.PdfPanel.Caret;
 using PdfPixel.PdfPanel.Input;
 using PdfPixel.PdfPanel.Rendering;
 using PdfPixel.Text;
@@ -25,8 +26,13 @@ public sealed class PdfPanelText
         .WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, new PdfColor([50f / 255f, 100f / 255f, 220f / 255f]))
         .WithAlpha(80f / 255f);
 
+    private static readonly PdfPaint CaretPaint = new PdfPaint(PdfPaintStyle.Fill)
+        .WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, new PdfColor([0f, 0f, 0f]));
+
+    private readonly PdfPanelContext _context;
     private readonly PdfPanelDocument _panelDocument;
     private readonly PdfPanelInput _input;
+    private readonly PdfPanelCaret _caret;
     private readonly PdfPanelGraphics _graphics;
     private readonly bool[] _extractedPages;
     private int _extractedPageCount;
@@ -39,13 +45,20 @@ public sealed class PdfPanelText
     private bool _isPointerOverText;
 
     /// <summary>
-    /// Initializes a new <see cref="PdfPanelText"/> with the given panel document and graphics, and subscribes it to the
-    /// given input.
+    /// Initializes a new <see cref="PdfPanelText"/> with the given panel document, caret and graphics, and subscribes it
+    /// to the given input.
     /// </summary>
-    internal PdfPanelText(PdfPanelDocument panelDocument, PdfPanelInput input, PdfPanelGraphics graphics)
+    internal PdfPanelText(
+        PdfPanelContext context,
+        PdfPanelDocument panelDocument,
+        PdfPanelInput input,
+        PdfPanelCaret caret,
+        PdfPanelGraphics graphics)
     {
+        _context = context ?? throw new ArgumentNullException(nameof(context));
         _panelDocument = panelDocument ?? throw new ArgumentNullException(nameof(panelDocument));
         _input = input ?? throw new ArgumentNullException(nameof(input));
+        _caret = caret ?? throw new ArgumentNullException(nameof(caret));
         _graphics = graphics ?? throw new ArgumentNullException(nameof(graphics));
         _extractedPages = new bool[panelDocument.Pages.Count];
 
@@ -83,7 +96,8 @@ public sealed class PdfPanelText
     public bool IsTextExtracted => _extractedPageCount == _extractedPages.Length;
 
     /// <summary>
-    /// Distance from a character within which the pointer counts as being over it, in unscaled panel space.
+    /// Distance from a character within which the pointer counts as being over it, in points at a zoom of 100%: the
+    /// same distance on screen at every zoom.
     /// </summary>
     public float CharacterHitRadius { get; set; } = DefaultCharacterHitRadius;
 
@@ -344,7 +358,7 @@ public sealed class PdfPanelText
             return;
         }
 
-        _isPointerOverText = HitTestCharacter(args.Position, CharacterHitRadius) != null;
+        _isPointerOverText = HitTestCharacter(args.Position) != null;
 
         if (_isPointerOverText)
         {
@@ -357,10 +371,58 @@ public sealed class PdfPanelText
     {
         ClearSelection();
 
-        if (!args.IsHandled && AllowSelection && HitTestCharacter(args.Position, CharacterHitRadius) != null)
+        if (args.IsHandled)
+        {
+            return;
+        }
+
+        _caret.Hide();
+
+        if (!AllowSelection)
+        {
+            return;
+        }
+
+        int? characterIndex = HitTestCharacter(args.Position);
+
+        if (characterIndex != null)
         {
             args.IsHandled = true;
+            ShowCaret(args.Position, characterIndex.Value);
         }
+    }
+
+    /// <summary>
+    /// Shows the caret at the side of the character that is nearer to <paramref name="position"/>.
+    /// </summary>
+    private void ShowCaret(in PdfPanelPointerPosition position, int characterIndex)
+    {
+        PdfPanelPagePoint? pagePoint = position.PagePoint;
+
+        if (pagePoint == null)
+        {
+            return;
+        }
+
+        PdfPageText? text = GetPageText(pagePoint.Value.PageNumber);
+
+        if (text == null)
+        {
+            return;
+        }
+
+        // The boxes are upright, as if the text was turned back by its angle.
+        float angle = text.GetAngle(characterIndex);
+        PdfRectangle box = text.BoundingBoxes[characterIndex];
+        PdfPoint uprightPoint = PdfMatrix.CreateRotation(-angle).MapPoint(pagePoint.Value.Position);
+        float x = (uprightPoint.X < box.MidX) ? box.Left : box.Right;
+        PdfMatrix uprightToPage = PdfMatrix.CreateRotation(angle);
+
+        _caret.Show(
+            pagePoint.Value.PageNumber,
+            uprightToPage.MapPoint(new PdfPoint(x, box.Top)),
+            uprightToPage.MapPoint(new PdfPoint(x, box.Bottom)),
+            CaretPaint);
     }
 
     private void OnPointerExited(object? sender, EventArgs args) => _isPointerOverText = false;
@@ -373,6 +435,7 @@ public sealed class PdfPanelText
         }
 
         ClearSelection();
+        _caret.Hide();
 
         PdfPanelPagePoint? anchorPoint = args.StartPosition.PagePoint;
 
@@ -381,7 +444,7 @@ public sealed class PdfPanelText
             return;
         }
 
-        int? charIndex = HitTestCharacter(args.StartPosition, CharacterHitRadius);
+        int? charIndex = HitTestCharacter(args.StartPosition);
 
         if (charIndex == null)
         {
@@ -458,7 +521,11 @@ public sealed class PdfPanelText
         SelectionLength = 0;
     }
 
-    private int? HitTestCharacter(in PdfPanelPointerPosition position, float? maxDistance)
+    /// <summary>
+    /// Returns the index of the character nearest to <paramref name="position"/>, or <see langword="null"/> when none is
+    /// within <see cref="CharacterHitRadius"/>.
+    /// </summary>
+    private int? HitTestCharacter(in PdfPanelPointerPosition position)
     {
         PdfPanelPagePoint? pagePoint = position.PagePoint;
 
@@ -473,6 +540,8 @@ public sealed class PdfPanelText
         {
             return null;
         }
+
+        float maxDistance = CharacterHitRadius * _context.ReferenceScale / _context.Scale;
 
         return HitTestCharacterNearest(text, pagePoint.Value.Position, maxDistance);
     }

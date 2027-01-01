@@ -104,7 +104,7 @@ Rules, and what exists where the code does not show it. How something works belo
 
 - Give each feature of the context its own namespace, never split into public and internal.
 - Keep a setting with the logic that uses it. One that only a host draws with goes in `PdfPanelConfiguration`.
-- Keep animations out of `PdfPanelContext`; build them on top of it.
+- Keep animations out of `PdfPanelContext`; build them on top of it. The blinking of `PdfPanelCaret` is the exception.
 - Call `PdfPanelScheduler` only from `PdfPanelContext`, `PdfPanelTileRequests` and `PdfPanelThumbnails`, and decide there what to request.
 - Map between PDF coordinates and page space only with `PdfPanelPage.PdfToPageMatrix`; never multiply by `UserUnit` elsewhere.
 - Add a gesture as an event of `PdfPanelTouch` and its use as a subscriber that sets `IsHandled`; never put feature code in `PdfPanelTouch`. Create `PdfPanelScroller` last.

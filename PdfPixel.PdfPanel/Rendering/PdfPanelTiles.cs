@@ -132,8 +132,8 @@ public sealed class PdfPanelTiles : IDisposable
     }
 
     /// <summary>
-    /// Draws again every target of the pages whose user interface graphics changed, and the targets under the dynamic
-    /// annotations that changed state, brings the targets of every page to its tiles in view and raises
+    /// Draws again the targets under the user interface graphics that changed and under the dynamic annotations that changed
+    /// state, brings the targets of every page to its tiles in view and raises
     /// <see cref="TilesChanged"/> for each page whose tiles to show changed since the last time.
     /// </summary>
     internal void Draw()
@@ -146,15 +146,7 @@ public sealed class PdfPanelTiles : IDisposable
             PdfAnnotationStates? states = CreateDynamicStates(page, pageTiles);
             pageTiles.DynamicStates = states;
 
-            if (_graphics.IsUpdated(page.PageNumber) || (previousStates == null) != (states == null))
-            {
-                DrawTiles(page, pageTiles, regions: null);
-            }
-            else if (previousStates != null && states != null && previousStates != states)
-            {
-                DrawTiles(page, pageTiles, page.GetChangedAnnotationRegions(previousStates, states));
-            }
-
+            DrawTiles(page, pageTiles, GetChangedRegions(page, previousStates, states));
             UpdateTargets(page, pageTiles);
         }
 
@@ -368,6 +360,39 @@ public sealed class PdfPanelTiles : IDisposable
         }
 
         return page.CreateAnnotationStates(PdfPanelAnnotationKind.Dynamic, pageTiles.Scale, _context.ReferenceScale, pageTiles.Rotation);
+    }
+
+    /// <summary>
+    /// Returns the regions of <paramref name="page"/> where its user interface graphics or its dynamic annotations changed,
+    /// in content coordinates, or <see langword="null"/> for the whole page.
+    /// </summary>
+    private PdfRectangle[]? GetChangedRegions(PdfPanelPage page, PdfAnnotationStates? previousStates, PdfAnnotationStates? states)
+    {
+        if ((previousStates == null) != (states == null))
+        {
+            return null;
+        }
+
+        List<PdfRectangle> regions = [];
+
+        if (_graphics.IsUpdated(page.PageNumber))
+        {
+            PdfRectangle[]? updatedAreas = _graphics.GetUpdatedAreas(page.PageNumber);
+
+            if (updatedAreas == null)
+            {
+                return null;
+            }
+
+            regions.AddRange(updatedAreas);
+        }
+
+        if (previousStates != null && states != null && previousStates != states)
+        {
+            regions.AddRange(page.GetChangedAnnotationRegions(previousStates, states));
+        }
+
+        return regions.ToArray();
     }
 
     /// <summary>

@@ -1,4 +1,5 @@
 using PdfPixel.Commands;
+using PdfPixel.Geometry;
 using System;
 using System.Collections.Generic;
 
@@ -11,7 +12,7 @@ public sealed class PdfPanelGraphics
 {
     private readonly PdfPanelContext _context;
     private readonly Dictionary<int, PdfPanelPageGraphics> _pages = [];
-    private readonly HashSet<int> _updatedPageNumbers = [];
+    private readonly Dictionary<int, PdfRectangle[]?> _updatedAreas = [];
 
     internal PdfPanelGraphics(PdfPanelContext context) => _context = context ?? throw new ArgumentNullException(nameof(context));
 
@@ -25,7 +26,12 @@ public sealed class PdfPanelGraphics
     /// Replaces the recording of <paramref name="layer"/> on the given page. A <see langword="null"/> recording empties
     /// the layer.
     /// </summary>
-    internal void SetRecording(int pageNumber, PdfPanelGraphicsLayer layer, PdfCommandRecorder? recording)
+    /// <param name="pageNumber">The 1-based page number.</param>
+    /// <param name="layer">The layer to replace the recording of.</param>
+    /// <param name="recording">The new recording, or <see langword="null"/> for none.</param>
+    /// <param name="area">The area the recording draws inside, in page space, or <see langword="null"/> when it can draw
+    /// anywhere on the page. Only the tiles the previous and the new area reach are drawn again.</param>
+    internal void SetRecording(int pageNumber, PdfPanelGraphicsLayer layer, PdfCommandRecorder? recording, PdfRectangle? area = null)
     {
         if (!_pages.TryGetValue(pageNumber, out PdfPanelPageGraphics? page))
         {
@@ -38,7 +44,7 @@ public sealed class PdfPanelGraphics
             _pages[pageNumber] = page;
         }
 
-        page.SetRecording(layer, recording);
+        page.SetRecording(layer, recording, area);
     }
 
     /// <summary>
@@ -66,7 +72,7 @@ public sealed class PdfPanelGraphics
         {
             if (!visiblePageNumbers.Contains(page.Key))
             {
-                page.Value.SetRecording(PdfPanelGraphicsLayer.Application, recording: null);
+                page.Value.SetRecording(PdfPanelGraphicsLayer.Application, recording: null, area: null);
             }
         }
 
@@ -78,7 +84,7 @@ public sealed class PdfPanelGraphics
     /// </summary>
     internal void Compose()
     {
-        _updatedPageNumbers.Clear();
+        _updatedAreas.Clear();
 
         foreach (KeyValuePair<int, PdfPanelPageGraphics> page in _pages)
         {
@@ -88,10 +94,10 @@ public sealed class PdfPanelGraphics
             }
 
             page.Value.Compose();
-            _updatedPageNumbers.Add(page.Key);
+            _updatedAreas.Add(page.Key, page.Value.UpdatedAreas);
         }
 
-        foreach (int pageNumber in _updatedPageNumbers)
+        foreach (int pageNumber in _updatedAreas.Keys)
         {
             if (_pages[pageNumber].IsEmpty)
             {
@@ -103,7 +109,13 @@ public sealed class PdfPanelGraphics
     /// <summary>
     /// Returns whether the last <see cref="Compose"/> changed the recording of the given page.
     /// </summary>
-    internal bool IsUpdated(int pageNumber) => _updatedPageNumbers.Contains(pageNumber);
+    internal bool IsUpdated(int pageNumber) => _updatedAreas.ContainsKey(pageNumber);
+
+    /// <summary>
+    /// Returns the areas of the given page the last <see cref="Compose"/> changed, in page space, or
+    /// <see langword="null"/> for the whole page. The page must be updated.
+    /// </summary>
+    internal PdfRectangle[]? GetUpdatedAreas(int pageNumber) => _updatedAreas[pageNumber];
 
     /// <summary>
     /// Returns the composed recording of the given page, or <see langword="null"/> if the page has no graphics.

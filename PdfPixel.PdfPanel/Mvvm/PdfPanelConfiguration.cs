@@ -349,7 +349,8 @@ public sealed class PdfPanelConfiguration : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Distance from a character within which the pointer counts as being over it, in unscaled panel space.
+    /// Distance from a character within which the pointer counts as being over it, in points at a zoom of 100%: the
+    /// same distance on screen at every zoom.
     /// </summary>
     public float TextCharacterHitRadius
     {

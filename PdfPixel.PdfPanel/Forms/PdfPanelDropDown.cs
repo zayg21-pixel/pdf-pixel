@@ -65,6 +65,23 @@ internal sealed class PdfPanelDropDown
     public PdfPanelListBox? ListBox { get; private set; }
 
     /// <summary>
+    /// Rectangle of the open list, in the space its combo box is drawn upright in, or <see langword="null"/> while it is
+    /// closed.
+    /// </summary>
+    public PdfRectangle? Bounds
+    {
+        get
+        {
+            if (ListBox == null)
+            {
+                return null;
+            }
+
+            return _rectangle;
+        }
+    }
+
+    /// <summary>
     /// Whether the list changed since it was last drawn.
     /// </summary>
     public bool IsChanged { get; set; }

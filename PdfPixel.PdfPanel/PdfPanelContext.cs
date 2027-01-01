@@ -3,6 +3,7 @@ using PdfPixel.OptionalContent;
 using PdfPixel.PdfPanel.Actions;
 using PdfPixel.PdfPanel.Annotations;
 using PdfPixel.PdfPanel.Caching;
+using PdfPixel.PdfPanel.Caret;
 using PdfPixel.PdfPanel.Content;
 using PdfPixel.PdfPanel.Forms;
 using PdfPixel.PdfPanel.Input;
@@ -55,12 +56,13 @@ public sealed class PdfPanelContext : IDisposable
         Input = new PdfPanelInput();
         Touch = new PdfPanelTouch(this);
         Graphics = new PdfPanelGraphics(this);
+        Caret = new PdfPanelCaret(this, Graphics);
 
         // Takes the pointer before the annotations it covers.
         PdfPanelDropDown dropDown = new(this, Input);
         Annotations = new PdfPanelAnnotations(this, document, Input, Graphics);
         Forms = new PdfPanelForms(this, Document, Input, Annotations, dropDown, Graphics);
-        Text = new PdfPanelText(Document, Input, Graphics);
+        Text = new PdfPanelText(this, Document, Input, Caret, Graphics);
         Search = new PdfPanelSearch(this, Text, Document, Graphics);
         Content = new PdfPanelContent(Document, Input, Graphics);
         Layers = new PdfPanelLayers(Document);
@@ -72,6 +74,7 @@ public sealed class PdfPanelContext : IDisposable
 
         Document.PageTextExtracted += OnPageTextExtracted;
         Document.ExtractedContentCleared += OnExtractedContentCleared;
+        Caret.Blinked += OnCaretBlinked;
     }
 
     /// <summary>
@@ -182,6 +185,11 @@ public sealed class PdfPanelContext : IDisposable
     public PdfPanelForms Forms { get; }
 
     /// <summary>
+    /// Caret at the clicked place in the text.
+    /// </summary>
+    public PdfPanelCaret Caret { get; }
+
+    /// <summary>
     /// Content item under the pointer and image selection.
     /// </summary>
     public PdfPanelContent Content { get; }
@@ -255,6 +263,7 @@ public sealed class PdfPanelContext : IDisposable
 
         Actions.Synchronize();
         Forms.Synchronize();
+        Caret.Synchronize();
 
         Text.Synchronize();
         Search.Synchronize();
@@ -419,8 +428,7 @@ public sealed class PdfPanelContext : IDisposable
     {
         Text.OnPageTextExtracted(args.PageNumber);
         Search.SearchPage(args.PageNumber);
-        Graphics.Compose();
-        Tiles.Draw();
+        DrawGraphics();
     }
 
     private void OnExtractedContentCleared(object? sender, ExtractedContentClearedEventArgs args)
@@ -429,9 +437,19 @@ public sealed class PdfPanelContext : IDisposable
         {
             Text.OnExtractedContentCleared();
             Search.OnExtractedContentCleared();
-            Graphics.Compose();
-            Tiles.Draw();
+            DrawGraphics();
         }
+    }
+
+    private void OnCaretBlinked(object? sender, EventArgs args) => DrawGraphics();
+
+    /// <summary>
+    /// Draws the changed graphics without a <see cref="Render"/>.
+    /// </summary>
+    private void DrawGraphics()
+    {
+        Graphics.Compose();
+        Tiles.Draw();
     }
 
     private static float Clamp(float value, float min, float max)
@@ -442,11 +460,13 @@ public sealed class PdfPanelContext : IDisposable
     {
         Document.PageTextExtracted -= OnPageTextExtracted;
         Document.ExtractedContentCleared -= OnExtractedContentCleared;
+        Caret.Blinked -= OnCaretBlinked;
 
         TileRequests.Dispose();
         Tiles.Dispose();
         Thumbnails.Dispose();
         Forms.Dispose();
+        Caret.Dispose();
         Annotations.Dispose();
         Text.Dispose();
         Content.Dispose();

@@ -28,6 +28,9 @@ public sealed class PdfPanelForms
     private const float FrameGapLength = 2f;
     private const float ScrollMargin = 10f;
 
+    // Half of the line of the frame, and the pixels smoothing adds around it.
+    private const float DrawnAreaMargin = 2f;
+
     private static readonly PdfColor FrameColor = new([26f / 255f, 115f / 255f, 232f / 255f]);
     private static readonly PdfRenderingParameters RenderingParameters = new();
 
@@ -182,6 +185,7 @@ public sealed class PdfPanelForms
         }
 
         CloseEditor();
+        _context.Caret.Hide();
         FocusedWidget = widget;
         OpenEditor();
     }
@@ -806,7 +810,11 @@ public sealed class PdfPanelForms
 
         if (widget != null)
         {
-            _graphics.SetRecording(widget.PageAnnotation.Page.PageNumber, PdfPanelGraphicsLayer.Forms, CreateRecording(widget, frame, visualState, pressedIndex, unit));
+            _graphics.SetRecording(
+                widget.PageAnnotation.Page.PageNumber,
+                PdfPanelGraphicsLayer.Forms,
+                CreateRecording(widget, frame, visualState, pressedIndex, unit),
+                GetDrawnArea(widget, frame, unit));
         }
 
         _drawnWidget = widget;
@@ -822,6 +830,22 @@ public sealed class PdfPanelForms
         PdfMatrix annotationToPage = widget.GetAnnotationToPageMatrix(_context.Scale, _context.ReferenceScale);
 
         return annotationToPage.MapRect(annotation.Rectangle).Inflate(FrameDistance * unit);
+    }
+
+    /// <summary>
+    /// Returns the area of the page the frame, the editor and its open list are drawn in.
+    /// </summary>
+    private PdfRectangle GetDrawnArea(PdfAnnotationPopup widget, in PdfRectangle frame, float unit)
+    {
+        PdfRectangle area = frame;
+
+        if (_dropDown.Bounds != null)
+        {
+            PdfMatrix uprightToPage = widget.GetUprightToPageMatrix(_context.Scale, _context.ReferenceScale);
+            area = PdfRectangle.Union(area, uprightToPage.MapRect(_dropDown.Bounds.Value));
+        }
+
+        return area.Inflate(DrawnAreaMargin * unit);
     }
 
     private PdfCommandRecorder CreateRecording(

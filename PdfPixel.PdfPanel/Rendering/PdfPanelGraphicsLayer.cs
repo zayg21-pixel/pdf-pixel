@@ -33,5 +33,10 @@ internal enum PdfPanelGraphicsLayer
     /// <summary>
     /// Graphics of form editing.
     /// </summary>
-    Forms
+    Forms,
+
+    /// <summary>
+    /// Text caret.
+    /// </summary>
+    Caret
 }
