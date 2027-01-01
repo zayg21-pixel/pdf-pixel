@@ -87,13 +87,13 @@ internal sealed class PdfPanelDropDown
     public bool IsChanged { get; set; }
 
     /// <summary>
-    /// Opens the list with the options of <paramref name="comboBox"/>, the editor of <paramref name="widget"/>, and returns
+    /// Opens the list with the options of <paramref name="field"/>, the combo box of <paramref name="widget"/>, and returns
     /// whether it did: it does not without options or while the page is not visible.
     /// </summary>
-    public bool Open(PdfAnnotationPopup widget, PdfPanelComboBox comboBox)
+    public bool Open(PdfAnnotationPopup widget, PdfChoiceFormField field, PdfFieldTextStyle style)
     {
         PdfPanelFramePage? page = FindFramePage(widget);
-        IReadOnlyList<PdfChoiceFormFieldOption> options = comboBox.Field.Options;
+        IReadOnlyList<PdfChoiceFormFieldOption> options = field.Options;
 
         if (page == null || options.Count == 0 || widget.PageAnnotation.Content is not PdfWidgetAnnotation annotation)
         {
@@ -112,19 +112,19 @@ internal sealed class PdfPanelDropDown
         // The rows are measured and drawn with the fonts of the document.
         lock (_context.Document.DocumentLocker)
         {
-            int rowCount = Place(annotation, comboBox.Style, visibleArea, Math.Min(options.Count, MaximumRowCount));
+            int rowCount = Place(annotation, style, visibleArea, Math.Min(options.Count, MaximumRowCount));
             IReadOnlyList<int> selectedIndices = Array.Empty<int>();
             int topIndex = 0;
 
-            if (comboBox.Field.SelectedIndices.Count > 0)
+            if (field.SelectedIndices.Count > 0)
             {
-                int selectedIndex = comboBox.Field.SelectedIndices[0];
+                int selectedIndex = field.SelectedIndices[0];
                 selectedIndices = new int[] { selectedIndex };
                 topIndex = Math.Max(0, Math.Min(selectedIndex - (rowCount / 2), options.Count - rowCount));
             }
 
             PdfFieldBox box = new(annotation, _rectangle);
-            ListBox = new PdfPanelListBox(box, comboBox.Style, options, allowsSeveralOptions: false, selectedIndices, topIndex);
+            ListBox = new PdfPanelListBox(box, style, options, allowsSeveralOptions: false, selectedIndices, topIndex);
         }
 
         IsChanged = true;

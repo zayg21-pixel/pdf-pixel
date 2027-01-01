@@ -12,7 +12,6 @@ using PdfPixel.PdfPanel.Input;
 using PdfPixel.PdfPanel.Rendering;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace PdfPixel.PdfPanel.Forms;
 
@@ -40,17 +39,12 @@ public sealed class PdfPanelForms
     private readonly PdfPanelAnnotations _annotations;
     private readonly PdfPanelDropDown _dropDown;
     private readonly PdfPanelGraphics _graphics;
-    private PdfPanelListBox? _listBox;
-    private PdfPanelComboBox? _comboBox;
-    private IReadOnlyList<int>? _originalSelectedIndices;
-    private int _originalTopIndex;
-    private bool _isPanningListBox;
-    private bool _isEditorChanged;
+    private PdfPanelFieldEditor? _editor;
+    private bool _isDraggingInEditor;
+    private bool _isPanningEditor;
     private PdfAnnotationPopup? _drawnWidget;
     private PdfRectangle _drawnFrame;
     private float _drawnUnit;
-    private PdfAnnotationVisualStateKind _drawnVisualState;
-    private int? _drawnPressedIndex;
 
     /// <summary>
     /// Initializes a new <see cref="PdfPanelForms"/> drawing into <paramref name="graphics"/>, and subscribes it to the
@@ -74,17 +68,21 @@ public sealed class PdfPanelForms
 
         _input.PointerClicked += OnPointerClicked;
         _input.DragStarted += OnDragStarted;
+        _input.DragMoved += OnDragMoved;
+        _input.DragEnded += OnDragEnded;
         _input.KeyPressed += OnKeyPressed;
+        _input.TextEntered += OnTextEntered;
         _input.Scrolled += OnScrolled;
         _context.Touch.PanStarted += OnPanStarted;
         _context.Touch.PanMoved += OnPanMoved;
         _context.Touch.PanEnded += OnPanEnded;
-        _dropDown.OptionClicked += OnOptionClicked;
     }
 
     /// <summary>
-    /// Widget of the focused form field, or <see langword="null"/> when none is focused. A list box gets the options the
-    /// user selects in it when it loses the focus, a combo box when one is chosen in its list.
+    /// Widget of the focused form field, or <see langword="null"/> when none is focused. A text field gets the text the
+    /// user types, and a list box the options the user selects, when it or the panel loses the focus or
+    /// <see cref="CommitEdit"/> is called; a text field on Enter too. Escape discards them. A combo box gets an option when
+    /// it is chosen in its list.
     /// </summary>
     public PdfAnnotationPopup? FocusedWidget { get; private set; }
 
@@ -111,7 +109,11 @@ public sealed class PdfPanelForms
             throw new ArgumentException("The annotation is not the widget of a form field the user can change.", nameof(widget));
         }
 
-        SetFocusedWidget(widget);
+        if (widget != FocusedWidget)
+        {
+            CommitEdit();
+            SetFocusedWidget(widget);
+        }
     }
 
     /// <summary>
@@ -131,7 +133,17 @@ public sealed class PdfPanelForms
     /// <summary>
     /// Removes the focus from the focused form field.
     /// </summary>
-    public void ClearFocus() => SetFocusedWidget(null);
+    public void ClearFocus()
+    {
+        CommitEdit();
+        SetFocusedWidget(null);
+    }
+
+    /// <summary>
+    /// Writes what the user has changed in the focused text field or list box so far to the field, which keeps the focus.
+    /// An application calls it before it reads or saves the values.
+    /// </summary>
+    public void CommitEdit() => _editor?.Commit();
 
     /// <summary>
     /// Shows the values of the form fields the application changed itself, from the next
@@ -139,15 +151,17 @@ public sealed class PdfPanelForms
     /// </summary>
     public void Redraw()
     {
-        // The application's change replaces what the user changed in the same list box so far.
-        if (_listBox != null
-            && GetChoiceField(FocusedWidget) is PdfChoiceFormField field
-            && (field.SelectedIndices != _originalSelectedIndices || field.TopIndex != _originalTopIndex))
+        // The application's change replaces what the user changed in the same field so far.
+        if (_editor?.IsFieldChanged == true)
         {
             OpenEditor();
         }
 
-        _isEditorChanged = true;
+        if (_editor != null)
+        {
+            _editor.IsChanged = true;
+        }
+
         Redraw(field: null);
     }
 
@@ -164,7 +178,12 @@ public sealed class PdfPanelForms
             ClearFocus();
         }
 
-        _dropDown.Synchronize();
+        if (!_input.HasKeyboardFocus)
+        {
+            CommitEdit();
+        }
+
+        _editor?.Synchronize();
         UpdateGraphics();
     }
 
@@ -177,6 +196,9 @@ public sealed class PdfPanelForms
             && widget.IsInteractive;
     }
 
+    /// <summary>
+    /// Moves the focus to <paramref name="widget"/>, without what was not committed.
+    /// </summary>
     private void SetFocusedWidget(PdfAnnotationPopup? widget)
     {
         if (widget == FocusedWidget)
@@ -184,130 +206,78 @@ public sealed class PdfPanelForms
             return;
         }
 
-        CloseEditor();
         _context.Caret.Hide();
         FocusedWidget = widget;
         OpenEditor();
     }
 
-    private static PdfChoiceFormField? GetChoiceField(PdfAnnotationPopup? widget)
-        => (widget?.PageAnnotation.Content is PdfWidgetAnnotation { Field: PdfChoiceFormField field }) ? field : null;
-
     /// <summary>
-    /// Starts editing the focused widget from the values of its field, if it is a list box or a combo box.
+    /// Opens the editor of the focused widget, if its field has one, in place of the open one.
     /// </summary>
     private void OpenEditor()
     {
-        _listBox = null;
-        _comboBox = null;
-        _isPanningListBox = false;
-
-        if (FocusedWidget?.PageAnnotation.Content is not PdfWidgetAnnotation widget || GetChoiceField(FocusedWidget) is not PdfChoiceFormField field)
+        if (_editor != null)
         {
-            return;
+            _editor.Committed -= OnEditCommitted;
+            _editor.Close();
         }
 
-        PdfFieldBox box = new(widget, widget.UprightRectangle);
+        _editor = (FocusedWidget != null) ? CreateEditor(FocusedWidget) : null;
+        _isDraggingInEditor = false;
+        _isPanningEditor = false;
+
+        if (_editor != null)
+        {
+            _editor.Committed += OnEditCommitted;
+        }
+    }
+
+    private PdfPanelFieldEditor? CreateEditor(PdfAnnotationPopup widget)
+    {
+        if (widget.PageAnnotation.Content is not PdfWidgetAnnotation { Field: PdfTextFormField or PdfChoiceFormField } annotation)
+        {
+            return null;
+        }
+
+        PdfFieldBox box = new(annotation, annotation.UprightRectangle);
 
         if (!box.ContentBox.HasArea)
         {
-            return;
+            return null;
         }
 
+        // The text is laid out with the fonts of the document.
         lock (_panelDocument.DocumentLocker)
         {
-            PdfFieldTextStyle style = new(widget, RenderingParameters);
-
-            if (field.IsListBox)
+            switch (annotation.Field)
             {
-                _listBox = new PdfPanelListBox(box, style, field.Options, field.AllowsSeveralOptions, field.SelectedIndices, field.TopIndex);
-            }
-            else
-            {
-                _comboBox = new PdfPanelComboBox(box, style, field);
+                case PdfTextFormField field when annotation.IsEditableTextWidget():
+                {
+                    return new PdfPanelTextBoxEditor(_context, widget, field, box, new PdfFieldTextStyle(annotation, RenderingParameters));
+                }
+                case PdfChoiceFormField { IsListBox: true } field:
+                {
+                    return new PdfPanelListBoxEditor(_context, widget, field, box, new PdfFieldTextStyle(annotation, RenderingParameters));
+                }
+                case PdfChoiceFormField field:
+                {
+                    return new PdfPanelComboBoxEditor(_context, widget, field, box, new PdfFieldTextStyle(annotation, RenderingParameters), _dropDown);
+                }
+                default:
+                {
+                    return null;
+                }
             }
         }
-
-        _originalSelectedIndices = field.SelectedIndices;
-        _originalTopIndex = field.TopIndex;
-        _isEditorChanged = true;
     }
 
-    /// <summary>
-    /// Ends editing the focused widget, and writes what the user changed in a list box to its field.
-    /// </summary>
-    private void CloseEditor()
+    private void OnEditCommitted(object? sender, EventArgs args)
     {
-        PdfPanelListBox? listBox = _listBox;
-        _listBox = null;
-        _comboBox = null;
-        _dropDown.Close();
-
-        if (listBox == null || GetChoiceField(FocusedWidget) is not PdfChoiceFormField field)
+        if (FocusedWidget?.PageAnnotation.Content is PdfWidgetAnnotation { Field: not null } widget)
         {
-            return;
+            Redraw(widget.Field);
         }
-
-        bool isSelectionChanged = _originalSelectedIndices != null && !listBox.SelectedIndices.SequenceEqual(_originalSelectedIndices);
-        bool isScrolled = listBox.TopIndex != _originalTopIndex;
-
-        if (!isSelectionChanged && !isScrolled)
-        {
-            return;
-        }
-
-        lock (_panelDocument.DocumentLocker)
-        {
-            if (isSelectionChanged)
-            {
-                field.Select(listBox.SelectedIndices);
-            }
-
-            if (isScrolled)
-            {
-                field.ScrollTo(listBox.TopIndex);
-            }
-        }
-
-        Redraw(field);
     }
-
-    /// <summary>
-    /// Opens the list of the focused combo box, and returns whether it did.
-    /// </summary>
-    private bool OpenDropDown() => FocusedWidget != null && _comboBox != null && _dropDown.Open(FocusedWidget, _comboBox);
-
-    /// <summary>
-    /// Writes the option selected in the list of the focused combo box to its field, closes the list and returns whether it
-    /// was open.
-    /// </summary>
-    private bool ChooseOption()
-    {
-        PdfPanelListBox? listBox = _dropDown.ListBox;
-
-        if (listBox == null || _comboBox == null)
-        {
-            return false;
-        }
-
-        PdfChoiceFormField field = _comboBox.Field;
-        _dropDown.Close();
-
-        if (listBox.SelectedIndices.Count > 0 && !listBox.SelectedIndices.SequenceEqual(field.SelectedIndices))
-        {
-            lock (_panelDocument.DocumentLocker)
-            {
-                field.Select(listBox.SelectedIndices);
-            }
-
-            _isEditorChanged = true;
-            Redraw(field);
-        }
-
-        return true;
-    }
-
-    private void OnOptionClicked(object? sender, EventArgs args) => ChooseOption();
 
     private void OnPointerClicked(object? sender, PdfPanelPointerEventArgs args)
     {
@@ -320,24 +290,8 @@ public sealed class PdfPanelForms
 
         if (widget != null && CanFocus(widget))
         {
-            // The rows of an appearance stream are not known, so the first click only replaces it with the list box.
-            bool showsRows = widget == FocusedWidget || widget.PageAnnotation.Content is PdfWidgetAnnotation { UsesAppearanceStream: false };
-
             Focus(widget);
-
-            if (showsRows)
-            {
-                ClickListBox(args.Position);
-            }
-
-            if (_dropDown.ListBox != null)
-            {
-                _dropDown.Close();
-            }
-            else
-            {
-                OpenDropDown();
-            }
+            _editor?.Click(args.Position, _input.PointerModifiers);
         }
         else
         {
@@ -357,6 +311,12 @@ public sealed class PdfPanelForms
             return;
         }
 
+        if (_editor?.PressKey(args.Key, args.Modifiers) == true)
+        {
+            args.IsHandled = true;
+            return;
+        }
+
         switch (args.Key)
         {
             case PdfPanelKey.Tab when args.Modifiers == PdfPanelKeyModifiers.None:
@@ -371,211 +331,110 @@ public sealed class PdfPanelForms
             }
             case PdfPanelKey.Space when args.Modifiers == PdfPanelKeyModifiers.None:
             {
-                args.IsHandled = ChooseOption() || OpenDropDown() || ActivateFocused();
-                break;
-            }
-            case PdfPanelKey.Enter when args.Modifiers == PdfPanelKeyModifiers.None:
-            {
-                args.IsHandled = ChooseOption();
-                break;
-            }
-            case PdfPanelKey.Up when args.Modifiers is PdfPanelKeyModifiers.None or PdfPanelKeyModifiers.Shift:
-            {
-                args.IsHandled = MoveInList(step: -1, args.Modifiers);
-                break;
-            }
-            case PdfPanelKey.Down when args.Modifiers is PdfPanelKeyModifiers.None or PdfPanelKeyModifiers.Shift:
-            {
-                args.IsHandled = MoveInList(step: 1, args.Modifiers);
+                args.IsHandled = ActivateFocused();
                 break;
             }
             case PdfPanelKey.Escape when args.Modifiers == PdfPanelKeyModifiers.None:
             {
                 args.IsHandled = FocusedWidget != null;
-
-                if (_dropDown.ListBox != null)
-                {
-                    _dropDown.Close();
-                }
-                else
-                {
-                    ClearFocus();
-                }
-
+                SetFocusedWidget(null);
                 break;
             }
         }
     }
 
+    private void OnTextEntered(object? sender, PdfPanelTextEventArgs args)
+    {
+        if (!args.IsHandled && _editor != null)
+        {
+            args.IsHandled = _editor.EnterText(args.Text);
+        }
+    }
+
     private void OnScrolled(object? sender, PdfPanelScrollEventArgs args)
     {
-        if (args.IsHandled || _input.PointerPosition == null)
+        if (args.IsHandled || _editor == null || _input.PointerPosition == null)
         {
             return;
         }
 
         PdfPanelPointerPosition position = _context.ResolvePointerPosition(_input.PointerPosition.Value);
 
-        if (IsOverScrollableList(position))
+        if (_editor.CanScrollAt(position))
         {
             args.IsHandled = true;
-            ScrollList(args.VerticalDistance);
-            _dropDown.SelectAt(position);
+            _editor.Scroll(args.VerticalDistance, position);
         }
     }
 
-    private void OnDragStarted(object? sender, PdfPanelDragEventArgs args) => args.IsHandled |= IsOverEditor(args.StartPosition);
+    private void OnDragStarted(object? sender, PdfPanelDragEventArgs args)
+    {
+        if (args.IsHandled)
+        {
+            return;
+        }
 
-    private void OnPanStarted(object? sender, PdfPanelPanEventArgs args) => _isPanningListBox = !args.IsHandled && IsOverScrollableList(args.Position);
+        if (_editor?.Contains(args.StartPosition) != true)
+        {
+            MoveFocusToDrag(args.StartPosition);
+        }
+
+        if (_editor?.Contains(args.StartPosition) == true)
+        {
+            args.IsHandled = true;
+            _isDraggingInEditor = true;
+            _editor.StartDrag(args, _input.PointerModifiers);
+        }
+    }
+
+    /// <summary>
+    /// Focuses the text field at <paramref name="startPosition"/> of a drag, which selects text in it. A drag that starts
+    /// elsewhere ends editing, as a click there does.
+    /// </summary>
+    private void MoveFocusToDrag(in PdfPanelPointerPosition startPosition)
+    {
+        PdfAnnotationPopup? widget = _annotations.HitTest(startPosition);
+
+        if (widget != null && CanFocus(widget) && widget.PageAnnotation.Content.IsEditableTextWidget())
+        {
+            Focus(widget);
+        }
+        else if (_editor != null)
+        {
+            ClearFocus();
+        }
+    }
+
+    private void OnDragMoved(object? sender, PdfPanelDragEventArgs args)
+    {
+        if (_isDraggingInEditor)
+        {
+            _editor?.Drag(args);
+        }
+    }
+
+    private void OnDragEnded(object? sender, PdfPanelDragEventArgs args)
+    {
+        OnDragMoved(sender, args);
+        _isDraggingInEditor = false;
+    }
+
+    private void OnPanStarted(object? sender, PdfPanelPanEventArgs args)
+        => _isPanningEditor = !args.IsHandled && _editor?.CanScrollAt(args.Position) == true;
 
     private void OnPanMoved(object? sender, PdfPanelPanEventArgs args)
     {
-        if (!args.IsHandled && _isPanningListBox)
+        if (!args.IsHandled && _isPanningEditor)
         {
             args.IsHandled = true;
-            ScrollList(-args.Translation.Y);
+            _editor?.Scroll(-args.Translation.Y, pointerPosition: null);
         }
     }
 
     private void OnPanEnded(object? sender, PdfPanelPanEventArgs args)
     {
-        args.IsHandled |= _isPanningListBox;
-        _isPanningListBox = false;
-    }
-
-    /// <summary>
-    /// Returns the list the user selects in: the open one of the focused combo box, or the focused list box.
-    /// </summary>
-    private PdfPanelListBox? GetActiveList() => _dropDown.ListBox ?? _listBox;
-
-    private bool IsOverScrollableList(in PdfPanelPointerPosition position)
-    {
-        if (GetActiveList()?.CanScroll != true)
-        {
-            return false;
-        }
-
-        return (_dropDown.ListBox != null) ? _dropDown.Contains(position) : IsOverFocusedWidget(position);
-    }
-
-    /// <summary>
-    /// Returns whether <paramref name="position"/> is over the edited field or its open list.
-    /// </summary>
-    private bool IsOverEditor(in PdfPanelPointerPosition position)
-    {
-        if (_listBox == null && _comboBox == null)
-        {
-            return false;
-        }
-
-        return _dropDown.Contains(position) || IsOverFocusedWidget(position);
-    }
-
-    private bool IsOverFocusedWidget(in PdfPanelPointerPosition position)
-    {
-        PdfPoint? pdfPoint = GetPdfPoint(position);
-
-        return pdfPoint != null
-            && FocusedWidget?.IsOverContent(pdfPoint.Value, _context.Scale, _context.ReferenceScale) == true;
-    }
-
-    /// <summary>
-    /// Returns <paramref name="position"/> in PDF coordinates, or <see langword="null"/> when it is not on the page of the
-    /// focused widget.
-    /// </summary>
-    private PdfPoint? GetPdfPoint(in PdfPanelPointerPosition position)
-    {
-        PdfPanelPagePoint? pagePoint = position.PagePoint;
-
-        if (pagePoint == null || pagePoint.Value.PageNumber != FocusedWidget?.PageAnnotation.Page.PageNumber)
-        {
-            return null;
-        }
-
-        return _panelDocument.Pages[pagePoint.Value.PageNumber - 1].PdfToPageMatrix.Invert().MapPoint(pagePoint.Value.Position);
-    }
-
-    /// <summary>
-    /// Scrolls the list the user selects in by <paramref name="distance"/>, in panel pixels.
-    /// </summary>
-    private void ScrollList(float distance)
-    {
-        PdfPanelListBox? list = GetActiveList();
-
-        if (list == null || FocusedWidget == null)
-        {
-            return;
-        }
-
-        PdfMatrix uprightToPage = FocusedWidget.GetUprightToPageMatrix(_context.Scale, _context.ReferenceScale);
-        list.ScrollBy(distance / (_context.Scale * uprightToPage.GetAxisLengths().Height));
-        _isEditorChanged = true;
-    }
-
-    private void ClickListBox(in PdfPanelPointerPosition position)
-    {
-        PdfPoint? point = GetUprightPoint(position);
-
-        if (_listBox == null || point == null)
-        {
-            return;
-        }
-
-        _listBox.Click(point.Value, _input.PointerModifiers);
-        _isEditorChanged = true;
-    }
-
-    /// <summary>
-    /// Returns <paramref name="position"/> in the space the focused widget is drawn upright in, or <see langword="null"/>
-    /// when it is not on the page of the widget.
-    /// </summary>
-    private PdfPoint? GetUprightPoint(in PdfPanelPointerPosition position)
-    {
-        PdfPanelPagePoint? pagePoint = position.PagePoint;
-
-        if (pagePoint == null || FocusedWidget == null || pagePoint.Value.PageNumber != FocusedWidget.PageAnnotation.Page.PageNumber)
-        {
-            return null;
-        }
-
-        return FocusedWidget.GetUprightToPageMatrix(_context.Scale, _context.ReferenceScale).Invert().MapPoint(pagePoint.Value.Position);
-    }
-
-    /// <summary>
-    /// Returns the index of the option the pointer is pressed on in the list the user selects in, or
-    /// <see langword="null"/> when there is none.
-    /// </summary>
-    private int? GetPressedIndex()
-    {
-        PdfPanelListBox? list = GetActiveList();
-
-        if (list == null || _input.PointerPosition == null || _input.ButtonState != PdfPanelButtonState.Pressed || _input.IsDragging)
-        {
-            return null;
-        }
-
-        PdfPoint? point = GetUprightPoint(_context.ResolvePointerPosition(_input.PointerPosition.Value));
-
-        return (point != null) ? list.GetOptionAt(point.Value) : null;
-    }
-
-    /// <summary>
-    /// Selects the next or previous option of the list the user selects in, or opens that of a focused combo box, and
-    /// returns whether it did either.
-    /// </summary>
-    private bool MoveInList(int step, PdfPanelKeyModifiers modifiers)
-    {
-        PdfPanelListBox? list = GetActiveList();
-
-        if (list == null)
-        {
-            return OpenDropDown();
-        }
-
-        list.Move(step, extendsSelection: modifiers == PdfPanelKeyModifiers.Shift);
-        _isEditorChanged = true;
-
-        return true;
+        args.IsHandled |= _isPanningEditor;
+        _isPanningEditor = false;
     }
 
     /// <summary>
@@ -612,6 +471,7 @@ public sealed class PdfPanelForms
         }
 
         Focus(widget);
+        _editor?.SelectText();
 
         float unit = _context.ReferenceScale / _context.Scale;
         PdfPanelPage page = _panelDocument.Pages[widget.PageAnnotation.Page.PageNumber - 1];
@@ -762,7 +622,6 @@ public sealed class PdfPanelForms
     {
         PdfAnnotationPopup? widget = FocusedWidget;
         PdfRectangle frame = PdfRectangle.Empty;
-        var visualState = PdfAnnotationVisualStateKind.Normal;
 
         // One point at a zoom of 100%, which keeps the frame the same on screen at every zoom.
         float unit = _context.ReferenceScale / _context.Scale;
@@ -772,23 +631,13 @@ public sealed class PdfPanelForms
             frame = GetFrame(widget, unit);
         }
 
-        if (_comboBox != null && widget?.PanelAnnotation.PointerState == PdfPanelPointerState.Pressed)
-        {
-            visualState = PdfAnnotationVisualStateKind.Down;
-        }
-
-        int? pressedIndex = GetPressedIndex();
-        bool isEditorOutdated = _isEditorChanged || _dropDown.IsChanged;
-        _isEditorChanged = false;
-        _dropDown.IsChanged = false;
-
         // Together with the graphics, so that no tile is drawn with neither the annotation nor its editor.
         if (_drawnWidget != null)
         {
             _drawnWidget.PanelAnnotation.Kind = PdfPanelAnnotationKind.Dynamic;
         }
 
-        if (widget != null && (_listBox != null || _comboBox != null))
+        if (widget != null && _editor != null)
         {
             widget.PanelAnnotation.Kind = PdfPanelAnnotationKind.Editing;
         }
@@ -796,9 +645,7 @@ public sealed class PdfPanelForms
         if (widget == _drawnWidget
             && frame == _drawnFrame
             && unit == _drawnUnit
-            && visualState == _drawnVisualState
-            && pressedIndex == _drawnPressedIndex
-            && !isEditorOutdated)
+            && _editor?.IsChanged != true)
         {
             return;
         }
@@ -813,15 +660,18 @@ public sealed class PdfPanelForms
             _graphics.SetRecording(
                 widget.PageAnnotation.Page.PageNumber,
                 PdfPanelGraphicsLayer.Forms,
-                CreateRecording(widget, frame, visualState, pressedIndex, unit),
+                CreateRecording(widget, frame, unit),
                 GetDrawnArea(widget, frame, unit));
         }
 
         _drawnWidget = widget;
         _drawnFrame = frame;
         _drawnUnit = unit;
-        _drawnVisualState = visualState;
-        _drawnPressedIndex = pressedIndex;
+
+        if (_editor != null)
+        {
+            _editor.IsChanged = false;
+        }
     }
 
     private PdfRectangle GetFrame(PdfAnnotationPopup widget, float unit)
@@ -833,31 +683,26 @@ public sealed class PdfPanelForms
     }
 
     /// <summary>
-    /// Returns the area of the page the frame, the editor and its open list are drawn in.
+    /// Returns the area of the page the frame and the editor are drawn in.
     /// </summary>
     private PdfRectangle GetDrawnArea(PdfAnnotationPopup widget, in PdfRectangle frame, float unit)
     {
         PdfRectangle area = frame;
 
-        if (_dropDown.Bounds != null)
+        if (_editor?.OuterBounds != null)
         {
             PdfMatrix uprightToPage = widget.GetUprightToPageMatrix(_context.Scale, _context.ReferenceScale);
-            area = PdfRectangle.Union(area, uprightToPage.MapRect(_dropDown.Bounds.Value));
+            area = PdfRectangle.Union(area, uprightToPage.MapRect(_editor.OuterBounds.Value));
         }
 
         return area.Inflate(DrawnAreaMargin * unit);
     }
 
-    private PdfCommandRecorder CreateRecording(
-        PdfAnnotationPopup widget,
-        in PdfRectangle frame,
-        PdfAnnotationVisualStateKind visualState,
-        int? pressedIndex,
-        float unit)
+    private PdfCommandRecorder CreateRecording(PdfAnnotationPopup widget, in PdfRectangle frame, float unit)
     {
         PdfCommandRecorder recorder = new();
 
-        if (_listBox != null || _comboBox != null)
+        if (_editor != null)
         {
             PdfMatrix uprightToPage = widget.GetUprightToPageMatrix(_context.Scale, _context.ReferenceScale);
             float editorUnit = unit / uprightToPage.GetAxisLengths().Height;
@@ -867,9 +712,7 @@ public sealed class PdfPanelForms
 
             lock (_panelDocument.DocumentLocker)
             {
-                _listBox?.Draw(recorder, pressedIndex, editorUnit);
-                _comboBox?.Draw(recorder, visualState, isOpen: _dropDown.ListBox != null);
-                _dropDown.Draw(recorder, pressedIndex, editorUnit);
+                _editor.Draw(recorder, editorUnit);
             }
 
             recorder.Process(RestoreStateCommand.Instance);
@@ -895,12 +738,14 @@ public sealed class PdfPanelForms
     {
         _input.PointerClicked -= OnPointerClicked;
         _input.DragStarted -= OnDragStarted;
+        _input.DragMoved -= OnDragMoved;
+        _input.DragEnded -= OnDragEnded;
         _input.KeyPressed -= OnKeyPressed;
+        _input.TextEntered -= OnTextEntered;
         _input.Scrolled -= OnScrolled;
         _context.Touch.PanStarted -= OnPanStarted;
         _context.Touch.PanMoved -= OnPanMoved;
         _context.Touch.PanEnded -= OnPanEnded;
-        _dropDown.OptionClicked -= OnOptionClicked;
         _dropDown.Dispose();
     }
 }

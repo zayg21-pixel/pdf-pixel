@@ -429,12 +429,13 @@ public sealed class PdfPanelText
 
     private void OnDragStarted(object? sender, PdfPanelDragEventArgs args)
     {
+        ClearSelection();
+
         if (args.IsHandled)
         {
             return;
         }
 
-        ClearSelection();
         _caret.Hide();
 
         PdfPanelPagePoint? anchorPoint = args.StartPosition.PagePoint;

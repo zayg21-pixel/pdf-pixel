@@ -253,7 +253,10 @@ public sealed class PdfPanelAnnotations
             : PdfPanelPointerState.Hovered;
     }
 
-    private PdfAnnotationPopup? HitTest(in PdfPanelPointerPosition position)
+    /// <summary>
+    /// Returns the annotation at <paramref name="position"/>, or <see langword="null"/> when there is none.
+    /// </summary>
+    internal PdfAnnotationPopup? HitTest(in PdfPanelPointerPosition position)
     {
         PdfPanelPagePoint? pagePoint = position.PagePoint;
 

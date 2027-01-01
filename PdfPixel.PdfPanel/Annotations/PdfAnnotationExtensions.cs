@@ -106,6 +106,19 @@ internal static class PdfAnnotationExtensions
     /// </summary>
     public static bool IsEditableWidget(this PdfAnnotation annotation) => annotation is PdfWidgetAnnotation { Field: not null } && !IsReadOnly(annotation);
 
+    // TODO: the fields of several lines, in cells and for passwords.
+    /// <summary>
+    /// Gets whether the annotation is the widget of a text field the user can type into: one of a single line.
+    /// </summary>
+    public static bool IsEditableTextWidget(this PdfAnnotation annotation)
+    {
+        const PdfFormFieldFlags OtherKinds = PdfFormFieldFlags.Multiline | PdfFormFieldFlags.Password | PdfFormFieldFlags.FileSelect;
+
+        return annotation is PdfWidgetAnnotation { Field: PdfTextFormField { CellCount: null } field }
+            && (field.Flags & OtherKinds) == 0
+            && annotation.IsEditableWidget();
+    }
+
     /// <summary>
     /// Returns the areas in page space of the annotations of <paramref name="page"/> whose state in
     /// <paramref name="states"/> differs from the one in <paramref name="previousStates"/>, under the previous and the
@@ -205,6 +218,10 @@ internal static class PdfAnnotationExtensions
         if (!annotation.IsVisible(isActive: true))
         {
             return PdfPanelCursor.Arrow;
+        }
+        else if (annotation.IsEditableTextWidget())
+        {
+            return PdfPanelCursor.IBeam;
         }
         else if (RespondsToPointer(annotation))
         {

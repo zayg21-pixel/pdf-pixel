@@ -89,6 +89,11 @@ public sealed class PdfFieldTextContent
     public bool Fits => _layout.Fits;
 
     /// <summary>
+    /// Gets the part of the area the text has room in, inside the padding.
+    /// </summary>
+    public PdfRectangle TextArea => _textBox;
+
+    /// <summary>
     /// Gets the bounds of the lines.
     /// </summary>
     public PdfRectangle TextBounds

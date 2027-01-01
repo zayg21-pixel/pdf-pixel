@@ -1,4 +1,5 @@
 using PdfPixel.Annotations;
+using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Rendering;
@@ -52,6 +53,11 @@ public sealed class PdfFieldTextStyle
     /// Gets the justification of the text.
     /// </summary>
     public PdfTextAlignment Alignment { get; }
+
+    /// <summary>
+    /// Gets the paint the text is filled with.
+    /// </summary>
+    public PdfPaint TextPaint => State.FillPaint;
 
     /// <summary>
     /// The graphics state the default appearance sets.
