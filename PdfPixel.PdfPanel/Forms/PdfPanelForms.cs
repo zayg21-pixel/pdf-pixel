@@ -21,6 +21,7 @@ public sealed class PdfPanelForms
 {
     private const float FrameThickness = 1f;
     private const float FrameDistance = 2f;
+    private const float FrameCornerRadius = 2f;
     private const float FrameDashLength = 3f;
     private const float FrameGapLength = 2f;
 
@@ -251,7 +252,7 @@ public sealed class PdfPanelForms
     {
         PdfCommandRecorder recorder = new();
         PdfPathBuilder border = new();
-        border.AddRect(frame);
+        border.AddRoundRect(frame, FrameCornerRadius * unit, FrameCornerRadius * unit);
 
         var dashPattern = new float[] { FrameDashLength * unit, FrameGapLength * unit };
         PdfStrokeStyle strokeStyle = new(FrameThickness * unit, dashPattern: dashPattern);

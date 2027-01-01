@@ -1,8 +1,10 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.Fonts.Substitution;
+using PdfPixel.Geometry;
 using PdfPixel.Memory;
 using PdfPixel.PanelDiagnostics.Scripting;
 using PdfPixel.PdfPanel;
+using PdfPixel.PdfPanel.Input;
 using System.Diagnostics.CodeAnalysis;
 
 namespace PdfPixel.PanelDiagnostics.Utilities;
@@ -165,6 +167,37 @@ public sealed class PanelContextScriptExecutor : PanelScriptExecutor
         {
             context.Text.ExtractText = true;
             context.Search.Query = query;
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void Click(PdfPoint panelPosition)
+    {
+        if (_openDocument == null)
+        {
+            Console.WriteLine("no document is open");
+            return;
+        }
+
+        // The panel sees the pointer once per render: it moves there, presses, releases and leaves.
+        PdfPanelInput input = _openDocument.Context.Input;
+        input.PointerPosition = panelPosition;
+        input.PointerState = PdfPanelButtonState.Default;
+        _openDocument.Render();
+        input.PointerState = PdfPanelButtonState.Pressed;
+        _openDocument.Render();
+        input.PointerState = PdfPanelButtonState.Default;
+        _openDocument.Render();
+        input.PointerPosition = null;
+        _openDocument.Render();
+    }
+
+    /// <inheritdoc />
+    protected override void SaveScreenshot(string path)
+    {
+        if (TryGetContext(out PdfPanelContext? context))
+        {
+            PanelScreenshot.Save(context, path);
         }
     }
 

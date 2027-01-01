@@ -33,6 +33,11 @@ internal sealed class PanelTileTarget : IPdfPanelRasterTarget, IPdfPanelPooledRe
     /// <inheritdoc />
     public long Size => _pixels.Memory.Length;
 
+    /// <summary>
+    /// Gets the premultiplied pixels in the panel's channel order, without padding.
+    /// </summary>
+    public ReadOnlyMemory<byte> Pixels => _pixels.Memory;
+
     /// <inheritdoc />
     public void Write(PdfImageSamples samples)
     {

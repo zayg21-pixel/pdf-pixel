@@ -1,4 +1,5 @@
 using PdfPixel.Diagnostics;
+using PdfPixel.Geometry;
 using PdfPixel.Memory;
 using PdfPixel.PdfPanel;
 using System.Diagnostics;
@@ -137,6 +138,17 @@ public abstract class PanelScriptExecutor : IDisposable
     protected abstract void Search(string query);
 
     /// <summary>
+    /// Clicks the panel at <paramref name="panelPosition"/>, in panel pixels; the default throws, for hosts that take the
+    /// pointer from the system only.
+    /// </summary>
+    protected virtual void Click(PdfPoint panelPosition) => throw new NotSupportedException("The host takes no clicks from scripts.");
+
+    /// <summary>
+    /// Saves what the panel shows as a PNG file at <paramref name="path"/>; the default throws, for hosts that save none.
+    /// </summary>
+    protected virtual void SaveScreenshot(string path) => throw new NotSupportedException("The host saves no screenshots.");
+
+    /// <summary>
     /// Shows the host's page thumbnails, or hides them when <paramref name="visible"/> is <see langword="false"/>; the
     /// default throws, for hosts that show no thumbnails.
     /// </summary>
@@ -210,6 +222,23 @@ public abstract class PanelScriptExecutor : IDisposable
                 }
 
                 break;
+            case "click":
+                Click(new PdfPoint(arguments[0], arguments[1]));
+                break;
+            case "click_field":
+                if (line.FieldName != null)
+                {
+                    ClickField(line.FieldName, (int)arguments[0]);
+                }
+
+                break;
+            case "screenshot":
+                if (line.Path != null)
+                {
+                    SaveScreenshot(line.Path);
+                }
+
+                break;
             case "open":
                 if (line.Path != null)
                 {
@@ -231,6 +260,30 @@ public abstract class PanelScriptExecutor : IDisposable
             case "thumbnails_scroll":
                 ScrollThumbnails(arguments[0]);
                 break;
+        }
+    }
+
+    private void ClickField(string fieldName, int widgetNumber)
+    {
+        PdfPanelContext? context = Context;
+        PdfPoint? center = null;
+
+        if (context != null)
+        {
+            center = PanelFormWidgets.FindCenter(context, fieldName, widgetNumber);
+        }
+
+        if (context == null || center == null)
+        {
+            Log($"no widget {widgetNumber} of field '{fieldName}' is loaded on the visible pages");
+        }
+        else if (!PdfRectangle.FromLocationAndSize(0, 0, context.PanelWidth, context.PanelHeight).Contains(center.Value))
+        {
+            Log($"widget {widgetNumber} of field '{fieldName}' is outside the panel");
+        }
+        else
+        {
+            Click(center.Value);
         }
     }
 

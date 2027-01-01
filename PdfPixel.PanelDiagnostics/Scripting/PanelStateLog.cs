@@ -13,7 +13,7 @@ public static class PanelStateLog
     /// <summary>
     /// Returns, on one line, the panel size, scale and offsets of <paramref name="context"/>, and for every visible page
     /// its rectangle in the panel and its tiles: their grid of columns and rows, and the part of each tile the panel
-    /// shows, in panel pixels.
+    /// shows, in panel pixels; then the focused form field and the values of the edited ones on the visible pages.
     /// </summary>
     public static string Describe(PdfPanelContext context)
     {
@@ -48,6 +48,8 @@ public static class PanelStateLog
                 description.Append($", {tiles.Count} tiles in {columns.Count} columns x {rows.Count} rows, shown [{string.Join(" ", shownSizes)}]");
             }
         }
+
+        description.Append(PanelFormWidgets.Describe(context));
 
         return description.ToString();
     }
