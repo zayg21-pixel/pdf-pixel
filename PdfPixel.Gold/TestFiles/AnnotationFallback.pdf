@@ -39,9 +39,8 @@
 %   19. Border style
 %   20. Color and opacity
 %   21. Flags
-%   22. Hover and bubble: compares hover areas and speech bubbles with other viewers, so Contents
-%       say what to check wherever the reference behavior is not settled. Cases without
-%       Contents carry their description in Subj.
+%   22. Hover and bubble: hover areas and speech bubbles. Contents say what to check wherever the expected
+%       behavior is not settled. Cases without Contents carry their description in Subj.
 %   23. Redact: the overlay shows on hover, before the redaction is applied.
 % - Not covered until supported: Widget, underline border on FreeText, cloudy PolyLine, FreeText DS and rich text,
 %   Text State, Measure, StampImage and StampSnapshot appearances (they exist
@@ -1870,7 +1869,7 @@ endobj
 << /Type /Annot /Subtype /Square
    /Rect [230 630 310 710]
    /T (Color and opacity - BM)
-   /Contents (Square: BM /Multiply on cyan and white. Expected: blue border, the fill green on cyan and yellow on white. Acrobat ignores BM.)
+   /Contents (Square: BM /Multiply on cyan and white. Expected: blue border, the fill green on cyan and yellow on white.)
    /C [0 0 1] /IC [1 1 0] /BS << /W 8 >> /BM /Multiply >>
 endobj
 
@@ -1886,7 +1885,7 @@ endobj
 << /Type /Annot /Subtype /Square
    /Rect [430 630 510 710]
    /T (Color and opacity - ca)
-   /Contents (Square: ca 0.3, CA 1 on black and white. Expected: opaque blue border, the yellow fill at 30 percent. Not supported yet, the fill is opaque; Acrobat ignores ca.)
+   /Contents (Square: ca 0.3, CA 1 on black and white. Expected: opaque blue border, the yellow fill at 30 percent. Not supported yet, the fill is opaque.)
    /C [0 0 1] /IC [1 1 0] /BS << /W 8 >> /ca 0.3 /CA 1 >>
 endobj
 
@@ -3892,7 +3891,7 @@ endobj
 << /Type /Annot /Subtype /Link
    /Rect [430 450 510 490]
    /T (Link - H Invert CA)
-   /Contents (Link: H /I, CA 0.5. Expected: half transparent blue border; the whole Rect inverted while pressed, black text turns white. Acrobat ignores CA here.)
+   /Contents (Link: H /I, CA 0.5. Expected: half transparent blue border; the whole Rect inverted while pressed, black text turns white.)
    /C [0 0 1] /H /I /CA 0.5 >>
 endobj
 
@@ -3900,7 +3899,7 @@ endobj
 << /Type /Annot /Subtype /Square
    /Rect [30 730 110 810]
    /T (Hover - Square no Popup)
-   /Contents (Square: Contents, no Popup. Check: Acrobat shows a speech bubble, PDF.js shows none.)
+   /Contents (Square: Contents, no Popup. Expected: a speech bubble.)
    /C [0.8 0 0] /IC [1 0.9 0.6] >>
 endobj
 
@@ -3908,7 +3907,7 @@ endobj
 << /Type /Annot /Subtype /Square
    /Rect [130 730 210 810]
    /T (Hover - Square Popup)
-   /Contents (Square: Contents and Popup. Check: a speech bubble in Acrobat and PDF.js.)
+   /Contents (Square: Contents and Popup. Expected: a speech bubble.)
    /C [0.8 0 0] /IC [1 0.9 0.6] /Popup 301 0 R >>
 endobj
 
@@ -3947,7 +3946,7 @@ endobj
 << /Type /Annot /Subtype /Highlight
    /Rect [420 720 520 820]
    /T (Hover - Highlight no Popup)
-   /Contents (Highlight: Contents, no Popup. Check: Acrobat shows a speech bubble, PDF.js shows none.)
+   /Contents (Highlight: Contents, no Popup. Expected: a speech bubble.)
    /QuadPoints [434 776 498 776 434 762 498 762] /C [1 1 0] >>
 endobj
 
@@ -3955,7 +3954,7 @@ endobj
 << /Type /Annot /Subtype /Highlight
    /Rect [520 720 620 820]
    /T (Hover - Highlight Popup)
-   /Contents (Highlight: Contents and Popup. Check: a speech bubble in Acrobat and PDF.js.)
+   /Contents (Highlight: Contents and Popup. Expected: a speech bubble.)
    /QuadPoints [534 776 598 776 534 762 598 762] /C [1 1 0] /Popup 307 0 R >>
 endobj
 
@@ -3971,7 +3970,7 @@ endobj
 << /Type /Annot /Subtype /Ink
    /Rect [620 720 720 820]
    /T (Hover - Ink no Popup)
-   /Contents (Ink: Contents, no Popup. Check: Acrobat shows a speech bubble, PDF.js shows none.)
+   /Contents (Ink: Contents, no Popup. Expected: a speech bubble.)
    /InkList [[635 750 660 790 685 760 705 795]] /C [0.8 0 0] /BS << /W 2 >> >>
 endobj
 
@@ -3979,7 +3978,7 @@ endobj
 << /Type /Annot /Subtype /Ink
    /Rect [720 720 820 820]
    /T (Hover - Ink Popup)
-   /Contents (Ink: Contents and Popup. Check: a speech bubble in Acrobat and PDF.js.)
+   /Contents (Ink: Contents and Popup. Expected: a speech bubble.)
    /InkList [[735 750 760 790 785 760 805 795]] /C [0.8 0 0] /BS << /W 2 >> /Popup 310 0 R >>
 endobj
 
@@ -3995,7 +3994,7 @@ endobj
 << /Type /Annot /Subtype /Stamp
    /Rect [30 650 110 690]
    /T (Hover - Stamp no Popup)
-   /Contents (Stamp: Contents, no Popup. Check: no speech bubble in Acrobat.)
+   /Contents (Stamp: Contents, no Popup. Expected: no speech bubble.)
    /Name /Approved >>
 endobj
 
@@ -4003,7 +4002,7 @@ endobj
 << /Type /Annot /Subtype /Stamp
    /Rect [130 650 210 690]
    /T (Hover - Stamp Popup)
-   /Contents (Stamp: Contents and Popup. Check: whether the Popup brings a speech bubble in Acrobat and PDF.js.)
+   /Contents (Stamp: Contents and Popup. Expected: no speech bubble.)
    /Name /Approved /Popup 313 0 R >>
 endobj
 
@@ -4019,7 +4018,7 @@ endobj
 << /Type /Annot /Subtype /Caret
    /Rect [255 655 285 685]
    /T (Hover - Caret no Popup)
-   /Contents (Caret: Contents, no Popup. Check: no speech bubble in Acrobat.)
+   /Contents (Caret: Contents, no Popup. Expected: no speech bubble.)
    /C [0.8 0 0] >>
 endobj
 
@@ -4027,7 +4026,7 @@ endobj
 << /Type /Annot /Subtype /Caret
    /Rect [355 655 385 685]
    /T (Hover - Caret Popup)
-   /Contents (Caret: Contents and Popup. Check: whether the Popup brings a speech bubble in Acrobat and PDF.js.)
+   /Contents (Caret: Contents and Popup. Expected: no speech bubble.)
    /C [0.8 0 0] /Popup 316 0 R >>
 endobj
 
@@ -4067,7 +4066,7 @@ endobj
 << /Type /Annot /Subtype /Line
    /Rect [20 320 320 620]
    /T (Hover - Line diagonal)
-   /Contents (Line: corner to corner of a 3 x 3 cell Rect, no appearance stream. Check: Acrobat hovers only along the stroke, and where the speech bubble sits.)
+   /Contents (Line: corner to corner of a 3 x 3 cell Rect, no appearance stream. Expected: only the stroke hovers, and a speech bubble at the start of the line.)
    /L [25 325 315 615] /C [0.8 0 0] /BS << /W 3 >> >>
 endobj
 
@@ -4304,7 +4303,7 @@ endobj
 << /Type /Annot /Subtype /Highlight
    /Rect [420 620 520 720]
    /T (Highlight - BM Normal)
-   /Contents (Highlight: BM /Normal. Expected: orange mark that covers the text instead of multiplying with it. Acrobat ignores BM.)
+   /Contents (Highlight: BM /Normal. Expected: orange mark that covers the text instead of multiplying with it.)
    /QuadPoints [434 676 498 676 434 662 498 662] /C [1 0.5 0] /BM /Normal >>
 endobj
 

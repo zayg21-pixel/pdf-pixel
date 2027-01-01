@@ -5,7 +5,7 @@
 % Rules
 % - FormAppearance.pdf sets the flag too, for fields without an appearance stream.
 % - One case per field type and feature, valid PDF only. The page prints the name of each case and what is
-%   expected. "Check" marks a result that is not settled yet and has to be compared with Acrobat.
+%   expected. "Check" marks a result that is not settled yet.
 % - Every appearance stream is a pink box with its own text, green on hover and press, and never looks like the
 %   value of its field: pink on the page means that the stream was kept.
 % - Cells are 200 wide and 100 high, with margins of 20.
@@ -226,7 +226,7 @@ endobj
 endobj
 
 41 0 obj
-<<  /Length 2566 >>
+<<  /Length 2480 >>
 stream
 0.85 G 0.5 w
 20 20 m 20 520 l S
@@ -251,9 +251,9 @@ BT 0.35 g /F2 7 Tf 8 TL 630 348 Td (Check box, off) Tj /F1 6.5 Tf T* (Empty whit
 BT 0.35 g /F2 7 Tf 8 TL 30 248 Td (Check box, off, no off stream) Tj /F1 6.5 Tf T* (Check: empty white box, or nothing.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 230 248 Td (Radio buttons) Tj /F1 6.5 Tf T* (Left on, right off, both round, not pink.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 430 248 Td (Push button) Tj /F1 6.5 Tf T* ("Caption" in a gray box, not pink.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 630 248 Td (Push button, no MK) Tj /F1 6.5 Tf T* (Nothing: there is nothing to draw it from.) Tj T* (Acrobat keeps the pink stream.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 248 Td (Push button, no MK) Tj /F1 6.5 Tf T* (Nothing: there is nothing to draw it from.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 30 148 Td (Push button, hover and press) Tj /F1 6.5 Tf T* ("Caption" in a gray box. Check: the same) Tj T* (on hover and press, or green.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 230 148 Td (Signature, unsigned) Tj /F1 6.5 Tf T* (Empty blue box, not pink. Acrobat adds) Tj T* (a small arrow of its own.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 148 Td (Signature, unsigned) Tj /F1 6.5 Tf T* (Empty blue box, not pink.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 430 148 Td (Rich text) Tj /F1 6.5 Tf T* (Check: "Plain bold" with "bold" in bold,) Tj T* (or all plain.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 630 148 Td (Formatted by a script) Tj /F1 6.5 Tf T* ("$1,234.00" in a blue box, not pink;) Tj T* ("1234" while it is edited.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 30 48 Td (Text field, no stream) Tj /F1 6.5 Tf T* ("Value" in a blue box.) Tj ET

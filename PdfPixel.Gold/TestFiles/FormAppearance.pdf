@@ -5,9 +5,9 @@
 % Rules
 % - One page per field type, then the features shared by all types.
 % - One case per feature, valid PDF only. The page prints the name of each case and what is expected.
-%   "Check" marks a result that is not settled yet and has to be compared with Acrobat.
+%   "Check" marks a result that is not settled yet.
 % - The "no AS" cases with two appearances break one rule of the specification on purpose: AS is required there.
-% - NeedAppearances is set: Acrobat draws almost no field without an appearance stream otherwise.
+% - NeedAppearances is set, so every field is drawn from its value and its widget.
 % - No widget has an appearance stream, except the cases that name one. NeedAppearances replaces those streams,
 %   so none of them shows.
 % - Pages are 840 x 840 with margins of 20. Cells are 200 wide, and 100 or 200 high.
@@ -2365,7 +2365,7 @@ endobj
 endobj
 
 296 0 obj
-<<  /Length 2786 >>
+<<  /Length 2760 >>
 stream
 0.85 G 0.5 w
 20 20 m 20 820 l S
@@ -2405,7 +2405,7 @@ BT 0.35 g /F2 7 Tf 8 TL 430 343 Td (H O) Tj /F1 6.5 Tf T* (Border inverted while
 BT 0.35 g /F2 7 Tf 8 TL 630 343 Td (H P, no AC) Tj /F1 6.5 Tf T* (Looks pushed in while pressed.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (H T) Tj /F1 6.5 Tf T* (The same as H P.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 230 243 Td (RC, no AC) Tj /F1 6.5 Tf T* (Normal; Over on hover; Normal, pushed in, while pressed.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 430 243 Td (Appearance, H P, no D) Tj /F1 6.5 Tf T* (Nothing: without MK there is nothing to draw it) Tj T* (from. Acrobat keeps the stream.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 243 Td (Appearance, H P, no D) Tj /F1 6.5 Tf T* (Nothing: without MK there is nothing to draw it) Tj T* (from.) Tj ET
 endstream
 endobj
 
@@ -3057,6 +3057,7 @@ endobj
 << /Type /Annot /Subtype /Widget /F 4
    /Rect [430 588 610 612]
    /T (Signature and shared features - Read-only)
+   /TU (Tooltip of a read-only field)
    /FT /Tx /V (Text) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 1 >>
 endobj
 
@@ -3064,6 +3065,7 @@ endobj
 << /Type /Annot /Subtype /Widget /F 4
    /Rect [630 588 810 612]
    /T (Signature and shared features - Required)
+   /TU (Tooltip of an editable field)
    /FT /Tx /V (Text) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 2 >>
 endobj
 
@@ -3105,7 +3107,7 @@ endobj
 endobj
 
 378 0 obj
-<<  /Length 2338 >>
+<<  /Length 2378 >>
 stream
 0.85 G 0.5 w
 20 20 m 20 820 l S
@@ -3133,8 +3135,8 @@ BT 0.35 g /F2 7 Tf 8 TL 430 643 Td (Inherited from the parent) Tj /F1 6.5 Tf T* 
 BT 0.35 g /F2 7 Tf 8 TL 630 643 Td (Inherited from the grandparent) Tj /F1 6.5 Tf T* (The DA of the parent replaces the red one: green, at the) Tj T* (right.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 30 543 Td (Own value over the inherited one) Tj /F1 6.5 Tf T* (Own, not Parent.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 230 543 Td (Appearance stream) Tj /F1 6.5 Tf T* ("Text" in a box, not green.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 430 543 Td (Read-only) Tj /F1 6.5 Tf T* (Drawn as any other field.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 630 543 Td (Required) Tj /F1 6.5 Tf T* (Drawn as any other field; Acrobat may outline it in red.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 543 Td (Read-only) Tj /F1 6.5 Tf T* (Drawn as any other field.) Tj T* (No tooltip, although the field has one.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 543 Td (Required) Tj /F1 6.5 Tf T* (Drawn as any other field.) Tj T* (Has a tooltip.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (F Hidden) Tj /F1 6.5 Tf T* (Nothing drawn.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 230 443 Td (F NoView) Tj /F1 6.5 Tf T* (Nothing on screen; drawn when printed.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 430 443 Td (F 0, not printed) Tj /F1 6.5 Tf T* (Drawn on screen; nothing when printed.) Tj ET

@@ -70,7 +70,9 @@ internal static class PdfAnnotationExtensions
     {
         return !IsHiddenFromView(annotation)
             && !IsReadOnly(annotation)
-            &&(RespondsToPointer(annotation) || (annotation.Flags & PdfAnnotationFlags.ToggleNoView) != 0);
+            && (RespondsToPointer(annotation)
+                || HasFieldTooltip(annotation)
+                || (annotation.Flags & PdfAnnotationFlags.ToggleNoView) != 0);
     }
 
     /// <summary>
@@ -332,12 +334,17 @@ internal static class PdfAnnotationExtensions
     }
 
     /// <summary>
-    /// Creates the message of an annotation from its contents, or from the address it opens when it has none. Null when
-    /// there is neither.
+    /// Creates the message of an annotation from the alternate name of its field, else from its contents, else from the
+    /// address it opens. Null when there is none of them.
     /// </summary>
     public static PdfAnnotationMessage? CreateAnnotationMessage(this PdfAnnotation annotation, PdfAnnotationMessage[] replies)
     {
-        string? contents = annotation.Contents?.DecodePdfString();
+        string? contents = (annotation as PdfWidgetAnnotation)?.Field?.AlternateName?.DecodePdfString();
+
+        if (string.IsNullOrEmpty(contents))
+        {
+            contents = annotation.Contents?.DecodePdfString();
+        }
 
         if (string.IsNullOrEmpty(contents) && annotation is IPdfActivationActionHost { Action: PdfUriAction uriAction })
         {
@@ -374,6 +381,9 @@ internal static class PdfAnnotationExtensions
                 || annotation.HasPopupContent()
         };
     }
+
+    private static bool HasFieldTooltip(PdfAnnotation annotation)
+        => annotation is PdfWidgetAnnotation { Field.AlternateName.IsEmpty: false };
 
     /// <summary>
     /// Returns whether the annotation may not interact with the user. A widget follows its field instead of its own
