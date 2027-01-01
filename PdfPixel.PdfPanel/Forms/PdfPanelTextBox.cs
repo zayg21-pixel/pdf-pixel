@@ -367,7 +367,7 @@ internal sealed class PdfPanelTextBox
     private void ScrollToCaret()
     {
         PdfRectangle textArea = _content.TextArea;
-        PdfRectangle caret = _content.GetCaretBounds(_caretIndex);
+        PdfRectangle caret = GetScrolledBounds();
 
         if (IsMultiline)
         {
@@ -380,8 +380,23 @@ internal sealed class PdfPanelTextBox
         float maximumOffset = Math.Max(_content.TextBounds.Right - textArea.Right, 0f);
 
         _horizontalOffset = Math.Min(_horizontalOffset, caret.Left - textArea.Left);
-        _horizontalOffset = Math.Max(_horizontalOffset, caret.Left - textArea.Right);
+        _horizontalOffset = Math.Max(_horizontalOffset, caret.Right - textArea.Right);
         _horizontalOffset = Math.Max(Math.Min(_horizontalOffset, maximumOffset), 0f);
+    }
+
+    /// <summary>
+    /// Returns what scrolling keeps visible: the caret, or in cells the whole cell of the character next to it.
+    /// </summary>
+    private PdfRectangle GetScrolledBounds()
+    {
+        if (_cellCount == null || Text.Length == 0)
+        {
+            return _content.GetCaretBounds(_caretIndex);
+        }
+
+        int start = PdfTextCharacters.GetPreviousIndex(Text, _caretIndex);
+
+        return _content.GetBounds(start, PdfTextCharacters.GetNextIndex(Text, start) - start)[0];
     }
 
     private float GetMaximumVerticalOffset() => IsMultiline ? Math.Max(_content.TextArea.Top - _content.TextBounds.Top, 0f) : 0f;

@@ -115,13 +115,13 @@ public sealed class PdfTextLayout
 
     /// <summary>
     /// Returns the place of a caret before the character at <paramref name="textIndex"/>: a rectangle without width, as high
-    /// as the line.
+    /// as the line. In cells, it is right after the character before it, or in the middle of the first cell without text.
     /// </summary>
     /// <param name="textIndex">The index in the text; one outside of it counts as its start or end.</param>
     public PdfRectangle GetCaretBounds(int textIndex)
     {
         PdfTextLine line = GetLine(textIndex);
-        float x = GetX(line, textIndex);
+        float x = GetX(line, textIndex, isCaret: true);
 
         return new PdfRectangle(x, line.Top, x, line.Top + line.Height);
     }
@@ -175,7 +175,7 @@ public sealed class PdfTextLayout
 
             if (start < end)
             {
-                bounds.Add(new PdfRectangle(GetX(line, start), line.Top, GetX(line, end), line.Top + line.Height));
+                bounds.Add(new PdfRectangle(GetX(line, start, isCaret: false), line.Top, GetX(line, end, isCaret: false), line.Top + line.Height));
             }
         }
 
@@ -430,7 +430,7 @@ public sealed class PdfTextLayout
         foreach (PdfCharacterInfo character in characters)
         {
             float advance = GetAdvance(character);
-            float glyphX = (_cellWidth == null) ? x : x + ((advance - character.Advancement) / 2f);
+            float glyphX = x + GetCellOffset(character.Advancement);
 
             _glyphs.Add(new ShapedGlyph(character, isCharacterStart: true, character.Gid[0], advance, character.XScale, glyphX, 0f));
             x += advance;
@@ -484,12 +484,18 @@ public sealed class PdfTextLayout
         return _lines[_lines.Count - 1];
     }
 
-    private float GetX(PdfTextLine line, int textIndex)
+    /// <summary>
+    /// Returns the place between the characters before and after <paramref name="textIndex"/>: the edge of the cell, or for a
+    /// caret, next to the character.
+    /// </summary>
+    private float GetX(PdfTextLine line, int textIndex, bool isCaret)
     {
+        ReadOnlySpan<ShapedGlyph> glyphs = GetGlyphs(line);
         float x = line.Left;
+        float caretOffset = GetCellOffset((glyphs.Length > 0) ? glyphs[0].CharacterInfo.Advancement : 0f);
         int characterEnd = line.TextStart;
 
-        foreach (ShapedGlyph glyph in GetGlyphs(line))
+        foreach (ShapedGlyph glyph in glyphs)
         {
             characterEnd += PdfTextCharacters.GetLength(glyph.CharacterInfo.CharacterCode.Value);
 
@@ -499,10 +505,16 @@ public sealed class PdfTextLayout
             }
 
             x += glyph.Advance * _horizontalScale;
+            caretOffset = -GetCellOffset(glyph.CharacterInfo.Advancement);
         }
 
-        return x;
+        return isCaret ? x + (caretOffset * _horizontalScale) : x;
     }
+
+    /// <summary>
+    /// Returns the distance from the edges of a cell to a character centered in it, which is 0 without cells.
+    /// </summary>
+    private float GetCellOffset(float characterWidth) => (_cellWidth == null) ? 0f : (_cellWidth.Value - characterWidth) / 2f;
 
     private static int FindWordEnd(in ReadOnlySpan<PdfCharacterInfo> paragraph, int start)
     {

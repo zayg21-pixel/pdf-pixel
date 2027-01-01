@@ -164,23 +164,10 @@ public sealed class PdfFieldTextContent
 
     /// <summary>
     /// Returns the place of a caret before the character at <paramref name="textIndex"/>: a rectangle without width, as high
-    /// as the line. After the text, it is in the middle of the next cell when that is empty.
+    /// as the line. In cells, it is right after the character before it, or in the middle of the first cell without text.
     /// </summary>
     /// <param name="textIndex">The index in the text.</param>
-    public PdfRectangle GetCaretBounds(int textIndex)
-    {
-        PdfRectangle bounds = MapToArea(_layout.GetCaretBounds(textIndex));
-
-        if (_cellCount == null || textIndex < _text.Length)
-        {
-            return bounds;
-        }
-
-        float cellCenter = bounds.Left + (_area.Width / _cellCount.Value / 2f);
-
-        // The last cell can be the end of the text.
-        return (cellCenter < _area.Right) ? new PdfRectangle(cellCenter, bounds.Top, cellCenter, bounds.Bottom) : bounds;
-    }
+    public PdfRectangle GetCaretBounds(int textIndex) => MapToArea(_layout.GetCaretBounds(textIndex));
 
     /// <summary>
     /// Returns the index in the text of the caret place nearest to <paramref name="point"/>.
