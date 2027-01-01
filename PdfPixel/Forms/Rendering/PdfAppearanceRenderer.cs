@@ -304,20 +304,19 @@ internal static class PdfAppearanceRenderer
 
         PdfNamedFont font = GetNamedFont(document, state);
         PdfMatrix textMatrix = state.TextMatrix;
-        float baseline = origin.Y - layout.FirstBaseline;
         float textLeft = float.PositiveInfinity;
         float textRight = float.NegativeInfinity;
 
         foreach (PdfTextLine line in layout.Lines)
         {
             float lineStart = origin.X + line.Left;
+            float baseline = origin.Y - line.Top - layout.FirstBaseline;
 
             state.TextMatrix = new PdfMatrix(textMatrix.ScaleX, textMatrix.SkewX, lineStart, textMatrix.SkewY, textMatrix.ScaleY, baseline);
             renderer.DrawTextSequence(processor, layout.GetGlyphs(line), state, font);
 
             textLeft = MathF.Min(textLeft, lineStart);
             textRight = MathF.Max(textRight, lineStart + line.Width);
-            baseline -= layout.LineHeight;
         }
 
         state.TextState = textState;

@@ -119,6 +119,7 @@ internal static class PdfTextFieldRenderer
         float cellWidth = contentBox.Width / cellCount;
         PdfRectangle textBox = PdfFieldTextRenderer.GetTextBox(contentBox);
         PdfTextLayoutOptions options = PdfFieldTextRenderer.CreateSingleLineOptions(style, textBox, PdfTextAlignment.Left);
+        options.MaximumWidth = contentBox.Width;
         options.CellWidth = cellWidth;
 
         PdfTextLayout layout = style.CreateLayout(text, options);

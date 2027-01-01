@@ -19,15 +19,21 @@ public sealed class PdfTextLayout
 
     private const int FontSizeSearchSteps = 10;
 
+    // Of the font size: text whose size was fitted can exceed its area by a rounding error.
+    private const float FitTolerance = 0.001f;
+
+    private readonly string _text;
     private readonly PdfValueList<ShapedGlyph> _glyphs = new();
     private readonly List<PdfTextLine> _lines = [];
     private float _characterSpacing;
     private float _wordSpacing;
     private float _horizontalScale;
     private float? _cellWidth;
+    private int _textPosition;
 
     internal PdfTextLayout(string text, PdfTextShaper shaper, float fontSize, PdfTextLayoutOptions options)
     {
+        _text = text;
         Metrics = shaper.Metrics;
 
         PdfCharacterInfo[][] paragraphs = Array.ConvertAll(text.Split(LineBreaks, StringSplitOptions.None), shaper.Shape);
@@ -40,6 +46,11 @@ public sealed class PdfTextLayout
         {
             line.Align(options.Alignment, alignmentWidth);
         }
+
+        float tolerance = FitTolerance * FontSize;
+        bool exceedsWidth = Width > options.MaximumWidth + tolerance;
+        bool exceedsHeight = Height > options.MaximumHeight + tolerance;
+        Fits = !exceedsWidth && !exceedsHeight;
     }
 
     /// <summary>
@@ -72,7 +83,132 @@ public sealed class PdfTextLayout
     /// </summary>
     public float FirstBaseline => Metrics.Ascent * FontSize;
 
-    internal IReadOnlyList<PdfTextLine> Lines => _lines;
+    /// <summary>
+    /// Gets whether the lines fit into the maximum width and height.
+    /// </summary>
+    public bool Fits { get; }
+
+    /// <summary>
+    /// Gets the lines from top to bottom, at least one.
+    /// </summary>
+    public IReadOnlyList<PdfTextLine> Lines => _lines;
+
+    /// <summary>
+    /// Returns the line a caret at <paramref name="textIndex"/> is in. Where a word is broken, that is the line its next
+    /// part starts.
+    /// </summary>
+    /// <param name="textIndex">The index in the text; one outside of it counts as its start or end.</param>
+    public PdfTextLine GetLine(int textIndex)
+    {
+        PdfTextLine caretLine = _lines[0];
+
+        foreach (PdfTextLine line in _lines)
+        {
+            if (line.TextStart > textIndex)
+            {
+                break;
+            }
+
+            caretLine = line;
+        }
+
+        return caretLine;
+    }
+
+    /// <summary>
+    /// Returns the place of a caret before the character at <paramref name="textIndex"/>: a rectangle without width, as high
+    /// as the line.
+    /// </summary>
+    /// <param name="textIndex">The index in the text; one outside of it counts as its start or end.</param>
+    public PdfRectangle GetCaretBounds(int textIndex)
+    {
+        PdfTextLine line = GetLine(textIndex);
+        float x = GetX(line, textIndex);
+
+        return new PdfRectangle(x, line.Top, x, line.Top + line.Height);
+    }
+
+    /// <summary>
+    /// Returns the index in the text of the caret place nearest to <paramref name="point"/>.
+    /// </summary>
+    /// <param name="point">The point, from the top-left corner of the layout, y down; it can be outside of it.</param>
+    public int GetTextIndex(in PdfPoint point)
+    {
+        PdfTextLine line = GetNearestLine(point.Y);
+        float x = line.Left;
+        int textIndex = line.TextStart;
+
+        foreach (ShapedGlyph glyph in GetGlyphs(line))
+        {
+            float advance = glyph.Advance * _horizontalScale;
+
+            if (point.X < x + (advance / 2f))
+            {
+                break;
+            }
+
+            x += advance;
+            textIndex += GetTextLength(glyph.CharacterInfo);
+        }
+
+        return textIndex;
+    }
+
+    /// <summary>
+    /// Returns the areas of a part of the text, one for each line it has characters in.
+    /// </summary>
+    /// <param name="textStart">The index in the text the part starts at.</param>
+    /// <param name="textLength">The length of the part.</param>
+    public IReadOnlyList<PdfRectangle> GetBounds(int textStart, int textLength)
+    {
+        List<PdfRectangle> bounds = [];
+        int textEnd = textStart + textLength;
+
+        foreach (PdfTextLine line in _lines)
+        {
+            int start = Math.Max(textStart, line.TextStart);
+            int end = Math.Min(textEnd, line.TextStart + line.TextLength);
+
+            if (start < end)
+            {
+                bounds.Add(new PdfRectangle(GetX(line, start), line.Top, GetX(line, end), line.Top + line.Height));
+            }
+        }
+
+        return bounds;
+    }
+
+    /// <summary>
+    /// Returns the index after the character or the line break at <paramref name="textIndex"/>, or the end of the text.
+    /// </summary>
+    /// <param name="textIndex">The index in the text.</param>
+    public int GetNextIndex(int textIndex)
+    {
+        int index = Math.Max(textIndex, 0);
+
+        if (index >= _text.Length)
+        {
+            return _text.Length;
+        }
+
+        return index + GetStepLength(index);
+    }
+
+    /// <summary>
+    /// Returns the index of the character or the line break before <paramref name="textIndex"/>, or the start of the text.
+    /// </summary>
+    /// <param name="textIndex">The index in the text.</param>
+    public int GetPreviousIndex(int textIndex)
+    {
+        int index = Math.Min(textIndex, _text.Length);
+
+        if (index <= 1)
+        {
+            return 0;
+        }
+
+        return (GetStepLength(index - 2) == 2) ? index - 2 : index - 1;
+    }
 
     internal ReadOnlySpan<ShapedGlyph> GetGlyphs(PdfTextLine line) => _glyphs.Span.Slice(line.GlyphStart, line.GlyphCount);
 
@@ -85,11 +221,11 @@ public sealed class PdfTextLayout
     internal void Draw(IPdfCommandProcessor processor, in PdfMatrix matrix, PdfPaint paint)
     {
         ShapedGlyph[] glyphs = _glyphs.Span.ToArray();
-        float lineOffset = 0f;
 
         foreach (PdfTextLine line in _lines)
         {
             float lineLeft = line.Left / _horizontalScale;
+            float lineOffset = line.Top / FontSize;
             int lineEnd = line.GlyphStart + line.GlyphCount;
 
             for (int index = line.GlyphStart; index < lineEnd; index++)
@@ -104,8 +240,6 @@ public sealed class PdfTextLayout
                     lineLeft + glyph.X,
                     lineOffset);
             }
-
-            lineOffset += LineHeight / FontSize;
         }
 
         PdfMatrix textMatrix = PdfMatrix.CreateScaleTranslation(_horizontalScale, FontSize, 0f, FirstBaseline);
@@ -253,12 +387,18 @@ public sealed class PdfTextLayout
         _cellWidth = options.CellWidth / _horizontalScale;
         _glyphs.Clear();
         _lines.Clear();
+        _textPosition = 0;
 
         float? wrapWidth = (options.WrapLines) ?options.MaximumWidth : null;
 
         foreach (PdfCharacterInfo[] paragraph in paragraphs)
         {
             AddLines(paragraph, wrapWidth);
+
+            if (_textPosition < _text.Length)
+            {
+                _textPosition += GetStepLength(_textPosition);
+            }
         }
     }
 
@@ -282,6 +422,7 @@ public sealed class PdfTextLayout
             if (Measure(paragraph.Slice(lineStart, wordEnd - lineStart)) > maximumWidth.Value)
             {
                 AddLine(paragraph.Slice(lineStart, lineEnd - lineStart));
+                _textPosition++;
                 lineStart = AddBrokenWord(paragraph, wordStart, wordEnd, maximumWidth.Value);
             }
 
@@ -314,6 +455,7 @@ public sealed class PdfTextLayout
     private void AddLine(in ReadOnlySpan<PdfCharacterInfo> characters)
     {
         int glyphStart = _glyphs.Count;
+        int textStart = _textPosition;
         float x = 0f;
 
         foreach (PdfCharacterInfo character in characters)
@@ -323,11 +465,14 @@ public sealed class PdfTextLayout
 
             _glyphs.Add(new ShapedGlyph(character, isCharacterStart: true, character.Gid[0], advance, character.XScale, glyphX, 0f));
             x += advance;
+            _textPosition += GetTextLength(character);
         }
 
+        float top = _lines.Count * LineHeight;
         float width = x * _horizontalScale;
+        float height = (Metrics.Ascent - Metrics.Descent) * FontSize;
 
-        _lines.Add(new PdfTextLine(glyphStart, characters.Length, width));
+        _lines.Add(new PdfTextLine(textStart, _textPosition - textStart, glyphStart, characters.Length, top, width, height));
         Width = Math.Max(Width, width);
     }
 
@@ -354,6 +499,58 @@ public sealed class PdfTextLayout
 
         return (character.CharacterCode.Value == SpaceCode) ? advance + _wordSpacing : advance;
     }
+
+    private PdfTextLine GetNearestLine(float y)
+    {
+        for (int index = 0; index < _lines.Count - 1; index++)
+        {
+            float lineBottom = _lines[index].Top + _lines[index].Height;
+
+            if (y < (lineBottom + _lines[index + 1].Top) / 2f)
+            {
+                return _lines[index];
+            }
+        }
+
+        return _lines[_lines.Count - 1];
+    }
+
+    private float GetX(PdfTextLine line, int textIndex)
+    {
+        float x = line.Left;
+        int characterEnd = line.TextStart;
+
+        foreach (ShapedGlyph glyph in GetGlyphs(line))
+        {
+            characterEnd += GetTextLength(glyph.CharacterInfo);
+
+            if (characterEnd > textIndex)
+            {
+                break;
+            }
+
+            x += glyph.Advance * _horizontalScale;
+        }
+
+        return x;
+    }
+
+    /// <summary>
+    /// Returns the length of the code point or the line break at <paramref name="textIndex"/>.
+    /// </summary>
+    private int GetStepLength(int textIndex)
+    {
+        if (_text[textIndex] == '\r' && textIndex + 1 < _text.Length && _text[textIndex + 1] == '\n')
+        {
+            return 2;
+        }
+
+        _ = _text.GetCodePoint(textIndex, out int length);
+
+        return length;
+    }
+
+    private static int GetTextLength(in PdfCharacterInfo character) => (character.CharacterCode.Value > char.MaxValue) ? 2 : 1;
 
     private static int FindWordEnd(in ReadOnlySpan<PdfCharacterInfo> paragraph, int start)
     {
