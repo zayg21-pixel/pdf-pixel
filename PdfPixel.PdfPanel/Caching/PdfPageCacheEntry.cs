@@ -44,6 +44,12 @@ internal sealed class PdfPageCacheEntry : IDisposable
     public IReadOnlyList<PdfPanelAnnotation>? Annotations { get; private set; }
 
     /// <summary>
+    /// Gets whether the page has annotations that are not drawn into its tiles; <see langword="false"/> until a work item
+    /// loads them.
+    /// </summary>
+    public bool HasDynamicAnnotations { get; private set; }
+
+    /// <summary>
     /// Gets the page's annotation popups, or <see langword="null"/> until a work item loads them.
     /// </summary>
     public PdfAnnotationPopup[]? Popups { get; private set; }
@@ -68,8 +74,9 @@ internal sealed class PdfPageCacheEntry : IDisposable
             annotations.Add(new PdfPanelAnnotation(pageAnnotation));
         }
 
+        HasDynamicAnnotations = annotations.Exists(annotation => annotation.Kind != PdfPanelAnnotationKind.Static);
         Annotations = annotations;
-        Popups = page.PanelDocument.CreateAnnotationPopups(page.PageNumber);
+        Popups = page.PanelDocument.CreateAnnotationPopups(annotations);
 
         return true;
     }

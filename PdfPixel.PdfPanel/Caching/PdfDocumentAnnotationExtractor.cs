@@ -26,14 +26,11 @@ internal static class PdfDocumentAnnotationExtractor
                 && x.HitTest(pdfPosition, scale, referenceScale));
     }
 
-    public static PdfAnnotationPopup[] CreateAnnotationPopups(this PdfPanelDocument panelDocument, int pageNumber)
+    /// <summary>
+    /// Creates the popups of <paramref name="pageAnnotations"/>, the annotations of one page, one for each thread.
+    /// </summary>
+    public static PdfAnnotationPopup[] CreateAnnotationPopups(this PdfPanelDocument panelDocument, IReadOnlyList<PdfPanelAnnotation> pageAnnotations)
     {
-        if (pageNumber < 1 || pageNumber > panelDocument.Document.Pages.Count)
-        {
-            return Array.Empty<PdfAnnotationPopup>();
-        }
-
-        IReadOnlyList<PdfPageAnnotation> pageAnnotations = panelDocument.Document.Pages[pageNumber - 1].GetAnnotations();
         if (pageAnnotations.Count == 0)
         {
             return Array.Empty<PdfAnnotationPopup>();
@@ -44,9 +41,9 @@ internal static class PdfDocumentAnnotationExtractor
         List<PdfAnnotationPopup> popups = [];
         HashSet<PdfAnnotation> processedAnnotations = [];
 
-        foreach (PdfPageAnnotation pageAnnotation in pageAnnotations)
+        foreach (PdfPanelAnnotation panelAnnotation in pageAnnotations)
         {
-            PdfAnnotation annotation = pageAnnotation.Content;
+            PdfAnnotation annotation = panelAnnotation.PageAnnotation.Content;
 
             if (processedAnnotations.Contains(annotation) || !IsThreadRoot(annotation, annotationReferences))
             {
@@ -54,7 +51,7 @@ internal static class PdfDocumentAnnotationExtractor
             }
 
             PdfAnnotationMessage[] thread = BuildThread(annotation, repliesByParent, processedAnnotations);
-            popups.Add(new PdfAnnotationPopup(panelDocument, pageAnnotation, thread));
+            popups.Add(new PdfAnnotationPopup(panelDocument, panelAnnotation, thread));
         }
 
         return popups.ToArray();
@@ -105,13 +102,13 @@ internal static class PdfDocumentAnnotationExtractor
     /// <summary>
     /// Collects the references of every annotation on the page.
     /// </summary>
-    private static HashSet<PdfReference> BuildAnnotationReferences(IReadOnlyList<PdfPageAnnotation> pageAnnotations)
+    private static HashSet<PdfReference> BuildAnnotationReferences(IReadOnlyList<PdfPanelAnnotation> pageAnnotations)
     {
         HashSet<PdfReference> annotationReferences = [];
 
-        foreach (PdfPageAnnotation pageAnnotation in pageAnnotations)
+        foreach (PdfPanelAnnotation panelAnnotation in pageAnnotations)
         {
-            PdfReference? reference = pageAnnotation.Content.Reference;
+            PdfReference? reference = panelAnnotation.PageAnnotation.Content.Reference;
 
             if (reference != null)
             {
@@ -126,13 +123,13 @@ internal static class PdfDocumentAnnotationExtractor
     /// Groups the page's markup annotations by the annotation they reply to, so that the replies of a given
     /// annotation are found by a single lookup instead of a scan over every annotation on the page.
     /// </summary>
-    private static Dictionary<PdfReference, List<PdfMarkupAnnotation>> BuildRepliesByParent(IReadOnlyList<PdfPageAnnotation> pageAnnotations)
+    private static Dictionary<PdfReference, List<PdfMarkupAnnotation>> BuildRepliesByParent(IReadOnlyList<PdfPanelAnnotation> pageAnnotations)
     {
         Dictionary<PdfReference, List<PdfMarkupAnnotation>> repliesByParent = [];
 
-        foreach (PdfPageAnnotation pageAnnotation in pageAnnotations)
+        foreach (PdfPanelAnnotation panelAnnotation in pageAnnotations)
         {
-            if (pageAnnotation.Content is not PdfMarkupAnnotation markupAnnotation
+            if (panelAnnotation.PageAnnotation.Content is not PdfMarkupAnnotation markupAnnotation
                 || markupAnnotation.Reference == null
                 || markupAnnotation.InReplyTo == null)
             {

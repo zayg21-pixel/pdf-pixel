@@ -21,7 +21,6 @@ internal static class PdfPushButtonRenderer
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
         PdfWidgetAnnotation widget,
-        PdfString? defaultAppearance,
         PdfAnnotationVisualStateKind visualState,
         PdfRenderer renderer,
         PdfRenderingParameters renderingParameters,
@@ -48,11 +47,12 @@ internal static class PdfPushButtonRenderer
 
         PdfRectangle captionBox = contentBox;
         PdfRectangle iconBox = contentBox;
-        PdfGraphicsState state = PdfAppearanceRenderer.CreateState(processor, page, renderer, defaultAppearance, renderingParameters, observer);
+        PdfFieldTextStyle style = new(widget, renderingParameters, observer);
+        style.Apply(processor);
 
         if (drawCaption && drawIcon)
         {
-            PdfSize captionSize = GetCaptionSize(page, state, caption, contentBox, borderWidth);
+            PdfSize captionSize = GetCaptionSize(style, caption, contentBox, borderWidth);
             captionBox = GetCaptionBox(contentBox, captionSize, position);
             iconBox = GetIconBox(contentBox, captionBox, position);
         }
@@ -72,7 +72,7 @@ internal static class PdfPushButtonRenderer
 
         if (drawCaption)
         {
-            DrawCaption(processor, page, renderer, state, caption, captionBox, borderWidth);
+            DrawCaption(processor, style, caption, captionBox, borderWidth);
         }
 
         processor.Process(RestoreStateCommand.Instance);
@@ -80,30 +80,28 @@ internal static class PdfPushButtonRenderer
 
     private static void DrawCaption(
         IPdfCommandProcessor processor,
-        IPdfPageInternal page,
-        PdfRenderer renderer,
-        PdfGraphicsState state,
+        PdfFieldTextStyle style,
         string caption,
         in PdfRectangle captionBox,
         float padding)
     {
         PdfRectangle textBox = captionBox.Inflate(-padding);
-        PdfTextLayoutOptions options = PdfFieldTextRenderer.CreateSingleLineOptions(state, textBox, PdfTextAlignment.Centered);
-        PdfTextLayout layout = PdfAppearanceRenderer.CreateTextLayout(page.Document, state, caption, options);
+        PdfTextLayoutOptions options = PdfFieldTextRenderer.CreateSingleLineOptions(style, textBox, PdfTextAlignment.Centered);
+        PdfTextLayout layout = style.CreateLayout(caption, options);
         PdfPoint origin = new(textBox.Left, PdfFieldTextRenderer.GetCenteredTop(textBox, layout));
 
-        PdfAppearanceRenderer.DrawTextLayout(processor, renderer, page.Document, state, layout, origin);
+        style.DrawLayout(processor, layout, origin);
     }
 
-    private static PdfSize GetCaptionSize(IPdfPageInternal page, PdfGraphicsState state, string caption, in PdfRectangle contentBox, float padding)
+    private static PdfSize GetCaptionSize(PdfFieldTextStyle style, string caption, in PdfRectangle contentBox, float padding)
     {
-        if (state.TextState.FontSize == 0f)
+        if (style.State.TextState.FontSize == 0f)
         {
             return new PdfSize(contentBox.Width * AutoSizeCaptionFraction, contentBox.Height * AutoSizeCaptionFraction);
         }
 
-        PdfTextLayoutOptions options = PdfAppearanceRenderer.CreateLayoutOptions(state.TextState, PdfTextAlignment.Centered);
-        PdfTextLayout layout = PdfAppearanceRenderer.CreateTextLayout(page.Document, state, caption, options);
+        PdfTextLayoutOptions options = style.CreateLayoutOptions(PdfTextAlignment.Centered);
+        PdfTextLayout layout = style.CreateLayout(caption, options);
 
         return new PdfSize(
             Math.Min(layout.Width + (padding * 2f), contentBox.Width),

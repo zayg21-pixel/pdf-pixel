@@ -135,6 +135,10 @@ export interface PdfPixelState {
     mouseX: number | null;
     mouseY: number | null;
     pointerPressed: boolean;
+    /** Modifier keys held at the last pointer event; `controlPressed` is also set for the Command key. */
+    shiftPressed: boolean;
+    controlPressed: boolean;
+    altPressed: boolean;
     panelWidth: number;
     panelHeight: number;
     containerWidth: number;

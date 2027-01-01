@@ -4,7 +4,6 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Objects;
-using PdfPixel.Rendering;
 using PdfPixel.Text;
 using System;
 
@@ -20,10 +19,8 @@ internal static class PdfTextFieldRenderer
 
     public static void Render(
         IPdfCommandProcessor processor,
-        IPdfPageInternal page,
         PdfWidgetAnnotation widget,
         PdfTextFormField field,
-        PdfRenderer renderer,
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
@@ -51,22 +48,23 @@ internal static class PdfTextFieldRenderer
             return;
         }
 
-        PdfGraphicsState state = PdfAppearanceRenderer.CreateState(processor, page, renderer, field.DefaultAppearance, renderingParameters, observer);
+        PdfFieldTextStyle style = new(widget, renderingParameters, observer);
 
         processor.Process(SaveStateCommand.Instance);
         fieldBox.ClipContent(processor);
+        style.Apply(processor);
 
         if (cellCount != null)
         {
-            DrawCells(processor, page, renderer, state, text, contentBox, cellCount.Value, field.TextAlignment);
+            DrawCells(processor, style, text, contentBox, cellCount.Value);
         }
         else if ((field.Flags & PdfFormFieldFlags.Multiline) != 0)
         {
-            DrawLines(processor, page, renderer, state, text, contentBox, field.TextAlignment);
+            DrawLines(processor, style, text, contentBox);
         }
         else
         {
-            PdfFieldTextRenderer.DrawSingleLine(processor, page, renderer, state, text, contentBox, field.TextAlignment);
+            PdfFieldTextRenderer.DrawSingleLine(processor, style, text, contentBox);
         }
 
         processor.Process(RestoreStateCommand.Instance);
@@ -91,47 +89,41 @@ internal static class PdfTextFieldRenderer
 
     private static void DrawLines(
         IPdfCommandProcessor processor,
-        IPdfPageInternal page,
-        PdfRenderer renderer,
-        PdfGraphicsState state,
+        PdfFieldTextStyle style,
         string text,
-        in PdfRectangle contentBox,
-        PdfTextAlignment alignment)
+        in PdfRectangle contentBox)
     {
         PdfRectangle textBox = PdfFieldTextRenderer.GetTextBox(contentBox);
-        PdfTextLayoutOptions options = PdfAppearanceRenderer.CreateLayoutOptions(state.TextState, alignment);
+        PdfTextLayoutOptions options = style.CreateLayoutOptions(style.Alignment);
         options.MaximumWidth = textBox.Width;
         options.MaximumHeight = textBox.Height;
 
-        if (state.TextState.FontSize == 0f)
+        if (style.State.TextState.FontSize == 0f)
         {
             options.FontSizeFit = PdfTextFontSizeFit.Shrink;
             options.MinimumFontSize = MinimumMultilineFontSize;
         }
 
-        PdfTextLayout layout = PdfAppearanceRenderer.CreateTextLayout(page.Document, state, text, options);
+        PdfTextLayout layout = style.CreateLayout(text, options);
 
-        PdfAppearanceRenderer.DrawTextLayout(processor, renderer, page.Document, state, layout, new PdfPoint(textBox.Left, textBox.Bottom));
+        style.DrawLayout(processor, layout, new PdfPoint(textBox.Left, textBox.Bottom));
     }
 
     private static void DrawCells(
         IPdfCommandProcessor processor,
-        IPdfPageInternal page,
-        PdfRenderer renderer,
-        PdfGraphicsState state,
+        PdfFieldTextStyle style,
         string text,
         in PdfRectangle contentBox,
-        int cellCount,
-        PdfTextAlignment alignment)
+        int cellCount)
     {
         float cellWidth = contentBox.Width / cellCount;
         PdfRectangle textBox = PdfFieldTextRenderer.GetTextBox(contentBox);
-        PdfTextLayoutOptions options = PdfFieldTextRenderer.CreateSingleLineOptions(state, textBox, PdfTextAlignment.Left);
+        PdfTextLayoutOptions options = PdfFieldTextRenderer.CreateSingleLineOptions(style, textBox, PdfTextAlignment.Left);
         options.CellWidth = cellWidth;
 
-        PdfTextLayout layout = PdfAppearanceRenderer.CreateTextLayout(page.Document, state, text, options);
+        PdfTextLayout layout = style.CreateLayout(text, options);
         int emptyCellCount = Math.Max(cellCount - layout.Lines[0].GlyphCount, 0);
-        int firstCell = alignment switch
+        int firstCell = style.Alignment switch
         {
             PdfTextAlignment.Centered => emptyCellCount / 2,
             PdfTextAlignment.Right => emptyCellCount,
@@ -139,7 +131,7 @@ internal static class PdfTextFieldRenderer
         };
 
         PdfPoint origin = new(contentBox.Left + (firstCell * cellWidth), PdfFieldTextRenderer.GetCenteredTop(textBox, layout));
-        PdfAppearanceRenderer.DrawTextLayout(processor, renderer, page.Document, state, layout, origin);
+        style.DrawLayout(processor, layout, origin);
     }
 
     private static void DrawCellDividers(

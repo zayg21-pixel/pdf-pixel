@@ -70,7 +70,7 @@ public sealed class PdfTextFormField : PdfValueFormField<PdfString?>
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfTextFieldRenderer.Render(processor, page, widget, this, renderer, renderingParameters, observer);
+        PdfTextFieldRenderer.Render(processor, widget, this, renderingParameters, observer);
     }
 
     private static PdfString? ReadText(PdfObject? valueObject)

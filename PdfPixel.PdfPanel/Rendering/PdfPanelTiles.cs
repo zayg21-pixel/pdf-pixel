@@ -356,8 +356,19 @@ public sealed class PdfPanelTiles : IDisposable
         }
     }
 
+    /// <summary>
+    /// Returns the states the dynamic annotations of <paramref name="page"/> are drawn in over its tiles, or
+    /// <see langword="null"/> while they are not loaded or when the page has none.
+    /// </summary>
     private PdfAnnotationStates? CreateDynamicStates(PdfPanelPage page, PdfPageTiles pageTiles)
-        => _context.Annotations.CreateDynamicStates(page, pageTiles.Rotation, pageTiles.Scale, _context.ReferenceScale);
+    {
+        if (!page.CacheEntry.HasDynamicAnnotations)
+        {
+            return null;
+        }
+
+        return page.CreateAnnotationStates(PdfPanelAnnotationKind.Dynamic, pageTiles.Scale, _context.ReferenceScale, pageTiles.Rotation);
+    }
 
     /// <summary>
     /// Draws again the targets of the rasterized tiles of the current grid of <paramref name="pageTiles"/> that overlap
@@ -424,26 +435,39 @@ public sealed class PdfPanelTiles : IDisposable
                 using PdfSnapSurface surface = new(samples, _surfaceParameters, executionContext, _surfaceLogger);
                 PdfPageContentTiler.TransformToTile(surface, tile.Pixels, tile.Scale);
 
-                if (annotations != null)
+                if (pageTiles.DynamicStates != null)
                 {
+                    // The graphics of an edited form field, a dynamic annotation, use the fonts of the document.
                     lock (_panelDocument.DocumentLocker)
                     {
-                        surface.Process(SaveStateCommand.Instance);
-                        surface.Process(new ConcatMatrixCommand(page.PdfToPageMatrix));
-                        surface.Process(new DrawGroupCommand(annotations));
-                        surface.Process(RestoreStateCommand.Instance);
+                        DrawOverContent(surface, page, annotations, graphics);
                     }
                 }
-
-                if (graphics != null)
+                else
                 {
-                    surface.Process(new DrawGroupCommand(graphics));
+                    DrawOverContent(surface, page, annotations, graphics);
                 }
             }
         }
         finally
         {
             target.Unlock();
+        }
+    }
+
+    private static void DrawOverContent(PdfSnapSurface surface, PdfPanelPage page, PdfCommandRecorder? annotations, PdfCommandRecorder? graphics)
+    {
+        if (annotations != null)
+        {
+            surface.Process(SaveStateCommand.Instance);
+            surface.Process(new ConcatMatrixCommand(page.PdfToPageMatrix));
+            surface.Process(new DrawGroupCommand(annotations));
+            surface.Process(RestoreStateCommand.Instance);
+        }
+
+        if (graphics != null)
+        {
+            surface.Process(new DrawGroupCommand(graphics));
         }
     }
 

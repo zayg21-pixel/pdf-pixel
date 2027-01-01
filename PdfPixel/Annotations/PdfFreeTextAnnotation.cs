@@ -112,7 +112,15 @@ public class PdfFreeTextAnnotation : PdfMarkupAnnotation
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfGraphicsState state = PdfAppearanceRenderer.CreateState(processor, page, renderer, DefaultAppearance, renderingParameters, observer);
+        PdfGraphicsState state = PdfAppearanceRenderer.CreateState(
+            processor,
+            Document,
+            page.Resources,
+            page.MediaBox,
+            renderer,
+            DefaultAppearance,
+            renderingParameters,
+            observer);
         PdfPaint paint = state.FillPaint;
 
         PdfPaint? backgroundPaint = PdfAnnotationPaintFactory.ResolvePaint(Color);

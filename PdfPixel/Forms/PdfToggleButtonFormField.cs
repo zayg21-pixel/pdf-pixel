@@ -223,7 +223,7 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfString?>
             return;
         }
 
-        PdfToggleButtonRenderer.Render(processor, page, widget, this, visualState, isOn, renderer, renderingParameters, observer);
+        PdfToggleButtonRenderer.Render(processor, widget, this, visualState, isOn, renderingParameters, observer);
     }
 
     /// <summary>

@@ -18,7 +18,6 @@ public sealed class PdfPanelAnnotations
     private readonly PdfPanelInput _input;
     private readonly PdfPanelGraphics _graphics;
     private readonly Dictionary<int, BubblesKey> _drawnBubbles = [];
-    private bool _isOverActiveContent;
 
     /// <summary>
     /// Initializes a new <see cref="PdfPanelAnnotations"/> drawing its bubbles into <paramref name="graphics"/>, and
@@ -61,45 +60,12 @@ public sealed class PdfPanelAnnotations
     /// <summary>
     /// Interaction state of <see cref="ActiveAnnotation"/>.
     /// </summary>
-    public PdfPanelPointerState ActiveAnnotationState { get; private set; }
+    public PdfPanelPointerState ActiveAnnotationState => ActiveAnnotation?.PanelAnnotation.PointerState ?? PdfPanelPointerState.None;
 
     /// <summary>
     /// Clears <see cref="ClickedAnnotation"/>.
     /// </summary>
     internal void ClearClicked() => ClickedAnnotation = null;
-
-    /// <summary>
-    /// Returns the states the static annotations of <paramref name="page"/> are drawn in, the dynamic ones hidden, or
-    /// <see langword="null"/> while they are not loaded.
-    /// </summary>
-    internal static PdfAnnotationStates? CreateStaticStates(in PdfPanelFramePage page)
-    {
-        IReadOnlyList<PdfPanelAnnotation>? pageAnnotations = page.Page.CacheEntry.Annotations;
-
-        if (pageAnnotations == null)
-        {
-            return null;
-        }
-
-        return pageAnnotations.CreateStaticStates(page.Frame.Scale, page.Frame.ReferenceScale, page.Rotation);
-    }
-
-    /// <summary>
-    /// Returns the states the dynamic annotations of <paramref name="page"/> are drawn in at the given rotation, scale
-    /// and scale of a zoom of 100%, with the active annotation in its pointer state and the static ones hidden, or
-    /// <see langword="null"/> while they are not loaded or when the page has no dynamic annotation.
-    /// </summary>
-    internal PdfAnnotationStates? CreateDynamicStates(PdfPanelPage page, int rotation, float scale, float referenceScale)
-    {
-        IReadOnlyList<PdfPanelAnnotation>? pageAnnotations = page.CacheEntry.Annotations;
-
-        if (pageAnnotations == null || !pageAnnotations.HasDynamicAnnotation())
-        {
-            return null;
-        }
-
-        return pageAnnotations.CreateDynamicStates(ActiveAnnotation?.PageAnnotation, _isOverActiveContent, ActiveAnnotationState, scale, referenceScale, rotation);
-    }
 
     /// <summary>
     /// Records again the bubbles of every page of the panel's frame whose scale, rotation or active annotation changed,
@@ -122,21 +88,15 @@ public sealed class PdfPanelAnnotations
             requestedPageNumbers.Add(visiblePageNumber);
 
             PdfAnnotationPopup? activeAnnotation = GetActiveAnnotation(visiblePageNumber);
-            var activeAnnotationState = PdfPanelPointerState.None;
-
-            if (activeAnnotation != null)
-            {
-                activeAnnotationState = ActiveAnnotationState;
-            }
-
+            PdfPanelAnnotation? activePanelAnnotation = activeAnnotation?.PanelAnnotation;
             BubblesKey key = new(
                 frame.Scale,
                 frame.ReferenceScale,
                 page.Rotation,
                 page.Page.CacheEntry.Annotations,
                 activeAnnotation,
-                activeAnnotationState,
-                activeAnnotation != null && _isOverActiveContent);
+                activePanelAnnotation?.PointerState ?? PdfPanelPointerState.None,
+                activePanelAnnotation != null && activePanelAnnotation.IsPointerOverContent);
 
             if (_drawnBubbles.TryGetValue(visiblePageNumber, out BubblesKey drawnKey) && drawnKey.Equals(key))
             {
@@ -200,9 +160,8 @@ public sealed class PdfPanelAnnotations
         foreach (PdfPanelAnnotation panelAnnotation in pageAnnotations)
         {
             PdfAnnotation annotation = panelAnnotation.PageAnnotation.Content;
-            bool isActive = panelAnnotation.PageAnnotation == ActiveAnnotation?.PageAnnotation;
 
-            if (!annotation.ShouldDisplayBubble() || !annotation.IsVisible(isActive && _isOverActiveContent))
+            if (!annotation.ShouldDisplayBubble() || !annotation.IsVisible(panelAnnotation.IsPointerOverContent))
             {
                 continue;
             }
@@ -213,13 +172,7 @@ public sealed class PdfPanelAnnotations
                 recorder.Process(new ConcatMatrixCommand(page.Page.PdfToPageMatrix));
             }
 
-            var visualState = PdfAnnotationVisualStateKind.Normal;
-
-            if (isActive)
-            {
-                visualState = PdfAnnotationExtensions.GetVisualState(ActiveAnnotationState);
-            }
-
+            PdfAnnotationVisualStateKind visualState = PdfAnnotationExtensions.GetVisualState(panelAnnotation.PointerState);
             PdfPoint anchor = annotation.ContentStart;
 
             recorder.Process(SaveStateCommand.Instance);
@@ -272,35 +225,29 @@ public sealed class PdfPanelAnnotations
 
     private void UpdateActiveAnnotation(PdfPanelPointerEventArgs args)
     {
+        Clear();
+
         if (args.IsHandled)
         {
-            Clear();
             return;
         }
 
         PdfAnnotationPopup? annotation = HitTest(args.Position);
 
-        ActiveAnnotation = annotation;
-        ActiveAnnotationState = GetPointerState(annotation);
-        _isOverActiveContent = false;
-
         if (annotation == null)
         {
             return;
         }
 
-        _isOverActiveContent = IsOverContent(annotation, args);
+        ActiveAnnotation = annotation;
+        annotation.PanelAnnotation.PointerState = GetPointerState();
+        annotation.PanelAnnotation.IsPointerOverContent = IsOverContent(annotation, args);
         args.IsHandled = true;
         args.Cursor = annotation.PageAnnotation.Content.GetCursor();
     }
 
-    private PdfPanelPointerState GetPointerState(PdfAnnotationPopup? annotation)
+    private PdfPanelPointerState GetPointerState()
     {
-        if (annotation == null)
-        {
-            return PdfPanelPointerState.None;
-        }
-
         return (_input.ButtonState == PdfPanelButtonState.Pressed)
             ? PdfPanelPointerState.Pressed
             : PdfPanelPointerState.Hovered;
@@ -338,9 +285,12 @@ public sealed class PdfPanelAnnotations
 
     private void Clear()
     {
-        ActiveAnnotation = null;
-        ActiveAnnotationState = PdfPanelPointerState.None;
-        _isOverActiveContent = false;
+        if (ActiveAnnotation != null)
+        {
+            ActiveAnnotation.PanelAnnotation.PointerState = PdfPanelPointerState.None;
+            ActiveAnnotation.PanelAnnotation.IsPointerOverContent = false;
+            ActiveAnnotation = null;
+        }
     }
 
     /// <summary>

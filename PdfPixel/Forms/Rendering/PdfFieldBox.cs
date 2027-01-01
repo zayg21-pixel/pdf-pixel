@@ -3,14 +3,15 @@ using PdfPixel.Annotations.Rendering;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
+using System;
 
 namespace PdfPixel.Forms.Rendering;
 
 /// <summary>
-/// The box of a field drawn without an appearance stream: its background, its border with slightly rounded corners and
-/// the area inside.
+/// The box of a form field: its background, its border with slightly rounded corners and
+/// the area inside, in the space the widget is upright in (<see cref="PdfWidgetAnnotation.UprightMatrix"/>).
 /// </summary>
-internal sealed class PdfFieldBox
+public sealed class PdfFieldBox
 {
     private const float DefaultCornerRadius = 1f;
 
@@ -27,7 +28,7 @@ internal sealed class PdfFieldBox
     /// <param name="ignoreBorder">Whether the content may cover the border.</param>
     public PdfFieldBox(PdfWidgetAnnotation widget, bool ignoreBorder = false)
         : this(
-            widget.UprightRectangle,
+            (widget ?? throw new ArgumentNullException(nameof(widget))).UprightRectangle,
             widget.BorderStyle,
             widget.AppearanceCharacteristics,
             ignoreBorder ? 0f : widget.GetContentPadding(),
@@ -43,7 +44,7 @@ internal sealed class PdfFieldBox
     /// <param name="characteristics">The colors of the box, or null when it is not drawn.</param>
     /// <param name="contentPadding">The distance between the outer edge of the border and the content.</param>
     /// <param name="highlightMode">The highlighting mode, or null for the pressed look of the box.</param>
-    public PdfFieldBox(
+    internal PdfFieldBox(
         in PdfRectangle rectangle,
         PdfAnnotationBorderStyle? borderStyle,
         PdfAppearanceCharacteristics? characteristics,
@@ -77,6 +78,11 @@ internal sealed class PdfFieldBox
     /// <param name="visualState">The visual state the box shows.</param>
     public void Draw(IPdfCommandProcessor processor, PdfAnnotationVisualStateKind visualState)
     {
+        if (processor == null)
+        {
+            throw new ArgumentNullException(nameof(processor));
+        }
+
         bool isDown = visualState == PdfAnnotationVisualStateKind.Down;
         bool isPressed = isDown && _highlightMode == null;
         PdfPaint? backgroundPaint = PdfAnnotationPaintFactory.ResolvePaint(_characteristics?.BackgroundColor);

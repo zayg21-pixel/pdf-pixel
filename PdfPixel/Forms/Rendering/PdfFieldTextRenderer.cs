@@ -1,6 +1,6 @@
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
-using PdfPixel.Rendering;
+using PdfPixel.Objects;
 using PdfPixel.Text;
 using System;
 
@@ -20,6 +20,11 @@ internal static class PdfFieldTextRenderer
     public static string JoinLines(string text) => text.Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ');
 
     /// <summary>
+    /// Returns the text <paramref name="option"/> shows in one line.
+    /// </summary>
+    public static string GetOptionText(PdfChoiceFormFieldOption option) => JoinLines(option.DisplayText.DecodePdfString());
+
+    /// <summary>
     /// Returns the area inside the padding of <paramref name="contentBox"/>, which is smaller in small boxes.
     /// </summary>
     public static PdfRectangle GetTextBox(in PdfRectangle contentBox)
@@ -32,14 +37,14 @@ internal static class PdfFieldTextRenderer
     /// <summary>
     /// Returns options of one line in <paramref name="textBox"/>, as large as fits when the font size is 0 (auto size).
     /// </summary>
-    public static PdfTextLayoutOptions CreateSingleLineOptions(PdfGraphicsState state, in PdfRectangle textBox, PdfTextAlignment alignment)
+    public static PdfTextLayoutOptions CreateSingleLineOptions(PdfFieldTextStyle style, in PdfRectangle textBox, PdfTextAlignment alignment)
     {
-        PdfTextLayoutOptions options = PdfAppearanceRenderer.CreateLayoutOptions(state.TextState, alignment);
+        PdfTextLayoutOptions options = style.CreateLayoutOptions(alignment);
         options.MaximumWidth = textBox.Width;
         options.MaximumHeight = textBox.Height;
         options.WrapLines = false;
 
-        if (state.TextState.FontSize == 0f)
+        if (style.State.TextState.FontSize == 0f)
         {
             options.FontSizeFit = PdfTextFontSizeFit.Fill;
         }
@@ -57,18 +62,15 @@ internal static class PdfFieldTextRenderer
     /// </summary>
     public static void DrawSingleLine(
         IPdfCommandProcessor processor,
-        IPdfPageInternal page,
-        PdfRenderer renderer,
-        PdfGraphicsState state,
+        PdfFieldTextStyle style,
         string text,
-        in PdfRectangle contentBox,
-        PdfTextAlignment alignment)
+        in PdfRectangle contentBox)
     {
         PdfRectangle textBox = GetTextBox(contentBox);
-        PdfTextLayoutOptions options = CreateSingleLineOptions(state, textBox, alignment);
-        PdfTextLayout layout = PdfAppearanceRenderer.CreateTextLayout(page.Document, state, text, options);
+        PdfTextLayoutOptions options = CreateSingleLineOptions(style, textBox, style.Alignment);
+        PdfTextLayout layout = style.CreateLayout(text, options);
 
-        DrawLine(processor, page, renderer, state, layout, new PdfPoint(textBox.Left, GetCenteredTop(textBox, layout)));
+        DrawLine(processor, style, layout, new PdfPoint(textBox.Left, GetCenteredTop(textBox, layout)));
     }
 
     /// <summary>
@@ -77,14 +79,12 @@ internal static class PdfFieldTextRenderer
     /// </summary>
     public static void DrawLine(
         IPdfCommandProcessor processor,
-        IPdfPageInternal page,
-        PdfRenderer renderer,
-        PdfGraphicsState state,
+        PdfFieldTextStyle style,
         PdfTextLayout layout,
         in PdfPoint origin)
     {
         float left = origin.X - Math.Min(layout.Lines[0].Left, 0f);
 
-        PdfAppearanceRenderer.DrawTextLayout(processor, renderer, page.Document, state, layout, new PdfPoint(left, origin.Y));
+        style.DrawLayout(processor, layout, new PdfPoint(left, origin.Y));
     }
 }

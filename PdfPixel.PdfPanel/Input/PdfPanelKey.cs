@@ -28,5 +28,15 @@ public enum PdfPanelKey
     /// <summary>
     /// Escape key.
     /// </summary>
-    Escape
+    Escape,
+
+    /// <summary>
+    /// Up arrow key.
+    /// </summary>
+    Up,
+
+    /// <summary>
+    /// Down arrow key.
+    /// </summary>
+    Down
 }

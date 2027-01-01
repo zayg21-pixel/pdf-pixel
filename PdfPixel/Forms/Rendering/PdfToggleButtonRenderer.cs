@@ -4,7 +4,6 @@ using PdfPixel.Annotations.Rendering;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Objects;
-using PdfPixel.Rendering;
 using System;
 
 namespace PdfPixel.Forms.Rendering;
@@ -16,12 +15,10 @@ internal static class PdfToggleButtonRenderer
 {
     public static void Render(
         IPdfCommandProcessor processor,
-        IPdfPageInternal page,
         PdfWidgetAnnotation widget,
         PdfToggleButtonFormField field,
         PdfAnnotationVisualStateKind visualState,
         bool isOn,
-        PdfRenderer renderer,
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
@@ -41,7 +38,8 @@ internal static class PdfToggleButtonRenderer
             return;
         }
 
-        PdfGraphicsState state = PdfAppearanceRenderer.CreateState(processor, page, renderer, field.DefaultAppearance, renderingParameters, observer);
-        PdfAnnotationGraphics.RenderIcon(processor, icon, fieldBox.ContentBox, state.FillPaint, interiorPaint: null);
+        PdfFieldTextStyle style = new(widget, renderingParameters, observer);
+        style.Apply(processor);
+        PdfAnnotationGraphics.RenderIcon(processor, icon, fieldBox.ContentBox, style.State.FillPaint, interiorPaint: null);
     }
 }

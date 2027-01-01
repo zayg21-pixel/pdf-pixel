@@ -38,4 +38,10 @@ internal sealed class RedrawInputDto
     public float PointerY { get; set; }
 
     public bool PointerPressed { get; set; }
+
+    public bool ShiftPressed { get; set; }
+
+    public bool ControlPressed { get; set; }
+
+    public bool AltPressed { get; set; }
 }

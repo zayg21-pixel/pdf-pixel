@@ -131,7 +131,12 @@ public sealed class PdfPanelTileRequests : IDisposable
 
         for (int pageIndex = 0; pageIndex < pageSettings.Length; pageIndex++)
         {
-            PdfAnnotationStates? annotationStates = PdfPanelAnnotations.CreateStaticStates(frame.Pages[pageIndex]);
+            PdfPanelFramePage framePage = frame.Pages[pageIndex];
+            PdfAnnotationStates? annotationStates = framePage.Page.CreateAnnotationStates(
+                PdfPanelAnnotationKind.Static,
+                frame.Scale,
+                frame.ReferenceScale,
+                framePage.Rotation);
             pageSettings[pageIndex] = new PdfPageTileSettings(
                 Antialias,
                 ColorantSeparation,
@@ -235,16 +240,15 @@ public sealed class PdfPanelTileRequests : IDisposable
     /// <summary>
     /// Returns whether a tile of <paramref name="requestPage"/> still to rasterize shows its annotations differently with
     /// its annotation states than with those of <paramref name="previousPage"/>, the same page in the last request built;
-    /// when that request had no annotation states for the page, the worker drew them with none under the pointer.
+    /// when that request had no annotation states for the page, the worker created them once the annotations were loaded.
     /// </summary>
     private bool AreAnnotationsChangedOver(ContentUpdatePage previousPage, ContentUpdatePage requestPage, PdfPanelFrame frame)
     {
         PdfAnnotationStates? previousStates = previousPage.Settings.AnnotationStates;
-        IReadOnlyList<PdfPanelAnnotation>? pageAnnotations = requestPage.Page.CacheEntry.Annotations;
 
-        if (previousStates == null && pageAnnotations != null)
+        if (previousStates == null)
         {
-            previousStates = pageAnnotations.CreateStaticStates(frame.Scale, frame.ReferenceScale, previousPage.Rotation);
+            previousStates = requestPage.Page.CreateAnnotationStates(PdfPanelAnnotationKind.Static, frame.Scale, frame.ReferenceScale, previousPage.Rotation);
         }
 
         PdfPageTileSettings previousSettings = new(

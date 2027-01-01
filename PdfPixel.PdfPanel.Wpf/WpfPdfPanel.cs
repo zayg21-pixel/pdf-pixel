@@ -435,6 +435,7 @@ public partial class WpfPdfPanel : FrameworkElement
 
         _context.Input.PointerPosition = panelPoint;
         _context.Input.PointerState = state;
+        _context.Input.PointerModifiers = GetPanelKeyModifiers(Keyboard.Modifiers);
     }
 
     private PdfPoint GetPanelPosition(Point hostPosition)

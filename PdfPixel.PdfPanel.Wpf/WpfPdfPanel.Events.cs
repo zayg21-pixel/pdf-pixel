@@ -85,6 +85,8 @@ public partial class WpfPdfPanel
             Key.Tab => PdfPanelKey.Tab,
             Key.Space => PdfPanelKey.Space,
             Key.Escape => PdfPanelKey.Escape,
+            Key.Up => PdfPanelKey.Up,
+            Key.Down => PdfPanelKey.Down,
             _ => PdfPanelKey.Unknown
         };
     }

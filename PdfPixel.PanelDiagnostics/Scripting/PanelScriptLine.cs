@@ -6,7 +6,7 @@ namespace PdfPixel.PanelDiagnostics.Scripting;
 /// <summary>
 /// One command of a panel script: its name and numeric arguments, the file path of an <c>open</c> or <c>screenshot</c>
 /// command, the query of a <c>search</c> command, the side of a <c>fit</c> command, the field of a <c>click_field</c>
-/// command or the key of a <c>key</c> command.
+/// or <c>point_field</c> command, the key of a <c>key</c> command or the modifiers of a <c>hold</c> command.
 /// </summary>
 public sealed class PanelScriptLine
 {
@@ -14,7 +14,9 @@ public sealed class PanelScriptLine
     private const string ScreenshotCommand = "screenshot";
     private const string SearchCommand = "search";
     private const string ClickFieldCommand = "click_field";
+    private const string PointFieldCommand = "point_field";
     private const string KeyCommand = "key";
+    private const string HoldCommand = "hold";
     private const string FitCommand = "fit";
     private const string FitWidth = "width";
     private const string FitHeight = "height";
@@ -74,8 +76,8 @@ public sealed class PanelScriptLine
     public bool? FitsWidth { get; private init; }
 
     /// <summary>
-    /// The full name of the form field a <c>click_field</c> command clicks; <see langword="null"/> for every other
-    /// command.
+    /// The full name of the form field of a <c>click_field</c> or <c>point_field</c> command; <see langword="null"/> for
+    /// every other command.
     /// </summary>
     public string? FieldName { get; private init; }
 
@@ -85,7 +87,8 @@ public sealed class PanelScriptLine
     public PdfPanelKey? Key { get; private init; }
 
     /// <summary>
-    /// The modifiers a <c>key</c> command holds while it presses <see cref="Key"/>.
+    /// The modifiers a <c>key</c> command holds while it presses <see cref="Key"/>, or a <c>hold</c> command holds from
+    /// then on.
     /// </summary>
     public PdfPanelKeyModifiers KeyModifiers { get; private init; }
 
@@ -147,7 +150,7 @@ public sealed class PanelScriptLine
                 continue;
             }
 
-            if (name == ClickFieldCommand)
+            if (name == ClickFieldCommand || name == PointFieldCommand)
             {
                 string[] parts = text.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
@@ -160,6 +163,17 @@ public sealed class PanelScriptLine
                 continue;
             }
 
+            if (name == HoldCommand)
+            {
+                if (tokens.Length != 2)
+                {
+                    throw new FormatException($"Line {lineIndex + 1}: '{name}' takes the modifiers, such as 'control' or 'none'.");
+                }
+
+                lines.Add(new PanelScriptLine(text, name, []) { KeyModifiers = ParseModifiers(tokens[1].Split('+'), lineIndex) });
+                continue;
+            }
+
             if (name == KeyCommand)
             {
                 if (tokens.Length != 2)
@@ -168,12 +182,7 @@ public sealed class PanelScriptLine
                 }
 
                 string[] keyNames = tokens[1].Split('+');
-                var modifiers = PdfPanelKeyModifiers.None;
-
-                foreach (string modifierName in keyNames[..^1])
-                {
-                    modifiers |= ParseKeyName<PdfPanelKeyModifiers>(modifierName, lineIndex);
-                }
+                PdfPanelKeyModifiers modifiers = ParseModifiers(keyNames[..^1], lineIndex);
 
                 lines.Add(new PanelScriptLine(text, name, []) { Key = ParseKeyName<PdfPanelKey>(keyNames[^1], lineIndex), KeyModifiers = modifiers });
                 continue;
@@ -200,6 +209,18 @@ public sealed class PanelScriptLine
         }
 
         return lines;
+    }
+
+    private static PdfPanelKeyModifiers ParseModifiers(string[] names, int lineIndex)
+    {
+        var modifiers = PdfPanelKeyModifiers.None;
+
+        foreach (string name in names)
+        {
+            modifiers |= ParseKeyName<PdfPanelKeyModifiers>(name, lineIndex);
+        }
+
+        return modifiers;
     }
 
     private static TEnum ParseKeyName<TEnum>(string name, int lineIndex)

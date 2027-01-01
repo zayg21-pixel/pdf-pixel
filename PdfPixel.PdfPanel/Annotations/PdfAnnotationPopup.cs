@@ -20,19 +20,24 @@ public class PdfAnnotationPopup
     private readonly PdfPanelDocument _panelDocument;
 
     /// <summary>
-    /// Initializes a popup backed by a live page annotation.
+    /// Initializes the popup of <paramref name="panelAnnotation"/>.
     /// </summary>
-    internal PdfAnnotationPopup(PdfPanelDocument panelDocument, PdfPageAnnotation pageAnnotation, PdfAnnotationMessage[] messages)
+    internal PdfAnnotationPopup(PdfPanelDocument panelDocument, PdfPanelAnnotation panelAnnotation, PdfAnnotationMessage[] messages)
     {
         _panelDocument = panelDocument ?? throw new ArgumentNullException(nameof(panelDocument));
-        PageAnnotation = pageAnnotation ?? throw new ArgumentNullException(nameof(pageAnnotation));
+        PanelAnnotation = panelAnnotation ?? throw new ArgumentNullException(nameof(panelAnnotation));
         Messages = messages ?? throw new ArgumentNullException(nameof(messages));
     }
 
     /// <summary>
     /// The page-bound annotation this popup represents.
     /// </summary>
-    public PdfPageAnnotation PageAnnotation { get; }
+    public PdfPageAnnotation PageAnnotation => PanelAnnotation.PageAnnotation;
+
+    /// <summary>
+    /// The annotation of the panel's page this popup represents.
+    /// </summary>
+    internal PdfPanelAnnotation PanelAnnotation { get; }
 
     /// <summary>
     /// Whether this annotation accepts pointer interaction (hit-testing, cursor change, click).
@@ -114,10 +119,21 @@ public class PdfAnnotationPopup
     }
 
     /// <summary>
+    /// Returns the matrix from the space the annotation is drawn in to page space, at the given scale and the scale of a
+    /// zoom of 100%.
+    /// </summary>
+    internal PdfMatrix GetAnnotationToPageMatrix(float scale, float referenceScale)
+    {
+        PdfPanelPage page = GetPanelPage();
+
+        return PageAnnotation.Content.GetDisplayMatrix(scale, referenceScale, page.Rotation).PostConcat(page.PdfToPageMatrix);
+    }
+
+    /// <summary>
     /// Returns <paramref name="pdfPoint"/> in the space the annotation is drawn in at the given scale and the scale of a
     /// zoom of 100%.
     /// </summary>
-    private PdfPoint ToAnnotationPoint(in PdfPoint pdfPoint, float scale, float referenceScale)
+    internal PdfPoint ToAnnotationPoint(in PdfPoint pdfPoint, float scale, float referenceScale)
     {
         PdfMatrix displayMatrix = PageAnnotation.Content.GetDisplayMatrix(scale, referenceScale, GetPanelPage().Rotation);
 

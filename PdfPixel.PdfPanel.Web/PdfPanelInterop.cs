@@ -611,6 +611,7 @@ internal static partial class PdfPanelInterop
             }
 
             resources.Context.Input.PointerState = (state.PointerPressed) ?PdfPanelButtonState.Pressed : PdfPanelButtonState.Default;
+            resources.Context.Input.PointerModifiers = GetPointerModifiers(state);
 
             if (state.HorizontalWheelDistance != 0 || state.VerticalWheelDistance != 0)
             {
@@ -644,6 +645,28 @@ internal static partial class PdfPanelInterop
 #pragma warning restore CA1031
 
         return output;
+    }
+
+    private static PdfPanelKeyModifiers GetPointerModifiers(RedrawInputDto state)
+    {
+        var modifiers = PdfPanelKeyModifiers.None;
+
+        if (state.ShiftPressed)
+        {
+            modifiers |= PdfPanelKeyModifiers.Shift;
+        }
+
+        if (state.ControlPressed)
+        {
+            modifiers |= PdfPanelKeyModifiers.Control;
+        }
+
+        if (state.AltPressed)
+        {
+            modifiers |= PdfPanelKeyModifiers.Alt;
+        }
+
+        return modifiers;
     }
 
     /// <summary>

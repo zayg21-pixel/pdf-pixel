@@ -80,6 +80,11 @@ public sealed class PdfPanelInput
     public PdfPanelButtonState PointerState { get; set; }
 
     /// <summary>
+    /// Modifier keys held at the current pointer state.
+    /// </summary>
+    public PdfPanelKeyModifiers PointerModifiers { get; set; }
+
+    /// <summary>
     /// Distance the pointer travels from the press position before a press becomes a drag, in panel pixels.
     /// </summary>
     public float MinimumDragDistance { get; set; } = 4f;

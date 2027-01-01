@@ -87,10 +87,31 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
     }
 
     /// <summary>
+    /// Gets whether the widget is drawn from its appearance stream, not from the field.
+    /// </summary>
+    public bool UsesAppearanceStream => !NeedsFallback();
+
+    /// <summary>
+    /// Gets the matrix from the space the field is drawn in, where its content is upright, to PDF coordinates: a turn by
+    /// <see cref="PdfAppearanceCharacteristics.Rotation"/> around the center of the widget.
+    /// </summary>
+    public PdfMatrix UprightMatrix
+    {
+        get
+        {
+            PdfMatrix toOrigin = PdfMatrix.CreateTranslation(-Rectangle.MidX, -Rectangle.MidY);
+            PdfMatrix rotation = PdfMatrix.CreateRotationDegrees(AppearanceCharacteristics?.Rotation ?? 0);
+            PdfMatrix toCenter = PdfMatrix.CreateTranslation(Rectangle.MidX, Rectangle.MidY);
+
+            return toOrigin.PostConcat(rotation).PostConcat(toCenter);
+        }
+    }
+
+    /// <summary>
     /// Gets the rectangle the fallback is drawn in before it is turned into <see cref="PdfAnnotation.Rectangle"/> by
     /// <see cref="PdfAppearanceCharacteristics.Rotation"/>.
     /// </summary>
-    internal PdfRectangle UprightRectangle => CreateRotationMatrix().MapRect(Rectangle);
+    internal PdfRectangle UprightRectangle => UprightMatrix.MapRect(Rectangle);
 
     /// <inheritdoc />
     public override PdfAnnotationVisualStateKind SupportedStates
@@ -199,7 +220,7 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
         IPdfExecutionObserver observer)
     {
         processor.Process(SaveStateCommand.Instance);
-        processor.Process(new ConcatMatrixCommand(CreateRotationMatrix()));
+        processor.Process(new ConcatMatrixCommand(UprightMatrix));
 
         if (Field != null)
         {
@@ -359,18 +380,6 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
 
         // Deviation from the specification: an absent mode means invert there (Table 191), which looks broken on most fields.
         return HighlightMode;
-    }
-
-    /// <summary>
-    /// Creates the matrix that turns the widget around the center of its rectangle.
-    /// </summary>
-    private PdfMatrix CreateRotationMatrix()
-    {
-        PdfMatrix toOrigin = PdfMatrix.CreateTranslation(-Rectangle.MidX, -Rectangle.MidY);
-        PdfMatrix rotation = PdfMatrix.CreateRotationDegrees(AppearanceCharacteristics?.Rotation ?? 0);
-        PdfMatrix toCenter = PdfMatrix.CreateTranslation(Rectangle.MidX, Rectangle.MidY);
-
-        return toOrigin.PostConcat(rotation).PostConcat(toCenter);
     }
 
     private bool NeedsFallback()

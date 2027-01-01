@@ -42,6 +42,6 @@ public sealed class PdfPushButtonFormField : PdfTerminalFormField
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfPushButtonRenderer.Render(processor, page, widget, DefaultAppearance, visualState, renderer, renderingParameters, observer);
+        PdfPushButtonRenderer.Render(processor, page, widget, visualState, renderer, renderingParameters, observer);
     }
 }

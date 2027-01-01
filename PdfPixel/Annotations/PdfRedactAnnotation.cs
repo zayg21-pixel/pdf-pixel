@@ -166,7 +166,15 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
         processor.Process(SaveStateCommand.Instance);
         processor.ClipPath(_regionPath);
 
-        PdfGraphicsState state = PdfAppearanceRenderer.CreateState(processor, page, renderer, DefaultAppearance, renderingParameters, observer);
+        PdfGraphicsState state = PdfAppearanceRenderer.CreateState(
+            processor,
+            Document,
+            page.Resources,
+            page.MediaBox,
+            renderer,
+            DefaultAppearance,
+            renderingParameters,
+            observer);
         string text = OverlayText.Value.DecodePdfString();
 
         if (Quadrilaterals.Length > 0)

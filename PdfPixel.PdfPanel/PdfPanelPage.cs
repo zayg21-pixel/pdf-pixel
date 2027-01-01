@@ -1,8 +1,10 @@
-﻿using PdfPixel.Geometry;
+﻿using PdfPixel.Annotations;
+using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.PdfPanel.Annotations;
 using PdfPixel.PdfPanel.Caching;
 using System;
+using System.Collections.Generic;
 
 namespace PdfPixel.PdfPanel;
 
@@ -101,4 +103,43 @@ public class PdfPanelPage
     /// Content produced for this page.
     /// </summary>
     internal PdfPageCacheEntry CacheEntry { get; }
+
+    /// <summary>
+    /// Returns the states that draw only the annotations of <paramref name="kind"/>, at the given scale, the scale of a
+    /// zoom of 100% and the page rotation in degrees, or <see langword="null"/> while the annotations are not loaded.
+    /// </summary>
+    internal PdfAnnotationStates? CreateAnnotationStates(PdfPanelAnnotationKind kind, float scale, float referenceScale, int rotation)
+    {
+        IReadOnlyList<PdfPanelAnnotation>? pageAnnotations = CacheEntry.Annotations;
+
+        if (pageAnnotations == null)
+        {
+            return null;
+        }
+
+        Dictionary<PdfAnnotation, PdfAnnotationState> states = [];
+
+        foreach (PdfPanelAnnotation panelAnnotation in pageAnnotations)
+        {
+            PdfAnnotation annotation = panelAnnotation.PageAnnotation.Content;
+            PdfAnnotationState state;
+
+            if (panelAnnotation.Kind == kind)
+            {
+                state = panelAnnotation.GetState(scale, referenceScale, rotation);
+            }
+            else
+            {
+                // Without the version: a new one changes nothing where the annotation is hidden.
+                state = new PdfAnnotationState(PdfAnnotationVisualStateKind.Normal, annotation.GetDisplayMatrix(scale, referenceScale, rotation), isHidden: true, version: 0);
+            }
+
+            if (state != PdfAnnotationState.Default)
+            {
+                states[annotation] = state;
+            }
+        }
+
+        return new PdfAnnotationStates(states);
+    }
 }

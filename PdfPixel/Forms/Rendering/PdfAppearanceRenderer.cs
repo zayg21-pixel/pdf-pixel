@@ -58,23 +58,25 @@ internal static class PdfAppearanceRenderer
     /// interactive form's default resources. Operators not allowed in a default appearance are skipped.
     /// </summary>
     /// <param name="processor">The command processor to emit commands to.</param>
-    /// <param name="page">The page the appearance is drawn on.</param>
+    /// <param name="document">The document of the interactive form.</param>
+    /// <param name="inheritedResources">The resources nested content without its own resources resolves against.</param>
+    /// <param name="clipBounds">Initial clip bounds.</param>
     /// <param name="renderer">The renderer context.</param>
     /// <param name="defaultAppearance">The default appearance string, or null when absent.</param>
     /// <param name="renderingParameters">Parameters for PDF page rendering.</param>
-    /// <param name="observer">Observer for long-running operations.</param>
+    /// <param name="observer">Observer for long-running operations, or null for none.</param>
     public static PdfGraphicsState CreateState(
         IPdfCommandProcessor processor,
-        IPdfPageInternal page,
+        IPdfDocumentInternal document,
+        PdfResourceNode inheritedResources,
+        in PdfRectangle clipBounds,
         PdfRenderer renderer,
         PdfString? defaultAppearance,
         PdfRenderingParameters renderingParameters,
-        IPdfExecutionObserver observer)
+        IPdfExecutionObserver? observer)
     {
-        IPdfDocumentInternal document = page.Document;
-        PdfResourceNode resources = document.InteractiveForm?.DefaultResources ?? document.ContentHost.Resources;
-        PdfContentHost host = new(document, resources, structuralParents: null);
-        PdfGraphicsState state = new(page.Resources, page.MediaBox, new HashSet<uint>(), observer, renderingParameters);
+        PdfContentHost host = new(document, GetDefaultResources(document), structuralParents: null);
+        PdfGraphicsState state = new(inheritedResources, clipBounds, new HashSet<uint>(), observer, renderingParameters);
         state.TextState = state.TextState.WithFont(document.FontProvider.GetNamedFont(DefaultFont), DefaultFontSize);
 
         if (defaultAppearance != null)
@@ -84,6 +86,12 @@ internal static class PdfAppearanceRenderer
 
         return state;
     }
+
+    /// <summary>
+    /// Returns the interactive form's default resources, or those of the document when it has none.
+    /// </summary>
+    public static PdfResourceNode GetDefaultResources(IPdfDocumentInternal document)
+        => document.InteractiveForm?.DefaultResources ?? document.ContentHost.Resources;
 
     /// <summary>
     /// Fills the area enclosed by the border of <paramref name="borderStyle"/> inside <paramref name="box"/>, with
@@ -291,7 +299,8 @@ internal static class PdfAppearanceRenderer
         PdfTextLayout layout,
         in PdfPoint origin)
     {
-        state.TextState = state.TextState.WithFontSize(layout.FontSize);
+        PdfTextState textState = state.TextState;
+        state.TextState = textState.WithFontSize(layout.FontSize);
 
         PdfNamedFont font = GetNamedFont(document, state);
         PdfMatrix textMatrix = state.TextMatrix;
@@ -310,6 +319,9 @@ internal static class PdfAppearanceRenderer
             textRight = MathF.Max(textRight, lineStart + line.Width);
             baseline -= layout.LineHeight;
         }
+
+        state.TextState = textState;
+        state.TextMatrix = textMatrix;
 
         return new PdfRectangle(textLeft, origin.Y - layout.Height, textRight, origin.Y);
     }

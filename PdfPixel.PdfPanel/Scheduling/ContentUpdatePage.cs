@@ -61,20 +61,25 @@ internal sealed class ContentUpdatePage
     public IReadOnlyList<ContentUpdateTile> Tiles { get; }
 
     /// <summary>
-    /// Returns <see cref="Settings"/>, its missing annotation states those with no annotation under the pointer once the
+    /// Returns <see cref="Settings"/>, its missing annotation states created once the
     /// page's annotations are loaded.
     /// </summary>
     public PdfPageTileSettings ResolveSettings()
     {
-        IReadOnlyList<PdfPanelAnnotation>? pageAnnotations = Page.CacheEntry.Annotations;
-
-        if (Settings.AnnotationStates == null && pageAnnotations != null)
+        if (Settings.AnnotationStates != null)
         {
-            return Settings.WithAnnotationStates(pageAnnotations.CreateStaticStates(Scale, ReferenceScale, Rotation));
+            return Settings;
+        }
+
+        PdfAnnotationStates? annotationStates = Page.CreateAnnotationStates(PdfPanelAnnotationKind.Static, Scale, ReferenceScale, Rotation);
+
+        if (annotationStates == null)
+        {
+            return Settings;
         }
         else
         {
-            return Settings;
+            return Settings.WithAnnotationStates(annotationStates);
         }
     }
 }

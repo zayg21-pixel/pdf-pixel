@@ -146,6 +146,9 @@ class PdfPanelView {
             currentPage: 0,
             forcePageSet: 0,
             pointerPressed: false,
+            shiftPressed: false,
+            controlPressed: false,
+            altPressed: false,
             annotationPopup: null,
             activeContentName: null,
             autoScaleMode: 'noAutoScale',
@@ -243,6 +246,9 @@ class PdfPanelView {
             pointerX: pointerX,
             pointerY: pointerY,
             pointerPressed: this.state.pointerPressed,
+            shiftPressed: this.state.shiftPressed,
+            controlPressed: this.state.controlPressed,
+            altPressed: this.state.altPressed,
             searchQuery: this.state.searchQuery,
             currentSearchResult: this.state.currentSearchResult
         };
@@ -402,13 +408,21 @@ class PdfPanelView {
         this.requestRender();
     }
 
-    onPointerDown() {
+    _updateModifiers(e) {
+        this.state.shiftPressed = e.shiftKey;
+        this.state.controlPressed = e.ctrlKey || e.metaKey;
+        this.state.altPressed = e.altKey;
+    }
+
+    onPointerDown(e) {
         this.state.pointerPressed = true;
+        this._updateModifiers(e);
         this.requestRender();
     }
 
-    onPointerUp() {
+    onPointerUp(e) {
         this.state.pointerPressed = false;
+        this._updateModifiers(e);
         this.requestRender();
     }
 

@@ -17,6 +17,7 @@ namespace PdfPixel.Forms;
 public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfString>>
 {
     private readonly int[] _originalSelectedIndices;
+    private readonly int _originalTopIndex;
 
     internal PdfChoiceFormField(in PdfReference reference, PdfDictionary dictionary, PdfFormField? parent, PdfFormFieldAttributes attributes)
         : base(reference, dictionary, parent, attributes, ReadSelection(attributes.Value), ReadSelection(attributes.DefaultValue))
@@ -24,7 +25,8 @@ public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfStri
         Options = ReadOptions(dictionary.GetArray(PdfTokens.OptKey));
         _originalSelectedIndices = FindSelectedOptions(Value, dictionary.GetArray(PdfTokens.IndicesKey)?.GetIntegerArray() ?? Array.Empty<int>());
         SelectedIndices = _originalSelectedIndices;
-        TopIndex = dictionary.GetIntegerOrDefault(PdfTokens.TopIndexKey);
+        _originalTopIndex = dictionary.GetIntegerOrDefault(PdfTokens.TopIndexKey);
+        TopIndex = _originalTopIndex;
     }
 
     /// <summary>
@@ -39,9 +41,19 @@ public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfStri
     public IReadOnlyList<int> SelectedIndices { get; private set; }
 
     /// <summary>
-    /// Gets the index of the first option visible in a list box (/TI).
+    /// Gets the index of the first option visible in a list box: the one in the file (/TI) until it is scrolled.
     /// </summary>
-    public int TopIndex { get; }
+    public int TopIndex { get; private set; }
+
+    /// <summary>
+    /// Gets whether the field is a list box, not a combo box.
+    /// </summary>
+    public bool IsListBox => (Flags & PdfFormFieldFlags.Combo) == 0;
+
+    /// <summary>
+    /// Gets whether several options can be selected at once.
+    /// </summary>
+    public bool AllowsSeveralOptions => IsListBox && (Flags & PdfFormFieldFlags.MultiSelect) != 0;
 
     /// <inheritdoc />
     internal override bool HasPressedEffect => true;
@@ -71,9 +83,7 @@ public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfStri
             throw new ArgumentOutOfRangeException(nameof(indices));
         }
 
-        bool allowsSeveral = (Flags & PdfFormFieldFlags.MultiSelect) != 0 && (Flags & PdfFormFieldFlags.Combo) == 0;
-
-        if (selectedIndices.Length > 1 && !allowsSeveral)
+        if (selectedIndices.Length > 1 && !AllowsSeveralOptions)
         {
             throw new ArgumentException("The field allows one selected option only.", nameof(indices));
         }
@@ -93,7 +103,7 @@ public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfStri
     /// <param name="text">The new text; empty for no value.</param>
     public void SetText(in PdfString text)
     {
-        if ((Flags & PdfFormFieldFlags.Combo) == 0 || (Flags & PdfFormFieldFlags.Edit) == 0)
+        if (IsListBox || (Flags & PdfFormFieldFlags.Edit) == 0)
         {
             throw new InvalidOperationException("The field is not an editable combo box.");
         }
@@ -122,11 +132,27 @@ public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfStri
         SelectedIndices = Array.Empty<int>();
     }
 
+    /// <summary>
+    /// Scrolls a list box so that the option at <paramref name="topIndex"/> is the first visible one. This is no edit of
+    /// the value.
+    /// </summary>
+    /// <param name="topIndex">Index in <see cref="Options"/>.</param>
+    public void ScrollTo(int topIndex)
+    {
+        if (topIndex < 0 || topIndex >= Options.Count)
+        {
+            throw new ArgumentOutOfRangeException(nameof(topIndex));
+        }
+
+        TopIndex = topIndex;
+    }
+
     /// <inheritdoc />
     public override void DiscardEdit()
     {
         base.DiscardEdit();
         SelectedIndices = _originalSelectedIndices;
+        TopIndex = _originalTopIndex;
     }
 
     /// <inheritdoc />
@@ -149,7 +175,7 @@ public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfStri
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfChoiceFieldRenderer.Render(processor, page, widget, this, visualState, renderer, renderingParameters, observer);
+        PdfChoiceFieldRenderer.Render(processor, widget, this, visualState, renderingParameters, observer);
     }
 
     private int[] FindSelectedOptions(IReadOnlyList<PdfString> values, int[] listedIndices)

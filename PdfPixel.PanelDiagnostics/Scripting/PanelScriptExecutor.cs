@@ -146,6 +146,18 @@ public abstract class PanelScriptExecutor : IDisposable
     protected virtual void Click(PdfPoint panelPosition) => throw new NotSupportedException("The host takes no clicks from scripts.");
 
     /// <summary>
+    /// Moves the pointer to <paramref name="panelPosition"/>, in panel pixels, and leaves it there; the default throws, for
+    /// hosts that take the pointer from the system only.
+    /// </summary>
+    protected virtual void MovePointer(PdfPoint panelPosition) => throw new NotSupportedException("The host takes no pointer from scripts.");
+
+    /// <summary>
+    /// Holds <paramref name="modifiers"/> during the next clicks; the default throws, for hosts that take the pointer from
+    /// the system only.
+    /// </summary>
+    protected virtual void HoldModifiers(PdfPanelKeyModifiers modifiers) => throw new NotSupportedException("The host takes no modifiers from scripts.");
+
+    /// <summary>
     /// Presses <paramref name="key"/> in the panel while <paramref name="modifiers"/> are held, and returns whether the
     /// panel handled it; the default throws, for hosts that take keys from the system only.
     /// </summary>
@@ -236,9 +248,19 @@ public abstract class PanelScriptExecutor : IDisposable
             case "click_field":
                 if (line.FieldName != null)
                 {
-                    ClickField(line.FieldName, (int)arguments[0]);
+                    ActOnField(line.FieldName, (int)arguments[0], Click);
                 }
 
+                break;
+            case "point_field":
+                if (line.FieldName != null)
+                {
+                    ActOnField(line.FieldName, (int)arguments[0], MovePointer);
+                }
+
+                break;
+            case "hold":
+                HoldModifiers(line.KeyModifiers);
                 break;
             case "key":
                 if (line.Key != null && !PressKey(line.Key.Value, line.KeyModifiers))
@@ -278,7 +300,10 @@ public abstract class PanelScriptExecutor : IDisposable
         }
     }
 
-    private void ClickField(string fieldName, int widgetNumber)
+    /// <summary>
+    /// Calls <paramref name="action"/> with the center of a widget of the field, or logs why it has none in the panel.
+    /// </summary>
+    private void ActOnField(string fieldName, int widgetNumber, Action<PdfPoint> action)
     {
         PdfPanelContext? context = Context;
         PdfPoint? center = null;
@@ -298,7 +323,7 @@ public abstract class PanelScriptExecutor : IDisposable
         }
         else
         {
-            Click(center.Value);
+            action(center.Value);
         }
     }
 

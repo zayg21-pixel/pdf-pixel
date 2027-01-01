@@ -192,6 +192,24 @@ public sealed class PanelContextScriptExecutor : PanelScriptExecutor
     }
 
     /// <inheritdoc />
+    protected override void MovePointer(PdfPoint panelPosition)
+    {
+        if (TryGetContext(out PdfPanelContext? context))
+        {
+            context.Input.PointerPosition = panelPosition;
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void HoldModifiers(PdfPanelKeyModifiers modifiers)
+    {
+        if (TryGetContext(out PdfPanelContext? context))
+        {
+            context.Input.PointerModifiers = modifiers;
+        }
+    }
+
+    /// <inheritdoc />
     protected override bool PressKey(PdfPanelKey key, PdfPanelKeyModifiers modifiers)
         => TryGetContext(out PdfPanelContext? context) && context.Input.PressKey(key, modifiers);
 
