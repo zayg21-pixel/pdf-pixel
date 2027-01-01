@@ -127,6 +127,29 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfString?>
         TurnedOnWidget = null;
     }
 
+    /// <inheritdoc />
+    public override void ResetToDefault()
+    {
+        IReadOnlyList<PdfWidgetAnnotation> widgets = GetWidgets();
+
+        if (widgets.All(widget => IsOn(widget) == IsOnByDefault(widget)))
+        {
+            return;
+        }
+
+        PdfWidgetAnnotation? defaultWidget = widgets.FirstOrDefault(IsOnByDefault);
+
+        if (defaultWidget != null)
+        {
+            SetOn(defaultWidget, isOn: true);
+        }
+        else
+        {
+            EditValue(OffState);
+            TurnedOnWidget = null;
+        }
+    }
+
     /// <summary>
     /// Returns whether <paramref name="widget"/> is on in the edited field: it was turned on itself, or with another
     /// widget that has the same state.
@@ -140,6 +163,8 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfString?>
 
         return widget == TurnedOnWidget || (Value != null && Value == GetOnState(widget));
     }
+
+    private bool IsOnByDefault(PdfWidgetAnnotation widget) => DefaultValue != null && DefaultValue == GetOnState(widget);
 
     /// <summary>
     /// Returns the name of the state in which <paramref name="widget"/> is on, or <see langword="null"/> when the file

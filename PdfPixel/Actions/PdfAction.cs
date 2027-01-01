@@ -74,6 +74,7 @@ public abstract class PdfAction
             PdfActionType.Launch => new PdfLaunchAction(actionDictionary),
             PdfActionType.Thread => new PdfThreadAction(actionDictionary),
             PdfActionType.Hide => new PdfHideAction(actionDictionary),
+            PdfActionType.ResetForm => new PdfResetFormAction(actionDictionary),
             PdfActionType.Uri => new PdfUriAction(actionDictionary),
             PdfActionType.Named => new PdfNamedAction(actionDictionary),
             PdfActionType.SetOcgState => new PdfSetOcgStateAction(actionDictionary),

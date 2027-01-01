@@ -104,6 +104,14 @@ public abstract class PdfTerminalFormField : PdfFormField
     public virtual void DiscardEdit() => IsEdited = false;
 
     /// <summary>
+    /// Changes the value of the field to its default one (/DV), or to none when it has no default. Does nothing for a
+    /// field without a value to edit.
+    /// </summary>
+    public virtual void ResetToDefault()
+    {
+    }
+
+    /// <summary>
     /// Returns the name of the appearance state <paramref name="widget"/> is in by the value of the field, or
     /// <see langword="null"/> when the value selects none.
     /// </summary>

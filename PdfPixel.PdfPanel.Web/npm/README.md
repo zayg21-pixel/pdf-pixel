@@ -176,7 +176,7 @@ The document data returned by `setDocument` includes:
 
 A file is `{ handle, name, description }`, its `handle` being `null` when the file is not embedded. A handle identifies an item for the functions that take one, for the loaded document only.
 
-The panel navigates, switches layers and hides annotations itself. Any other action is passed to the `setOnActionRequested` callback as `{ source, action }`; the panel does not open links or files on its own.
+The panel navigates, switches layers, hides annotations and resets form fields itself. Any other action is passed to the `setOnActionRequested` callback as `{ source, action }`; the panel does not open links or files on its own.
 
 | `source` | Triggered by |
 | --- | --- |

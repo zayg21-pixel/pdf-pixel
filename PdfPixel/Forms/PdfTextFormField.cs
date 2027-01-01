@@ -56,6 +56,9 @@ public sealed class PdfTextFormField : PdfValueFormField<PdfString?>
         }
     }
 
+    /// <inheritdoc />
+    public override void ResetToDefault() => SetText(DefaultValue);
+
     // TODO: draw the rich text value (/RV) of fields with the RichText flag.
     /// <inheritdoc />
     internal override void RenderFallback(

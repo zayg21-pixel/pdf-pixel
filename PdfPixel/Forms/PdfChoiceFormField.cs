@@ -22,7 +22,7 @@ public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfStri
         : base(reference, dictionary, parent, attributes, ReadSelection(attributes.Value), ReadSelection(attributes.DefaultValue))
     {
         Options = ReadOptions(dictionary.GetArray(PdfTokens.OptKey));
-        _originalSelectedIndices = FindSelectedOptions(dictionary.GetArray(PdfTokens.IndicesKey)?.GetIntegerArray() ?? Array.Empty<int>());
+        _originalSelectedIndices = FindSelectedOptions(Value, dictionary.GetArray(PdfTokens.IndicesKey)?.GetIntegerArray() ?? Array.Empty<int>());
         SelectedIndices = _originalSelectedIndices;
         TopIndex = dictionary.GetIntegerOrDefault(PdfTokens.TopIndexKey);
     }
@@ -130,6 +130,16 @@ public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfStri
     }
 
     /// <inheritdoc />
+    public override void ResetToDefault()
+    {
+        if (!Value.SequenceEqual(DefaultValue))
+        {
+            EditValue(DefaultValue);
+            SelectedIndices = FindSelectedOptions(DefaultValue, Array.Empty<int>());
+        }
+    }
+
+    /// <inheritdoc />
     internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
@@ -142,13 +152,13 @@ public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfStri
         PdfChoiceFieldRenderer.Render(processor, page, widget, this, visualState, renderer, renderingParameters, observer);
     }
 
-    private int[] FindSelectedOptions(int[] listedIndices)
+    private int[] FindSelectedOptions(IReadOnlyList<PdfString> values, int[] listedIndices)
     {
         string[] exportValues = Options.Select(option => option.ExportValue.DecodePdfString()).ToArray();
         string[] displayTexts = Options.Select(option => option.DisplayText.DecodePdfString()).ToArray();
         SortedSet<int> selectedIndices = [];
 
-        foreach (PdfString value in Value)
+        foreach (PdfString value in values)
         {
             string text = value.DecodePdfString();
             int? index = FindOption(exportValues, text, listedIndices, selectedIndices)

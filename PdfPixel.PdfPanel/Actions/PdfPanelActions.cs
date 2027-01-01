@@ -1,5 +1,6 @@
 using PdfPixel.Actions;
 using PdfPixel.Annotations;
+using PdfPixel.Forms;
 using PdfPixel.Geometry;
 using PdfPixel.Navigation;
 using PdfPixel.PdfPanel.Annotations;
@@ -11,8 +12,9 @@ using System.Collections.Generic;
 namespace PdfPixel.PdfPanel.Actions;
 
 /// <summary>
-/// Actions of the panel. Go-to and named actions navigate the panel, set-OCG-state actions change its layers, and
-/// the actions the host performs are raised as events during <see cref="PdfPanelContext.Synchronize"/>.
+/// Actions of the panel. Go-to and named actions navigate the panel, set-OCG-state actions change its layers,
+/// hide actions hide or show annotations, reset-form actions reset form fields, and the actions the host performs are
+/// raised as events during <see cref="PdfPanelContext.Synchronize"/>.
 /// </summary>
 public sealed class PdfPanelActions
 {
@@ -283,6 +285,11 @@ public sealed class PdfPanelActions
                 PerformHideAction(hideAction);
                 break;
             }
+            case PdfResetFormAction resetFormAction:
+            {
+                PerformResetFormAction(resetFormAction);
+                break;
+            }
             default:
             {
                 RaiseActionRequested(action, source, sourceObject);
@@ -319,6 +326,19 @@ public sealed class PdfPanelActions
                 }
             }
         }
+    }
+
+    private void PerformResetFormAction(PdfResetFormAction action)
+    {
+        lock (_panelDocument.DocumentLocker)
+        {
+            foreach (PdfTerminalFormField field in action.GetFields())
+            {
+                field.ResetToDefault();
+            }
+        }
+
+        _forms.Redraw();
     }
 
     private void RaiseActionRequested(PdfAction action, PdfPanelActionSource source, object sourceObject)

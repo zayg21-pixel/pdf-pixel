@@ -109,11 +109,12 @@ PDF Pixel is a native C# PDF library for .NET, designed for specification-compli
 - ✅ Named *(NextPage, PrevPage, FirstPage, LastPage; other names are exposed as written)*
 - ✅ SetOCGState
 - ✅ Thread
-- ⚠️ Hide *(annotation targets; form field targets planned with AcroForm)*
+- ✅ Hide
 - ✅ Action chains (`/Next`)
-- ✅ Triggers: document open, page open and close, outline items, link annotations
-- 🔲 Widget annotation triggers *(planned with AcroForm)*
-- 🔲 SubmitForm, ResetForm, ImportData *(planned with AcroForm)*
+- ✅ Triggers: document open, page open and close, outline items, link annotations, form fields
+- 🔲 Additional actions of form fields (`/AA`)
+- ✅ ResetForm
+- 🔲 SubmitForm, ImportData *(planned with AcroForm)*
 - 🔲 GoToDp *(planned with document parts)*
 - 🔲 Trans *(planned with presentation mode)*
 - 🔲 JavaScript *(planned with an external handler)*
