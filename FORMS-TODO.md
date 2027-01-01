@@ -14,7 +14,6 @@ Open items in order, one at a time. The cases and their expected results are in
 4. All fields
    - `NeedAppearances`: compare the "Check" cases of `PdfPixel.Gold/TestFiles/FormNeedAppearances.pdf` with Acrobat
    - Rotation from `/MK`
-   - Pressed effect from `/H`
 5. Actions
    - Hide action by field name ([PdfHideAction.cs](PdfPixel/Actions/PdfHideAction.cs))
    - Widget additional actions (`/AA`)

@@ -1,6 +1,7 @@
 using PdfPixel.Annotations;
 using PdfPixel.Commands;
 using PdfPixel.Forms.Rendering;
+using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.Rendering;
 using System;
@@ -42,6 +43,9 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfString?>
     /// </summary>
     private protected abstract PdfString UnnamedState { get; }
 
+    /// <inheritdoc />
+    internal override bool HasPressedEffect => true;
+
     /// <summary>
     /// Returns the mark <paramref name="widget"/> shows when it is on, the default one of the field when its caption
     /// (/CA) names none.
@@ -67,6 +71,20 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfString?>
     private protected abstract bool IsRoundBox(PdfToggleButtonMark mark);
 
     /// <inheritdoc />
+    internal override PdfFieldBox CreateBox(PdfWidgetAnnotation widget)
+    {
+        if (IsRoundBox(GetMark(widget)) && widget.BorderStyle?.StyleType != PdfAnnotationBorderStyleType.Underline)
+        {
+            PdfRectangle square = CreateCenteredSquare(widget.Rectangle);
+            PdfAnnotationBorderStyle roundStyle = PdfAppearanceRenderer.CreateBorderStyle(widget.BorderStyle, square.Width / 2f);
+
+            return new PdfFieldBox(square, roundStyle, widget.AppearanceCharacteristics);
+        }
+
+        return base.CreateBox(widget);
+    }
+
+    /// <inheritdoc />
     internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,
@@ -84,15 +102,12 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfString?>
             return;
         }
 
-        PdfToggleButtonMark mark = GetMark(widget);
-
         PdfToggleButtonRenderer.Render(
             processor,
             page,
-            widget,
+            CreateBox(widget),
             DefaultAppearance,
-            mark,
-            isRound: IsRoundBox(mark),
+            GetMark(widget),
             isOn,
             renderer,
             renderingParameters,
@@ -113,5 +128,14 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfString?>
         }
 
         return OffState;
+    }
+
+    private static PdfRectangle CreateCenteredSquare(in PdfRectangle rectangle)
+    {
+        float size = Math.Min(rectangle.Width, rectangle.Height);
+        float left = rectangle.Left + ((rectangle.Width - size) / 2f);
+        float top = rectangle.Top + ((rectangle.Height - size) / 2f);
+
+        return new PdfRectangle(left, top, left + size, top + size);
     }
 }

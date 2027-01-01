@@ -146,6 +146,27 @@ public static class PdfAnnotationGraphics
     }
 
     /// <summary>
+    /// Masks what is drawn next with the alpha of <paramref name="recorder"/>, until the soft mask is cleared.
+    /// </summary>
+    /// <param name="processor">The command processor to emit commands to.</param>
+    /// <param name="bounds">The area the recorded content can reach, in current coordinate space.</param>
+    /// <param name="recorder">The recorded content.</param>
+    internal static void SetAlphaMask(IPdfCommandProcessor processor, in PdfRectangle bounds, PdfCommandRecorder recorder)
+    {
+        PdfGroup group = new(isRoot: false, PdfMatrix.Identity, resources: null, IsolatedGroup, bounds, uncolored: false);
+        PdfSoftMaskSource mask = new(
+            PdfSoftMaskSubtype.Alpha,
+            recorder,
+            group,
+            IsolatedGroup,
+            bounds,
+            backdropPaint: null,
+            transferFunction: null);
+
+        processor.Process(new SetSoftMaskCommand(mask));
+    }
+
+    /// <summary>
     /// An icon without a down definition keeps its rollover one while pressed.
     /// </summary>
     private static PdfVisualStateValues<PdfAnnotationIconDefinition?> CreateIconStates(List<PdfAnnotationIconDefinition> definitions)

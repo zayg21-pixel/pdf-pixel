@@ -49,10 +49,6 @@ public class PdfStampAnnotation : PdfMarkupAnnotation
         RawStampName = (StampName == PdfStampName.Raw) ? stampName : null;
     }
 
-    /// <inheritdoc />
-    protected override PdfAnnotationVisualStateKind FallbackStates
-        => PdfAnnotationVisualStateKind.Normal | PdfAnnotationVisualStateKind.Rollover | PdfAnnotationVisualStateKind.Down;
-
     /// <summary>
     /// Gets the standard stamp name identifying the stamp type (e.g. Draft, Approved).
     /// Default <see cref="PdfStampName.Draft"/>.
@@ -63,6 +59,10 @@ public class PdfStampAnnotation : PdfMarkupAnnotation
     /// Name as written when <see cref="StampName"/> is <see cref="PdfStampName.Raw"/>, otherwise <see langword="null"/>.
     /// </summary>
     public PdfString? RawStampName { get; }
+
+    /// <inheritdoc />
+    protected override PdfAnnotationVisualStateKind GetFallbackStates()
+        => PdfAnnotationVisualStateKind.Normal | PdfAnnotationVisualStateKind.Rollover | PdfAnnotationVisualStateKind.Down;
 
     internal override void RenderFallback(
         IPdfCommandProcessor processor,

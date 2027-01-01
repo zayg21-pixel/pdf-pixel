@@ -93,7 +93,7 @@ internal static class PdfAnnotationPaintFactory
     /// set on <paramref name="strokeStyle"/>.
     /// </summary>
     public static PdfPaint CreateStrokePaint(PdfPaint paint, PdfStrokeStyle strokeStyle)
-        => new PdfPaint(strokeStyle).WithSolidColor(paint.ColorSpace, paint.Color).WithAlpha(paint.Alpha);
+        => new PdfPaint(strokeStyle).WithSolidColor(paint.ColorSpace, paint.Color).WithAlpha(paint.Alpha).WithBlendMode(paint.BlendMode);
 
     /// <summary>
     /// Stroke paint from a fully resolved stroke style plus a parsed annotation border effect (BE entry).

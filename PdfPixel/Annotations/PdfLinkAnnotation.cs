@@ -59,8 +59,18 @@ public class PdfLinkAnnotation : PdfAnnotation, IPdfActivationActionHost
     }
 
     /// <inheritdoc />
-    protected override PdfAnnotationVisualStateKind EffectStates
-        => (HighlightMode == PdfLinkHighlightMode.None) ? PdfAnnotationVisualStateKind.None : PdfAnnotationVisualStateKind.Down;
+    public override PdfAnnotationVisualStateKind SupportedStates
+    {
+        get
+        {
+            if (HighlightMode == PdfLinkHighlightMode.None)
+            {
+                return base.SupportedStates;
+            }
+
+            return base.SupportedStates | PdfAnnotationVisualStateKind.Down;
+        }
+    }
 
     /// <inheritdoc/>
     public override PdfPoint ContentStart => Quadrilaterals[0].Third;
@@ -111,11 +121,26 @@ public class PdfLinkAnnotation : PdfAnnotation, IPdfActivationActionHost
     }
 
     /// <summary>
-    /// Renders the effect of <see cref="HighlightMode"/> while the link is pressed.
+    /// Draws the link, with the effect of <see cref="HighlightMode"/> over it while it is pressed and has no down
+    /// appearance.
     /// </summary>
-    /// <param name="processor">The command processor to emit commands to.</param>
-    /// <param name="visualStateKind">The visual state to render the effect of.</param>
-    internal override void RenderEffect(IPdfCommandProcessor processor, PdfAnnotationVisualStateKind visualStateKind)
+    private protected override void DrawContent(
+        IPdfCommandProcessor processor,
+        IPdfPageInternal page,
+        PdfAnnotationVisualStateKind visualStateKind,
+        PdfRenderer renderer,
+        PdfRenderingParameters renderingParameters,
+        IPdfExecutionObserver observer)
+    {
+        base.DrawContent(processor, page, visualStateKind, renderer, renderingParameters, observer);
+
+        if (visualStateKind == PdfAnnotationVisualStateKind.Down && (base.SupportedStates & PdfAnnotationVisualStateKind.Down) == 0)
+        {
+            DrawHighlight(processor);
+        }
+    }
+
+    private void DrawHighlight(IPdfCommandProcessor processor)
     {
         switch (HighlightMode)
         {

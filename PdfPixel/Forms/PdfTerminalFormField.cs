@@ -59,6 +59,18 @@ public abstract class PdfTerminalFormField : PdfFormField
     internal virtual bool NeedsAppearance => _document.InteractiveForm?.NeedAppearances ?? false;
 
     /// <summary>
+    /// Whether the widgets show their highlighting mode (/H) while pressed. By default not: a press only starts editing
+    /// the field.
+    /// </summary>
+    internal virtual bool HasPressedEffect => false;
+
+    /// <summary>
+    /// Highlighting mode of a widget without one. By default none, where the specification has
+    /// <see cref="PdfWidgetHighlightMode.Invert"/> for every field.
+    /// </summary>
+    internal virtual PdfWidgetHighlightMode DefaultHighlightMode => PdfWidgetHighlightMode.None;
+
+    /// <summary>
     /// Returns the widgets that show the field, in order.
     /// </summary>
     public IReadOnlyList<PdfWidgetAnnotation> GetWidgets()
@@ -93,6 +105,12 @@ public abstract class PdfTerminalFormField : PdfFormField
     internal virtual PdfAnnotationVisualStateKind GetFallbackStates(PdfWidgetAnnotation widget) => PdfAnnotationVisualStateKind.Normal;
 
     /// <summary>
+    /// Creates the box of <paramref name="widget"/>, whose border is the edge of the widget when it has no appearance
+    /// stream.
+    /// </summary>
+    internal virtual PdfFieldBox CreateBox(PdfWidgetAnnotation widget) => new(widget);
+
+    /// <summary>
     /// Draws <paramref name="widget"/> when it has no appearance stream to draw.
     /// </summary>
     internal virtual void RenderFallback(
@@ -104,7 +122,7 @@ public abstract class PdfTerminalFormField : PdfFormField
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        new PdfFieldBox(widget).Draw(processor);
+        CreateBox(widget).Draw(processor);
     }
 
     private static List<PdfReference> ReadWidgetReferences(in PdfReference reference, PdfDictionary dictionary)

@@ -103,40 +103,12 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
     public virtual PdfPoint ContentStart => new(Rectangle.Left, Rectangle.Bottom);
 
     /// <summary>
-    /// Gets the visual states the annotation has its own look in. It looks as in
-    /// <see cref="PdfAnnotationVisualStateKind.Normal"/> in every other.
+    /// Gets the visual states the annotation has its own look in, <see cref="PdfAnnotationVisualStateKind.Normal"/>
+    /// always among them. It looks as in <see cref="PdfAnnotationVisualStateKind.Normal"/> in every other. By default
+    /// the states of the appearance streams.
     /// </summary>
-    public PdfAnnotationVisualStateKind SupportedStates => ContentStates | EffectStates;
-
-    /// <summary>
-    /// Gets the visual states the content differs in, <see cref="PdfAnnotationVisualStateKind.Normal"/> always among
-    /// them. By default those of the appearance streams, or <see cref="FallbackStates"/> when there is none to draw.
-    /// </summary>
-    protected virtual PdfAnnotationVisualStateKind ContentStates
-    {
-        get
-        {
-            PdfAnnotationVisualStateKind states = Appearance?.GetSupportedStates(AppearanceState) ?? PdfAnnotationVisualStateKind.None;
-
-            if (states == PdfAnnotationVisualStateKind.None)
-            {
-                states = FallbackStates;
-            }
-
-            return states | PdfAnnotationVisualStateKind.Normal;
-        }
-    }
-
-    /// <summary>
-    /// Gets the visual states the fallback content differs in. By default only
-    /// <see cref="PdfAnnotationVisualStateKind.Normal"/>.
-    /// </summary>
-    protected virtual PdfAnnotationVisualStateKind FallbackStates => PdfAnnotationVisualStateKind.Normal;
-
-    /// <summary>
-    /// Gets the visual states <see cref="RenderEffect"/> draws something in. By default none.
-    /// </summary>
-    protected virtual PdfAnnotationVisualStateKind EffectStates => PdfAnnotationVisualStateKind.None;
+    public virtual PdfAnnotationVisualStateKind SupportedStates
+        => (Appearance?.GetSupportedStates(AppearanceState) ?? PdfAnnotationVisualStateKind.None) | PdfAnnotationVisualStateKind.Normal;
 
     /// <summary>
     /// Gets the annotation's contents, which is typically the text displayed
@@ -302,16 +274,6 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
         IPdfExecutionObserver observer);
 
     /// <summary>
-    /// Renders the effect of <paramref name="visualStateKind"/>, one of <see cref="EffectStates"/>, over the content of
-    /// the annotation when it has none of its own for that state. By default nothing.
-    /// </summary>
-    /// <param name="processor">The command processor to emit commands to.</param>
-    /// <param name="visualStateKind">The visual state to render the effect of.</param>
-    internal virtual void RenderEffect(IPdfCommandProcessor processor, PdfAnnotationVisualStateKind visualStateKind)
-    {
-    }
-
-    /// <summary>
     /// Creates the paint the fallback content is composited onto the page with as a group, or null to draw it
     /// directly. By default it carries <see cref="Opacity"/> and <see cref="BlendMode"/>.
     /// </summary>
@@ -363,24 +325,14 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        bool hasOwnContent = (ContentStates & visualStateKind) != 0;
-        PdfAnnotationVisualStateKind contentState = hasOwnContent ? visualStateKind : PdfAnnotationVisualStateKind.Normal;
-
         processor.Process(SaveStateCommand.Instance);
-
-        DrawContent(processor, page, contentState, renderer, renderingParameters, observer);
-
-        if (!hasOwnContent && (EffectStates & visualStateKind) != 0)
-        {
-            RenderEffect(processor, visualStateKind);
-        }
-
+        DrawContent(processor, page, visualStateKind, renderer, renderingParameters, observer);
         processor.Process(RestoreStateCommand.Instance);
     }
 
     /// <summary>
-    /// Draws the content in one of <see cref="ContentStates"/>, without its effect. By default the appearance stream, or
-    /// the fallback when there is none to draw.
+    /// Draws the annotation in <paramref name="visualStateKind"/>. By default the appearance stream, or the fallback when
+    /// there is none to draw.
     /// </summary>
     private protected virtual void DrawContent(
         IPdfCommandProcessor processor,
@@ -392,7 +344,7 @@ public abstract class PdfAnnotation : IPdfAssociatedFilesHost
     {
         var appearanceRendered = false;
 
-        if (Appearance != null && Appearance.GetSupportedStates(AppearanceState) != PdfAnnotationVisualStateKind.None)
+        if (Appearance != null && Appearance.HasForm(AppearanceState))
         {
             processor.ClipRectangle(Rectangle);
 

@@ -81,4 +81,24 @@ public abstract class PdfMarkupAnnotation : PdfAnnotation
     /// Intent of the markup annotation (/IT). Default <see cref="PdfAnnotationIntent.None"/>.
     /// </summary>
     public PdfAnnotationIntent Intent { get; }
+
+    /// <inheritdoc />
+    public override PdfAnnotationVisualStateKind SupportedStates
+    {
+        get
+        {
+            if (Appearance != null && Appearance.HasForm(AppearanceState))
+            {
+                return base.SupportedStates;
+            }
+
+            return GetFallbackStates() | PdfAnnotationVisualStateKind.Normal;
+        }
+    }
+
+    /// <summary>
+    /// Returns the visual states the annotation has its own look in when there is no appearance stream to draw. By
+    /// default only <see cref="PdfAnnotationVisualStateKind.Normal"/>.
+    /// </summary>
+    protected virtual PdfAnnotationVisualStateKind GetFallbackStates() => PdfAnnotationVisualStateKind.Normal;
 }

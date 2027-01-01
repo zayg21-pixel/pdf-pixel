@@ -89,6 +89,25 @@ internal sealed class PdfFieldBox
         processor.ClipPath(PdfAnnotationGeometry.CreateRectanglePath(ContentBox, clipStyle));
     }
 
+    /// <summary>
+    /// Inverts the colors under the border, under one of width 1 when the border has no width.
+    /// </summary>
+    public void InvertBorder(IPdfCommandProcessor processor)
+    {
+        PdfAnnotationBorderStyle outlineStyle = _borderStyle;
+
+        if (_borderStyle.StrokeStyle.LineWidth <= 0f)
+        {
+            outlineStyle = new PdfAnnotationBorderStyle(
+                _borderStyle.StyleType,
+                new PdfStrokeStyle(),
+                _borderStyle.HorizontalCornerRadius,
+                _borderStyle.VerticalCornerRadius);
+        }
+
+        PdfAppearanceRenderer.DrawBorder(processor, _rectangle, outlineStyle, borderEffect: default, PdfAnnotationPaintFactory.CreateInvertFillPaint());
+    }
+
     private static PdfAnnotationBorderStyle GetBoxBorderStyle(PdfAnnotationBorderStyle? borderStyle)
     {
         if (borderStyle != null && (borderStyle.HasRoundedCorners || borderStyle.StyleType == PdfAnnotationBorderStyleType.Underline))

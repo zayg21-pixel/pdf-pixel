@@ -28,9 +28,6 @@ public class PdfCaretAnnotation : PdfMarkupAnnotation
         MarkRectangle = ApplyRectDifferences(Rectangle, RectangleDifferences);
     }
 
-    /// <inheritdoc />
-    protected override PdfAnnotationVisualStateKind FallbackStates => PdfAnnotationGraphics.GetAnnotationIcon(Symbol.ToString()).SupportedStates;
-
     /// <summary>
     /// Gets the symbol associated with this caret annotation.
     /// </summary>
@@ -55,6 +52,9 @@ public class PdfCaretAnnotation : PdfMarkupAnnotation
     /// <param name="tolerance">Distance the hover area reaches beyond what is drawn.</param>
     internal override PdfPath GetHoverPath(float tolerance)
         => PdfAnnotationGeometry.CreateRectanglePath(MarkRectangle.Inflate(tolerance), borderStyle: null);
+
+    /// <inheritdoc />
+    protected override PdfAnnotationVisualStateKind GetFallbackStates() => PdfAnnotationGraphics.GetAnnotationIcon(Symbol.ToString()).SupportedStates;
 
     internal override void RenderFallback(
         IPdfCommandProcessor processor,

@@ -1,7 +1,9 @@
 using PdfPixel.Actions;
+using PdfPixel.Annotations.Rendering;
 using PdfPixel.Commands;
 using PdfPixel.Forms;
 using PdfPixel.Forms.Rendering;
+using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Rendering;
@@ -13,6 +15,8 @@ namespace PdfPixel.Annotations;
 /// </summary>
 public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
 {
+    private const float PushDistance = 1f;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="PdfWidgetAnnotation"/> class.
     /// </summary>
@@ -22,10 +26,20 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
     {
         PdfDictionary dictionary = annotationObject.Dictionary;
 
-        HighlightMode = dictionary.GetNameOrDefault(PdfTokens.HighlightModeKey).AsEnum<PdfWidgetHighlightMode>();
         AppearanceCharacteristics = PdfAppearanceCharacteristics.FromDictionary(dictionary.GetDictionary(PdfTokens.AppearanceCharacteristicsKey));
         Action = PdfAction.GetAction(dictionary, PdfTokens.AKey);
         Field = PdfFormField.GetWidgetField(dictionary, annotationObject.Reference);
+
+        PdfString? highlightMode = dictionary.GetName(PdfTokens.HighlightModeKey);
+
+        if (highlightMode != null)
+        {
+            HighlightMode = highlightMode.Value.AsEnum<PdfWidgetHighlightMode>();
+        }
+        else
+        {
+            HighlightMode = Field?.DefaultHighlightMode ?? PdfWidgetHighlightMode.None;
+        }
     }
 
     /// <summary>
@@ -39,42 +53,42 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
     public override PdfString? AppearanceState => base.AppearanceState ?? Field?.GetAppearanceState(this);
 
     /// <summary>
-    /// Gets the highlighting mode (/H).
+    /// Gets the highlighting mode (/H). When it is absent, <see cref="PdfWidgetHighlightMode.Invert"/> for a push button and
+    /// <see cref="PdfWidgetHighlightMode.None"/> for every other field.
     /// </summary>
     public PdfWidgetHighlightMode HighlightMode { get; }
 
-    // TODO: draw the invert and outline highlighting modes, and push without a down appearance.
     /// <summary>
-    /// Gets the visual states the content differs in, <see cref="PdfAnnotationVisualStateKind.Down"/> only with
-    /// <see cref="PdfWidgetHighlightMode.Push"/> and <see cref="PdfWidgetHighlightMode.Toggle"/>: every other
-    /// highlighting mode overrides the down appearance.
+    /// Gets the bounds of everything the widget draws: the rectangle, and where it moves to while pushed.
     /// </summary>
-    protected override PdfAnnotationVisualStateKind ContentStates
+    public override PdfRectangle ContentBounds
     {
         get
         {
-            PdfAnnotationVisualStateKind states;
-
-            if (NeedsFallback())
-            {
-                states = FallbackStates | PdfAnnotationVisualStateKind.Normal;
-            }
-            else
-            {
-                states = base.ContentStates;
-            }
-
             if (HighlightMode != PdfWidgetHighlightMode.Push && HighlightMode != PdfWidgetHighlightMode.Toggle)
             {
-                states &= ~PdfAnnotationVisualStateKind.Down;
+                return Rectangle;
+            }
+
+            return new PdfRectangle(Rectangle.Left, Rectangle.Top - PushDistance, Rectangle.Right + PushDistance, Rectangle.Bottom);
+        }
+    }
+
+    /// <inheritdoc />
+    public override PdfAnnotationVisualStateKind SupportedStates
+    {
+        get
+        {
+            PdfAnnotationVisualStateKind states = GetAppearanceStates();
+
+            if (GetPressedEffect() != PdfWidgetHighlightMode.None)
+            {
+                states |= PdfAnnotationVisualStateKind.Down;
             }
 
             return states;
         }
     }
-
-    /// <inheritdoc />
-    protected override PdfAnnotationVisualStateKind FallbackStates => Field?.GetFallbackStates(this) ?? PdfAnnotationVisualStateKind.Normal;
 
     /// <summary>
     /// Gets the appearance characteristics, or <see langword="null"/> when absent.
@@ -85,8 +99,8 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
     public PdfAction? Action { get; }
 
     /// <summary>
-    /// Draws the appearance stream, or the fallback when there is none to draw or the field needs its appearances
-    /// constructed.
+    /// Draws the widget, with the effect of <see cref="HighlightMode"/> while it is pressed and has no appearance of its
+    /// own for it.
     /// </summary>
     private protected override void DrawContent(
         IPdfCommandProcessor processor,
@@ -96,13 +110,54 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        if (NeedsFallback())
+        var appearanceKind = PdfAnnotationVisualStateKind.Normal;
+        var effect = PdfWidgetHighlightMode.None;
+
+        if ((GetAppearanceStates() & visualStateKind) != 0)
         {
-            DrawFallbackContent(processor, page, visualStateKind, renderer, renderingParameters, observer);
+            appearanceKind = visualStateKind;
         }
-        else
+        else if (visualStateKind == PdfAnnotationVisualStateKind.Down)
         {
-            base.DrawContent(processor, page, visualStateKind, renderer, renderingParameters, observer);
+            effect = GetPressedEffect();
+        }
+
+        switch (effect)
+        {
+            case PdfWidgetHighlightMode.None:
+            {
+                DrawAppearance(processor, page, appearanceKind, renderer, renderingParameters, observer);
+                break;
+            }
+            case PdfWidgetHighlightMode.Invert:
+            {
+                PdfPath area = PdfAnnotationGeometry.CreateRectanglePath(Rectangle, borderStyle: null);
+
+                DrawAppearance(processor, page, appearanceKind, renderer, renderingParameters, observer);
+                SetAppearanceMask(processor, page, appearanceKind, renderer, renderingParameters, observer);
+                processor.Process(new DrawPathCommand(area, PdfAnnotationPaintFactory.CreateInvertFillPaint()));
+                processor.Process(ClearSoftMaskCommand.Instance);
+                break;
+            }
+            case PdfWidgetHighlightMode.Outline:
+            {
+                PdfFieldBox box = Field?.CreateBox(this) ?? new PdfFieldBox(this);
+
+                DrawAppearance(processor, page, appearanceKind, renderer, renderingParameters, observer);
+                SetAppearanceMask(processor, page, appearanceKind, renderer, renderingParameters, observer);
+                box.InvertBorder(processor);
+                processor.Process(ClearSoftMaskCommand.Instance);
+                break;
+            }
+            case PdfWidgetHighlightMode.Push:
+            case PdfWidgetHighlightMode.Toggle:
+            {
+                processor.Process(SaveStateCommand.Instance);
+                processor.Process(new ConcatMatrixCommand(PdfMatrix.CreateTranslation(PushDistance, -PushDistance)));
+                DrawAppearance(processor, page, appearanceKind, renderer, renderingParameters, observer);
+                processor.Process(RestoreStateCommand.Instance);
+                break;
+            }
         }
     }
 
@@ -125,5 +180,82 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
         }
     }
 
-    private bool NeedsFallback() => Field?.NeedsAppearance ?? false;
+    /// <summary>
+    /// Draws the appearance stream, or the fallback when there is none to draw or the field needs its appearances
+    /// constructed.
+    /// </summary>
+    private void DrawAppearance(
+        IPdfCommandProcessor processor,
+        IPdfPageInternal page,
+        PdfAnnotationVisualStateKind visualStateKind,
+        PdfRenderer renderer,
+        PdfRenderingParameters renderingParameters,
+        IPdfExecutionObserver observer)
+    {
+        if (NeedsFallback())
+        {
+            DrawFallbackContent(processor, page, visualStateKind, renderer, renderingParameters, observer);
+        }
+        else
+        {
+            base.DrawContent(processor, page, visualStateKind, renderer, renderingParameters, observer);
+        }
+    }
+
+    /// <summary>
+    /// Limits what is drawn next to the area the appearance covers, until the soft mask is cleared.
+    /// </summary>
+    private void SetAppearanceMask(
+        IPdfCommandProcessor processor,
+        IPdfPageInternal page,
+        PdfAnnotationVisualStateKind visualStateKind,
+        PdfRenderer renderer,
+        PdfRenderingParameters renderingParameters,
+        IPdfExecutionObserver observer)
+    {
+        PdfCommandRecorder mask = new();
+        DrawAppearance(mask, page, visualStateKind, renderer, renderingParameters, observer);
+        PdfAnnotationGraphics.SetAlphaMask(processor, ContentBounds, mask);
+    }
+
+    /// <summary>
+    /// Returns the visual states the widget has an appearance of its own for. Every highlighting mode but
+    /// <see cref="PdfWidgetHighlightMode.Push"/> and <see cref="PdfWidgetHighlightMode.Toggle"/> overrides the down one.
+    /// </summary>
+    private PdfAnnotationVisualStateKind GetAppearanceStates()
+    {
+        PdfAnnotationVisualStateKind states = base.SupportedStates;
+
+        if (NeedsFallback())
+        {
+            states = (Field?.GetFallbackStates(this) ?? PdfAnnotationVisualStateKind.Normal) | PdfAnnotationVisualStateKind.Normal;
+        }
+
+        if (HighlightMode != PdfWidgetHighlightMode.Push && HighlightMode != PdfWidgetHighlightMode.Toggle)
+        {
+            states &= ~PdfAnnotationVisualStateKind.Down;
+        }
+
+        return states;
+    }
+
+    /// <summary>
+    /// Returns <see cref="HighlightMode"/>, or <see cref="PdfWidgetHighlightMode.None"/> when the field has no effect.
+    /// </summary>
+    private PdfWidgetHighlightMode GetPressedEffect()
+    {
+        if (Field == null || !Field.HasPressedEffect)
+        {
+            return PdfWidgetHighlightMode.None;
+        }
+
+        return HighlightMode;
+    }
+
+    private bool NeedsFallback()
+    {
+        return Appearance == null
+            || !Appearance.HasForm(AppearanceState)
+            || (Field?.NeedsAppearance ?? false);
+    }
 }

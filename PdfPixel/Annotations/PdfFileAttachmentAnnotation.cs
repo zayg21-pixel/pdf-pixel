@@ -32,9 +32,6 @@ public class PdfFileAttachmentAnnotation : PdfMarkupAnnotation, IPdfActivationAc
         }
     }
 
-    /// <inheritdoc />
-    protected override PdfAnnotationVisualStateKind FallbackStates => PdfAnnotationGraphics.GetAnnotationIcon(GetIconName()).SupportedStates;
-
     /// <summary>
     /// File specification of the attached file (FS), or <see langword="null"/> when absent.
     /// </summary>
@@ -49,6 +46,9 @@ public class PdfFileAttachmentAnnotation : PdfMarkupAnnotation, IPdfActivationAc
     /// The icon type that should be used to display this file attachment.
     /// </summary>
     public PdfFileAttachmentIcon Icon { get; }
+
+    /// <inheritdoc />
+    protected override PdfAnnotationVisualStateKind GetFallbackStates() => PdfAnnotationGraphics.GetAnnotationIcon(GetIconName()).SupportedStates;
 
     internal override void RenderFallback(
         IPdfCommandProcessor processor,

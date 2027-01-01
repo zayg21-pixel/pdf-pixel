@@ -256,8 +256,13 @@ public static class PdfPathExtensions
     /// Adds an elliptical arc around <paramref name="center"/> as cubic segments, continuing from the current point,
     /// which is the point at <paramref name="startAngleDegrees"/>. Angles follow <see cref="AddArc"/>.
     /// </summary>
-    internal static void ArcTo(this PdfPathBuilder path, Vector2 center, float radiusX, float radiusY, float startAngleDegrees, float sweepAngleDegrees)
+    public static void ArcTo(this PdfPathBuilder path, Vector2 center, float radiusX, float radiusY, float startAngleDegrees, float sweepAngleDegrees)
     {
+        if (path == null)
+        {
+            throw new ArgumentNullException(nameof(path));
+        }
+
         var pieceCount = (int)MathF.Ceiling(MathF.Abs(sweepAngleDegrees) / 90f);
         float pieceSweep = sweepAngleDegrees / pieceCount;
         Vector2 radius = new(radiusX, radiusY);

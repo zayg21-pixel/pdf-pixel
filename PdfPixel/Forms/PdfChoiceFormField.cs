@@ -41,6 +41,9 @@ public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfStri
     public int TopIndex { get; }
 
     /// <inheritdoc />
+    internal override bool HasPressedEffect => true;
+
+    /// <inheritdoc />
     internal override void RenderFallback(
         IPdfCommandProcessor processor,
         IPdfPageInternal page,

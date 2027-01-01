@@ -91,7 +91,7 @@ public class PdfRedactAnnotation : PdfMarkupAnnotation
     public PdfTextAlignment TextAlignment { get; }
 
     /// <inheritdoc />
-    protected override PdfAnnotationVisualStateKind FallbackStates
+    protected override PdfAnnotationVisualStateKind GetFallbackStates()
         => PdfAnnotationVisualStateKind.Normal | PdfAnnotationVisualStateKind.Rollover | PdfAnnotationVisualStateKind.Down;
 
     /// <summary>

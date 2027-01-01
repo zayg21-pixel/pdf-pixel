@@ -50,9 +50,6 @@ public class PdfTextAnnotation : PdfMarkupAnnotation
     /// </summary>
     public PdfTextAnnotationIcon Icon { get; }
 
-    /// <inheritdoc />
-    protected override PdfAnnotationVisualStateKind FallbackStates => GetIconDefinitions().SupportedStates;
-
     /// <summary>
     /// Gets the icon rectangle grown by <paramref name="tolerance"/>.
     /// </summary>
@@ -69,6 +66,9 @@ public class PdfTextAnnotation : PdfMarkupAnnotation
     /// Gets the state value corresponding to the state model.
     /// </summary>
     public PdfString? State { get; }
+
+    /// <inheritdoc />
+    protected override PdfAnnotationVisualStateKind GetFallbackStates() => GetIconDefinitions().SupportedStates;
 
     internal override void RenderFallback(
         IPdfCommandProcessor processor,

@@ -85,7 +85,8 @@ endobj
       326 0 R 327 0 R 328 0 R 330 0 R 331 0 R 332 0 R 333 0 R 334 0 R 335 0 R 337 0 R
       338 0 R 339 0 R 340 0 R 341 0 R 342 0 R 344 0 R 345 0 R 346 0 R 347 0 R 348 0 R
       349 0 R 351 0 R 354 0 R 355 0 R 356 0 R 357 0 R 358 0 R 361 0 R 363 0 R 365 0 R
-      368 0 R 370 0 R 371 0 R 372 0 R 373 0 R 374 0 R 375 0 R 376 0 R
+      368 0 R 370 0 R 371 0 R 372 0 R 373 0 R 374 0 R 375 0 R 376 0 R 385 0 R 386 0 R 387 0 R 388 0 R 389 0 R 390 0 R
+      391 0 R 392 0 R 393 0 R 394 0 R
    ] >>
 endobj
 
@@ -677,6 +678,27 @@ endobj
    /FT /Btn /V /Off /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] >> /AP << /N << /Yes 20 0 R /Off 24 0 R >> >> >>
 endobj
 
+385 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 282 660 312]
+   /T (Check box - H I)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] >> /H /I >>
+endobj
+
+386 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 182 60 212]
+   /T (Check box - H O)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] >> /H /O >>
+endobj
+
+387 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 182 260 212]
+   /T (Check box - H P)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] >> /H /P >>
+endobj
+
 107 0 obj
 << /Type /Page /Parent 9 0 R /MediaBox [0 0 840 840] /Contents 108 0 R
    /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >>
@@ -684,12 +706,12 @@ endobj
       71 0 R 72 0 R 73 0 R 74 0 R 75 0 R 76 0 R 77 0 R 78 0 R 79 0 R 80 0 R
       81 0 R 82 0 R 83 0 R 84 0 R 85 0 R 86 0 R 87 0 R 88 0 R 89 0 R 90 0 R
       91 0 R 92 0 R 93 0 R 94 0 R 95 0 R 96 0 R 97 0 R 98 0 R 99 0 R 100 0 R
-      101 0 R 102 0 R 103 0 R 105 0 R 106 0 R 380 0 R 381 0 R
+      101 0 R 102 0 R 103 0 R 105 0 R 106 0 R 380 0 R 381 0 R 385 0 R 386 0 R 387 0 R
    ] >>
 endobj
 
 108 0 obj
-<<  /Length 2918 >>
+<<  /Length 3221 >>
 stream
 0.85 G 0.5 w
 20 20 m 20 820 l S
@@ -730,6 +752,9 @@ BT 0.35 g /F2 7 Tf 8 TL 630 343 Td (Appearance for the on state only, off) Tj /F
 BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (Appearance for the on state only, on) Tj /F1 6.5 Tf T* (The green stream of the state, no check mark.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 230 243 Td (Two widgets, one value) Tj /F1 6.5 Tf T* (Left on, right off: one field with V /Left.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 430 243 Td (Two appearances, no AS) Tj /F1 6.5 Tf T* (Left on, green; right off, red. V selects the) Tj T* (appearance.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 243 Td (H I) Tj /F1 6.5 Tf T* (Everything it draws inverted while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 143 Td (H O) Tj /F1 6.5 Tf T* (Border inverted while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 143 Td (H P) Tj /F1 6.5 Tf T* (Looks pushed in while pressed.) Tj ET
 endstream
 endobj
 
@@ -1182,6 +1207,27 @@ endobj
    /MK << /BC [0 0 0] /BG [1 1 1] >> /AP << /N << /Two 20 0 R /Off 24 0 R >> >> >>
 endobj
 
+388 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 282 460 312]
+   /T (Radio button - H I)
+   /FT /Btn /Ff 49152 /V /One /AS /One /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] >> /H /I >>
+endobj
+
+389 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 282 660 312]
+   /T (Radio button - H O)
+   /FT /Btn /Ff 49152 /V /One /AS /One /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] >> /H /O >>
+endobj
+
+390 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 182 60 212]
+   /T (Radio button - H P)
+   /FT /Btn /Ff 49152 /V /One /AS /One /DA (/ZaDb 0 Tf 0 g) /MK << /BC [0 0 0] /BG [1 1 1] >> /H /P >>
+endobj
+
 173 0 obj
 << /Type /Page /Parent 9 0 R /MediaBox [0 0 840 840] /Contents 174 0 R
    /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >>
@@ -1190,12 +1236,12 @@ endobj
       125 0 R 126 0 R 128 0 R 129 0 R 131 0 R 132 0 R 134 0 R 135 0 R 137 0 R 138 0 R
       140 0 R 141 0 R 143 0 R 144 0 R 146 0 R 147 0 R 149 0 R 150 0 R 152 0 R 153 0 R
       155 0 R 156 0 R 158 0 R 159 0 R 161 0 R 162 0 R 163 0 R 165 0 R 166 0 R 167 0 R
-      169 0 R 170 0 R 172 0 R 383 0 R 384 0 R
+      169 0 R 170 0 R 172 0 R 383 0 R 384 0 R 388 0 R 389 0 R 390 0 R
    ] >>
 endobj
 
 174 0 obj
-<<  /Length 2939 >>
+<<  /Length 3257 >>
 stream
 0.85 G 0.5 w
 20 20 m 20 820 l S
@@ -1235,6 +1281,9 @@ BT 0.35 g /F2 7 Tf 8 TL 430 343 Td (In unison) Tj /F1 6.5 Tf T* (First and secon
 BT 0.35 g /F2 7 Tf 8 TL 630 343 Td (Nothing selected) Tj /F1 6.5 Tf T* (Both off.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (Appearance for the on state only, off) Tj /F1 6.5 Tf T* (Check: nothing, or an empty circle.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 230 243 Td (Two appearances, no AS) Tj /F1 6.5 Tf T* (Left on, green; right off, red. V selects the) Tj T* (appearance.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 243 Td (H I) Tj /F1 6.5 Tf T* (The circle inverted while pressed, not the page around it.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 243 Td (H O) Tj /F1 6.5 Tf T* (Border inverted while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 143 Td (H P) Tj /F1 6.5 Tf T* (Looks pushed in while pressed.) Tj ET
 endstream
 endobj
 
@@ -1914,17 +1963,31 @@ endobj
    /FT /Ch /Ff 131072 /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /V (Banana) /DA (/Helv 12 Tf 0 g) >>
 endobj
 
+391 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 488 410 512]
+   /T (Combo box - H I)
+   /FT /Ch /Ff 131072 /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /V (Banana) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /H /I >>
+endobj
+
+392 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 488 610 512]
+   /T (Combo box - H P)
+   /FT /Ch /Ff 131072 /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /V (Banana) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /H /P >>
+endobj
+
 255 0 obj
 << /Type /Page /Parent 9 0 R /MediaBox [0 0 840 840] /Contents 256 0 R
    /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >>
    /Annots [
       242 0 R 243 0 R 244 0 R 245 0 R 246 0 R 247 0 R 248 0 R 249 0 R 250 0 R 251 0 R
-      252 0 R 253 0 R 254 0 R
+      252 0 R 253 0 R 254 0 R 391 0 R 392 0 R
    ] >>
 endobj
 
 256 0 obj
-<<  /Length 1569 >>
+<<  /Length 1776 >>
 stream
 0.85 G 0.5 w
 20 20 m 20 820 l S
@@ -1955,6 +2018,8 @@ BT 0.35 g /F2 7 Tf 8 TL 230 543 Td (UTF-16 option) Tj /F1 6.5 Tf T* (Greek text,
 BT 0.35 g /F2 7 Tf 8 TL 430 543 Td (Beveled) Tj /F1 6.5 Tf T* (The text starts after the bevel.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 630 543 Td (Inset) Tj /F1 6.5 Tf T* (The text starts after the inset.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (No MK) Tj /F1 6.5 Tf T* (Text only.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 443 Td (H I) Tj /F1 6.5 Tf T* (Everything it draws inverted while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 443 Td (H P) Tj /F1 6.5 Tf T* (Looks pushed in while pressed.) Tj ET
 endstream
 endobj
 
@@ -2065,17 +2130,24 @@ endobj
    /FT /Ch /Opt [[(x) (First)] [(x) (Second)] [(y) (Third)]] /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /V (x) /I [1] >>
 endobj
 
+393 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 72 810 212]
+   /T (List box - H P)
+   /FT /Ch /Opt [(Apple) (Banana) (Cherry) (Date) (Elderberry) (Fig) (Grape) (Hazelnut)] /V (Banana) /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /H /P >>
+endobj
+
 272 0 obj
 << /Type /Page /Parent 9 0 R /MediaBox [0 0 840 840] /Contents 273 0 R
    /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >>
    /Annots [
       257 0 R 258 0 R 259 0 R 260 0 R 261 0 R 262 0 R 263 0 R 264 0 R 265 0 R 266 0 R
-      267 0 R 268 0 R 269 0 R 270 0 R 271 0 R
+      267 0 R 268 0 R 269 0 R 270 0 R 271 0 R 393 0 R
    ] >>
 endobj
 
 273 0 obj
-<<  /Length 1855 >>
+<<  /Length 1951 >>
 stream
 0.85 G 0.5 w
 20 20 m 20 820 l S
@@ -2104,6 +2176,7 @@ BT 0.35 g /F2 7 Tf 8 TL 630 243 Td (Color and font) Tj /F1 6.5 Tf T* (Red Times 
 BT 0.35 g /F2 7 Tf 8 TL 30 43 Td (Beveled, W 3) Tj /F1 6.5 Tf T* (The options start after the bevel.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 230 43 Td (Inset, W 3) Tj /F1 6.5 Tf T* (The options start after the inset.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 430 43 Td (Same export value twice) Tj /F1 6.5 Tf T* (Only the second option selected, from I.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 43 Td (H P) Tj /F1 6.5 Tf T* (Looks pushed in while pressed.) Tj ET
 endstream
 endobj
 
@@ -2263,18 +2336,34 @@ endobj
    /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Normal) /RC (Over) >> /DA (/Helv 12 Tf 0 g) /H /P /BS << /S /B /W 2 >> >>
 endobj
 
+394 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 282 610 312]
+   /T (Push button - Appearance, H P, no D)
+   /FT /Btn /Ff 65536 /H /P /AP << /N 395 0 R >> >>
+endobj
+
+395 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 180 30] /Resources << /Font << /F1 1 0 R >> >> /Length 105 >>
+stream
+0.6 0.8 1 rg 0 0 180 30 re f
+0 0 0.6 RG 2 w 1 1 178 28 re S
+BT 0 g /F1 12 Tf 10 11 Td (Appearance) Tj ET
+endstream
+endobj
+
 295 0 obj
 << /Type /Page /Parent 9 0 R /MediaBox [0 0 840 840] /Contents 296 0 R
    /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >>
    /Annots [
       274 0 R 275 0 R 276 0 R 277 0 R 278 0 R 279 0 R 280 0 R 281 0 R 282 0 R 283 0 R
       284 0 R 285 0 R 286 0 R 287 0 R 288 0 R 289 0 R 290 0 R 291 0 R 292 0 R 293 0 R
-      294 0 R 379 0 R
+      294 0 R 379 0 R 394 0 R
    ] >>
 endobj
 
 296 0 obj
-<<  /Length 2546 >>
+<<  /Length 2739 >>
 stream
 0.85 G 0.5 w
 20 20 m 20 820 l S
@@ -2304,16 +2393,17 @@ BT 0.35 g /F2 7 Tf 8 TL 30 543 Td (Long caption) Tj /F1 6.5 Tf T* (Check: clippe
 BT 0.35 g /F2 7 Tf 8 TL 230 543 Td (Line break) Tj /F1 6.5 Tf T* (Check: one or two lines.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 430 543 Td (Color and font) Tj /F1 6.5 Tf T* (White Times bold on blue.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 630 543 Td (UTF-16) Tj /F1 6.5 Tf T* (Greek and Cyrillic text, from a fallback font.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (No MK) Tj /F1 6.5 Tf T* (Nothing drawn.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (No MK) Tj /F1 6.5 Tf T* (Nothing drawn, also while pressed: the page stays.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 230 443 Td (Caption without colors) Tj /F1 6.5 Tf T* (Caption only.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 430 443 Td (RC and AC, H P) Tj /F1 6.5 Tf T* (Normal; Over on hover; Down while pressed.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 630 443 Td (H N) Tj /F1 6.5 Tf T* (No change while pressed.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 30 343 Td (H I) Tj /F1 6.5 Tf T* (Colors inverted while pressed.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 230 343 Td (No H) Tj /F1 6.5 Tf T* (The same as H I: Invert is the default.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 343 Td (H I) Tj /F1 6.5 Tf T* (Everything it draws inverted while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 343 Td (No H) Tj /F1 6.5 Tf T* (The same as H I: the default of a push button.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 430 343 Td (H O) Tj /F1 6.5 Tf T* (Border inverted while pressed.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 630 343 Td (H P, no AC) Tj /F1 6.5 Tf T* (Looks pushed in while pressed.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (H T) Tj /F1 6.5 Tf T* (The same as H P.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 230 243 Td (RC, no AC) Tj /F1 6.5 Tf T* (Normal; Over on hover; Normal while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 243 Td (RC, no AC) Tj /F1 6.5 Tf T* (Normal; Over on hover; Normal, pushed in, while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 243 Td (Appearance, H P, no D) Tj /F1 6.5 Tf T* (The appearance, pushed in while pressed.) Tj ET
 endstream
 endobj
 
@@ -2997,7 +3087,7 @@ xref
 0 1
 0000000000 65535 f 
 trailer
-<< /Size 385 /Root 8 0 R >>
+<< /Size 396 /Root 8 0 R >>
 startxref
 0
 %%EOF

@@ -66,6 +66,12 @@ public sealed class PdfAppearanceDictionary
     /// <param name="name">Name of the form where a visual state has several, or null when none is chosen.</param>
     public PdfAnnotationVisualStateKind GetSupportedStates(PdfString? name) => GetForms(name).SupportedStates;
 
+    /// <summary>
+    /// Returns whether any visual state has a form.
+    /// </summary>
+    /// <param name="name">Name of the form where a visual state has several, or null when none is chosen.</param>
+    public bool HasForm(PdfString? name) => GetSupportedStates(name) != PdfAnnotationVisualStateKind.None;
+
     private PdfVisualStateValues<PdfForm?> GetForms(PdfString? name)
         => new(normal: _normal?.GetForm(name), rollover: _rollover?.GetForm(name), down: _down?.GetForm(name));
 }

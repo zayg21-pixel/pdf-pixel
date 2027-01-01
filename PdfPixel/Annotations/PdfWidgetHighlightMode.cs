@@ -9,7 +9,7 @@ namespace PdfPixel.Annotations;
 public enum PdfWidgetHighlightMode
 {
     /// <summary>
-    /// Invert the colors of the annotation rectangle.
+    /// Invert the colors of what the annotation draws, not of the page beneath it.
     /// </summary>
     [PdfEnumValue("I")]
     [PdfEnumDefaultValue]
