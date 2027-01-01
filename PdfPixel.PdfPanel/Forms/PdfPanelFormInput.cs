@@ -168,14 +168,14 @@ internal sealed class PdfPanelFormInput
     }
 
     /// <summary>
-    /// Focuses the text field at <paramref name="startPosition"/> of a drag, which selects text in it. A drag that starts
-    /// elsewhere ends editing, as a click there does.
+    /// Focuses the form field at <paramref name="startPosition"/> of a drag, as a click does. A drag that starts elsewhere
+    /// ends editing.
     /// </summary>
     private void MoveFocusToDrag(in PdfPanelPointerPosition startPosition)
     {
         PdfAnnotationPopup? widget = _annotations.HitTest(startPosition);
 
-        if (widget != null && widget.CanFocus() && widget.PageAnnotation.Content.IsEditableTextWidget())
+        if (widget != null && widget.CanFocus())
         {
             _forms.Focus(widget);
         }
