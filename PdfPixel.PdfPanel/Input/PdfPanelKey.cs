@@ -26,6 +26,11 @@ public enum PdfPanelKey
     Space,
 
     /// <summary>
+    /// Enter key.
+    /// </summary>
+    Enter,
+
+    /// <summary>
     /// Escape key.
     /// </summary>
     Escape,

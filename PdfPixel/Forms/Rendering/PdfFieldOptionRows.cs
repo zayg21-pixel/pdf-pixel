@@ -15,6 +15,9 @@ namespace PdfPixel.Forms.Rendering;
 /// </summary>
 public sealed class PdfFieldOptionRows
 {
+    // A row of which less is visible above the padding is not drawn.
+    private const float MinimumVisibleHeight = 0.1f;
+
     private static readonly PdfPaint SelectionPaint = PdfAnnotationPaintFactory
         .CreatePaint(new PdfColor([26f / 255f, 115f / 255f, 232f / 255f]))
         .WithAlpha(0.25f);
@@ -36,7 +39,7 @@ public sealed class PdfFieldOptionRows
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _area = area;
         _textBox = PdfFieldTextRenderer.GetTextBox(area);
-        RowHeight = style.CreateLayout(string.Empty, style.CreateLayoutOptions(style.Alignment)).LineHeight;
+        RowHeight = GetRowHeight(style);
     }
 
     /// <summary>
@@ -53,6 +56,21 @@ public sealed class PdfFieldOptionRows
     /// Gets the index of the first visible option when the rows are scrolled to their end; 0 when all options fit.
     /// </summary>
     public int MaximumTopIndex => Math.Max(_options.Count - WholeRowCount, 0);
+
+    /// <summary>
+    /// Returns the height of an area that fits <paramref name="rowCount"/> rows.
+    /// </summary>
+    /// <param name="style">The style of the text.</param>
+    /// <param name="rowCount">The number of rows.</param>
+    public static float GetAreaHeight(PdfFieldTextStyle style, int rowCount)
+    {
+        if (style == null)
+        {
+            throw new ArgumentNullException(nameof(style));
+        }
+
+        return (GetRowHeight(style) * rowCount) + (PdfFieldTextRenderer.MaximumPadding * 2f);
+    }
 
     /// <summary>
     /// Returns the index of the option whose row is at <paramref name="point"/>, or <see langword="null"/> when there is
@@ -74,8 +92,20 @@ public sealed class PdfFieldOptionRows
     }
 
     /// <summary>
-    /// Draws the rows from the option at <paramref name="topIndex"/> on, as far as they reach into the area. The last one
-    /// may reach out of it.
+    /// Returns the row of the option at <paramref name="index"/>, across the whole width of the area and maybe out of it.
+    /// </summary>
+    /// <param name="index">The index of the option.</param>
+    /// <param name="topIndex">The index of the first visible option.</param>
+    public PdfRectangle GetRow(int index, int topIndex)
+    {
+        float rowTop = _textBox.Bottom - ((index - Math.Max(topIndex, 0)) * RowHeight);
+
+        return new PdfRectangle(_area.Left, rowTop - RowHeight, _area.Right, rowTop);
+    }
+
+    /// <summary>
+    /// Draws the rows from the option at <paramref name="topIndex"/> on, as far as they reach into the area inside its
+    /// padding. The last one may reach out of it.
     /// </summary>
     /// <param name="processor">The command processor to emit commands to.</param>
     /// <param name="selectedIndices">The indices of the options drawn as selected.</param>
@@ -99,11 +129,14 @@ public sealed class PdfFieldOptionRows
         processor.Process(SaveStateCommand.Instance);
         _style.Apply(processor);
 
-        float rowTop = _textBox.Bottom;
-
-        for (int index = Math.Max(topIndex, 0); index < _options.Count && rowTop > _area.Top; index++)
+        for (int index = Math.Max(topIndex, 0); index < _options.Count; index++)
         {
-            PdfRectangle row = new(_area.Left, rowTop - RowHeight, _area.Right, rowTop);
+            PdfRectangle row = GetRow(index, topIndex);
+
+            if (row.Bottom <= _textBox.Top + MinimumVisibleHeight)
+            {
+                break;
+            }
 
             if (selectedIndices.Contains(index))
             {
@@ -112,10 +145,11 @@ public sealed class PdfFieldOptionRows
 
             PdfTextLayout layout = _style.CreateLayout(PdfFieldTextRenderer.GetOptionText(_options[index]), layoutOptions);
             PdfFieldTextRenderer.DrawLine(processor, _style, layout, new PdfPoint(_textBox.Left, PdfFieldTextRenderer.GetCenteredTop(row, layout)));
-
-            rowTop = row.Top;
         }
 
         processor.Process(RestoreStateCommand.Instance);
     }
+
+    private static float GetRowHeight(PdfFieldTextStyle style)
+        => style.CreateLayout(string.Empty, style.CreateLayoutOptions(style.Alignment)).LineHeight;
 }

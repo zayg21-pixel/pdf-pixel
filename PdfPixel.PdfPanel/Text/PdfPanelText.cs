@@ -367,6 +367,11 @@ public sealed class PdfPanelText
 
     private void OnDragStarted(object? sender, PdfPanelDragEventArgs args)
     {
+        if (args.IsHandled)
+        {
+            return;
+        }
+
         ClearSelection();
 
         PdfPanelPagePoint? anchorPoint = args.StartPosition.PagePoint;

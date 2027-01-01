@@ -11,7 +11,11 @@ namespace PdfPixel.Forms.Rendering;
 /// </summary>
 internal static class PdfFieldTextRenderer
 {
-    private const float MaximumPadding = 2f;
+    /// <summary>
+    /// The padding of a box that is not small.
+    /// </summary>
+    public const float MaximumPadding = 2f;
+
     private const float PaddingFraction = 1f / 8f;
 
     /// <summary>

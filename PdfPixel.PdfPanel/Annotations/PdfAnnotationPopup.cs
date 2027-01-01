@@ -130,10 +130,28 @@ public class PdfAnnotationPopup
     }
 
     /// <summary>
+    /// Returns the matrix from the space the field of a widget is drawn upright in to page space, at the given scale and
+    /// the scale of a zoom of 100%.
+    /// </summary>
+    internal PdfMatrix GetUprightToPageMatrix(float scale, float referenceScale)
+    {
+        PdfMatrix annotationToPage = GetAnnotationToPageMatrix(scale, referenceScale);
+
+        if (PageAnnotation.Content is PdfWidgetAnnotation widget)
+        {
+            return widget.UprightMatrix.PostConcat(annotationToPage);
+        }
+        else
+        {
+            return annotationToPage;
+        }
+    }
+
+    /// <summary>
     /// Returns <paramref name="pdfPoint"/> in the space the annotation is drawn in at the given scale and the scale of a
     /// zoom of 100%.
     /// </summary>
-    internal PdfPoint ToAnnotationPoint(in PdfPoint pdfPoint, float scale, float referenceScale)
+    private PdfPoint ToAnnotationPoint(in PdfPoint pdfPoint, float scale, float referenceScale)
     {
         PdfMatrix displayMatrix = PageAnnotation.Content.GetDisplayMatrix(scale, referenceScale, GetPanelPage().Rotation);
 

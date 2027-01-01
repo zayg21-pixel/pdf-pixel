@@ -108,10 +108,30 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
     }
 
     /// <summary>
-    /// Gets the rectangle the fallback is drawn in before it is turned into <see cref="PdfAnnotation.Rectangle"/> by
+    /// Gets the rectangle the field is drawn in before it is turned into <see cref="PdfAnnotation.Rectangle"/> by
     /// <see cref="PdfAppearanceCharacteristics.Rotation"/>.
     /// </summary>
-    internal PdfRectangle UprightRectangle => UprightMatrix.MapRect(Rectangle);
+    public PdfRectangle UprightRectangle => UprightMatrix.MapRect(Rectangle);
+
+    /// <summary>
+    /// Gets the distance between the rectangle and the content of the field. A beveled or inset border takes twice its
+    /// width, the second time for the band inside its line.
+    /// </summary>
+    public float ContentPadding
+    {
+        get
+        {
+            switch (BorderStyle?.StyleType)
+            {
+                case PdfAnnotationBorderStyleType.Beveled:
+                case PdfAnnotationBorderStyleType.Inset:
+                    return StrokeStyle.LineWidth * 2f;
+
+                default:
+                    return StrokeStyle.LineWidth;
+            }
+        }
+    }
 
     /// <inheritdoc />
     public override PdfAnnotationVisualStateKind SupportedStates
@@ -343,23 +363,6 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
     /// Returns whether the box of the field looks pressed while it is, instead of an effect /H asks for.
     /// </summary>
     private bool HasPressedBox() => HighlightMode == null && Field != null && Field.HasPressedEffect;
-
-    /// <summary>
-    /// Returns the distance between the rectangle and the content of the field. A beveled or inset border takes twice its
-    /// width, the second time for the band <see cref="PdfAppearanceRenderer.DrawBevel"/> draws inside its line.
-    /// </summary>
-    internal float GetContentPadding()
-    {
-        switch (BorderStyle?.StyleType)
-        {
-            case PdfAnnotationBorderStyleType.Beveled:
-            case PdfAnnotationBorderStyleType.Inset:
-                return StrokeStyle.LineWidth * 2f;
-
-            default:
-                return StrokeStyle.LineWidth;
-        }
-    }
 
     /// <summary>
     /// Returns <see cref="HighlightMode"/>, <see langword="null"/> when the widget is tinted instead, or

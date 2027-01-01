@@ -55,8 +55,11 @@ public sealed class PdfPanelContext : IDisposable
         Input = new PdfPanelInput();
         Touch = new PdfPanelTouch(this);
         Graphics = new PdfPanelGraphics(this);
+
+        // Takes the pointer before the annotations it covers.
+        PdfPanelDropDown dropDown = new(this, Input);
         Annotations = new PdfPanelAnnotations(this, document, Input, Graphics);
-        Forms = new PdfPanelForms(this, Document, Input, Annotations, Graphics);
+        Forms = new PdfPanelForms(this, Document, Input, Annotations, dropDown, Graphics);
         Text = new PdfPanelText(Document, Input, Graphics);
         Search = new PdfPanelSearch(this, Text, Document, Graphics);
         Content = new PdfPanelContent(Document, Input, Graphics);

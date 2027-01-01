@@ -71,12 +71,17 @@ internal sealed class PdfPanelListBox
     public bool CanScroll => _rows.MaximumTopIndex > 0;
 
     /// <summary>
+    /// Returns the index of the option at <paramref name="point"/>, or <see langword="null"/> when there is none.
+    /// </summary>
+    public int? GetOptionAt(in PdfPoint point) => _rows.GetOptionAt(point, TopIndex);
+
+    /// <summary>
     /// Selects the option at <paramref name="point"/> as a click with <paramref name="modifiers"/> held does: Shift
     /// selects up to it, and Control adds or removes it.
     /// </summary>
     public void Click(in PdfPoint point, PdfPanelKeyModifiers modifiers)
     {
-        int? index = _rows.GetOptionAt(point, TopIndex);
+        int? index = GetOptionAt(point);
 
         if (index == null)
         {
@@ -95,6 +100,23 @@ internal sealed class PdfPanelListBox
         {
             Select(index.Value);
         }
+    }
+
+    /// <summary>
+    /// Selects the option at <paramref name="point"/> alone, and returns whether there is one.
+    /// </summary>
+    public bool SelectAt(in PdfPoint point)
+    {
+        int? index = GetOptionAt(point);
+
+        if (index == null)
+        {
+            return false;
+        }
+
+        Select(index.Value);
+
+        return true;
     }
 
     /// <summary>
@@ -157,13 +179,20 @@ internal sealed class PdfPanelListBox
     /// Draws the box with the list and, when it can scroll, a scroll bar.
     /// </summary>
     /// <param name="processor">The command processor to emit commands to.</param>
+    /// <param name="pressedIndex">The index of the option that looks pressed, or <see langword="null"/> for none.</param>
     /// <param name="unit">One point at a zoom of 100%.</param>
-    public void Draw(IPdfCommandProcessor processor, float unit)
+    public void Draw(IPdfCommandProcessor processor, int? pressedIndex, float unit)
     {
         _box.Draw(processor, PdfAnnotationVisualStateKind.Normal);
 
         processor.Process(SaveStateCommand.Instance);
         _box.ClipContent(processor);
+
+        if (pressedIndex != null)
+        {
+            _box.DrawPressedArea(processor, _rows.GetRow(pressedIndex.Value, TopIndex));
+        }
+
         _rows.Draw(processor, SelectedIndices, TopIndex);
 
         if (CanScroll)

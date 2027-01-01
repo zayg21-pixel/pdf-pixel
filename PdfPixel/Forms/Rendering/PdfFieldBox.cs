@@ -31,8 +31,24 @@ public sealed class PdfFieldBox
             (widget ?? throw new ArgumentNullException(nameof(widget))).UprightRectangle,
             widget.BorderStyle,
             widget.AppearanceCharacteristics,
-            ignoreBorder ? 0f : widget.GetContentPadding(),
+            ignoreBorder ? 0f : widget.ContentPadding,
             widget.HighlightMode)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a box of an editor, with the border and the background of <paramref name="widget"/> in
+    /// <paramref name="rectangle"/>. It looks pressed the same way whatever highlighting mode the widget has.
+    /// </summary>
+    /// <param name="widget">The widget.</param>
+    /// <param name="rectangle">The outer edge of the border.</param>
+    public PdfFieldBox(PdfWidgetAnnotation widget, in PdfRectangle rectangle)
+        : this(
+            rectangle,
+            (widget ?? throw new ArgumentNullException(nameof(widget))).BorderStyle,
+            widget.AppearanceCharacteristics,
+            widget.ContentPadding,
+            highlightMode: null)
     {
     }
 
@@ -118,6 +134,22 @@ public sealed class PdfFieldBox
                 CreateInsetPath(lineWidth * 2f),
                 invert: isPressed);
         }
+    }
+
+    /// <summary>
+    /// Tints <paramref name="area"/>, a part of the content, the way a pressed box is.
+    /// </summary>
+    /// <param name="processor">The command processor to emit commands to.</param>
+    /// <param name="area">The area that looks pressed.</param>
+    public void DrawPressedArea(IPdfCommandProcessor processor, in PdfRectangle area)
+    {
+        if (processor == null)
+        {
+            throw new ArgumentNullException(nameof(processor));
+        }
+
+        PdfPaint pressedPaint = PdfAnnotationPaintFactory.CreatePressedPaint(_characteristics?.BackgroundColor);
+        processor.Process(new DrawPathCommand(PdfAnnotationGeometry.CreateRectanglePath(area, borderStyle: null), pressedPaint));
     }
 
     /// <summary>

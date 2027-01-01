@@ -199,7 +199,7 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfString?>
             PdfRectangle square = CreateCenteredSquare(widget.UprightRectangle);
             PdfAnnotationBorderStyle roundStyle = PdfAppearanceRenderer.CreateBorderStyle(widget.BorderStyle, square.Width / 2f);
 
-            return new PdfFieldBox(square, roundStyle, widget.AppearanceCharacteristics, widget.GetContentPadding(), widget.HighlightMode);
+            return new PdfFieldBox(square, roundStyle, widget.AppearanceCharacteristics, widget.ContentPadding, widget.HighlightMode);
         }
 
         return base.CreateBox(widget);

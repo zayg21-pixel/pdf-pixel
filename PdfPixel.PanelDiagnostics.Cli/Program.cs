@@ -15,7 +15,7 @@ internal sealed class Program
 
         Argument<FileInfo> scriptArgument = new("script")
         {
-            Description = "Path to the script to replay, one command per line: size <w> <h>, zoom <scale>, fit width|height, scroll <x> <y>, scroll_relative <dx> <dy> (as the mouse wheel does), page <n>, click <x> <y> (in panel pixels), click_field <widget number> <field name> (the widget of the field on the visible pages, counted from 1), point_field <widget number> <field name> (moves the pointer there), hold <modifiers> (control, shift or none, for the next clicks), key <key> (tab, shift+tab, space, escape, up, down), screenshot <png path, relative to the script>, sleep <seconds>, close (closes the document and reports what its memory pool still holds), open <pdf path, relative to the script>."
+            Description = "Path to the script to replay, one command per line: size <w> <h>, zoom <scale>, fit width|height, scroll <x> <y>, scroll_relative <dx> <dy> (as the mouse wheel does), page <n>, click <x> <y> (in panel pixels), click_field <widget number> <field name> (the widget of the field on the visible pages, counted from 1), point_field <widget number> <field name> (moves the pointer there), hold <modifiers> (control, shift or none, for the next clicks), key <key> (tab, shift+tab, space, enter, escape, up, down), screenshot <png path, relative to the script>, sleep <seconds>, close (closes the document and reports what its memory pool still holds), open <pdf path, relative to the script>."
         };
 
         Option<ProfileMode> profileOption = new("--profile")
