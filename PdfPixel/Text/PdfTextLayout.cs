@@ -15,8 +15,6 @@ public sealed class PdfTextLayout
 {
     private const uint SpaceCode = 0x20;
 
-    private static readonly string[] LineBreaks = ["\r\n", "\r", "\n"];
-
     private const int FontSizeSearchSteps = 10;
 
     // Of the font size: text whose size was fitted can exceed its area by a rounding error.
@@ -36,7 +34,7 @@ public sealed class PdfTextLayout
         _text = text;
         Metrics = shaper.Metrics;
 
-        PdfCharacterInfo[][] paragraphs = Array.ConvertAll(text.Split(LineBreaks, StringSplitOptions.None), shaper.Shape);
+        PdfCharacterInfo[][] paragraphs = Array.ConvertAll(PdfTextCharacters.SplitLines(text), shaper.Shape);
 
         BreakLines(paragraphs, FitFontSize(paragraphs, fontSize, options), options);
 
@@ -129,7 +127,7 @@ public sealed class PdfTextLayout
     }
 
     /// <summary>
-    /// Returns the index in the text of the caret place nearest to <paramref name="point"/>.
+    /// Returns the index in the text of the caret place nearest to <paramref name="point"/>, in the line nearest to it.
     /// </summary>
     /// <param name="point">The point, from the top-left corner of the layout, y down; it can be outside of it.</param>
     public int GetTextIndex(in PdfPoint point)
@@ -148,7 +146,13 @@ public sealed class PdfTextLayout
             }
 
             x += advance;
-            textIndex += GetTextLength(glyph.CharacterInfo);
+            textIndex += PdfTextCharacters.GetLength(glyph.CharacterInfo.CharacterCode.Value);
+        }
+
+        // The end of a line that breaks a word is the start of the next line.
+        if (textIndex > line.TextStart && GetLine(textIndex) != line)
+        {
+            return PdfTextCharacters.GetPreviousIndex(_text, textIndex);
         }
 
         return textIndex;
@@ -176,38 +180,6 @@ public sealed class PdfTextLayout
         }
 
         return bounds;
-    }
-
-    /// <summary>
-    /// Returns the index after the character or the line break at <paramref name="textIndex"/>, or the end of the text.
-    /// </summary>
-    /// <param name="textIndex">The index in the text.</param>
-    public int GetNextIndex(int textIndex)
-    {
-        int index = Math.Max(textIndex, 0);
-
-        if (index >= _text.Length)
-        {
-            return _text.Length;
-        }
-
-        return index + GetStepLength(index);
-    }
-
-    /// <summary>
-    /// Returns the index of the character or the line break before <paramref name="textIndex"/>, or the start of the text.
-    /// </summary>
-    /// <param name="textIndex">The index in the text.</param>
-    public int GetPreviousIndex(int textIndex)
-    {
-        int index = Math.Min(textIndex, _text.Length);
-
-        if (index <= 1)
-        {
-            return 0;
-        }
-
-        return (GetStepLength(index - 2) == 2) ? index - 2 : index - 1;
     }
 
     internal ReadOnlySpan<ShapedGlyph> GetGlyphs(PdfTextLine line) => _glyphs.Span.Slice(line.GlyphStart, line.GlyphCount);
@@ -395,10 +367,7 @@ public sealed class PdfTextLayout
         {
             AddLines(paragraph, wrapWidth);
 
-            if (_textPosition < _text.Length)
-            {
-                _textPosition += GetStepLength(_textPosition);
-            }
+            _textPosition = PdfTextCharacters.GetNextIndex(_text, _textPosition);
         }
     }
 
@@ -465,7 +434,7 @@ public sealed class PdfTextLayout
 
             _glyphs.Add(new ShapedGlyph(character, isCharacterStart: true, character.Gid[0], advance, character.XScale, glyphX, 0f));
             x += advance;
-            _textPosition += GetTextLength(character);
+            _textPosition += PdfTextCharacters.GetLength(character.CharacterCode.Value);
         }
 
         float top = _lines.Count * LineHeight;
@@ -522,7 +491,7 @@ public sealed class PdfTextLayout
 
         foreach (ShapedGlyph glyph in GetGlyphs(line))
         {
-            characterEnd += GetTextLength(glyph.CharacterInfo);
+            characterEnd += PdfTextCharacters.GetLength(glyph.CharacterInfo.CharacterCode.Value);
 
             if (characterEnd > textIndex)
             {
@@ -534,23 +503,6 @@ public sealed class PdfTextLayout
 
         return x;
     }
-
-    /// <summary>
-    /// Returns the length of the code point or the line break at <paramref name="textIndex"/>.
-    /// </summary>
-    private int GetStepLength(int textIndex)
-    {
-        if (_text[textIndex] == '\r' && textIndex + 1 < _text.Length && _text[textIndex + 1] == '\n')
-        {
-            return 2;
-        }
-
-        _ = _text.GetCodePoint(textIndex, out int length);
-
-        return length;
-    }
-
-    private static int GetTextLength(in PdfCharacterInfo character) => (character.CharacterCode.Value > char.MaxValue) ? 2 : 1;
 
     private static int FindWordEnd(in ReadOnlySpan<PdfCharacterInfo> paragraph, int start)
     {

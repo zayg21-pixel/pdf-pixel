@@ -4,13 +4,14 @@ using PdfPixel.Commands;
 using PdfPixel.Forms;
 using PdfPixel.Forms.Rendering;
 using PdfPixel.Geometry;
+using PdfPixel.Text;
 using System;
 
 namespace PdfPixel.PdfPanel.Forms;
 
 /// <summary>
-/// A text field of one line while it is edited, with a caret, a selection and a scroll position of its own. Positions are
-/// in the space of the box, whose y axis points up.
+/// A text field while it is edited, with a caret, a selection and a scroll position of its own. Positions are in the space
+/// of the box, whose y axis points up.
 /// </summary>
 internal sealed class PdfPanelTextBox
 {
@@ -18,9 +19,12 @@ internal sealed class PdfPanelTextBox
     private readonly PdfFieldTextContent _content;
     private readonly int? _maximumLength;
     private readonly bool _acceptsOnlyFittingText;
+    private readonly int? _cellCount;
     private int _anchorIndex;
     private int _caretIndex;
-    private float _scrollOffset;
+    private float? _lineMoveX;
+    private float _horizontalOffset;
+    private float _verticalOffset;
 
     /// <summary>
     /// Initializes the text box of <paramref name="field"/> in <paramref name="box"/>, with the caret before
@@ -29,9 +33,11 @@ internal sealed class PdfPanelTextBox
     public PdfPanelTextBox(PdfFieldBox box, PdfFieldTextStyle style, PdfTextFormField field, string text)
     {
         _box = box;
-        _content = new PdfFieldTextContent(style, box.ContentBox) { Text = text };
+        _content = new PdfFieldTextContent(style, box.ContentBox, field) { Text = text };
         _maximumLength = field.MaximumLength;
+        _cellCount = field.CellCount;
         _acceptsOnlyFittingText = (field.Flags & PdfFormFieldFlags.DoNotScroll) != 0;
+        IsMultiline = (field.Flags & PdfFormFieldFlags.Multiline) != 0;
         CaretPaint = style.TextPaint;
     }
 
@@ -39,6 +45,16 @@ internal sealed class PdfPanelTextBox
     /// Text as edited so far.
     /// </summary>
     public string Text => _content.Text;
+
+    /// <summary>
+    /// Whether the text can have several lines.
+    /// </summary>
+    public bool IsMultiline { get; }
+
+    /// <summary>
+    /// Whether the lines take more room than the box has.
+    /// </summary>
+    public bool CanScroll => GetMaximumVerticalOffset() > 0f;
 
     /// <summary>
     /// Paint of the caret, which has the color of the text.
@@ -59,7 +75,7 @@ internal sealed class PdfPanelTextBox
 
         if (_maximumLength != null)
         {
-            enteredText = TakeCharacters(text, _maximumLength.Value - CountCharacters(keptText));
+            enteredText = PdfTextCharacters.Take(text, _maximumLength.Value - PdfTextCharacters.Count(keptText));
         }
 
         if (enteredText.Length == 0)
@@ -86,7 +102,7 @@ internal sealed class PdfPanelTextBox
     {
         if (_anchorIndex == _caretIndex)
         {
-            _caretIndex = isForward ? _content.GetNextIndex(_caretIndex) : _content.GetPreviousIndex(_caretIndex);
+            _caretIndex = GetAdjacentIndex(isForward);
         }
 
         int start = Math.Min(_anchorIndex, _caretIndex);
@@ -113,22 +129,35 @@ internal sealed class PdfPanelTextBox
         }
         else
         {
-            index = isForward ? _content.GetNextIndex(_caretIndex) : _content.GetPreviousIndex(_caretIndex);
+            index = GetAdjacentIndex(isForward);
         }
 
         SetCaret(index, extendsSelection);
     }
 
     /// <summary>
-    /// Moves the caret to the start of the text, or to its end.
+    /// Moves the caret to the start of its line, or to the end.
     /// </summary>
-    public void MoveToEdge(bool isForward, bool extendsSelection) => SetCaret(isForward ? Text.Length : 0, extendsSelection);
+    public void MoveToLineEdge(bool isForward, bool extendsSelection)
+        => SetCaret(isForward ? _content.GetLineEnd(_caretIndex) : _content.GetLineStart(_caretIndex), extendsSelection);
+
+    /// <summary>
+    /// Moves the caret to the next line, or to the previous one. Several moves in a row keep to the horizontal place the
+    /// first one started at.
+    /// </summary>
+    public void MoveLine(bool isForward, bool extendsSelection)
+    {
+        float x = _lineMoveX ?? _content.GetCaretBounds(_caretIndex).Left;
+
+        SetCaret(_content.GetTextIndexInLine(_caretIndex, isForward ? 1 : -1, x), extendsSelection);
+        _lineMoveX = x;
+    }
 
     /// <summary>
     /// Moves the caret to the place nearest to <paramref name="point"/>.
     /// </summary>
     public void MoveTo(in PdfPoint point, bool extendsSelection)
-        => SetCaret(_content.GetTextIndex(new PdfPoint(point.X + _scrollOffset, point.Y)), extendsSelection);
+        => SetCaret(_content.GetTextIndex(new PdfPoint(point.X + _horizontalOffset, point.Y - _verticalOffset)), extendsSelection);
 
     /// <summary>
     /// Selects the whole text, without scrolling to its end.
@@ -137,10 +166,17 @@ internal sealed class PdfPanelTextBox
     {
         _anchorIndex = 0;
         _caretIndex = Text.Length;
+        _lineMoveX = null;
     }
 
     /// <summary>
-    /// Returns the place of the caret, a rectangle without width, or <see langword="null"/> while text is selected.
+    /// Scrolls the lines by <paramref name="distance"/>, positive towards the end.
+    /// </summary>
+    public void ScrollBy(float distance) => _verticalOffset = Math.Max(Math.Min(_verticalOffset + distance, GetMaximumVerticalOffset()), 0f);
+
+    /// <summary>
+    /// Returns the visible place of the caret, a rectangle without width, or <see langword="null"/> while text is selected or
+    /// the caret is scrolled out of the box.
     /// </summary>
     public PdfRectangle? GetCaretBounds()
     {
@@ -150,21 +186,40 @@ internal sealed class PdfPanelTextBox
         }
 
         PdfRectangle bounds = _content.GetCaretBounds(_caretIndex);
-        float x = bounds.Left - _scrollOffset;
+        PdfRectangle contentBox = _box.ContentBox;
+        float top = Math.Max(bounds.Top + _verticalOffset, contentBox.Top);
+        float bottom = Math.Min(bounds.Bottom + _verticalOffset, contentBox.Bottom);
 
-        return new PdfRectangle(x, Math.Max(bounds.Top, _box.ContentBox.Top), x, Math.Min(bounds.Bottom, _box.ContentBox.Bottom));
+        if (top >= bottom)
+        {
+            return null;
+        }
+
+        // Spaces at the end of a wrapped line can reach out of the box.
+        float x = Math.Max(contentBox.Left, Math.Min(bounds.Left - _horizontalOffset, contentBox.Right));
+
+        return new PdfRectangle(x, top, x, bottom);
     }
 
     /// <summary>
-    /// Draws the box and the text, with <paramref name="selectionPaint"/> over the selection.
+    /// Draws the box and the text, with a scroll bar when the lines can scroll.
     /// </summary>
-    public void Draw(IPdfCommandProcessor processor, PdfPaint selectionPaint)
+    /// <param name="processor">The command processor to emit commands to.</param>
+    /// <param name="selectionPaint">The paint drawn over the selection.</param>
+    /// <param name="unit">One point at a zoom of 100%.</param>
+    public void Draw(IPdfCommandProcessor processor, PdfPaint selectionPaint, float unit)
     {
         _box.Draw(processor, PdfAnnotationVisualStateKind.Normal);
 
+        if (_cellCount != null)
+        {
+            _box.DrawCellDividers(processor, _cellCount.Value);
+        }
+
         processor.Process(SaveStateCommand.Instance);
         _box.ClipContent(processor);
-        processor.Process(new ConcatMatrixCommand(PdfMatrix.CreateTranslation(-_scrollOffset, 0f)));
+        processor.Process(SaveStateCommand.Instance);
+        processor.Process(new ConcatMatrixCommand(PdfMatrix.CreateTranslation(-_horizontalOffset, _verticalOffset)));
         _content.Draw(processor);
 
         int start = Math.Min(_anchorIndex, _caretIndex);
@@ -178,11 +233,25 @@ internal sealed class PdfPanelTextBox
         }
 
         processor.Process(RestoreStateCommand.Instance);
+
+        float maximumOffset = GetMaximumVerticalOffset();
+
+        if (maximumOffset > 0f)
+        {
+            float visibleFraction = _content.TextArea.Height / _content.TextBounds.Height;
+            PdfPanelScrollBar.Draw(processor, _box.ContentBox, _verticalOffset / maximumOffset, visibleFraction, unit);
+        }
+
+        processor.Process(RestoreStateCommand.Instance);
     }
+
+    private int GetAdjacentIndex(bool isForward)
+        => isForward ? PdfTextCharacters.GetNextIndex(Text, _caretIndex) : PdfTextCharacters.GetPreviousIndex(Text, _caretIndex);
 
     private void SetCaret(int index, bool extendsSelection)
     {
         _caretIndex = index;
+        _lineMoveX = null;
 
         if (!extendsSelection)
         {
@@ -198,37 +267,22 @@ internal sealed class PdfPanelTextBox
     private void ScrollToCaret()
     {
         PdfRectangle textArea = _content.TextArea;
-        float caretX = _content.GetCaretBounds(_caretIndex).Left;
+        PdfRectangle caret = _content.GetCaretBounds(_caretIndex);
+
+        if (IsMultiline)
+        {
+            _verticalOffset = Math.Max(_verticalOffset, textArea.Top - caret.Top);
+            _verticalOffset = Math.Min(_verticalOffset, textArea.Bottom - caret.Bottom);
+            ScrollBy(0f);
+            return;
+        }
+
         float maximumOffset = Math.Max(_content.TextBounds.Right - textArea.Right, 0f);
 
-        _scrollOffset = Math.Min(_scrollOffset, caretX - textArea.Left);
-        _scrollOffset = Math.Max(_scrollOffset, caretX - textArea.Right);
-        _scrollOffset = Math.Max(Math.Min(_scrollOffset, maximumOffset), 0f);
+        _horizontalOffset = Math.Min(_horizontalOffset, caret.Left - textArea.Left);
+        _horizontalOffset = Math.Max(_horizontalOffset, caret.Left - textArea.Right);
+        _horizontalOffset = Math.Max(Math.Min(_horizontalOffset, maximumOffset), 0f);
     }
 
-    private static int CountCharacters(string text)
-    {
-        int count = 0;
-
-        for (int index = 0; index < text.Length; index += GetCharacterLength(text, index))
-        {
-            count++;
-        }
-
-        return count;
-    }
-
-    private static string TakeCharacters(string text, int count)
-    {
-        int length = 0;
-
-        for (int taken = 0; taken < count && length < text.Length; taken++)
-        {
-            length += GetCharacterLength(text, length);
-        }
-
-        return text.Substring(0, length);
-    }
-
-    private static int GetCharacterLength(string text, int index) => (char.IsSurrogatePair(text, index)) ? 2 : 1;
+    private float GetMaximumVerticalOffset() => IsMultiline ? Math.Max(_content.TextArea.Top - _content.TextBounds.Top, 0f) : 0f;
 }

@@ -77,7 +77,7 @@ public sealed class PdfFieldTextContent
                 throw new ArgumentNullException(nameof(value));
             }
 
-            _text = (_isMultiline || _isPassword) ? value : PdfFieldTextRenderer.JoinLines(value);
+            _text = (_isMultiline || _isPassword) ? value : PdfTextCharacters.JoinLines(value);
             _layout = CreateLayout();
             _origin = GetOrigin();
         }
@@ -89,9 +89,9 @@ public sealed class PdfFieldTextContent
     public bool Fits => _layout.Fits;
 
     /// <summary>
-    /// Gets the part of the area the text has room in, inside the padding.
+    /// Gets the part of the area the text has room in: the cells, or the area inside the padding.
     /// </summary>
-    public PdfRectangle TextArea => _textBox;
+    public PdfRectangle TextArea => (_cellCount != null) ? _area : _textBox;
 
     /// <summary>
     /// Gets the bounds of the lines.
@@ -120,15 +120,46 @@ public sealed class PdfFieldTextContent
     public int GetLineStart(int textIndex) => _layout.GetLine(textIndex).TextStart;
 
     /// <summary>
-    /// Returns the index in the text the line of a caret at <paramref name="textIndex"/> ends at, before the space or the
-    /// line break that follows.
+    /// Returns the index in the text of the last caret place in the line of a caret at <paramref name="textIndex"/>: before
+    /// the space or the line break that follows, or before the last character when the line breaks a word.
     /// </summary>
     /// <param name="textIndex">The index in the text.</param>
     public int GetLineEnd(int textIndex)
     {
         PdfTextLine line = _layout.GetLine(textIndex);
 
-        return line.TextStart + line.TextLength;
+        int lineEnd = line.TextStart + line.TextLength;
+
+        return (_layout.GetLine(lineEnd) == line) ? lineEnd : PdfTextCharacters.GetPreviousIndex(_text, lineEnd);
+    }
+
+    /// <summary>
+    /// Returns the index in the text of the caret place nearest to <paramref name="x"/> in another line.
+    /// </summary>
+    /// <param name="textIndex">The index in the text whose line to start from.</param>
+    /// <param name="lineStep">The number of lines to go down, or up when negative.</param>
+    /// <param name="x">The horizontal place in the area.</param>
+    /// <returns><paramref name="textIndex"/> when there is no such line.</returns>
+    public int GetTextIndexInLine(int textIndex, int lineStep, float x)
+    {
+        PdfTextLine line = _layout.GetLine(textIndex);
+        int lineIndex = 0;
+
+        while (_layout.Lines[lineIndex] != line)
+        {
+            lineIndex++;
+        }
+
+        lineIndex += lineStep;
+
+        if (lineIndex < 0 || lineIndex >= _layout.Lines.Count)
+        {
+            return textIndex;
+        }
+
+        PdfTextLine nextLine = _layout.Lines[lineIndex];
+
+        return GetTextIndex(new PdfPoint(x, _origin.Y - nextLine.Top - (nextLine.Height / 2f)));
     }
 
     /// <summary>
@@ -142,7 +173,13 @@ public sealed class PdfFieldTextContent
     /// Returns the index in the text of the caret place nearest to <paramref name="point"/>.
     /// </summary>
     /// <param name="point">The point, which can be outside of the area.</param>
-    public int GetTextIndex(in PdfPoint point) => _layout.GetTextIndex(new PdfPoint(point.X - _origin.X, _origin.Y - point.Y));
+    public int GetTextIndex(in PdfPoint point)
+    {
+        int textIndex = _layout.GetTextIndex(new PdfPoint(point.X - _origin.X, _origin.Y - point.Y));
+
+        // A password shows a dot for each place in the text, so a character can have two.
+        return (PdfTextCharacters.IsInside(_text, textIndex)) ? textIndex + 1 : textIndex;
+    }
 
     /// <summary>
     /// Returns the areas of a part of the text, one for each line it has characters in.
@@ -160,18 +197,6 @@ public sealed class PdfFieldTextContent
 
         return bounds;
     }
-
-    /// <summary>
-    /// Returns the index after the character or the line break at <paramref name="textIndex"/>, or the end of the text.
-    /// </summary>
-    /// <param name="textIndex">The index in the text.</param>
-    public int GetNextIndex(int textIndex) => _layout.GetNextIndex(textIndex);
-
-    /// <summary>
-    /// Returns the index of the character or the line break before <paramref name="textIndex"/>, or the start of the text.
-    /// </summary>
-    /// <param name="textIndex">The index in the text.</param>
-    public int GetPreviousIndex(int textIndex) => _layout.GetPreviousIndex(textIndex);
 
     /// <summary>
     /// Draws the text, not clipped to the area.

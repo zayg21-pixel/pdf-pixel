@@ -13,6 +13,8 @@ namespace PdfPixel.PdfPanel.Forms;
 /// </summary>
 internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
 {
+    private const string LineBreak = "\n";
+
     private readonly PdfTextFormField _field;
     private readonly PdfPanelTextBox _textBox;
     private string _originalText;
@@ -44,7 +46,8 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
     protected override bool HasChanges => _textBox.Text != _originalText;
 
     /// <summary>
-    /// Shows the caret after input and when it is in another place, and hides it while text is selected.
+    /// Shows the caret after input and when it is in another place, and hides it while text is selected or it is scrolled out
+    /// of the field.
     /// </summary>
     public override void Synchronize()
     {
@@ -71,7 +74,7 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
     }
 
     /// <inheritdoc />
-    public override void Draw(IPdfCommandProcessor processor, float unit) => _textBox.Draw(processor, Context.Text.SelectionPaint);
+    public override void Draw(IPdfCommandProcessor processor, float unit) => _textBox.Draw(processor, Context.Text.SelectionPaint, unit);
 
     /// <inheritdoc />
     public override bool PressKey(PdfPanelKey key, PdfPanelKeyModifiers modifiers)
@@ -92,7 +95,12 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
             }
             case PdfPanelKey.Home or PdfPanelKey.End:
             {
-                _textBox.MoveToEdge(isForward: key == PdfPanelKey.End, extendsSelection: isShiftHeld);
+                _textBox.MoveToLineEdge(isForward: key == PdfPanelKey.End, extendsSelection: isShiftHeld);
+                break;
+            }
+            case PdfPanelKey.Up or PdfPanelKey.Down when _textBox.IsMultiline:
+            {
+                _textBox.MoveLine(isForward: key == PdfPanelKey.Down, extendsSelection: isShiftHeld);
                 break;
             }
             case PdfPanelKey.Backspace:
@@ -104,6 +112,10 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
                 }
 
                 break;
+            }
+            case PdfPanelKey.Enter when _textBox.IsMultiline:
+            {
+                return EnterText(LineBreak);
             }
             case PdfPanelKey.Enter when !isShiftHeld:
             {
@@ -134,11 +146,16 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
         return true;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Selects the text of a single line. Several lines are left alone, as the next character would replace them.
+    /// </summary>
     public override void SelectText()
     {
-        _textBox.SelectAll();
-        Update();
+        if (!_textBox.IsMultiline)
+        {
+            _textBox.SelectAll();
+            Update();
+        }
     }
 
     /// <inheritdoc />
@@ -157,6 +174,16 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
     {
         MoveTo(args.Position, extendsSelection: true);
         args.Cursor = PdfPanelCursor.IBeam;
+    }
+
+    /// <inheritdoc />
+    public override bool CanScrollAt(in PdfPanelPointerPosition position) => _textBox.CanScroll && Contains(position);
+
+    /// <inheritdoc />
+    public override void Scroll(float distance, PdfPanelPointerPosition? pointerPosition)
+    {
+        _textBox.ScrollBy(GetUprightDistance(distance));
+        IsChanged = true;
     }
 
     /// <inheritdoc />

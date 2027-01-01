@@ -113,7 +113,7 @@ internal abstract class PdfPanelFieldEditor
     public virtual bool EnterText(string text) => false;
 
     /// <summary>
-    /// Selects the whole text, if the user can type into the editor.
+    /// Selects the text for typing over it, if the user can type into the editor, after the focus moved to it in tab order.
     /// </summary>
     public virtual void SelectText()
     {

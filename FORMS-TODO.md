@@ -12,17 +12,19 @@ no edit state, and the page can be scrolled while a field is edited.
    - Check separate fields with the same full name: they share one value (12.7.4.2), but editing one does not change the
      others
 2. Text field, in sections
-   1. Editor of multiline, cells and password fields
-   2. Clipboard, and Ctrl+A to select all
-   3. Whole words: double-click selects one, Ctrl+Left and Ctrl+Right move by one, with Shift they select
-   4. Mark for text that does not fit
-   5. Editable combo box: the same editor in place of its value, the options opened by its arrow only; on-screen keyboard
+   1. Clipboard, Ctrl+A to select all, and undo and redo with Ctrl+Z and Ctrl+Y: the text box keeps the history while the
+      field is edited
+   2. Whole words: double-click selects one, Ctrl+Left and Ctrl+Right move by one, with Shift they select; Ctrl+Home
+      and Ctrl+End go to the start and the end of the text
+   3. Mark for text that does not fit
+   4. Editable combo box: the same editor in place of its value, the options opened by its arrow only; on-screen keyboard
       on Android and Web
 
 ## 2. Export and save
 
 3. Export the edited values
 4. Save them into the PDF
+   - Never the value of a password field (Table 231)
    - Object writer
    - Incremental update
    - New appearance streams

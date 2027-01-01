@@ -106,16 +106,13 @@ internal static class PdfAnnotationExtensions
     /// </summary>
     public static bool IsEditableWidget(this PdfAnnotation annotation) => annotation is PdfWidgetAnnotation { Field: not null } && !IsReadOnly(annotation);
 
-    // TODO: the fields of several lines, in cells and for passwords.
     /// <summary>
-    /// Gets whether the annotation is the widget of a text field the user can type into: one of a single line.
+    /// Gets whether the annotation is the widget of a text field the user can type into: any but one that selects a file.
     /// </summary>
     public static bool IsEditableTextWidget(this PdfAnnotation annotation)
     {
-        const PdfFormFieldFlags OtherKinds = PdfFormFieldFlags.Multiline | PdfFormFieldFlags.Password | PdfFormFieldFlags.FileSelect;
-
-        return annotation is PdfWidgetAnnotation { Field: PdfTextFormField { CellCount: null } field }
-            && (field.Flags & OtherKinds) == 0
+        return annotation is PdfWidgetAnnotation { Field: PdfTextFormField field }
+            && (field.Flags & PdfFormFieldFlags.FileSelect) == 0
             && annotation.IsEditableWidget();
     }
 

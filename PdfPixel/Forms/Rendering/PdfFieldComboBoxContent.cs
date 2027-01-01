@@ -2,6 +2,7 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Objects;
+using PdfPixel.Text;
 using System;
 
 namespace PdfPixel.Forms.Rendering;
@@ -117,6 +118,6 @@ public sealed class PdfFieldComboBoxContent
             return PdfFieldTextRenderer.GetOptionText(field.Options[field.SelectedIndices[0]]);
         }
 
-        return (field.Value.Count > 0) ? PdfFieldTextRenderer.JoinLines(field.Value[0].DecodePdfString()) : string.Empty;
+        return (field.Value.Count > 0) ? PdfTextCharacters.JoinLines(field.Value[0].DecodePdfString()) : string.Empty;
     }
 }

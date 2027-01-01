@@ -19,14 +19,9 @@ internal static class PdfFieldTextRenderer
     private const float PaddingFraction = 1f / 8f;
 
     /// <summary>
-    /// Returns <paramref name="text"/> with a space in place of each line break.
-    /// </summary>
-    public static string JoinLines(string text) => text.Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ');
-
-    /// <summary>
     /// Returns the text <paramref name="option"/> shows in one line.
     /// </summary>
-    public static string GetOptionText(PdfChoiceFormFieldOption option) => JoinLines(option.DisplayText.DecodePdfString());
+    public static string GetOptionText(PdfChoiceFormFieldOption option) => PdfTextCharacters.JoinLines(option.DisplayText.DecodePdfString());
 
     /// <summary>
     /// Returns the area inside the padding of <paramref name="contentBox"/>, which is smaller in small boxes.
