@@ -17,7 +17,7 @@ internal sealed class PdfFieldBox
     private readonly PdfRectangle _rectangle;
     private readonly PdfAnnotationBorderStyle _borderStyle;
     private readonly PdfAppearanceCharacteristics? _characteristics;
-    private readonly float _contentInset;
+    private readonly float _contentPadding;
 
     /// <summary>
     /// Initializes the box of <paramref name="widget"/>.
@@ -25,7 +25,7 @@ internal sealed class PdfFieldBox
     /// <param name="widget">The widget.</param>
     /// <param name="ignoreBorder">Whether the content may cover the border.</param>
     public PdfFieldBox(PdfWidgetAnnotation widget, bool ignoreBorder = false)
-        : this(widget.Rectangle, widget.BorderStyle, widget.AppearanceCharacteristics, ignoreBorder)
+        : this(widget.Rectangle, widget.BorderStyle, widget.AppearanceCharacteristics, ignoreBorder ? 0f : widget.GetContentPadding())
     {
     }
 
@@ -35,18 +35,18 @@ internal sealed class PdfFieldBox
     /// <param name="rectangle">The outer edge of the border.</param>
     /// <param name="borderStyle">The border style, or null for a solid border of width 1.</param>
     /// <param name="characteristics">The colors of the box, or null when it is not drawn.</param>
-    /// <param name="ignoreBorder">Whether the content may cover the border.</param>
+    /// <param name="contentPadding">The distance between the outer edge of the border and the content.</param>
     public PdfFieldBox(
         in PdfRectangle rectangle,
         PdfAnnotationBorderStyle? borderStyle,
         PdfAppearanceCharacteristics? characteristics,
-        bool ignoreBorder = false)
+        float contentPadding)
     {
         _rectangle = rectangle;
         _borderStyle = GetBoxBorderStyle(borderStyle);
         _characteristics = characteristics;
-        _contentInset = ignoreBorder ? 0f : _borderStyle.StrokeStyle.LineWidth;
-        ContentBox = rectangle.Inflate(-_contentInset);
+        _contentPadding = contentPadding;
+        ContentBox = rectangle.Inflate(-contentPadding);
     }
 
     /// <summary>
@@ -76,6 +76,9 @@ internal sealed class PdfFieldBox
         if (borderPaint != null)
         {
             PdfAppearanceRenderer.DrawBorder(processor, _rectangle, _borderStyle, borderEffect: default, borderPaint);
+
+            float lineWidth = _borderStyle.StrokeStyle.LineWidth;
+            PdfAppearanceRenderer.DrawBevel(processor, _borderStyle, CreateInsetPath(lineWidth), CreateInsetPath(lineWidth * 2f));
         }
     }
 
@@ -83,11 +86,7 @@ internal sealed class PdfFieldBox
     /// Clips to <see cref="ContentBox"/>, with corners that follow those of the border.
     /// </summary>
     public void ClipContent(IPdfCommandProcessor processor)
-    {
-        PdfAnnotationBorderStyle clipStyle = _borderStyle.WithCornerOffset((_borderStyle.StrokeStyle.LineWidth / 2f) - _contentInset);
-
-        processor.ClipPath(PdfAnnotationGeometry.CreateRectanglePath(ContentBox, clipStyle));
-    }
+        => processor.ClipPath(CreateInsetPath(_contentPadding));
 
     /// <summary>
     /// Inverts the colors under the border, under one of width 1 when the border has no width.
@@ -118,20 +117,31 @@ internal sealed class PdfFieldBox
         return PdfAppearanceRenderer.CreateBorderStyle(borderStyle, DefaultCornerRadius);
     }
 
+    /// <summary>
+    /// Creates the outline <paramref name="distance"/> inside the outer edge of the border, with corners that follow
+    /// those of the border.
+    /// </summary>
+    private PdfPath CreateInsetPath(float distance)
+    {
+        // The radii of the border are those of the middle of its line.
+        PdfAnnotationBorderStyle cornerStyle = _borderStyle.WithCornerOffset((_borderStyle.StrokeStyle.LineWidth / 2f) - distance);
+
+        return PdfAnnotationGeometry.CreateRectanglePath(_rectangle.Inflate(-distance), cornerStyle);
+    }
+
     private PdfPath CreateBackgroundPath(bool hasBorder)
     {
-        PdfAnnotationBorderStyle? cornerStyle = _borderStyle;
-
         if (_borderStyle.StyleType == PdfAnnotationBorderStyleType.Underline)
         {
-            cornerStyle = null;
+            return PdfAnnotationGeometry.CreateRectanglePath(_rectangle, borderStyle: null);
         }
         else if (hasBorder)
         {
-            // The radii of the border are those of the middle of its line.
-            cornerStyle = _borderStyle.WithCornerOffset(_borderStyle.StrokeStyle.LineWidth / 2f);
+            return CreateInsetPath(distance: 0f);
         }
-
-        return PdfAnnotationGeometry.CreateRectanglePath(_rectangle, cornerStyle);
+        else
+        {
+            return PdfAnnotationGeometry.CreateRectanglePath(_rectangle, _borderStyle);
+        }
     }
 }

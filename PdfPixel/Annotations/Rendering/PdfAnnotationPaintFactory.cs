@@ -16,6 +16,9 @@ namespace PdfPixel.Annotations.Rendering;
 /// </summary>
 internal static class PdfAnnotationPaintFactory
 {
+    private const float BevelLightOpacity = 0.7f;
+    private const float BevelShadeOpacity = 0.25f;
+
     /// <summary>
     /// Resolves an annotation color to a fill paint in the device color space its component count selects.
     /// </summary>
@@ -71,6 +74,18 @@ internal static class PdfAnnotationPaintFactory
     /// </summary>
     public static PdfPaint CreateInvertStrokePaint(PdfStrokeStyle strokeStyle)
         => PdfPaintFactory.WithGray(new PdfPaint(strokeStyle), PdfPaintFactory.WhiteGray).WithBlendMode(PdfBlendMode.Difference);
+
+    /// <summary>
+    /// Fill paint that lightens the colors beneath it, for the lit side of a beveled or inset border.
+    /// </summary>
+    public static PdfPaint CreateLightPaint()
+        => PdfPaintFactory.WithGray(new PdfPaint(PdfPaintStyle.Fill), PdfPaintFactory.WhiteGray).WithAlpha(BevelLightOpacity);
+
+    /// <summary>
+    /// Fill paint that darkens the colors beneath it, for the shaded side of a beveled or inset border.
+    /// </summary>
+    public static PdfPaint CreateShadePaint()
+        => PdfPaintFactory.WithGray(new PdfPaint(PdfPaintStyle.Fill), gray: 0f).WithAlpha(BevelShadeOpacity);
 
     /// <summary>
     /// Plain stroke paint using default stroke styling (width 1, Butt cap, Miter join, no dash/border effect).

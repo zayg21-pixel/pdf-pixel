@@ -70,6 +70,27 @@ internal static class PdfAnnotationGeometry
     }
 
     /// <summary>
+    /// Creates the part of <paramref name="box"/> that belongs to the two sides meeting in <paramref name="corner"/>, cut
+    /// from the other two corners at 45 degrees.
+    /// </summary>
+    /// <param name="box">The box.</param>
+    /// <param name="corner">The top-left or the bottom-right corner of the box.</param>
+    public static PdfPath CreateBoxSidesPath(in PdfRectangle box, in PdfPoint corner)
+    {
+        float cutDistance = MathF.Min(box.Width, box.Height) / 2f;
+
+        PdfPathBuilder builder = new();
+        builder.MoveTo(box.Left, box.Top);
+        builder.LineTo(corner);
+        builder.LineTo(box.Right, box.Bottom);
+        builder.LineTo(box.Right - cutDistance, box.Bottom - cutDistance);
+        builder.LineTo(box.Left + cutDistance, box.Top + cutDistance);
+        builder.Close();
+
+        return builder.ToPath();
+    }
+
+    /// <summary>
     /// Returns <paramref name="path"/> with its last subpath closed.
     /// </summary>
     public static PdfPath ClosePath(PdfPath path)

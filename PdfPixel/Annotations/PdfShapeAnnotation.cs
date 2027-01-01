@@ -2,6 +2,7 @@ using PdfPixel.Annotations.Parsing;
 using PdfPixel.Annotations.Rendering;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
+using PdfPixel.Forms.Rendering;
 using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
@@ -107,6 +108,7 @@ public abstract class PdfShapeAnnotation : PdfMarkupAnnotation
         {
             PdfPaint strokePaint = PdfAnnotationPaintFactory.CreateStrokePaint(borderPaint, StrokeStyle, BorderEffect);
             processor.Process(new DrawPathCommand(effectPath, strokePaint));
+            DrawBevel(processor);
         }
     }
 
@@ -115,6 +117,23 @@ public abstract class PdfShapeAnnotation : PdfMarkupAnnotation
     /// defines no shape.
     /// </summary>
     internal abstract PdfPath? CreateShapePath(float lineWidth);
+
+    /// <summary>
+    /// Draws the band of a beveled or inset border inside its line, none when <see cref="BorderEffect"/> changes the
+    /// outline.
+    /// </summary>
+    private void DrawBevel(IPdfCommandProcessor processor)
+    {
+        // A line lies half its width inside the shape, so the edges of the band are the middles of wider lines.
+        PdfPath? outerPath = CreateShapePath(StrokeStyle.LineWidth * 2f);
+        PdfPath? innerPath = CreateShapePath(StrokeStyle.LineWidth * 4f);
+        bool hasEffect = BorderEffect.GetOutset(StrokeStyle.LineWidth) > 0f;
+
+        if (outerPath != null && innerPath != null && !hasEffect)
+        {
+            PdfAppearanceRenderer.DrawBevel(processor, BorderStyle, outerPath, innerPath);
+        }
+    }
 
     private bool HasBorder() => StrokeStyle.LineWidth > 0 && Color?.Components.Length != 0;
 }

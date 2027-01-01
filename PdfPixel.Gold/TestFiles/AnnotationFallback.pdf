@@ -43,8 +43,7 @@
 %       say what to check wherever the reference behavior is not settled. Cases without
 %       Contents carry their description in Subj.
 %   23. Redact: the overlay shows on hover, before the redaction is applied.
-% - Not covered until supported: Widget, Beveled and
-%   Inset border styles, underline border on FreeText, cloudy PolyLine, FreeText DS and rich text,
+% - Not covered until supported: Widget, underline border on FreeText, cloudy PolyLine, FreeText DS and rich text,
 %   Text State, Measure, StampImage and StampSnapshot appearances (they exist
 %   only as an appearance stream).
 %   Out of scope: Sound, Movie, Screen, PrinterMark, TrapNet, Watermark, 3D, RichMedia, Projection.
@@ -1763,6 +1762,54 @@ endobj
    /C [0.8 0 0] /IC [1 0.9 0.6] /BS << /W 2 /S /S /D [6 3] >> >>
 endobj
 
+382 0 obj
+<< /Type /Annot /Subtype /Square
+   /Rect [30 630 110 710]
+   /T (Border style - BS B square)
+   /Contents (Square: BS /B, width 4. Expected: a band inside the line, light at the top left, dark at the bottom right.)
+   /C [0.8 0 0] /IC [1 0.9 0.6] /BS << /W 4 /S /B >> >>
+endobj
+
+383 0 obj
+<< /Type /Annot /Subtype /Square
+   /Rect [130 630 210 710]
+   /T (Border style - BS I square)
+   /Contents (Square: BS /I, width 4. Expected: a band inside the line, dark at the top left, light at the bottom right.)
+   /C [0.8 0 0] /IC [1 0.9 0.6] /BS << /W 4 /S /I >> >>
+endobj
+
+384 0 obj
+<< /Type /Annot /Subtype /Circle
+   /Rect [230 630 310 710]
+   /T (Border style - BS B circle)
+   /Contents (Circle: BS /B, width 4. Expected: a round band inside the line, light at the top left, dark at the bottom right.)
+   /C [0.8 0 0] /IC [1 0.9 0.6] /BS << /W 4 /S /B >> >>
+endobj
+
+385 0 obj
+<< /Type /Annot /Subtype /Circle
+   /Rect [330 630 410 710]
+   /T (Border style - BS I circle)
+   /Contents (Circle: BS /I, width 4. Expected: a round band inside the line, dark at the top left, light at the bottom right.)
+   /C [0.8 0 0] /IC [1 0.9 0.6] /BS << /W 4 /S /I >> >>
+endobj
+
+386 0 obj
+<< /Type /Annot /Subtype /Circle
+   /Rect [430 650 510 690]
+   /T (Border style - BS B ellipse)
+   /Contents (Circle: 80 x 40, BS /B, width 4. Expected: a band inside the line, light at the top left, dark at the bottom right.)
+   /C [0.8 0 0] /IC [1 0.9 0.6] /BS << /W 4 /S /B >> >>
+endobj
+
+387 0 obj
+<< /Type /Annot /Subtype /Square
+   /Rect [540 640 600 700]
+   /T (Border style - BS B cloudy)
+   /Contents (Square: BS /B with a cloudy BE. Expected: a plain cloudy border, no band.)
+   /C [0.8 0 0] /IC [1 0.9 0.6] /BS << /W 2 /S /B >> /BE << /S /C /I 1 >> >>
+endobj
+
 214 0 obj
 << /Type /Annot /Subtype /Square
    /Rect [30 730 110 810]
@@ -3471,7 +3518,7 @@ endobj
 << /Type /Page /Parent 230 0 R /MediaBox [0 0 840 840]
    /Resources << /Font << /F1 1 0 R >> >>
    /Contents 267 0 R
-   /Annots [209 0 R 210 0 R 211 0 R 212 0 R 213 0 R 371 0 R] >>
+   /Annots [209 0 R 210 0 R 211 0 R 212 0 R 213 0 R 371 0 R 382 0 R 383 0 R 384 0 R 385 0 R 386 0 R 387 0 R] >>
 endobj
 
 269 0 obj
@@ -4562,7 +4609,7 @@ xref
 0 1
 0000000000 65535 f 
 trailer
-<< /Size 382 /Root 273 0 R >>
+<< /Size 388 /Root 273 0 R >>
 startxref
 0
 %%EOF

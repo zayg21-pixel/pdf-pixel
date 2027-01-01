@@ -142,6 +142,49 @@ internal static class PdfAppearanceRenderer
     }
 
     /// <summary>
+    /// Draws the band that makes a beveled border look raised and an inset one recessed, lit from the top left: as wide
+    /// as the line of the border and directly inside it. Any other border has none.
+    /// </summary>
+    /// <param name="processor">The command processor to emit commands to.</param>
+    /// <param name="borderStyle">The border style, or null for a solid border of width 1.</param>
+    /// <param name="outerPath">The outer edge of the band, the inner one of the line.</param>
+    /// <param name="innerPath">The inner edge of the band.</param>
+    public static void DrawBevel(IPdfCommandProcessor processor, PdfAnnotationBorderStyle? borderStyle, PdfPath outerPath, PdfPath innerPath)
+    {
+        PdfRectangle bounds = outerPath.GetBounds();
+        float bandWidth = GetStrokeStyle(borderStyle).LineWidth;
+
+        if (MathF.Min(bounds.Width, bounds.Height) <= bandWidth * 2f)
+        {
+            return;
+        }
+
+        PdfPathBuilder builder = new();
+        builder.AddPath(outerPath);
+        builder.AddPath(innerPath);
+        PdfPath bandPath = builder.ToPath(PdfPathFillType.EvenOdd);
+
+        PdfPath topLeftArea = PdfAnnotationGeometry.CreateBoxSidesPath(bounds, new PdfPoint(bounds.Left, bounds.Bottom));
+        PdfPath bottomRightArea = PdfAnnotationGeometry.CreateBoxSidesPath(bounds, new PdfPoint(bounds.Right, bounds.Top));
+
+        switch (borderStyle?.StyleType)
+        {
+            case PdfAnnotationBorderStyleType.Beveled:
+            {
+                DrawClipped(processor, bandPath, topLeftArea, PdfAnnotationPaintFactory.CreateLightPaint());
+                DrawClipped(processor, bandPath, bottomRightArea, PdfAnnotationPaintFactory.CreateShadePaint());
+                break;
+            }
+            case PdfAnnotationBorderStyleType.Inset:
+            {
+                DrawClipped(processor, bandPath, topLeftArea, PdfAnnotationPaintFactory.CreateShadePaint());
+                DrawClipped(processor, bandPath, bottomRightArea, PdfAnnotationPaintFactory.CreateLightPaint());
+                break;
+            }
+        }
+    }
+
+    /// <summary>
     /// Returns the stroke style of <paramref name="borderStyle"/>, solid of width 1 when it is null.
     /// </summary>
     public static PdfStrokeStyle GetStrokeStyle(PdfAnnotationBorderStyle? borderStyle) => borderStyle?.StrokeStyle ?? DefaultBorderStrokeStyle;
@@ -321,6 +364,14 @@ internal static class PdfAppearanceRenderer
         PdfPath rectanglePath = PdfAnnotationGeometry.CreateRectanglePath(box.Inflate(-lineWidth / 2f), borderStyle);
 
         return borderEffect.Apply(rectanglePath, lineWidth);
+    }
+
+    private static void DrawClipped(IPdfCommandProcessor processor, PdfPath path, PdfPath clipPath, PdfPaint paint)
+    {
+        processor.Process(SaveStateCommand.Instance);
+        processor.ClipPath(clipPath);
+        processor.Process(new DrawPathCommand(path, paint));
+        processor.Process(RestoreStateCommand.Instance);
     }
 
     private static PdfPath CreateUnderlinePath(in PdfRectangle box, float lineWidth)

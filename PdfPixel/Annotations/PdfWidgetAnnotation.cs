@@ -240,6 +240,23 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
     }
 
     /// <summary>
+    /// Returns the distance between the rectangle and the content of the field. A beveled or inset border takes twice its
+    /// width, the second time for the band <see cref="PdfAppearanceRenderer.DrawBevel"/> draws inside its line.
+    /// </summary>
+    internal float GetContentPadding()
+    {
+        switch (BorderStyle?.StyleType)
+        {
+            case PdfAnnotationBorderStyleType.Beveled:
+            case PdfAnnotationBorderStyleType.Inset:
+                return StrokeStyle.LineWidth * 2f;
+
+            default:
+                return StrokeStyle.LineWidth;
+        }
+    }
+
+    /// <summary>
     /// Returns <see cref="HighlightMode"/>, or <see cref="PdfWidgetHighlightMode.None"/> when the field has no effect.
     /// </summary>
     private PdfWidgetHighlightMode GetPressedEffect()
