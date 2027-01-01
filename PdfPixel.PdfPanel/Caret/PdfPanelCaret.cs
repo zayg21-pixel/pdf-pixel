@@ -8,7 +8,7 @@ using System.Threading;
 namespace PdfPixel.PdfPanel.Caret;
 
 /// <summary>
-/// The caret of the panel: a blinking line at the clicked place in the text.
+/// The caret of the panel: a blinking line at the clicked place in the text, hidden while the panel has no keyboard focus.
 /// </summary>
 public sealed class PdfPanelCaret : IDisposable
 {
@@ -28,6 +28,7 @@ public sealed class PdfPanelCaret : IDisposable
     private PdfPoint _end;
     private PdfPaint? _paint;
     private bool _isLineShown;
+    private bool _hasKeyboardFocus;
     private float _drawnUnit;
 
     /// <summary>
@@ -100,10 +101,16 @@ public sealed class PdfPanelCaret : IDisposable
     }
 
     /// <summary>
-    /// Keeps the line equally thin on screen when the panel was zoomed.
+    /// Shows or hides the line when the panel got or lost the keyboard focus, and keeps it equally thin on screen when the
+    /// panel was zoomed.
     /// </summary>
     internal void Synchronize()
     {
+        if (_context.Input.HasKeyboardFocus != _hasKeyboardFocus)
+        {
+            Restart();
+        }
+
         if (_isLineShown && GetUnit() != _drawnUnit)
         {
             UpdateGraphics();
@@ -114,15 +121,17 @@ public sealed class PdfPanelCaret : IDisposable
     {
         StopTimer();
 
+        _hasKeyboardFocus = _context.Input.HasKeyboardFocus;
+
         if (_pageNumber == null)
         {
             return;
         }
 
-        _isLineShown = true;
+        _isLineShown = _hasKeyboardFocus;
         UpdateGraphics();
 
-        if (_blinkInterval != null && _context.Document.SynchronizationContext != null)
+        if (_hasKeyboardFocus && _blinkInterval != null && _context.Document.SynchronizationContext != null)
         {
             _blinkTimer = new Timer(OnBlinkDue);
             _blinkTimer.Change(_blinkInterval.Value, _blinkInterval.Value);

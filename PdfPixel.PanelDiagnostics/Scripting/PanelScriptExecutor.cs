@@ -164,6 +164,12 @@ public abstract class PanelScriptExecutor : IDisposable
     protected virtual bool PressKey(PdfPanelKey key, PdfPanelKeyModifiers modifiers) => throw new NotSupportedException("The host takes no keys from scripts.");
 
     /// <summary>
+    /// Enters <paramref name="text"/> in the panel, and returns whether the panel handled it; the default throws, for hosts
+    /// that take text from the system only.
+    /// </summary>
+    protected virtual bool EnterText(string text) => throw new NotSupportedException("The host takes no text from scripts.");
+
+    /// <summary>
     /// Saves what the panel shows as a PNG file at <paramref name="path"/>; the default throws, for hosts that save none.
     /// </summary>
     protected virtual void SaveScreenshot(string path) => throw new NotSupportedException("The host saves no screenshots.");
@@ -266,6 +272,13 @@ public abstract class PanelScriptExecutor : IDisposable
                 if (line.Key != null && !PressKey(line.Key.Value, line.KeyModifiers))
                 {
                     Log("the panel did not handle the key");
+                }
+
+                break;
+            case "text":
+                if (line.EnteredText != null && !EnterText(line.EnteredText))
+                {
+                    Log("the panel did not handle the text");
                 }
 
                 break;

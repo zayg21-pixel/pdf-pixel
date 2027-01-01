@@ -6,7 +6,8 @@ namespace PdfPixel.PanelDiagnostics.Scripting;
 /// <summary>
 /// One command of a panel script: its name and numeric arguments, the file path of an <c>open</c> or <c>screenshot</c>
 /// command, the query of a <c>search</c> command, the side of a <c>fit</c> command, the field of a <c>click_field</c>
-/// or <c>point_field</c> command, the key of a <c>key</c> command or the modifiers of a <c>hold</c> command.
+/// or <c>point_field</c> command, the key of a <c>key</c> command, the modifiers of a <c>hold</c> command or the text of a
+/// <c>text</c> command.
 /// </summary>
 public sealed class PanelScriptLine
 {
@@ -17,6 +18,7 @@ public sealed class PanelScriptLine
     private const string PointFieldCommand = "point_field";
     private const string KeyCommand = "key";
     private const string HoldCommand = "hold";
+    private const string EnterTextCommand = "text";
     private const string FitCommand = "fit";
     private const string FitWidth = "width";
     private const string FitHeight = "height";
@@ -93,6 +95,11 @@ public sealed class PanelScriptLine
     public PdfPanelKeyModifiers KeyModifiers { get; private init; }
 
     /// <summary>
+    /// The text a <c>text</c> command enters, with the spaces at its end; <see langword="null"/> for every other command.
+    /// </summary>
+    public string? EnteredText { get; private init; }
+
+    /// <summary>
     /// Reads every non-empty line of the script at <paramref name="path"/>.
     /// </summary>
     public static List<PanelScriptLine> ParseFile(string path)
@@ -147,6 +154,19 @@ public sealed class PanelScriptLine
                 }
 
                 lines.Add(new PanelScriptLine(text, name, []) { Query = query });
+                continue;
+            }
+
+            if (name == EnterTextCommand)
+            {
+                string sourceLine = sourceLines[lineIndex].TrimStart();
+
+                if (sourceLine.Length <= name.Length + 1)
+                {
+                    throw new FormatException($"Line {lineIndex + 1}: '{name}' takes the text to enter.");
+                }
+
+                lines.Add(new PanelScriptLine(text, name, []) { EnteredText = sourceLine[(name.Length + 1)..] });
                 continue;
             }
 

@@ -4,7 +4,7 @@ using System;
 namespace PdfPixel.PdfPanel.Input;
 
 /// <summary>
-/// Turns pointer, wheel and key input into pointer, click, drag, scroll and key events.
+/// Turns pointer, wheel, key and text input into pointer, click, drag, scroll, key and text events.
 /// </summary>
 public sealed class PdfPanelInput
 {
@@ -65,6 +65,11 @@ public sealed class PdfPanelInput
     public event EventHandler<PdfPanelKeyEventArgs>? KeyPressed;
 
     /// <summary>
+    /// Occurs when text is entered.
+    /// </summary>
+    public event EventHandler<PdfPanelTextEventArgs>? TextEntered;
+
+    /// <summary>
     /// Occurs when the mouse wheel is turned.
     /// </summary>
     public event EventHandler<PdfPanelScrollEventArgs>? Scrolled;
@@ -83,6 +88,12 @@ public sealed class PdfPanelInput
     /// Modifier keys held at the current pointer state.
     /// </summary>
     public PdfPanelKeyModifiers PointerModifiers { get; set; }
+
+    /// <summary>
+    /// Whether keys and text go to the panel. The caret is hidden while they do not. A host that does not report the
+    /// keyboard focus leaves it set.
+    /// </summary>
+    public bool HasKeyboardFocus { get; set; } = true;
 
     /// <summary>
     /// Distance the pointer travels from the press position before a press becomes a drag, in panel pixels.
@@ -112,6 +123,19 @@ public sealed class PdfPanelInput
     {
         PdfPanelKeyEventArgs args = new(key, modifiers);
         KeyPressed?.Invoke(this, args);
+
+        return args.IsHandled;
+    }
+
+    /// <summary>
+    /// Reports text entered with the keyboard or another input method, without control characters, and returns whether
+    /// the panel handled it. The host renders the panel again after text it did. A key that enters text is reported with
+    /// <see cref="PressKey"/> first, and its text only when the panel did not handle the key.
+    /// </summary>
+    public bool EnterText(string text)
+    {
+        PdfPanelTextEventArgs args = new(text);
+        TextEntered?.Invoke(this, args);
 
         return args.IsHandled;
     }

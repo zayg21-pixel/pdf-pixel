@@ -233,6 +233,7 @@ public partial class WpfPdfPanel : FrameworkElement
         _context.ReferenceScale = ReferenceScale;
         _context.Scale = (float)Scale * _context.ReferenceScale;
         _context.AutoScaleMode = AutoScaleMode;
+        _context.Input.HasKeyboardFocus = IsKeyboardFocused;
         _context.Actions.ActionRequested += OnActionRequested;
         _context.Search.MatchesChanged += OnSearchMatchesChanged;
         _context.Text.TextExtracted += OnTextExtracted;

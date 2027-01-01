@@ -56,6 +56,41 @@ public partial class WpfPdfPanel
     }
 
     /// <inheritdoc />
+    protected override void OnTextInput(TextCompositionEventArgs e)
+    {
+        if (e == null)
+        {
+            throw new ArgumentNullException(nameof(e));
+        }
+
+        base.OnTextInput(e);
+
+        // Enter, Backspace and Escape arrive as control characters, after their keys.
+        if (e.Handled || string.IsNullOrEmpty(e.Text) || char.IsControl(e.Text[0]))
+        {
+            return;
+        }
+
+        if (_context?.Input.EnterText(e.Text) == true)
+        {
+            e.Handled = true;
+            InvalidateVisual();
+        }
+    }
+
+    /// <inheritdoc />
+    protected override void OnIsKeyboardFocusedChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnIsKeyboardFocusedChanged(e);
+
+        if (_context != null)
+        {
+            _context.Input.HasKeyboardFocus = IsKeyboardFocused;
+            InvalidateVisual();
+        }
+    }
+
+    /// <inheritdoc />
     protected override void OnMouseUp(MouseButtonEventArgs e)
     {
         base.OnMouseUp(e);
@@ -88,6 +123,12 @@ public partial class WpfPdfPanel
             Key.Escape => PdfPanelKey.Escape,
             Key.Up => PdfPanelKey.Up,
             Key.Down => PdfPanelKey.Down,
+            Key.Left => PdfPanelKey.Left,
+            Key.Right => PdfPanelKey.Right,
+            Key.Home => PdfPanelKey.Home,
+            Key.End => PdfPanelKey.End,
+            Key.Back => PdfPanelKey.Backspace,
+            Key.Delete => PdfPanelKey.Delete,
             _ => PdfPanelKey.Unknown
         };
     }
