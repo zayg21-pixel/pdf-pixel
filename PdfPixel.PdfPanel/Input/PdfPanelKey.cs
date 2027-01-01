@@ -13,5 +13,20 @@ public enum PdfPanelKey
     /// <summary>
     /// C key.
     /// </summary>
-    C
+    C,
+
+    /// <summary>
+    /// Tab key.
+    /// </summary>
+    Tab,
+
+    /// <summary>
+    /// Space bar.
+    /// </summary>
+    Space,
+
+    /// <summary>
+    /// Escape key.
+    /// </summary>
+    Escape
 }

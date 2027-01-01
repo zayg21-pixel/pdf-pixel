@@ -32,13 +32,8 @@ internal static class PanelFormWidgets
 
         foreach (PdfPanelFramePage framePage in context.Frame.Pages)
         {
-            foreach (PdfWidgetAnnotation widget in GetWidgets(framePage.Page))
+            foreach (PdfWidgetAnnotation widget in GetWidgets(framePage.Page, fieldName))
             {
-                if (widget.Field?.GetFullName() != fieldName)
-                {
-                    continue;
-                }
-
                 foundCount++;
 
                 if (foundCount == widgetNumber)
@@ -63,7 +58,11 @@ internal static class PanelFormWidgets
 
         if (context.Forms.FocusedWidget?.PageAnnotation.Content is PdfWidgetAnnotation { Field: not null } focusedWidget)
         {
-            description.Append($" | focused {focusedWidget.Field.GetFullName()}");
+            string? fieldName = focusedWidget.Field.GetFullName();
+            IEnumerable<PdfWidgetAnnotation> visibleWidgets = (context.Frame?.Pages ?? []).SelectMany(framePage => GetWidgets(framePage.Page, fieldName));
+            int widgetNumber = visibleWidgets.ToList().IndexOf(focusedWidget) + 1;
+
+            description.Append($" | focused {fieldName}, widget {widgetNumber}");
         }
 
         if (context.Frame == null)
@@ -105,6 +104,9 @@ internal static class PanelFormWidgets
                 return "no value";
         }
     }
+
+    private static IEnumerable<PdfWidgetAnnotation> GetWidgets(PdfPanelPage page, string? fieldName)
+        => GetWidgets(page).Where(widget => widget.Field?.GetFullName() == fieldName);
 
     private static IEnumerable<PdfWidgetAnnotation> GetWidgets(PdfPanelPage page)
     {

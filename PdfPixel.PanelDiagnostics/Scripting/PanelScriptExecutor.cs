@@ -2,6 +2,7 @@ using PdfPixel.Diagnostics;
 using PdfPixel.Geometry;
 using PdfPixel.Memory;
 using PdfPixel.PdfPanel;
+using PdfPixel.PdfPanel.Input;
 using System.Diagnostics;
 
 namespace PdfPixel.PanelDiagnostics.Scripting;
@@ -144,6 +145,12 @@ public abstract class PanelScriptExecutor : IDisposable
     protected virtual void Click(PdfPoint panelPosition) => throw new NotSupportedException("The host takes no clicks from scripts.");
 
     /// <summary>
+    /// Presses <paramref name="key"/> in the panel while <paramref name="modifiers"/> are held, and returns whether the
+    /// panel handled it; the default throws, for hosts that take keys from the system only.
+    /// </summary>
+    protected virtual bool PressKey(PdfPanelKey key, PdfPanelKeyModifiers modifiers) => throw new NotSupportedException("The host takes no keys from scripts.");
+
+    /// <summary>
     /// Saves what the panel shows as a PNG file at <paramref name="path"/>; the default throws, for hosts that save none.
     /// </summary>
     protected virtual void SaveScreenshot(string path) => throw new NotSupportedException("The host saves no screenshots.");
@@ -229,6 +236,13 @@ public abstract class PanelScriptExecutor : IDisposable
                 if (line.FieldName != null)
                 {
                     ClickField(line.FieldName, (int)arguments[0]);
+                }
+
+                break;
+            case "key":
+                if (line.Key != null && !PressKey(line.Key.Value, line.KeyModifiers))
+                {
+                    Log("the panel did not handle the key");
                 }
 
                 break;

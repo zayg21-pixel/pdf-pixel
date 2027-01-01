@@ -296,7 +296,7 @@ export type PdfPixelAction =
 
 /** What triggered a requested action. */
 export type PdfPixelActionSource =
-    'documentOpen' | 'pageOpen' | 'pageClose' | 'linkAnnotationClick' | 'fileAttachmentAnnotationClick' | 'widgetAnnotationClick' | 'outline';
+    'documentOpen' | 'pageOpen' | 'pageClose' | 'linkAnnotationClick' | 'fileAttachmentAnnotationClick' | 'widgetAnnotationActivation' | 'outline';
 
 /** Request passed to the `setOnActionRequested` callback. */
 export interface PdfPixelActionRequest {

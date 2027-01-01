@@ -383,7 +383,7 @@ internal static class RedrawDtoConverter
             PdfPanelActionSource.PageClose => "pageClose",
             PdfPanelActionSource.LinkAnnotationClick => "linkAnnotationClick",
             PdfPanelActionSource.FileAttachmentAnnotationClick => "fileAttachmentAnnotationClick",
-            PdfPanelActionSource.WidgetAnnotationClick => "widgetAnnotationClick",
+            PdfPanelActionSource.WidgetAnnotationActivation => "widgetAnnotationActivation",
             _ => "outline"
         };
     }

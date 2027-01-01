@@ -50,7 +50,7 @@ internal sealed class PdfPageCacheEntry : IDisposable
 
     /// <summary>
     /// Loads the annotations of <paramref name="page"/> and their popups once; returns whether this call loaded them.
-    /// Called from a work item under the document locker.
+    /// Called under the document locker.
     /// </summary>
     public bool LoadAnnotations(PdfPanelPage page)
     {

@@ -1,11 +1,12 @@
+using PdfPixel.PdfPanel.Input;
 using System.Globalization;
 
 namespace PdfPixel.PanelDiagnostics.Scripting;
 
 /// <summary>
 /// One command of a panel script: its name and numeric arguments, the file path of an <c>open</c> or <c>screenshot</c>
-/// command, the query of a <c>search</c> command, the side of a <c>fit</c> command or the field of a <c>click_field</c>
-/// command.
+/// command, the query of a <c>search</c> command, the side of a <c>fit</c> command, the field of a <c>click_field</c>
+/// command or the key of a <c>key</c> command.
 /// </summary>
 public sealed class PanelScriptLine
 {
@@ -13,6 +14,7 @@ public sealed class PanelScriptLine
     private const string ScreenshotCommand = "screenshot";
     private const string SearchCommand = "search";
     private const string ClickFieldCommand = "click_field";
+    private const string KeyCommand = "key";
     private const string FitCommand = "fit";
     private const string FitWidth = "width";
     private const string FitHeight = "height";
@@ -32,15 +34,11 @@ public sealed class PanelScriptLine
         ["thumbnails_scroll"] = 1,
     };
 
-    private PanelScriptLine(string text, string name, float[] arguments, string? path, string? query, bool? fitsWidth, string? fieldName)
+    private PanelScriptLine(string text, string name, float[] arguments)
     {
         Text = text;
         Name = name;
         Arguments = arguments;
-        Path = path;
-        Query = query;
-        FitsWidth = fitsWidth;
-        FieldName = fieldName;
     }
 
     /// <summary>
@@ -62,24 +60,34 @@ public sealed class PanelScriptLine
     /// The full path of the file an <c>open</c> command opens or a <c>screenshot</c> command saves, resolved against the
     /// script's directory; <see langword="null"/> for every other command.
     /// </summary>
-    public string? Path { get; }
+    public string? Path { get; private init; }
 
     /// <summary>
     /// The text a <c>search</c> command searches for; <see langword="null"/> for every other command.
     /// </summary>
-    public string? Query { get; }
+    public string? Query { get; private init; }
 
     /// <summary>
     /// Whether a <c>fit</c> command fits the pages to the panel's width rather than its height; <see langword="null"/>
     /// for every other command.
     /// </summary>
-    public bool? FitsWidth { get; }
+    public bool? FitsWidth { get; private init; }
 
     /// <summary>
     /// The full name of the form field a <c>click_field</c> command clicks; <see langword="null"/> for every other
     /// command.
     /// </summary>
-    public string? FieldName { get; }
+    public string? FieldName { get; private init; }
+
+    /// <summary>
+    /// The key a <c>key</c> command presses; <see langword="null"/> for every other command.
+    /// </summary>
+    public PdfPanelKey? Key { get; private init; }
+
+    /// <summary>
+    /// The modifiers a <c>key</c> command holds while it presses <see cref="Key"/>.
+    /// </summary>
+    public PdfPanelKeyModifiers KeyModifiers { get; private init; }
 
     /// <summary>
     /// Reads every non-empty line of the script at <paramref name="path"/>.
@@ -111,7 +119,7 @@ public sealed class PanelScriptLine
                     throw new FormatException($"Line {lineIndex + 1}: '{name}' takes a file path.");
                 }
 
-                lines.Add(new PanelScriptLine(text, name, [], System.IO.Path.GetFullPath(filePath, scriptDirectory), query: null, fitsWidth: null, fieldName: null));
+                lines.Add(new PanelScriptLine(text, name, []) { Path = System.IO.Path.GetFullPath(filePath, scriptDirectory) });
                 continue;
             }
 
@@ -122,7 +130,7 @@ public sealed class PanelScriptLine
                     throw new FormatException($"Line {lineIndex + 1}: '{name}' takes '{FitWidth}' or '{FitHeight}'.");
                 }
 
-                lines.Add(new PanelScriptLine(text, name, [], path: null, query: null, fitsWidth: tokens[1] == FitWidth, fieldName: null));
+                lines.Add(new PanelScriptLine(text, name, []) { FitsWidth = tokens[1] == FitWidth });
                 continue;
             }
 
@@ -135,7 +143,7 @@ public sealed class PanelScriptLine
                     throw new FormatException($"Line {lineIndex + 1}: '{name}' takes a query.");
                 }
 
-                lines.Add(new PanelScriptLine(text, name, [], path: null, query, fitsWidth: null, fieldName: null));
+                lines.Add(new PanelScriptLine(text, name, []) { Query = query });
                 continue;
             }
 
@@ -148,7 +156,26 @@ public sealed class PanelScriptLine
                     throw new FormatException($"Line {lineIndex + 1}: '{name}' takes a widget number and a field name.");
                 }
 
-                lines.Add(new PanelScriptLine(text, name, [int.Parse(parts[1], CultureInfo.InvariantCulture)], path: null, query: null, fitsWidth: null, fieldName: parts[2]));
+                lines.Add(new PanelScriptLine(text, name, [int.Parse(parts[1], CultureInfo.InvariantCulture)]) { FieldName = parts[2] });
+                continue;
+            }
+
+            if (name == KeyCommand)
+            {
+                if (tokens.Length != 2)
+                {
+                    throw new FormatException($"Line {lineIndex + 1}: '{name}' takes one key, such as 'shift+tab'.");
+                }
+
+                string[] keyNames = tokens[1].Split('+');
+                var modifiers = PdfPanelKeyModifiers.None;
+
+                foreach (string modifierName in keyNames[..^1])
+                {
+                    modifiers |= ParseKeyName<PdfPanelKeyModifiers>(modifierName, lineIndex);
+                }
+
+                lines.Add(new PanelScriptLine(text, name, []) { Key = ParseKeyName<PdfPanelKey>(keyNames[^1], lineIndex), KeyModifiers = modifiers });
                 continue;
             }
 
@@ -169,9 +196,20 @@ public sealed class PanelScriptLine
                 arguments[argumentIndex] = float.Parse(tokens[argumentIndex + 1], CultureInfo.InvariantCulture);
             }
 
-            lines.Add(new PanelScriptLine(text, name, arguments, path: null, query: null, fitsWidth: null, fieldName: null));
+            lines.Add(new PanelScriptLine(text, name, arguments));
         }
 
         return lines;
+    }
+
+    private static TEnum ParseKeyName<TEnum>(string name, int lineIndex)
+        where TEnum : struct, Enum
+    {
+        if (!Enum.TryParse(name, ignoreCase: true, out TEnum value) || !Enum.IsDefined(value))
+        {
+            throw new FormatException($"Line {lineIndex + 1}: unknown key '{name}'.");
+        }
+
+        return value;
     }
 }

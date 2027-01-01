@@ -1,5 +1,6 @@
 using PdfPixel.Imaging;
 using PdfPixel.PdfPanel.Content;
+using PdfPixel.PdfPanel.Input;
 using System;
 using System.IO;
 using System.Threading;
@@ -38,6 +39,23 @@ public partial class WpfPdfPanel
     }
 
     /// <inheritdoc />
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e == null)
+        {
+            throw new ArgumentNullException(nameof(e));
+        }
+
+        base.OnKeyDown(e);
+
+        if (!e.Handled && _context?.Input.PressKey(GetPanelKey(e.Key), GetPanelKeyModifiers(Keyboard.Modifiers)) == true)
+        {
+            e.Handled = true;
+            InvalidateVisual();
+        }
+    }
+
+    /// <inheritdoc />
     protected override void OnMouseUp(MouseButtonEventArgs e)
     {
         base.OnMouseUp(e);
@@ -57,6 +75,40 @@ public partial class WpfPdfPanel
         {
             InvalidateVisual();
         }
+    }
+
+    private static PdfPanelKey GetPanelKey(Key key)
+    {
+        return key switch
+        {
+            Key.C => PdfPanelKey.C,
+            Key.Tab => PdfPanelKey.Tab,
+            Key.Space => PdfPanelKey.Space,
+            Key.Escape => PdfPanelKey.Escape,
+            _ => PdfPanelKey.Unknown
+        };
+    }
+
+    private static PdfPanelKeyModifiers GetPanelKeyModifiers(ModifierKeys modifierKeys)
+    {
+        var modifiers = PdfPanelKeyModifiers.None;
+
+        if ((modifierKeys & ModifierKeys.Shift) != 0)
+        {
+            modifiers |= PdfPanelKeyModifiers.Shift;
+        }
+
+        if ((modifierKeys & ModifierKeys.Control) != 0)
+        {
+            modifiers |= PdfPanelKeyModifiers.Control;
+        }
+
+        if ((modifierKeys & ModifierKeys.Alt) != 0)
+        {
+            modifiers |= PdfPanelKeyModifiers.Alt;
+        }
+
+        return modifiers;
     }
 
     private void OnCopyCanExecute(object sender, CanExecuteRoutedEventArgs e)

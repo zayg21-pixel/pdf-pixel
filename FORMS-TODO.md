@@ -12,11 +12,10 @@ no edit state, and the page can be scrolled while a field is edited.
    - Check separate fields with the same full name: they share one value (12.7.4.2), but editing one does not change the
      others
 2. Focus in the panel
-   - Tab order
    - Reset form action
 3. List box
    - Edited annotation not drawn by the annotation layer
-   - Keyboard and mouse wheel input in the panel, sent to the focused field first
+   - Arrow keys and mouse wheel input in the panel, sent to the focused field first
    - Interactive list with scroll position and scroll bar
 4. Combo box
    - Drop-down with the same list, placed and sized to stay on the page and in the visible area

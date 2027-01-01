@@ -181,7 +181,8 @@ The panel navigates, switches layers and hides annotations itself. Any other act
 | `source` | Triggered by |
 | --- | --- |
 | `documentOpen`, `pageOpen`, `pageClose` | Opening the document, a page becoming or leaving the current page. |
-| `linkAnnotationClick`, `fileAttachmentAnnotationClick`, `widgetAnnotationClick` | A click on a link annotation, a file attachment annotation or a form widget. |
+| `linkAnnotationClick`, `fileAttachmentAnnotationClick` | A click on a link annotation or a file attachment annotation. |
+| `widgetAnnotationActivation` | A form widget activated by a click or the keyboard. |
 | `outline` | `activateOutlineItem`. |
 
 | `action.type` | Fields |

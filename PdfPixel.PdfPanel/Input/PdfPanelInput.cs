@@ -95,12 +95,15 @@ public sealed class PdfPanelInput
     internal PdfPanelButtonState ButtonState { get; private set; }
 
     /// <summary>
-    /// Reports a key press with the modifiers held at the time.
+    /// Reports a key press with the modifiers held at the time, and returns whether the panel handled it. The host keeps
+    /// its own use of a key the panel did not handle, and renders the panel again after one it did.
     /// </summary>
-    public void PressKey(PdfPanelKey key, PdfPanelKeyModifiers modifiers)
+    public bool PressKey(PdfPanelKey key, PdfPanelKeyModifiers modifiers)
     {
         PdfPanelKeyEventArgs args = new(key, modifiers);
         KeyPressed?.Invoke(this, args);
+
+        return args.IsHandled;
     }
 
     /// <summary>

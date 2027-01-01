@@ -3,6 +3,7 @@ using PdfPixel.Annotations;
 using PdfPixel.Geometry;
 using PdfPixel.Navigation;
 using PdfPixel.PdfPanel.Annotations;
+using PdfPixel.PdfPanel.Forms;
 using PdfPixel.PdfPanel.Layers;
 using System;
 using System.Collections.Generic;
@@ -18,6 +19,7 @@ public sealed class PdfPanelActions
     private readonly PdfPanelContext _context;
     private readonly PdfPanelDocument _panelDocument;
     private readonly PdfPanelAnnotations _annotations;
+    private readonly PdfPanelForms _forms;
     private readonly PdfPanelLayers _layers;
     private bool _openActionPerformed;
     private int? _currentPageNumber;
@@ -29,11 +31,12 @@ public sealed class PdfPanelActions
     /// <summary>
     /// Initializes the actions of <paramref name="panelDocument"/> performed in <paramref name="context"/>.
     /// </summary>
-    internal PdfPanelActions(PdfPanelContext context, PdfPanelDocument panelDocument, PdfPanelAnnotations annotations, PdfPanelLayers layers)
+    internal PdfPanelActions(PdfPanelContext context, PdfPanelDocument panelDocument, PdfPanelAnnotations annotations, PdfPanelForms forms, PdfPanelLayers layers)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _panelDocument = panelDocument ?? throw new ArgumentNullException(nameof(panelDocument));
         _annotations = annotations ?? throw new ArgumentNullException(nameof(annotations));
+        _forms = forms ?? throw new ArgumentNullException(nameof(forms));
         _layers = layers ?? throw new ArgumentNullException(nameof(layers));
     }
 
@@ -82,6 +85,7 @@ public sealed class PdfPanelActions
 
         SynchronizeDocument();
         SynchronizeAnnotation();
+        SynchronizeWidget();
         UpdateNavigationLayout();
 
         SynchronizePage();
@@ -149,7 +153,7 @@ public sealed class PdfPanelActions
 
     /// <summary>
     /// Performs the action of the clicked link annotation, or navigates to its destination, or performs the action of
-    /// the clicked file attachment annotation or form widget.
+    /// the clicked file attachment annotation.
     /// </summary>
     private void SynchronizeAnnotation()
     {
@@ -167,11 +171,19 @@ public sealed class PdfPanelActions
                 PerformAction(null, fileAttachment.Action, PdfPanelActionSource.FileAttachmentAnnotationClick, clickedAnnotation);
                 break;
             }
-            case PdfWidgetAnnotation widget:
-            {
-                PerformAction(null, widget.Action, PdfPanelActionSource.WidgetAnnotationClick, clickedAnnotation);
-                break;
-            }
+        }
+    }
+
+    /// <summary>
+    /// Performs the action of the activated form widget.
+    /// </summary>
+    private void SynchronizeWidget()
+    {
+        PdfPageAnnotation? activatedWidget = _forms.ActivatedWidget?.PageAnnotation;
+
+        if (activatedWidget?.Content is PdfWidgetAnnotation widget)
+        {
+            PerformAction(null, widget.Action, PdfPanelActionSource.WidgetAnnotationActivation, activatedWidget);
         }
     }
 

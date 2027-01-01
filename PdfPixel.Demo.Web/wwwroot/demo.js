@@ -765,7 +765,7 @@ pdfPixel.setOnStateChanged(containerId, (state) => {
 pdfPixel.setOnActionRequested(containerId, ({ source, action }) => {
     if (source !== 'linkAnnotationClick'
         && source !== 'fileAttachmentAnnotationClick'
-        && source !== 'widgetAnnotationClick'
+        && source !== 'widgetAnnotationActivation'
         && source !== 'outline') {
         console.log(`${action.type} action from ${source} is not performed.`);
         return;

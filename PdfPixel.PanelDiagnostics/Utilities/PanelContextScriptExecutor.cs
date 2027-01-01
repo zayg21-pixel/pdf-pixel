@@ -193,6 +193,10 @@ public sealed class PanelContextScriptExecutor : PanelScriptExecutor
     }
 
     /// <inheritdoc />
+    protected override bool PressKey(PdfPanelKey key, PdfPanelKeyModifiers modifiers)
+        => TryGetContext(out PdfPanelContext? context) && context.Input.PressKey(key, modifiers);
+
+    /// <inheritdoc />
     protected override void SaveScreenshot(string path)
     {
         if (TryGetContext(out PdfPanelContext? context))

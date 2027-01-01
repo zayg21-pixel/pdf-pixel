@@ -156,4 +156,20 @@ public static class PdfPanelContextExtensions
         context.HorizontalOffset = extentCenter.X - (context.PanelWidth / 2);
         context.VerticalOffset = extentCenter.Y - (context.PanelHeight / 2);
     }
+
+    /// <summary>
+    /// Scrolls the panel as little as needed to show <paramref name="bounds"/> of <paramref name="page"/>, in page
+    /// coordinates; of bounds larger than the panel it shows the top-left corner.
+    /// </summary>
+    internal static void ScrollIntoView(this PdfPanelContext context, PdfPanelPage page, in PdfRectangle bounds)
+    {
+        PdfMatrix pageToExtent = page.PanelToPageMatrix(context.Scale, 0, 0).Invert();
+        PdfRectangle extentBounds = pageToExtent.MapRect(bounds);
+
+        context.HorizontalOffset = GetOffsetInView(context.HorizontalOffset, context.PanelWidth, extentBounds.Left, extentBounds.Right);
+        context.VerticalOffset = GetOffsetInView(context.VerticalOffset, context.PanelHeight, extentBounds.Top, extentBounds.Bottom);
+    }
+
+    private static float GetOffsetInView(float offset, float panelLength, float start, float end)
+        => Math.Min(Math.Max(offset, end - panelLength), start);
 }

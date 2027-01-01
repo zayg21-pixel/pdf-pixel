@@ -62,7 +62,7 @@ public sealed class PdfPanelContext : IDisposable
         Content = new PdfPanelContent(Document, Input, Graphics);
         Layers = new PdfPanelLayers(Document);
         Thumbnails = new PdfPanelThumbnails(Document, _scheduler);
-        Actions = new PdfPanelActions(this, Document, Annotations, Layers);
+        Actions = new PdfPanelActions(this, Document, Annotations, Forms, Layers);
         Tiles = new PdfPanelTiles(this, Graphics, tileTargetFactory);
         TileRequests = new PdfPanelTileRequests(this, _scheduler, Tiles);
         Document.OptionalContentStates = Layers.Configuration?.ToStates();

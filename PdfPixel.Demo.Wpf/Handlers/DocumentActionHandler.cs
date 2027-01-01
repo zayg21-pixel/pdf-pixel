@@ -45,7 +45,7 @@ public sealed class DocumentActionHandler
     {
         if (args.ActionSource != PdfPanelActionSource.LinkAnnotationClick
             && args.ActionSource != PdfPanelActionSource.FileAttachmentAnnotationClick
-            && args.ActionSource != PdfPanelActionSource.WidgetAnnotationClick
+            && args.ActionSource != PdfPanelActionSource.WidgetAnnotationActivation
             && args.ActionSource != PdfPanelActionSource.Outline)
         {
             _logger.LogInformation("{Action} from {Source} is not performed.", args.Action, args.ActionSource);

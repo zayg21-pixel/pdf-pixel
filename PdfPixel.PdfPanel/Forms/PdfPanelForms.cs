@@ -24,6 +24,7 @@ public sealed class PdfPanelForms
     private const float FrameCornerRadius = 2f;
     private const float FrameDashLength = 3f;
     private const float FrameGapLength = 2f;
+    private const float ScrollMargin = 10f;
 
     private static readonly PdfColor FrameColor = new([26f / 255f, 115f / 255f, 232f / 255f]);
     private static readonly PdfRenderingParameters RenderingParameters = new();
@@ -55,12 +56,19 @@ public sealed class PdfPanelForms
         _graphics = graphics ?? throw new ArgumentNullException(nameof(graphics));
 
         _input.PointerClicked += OnPointerClicked;
+        _input.KeyPressed += OnKeyPressed;
     }
 
     /// <summary>
     /// Widget of the focused form field, or <see langword="null"/> when none is focused.
     /// </summary>
     public PdfAnnotationPopup? FocusedWidget { get; private set; }
+
+    /// <summary>
+    /// Widget the user clicked, or activated with the keyboard, since the last <see cref="Synchronize"/>, or
+    /// <see langword="null"/> when there is none.
+    /// </summary>
+    internal PdfAnnotationPopup? ActivatedWidget { get; private set; }
 
     /// <summary>
     /// Focuses <paramref name="widget"/> instead of the one focused before.
@@ -83,6 +91,20 @@ public sealed class PdfPanelForms
     }
 
     /// <summary>
+    /// Focuses the next widget in tab order and scrolls it into view: the one after the focused widget, or the first one
+    /// from the current page on when none is focused.
+    /// </summary>
+    /// <returns><see langword="false"/> when there is no further one, which leaves no widget focused.</returns>
+    public bool FocusNext() => MoveFocus(isForward: true);
+
+    /// <summary>
+    /// Focuses the previous widget in tab order and scrolls it into view: the one before the focused widget, or the last
+    /// one up to the current page when none is focused.
+    /// </summary>
+    /// <returns><see langword="false"/> when there is no further one, which leaves no widget focused.</returns>
+    public bool FocusPrevious() => MoveFocus(isForward: false);
+
+    /// <summary>
     /// Removes the focus from the focused form field.
     /// </summary>
     public void ClearFocus() => FocusedWidget = null;
@@ -94,10 +116,13 @@ public sealed class PdfPanelForms
     public void Redraw() => Redraw(field: null);
 
     /// <summary>
-    /// Removes the focus from a widget that can no longer have it, and updates the graphics of form editing.
+    /// Clears <see cref="ActivatedWidget"/>, removes the focus from a widget that can no longer have it, and updates the
+    /// graphics of form editing.
     /// </summary>
     internal void Synchronize()
     {
+        ActivatedWidget = null;
+
         if (FocusedWidget != null && !CanFocus(FocusedWidget))
         {
             FocusedWidget = null;
@@ -119,14 +144,156 @@ public sealed class PdfPanelForms
     {
         PdfAnnotationPopup? widget = _annotations.ClickedAnnotation;
 
-        if (widget == null || !CanFocus(widget))
+        if (widget != null && CanFocus(widget))
+        {
+            Focus(widget);
+        }
+        else
         {
             ClearFocus();
+        }
+
+        if (widget?.PageAnnotation.Content is PdfWidgetAnnotation)
+        {
+            Activate(widget);
+        }
+    }
+
+    private void OnKeyPressed(object? sender, PdfPanelKeyEventArgs args)
+    {
+        if (args.IsHandled)
+        {
             return;
+        }
+
+        switch (args.Key)
+        {
+            case PdfPanelKey.Tab when args.Modifiers == PdfPanelKeyModifiers.None:
+            {
+                args.IsHandled = FocusNext();
+                break;
+            }
+            case PdfPanelKey.Tab when args.Modifiers == PdfPanelKeyModifiers.Shift:
+            {
+                args.IsHandled = FocusPrevious();
+                break;
+            }
+            case PdfPanelKey.Space when args.Modifiers == PdfPanelKeyModifiers.None:
+            {
+                args.IsHandled = ActivateFocused();
+                break;
+            }
+            case PdfPanelKey.Escape when args.Modifiers == PdfPanelKeyModifiers.None:
+            {
+                args.IsHandled = FocusedWidget != null;
+                ClearFocus();
+                break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Activates the focused widget, and returns whether it did; a field the user types into or selects from keeps the key
+    /// for that.
+    /// </summary>
+    private bool ActivateFocused()
+    {
+        if (FocusedWidget == null
+            || FocusedWidget.PageAnnotation.Content is PdfWidgetAnnotation { Field: PdfTextFormField or PdfChoiceFormField })
+        {
+            return false;
+        }
+
+        Activate(FocusedWidget);
+
+        return true;
+    }
+
+    private void Activate(PdfAnnotationPopup widget)
+    {
+        ActivatedWidget = widget;
+        Toggle(widget);
+    }
+
+    private bool MoveFocus(bool isForward)
+    {
+        PdfAnnotationPopup? widget = FindWidget(isForward);
+
+        if (widget == null)
+        {
+            ClearFocus();
+            return false;
         }
 
         Focus(widget);
 
+        float unit = _context.ReferenceScale / _context.Scale;
+        PdfPanelPage page = _panelDocument.Pages[widget.PageAnnotation.Page.PageNumber - 1];
+        _context.ScrollIntoView(page, GetFrame(widget, unit).Inflate(ScrollMargin * unit));
+
+        return true;
+    }
+
+    /// <summary>
+    /// Returns the widget that follows the focused one in tab order, or precedes it, and <see langword="null"/> when none
+    /// does.
+    /// </summary>
+    private PdfAnnotationPopup? FindWidget(bool isForward)
+    {
+        if (_panelDocument.Document.InteractiveForm == null || _panelDocument.Pages.Count == 0)
+        {
+            return null;
+        }
+
+        int step = isForward ? 1 : -1;
+        int startPageNumber = FocusedWidget?.PageAnnotation.Page.PageNumber ?? _context.GetCurrentPage();
+
+        for (int pageIndex = startPageNumber - 1; pageIndex >= 0 && pageIndex < _panelDocument.Pages.Count; pageIndex += step)
+        {
+            List<PdfAnnotationPopup> widgets = GetWidgetsInTabOrder(_panelDocument.Pages[pageIndex]);
+            int focusedIndex = -1;
+
+            if (FocusedWidget != null)
+            {
+                focusedIndex = widgets.IndexOf(FocusedWidget);
+            }
+
+            if (focusedIndex < 0 && !isForward)
+            {
+                focusedIndex = widgets.Count;
+            }
+
+            for (int widgetIndex = focusedIndex + step; widgetIndex >= 0 && widgetIndex < widgets.Count; widgetIndex += step)
+            {
+                if (CanFocus(widgets[widgetIndex]))
+                {
+                    return widgets[widgetIndex];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private List<PdfAnnotationPopup> GetWidgetsInTabOrder(PdfPanelPage page)
+    {
+        // The worker loads only the pages it renders.
+        if (page.Popups == null)
+        {
+            lock (_panelDocument.DocumentLocker)
+            {
+                page.CacheEntry.LoadAnnotations(page);
+            }
+        }
+
+        return PdfPanelTabOrder.GetWidgets(page, page.Popups ?? Array.Empty<PdfAnnotationPopup>());
+    }
+
+    /// <summary>
+    /// Switches the check box or radio button of <paramref name="widget"/>, if it is one.
+    /// </summary>
+    private void Toggle(PdfAnnotationPopup widget)
+    {
         if (widget.PageAnnotation.Content is PdfWidgetAnnotation { Field: PdfToggleButtonFormField field } toggleWidget)
         {
             lock (_panelDocument.DocumentLocker)
@@ -267,5 +434,9 @@ public sealed class PdfPanelForms
     /// <summary>
     /// Unsubscribes from the input.
     /// </summary>
-    internal void Dispose() => _input.PointerClicked -= OnPointerClicked;
+    internal void Dispose()
+    {
+        _input.PointerClicked -= OnPointerClicked;
+        _input.KeyPressed -= OnKeyPressed;
+    }
 }
