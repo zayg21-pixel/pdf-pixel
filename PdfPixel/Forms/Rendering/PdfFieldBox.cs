@@ -25,7 +25,7 @@ internal sealed class PdfFieldBox
     /// <param name="widget">The widget.</param>
     /// <param name="ignoreBorder">Whether the content may cover the border.</param>
     public PdfFieldBox(PdfWidgetAnnotation widget, bool ignoreBorder = false)
-        : this(widget.Rectangle, widget.BorderStyle, widget.AppearanceCharacteristics, ignoreBorder ? 0f : widget.GetContentPadding())
+        : this(widget.UprightRectangle, widget.BorderStyle, widget.AppearanceCharacteristics, ignoreBorder ? 0f : widget.GetContentPadding())
     {
     }
 

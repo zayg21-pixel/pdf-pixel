@@ -1,15 +1,15 @@
 %PDF-1.7
 %‚„œ”
-% FormFallback.pdf - graphical unit tests for the fallback rendering of form fields.
+% FormAppearance.pdf - graphical unit tests for the appearance of form fields.
 %
 % Rules
 % - One page per field type, then the features shared by all types.
 % - One case per feature, valid PDF only. The page prints the name of each case and what is expected.
 %   "Check" marks a result that is not settled yet and has to be compared with Acrobat.
 % - The "no AS" cases with two appearances break one rule of the specification on purpose: AS is required there.
-% - No widget has an appearance stream, except the cases that name one.
-% - NeedAppearances is not set, for the cases with an appearance stream. To have a viewer build all
-%   appearances itself, add /NeedAppearances true to the form (7 0 obj).
+% - NeedAppearances is set: Acrobat draws almost no field without an appearance stream otherwise.
+% - No widget has an appearance stream, except the cases that name one. NeedAppearances replaces those streams,
+%   so none of them shows.
 % - Pages are 840 x 840 with margins of 20. Cells are 200 wide, and 100 or 200 high.
 %   Cell (column c, row r), row 0 at the top: left = 20 + 200c, top = 820 - height * r.
 %   The widgets start 10 from the left and 8 below the top of the cell.
@@ -57,7 +57,8 @@ endobj
 endobj
 
 7 0 obj
-<< /DR << /Font << /Helv 1 0 R /HeBo 2 0 R /TiRo 3 0 R /TiBo 4 0 R /Cour 5 0 R /ZaDb 6 0 R >> >>
+<< /NeedAppearances true
+   /DR << /Font << /Helv 1 0 R /HeBo 2 0 R /TiRo 3 0 R /TiBo 4 0 R /Cour 5 0 R /ZaDb 6 0 R >> >>
    /DA (/Helv 0 Tf 0 0 1 rg)
    /Fields [
       41 0 R 42 0 R 43 0 R 44 0 R 45 0 R 46 0 R 47 0 R 48 0 R 49 0 R 50 0 R
@@ -87,6 +88,7 @@ endobj
       349 0 R 351 0 R 354 0 R 355 0 R 356 0 R 357 0 R 358 0 R 361 0 R 363 0 R 365 0 R
       368 0 R 370 0 R 371 0 R 372 0 R 373 0 R 374 0 R 375 0 R 376 0 R 385 0 R 386 0 R 387 0 R 388 0 R 389 0 R 390 0 R
       391 0 R 392 0 R 393 0 R 394 0 R
+      396 0 R 397 0 R 398 0 R 399 0 R 400 0 R 401 0 R 402 0 R 403 0 R
    ] >>
 endobj
 
@@ -711,7 +713,7 @@ endobj
 endobj
 
 108 0 obj
-<<  /Length 3221 >>
+<<  /Length 3214 >>
 stream
 0.85 G 0.5 w
 20 20 m 20 820 l S
@@ -748,10 +750,10 @@ BT 0.35 g /F2 7 Tf 8 TL 630 443 Td (Beveled) Tj /F1 6.5 Tf T* (Beveled box.) Tj 
 BT 0.35 g /F2 7 Tf 8 TL 30 343 Td (Inset) Tj /F1 6.5 Tf T* (Inset box.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 230 343 Td (V without AS) Tj /F1 6.5 Tf T* (Check: on, since AS is only required with appearance) Tj T* (states.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 430 343 Td (No V, no AS) Tj /F1 6.5 Tf T* (Off: an empty box.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 630 343 Td (Appearance for the on state only, off) Tj /F1 6.5 Tf T* (Check: nothing, or an empty box.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (Appearance for the on state only, on) Tj /F1 6.5 Tf T* (The green stream of the state, no check mark.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 343 Td (Appearance for the on state only, off) Tj /F1 6.5 Tf T* (Check: an empty box, or nothing.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (Appearance for the on state only, on) Tj /F1 6.5 Tf T* (A check mark in a white box, not green.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 230 243 Td (Two widgets, one value) Tj /F1 6.5 Tf T* (Left on, right off: one field with V /Left.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 430 243 Td (Two appearances, no AS) Tj /F1 6.5 Tf T* (Left on, green; right off, red. V selects the) Tj T* (appearance.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 243 Td (Two appearances, no AS) Tj /F1 6.5 Tf T* (Left on, right off, by V. White boxes,) Tj T* (not green or red.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 630 243 Td (H I) Tj /F1 6.5 Tf T* (Everything it draws inverted while pressed.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 30 143 Td (H O) Tj /F1 6.5 Tf T* (Border inverted while pressed.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 230 143 Td (H P) Tj /F1 6.5 Tf T* (Looks pushed in while pressed.) Tj ET
@@ -1241,7 +1243,7 @@ endobj
 endobj
 
 174 0 obj
-<<  /Length 3257 >>
+<<  /Length 3258 >>
 stream
 0.85 G 0.5 w
 20 20 m 20 820 l S
@@ -1279,8 +1281,8 @@ BT 0.35 g /F2 7 Tf 8 TL 30 343 Td (Underline, circle) Tj /F1 6.5 Tf T* (Check wh
 BT 0.35 g /F2 7 Tf 8 TL 230 343 Td (Group of three) Tj /F1 6.5 Tf T* (Only the middle one on.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 430 343 Td (In unison) Tj /F1 6.5 Tf T* (First and second on, third off.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 630 343 Td (Nothing selected) Tj /F1 6.5 Tf T* (Both off.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (Appearance for the on state only, off) Tj /F1 6.5 Tf T* (Check: nothing, or an empty circle.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 230 243 Td (Two appearances, no AS) Tj /F1 6.5 Tf T* (Left on, green; right off, red. V selects the) Tj T* (appearance.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (Appearance for the on state only, off) Tj /F1 6.5 Tf T* (Check: an empty circle, or nothing.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 243 Td (Two appearances, no AS) Tj /F1 6.5 Tf T* (Left on, right off, by V. White circles,) Tj T* (not green or red.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 430 243 Td (H I) Tj /F1 6.5 Tf T* (The circle inverted while pressed, not the page around it.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 630 243 Td (H O) Tj /F1 6.5 Tf T* (Border inverted while pressed.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 30 143 Td (H P) Tj /F1 6.5 Tf T* (Looks pushed in while pressed.) Tj ET
@@ -2363,7 +2365,7 @@ endobj
 endobj
 
 296 0 obj
-<<  /Length 2739 >>
+<<  /Length 2786 >>
 stream
 0.85 G 0.5 w
 20 20 m 20 820 l S
@@ -2403,7 +2405,7 @@ BT 0.35 g /F2 7 Tf 8 TL 430 343 Td (H O) Tj /F1 6.5 Tf T* (Border inverted while
 BT 0.35 g /F2 7 Tf 8 TL 630 343 Td (H P, no AC) Tj /F1 6.5 Tf T* (Looks pushed in while pressed.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (H T) Tj /F1 6.5 Tf T* (The same as H P.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 230 243 Td (RC, no AC) Tj /F1 6.5 Tf T* (Normal; Over on hover; Normal, pushed in, while pressed.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 430 243 Td (Appearance, H P, no D) Tj /F1 6.5 Tf T* (The appearance, pushed in while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 243 Td (Appearance, H P, no D) Tj /F1 6.5 Tf T* (Nothing: without MK there is nothing to draw it) Tj T* (from. Acrobat keeps the stream.) Tj ET
 endstream
 endobj
 
@@ -2643,6 +2645,62 @@ endobj
 
 % Page 11: Rotation
 
+396 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 712 170 752]
+   /T (Rotation - Combo box, R 0)
+   /FT /Ch /Ff 131072 /Opt [(Apple) (Banana) (Cherry)] /V (Banana) /DA (/Helv 12 Tf 0 g) /MK << /R 0 /BC [0 0 0] /BG [0.9 0.95 1] >> >>
+endobj
+
+397 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 662 170 702]
+   /T (Rotation - Underline, R 0)
+   /FT /Tx /V (Underlined) /DA (/Helv 12 Tf 0 g) /MK << /R 0 /BC [0 0 0] /BG [0.9 0.95 1] >> /BS << /S /U /W 2 >> >>
+endobj
+
+398 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [90 472 130 612]
+   /T (Rotation - Combo box, R 90)
+   /FT /Ch /Ff 131072 /Opt [(Apple) (Banana) (Cherry)] /V (Banana) /DA (/Helv 12 Tf 0 g) /MK << /R 90 /BC [0 0 0] /BG [0.9 0.95 1] >> >>
+endobj
+
+399 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [150 472 190 612]
+   /T (Rotation - Underline, R 90)
+   /FT /Tx /V (Underlined) /DA (/Helv 12 Tf 0 g) /MK << /R 90 /BC [0 0 0] /BG [0.9 0.95 1] >> /BS << /S /U /W 2 >> >>
+endobj
+
+400 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 312 170 352]
+   /T (Rotation - Combo box, R 180)
+   /FT /Ch /Ff 131072 /Opt [(Apple) (Banana) (Cherry)] /V (Banana) /DA (/Helv 12 Tf 0 g) /MK << /R 180 /BC [0 0 0] /BG [0.9 0.95 1] >> >>
+endobj
+
+401 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 262 170 302]
+   /T (Rotation - Underline, R 180)
+   /FT /Tx /V (Underlined) /DA (/Helv 12 Tf 0 g) /MK << /R 180 /BC [0 0 0] /BG [0.9 0.95 1] >> /BS << /S /U /W 2 >> >>
+endobj
+
+402 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [90 72 130 212]
+   /T (Rotation - Combo box, R 270)
+   /FT /Ch /Ff 131072 /Opt [(Apple) (Banana) (Cherry)] /V (Banana) /DA (/Helv 12 Tf 0 g) /MK << /R 270 /BC [0 0 0] /BG [0.9 0.95 1] >> >>
+endobj
+
+403 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [150 72 190 212]
+   /T (Rotation - Underline, R 270)
+   /FT /Tx /V (Underlined) /DA (/Helv 12 Tf 0 g) /MK << /R 270 /BC [0 0 0] /BG [0.9 0.95 1] >> /BS << /S /U /W 2 >> >>
+endobj
+
 324 0 obj
 << /Type /Annot /Subtype /Widget /F 4
    /Rect [30 772 170 812]
@@ -2842,11 +2900,12 @@ endobj
       324 0 R 325 0 R 326 0 R 327 0 R 329 0 R 330 0 R 331 0 R 332 0 R 333 0 R 334 0 R
       336 0 R 337 0 R 338 0 R 339 0 R 340 0 R 341 0 R 343 0 R 344 0 R 345 0 R 346 0 R
       347 0 R 348 0 R 350 0 R 351 0 R
+      396 0 R 397 0 R 398 0 R 399 0 R 400 0 R 401 0 R 402 0 R 403 0 R
    ] >>
 endobj
 
 353 0 obj
-<<  /Length 1979 >>
+<<  /Length 2149 >>
 stream
 0.85 G 0.5 w
 20 20 m 20 820 l S
@@ -2860,19 +2919,19 @@ stream
 20 620 m 820 620 l S
 20 820 m 820 820 l S
 BT 0 g /F2 9 Tf 20 826 Td (11. Rotation) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 30 643 Td (Text field, R 0) Tj /F1 6.5 Tf T* (Text not turned.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 643 Td (Text fields and combo box, R 0) Tj /F1 6.5 Tf T* (Nothing turned.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 230 643 Td (Multiline, R 0) Tj /F1 6.5 Tf T* (Wrapped along the width.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 430 643 Td (Comb, R 0) Tj /F1 6.5 Tf T* (Cells along the width.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 630 643 Td (Buttons, R 0) Tj /F1 6.5 Tf T* (Nothing turned.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (Text field, R 90) Tj /F1 6.5 Tf T* (Text turned 90 degrees counterclockwise.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (Text fields and combo box, R 90) Tj /F1 6.5 Tf T* (Turned 90 degrees counterclockwise: text, arrow,) Tj T* (bevel and underline.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 230 443 Td (Multiline, R 90) Tj /F1 6.5 Tf T* (Wrapped along the turned width.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 430 443 Td (Comb, R 90) Tj /F1 6.5 Tf T* (Cells along the turned width.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 630 443 Td (Buttons, R 90) Tj /F1 6.5 Tf T* (The marks and the caption turned.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (Text field, R 180) Tj /F1 6.5 Tf T* (Text turned 180 degrees counterclockwise.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (Text fields and combo box, R 180) Tj /F1 6.5 Tf T* (Turned 180 degrees counterclockwise: text, arrow,) Tj T* (bevel and underline.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 230 243 Td (Multiline, R 180) Tj /F1 6.5 Tf T* (Wrapped along the turned width.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 430 243 Td (Comb, R 180) Tj /F1 6.5 Tf T* (Cells along the turned width.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 630 243 Td (Buttons, R 180) Tj /F1 6.5 Tf T* (The marks and the caption turned.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 30 43 Td (Text field, R 270) Tj /F1 6.5 Tf T* (Text turned 270 degrees counterclockwise.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 43 Td (Text fields and combo box, R 270) Tj /F1 6.5 Tf T* (Turned 270 degrees counterclockwise: text, arrow,) Tj T* (bevel and underline.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 230 43 Td (Multiline, R 270) Tj /F1 6.5 Tf T* (Wrapped along the turned width.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 430 43 Td (Comb, R 270) Tj /F1 6.5 Tf T* (Cells along the turned width.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 630 43 Td (Buttons, R 270) Tj /F1 6.5 Tf T* (The marks and the caption turned.) Tj ET
@@ -3046,7 +3105,7 @@ endobj
 endobj
 
 378 0 obj
-<<  /Length 2325 >>
+<<  /Length 2338 >>
 stream
 0.85 G 0.5 w
 20 20 m 20 820 l S
@@ -3067,13 +3126,13 @@ BT 0 g /F2 9 Tf 20 826 Td (12. Signature and shared features) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 30 743 Td (Signature, unsigned, no MK) Tj /F1 6.5 Tf T* (Check whether anything is drawn.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 230 743 Td (Signature, unsigned, BC and BG) Tj /F1 6.5 Tf T* (Background and border; check for a sign here mark.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 430 743 Td (Signature, unsigned, beveled) Tj /F1 6.5 Tf T* (Background and bevel.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 630 743 Td (Signature with an appearance) Tj /F1 6.5 Tf T* (The green stream only.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 743 Td (Signature with an appearance) Tj /F1 6.5 Tf T* (An empty box, not green: it is unsigned.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 30 643 Td (Field with two widgets) Tj /F1 6.5 Tf T* (The same value and own colors; check whether Q of the) Tj T* (second widget is used.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 230 643 Td (DA on a separate widget) Tj /F1 6.5 Tf T* (Check: red from the widget, or black from the field.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 430 643 Td (Inherited from the parent) Tj /F1 6.5 Tf T* (FT, V, DA and Q from the parent: blue, centered.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 630 643 Td (Inherited from the grandparent) Tj /F1 6.5 Tf T* (The DA of the parent replaces the red one: green, at the) Tj T* (right.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 30 543 Td (Own value over the inherited one) Tj /F1 6.5 Tf T* (Own, not Parent.) Tj ET
-BT 0.35 g /F2 7 Tf 8 TL 230 543 Td (Appearance stream) Tj /F1 6.5 Tf T* (The green stream, not the value.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 543 Td (Appearance stream) Tj /F1 6.5 Tf T* ("Text" in a box, not green.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 430 543 Td (Read-only) Tj /F1 6.5 Tf T* (Drawn as any other field.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 630 543 Td (Required) Tj /F1 6.5 Tf T* (Drawn as any other field; Acrobat may outline it in red.) Tj ET
 BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (F Hidden) Tj /F1 6.5 Tf T* (Nothing drawn.) Tj ET
@@ -3087,7 +3146,7 @@ xref
 0 1
 0000000000 65535 f 
 trailer
-<< /Size 396 /Root 8 0 R >>
+<< /Size 404 /Root 8 0 R >>
 startxref
 0
 %%EOF

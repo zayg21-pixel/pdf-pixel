@@ -1,15 +1,14 @@
 # Forms
 
 Open items in order, one at a time. The cases and their expected results are in
-`PdfPixel.Gold/TestFiles/FormFallback.pdf`.
+`PdfPixel.Gold/TestFiles/FormAppearance.pdf`.
 
 ## 1. Draw and process on the page
 
 1. Fields, created from the widgets
    - Check in Acrobat whether `/DA` on a separate widget is honored
 2. Background and border from `/MK`
-   - Beveled and inset borders, for squares and circles too
-   - Check in Acrobat whether the text padding grows with them
+   - Check in Acrobat whether the text padding grows with beveled and inset borders
 3. Signature field: check what Acrobat draws
 4. All fields
    - `NeedAppearances`: compare the "Check" cases of `PdfPixel.Gold/TestFiles/FormNeedAppearances.pdf` with Acrobat

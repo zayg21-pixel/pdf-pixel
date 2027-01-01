@@ -1,5 +1,6 @@
 using PdfPixel.Color;
 using PdfPixel.Forms;
+using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Resources;
@@ -11,9 +12,15 @@ namespace PdfPixel.Annotations;
 /// </summary>
 public sealed class PdfAppearanceCharacteristics
 {
-    // TODO: parse the rotation (/R).
     private PdfAppearanceCharacteristics(PdfDictionary dictionary)
     {
+        int rotation = dictionary.GetIntegerOrDefault(PdfTokens.WidgetRotationKey);
+
+        if (rotation % 90 == 0)
+        {
+            Rotation = PdfRotationUtilities.Normalize(rotation);
+        }
+
         BorderColor = PdfColor.FromArray(dictionary.GetArray(PdfTokens.BCKey));
         BackgroundColor = PdfColor.FromArray(dictionary.GetArray(PdfTokens.BGKey));
         Captions = new PdfVisualStateValues<PdfString?>(
@@ -27,6 +34,11 @@ public sealed class PdfAppearanceCharacteristics
         IconFit = PdfIconFit.FromDictionary(dictionary.GetDictionary(PdfTokens.IFKey));
         CaptionPosition = (PdfCaptionPosition)dictionary.GetIntegerOrDefault(PdfTokens.TPKey);
     }
+
+    /// <summary>
+    /// Gets the degrees the widget is turned counterclockwise relative to the page (/R): 0, 90, 180 or 270.
+    /// </summary>
+    public int Rotation { get; }
 
     /// <summary>
     /// Gets the color of the border (/BC), or <see langword="null"/> when absent.

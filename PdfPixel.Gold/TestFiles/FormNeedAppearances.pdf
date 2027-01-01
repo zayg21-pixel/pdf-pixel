@@ -3,7 +3,7 @@
 % FormNeedAppearances.pdf - graphical unit tests for forms with the NeedAppearances flag.
 %
 % Rules
-% - The flag applies to the whole document, so these cases cannot be in FormFallback.pdf.
+% - FormAppearance.pdf sets the flag too, for fields without an appearance stream.
 % - One case per field type and feature, valid PDF only. The page prints the name of each case and what is
 %   expected. "Check" marks a result that is not settled yet and has to be compared with Acrobat.
 % - Every appearance stream is a pink box with its own text, green on hover and press, and never looks like the
