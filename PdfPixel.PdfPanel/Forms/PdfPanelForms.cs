@@ -1,0 +1,270 @@
+using PdfPixel.Annotations;
+using PdfPixel.Color;
+using PdfPixel.Color.ColorSpace;
+using PdfPixel.Color.Paint;
+using PdfPixel.Commands;
+using PdfPixel.Forms;
+using PdfPixel.Geometry;
+using PdfPixel.PdfPanel.Annotations;
+using PdfPixel.PdfPanel.Caching;
+using PdfPixel.PdfPanel.Input;
+using PdfPixel.PdfPanel.Rendering;
+using System;
+using System.Collections.Generic;
+
+namespace PdfPixel.PdfPanel.Forms;
+
+/// <summary>
+/// Form fields of the panel: the focused field and the changes the user makes to the fields.
+/// </summary>
+public sealed class PdfPanelForms
+{
+    private const float FrameThickness = 1f;
+    private const float FrameDistance = 2f;
+    private const float FrameDashLength = 3f;
+    private const float FrameGapLength = 2f;
+
+    private static readonly PdfColor FrameColor = new([26f / 255f, 115f / 255f, 232f / 255f]);
+    private static readonly PdfRenderingParameters RenderingParameters = new();
+
+    private readonly PdfPanelContext _context;
+    private readonly PdfPanelDocument _panelDocument;
+    private readonly PdfPanelInput _input;
+    private readonly PdfPanelAnnotations _annotations;
+    private readonly PdfPanelGraphics _graphics;
+    private PdfAnnotationPopup? _drawnWidget;
+    private PdfRectangle _drawnFrame;
+    private float _drawnUnit;
+
+    /// <summary>
+    /// Initializes a new <see cref="PdfPanelForms"/> drawing into <paramref name="graphics"/>, and subscribes it to the
+    /// given input, after <paramref name="annotations"/>, whose clicks it handles.
+    /// </summary>
+    internal PdfPanelForms(
+        PdfPanelContext context,
+        PdfPanelDocument panelDocument,
+        PdfPanelInput input,
+        PdfPanelAnnotations annotations,
+        PdfPanelGraphics graphics)
+    {
+        _context = context ?? throw new ArgumentNullException(nameof(context));
+        _panelDocument = panelDocument ?? throw new ArgumentNullException(nameof(panelDocument));
+        _input = input ?? throw new ArgumentNullException(nameof(input));
+        _annotations = annotations ?? throw new ArgumentNullException(nameof(annotations));
+        _graphics = graphics ?? throw new ArgumentNullException(nameof(graphics));
+
+        _input.PointerClicked += OnPointerClicked;
+    }
+
+    /// <summary>
+    /// Widget of the focused form field, or <see langword="null"/> when none is focused.
+    /// </summary>
+    public PdfAnnotationPopup? FocusedWidget { get; private set; }
+
+    /// <summary>
+    /// Focuses <paramref name="widget"/> instead of the one focused before.
+    /// </summary>
+    /// <param name="widget">The widget of a form field the user can change.</param>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="widget"/> is not one.</exception>
+    public void Focus(PdfAnnotationPopup widget)
+    {
+        if (widget == null)
+        {
+            throw new ArgumentNullException(nameof(widget));
+        }
+
+        if (!CanFocus(widget))
+        {
+            throw new ArgumentException("The annotation is not the widget of a form field the user can change.", nameof(widget));
+        }
+
+        FocusedWidget = widget;
+    }
+
+    /// <summary>
+    /// Removes the focus from the focused form field.
+    /// </summary>
+    public void ClearFocus() => FocusedWidget = null;
+
+    /// <summary>
+    /// Shows the values of the form fields the application changed itself, from the next
+    /// <see cref="PdfPanelContext.Render"/> on. Changes the user makes in the panel need no call.
+    /// </summary>
+    public void Redraw() => Redraw(field: null);
+
+    /// <summary>
+    /// Removes the focus from a widget that can no longer have it, and updates the graphics of form editing.
+    /// </summary>
+    internal void Synchronize()
+    {
+        if (FocusedWidget != null && !CanFocus(FocusedWidget))
+        {
+            FocusedWidget = null;
+        }
+
+        UpdateGraphics();
+    }
+
+    private static bool CanFocus(PdfAnnotationPopup widget)
+    {
+        PdfAnnotation annotation = widget.PageAnnotation.Content;
+
+        return annotation.IsEditableWidget()
+            && annotation.IsVisible(isActive: true)
+            && widget.IsInteractive;
+    }
+
+    private void OnPointerClicked(object? sender, PdfPanelPointerEventArgs args)
+    {
+        PdfAnnotationPopup? widget = _annotations.ClickedAnnotation;
+
+        if (widget == null || !CanFocus(widget))
+        {
+            ClearFocus();
+            return;
+        }
+
+        Focus(widget);
+
+        if (widget.PageAnnotation.Content is PdfWidgetAnnotation { Field: PdfToggleButtonFormField field } toggleWidget)
+        {
+            lock (_panelDocument.DocumentLocker)
+            {
+                field.Toggle(toggleWidget);
+            }
+
+            Redraw(field);
+        }
+    }
+
+    /// <summary>
+    /// Records the pages with a widget of <paramref name="field"/> again, or of any field when it is
+    /// <see langword="null"/>, and starts a new version of these widgets.
+    /// </summary>
+    private void Redraw(PdfTerminalFormField? field)
+    {
+        foreach (PdfPanelPage page in _panelDocument.Pages)
+        {
+            List<PdfPanelAnnotation> widgets = GetWidgets(page, field);
+
+            if (widgets.Count == 0)
+            {
+                continue;
+            }
+
+            RecordAnnotations(page);
+
+            foreach (PdfPanelAnnotation widget in widgets)
+            {
+                widget.UpdateVersion();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Returns the loaded widgets of <paramref name="page"/> that belong to <paramref name="field"/>, or to any field when
+    /// it is <see langword="null"/>.
+    /// </summary>
+    private static List<PdfPanelAnnotation> GetWidgets(PdfPanelPage page, PdfTerminalFormField? field)
+    {
+        List<PdfPanelAnnotation> widgets = [];
+        IReadOnlyList<PdfPanelAnnotation>? pageAnnotations = page.CacheEntry.Annotations;
+
+        if (pageAnnotations == null)
+        {
+            return widgets;
+        }
+
+        foreach (PdfPanelAnnotation panelAnnotation in pageAnnotations)
+        {
+            if (panelAnnotation.PageAnnotation.Content is PdfWidgetAnnotation { Field: not null } widget
+                && (field == null || widget.Field == field))
+            {
+                widgets.Add(panelAnnotation);
+            }
+        }
+
+        return widgets;
+    }
+
+    private void RecordAnnotations(PdfPanelPage page)
+    {
+        using PdfNonYieldingExecutionObserver observer = new();
+
+        lock (_panelDocument.DocumentLocker)
+        {
+            PdfPageCacheEntryItem annotationContent = page.CacheEntry.AnnotationContent;
+
+            // Without a recording, the worker records the page when it next needs it.
+            if (annotationContent.ContentCommandRecording.HasContent)
+            {
+                PdfCommandRecorder? recording = _panelDocument.Document.GetAnnotationRecording(page.PageNumber, RenderingParameters, observer);
+                annotationContent.UpdateContentCommandRecording(recording);
+            }
+        }
+    }
+
+    private void UpdateGraphics()
+    {
+        PdfAnnotationPopup? widget = FocusedWidget;
+        PdfRectangle frame = PdfRectangle.Empty;
+
+        // One point at a zoom of 100%, which keeps the frame the same on screen at every zoom.
+        float unit = _context.ReferenceScale / _context.Scale;
+
+        if (widget != null)
+        {
+            frame = GetFrame(widget, unit);
+        }
+
+        if (widget == _drawnWidget && frame == _drawnFrame && unit == _drawnUnit)
+        {
+            return;
+        }
+
+        if (_drawnWidget != null)
+        {
+            _graphics.SetRecording(_drawnWidget.PageAnnotation.Page.PageNumber, PdfPanelGraphicsLayer.Forms, null);
+        }
+
+        if (widget != null)
+        {
+            _graphics.SetRecording(widget.PageAnnotation.Page.PageNumber, PdfPanelGraphicsLayer.Forms, CreateRecording(frame, unit));
+        }
+
+        _drawnWidget = widget;
+        _drawnFrame = frame;
+        _drawnUnit = unit;
+    }
+
+    private PdfRectangle GetFrame(PdfAnnotationPopup widget, float unit)
+    {
+        PdfAnnotation annotation = widget.PageAnnotation.Content;
+        PdfPanelPage page = _panelDocument.Pages[widget.PageAnnotation.Page.PageNumber - 1];
+        PdfMatrix annotationToPage = annotation.GetDisplayMatrix(_context.Scale, _context.ReferenceScale, page.Rotation)
+            .PostConcat(page.PdfToPageMatrix);
+
+        return annotationToPage.MapRect(annotation.Rectangle).Inflate(FrameDistance * unit);
+    }
+
+    private static PdfCommandRecorder CreateRecording(in PdfRectangle frame, float unit)
+    {
+        PdfCommandRecorder recorder = new();
+        PdfPathBuilder border = new();
+        border.AddRect(frame);
+
+        var dashPattern = new float[] { FrameDashLength * unit, FrameGapLength * unit };
+        PdfStrokeStyle strokeStyle = new(FrameThickness * unit, dashPattern: dashPattern);
+        PdfPaint paint = new PdfPaint(strokeStyle)
+            .WithSolidColor(PdfDeviceRgbColorSpaceConverter.Instance, FrameColor);
+
+        recorder.Process(new DrawPathCommand(border.ToPath(), paint));
+
+        return recorder;
+    }
+
+    /// <summary>
+    /// Unsubscribes from the input.
+    /// </summary>
+    internal void Dispose() => _input.PointerClicked -= OnPointerClicked;
+}

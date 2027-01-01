@@ -22,6 +22,17 @@ public sealed class PdfRadioButtonFormField : PdfToggleButtonFormField
     /// <inheritdoc />
     private protected override bool IsRoundBox(PdfToggleButtonMark mark) => mark == PdfToggleButtonMark.CircleMark;
 
+    /// <inheritdoc />
+    public override void Toggle(PdfWidgetAnnotation widget)
+    {
+        bool staysOn = (Flags & PdfFormFieldFlags.NoToggleToOff) != 0 && IsOn(widget);
+
+        if (!staysOn)
+        {
+            base.Toggle(widget);
+        }
+    }
+
     /// <summary>
     /// Returns whether <paramref name="widget"/> is on in the edited field. Buttons with the same state turn on together
     /// only when the field asks for it.

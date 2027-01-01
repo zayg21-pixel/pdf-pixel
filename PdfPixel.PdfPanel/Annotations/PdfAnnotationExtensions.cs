@@ -91,21 +91,27 @@ internal static class PdfAnnotationExtensions
     }
 
     /// <summary>
-    /// Gets whether the panel draws the annotation differently with the pointer over it: it has a rollover or down
-    /// appearance, or the pointer toggles its visibility.
+    /// Gets whether the panel may draw the annotation differently from one moment to the next: it is the widget of a
+    /// field the user can change, it has a rollover or down appearance, or the pointer toggles its visibility.
     /// </summary>
     public static bool IsDynamic(this PdfAnnotation annotation)
     {
-        return (annotation.SupportedStates & (PdfAnnotationVisualStateKind.Rollover | PdfAnnotationVisualStateKind.Down)) != 0
+        return annotation.IsEditableWidget()
+            || (annotation.SupportedStates & (PdfAnnotationVisualStateKind.Rollover | PdfAnnotationVisualStateKind.Down)) != 0
             || (annotation.Flags & PdfAnnotationFlags.ToggleNoView) != 0;
     }
+
+    /// <summary>
+    /// Gets whether the annotation is the widget of a form field that is not read-only.
+    /// </summary>
+    public static bool IsEditableWidget(this PdfAnnotation annotation) => annotation is PdfWidgetAnnotation { Field: not null } && !IsReadOnly(annotation);
 
     /// <summary>
     /// Returns the states the static annotations of <paramref name="pageAnnotations"/>, the annotations of one page, are
     /// drawn in at the given scale, the scale of a zoom of 100% and the page rotation in degrees, with every dynamic
     /// annotation hidden.
     /// </summary>
-    public static PdfAnnotationStates CreateStaticStates(this IReadOnlyList<PdfPageAnnotation> pageAnnotations, float scale, float referenceScale, int rotation)
+    public static PdfAnnotationStates CreateStaticStates(this IReadOnlyList<PdfPanelAnnotation> pageAnnotations, float scale, float referenceScale, int rotation)
     {
         return CreateStates(
             pageAnnotations,
@@ -124,7 +130,7 @@ internal static class PdfAnnotationExtensions
     /// <paramref name="activeAnnotation"/> in <paramref name="activeState"/> and every static annotation hidden.
     /// </summary>
     public static PdfAnnotationStates CreateDynamicStates(
-        this IReadOnlyList<PdfPageAnnotation> pageAnnotations,
+        this IReadOnlyList<PdfPanelAnnotation> pageAnnotations,
         PdfPageAnnotation? activeAnnotation,
         bool isOverActiveContent,
         PdfPanelPointerState activeState,
@@ -146,11 +152,11 @@ internal static class PdfAnnotationExtensions
     /// <summary>
     /// Returns whether <paramref name="pageAnnotations"/> has a dynamic annotation.
     /// </summary>
-    public static bool HasDynamicAnnotation(this IReadOnlyList<PdfPageAnnotation> pageAnnotations)
+    public static bool HasDynamicAnnotation(this IReadOnlyList<PdfPanelAnnotation> pageAnnotations)
     {
-        foreach (PdfPageAnnotation pageAnnotation in pageAnnotations)
+        foreach (PdfPanelAnnotation panelAnnotation in pageAnnotations)
         {
-            if (pageAnnotation.Content.IsDynamic())
+            if (panelAnnotation.PageAnnotation.Content.IsDynamic())
             {
                 return true;
             }
@@ -165,7 +171,7 @@ internal static class PdfAnnotationExtensions
     /// than its bubble, and the pointer state over it; an annotation drawn the same in every pointer state stays normal.
     /// </summary>
     public static PdfAnnotationState GetState(
-        this PdfAnnotation annotation,
+        this PdfPanelAnnotation panelAnnotation,
         bool isActive,
         bool isOverContent,
         PdfPanelPointerState pointerState,
@@ -173,6 +179,7 @@ internal static class PdfAnnotationExtensions
         float referenceScale,
         int rotation)
     {
+        PdfAnnotation annotation = panelAnnotation.PageAnnotation.Content;
         var visualState = PdfAnnotationVisualStateKind.Normal;
 
         if (isActive && (annotation.SupportedStates & (PdfAnnotationVisualStateKind.Rollover | PdfAnnotationVisualStateKind.Down)) != 0)
@@ -180,7 +187,11 @@ internal static class PdfAnnotationExtensions
             visualState = GetVisualState(pointerState);
         }
 
-        return new PdfAnnotationState(visualState, annotation.GetDisplayMatrix(scale, referenceScale, rotation), isHidden: !annotation.IsVisible(isActive && isOverContent));
+        return new PdfAnnotationState(
+            visualState,
+            annotation.GetDisplayMatrix(scale, referenceScale, rotation),
+            isHidden: !annotation.IsVisible(isActive && isOverContent),
+            panelAnnotation.Version);
     }
 
     /// <summary>
@@ -188,7 +199,7 @@ internal static class PdfAnnotationExtensions
     /// <paramref name="drawsDynamic"/> is set and otherwise the static ones, hiding the others.
     /// </summary>
     private static PdfAnnotationStates CreateStates(
-        IReadOnlyList<PdfPageAnnotation> pageAnnotations,
+        IReadOnlyList<PdfPanelAnnotation> pageAnnotations,
         bool drawsDynamic,
         PdfPageAnnotation? activeAnnotation,
         bool isOverActiveContent,
@@ -199,19 +210,20 @@ internal static class PdfAnnotationExtensions
     {
         Dictionary<PdfAnnotation, PdfAnnotationState> states = [];
 
-        foreach (PdfPageAnnotation pageAnnotation in pageAnnotations)
+        foreach (PdfPanelAnnotation panelAnnotation in pageAnnotations)
         {
-            PdfAnnotation annotation = pageAnnotation.Content;
+            PdfAnnotation annotation = panelAnnotation.PageAnnotation.Content;
             PdfAnnotationState state;
 
             if (annotation.IsDynamic() == drawsDynamic)
             {
-                bool isActive = pageAnnotation == activeAnnotation;
-                state = annotation.GetState(isActive, isActive && isOverActiveContent, activeState, scale, referenceScale, rotation);
+                bool isActive = panelAnnotation.PageAnnotation == activeAnnotation;
+                state = panelAnnotation.GetState(isActive, isActive && isOverActiveContent, activeState, scale, referenceScale, rotation);
             }
             else
             {
-                state = new PdfAnnotationState(PdfAnnotationVisualStateKind.Normal, annotation.GetDisplayMatrix(scale, referenceScale, rotation), isHidden: true);
+                // Without the version: a new one changes nothing where the annotation is hidden.
+                state = new PdfAnnotationState(PdfAnnotationVisualStateKind.Normal, annotation.GetDisplayMatrix(scale, referenceScale, rotation), isHidden: true, version: 0);
             }
 
             if (state != PdfAnnotationState.Default)
@@ -230,7 +242,7 @@ internal static class PdfAnnotationExtensions
     /// </summary>
     public static PdfRectangle[] GetChangedAnnotationRegions(this PdfPanelPage page, PdfAnnotationStates previousStates, PdfAnnotationStates states)
     {
-        IReadOnlyList<PdfPageAnnotation>? pageAnnotations = page.CacheEntry.Annotations;
+        IReadOnlyList<PdfPanelAnnotation>? pageAnnotations = page.CacheEntry.Annotations;
 
         if (ReferenceEquals(previousStates, states) || pageAnnotations == null)
         {
@@ -239,9 +251,9 @@ internal static class PdfAnnotationExtensions
 
         List<PdfRectangle> regions = [];
 
-        foreach (PdfPageAnnotation pageAnnotation in pageAnnotations)
+        foreach (PdfPanelAnnotation panelAnnotation in pageAnnotations)
         {
-            PdfAnnotation annotation = pageAnnotation.Content;
+            PdfAnnotation annotation = panelAnnotation.PageAnnotation.Content;
             PdfAnnotationState previousState = previousStates.GetState(annotation);
             PdfAnnotationState state = states.GetState(annotation);
 
@@ -367,15 +379,15 @@ internal static class PdfAnnotationExtensions
 
     /// <summary>
     /// Returns whether the pointer does something over the annotation: links, file attachments, redactions, text
-    /// annotations, check boxes, radio buttons and widgets with an action always, others when they are drawn differently
-    /// under it or have content to show in a popup.
+    /// annotations, widgets of a form field and widgets with an action always, others when they are drawn differently under
+    /// it or have content to show in a popup.
     /// </summary>
     private static bool RespondsToPointer(PdfAnnotation annotation)
     {
         return annotation switch
         {
             PdfLinkAnnotation or PdfFileAttachmentAnnotation or PdfRedactAnnotation or PdfTextAnnotation => true,
-            PdfWidgetAnnotation { Field: PdfToggleButtonFormField } => true,
+            PdfWidgetAnnotation { Field: not null } => true,
             PdfWidgetAnnotation { Action: not null } => true,
             _ => (annotation.SupportedStates & (PdfAnnotationVisualStateKind.Rollover | PdfAnnotationVisualStateKind.Down)) != 0
                 || annotation.HasPopupContent()

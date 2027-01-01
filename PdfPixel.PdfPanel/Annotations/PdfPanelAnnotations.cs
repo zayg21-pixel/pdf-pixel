@@ -74,7 +74,7 @@ public sealed class PdfPanelAnnotations
     /// </summary>
     internal static PdfAnnotationStates? CreateStaticStates(in PdfPanelFramePage page)
     {
-        IReadOnlyList<PdfPageAnnotation>? pageAnnotations = page.Page.CacheEntry.Annotations;
+        IReadOnlyList<PdfPanelAnnotation>? pageAnnotations = page.Page.CacheEntry.Annotations;
 
         if (pageAnnotations == null)
         {
@@ -91,7 +91,7 @@ public sealed class PdfPanelAnnotations
     /// </summary>
     internal PdfAnnotationStates? CreateDynamicStates(PdfPanelPage page, int rotation, float scale, float referenceScale)
     {
-        IReadOnlyList<PdfPageAnnotation>? pageAnnotations = page.CacheEntry.Annotations;
+        IReadOnlyList<PdfPanelAnnotation>? pageAnnotations = page.CacheEntry.Annotations;
 
         if (pageAnnotations == null || !pageAnnotations.HasDynamicAnnotation())
         {
@@ -185,7 +185,7 @@ public sealed class PdfPanelAnnotations
     /// </summary>
     private PdfCommandRecorder? CreateBubblesRecording(in PdfPanelFramePage page)
     {
-        IReadOnlyList<PdfPageAnnotation>? pageAnnotations = page.Page.CacheEntry.Annotations;
+        IReadOnlyList<PdfPanelAnnotation>? pageAnnotations = page.Page.CacheEntry.Annotations;
 
         if (pageAnnotations == null)
         {
@@ -197,10 +197,10 @@ public sealed class PdfPanelAnnotations
         float referenceScale = page.Frame.ReferenceScale;
         PdfCommandRecorder? recorder = null;
 
-        foreach (PdfPageAnnotation pageAnnotation in pageAnnotations)
+        foreach (PdfPanelAnnotation panelAnnotation in pageAnnotations)
         {
-            PdfAnnotation annotation = pageAnnotation.Content;
-            bool isActive = pageAnnotation == ActiveAnnotation?.PageAnnotation;
+            PdfAnnotation annotation = panelAnnotation.PageAnnotation.Content;
+            bool isActive = panelAnnotation.PageAnnotation == ActiveAnnotation?.PageAnnotation;
 
             if (!annotation.ShouldDisplayBubble() || !annotation.IsVisible(isActive && _isOverActiveContent))
             {
@@ -368,7 +368,7 @@ public sealed class PdfPanelAnnotations
         private readonly float _scale;
         private readonly float _referenceScale;
         private readonly int _rotation;
-        private readonly IReadOnlyList<PdfPageAnnotation>? _annotations;
+        private readonly IReadOnlyList<PdfPanelAnnotation>? _annotations;
         private readonly PdfAnnotationPopup? _activeAnnotation;
         private readonly PdfPanelPointerState _activeAnnotationState;
         private readonly bool _isOverActiveContent;
@@ -377,7 +377,7 @@ public sealed class PdfPanelAnnotations
             float scale,
             float referenceScale,
             int rotation,
-            IReadOnlyList<PdfPageAnnotation>? annotations,
+            IReadOnlyList<PdfPanelAnnotation>? annotations,
             PdfAnnotationPopup? activeAnnotation,
             PdfPanelPointerState activeAnnotationState,
             bool isOverActiveContent)

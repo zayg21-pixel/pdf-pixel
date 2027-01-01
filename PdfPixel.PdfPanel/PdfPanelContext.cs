@@ -4,6 +4,7 @@ using PdfPixel.PdfPanel.Actions;
 using PdfPixel.PdfPanel.Annotations;
 using PdfPixel.PdfPanel.Caching;
 using PdfPixel.PdfPanel.Content;
+using PdfPixel.PdfPanel.Forms;
 using PdfPixel.PdfPanel.Input;
 using PdfPixel.PdfPanel.Layers;
 using PdfPixel.PdfPanel.Layout;
@@ -55,6 +56,7 @@ public sealed class PdfPanelContext : IDisposable
         Touch = new PdfPanelTouch(this);
         Graphics = new PdfPanelGraphics(this);
         Annotations = new PdfPanelAnnotations(this, document, Input, Graphics);
+        Forms = new PdfPanelForms(this, Document, Input, Annotations, Graphics);
         Text = new PdfPanelText(Document, Input, Graphics);
         Search = new PdfPanelSearch(this, Text, Document, Graphics);
         Content = new PdfPanelContent(Document, Input, Graphics);
@@ -172,6 +174,11 @@ public sealed class PdfPanelContext : IDisposable
     public PdfPanelAnnotations Annotations { get; }
 
     /// <summary>
+    /// Focused form field and the changes the user makes to the form fields.
+    /// </summary>
+    public PdfPanelForms Forms { get; }
+
+    /// <summary>
     /// Content item under the pointer and image selection.
     /// </summary>
     public PdfPanelContent Content { get; }
@@ -244,6 +251,7 @@ public sealed class PdfPanelContext : IDisposable
         Input.Synchronize(pointerPosition);
 
         Actions.Synchronize();
+        Forms.Synchronize();
 
         Text.Synchronize();
         Search.Synchronize();
@@ -435,6 +443,7 @@ public sealed class PdfPanelContext : IDisposable
         TileRequests.Dispose();
         Tiles.Dispose();
         Thumbnails.Dispose();
+        Forms.Dispose();
         Annotations.Dispose();
         Text.Dispose();
         Content.Dispose();

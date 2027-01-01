@@ -240,7 +240,7 @@ public sealed class PdfPanelTileRequests : IDisposable
     private bool AreAnnotationsChangedOver(ContentUpdatePage previousPage, ContentUpdatePage requestPage, PdfPanelFrame frame)
     {
         PdfAnnotationStates? previousStates = previousPage.Settings.AnnotationStates;
-        IReadOnlyList<PdfPageAnnotation>? pageAnnotations = requestPage.Page.CacheEntry.Annotations;
+        IReadOnlyList<PdfPanelAnnotation>? pageAnnotations = requestPage.Page.CacheEntry.Annotations;
 
         if (previousStates == null && pageAnnotations != null)
         {

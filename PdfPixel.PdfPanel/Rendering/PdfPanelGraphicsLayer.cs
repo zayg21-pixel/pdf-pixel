@@ -26,6 +26,11 @@ internal enum PdfPanelGraphicsLayer
     Application,
 
     /// <summary>
+    /// Graphics of form editing.
+    /// </summary>
+    Forms,
+
+    /// <summary>
     /// Bubbles of the annotations with content to show.
     /// </summary>
     Bubbles

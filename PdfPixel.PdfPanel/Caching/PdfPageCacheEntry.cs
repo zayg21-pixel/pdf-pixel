@@ -41,7 +41,7 @@ internal sealed class PdfPageCacheEntry : IDisposable
     /// <summary>
     /// Gets the page's annotations, or <see langword="null"/> until a work item loads them.
     /// </summary>
-    public IReadOnlyList<PdfPageAnnotation>? Annotations { get; private set; }
+    public IReadOnlyList<PdfPanelAnnotation>? Annotations { get; private set; }
 
     /// <summary>
     /// Gets the page's annotation popups, or <see langword="null"/> until a work item loads them.
@@ -61,7 +61,14 @@ internal sealed class PdfPageCacheEntry : IDisposable
             return false;
         }
 
-        Annotations = page.PdfPage.GetAnnotations();
+        List<PdfPanelAnnotation> annotations = [];
+
+        foreach (PdfPageAnnotation pageAnnotation in page.PdfPage.GetAnnotations())
+        {
+            annotations.Add(new PdfPanelAnnotation(pageAnnotation));
+        }
+
+        Annotations = annotations;
         Popups = page.PanelDocument.CreateAnnotationPopups(page.PageNumber);
 
         return true;

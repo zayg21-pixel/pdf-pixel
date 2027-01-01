@@ -66,7 +66,7 @@ internal sealed class ContentUpdatePage
     /// </summary>
     public PdfPageTileSettings ResolveSettings()
     {
-        IReadOnlyList<PdfPageAnnotation>? pageAnnotations = Page.CacheEntry.Annotations;
+        IReadOnlyList<PdfPanelAnnotation>? pageAnnotations = Page.CacheEntry.Annotations;
 
         if (Settings.AnnotationStates == null && pageAnnotations != null)
         {

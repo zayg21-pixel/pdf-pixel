@@ -71,6 +71,27 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfString?>
     }
 
     /// <summary>
+    /// Returns whether <paramref name="widget"/> is on.
+    /// </summary>
+    /// <param name="widget">A widget of this field.</param>
+    public bool IsOn(PdfWidgetAnnotation widget)
+    {
+        if (widget == null)
+        {
+            throw new ArgumentNullException(nameof(widget));
+        }
+
+        return widget.AppearanceState != OffState;
+    }
+
+    /// <summary>
+    /// Changes <paramref name="widget"/> as a click on it does: turns it on, or off when it is on and the field lets the
+    /// user turn it off.
+    /// </summary>
+    /// <param name="widget">A widget of this field.</param>
+    public virtual void Toggle(PdfWidgetAnnotation widget) => SetOn(widget, !IsOn(widget));
+
+    /// <summary>
     /// Turns <paramref name="widget"/> on or off. Turning one on turns off the widgets of the field with another state.
     /// </summary>
     /// <param name="widget">A widget of this field.</param>
@@ -92,7 +113,7 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfString?>
             EditValue(GetOnState(widget));
             TurnedOnWidget = widget;
         }
-        else if (widget.AppearanceState != OffState)
+        else if (IsOn(widget))
         {
             EditValue(OffState);
             TurnedOnWidget = null;
@@ -169,7 +190,7 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfString?>
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        bool isOn = widget.AppearanceState != OffState;
+        bool isOn = IsOn(widget);
 
         // The stream of the off state is optional (12.7.5.2.3).
         if (!isOn && !NeedsAppearance && widget.Appearance?.StateNames.Count > 0)
