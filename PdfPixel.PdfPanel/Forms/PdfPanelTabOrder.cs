@@ -12,10 +12,69 @@ namespace PdfPixel.PdfPanel.Forms;
 internal static class PdfPanelTabOrder
 {
     /// <summary>
+    /// Returns the widget that can have the focus after <paramref name="focusedWidget"/> in tab order, or before it, and
+    /// <see langword="null"/> when there is none.
+    /// </summary>
+    /// <param name="panelDocument">The document to search.</param>
+    /// <param name="focusedWidget">The focused widget, if there is one.</param>
+    /// <param name="currentPage">The number of the page to start from when no widget is focused.</param>
+    /// <param name="isForward">Whether to search forward.</param>
+    public static PdfAnnotationPopup? FindWidget(PdfPanelDocument panelDocument, PdfAnnotationPopup? focusedWidget, int currentPage, bool isForward)
+    {
+        if (panelDocument.Document.InteractiveForm == null || panelDocument.Pages.Count == 0)
+        {
+            return null;
+        }
+
+        int step = isForward ? 1 : -1;
+        int startPageNumber = focusedWidget?.PageAnnotation.Page.PageNumber ?? currentPage;
+
+        for (int pageIndex = startPageNumber - 1; pageIndex >= 0 && pageIndex < panelDocument.Pages.Count; pageIndex += step)
+        {
+            List<PdfAnnotationPopup> widgets = GetWidgets(panelDocument, panelDocument.Pages[pageIndex]);
+            int focusedIndex = -1;
+
+            if (focusedWidget != null)
+            {
+                focusedIndex = widgets.IndexOf(focusedWidget);
+            }
+
+            if (focusedIndex < 0 && !isForward)
+            {
+                focusedIndex = widgets.Count;
+            }
+
+            for (int widgetIndex = focusedIndex + step; widgetIndex >= 0 && widgetIndex < widgets.Count; widgetIndex += step)
+            {
+                if (widgets[widgetIndex].CanFocus())
+                {
+                    return widgets[widgetIndex];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static List<PdfAnnotationPopup> GetWidgets(PdfPanelDocument panelDocument, PdfPanelPage page)
+    {
+        // The worker loads only the pages it renders.
+        if (page.Popups == null)
+        {
+            lock (panelDocument.DocumentLocker)
+            {
+                page.CacheEntry.LoadAnnotations(page);
+            }
+        }
+
+        return SortWidgets(page, page.Popups ?? Array.Empty<PdfAnnotationPopup>());
+    }
+
+    /// <summary>
     /// Returns the widgets among <paramref name="popups"/>, the annotations of <paramref name="page"/>, in the page's tab
     /// order.
     /// </summary>
-    public static List<PdfAnnotationPopup> GetWidgets(PdfPanelPage page, IReadOnlyList<PdfAnnotationPopup> popups)
+    private static List<PdfAnnotationPopup> SortWidgets(PdfPanelPage page, IReadOnlyList<PdfAnnotationPopup> popups)
     {
         List<PdfAnnotationPopup> widgets = [];
 

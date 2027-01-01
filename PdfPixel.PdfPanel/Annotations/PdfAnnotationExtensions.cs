@@ -107,6 +107,18 @@ internal static class PdfAnnotationExtensions
     public static bool IsEditableWidget(this PdfAnnotation annotation) => annotation is PdfWidgetAnnotation { Field: not null } && !IsReadOnly(annotation);
 
     /// <summary>
+    /// Gets whether the annotation is the widget of a form field the user can change and reach.
+    /// </summary>
+    public static bool CanFocus(this PdfAnnotationPopup popup)
+    {
+        PdfAnnotation annotation = popup.PageAnnotation.Content;
+
+        return annotation.IsEditableWidget()
+            && annotation.IsVisible(isActive: true)
+            && popup.IsInteractive;
+    }
+
+    /// <summary>
     /// Gets whether the annotation is the widget of a text field the user can type into: any but one that selects a file.
     /// </summary>
     public static bool IsEditableTextWidget(this PdfAnnotation annotation)
