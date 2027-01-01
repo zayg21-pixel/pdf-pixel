@@ -43,6 +43,26 @@ internal abstract class PdfPanelFieldEditor
     public virtual PdfRectangle? OuterBounds => null;
 
     /// <summary>
+    /// Whether the user can type into the editor.
+    /// </summary>
+    public virtual bool IsTextEditor => false;
+
+    /// <summary>
+    /// The text selected in the editor that may be copied, or an empty one.
+    /// </summary>
+    public virtual string SelectedText => string.Empty;
+
+    /// <summary>
+    /// Whether there is a change to undo.
+    /// </summary>
+    public virtual bool CanUndo => false;
+
+    /// <summary>
+    /// Whether there is an undone change to redo.
+    /// </summary>
+    public virtual bool CanRedo => false;
+
+    /// <summary>
     /// Context of the panel.
     /// </summary>
     protected PdfPanelContext Context { get; }
@@ -116,6 +136,41 @@ internal abstract class PdfPanelFieldEditor
     /// Selects the text for typing over it, if the user can type into the editor, after the focus moved to it in tab order.
     /// </summary>
     public virtual void SelectText()
+    {
+    }
+
+    /// <summary>
+    /// Selects the whole text.
+    /// </summary>
+    public virtual void SelectAll()
+    {
+    }
+
+    /// <summary>
+    /// Removes <see cref="SelectedText"/>.
+    /// </summary>
+    public virtual void RemoveSelectedText()
+    {
+    }
+
+    /// <summary>
+    /// Takes <paramref name="text"/> from the clipboard.
+    /// </summary>
+    public virtual void Paste(string text)
+    {
+    }
+
+    /// <summary>
+    /// Takes back the last change.
+    /// </summary>
+    public virtual void Undo()
+    {
+    }
+
+    /// <summary>
+    /// Makes the last change that was taken back again.
+    /// </summary>
+    public virtual void Redo()
     {
     }
 

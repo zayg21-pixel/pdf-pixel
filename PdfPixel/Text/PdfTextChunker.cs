@@ -12,7 +12,6 @@ namespace PdfPixel.Text;
 public sealed class PdfTextChunker
 {
     private const string Space = " ";
-    private const string LineBreak = "\n";
     private const char SoftHyphen = '­';
 
     /// <summary>
@@ -84,14 +83,14 @@ public sealed class PdfTextChunker
 
                     if (!previousIsSpace && IsHyphenation(character.Text))
                     {
-                        AddCharacter(LineBreak, lineBreakBox, previousContentAngle);
+                        AddCharacter(PdfTextCharacters.LineBreak, lineBreakBox, previousContentAngle);
                         FlushPart();
                     }
                     else
                     {
                         if (!previousIsSpace)
                         {
-                            AddSeparator(LineBreak, lineBreakBox, previousContentAngle);
+                            AddSeparator(PdfTextCharacters.LineBreak, lineBreakBox, previousContentAngle);
                         }
 
                         FlushWord();

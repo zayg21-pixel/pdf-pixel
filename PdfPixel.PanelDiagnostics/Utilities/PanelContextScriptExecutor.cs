@@ -4,6 +4,7 @@ using PdfPixel.Geometry;
 using PdfPixel.Memory;
 using PdfPixel.PanelDiagnostics.Scripting;
 using PdfPixel.PdfPanel;
+using PdfPixel.PdfPanel.Forms;
 using PdfPixel.PdfPanel.Input;
 using System.Diagnostics.CodeAnalysis;
 
@@ -216,6 +217,9 @@ public sealed class PanelContextScriptExecutor : PanelScriptExecutor
     /// <inheritdoc />
     protected override bool EnterText(string text)
         => TryGetContext(out PdfPanelContext? context) && context.Input.EnterText(text);
+
+    /// <inheritdoc />
+    protected override PdfPanelForms? GetForms() => TryGetContext(out PdfPanelContext? context) ? context.Forms : null;
 
     /// <inheritdoc />
     protected override void SaveScreenshot(string path)

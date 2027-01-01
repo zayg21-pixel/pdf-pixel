@@ -2,6 +2,7 @@ using PdfPixel.Diagnostics;
 using PdfPixel.Geometry;
 using PdfPixel.Memory;
 using PdfPixel.PdfPanel;
+using PdfPixel.PdfPanel.Forms;
 using PdfPixel.PdfPanel.Input;
 using System.Diagnostics;
 
@@ -170,6 +171,12 @@ public abstract class PanelScriptExecutor : IDisposable
     protected virtual bool EnterText(string text) => throw new NotSupportedException("The host takes no text from scripts.");
 
     /// <summary>
+    /// Returns the form fields of the panel for the commands of the clipboard and undo, or <see langword="null"/> when no
+    /// document is open; the default throws, for hosts that take these commands from the system only.
+    /// </summary>
+    protected virtual PdfPanelForms? GetForms() => throw new NotSupportedException("The host edits no text from scripts.");
+
+    /// <summary>
     /// Saves what the panel shows as a PNG file at <paramref name="path"/>; the default throws, for hosts that save none.
     /// </summary>
     protected virtual void SaveScreenshot(string path) => throw new NotSupportedException("The host saves no screenshots.");
@@ -281,6 +288,28 @@ public abstract class PanelScriptExecutor : IDisposable
                     Log("the panel did not handle the text");
                 }
 
+                break;
+            case "copy":
+                Log($"copied '{GetForms()?.SelectedText}'");
+                break;
+            case "cut":
+                Log($"cut '{GetForms()?.CutText()}'");
+                break;
+            case "paste":
+                if (line.EnteredText != null)
+                {
+                    GetForms()?.PasteText(line.EnteredText);
+                }
+
+                break;
+            case "select_all":
+                GetForms()?.SelectAllText();
+                break;
+            case "undo":
+                GetForms()?.Undo();
+                break;
+            case "redo":
+                GetForms()?.Redo();
                 break;
             case "screenshot":
                 if (line.Path != null)

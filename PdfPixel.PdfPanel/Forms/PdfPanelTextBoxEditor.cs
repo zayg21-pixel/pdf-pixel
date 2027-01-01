@@ -5,6 +5,7 @@ using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.PdfPanel.Annotations;
 using PdfPixel.PdfPanel.Input;
+using PdfPixel.Text;
 
 namespace PdfPixel.PdfPanel.Forms;
 
@@ -13,8 +14,6 @@ namespace PdfPixel.PdfPanel.Forms;
 /// </summary>
 internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
 {
-    private const string LineBreak = "\n";
-
     private readonly PdfTextFormField _field;
     private readonly PdfPanelTextBox _textBox;
     private string _originalText;
@@ -41,6 +40,18 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
 
     /// <inheritdoc />
     public override bool IsFieldChanged => _field.Value != _originalValue;
+
+    /// <inheritdoc />
+    public override bool IsTextEditor => true;
+
+    /// <inheritdoc />
+    public override string SelectedText => _textBox.SelectedText;
+
+    /// <inheritdoc />
+    public override bool CanUndo => _textBox.CanUndo;
+
+    /// <inheritdoc />
+    public override bool CanRedo => _textBox.CanRedo;
 
     /// <inheritdoc />
     protected override bool HasChanges => _textBox.Text != _originalText;
@@ -115,7 +126,7 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
             }
             case PdfPanelKey.Enter when _textBox.IsMultiline:
             {
-                return EnterText(LineBreak);
+                return EnterText(PdfTextCharacters.LineBreak);
             }
             case PdfPanelKey.Enter when !isShiftHeld:
             {
@@ -153,9 +164,64 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
     {
         if (!_textBox.IsMultiline)
         {
-            _textBox.SelectAll();
-            Update();
+            SelectAll();
         }
+    }
+
+    /// <inheritdoc />
+    public override void SelectAll()
+    {
+        _textBox.SelectAll();
+        Update();
+    }
+
+    /// <inheritdoc />
+    public override void RemoveSelectedText()
+    {
+        if (_textBox.SelectedText.Length == 0)
+        {
+            return;
+        }
+
+        lock (Context.Document.DocumentLocker)
+        {
+            _textBox.Delete(isForward: false);
+        }
+
+        Update();
+    }
+
+    /// <inheritdoc />
+    public override void Paste(string text)
+    {
+        lock (Context.Document.DocumentLocker)
+        {
+            _textBox.Paste(text);
+        }
+
+        Update();
+    }
+
+    /// <inheritdoc />
+    public override void Undo()
+    {
+        lock (Context.Document.DocumentLocker)
+        {
+            _textBox.Undo();
+        }
+
+        Update();
+    }
+
+    /// <inheritdoc />
+    public override void Redo()
+    {
+        lock (Context.Document.DocumentLocker)
+        {
+            _textBox.Redo();
+        }
+
+        Update();
     }
 
     /// <inheritdoc />

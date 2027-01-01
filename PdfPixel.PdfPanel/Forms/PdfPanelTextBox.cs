@@ -15,11 +15,15 @@ namespace PdfPixel.PdfPanel.Forms;
 /// </summary>
 internal sealed class PdfPanelTextBox
 {
+    private const string Space = " ";
+
     private readonly PdfFieldBox _box;
     private readonly PdfFieldTextContent _content;
     private readonly int? _maximumLength;
     private readonly bool _acceptsOnlyFittingText;
     private readonly int? _cellCount;
+    private readonly bool _isPassword;
+    private readonly PdfPanelTextHistory _history = new();
     private int _anchorIndex;
     private int _caretIndex;
     private float? _lineMoveX;
@@ -37,6 +41,7 @@ internal sealed class PdfPanelTextBox
         _maximumLength = field.MaximumLength;
         _cellCount = field.CellCount;
         _acceptsOnlyFittingText = (field.Flags & PdfFormFieldFlags.DoNotScroll) != 0;
+        _isPassword = (field.Flags & PdfFormFieldFlags.Password) != 0;
         IsMultiline = (field.Flags & PdfFormFieldFlags.Multiline) != 0;
         CaretPaint = style.TextPaint;
     }
@@ -45,6 +50,32 @@ internal sealed class PdfPanelTextBox
     /// Text as edited so far.
     /// </summary>
     public string Text => _content.Text;
+
+    /// <summary>
+    /// The selected text, which is empty when nothing is selected, and for a password.
+    /// </summary>
+    public string SelectedText
+    {
+        get
+        {
+            if (_isPassword)
+            {
+                return string.Empty;
+            }
+
+            return Text.Substring(Math.Min(_anchorIndex, _caretIndex), Math.Abs(_anchorIndex - _caretIndex));
+        }
+    }
+
+    /// <summary>
+    /// Whether there is a change to undo.
+    /// </summary>
+    public bool CanUndo => _history.CanUndo;
+
+    /// <summary>
+    /// Whether there is an undone change to redo.
+    /// </summary>
+    public bool CanRedo => _history.CanRedo;
 
     /// <summary>
     /// Whether the text can have several lines.
@@ -70,6 +101,7 @@ internal sealed class PdfPanelTextBox
         int start = Math.Min(_anchorIndex, _caretIndex);
         int end = Math.Max(_anchorIndex, _caretIndex);
         string previousText = Text;
+        PdfPanelTextState previousState = CreateState();
         string keptText = previousText.Remove(start, end - start);
         string enteredText = text;
 
@@ -93,6 +125,55 @@ internal sealed class PdfPanelTextBox
 
         // From the end, as a line break can take less room in the text than it was entered with.
         SetCaret(Text.Length - (keptText.Length - start), extendsSelection: false);
+
+        bool startsWord = start > 0 && char.IsWhiteSpace(previousText[start - 1]) && !char.IsWhiteSpace(enteredText[0]);
+        _history.Add(previousState, PdfPanelTextChange.Typing, startsStep: start != end || startsWord);
+    }
+
+    /// <summary>
+    /// Enters <paramref name="text"/> as <see cref="EnterText"/> does, without control characters. In a field of one line, a
+    /// line break at the end is left out and the others become spaces.
+    /// </summary>
+    public void Paste(string text)
+    {
+        string[] lines = PdfTextCharacters.SplitLines(text);
+        int lineCount = lines.Length;
+
+        if (!IsMultiline && lineCount > 1 && lines[lineCount - 1].Length == 0)
+        {
+            lineCount--;
+        }
+
+        for (int index = 0; index < lineCount; index++)
+        {
+            lines[index] = PdfTextCharacters.RemoveControlCharacters(lines[index]);
+        }
+
+        _history.EndStep();
+        EnterText(string.Join(IsMultiline ? PdfTextCharacters.LineBreak : Space, lines, 0, lineCount));
+        _history.EndStep();
+    }
+
+    /// <summary>
+    /// Takes back the last change, if there is one.
+    /// </summary>
+    public void Undo()
+    {
+        if (_history.CanUndo)
+        {
+            Restore(_history.Undo(CreateState()));
+        }
+    }
+
+    /// <summary>
+    /// Makes the last change that was taken back again, if there is one.
+    /// </summary>
+    public void Redo()
+    {
+        if (_history.CanRedo)
+        {
+            Restore(_history.Redo(CreateState()));
+        }
     }
 
     /// <summary>
@@ -100,7 +181,10 @@ internal sealed class PdfPanelTextBox
     /// </summary>
     public void Delete(bool isForward)
     {
-        if (_anchorIndex == _caretIndex)
+        PdfPanelTextState previousState = CreateState();
+        bool removesSelection = _anchorIndex != _caretIndex;
+
+        if (!removesSelection)
         {
             _caretIndex = GetAdjacentIndex(isForward);
         }
@@ -111,6 +195,12 @@ internal sealed class PdfPanelTextBox
         if (start != end)
         {
             _content.Text = Text.Remove(start, end - start);
+            _history.Add(previousState, isForward ? PdfPanelTextChange.Delete : PdfPanelTextChange.Backspace, removesSelection);
+        }
+
+        if (removesSelection)
+        {
+            _history.EndStep();
         }
 
         SetCaret(start, extendsSelection: false);
@@ -132,14 +222,14 @@ internal sealed class PdfPanelTextBox
             index = GetAdjacentIndex(isForward);
         }
 
-        SetCaret(index, extendsSelection);
+        MoveCaret(index, extendsSelection);
     }
 
     /// <summary>
     /// Moves the caret to the start of its line, or to the end.
     /// </summary>
     public void MoveToLineEdge(bool isForward, bool extendsSelection)
-        => SetCaret(isForward ? _content.GetLineEnd(_caretIndex) : _content.GetLineStart(_caretIndex), extendsSelection);
+        => MoveCaret(isForward ? _content.GetLineEnd(_caretIndex) : _content.GetLineStart(_caretIndex), extendsSelection);
 
     /// <summary>
     /// Moves the caret to the next line, or to the previous one. Several moves in a row keep to the horizontal place the
@@ -149,7 +239,7 @@ internal sealed class PdfPanelTextBox
     {
         float x = _lineMoveX ?? _content.GetCaretBounds(_caretIndex).Left;
 
-        SetCaret(_content.GetTextIndexInLine(_caretIndex, isForward ? 1 : -1, x), extendsSelection);
+        MoveCaret(_content.GetTextIndexInLine(_caretIndex, isForward ? 1 : -1, x), extendsSelection);
         _lineMoveX = x;
     }
 
@@ -157,7 +247,7 @@ internal sealed class PdfPanelTextBox
     /// Moves the caret to the place nearest to <paramref name="point"/>.
     /// </summary>
     public void MoveTo(in PdfPoint point, bool extendsSelection)
-        => SetCaret(_content.GetTextIndex(new PdfPoint(point.X + _horizontalOffset, point.Y - _verticalOffset)), extendsSelection);
+        => MoveCaret(_content.GetTextIndex(new PdfPoint(point.X + _horizontalOffset, point.Y - _verticalOffset)), extendsSelection);
 
     /// <summary>
     /// Selects the whole text, without scrolling to its end.
@@ -167,6 +257,7 @@ internal sealed class PdfPanelTextBox
         _anchorIndex = 0;
         _caretIndex = Text.Length;
         _lineMoveX = null;
+        _history.EndStep();
     }
 
     /// <summary>
@@ -247,6 +338,21 @@ internal sealed class PdfPanelTextBox
 
     private int GetAdjacentIndex(bool isForward)
         => isForward ? PdfTextCharacters.GetNextIndex(Text, _caretIndex) : PdfTextCharacters.GetPreviousIndex(Text, _caretIndex);
+
+    private PdfPanelTextState CreateState() => new(Text, _anchorIndex, _caretIndex);
+
+    private void Restore(PdfPanelTextState state)
+    {
+        _content.Text = state.Text;
+        _anchorIndex = state.AnchorIndex;
+        SetCaret(state.CaretIndex, extendsSelection: true);
+    }
+
+    private void MoveCaret(int index, bool extendsSelection)
+    {
+        _history.EndStep();
+        SetCaret(index, extendsSelection);
+    }
 
     private void SetCaret(int index, bool extendsSelection)
     {

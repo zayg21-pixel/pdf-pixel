@@ -19,6 +19,7 @@ public sealed class PanelScriptLine
     private const string KeyCommand = "key";
     private const string HoldCommand = "hold";
     private const string EnterTextCommand = "text";
+    private const string PasteCommand = "paste";
     private const string FitCommand = "fit";
     private const string FitWidth = "width";
     private const string FitHeight = "height";
@@ -35,6 +36,11 @@ public sealed class PanelScriptLine
         ["close"] = 0,
         ["gc"] = 0,
         ["thumbnails"] = 1,
+        ["copy"] = 0,
+        ["cut"] = 0,
+        ["select_all"] = 0,
+        ["undo"] = 0,
+        ["redo"] = 0,
         ["thumbnails_scroll"] = 1,
     };
 
@@ -95,7 +101,7 @@ public sealed class PanelScriptLine
     public PdfPanelKeyModifiers KeyModifiers { get; private init; }
 
     /// <summary>
-    /// The text a <c>text</c> command enters, with the spaces at its end; <see langword="null"/> for every other command.
+    /// The text a <c>text</c> or <c>paste</c> command enters, with the spaces at its end; <see langword="null"/> for every other command.
     /// </summary>
     public string? EnteredText { get; private init; }
 
@@ -157,7 +163,7 @@ public sealed class PanelScriptLine
                 continue;
             }
 
-            if (name == EnterTextCommand)
+            if (name == EnterTextCommand || name == PasteCommand)
             {
                 string sourceLine = sourceLines[lineIndex].TrimStart();
 

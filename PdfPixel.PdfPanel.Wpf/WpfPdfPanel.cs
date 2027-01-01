@@ -60,7 +60,7 @@ public partial class WpfPdfPanel : FrameworkElement
         Layout = new PdfPanelVerticalLayout();
         Configuration = new PdfPanelConfiguration();
         Focusable = true;
-        CommandBindings.Add(new CommandBinding(ApplicationCommands.Copy, OnCopyExecuted, OnCopyCanExecute));
+        AddEditingCommands();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }

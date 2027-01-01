@@ -1,5 +1,6 @@
 using PdfPixel.Objects;
 using System;
+using System.Text;
 
 namespace PdfPixel.Text;
 
@@ -8,9 +9,14 @@ namespace PdfPixel.Text;
 /// </summary>
 public static class PdfTextCharacters
 {
+    /// <summary>
+    /// Line break to put into a text. A text can also have others, which <see cref="SplitLines"/> finds.
+    /// </summary>
+    public const string LineBreak = "\n";
+
     private const string Space = " ";
 
-    private static readonly string[] LineBreaks = ["\r\n", "\r", "\n"];
+    private static readonly string[] LineBreaks = ["\r\n", "\r", LineBreak];
 
     /// <summary>
     /// Returns the index after the character or the line break at <paramref name="index"/>, or the end of the text.
@@ -124,6 +130,35 @@ public static class PdfTextCharacters
     /// </summary>
     /// <param name="text">The text.</param>
     public static string JoinLines(string text) => string.Join(Space, SplitLines(text));
+
+    /// <summary>
+    /// Returns <paramref name="text"/> with spaces in place of tabs, and without other control characters, line breaks
+    /// included.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    public static string RemoveControlCharacters(string text)
+    {
+        if (text == null)
+        {
+            throw new ArgumentNullException(nameof(text));
+        }
+
+        StringBuilder builder = new(text.Length);
+
+        foreach (char character in text)
+        {
+            if (character == '\t')
+            {
+                builder.Append(' ');
+            }
+            else if (!char.IsControl(character))
+            {
+                builder.Append(character);
+            }
+        }
+
+        return builder.ToString();
+    }
 
     /// <summary>
     /// Returns how many places <paramref name="codePoint"/> takes in a string.

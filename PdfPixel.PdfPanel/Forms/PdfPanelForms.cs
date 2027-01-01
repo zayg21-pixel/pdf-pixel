@@ -53,6 +53,27 @@ public sealed class PdfPanelForms
     public PdfAnnotationPopup? FocusedWidget { get; private set; }
 
     /// <summary>
+    /// Whether the focused field is one the user types text into.
+    /// </summary>
+    public bool IsEditingText => Editor?.IsTextEditor == true;
+
+    /// <summary>
+    /// The text selected in the focused text field, which is empty when none is. It is always empty in a password field, whose
+    /// text must not be copied.
+    /// </summary>
+    public string SelectedText => Editor?.SelectedText ?? string.Empty;
+
+    /// <summary>
+    /// Whether there is a change in the focused text field to undo.
+    /// </summary>
+    public bool CanUndo => Editor?.CanUndo == true;
+
+    /// <summary>
+    /// Whether there is an undone change in the focused text field to redo.
+    /// </summary>
+    public bool CanRedo => Editor?.CanRedo == true;
+
+    /// <summary>
     /// Widget the user clicked, or activated with the keyboard, since the last <see cref="Synchronize"/>, or
     /// <see langword="null"/> when there is none.
     /// </summary>
@@ -115,6 +136,47 @@ public sealed class PdfPanelForms
     /// An application calls it before it reads or saves the values.
     /// </summary>
     public void CommitEdit() => Editor?.Commit();
+
+    /// <summary>
+    /// Removes <see cref="SelectedText"/> from the focused text field and returns it, for the clipboard.
+    /// </summary>
+    public string CutText()
+    {
+        string text = SelectedText;
+        Editor?.RemoveSelectedText();
+
+        return text;
+    }
+
+    /// <summary>
+    /// Enters <paramref name="text"/> from the clipboard in the focused text field, in place of the selected text.
+    /// </summary>
+    /// <param name="text">The text, which a field of one line takes with spaces in place of line breaks.</param>
+    public void PasteText(string text)
+    {
+        if (text == null)
+        {
+            throw new ArgumentNullException(nameof(text));
+        }
+
+        Editor?.Paste(text);
+    }
+
+    /// <summary>
+    /// Selects the whole text of the focused text field.
+    /// </summary>
+    public void SelectAllText() => Editor?.SelectAll();
+
+    /// <summary>
+    /// Takes back the last change the user made in the focused text field. The changes can be taken back until the field loses
+    /// the focus.
+    /// </summary>
+    public void Undo() => Editor?.Undo();
+
+    /// <summary>
+    /// Makes the last change that <see cref="Undo"/> took back again.
+    /// </summary>
+    public void Redo() => Editor?.Redo();
 
     /// <summary>
     /// Shows the values of the form fields the application changed itself, from the next
@@ -227,7 +289,6 @@ public sealed class PdfPanelForms
 
         Focus(widget);
         Editor?.SelectText();
-
         _graphics.ScrollIntoView(widget);
 
         return true;

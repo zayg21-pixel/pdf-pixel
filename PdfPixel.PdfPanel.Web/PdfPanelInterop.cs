@@ -145,6 +145,13 @@ internal static partial class PdfPanelInterop
             return null;
         }
 
+        string fieldText = resources.Context.Forms.SelectedText;
+
+        if (fieldText.Length > 0)
+        {
+            return CreateSelectedText(fieldText);
+        }
+
         PdfPanelImageContentItem? selectedImage = resources.Context.Content.SelectedImage;
 
         if (selectedImage != null)
