@@ -68,10 +68,11 @@ public sealed class PdfFieldComboBoxContent
             return;
         }
 
+        PdfFieldTextContent content = new(_style, ValueBox) { Text = text };
+
         processor.Process(SaveStateCommand.Instance);
-        _style.Apply(processor);
         processor.ClipRectangle(ValueBox);
-        PdfFieldTextRenderer.DrawSingleLine(processor, _style, text, ValueBox);
+        content.Draw(processor);
         processor.Process(RestoreStateCommand.Instance);
     }
 

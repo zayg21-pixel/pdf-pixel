@@ -137,6 +137,38 @@ public sealed class PdfFieldBox
     }
 
     /// <summary>
+    /// Draws the lines between <paramref name="cellCount"/> equal cells of the content, in the style of the border.
+    /// </summary>
+    /// <param name="processor">The command processor to emit commands to.</param>
+    /// <param name="cellCount">The number of cells.</param>
+    public void DrawCellDividers(IPdfCommandProcessor processor, int cellCount)
+    {
+        if (processor == null)
+        {
+            throw new ArgumentNullException(nameof(processor));
+        }
+
+        PdfPaint? borderPaint = PdfAnnotationPaintFactory.ResolvePaint(_characteristics?.BorderColor);
+        float cellWidth = ContentBox.Width / cellCount;
+
+        if (borderPaint == null || BorderStrokeStyle.LineWidth <= 0f || cellWidth <= BorderStrokeStyle.LineWidth)
+        {
+            return;
+        }
+
+        PdfPathBuilder builder = new();
+
+        for (int index = 1; index < cellCount; index++)
+        {
+            float dividerX = ContentBox.Left + (index * cellWidth);
+            builder.MoveTo(dividerX, ContentBox.Top);
+            builder.LineTo(dividerX, ContentBox.Bottom);
+        }
+
+        processor.Process(new DrawPathCommand(builder.ToPath(), PdfAnnotationPaintFactory.CreateStrokePaint(borderPaint, BorderStrokeStyle)));
+    }
+
+    /// <summary>
     /// Tints <paramref name="area"/>, a part of the content, the way a pressed box is.
     /// </summary>
     /// <param name="processor">The command processor to emit commands to.</param>

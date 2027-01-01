@@ -62,22 +62,6 @@ internal static class PdfFieldTextRenderer
     public static float GetCenteredTop(in PdfRectangle textBox, PdfTextLayout layout) => textBox.Bottom - ((textBox.Height - layout.Height) / 2f);
 
     /// <summary>
-    /// Draws <paramref name="text"/> as one vertically centered line inside the padding of <paramref name="contentBox"/>.
-    /// </summary>
-    public static void DrawSingleLine(
-        IPdfCommandProcessor processor,
-        PdfFieldTextStyle style,
-        string text,
-        in PdfRectangle contentBox)
-    {
-        PdfRectangle textBox = GetTextBox(contentBox);
-        PdfTextLayoutOptions options = CreateSingleLineOptions(style, textBox, style.Alignment);
-        PdfTextLayout layout = style.CreateLayout(text, options);
-
-        DrawLine(processor, style, layout, new PdfPoint(textBox.Left, GetCenteredTop(textBox, layout)));
-    }
-
-    /// <summary>
     /// Draws <paramref name="layout"/> of one line from <paramref name="origin"/>, its top-left corner. A line wider than
     /// the layout shows its beginning, whatever its alignment.
     /// </summary>
@@ -87,8 +71,12 @@ internal static class PdfFieldTextRenderer
         PdfTextLayout layout,
         in PdfPoint origin)
     {
-        float left = origin.X - Math.Min(layout.Lines[0].Left, 0f);
-
-        style.DrawLayout(processor, layout, new PdfPoint(left, origin.Y));
+        style.DrawLayout(processor, layout, new PdfPoint(GetLineLeft(origin.X, layout), origin.Y));
     }
+
+    /// <summary>
+    /// Returns where <paramref name="layout"/> of one line starts in an area with the left edge <paramref name="left"/>, so
+    /// that a line wider than the layout shows its beginning.
+    /// </summary>
+    public static float GetLineLeft(float left, PdfTextLayout layout) => left - Math.Min(layout.Lines[0].Left, 0f);
 }

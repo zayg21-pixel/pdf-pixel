@@ -409,6 +409,7 @@ internal static class PdfTokens
     public static readonly PdfString MappingFieldNameKey = (PdfString)"TM"u8;         // Mapping field name for export
     public static readonly PdfString ValueKey = (PdfString)"V"u8;                     // Field value (reuses "V")
     public static readonly PdfString DefaultValueKey = (PdfString)"DV"u8;             // Default field value
+    public static readonly PdfString RichValueKey = (PdfString)"RV"u8;               // Text field rich text value
     public static readonly PdfString QuadKey = (PdfString)"Q"u8;                      // Quadding/alignment (0=left, 1=center, 2=right)
     public static readonly PdfString DefaultAppearanceKey = (PdfString)"DA"u8;        // Default appearance string
     public static readonly PdfString DRKey = (PdfString)"DR"u8;                       // Interactive form default resources

@@ -7,8 +7,8 @@ using System.Xml;
 namespace PdfPixel.Text;
 
 /// <summary>
-/// Extracts plain text from the XHTML-subset markup used by an annotation's rich text
-/// contents (the RC entry), as defined in ISO 32000-1 Annex E.
+/// Extracts plain text from the XHTML-subset markup of rich text: the contents of an annotation (/RC) and the value of
+/// a text field (/RV).
 /// </summary>
 internal static class PdfRichTextContentParser
 {
@@ -33,7 +33,7 @@ internal static class PdfRichTextContentParser
 
         try
         {
-            using StringReader textReader = new(richText.Value.ToString());
+            using StringReader textReader = new(richText.Value.DecodePdfString());
             using XmlReader reader = XmlReader.Create(textReader, settings);
             StringBuilder builder = new();
 
@@ -61,7 +61,7 @@ internal static class PdfRichTextContentParser
                 }
             }
 
-            return (PdfString)builder.ToString().Trim();
+            return builder.ToString().Trim().EncodePdfString();
         }
         catch (Exception exception) when (exception is XmlException or ArgumentException)
         {
