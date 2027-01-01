@@ -38,6 +38,24 @@ public sealed class PdfTextFormField : PdfValueFormField<PdfString?>
         }
     }
 
+    /// <summary>
+    /// Whether the widgets are drawn from the field; an edited one always is, as the appearance streams show the original
+    /// value.
+    /// </summary>
+    internal override bool NeedsAppearance => IsEdited || base.NeedsAppearance;
+
+    /// <summary>
+    /// Changes the text. It is taken as it is, also when it is longer than <see cref="MaximumLength"/>.
+    /// </summary>
+    /// <param name="text">The new text, or <see langword="null"/> for none.</param>
+    public void SetText(PdfString? text)
+    {
+        if (text != Value)
+        {
+            EditValue(text);
+        }
+    }
+
     // TODO: draw the rich text value (/RV) of fields with the RichText flag.
     /// <inheritdoc />
     internal override void RenderFallback(

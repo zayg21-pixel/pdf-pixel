@@ -16,11 +16,14 @@ namespace PdfPixel.Forms;
 /// </summary>
 public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfString>>
 {
+    private readonly int[] _originalSelectedIndices;
+
     internal PdfChoiceFormField(in PdfReference reference, PdfDictionary dictionary, PdfFormField? parent, PdfFormFieldAttributes attributes)
         : base(reference, dictionary, parent, attributes, ReadSelection(attributes.Value), ReadSelection(attributes.DefaultValue))
     {
         Options = ReadOptions(dictionary.GetArray(PdfTokens.OptKey));
-        SelectedIndices = FindSelectedOptions(dictionary.GetArray(PdfTokens.IndicesKey)?.GetIntegerArray() ?? Array.Empty<int>());
+        _originalSelectedIndices = FindSelectedOptions(dictionary.GetArray(PdfTokens.IndicesKey)?.GetIntegerArray() ?? Array.Empty<int>());
+        SelectedIndices = _originalSelectedIndices;
         TopIndex = dictionary.GetIntegerOrDefault(PdfTokens.TopIndexKey);
     }
 
@@ -33,7 +36,7 @@ public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfStri
     /// Gets the indices of the options the value selects, in ascending order; empty when it selects none. Of options with
     /// the same export value, the ones listed in /I are selected.
     /// </summary>
-    public IReadOnlyList<int> SelectedIndices { get; }
+    public IReadOnlyList<int> SelectedIndices { get; private set; }
 
     /// <summary>
     /// Gets the index of the first option visible in a list box (/TI).
@@ -42,6 +45,89 @@ public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfStri
 
     /// <inheritdoc />
     internal override bool HasPressedEffect => true;
+
+    /// <summary>
+    /// Whether the widgets are drawn from the field; an edited one always is, as the appearance streams show the original
+    /// value.
+    /// </summary>
+    internal override bool NeedsAppearance => IsEdited || base.NeedsAppearance;
+
+    /// <summary>
+    /// Selects the options at <paramref name="indices"/> in place of the current ones; none when it is empty.
+    /// </summary>
+    /// <param name="indices">Indices in <see cref="Options"/>, more than one only in a list box with
+    /// <see cref="PdfFormFieldFlags.MultiSelect"/>.</param>
+    public void Select(IReadOnlyList<int> indices)
+    {
+        if (indices == null)
+        {
+            throw new ArgumentNullException(nameof(indices));
+        }
+
+        int[] selectedIndices = indices.Distinct().OrderBy(index => index).ToArray();
+
+        if (selectedIndices.Any(index => index < 0 || index >= Options.Count))
+        {
+            throw new ArgumentOutOfRangeException(nameof(indices));
+        }
+
+        bool allowsSeveral = (Flags & PdfFormFieldFlags.MultiSelect) != 0 && (Flags & PdfFormFieldFlags.Combo) == 0;
+
+        if (selectedIndices.Length > 1 && !allowsSeveral)
+        {
+            throw new ArgumentException("The field allows one selected option only.", nameof(indices));
+        }
+
+        if (selectedIndices.Length == Value.Count && selectedIndices.SequenceEqual(SelectedIndices))
+        {
+            return;
+        }
+
+        EditValue(Array.ConvertAll(selectedIndices, index => Options[index].ExportValue));
+        SelectedIndices = selectedIndices;
+    }
+
+    /// <summary>
+    /// Changes the text of an editable combo box, and selects the option that displays it when there is one.
+    /// </summary>
+    /// <param name="text">The new text; empty for no value.</param>
+    public void SetText(in PdfString text)
+    {
+        if ((Flags & PdfFormFieldFlags.Combo) == 0 || (Flags & PdfFormFieldFlags.Edit) == 0)
+        {
+            throw new InvalidOperationException("The field is not an editable combo box.");
+        }
+
+        for (int index = 0; index < Options.Count; index++)
+        {
+            if (Options[index].DisplayText == text)
+            {
+                Select([index]);
+                return;
+            }
+        }
+
+        if (text.IsEmpty)
+        {
+            Select([]);
+            return;
+        }
+
+        if (SelectedIndices.Count == 0 && Value.Count == 1 && Value[0] == text)
+        {
+            return;
+        }
+
+        EditValue(new PdfString[] { text });
+        SelectedIndices = Array.Empty<int>();
+    }
+
+    /// <inheritdoc />
+    public override void DiscardEdit()
+    {
+        base.DiscardEdit();
+        SelectedIndices = _originalSelectedIndices;
+    }
 
     /// <inheritdoc />
     internal override void RenderFallback(

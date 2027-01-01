@@ -45,6 +45,11 @@ public abstract class PdfTerminalFormField : PdfFormField
     public PdfFormFieldAdditionalActions? AdditionalActions { get; }
 
     /// <summary>
+    /// Gets whether the value was changed and the change not discarded.
+    /// </summary>
+    public bool IsEdited { get; private protected set; }
+
+    /// <summary>
     /// Gets the field flags (/Ff).
     /// </summary>
     public PdfFormFieldFlags Flags => Attributes.Flags;
@@ -92,6 +97,11 @@ public abstract class PdfTerminalFormField : PdfFormField
 
         return _widgets;
     }
+
+    /// <summary>
+    /// Returns the field to the value it has in the file.
+    /// </summary>
+    public virtual void DiscardEdit() => IsEdited = false;
 
     /// <summary>
     /// Returns the name of the appearance state <paramref name="widget"/> is in by the value of the field, or

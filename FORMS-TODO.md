@@ -9,10 +9,8 @@ Editing is drawn by the panel with the primitives of the form fields, in a graph
 no edit state, and the page can be scrolled while a field is edited.
 
 1. Editable values on the fields
-   - Original and current value; set and discard from code
-   - Check box and radio button: the value decides the state instead of `/AS`; one radio button turns off the others
-   - Radio buttons without `/AP`: on states named by position
-   - Edited text and choice fields drawn with the fallback instead of `/AP`
+   - Check separate fields with the same full name: they share one value (12.7.4.2), but editing one does not change the
+     others
 2. Focus in the panel
    - One focused field, with a dashed frame around it
    - Only read-only widgets in the page tiles
@@ -42,6 +40,7 @@ no edit state, and the page can be scrolled while a field is edited.
    - Object writer
    - Incremental update
    - New appearance streams
+   - Check boxes and radio buttons without a state name in the file: decide the name to save
    - Encrypted documents
    - Signed documents: respect the signature flags
    - Documents with XFA: decide what to do with it

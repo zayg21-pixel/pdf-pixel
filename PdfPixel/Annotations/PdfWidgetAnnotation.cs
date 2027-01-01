@@ -44,9 +44,26 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
     public PdfTerminalFormField? Field { get; }
 
     /// <summary>
-    /// Gets the name of the appearance state (/AS), the one the value of the field selects when it is absent.
+    /// Gets the name of the appearance state (/AS), the one the value of the field selects when it is absent or the field
+    /// is edited.
     /// </summary>
-    public override PdfString? AppearanceState => base.AppearanceState ?? Field?.GetAppearanceState(this);
+    public override PdfString? AppearanceState
+    {
+        get
+        {
+            if (Field != null && (Field.IsEdited || OriginalAppearanceState == null))
+            {
+                return Field.GetAppearanceState(this);
+            }
+
+            return OriginalAppearanceState;
+        }
+    }
+
+    /// <summary>
+    /// Name of the appearance state in the file (/AS), or null when absent.
+    /// </summary>
+    internal PdfString? OriginalAppearanceState => base.AppearanceState;
 
     /// <summary>
     /// Gets the highlighting mode (/H), or <see langword="null"/> when it is absent.

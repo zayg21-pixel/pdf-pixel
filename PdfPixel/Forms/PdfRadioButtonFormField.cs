@@ -1,3 +1,4 @@
+using PdfPixel.Annotations;
 using PdfPixel.Objects;
 
 namespace PdfPixel.Forms;
@@ -20,4 +21,15 @@ public sealed class PdfRadioButtonFormField : PdfToggleButtonFormField
 
     /// <inheritdoc />
     private protected override bool IsRoundBox(PdfToggleButtonMark mark) => mark == PdfToggleButtonMark.CircleMark;
+
+    /// <summary>
+    /// Returns whether <paramref name="widget"/> is on in the edited field. Buttons with the same state turn on together
+    /// only when the field asks for it.
+    /// </summary>
+    private protected override bool IsTurnedOn(PdfWidgetAnnotation widget)
+    {
+        bool isInUnison = (Flags & PdfFormFieldFlags.RichTextOrRadiosInUnison) != 0;
+
+        return base.IsTurnedOn(widget) && (isInUnison || widget == TurnedOnWidget);
+    }
 }

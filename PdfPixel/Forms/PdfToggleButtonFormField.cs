@@ -12,7 +12,7 @@ namespace PdfPixel.Forms;
 
 /// <summary>
 /// A field whose widgets are turned on and off: a check box or a group of radio buttons. Its value is the name of the
-/// appearance state of the widget that is on, or <see langword="null"/> when absent.
+/// appearance state of the widget that is on, or <see langword="null"/> when absent or the file has no name for it.
 /// </summary>
 public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfString?>
 {
@@ -43,6 +43,11 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfString?>
     /// </summary>
     private protected abstract PdfString UnnamedState { get; }
 
+    /// <summary>
+    /// Widget that was turned on last, or <see langword="null"/> when none was since the file or the last one is off.
+    /// </summary>
+    private protected PdfWidgetAnnotation? TurnedOnWidget { get; private set; }
+
     /// <inheritdoc />
     internal override bool HasPressedEffect => true;
 
@@ -63,6 +68,76 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfString?>
         PdfToggleButtonMark mark = PdfString.FromString(caption).AsEnum<PdfToggleButtonMark>();
 
         return (mark == PdfToggleButtonMark.Unknown) ? DefaultMark : mark;
+    }
+
+    /// <summary>
+    /// Turns <paramref name="widget"/> on or off. Turning one on turns off the widgets of the field with another state.
+    /// </summary>
+    /// <param name="widget">A widget of this field.</param>
+    /// <param name="isOn">Whether the widget is on.</param>
+    public void SetOn(PdfWidgetAnnotation widget, bool isOn)
+    {
+        if (widget == null)
+        {
+            throw new ArgumentNullException(nameof(widget));
+        }
+
+        if (widget.Field != this)
+        {
+            throw new ArgumentException("The widget belongs to another field.", nameof(widget));
+        }
+
+        if (isOn)
+        {
+            EditValue(GetOnState(widget));
+            TurnedOnWidget = widget;
+        }
+        else if (widget.AppearanceState != OffState)
+        {
+            EditValue(OffState);
+            TurnedOnWidget = null;
+        }
+    }
+
+    /// <inheritdoc />
+    public override void DiscardEdit()
+    {
+        base.DiscardEdit();
+        TurnedOnWidget = null;
+    }
+
+    /// <summary>
+    /// Returns whether <paramref name="widget"/> is on in the edited field: it was turned on itself, or with another
+    /// widget that has the same state.
+    /// </summary>
+    private protected virtual bool IsTurnedOn(PdfWidgetAnnotation widget)
+    {
+        if (TurnedOnWidget == null)
+        {
+            return false;
+        }
+
+        return widget == TurnedOnWidget || (Value != null && Value == GetOnState(widget));
+    }
+
+    /// <summary>
+    /// Returns the name of the state in which <paramref name="widget"/> is on, or <see langword="null"/> when the file
+    /// has none.
+    /// </summary>
+    private protected virtual PdfString? GetOnState(PdfWidgetAnnotation widget)
+    {
+        if (widget.Appearance != null)
+        {
+            foreach (PdfString stateName in widget.Appearance.StateNames)
+            {
+                if (stateName != OffState)
+                {
+                    return stateName;
+                }
+            }
+        }
+
+        return (widget.OriginalAppearanceState == OffState) ? null : widget.OriginalAppearanceState;
     }
 
     /// <summary>
@@ -105,9 +180,17 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfString?>
         PdfToggleButtonRenderer.Render(processor, page, widget, this, visualState, isOn, renderer, renderingParameters, observer);
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Returns the name of the appearance state <paramref name="widget"/> is in by the value of the field, or
+    /// <see langword="null"/> when it is on and the file has no name for it.
+    /// </summary>
     internal override PdfString? GetAppearanceState(PdfWidgetAnnotation widget)
     {
+        if (IsEdited)
+        {
+            return (IsTurnedOn(widget)) ? GetOnState(widget) : OffState;
+        }
+
         if (widget.Appearance == null || widget.Appearance.StateNames.Count == 0)
         {
             return UnnamedState;

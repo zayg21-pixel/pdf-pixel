@@ -109,6 +109,26 @@ public static class PdfEncodingExtensions
     }
 
     /// <summary>
+    /// Encodes text as a PDF text string that <see cref="DecodePdfString"/> reads back: one byte per character when they
+    /// allow it, otherwise UTF-16BE.
+    /// </summary>
+    /// <param name="text">The text to encode.</param>
+    public static PdfString EncodePdfString(this string text)
+    {
+        if (text == null)
+        {
+            throw new ArgumentNullException(nameof(text));
+        }
+
+        if (IsSingleByteText(text))
+        {
+            return PdfString.FromString(text);
+        }
+
+        return new PdfString([0xFE, 0xFF, .. Encoding.BigEndianUnicode.GetBytes(text)]);
+    }
+
+    /// <summary>
     /// Returns the Unicode code point starting at <paramref name="index"/>; an unpaired surrogate reads as U+FFFD.
     /// </summary>
     /// <param name="text">The text to read from.</param>
@@ -134,6 +154,35 @@ public static class PdfEncodingExtensions
         }
 
         return text[index];
+    }
+
+    /// <summary>
+    /// Whether Latin-1 and PDFDocEncoding have the same codes for <paramref name="text"/>, and they cannot be taken for a
+    /// byte order mark.
+    /// </summary>
+    private static bool IsSingleByteText(string text)
+    {
+        if (text.Length > 0 && text[0] >= 0xEF)
+        {
+            return false;
+        }
+
+        foreach (char character in text)
+        {
+            bool isSameCode = character switch
+            {
+                >= (char)PdfDocLowStart and < (char)(PdfDocLowStart + 8) => false,
+                >= (char)PdfDocHighStart and <= (char)0xA0 => false,
+                _ => character <= 0xFF
+            };
+
+            if (!isSameCode)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
