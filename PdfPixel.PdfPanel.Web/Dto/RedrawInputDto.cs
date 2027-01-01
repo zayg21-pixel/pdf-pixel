@@ -1,7 +1,7 @@
 namespace PdfPixel.PdfPanel.Web.Dto;
 
 /// <summary>
-/// View state JS passes to a redraw: the panel size, viewport, pending zoom and page requests, search and pointer.
+/// View state JS passes to a redraw: the panel size, viewport, pending wheel, zoom and page requests, search and pointer.
 /// </summary>
 internal sealed class RedrawInputDto
 {
@@ -14,6 +14,10 @@ internal sealed class RedrawInputDto
     public float VerticalOffset { get; set; }
 
     public float HorizontalOffset { get; set; }
+
+    public float HorizontalWheelDistance { get; set; }
+
+    public float VerticalWheelDistance { get; set; }
 
     public float Scale { get; set; }
 

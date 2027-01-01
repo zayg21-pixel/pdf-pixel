@@ -131,6 +131,8 @@ class PdfPanelView {
         this.state = {
             verticalOffset: 0,
             horizontalOffset: 0,
+            horizontalWheelDistance: 0,
+            verticalWheelDistance: 0,
             scale: 1.0,
             scrollWidth: 0,
             scrollHeight: 0,
@@ -231,6 +233,8 @@ class PdfPanelView {
             devicePixelScale: devicePixelScale,
             verticalOffset: this.state.verticalOffset,
             horizontalOffset: this.state.horizontalOffset,
+            horizontalWheelDistance: this.state.horizontalWheelDistance,
+            verticalWheelDistance: this.state.verticalWheelDistance,
             scale: this.state.scale,
             autoScaleMode: this.state.autoScaleMode,
             zoomRequest: this.state.zoomRequest,
@@ -261,6 +265,8 @@ class PdfPanelView {
 
         this.state.forcePageSet = 0;
         this.state.zoomRequest = null;
+        this.state.horizontalWheelDistance = 0;
+        this.state.verticalWheelDistance = 0;
         this.state.containerWidth = containerWidth;
         this.state.containerHeight = containerHeight;
         this.state.devicePixelScale = devicePixelScale;
@@ -355,8 +361,8 @@ class PdfPanelView {
             }
 
             const dpr = window.devicePixelRatio || 1;
-            this.state.verticalOffset += deltaY * dpr;
-            this.state.horizontalOffset += deltaX * dpr;
+            this.state.verticalWheelDistance += deltaY * dpr;
+            this.state.horizontalWheelDistance += deltaX * dpr;
         }
 
         this.requestRender();
@@ -701,6 +707,8 @@ class PdfPanelView {
         this.state.currentPage = 0;
         this.state.forcePageSet = 0;
         this.state.zoomRequest = null;
+        this.state.horizontalWheelDistance = 0;
+        this.state.verticalWheelDistance = 0;
         this.state.currentSearchResult = null;
         this.state.searchResults = [];
         this.state.annotationPopup = null;

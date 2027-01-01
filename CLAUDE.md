@@ -108,6 +108,7 @@ Rules, and what exists where the code does not show it. How something works belo
 - Call `PdfPanelScheduler` only from `PdfPanelContext`, `PdfPanelTileRequests` and `PdfPanelThumbnails`, and decide there what to request.
 - Map between PDF coordinates and page space only with `PdfPanelPage.PdfToPageMatrix`; never multiply by `UserUnit` elsewhere.
 - Add a gesture as an event of `PdfPanelTouch` and its use as a subscriber that sets `IsHandled`; never put feature code in `PdfPanelTouch`. Create `PdfPanelScroller` last.
+- Report the mouse wheel through `PdfPanelInput.Scroll`, in every host; set the offsets of the context directly only for scroll bars and to go to a position.
 
 ### Panel rendering
 

@@ -4,6 +4,7 @@ using PdfPixel.PdfPanel.Input;
 using PdfPixel.PdfPanel.Layout;
 using PdfPixel.PdfPanel.Mvvm;
 using PdfPixel.PdfPanel.Rendering;
+using PdfPixel.PdfPanel.Scrolling;
 using PdfPixel.PdfPanel.Text;
 using PdfPixel.PdfPanel.Thumbnails;
 using PdfPixel.PdfPanel.Wpf.Drawing;
@@ -227,6 +228,7 @@ public partial class WpfPdfPanel : FrameworkElement
         ClearSearchResults();
 
         _context = new PdfPanelContext(Document, _pages.TileTargetFactory);
+        _ = new PdfPanelScroller(_context);
         _pages.Attach(_context);
         _context.ReferenceScale = ReferenceScale;
         _context.Scale = (float)Scale * _context.ReferenceScale;

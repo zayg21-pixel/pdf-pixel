@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using PdfPixel.PdfPanel;
+using PdfPixel.PdfPanel.Scrolling;
 using System.Diagnostics;
 
 namespace PdfPixel.PanelDiagnostics.Utilities;
@@ -44,6 +45,7 @@ internal sealed class PanelOpenDocument : IDisposable
 
         PanelTileLog tileLog = new(clock);
         Context = new PdfPanelContext(_panelDocument, tileLog);
+        _ = new PdfPanelScroller(Context);
         Context.Tiles.TilesChanged += tileLog.OnTilesChanged;
 
         if (placeholders)

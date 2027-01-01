@@ -11,6 +11,7 @@ using PdfPixel.PdfPanel.Input;
 using PdfPixel.PdfPanel.Mvvm;
 using PdfPixel.PdfPanel.Rendering;
 using PdfPixel.PdfPanel.Scheduling;
+using PdfPixel.PdfPanel.Scrolling;
 using PdfPixel.PdfPanel.Text;
 using PdfPixel.PdfPanel.Thumbnails;
 using PdfPixel.PdfPanel.Web.Dto;
@@ -258,6 +259,7 @@ internal static partial class PdfPanelInterop
 
             DisposeContext(resources);
             resources.Context = new PdfPanelContext(resources.Document, resources.TileTargetFactory);
+            _ = new PdfPanelScroller(resources.Context);
             resources.Configuration.ApplyConfiguration(resources.Context);
             resources.Context.Actions.ActionRequested += resources.OnActionRequested;
             resources.Context.Search.MatchesChanged += resources.OnSearchMatchesChanged;
@@ -609,6 +611,11 @@ internal static partial class PdfPanelInterop
             }
 
             resources.Context.Input.PointerState = (state.PointerPressed) ?PdfPanelButtonState.Pressed : PdfPanelButtonState.Default;
+
+            if (state.HorizontalWheelDistance != 0 || state.VerticalWheelDistance != 0)
+            {
+                resources.Context.Input.Scroll(state.HorizontalWheelDistance, state.VerticalWheelDistance);
+            }
 
             resources.Context.Synchronize();
             resources.Layers?.Synchronize();

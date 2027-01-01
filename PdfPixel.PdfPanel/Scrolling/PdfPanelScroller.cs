@@ -5,9 +5,9 @@ using System;
 namespace PdfPixel.PdfPanel.Scrolling;
 
 /// <summary>
-/// Scrolls and zooms a panel with the gestures of its <see cref="PdfPanelContext.Touch"/> no earlier subscriber
-/// handled, and keeps scrolling after a quick pan, slowing down. It sets the offsets and the scale of the context only,
-/// so the host synchronizes and renders the context after each gesture and each <see cref="Advance"/>.
+/// Scrolls and zooms a panel with the mouse wheel of its <see cref="PdfPanelContext.Input"/> and the gestures of its
+/// <see cref="PdfPanelContext.Touch"/> no earlier subscriber handled, and keeps scrolling after a quick pan, slowing down. It sets the offsets and the scale of the context only,
+/// so the host synchronizes and renders the context after each of them and each <see cref="Advance"/>.
 /// </summary>
 public sealed class PdfPanelScroller
 {
@@ -38,12 +38,13 @@ public sealed class PdfPanelScroller
     private TimeSpan _lastTime;
 
     /// <summary>
-    /// Initializes the scroller of <paramref name="context"/> and subscribes it to the gestures.
+    /// Initializes the scroller of <paramref name="context"/> and subscribes it to the mouse wheel and the gestures.
     /// </summary>
     public PdfPanelScroller(PdfPanelContext context)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
 
+        _context.Input.Scrolled += OnScrolled;
         _context.Touch.Pressed += OnPressed;
         _context.Touch.DoubleTapped += OnDoubleTapped;
         _context.Touch.PanMoved += OnPanMoved;
@@ -128,6 +129,18 @@ public sealed class PdfPanelScroller
             Stop();
             args.IsHandled = true;
         }
+    }
+
+    private void OnScrolled(object? sender, PdfPanelScrollEventArgs args)
+    {
+        if (args.IsHandled)
+        {
+            return;
+        }
+
+        args.IsHandled = true;
+        _context.HorizontalOffset += args.HorizontalDistance;
+        _context.VerticalOffset += args.VerticalDistance;
     }
 
     private void OnDoubleTapped(object? sender, PdfPanelTouchEventArgs args)

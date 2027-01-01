@@ -146,8 +146,7 @@ public sealed class PanelContextScriptExecutor : PanelScriptExecutor
     {
         if (TryGetContext(out PdfPanelContext? context))
         {
-            context.HorizontalOffset += horizontalDistance;
-            context.VerticalOffset += verticalDistance;
+            context.Input.Scroll(horizontalDistance, verticalDistance);
         }
     }
 

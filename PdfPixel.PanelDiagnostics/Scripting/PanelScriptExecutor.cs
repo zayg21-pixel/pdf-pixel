@@ -124,7 +124,8 @@ public abstract class PanelScriptExecutor : IDisposable
     protected abstract void Scroll(float horizontalOffset, float verticalOffset);
 
     /// <summary>
-    /// Scrolls the panel by <paramref name="horizontalDistance"/> and <paramref name="verticalDistance"/>.
+    /// Turns the mouse wheel by <paramref name="horizontalDistance"/> and <paramref name="verticalDistance"/>, in panel
+    /// pixels.
     /// </summary>
     protected abstract void ScrollBy(float horizontalDistance, float verticalDistance);
 

@@ -4,7 +4,7 @@ using System;
 namespace PdfPixel.PdfPanel.Input;
 
 /// <summary>
-/// Turns pointer and key input into pointer, click and drag events.
+/// Turns pointer, wheel and key input into pointer, click, drag, scroll and key events.
 /// </summary>
 public sealed class PdfPanelInput
 {
@@ -65,6 +65,11 @@ public sealed class PdfPanelInput
     public event EventHandler<PdfPanelKeyEventArgs>? KeyPressed;
 
     /// <summary>
+    /// Occurs when the mouse wheel is turned.
+    /// </summary>
+    public event EventHandler<PdfPanelScrollEventArgs>? Scrolled;
+
+    /// <summary>
     /// Current pointer position in panel coordinates, or null if pointer is not over the panel.
     /// </summary>
     public PdfPoint? PointerPosition { get; set; }
@@ -104,6 +109,16 @@ public sealed class PdfPanelInput
         KeyPressed?.Invoke(this, args);
 
         return args.IsHandled;
+    }
+
+    /// <summary>
+    /// Reports a turn of the mouse wheel by <paramref name="horizontalDistance"/> and <paramref name="verticalDistance"/>,
+    /// in panel pixels, positive to the right and down. The host renders the panel again after it.
+    /// </summary>
+    public void Scroll(float horizontalDistance, float verticalDistance)
+    {
+        PdfPanelScrollEventArgs args = new(horizontalDistance, verticalDistance);
+        Scrolled?.Invoke(this, args);
     }
 
     /// <summary>

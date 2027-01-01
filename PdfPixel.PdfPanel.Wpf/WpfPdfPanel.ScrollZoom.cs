@@ -98,7 +98,7 @@ public partial class WpfPdfPanel : IScrollInfo
         }
         else
         {
-            SetVerticalOffset(VerticalOffset + ScrollTick);
+            ScrollByWheel(0, ScrollTick);
         }
     }
 
@@ -111,7 +111,7 @@ public partial class WpfPdfPanel : IScrollInfo
         }
         else
         {
-            SetVerticalOffset(VerticalOffset - ScrollTick);
+            ScrollByWheel(0, -ScrollTick);
         }
     }
 
@@ -147,6 +147,17 @@ public partial class WpfPdfPanel : IScrollInfo
         InvalidateVisual();
     }
 
+    private void ScrollByWheel(double horizontalDistance, double verticalDistance)
+    {
+        if (_context == null)
+        {
+            return;
+        }
+
+        _context.Input.Scroll((float)horizontalDistance, (float)verticalDistance);
+        InvalidateVisual();
+    }
+
     private void OnScaleChanged()
     {
         if (_context == null)
@@ -171,10 +182,10 @@ public partial class WpfPdfPanel : IScrollInfo
     }
 
     /// <inheritdoc />
-    public void MouseWheelLeft() => SetHorizontalOffset(HorizontalOffset - (ScrollTick * Scale));
+    public void MouseWheelLeft() => ScrollByWheel(-ScrollTick * Scale, 0);
 
     /// <inheritdoc />
-    public void MouseWheelRight() => SetHorizontalOffset(HorizontalOffset + (ScrollTick * Scale));
+    public void MouseWheelRight() => ScrollByWheel(ScrollTick * Scale, 0);
 
     /// <inheritdoc />
     public void PageDown()

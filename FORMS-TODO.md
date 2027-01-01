@@ -13,7 +13,8 @@ no edit state, and the page can be scrolled while a field is edited.
      others
 2. List box
    - Edited annotation not drawn by the annotation layer
-   - Arrow keys and mouse wheel input in the panel, sent to the focused field first
+   - Arrow keys in the panel
+   - Mouse wheel and pan over the focused list scroll it instead of the page
    - Interactive list with scroll position and scroll bar
 3. Combo box
    - Drop-down with the same list, placed and sized to stay on the page and in the visible area

@@ -111,8 +111,8 @@ internal sealed class WpfPanelScriptExecutor : PanelScriptExecutor
     protected override void ScrollBy(float horizontalDistance, float verticalDistance)
     {
         WpfPdfPanel panel = FindPanel();
-        panel.SetHorizontalOffset(panel.HorizontalOffset + horizontalDistance);
-        panel.SetVerticalOffset(panel.VerticalOffset + verticalDistance);
+        panel.Context.Input.Scroll(horizontalDistance, verticalDistance);
+        panel.InvalidateVisual();
     }
 
     /// <inheritdoc />
