@@ -92,7 +92,7 @@ Rules, and what exists where the code does not show it. How something works belo
 
 ### Forms
 
-- Create fields only from the widgets, through the object cache; never rely on `/Fields`.
+- Get the field of a widget from the widget, through the object cache; use `/Fields` only to list fields or find them by name, as it can miss some.
 - Resolve inherited field values once, when the field is created from its parent; never walk to the parents later.
 - Replace an inherited default appearance string whole; never merge two.
 - Run a default appearance through the content operators; never build a parsed model of it.

@@ -1,4 +1,3 @@
-using PdfPixel.Annotations;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using System.Collections.Generic;
@@ -10,9 +9,6 @@ namespace PdfPixel.Actions;
 /// </summary>
 public class PdfHideAction : PdfAction
 {
-    private readonly IPdfDocumentInternal _document;
-    private List<PdfAnnotation>? _annotations;
-
     /// <summary>
     /// Initializes a new instance of the <see cref="PdfHideAction"/> class.
     /// </summary>
@@ -20,17 +16,14 @@ public class PdfHideAction : PdfAction
     internal PdfHideAction(PdfDictionary actionDictionary)
         : base(PdfActionType.Hide)
     {
-        _document = actionDictionary.Document;
-        AnnotationReferences = ReadAnnotationReferences(actionDictionary);
+        Targets = ReadTargets(actionDictionary);
         Hide = actionDictionary.GetBoolean(PdfTokens.HideKey) ?? true;
     }
 
-    // TODO: [MEDIUM] add support for field-name targets (/T text strings) with widgets implementation
-
     /// <summary>
-    /// References of the annotations to hide or show (/T), in order; empty when the action names none.
+    /// What to hide or show (/T), in order; empty when the action names nothing.
     /// </summary>
-    public IReadOnlyList<PdfReference> AnnotationReferences { get; }
+    public IReadOnlyList<PdfHideActionTarget> Targets { get; }
 
     /// <summary>
     /// Whether the annotations are hidden (/H); <see langword="false"/> shows them.
@@ -38,60 +31,36 @@ public class PdfHideAction : PdfAction
     public bool Hide { get; }
 
     /// <summary>
-    /// Returns the annotations at <see cref="AnnotationReferences"/>, in order.
-    /// </summary>
-    public IReadOnlyList<PdfAnnotation> GetAnnotations()
-    {
-        if (_annotations == null)
-        {
-            List<PdfAnnotation> annotations = new(AnnotationReferences.Count);
-
-            foreach (PdfReference reference in AnnotationReferences)
-            {
-                PdfAnnotation? annotation = PdfAnnotation.GetAnnotation(_document, reference);
-                if (annotation != null)
-                {
-                    annotations.Add(annotation);
-                }
-            }
-
-            _annotations = annotations;
-        }
-
-        return _annotations;
-    }
-
-    /// <summary>
     /// Returns a string representation of this Hide action.
     /// </summary>
     /// <returns>A string describing the action.</returns>
     public override string ToString() => "Hide Action";
 
-    private static List<PdfReference> ReadAnnotationReferences(PdfDictionary actionDictionary)
+    private static List<PdfHideActionTarget> ReadTargets(PdfDictionary actionDictionary)
     {
-        List<PdfReference> references = [];
-        PdfArray? targets = actionDictionary.GetArray(PdfTokens.HideTargetKey);
+        List<PdfHideActionTarget> targets = [];
+        PdfArray? targetArray = actionDictionary.GetArray(PdfTokens.HideTargetKey);
 
-        if (targets == null)
+        if (targetArray == null)
         {
-            PdfReference? reference = actionDictionary.GetReference(PdfTokens.HideTargetKey);
-            if (reference != null)
+            PdfObject? targetObject = actionDictionary.GetObject(PdfTokens.HideTargetKey);
+            if (targetObject != null)
             {
-                references.Add(reference.Value);
+                targets.Add(new PdfHideActionTarget(targetObject));
             }
 
-            return references;
+            return targets;
         }
 
-        for (int index = 0; index < targets.Count; index++)
+        for (int index = 0; index < targetArray.Count; index++)
         {
-            PdfReference? reference = targets.GetReference(index);
-            if (reference != null)
+            PdfObject? targetObject = targetArray.GetObject(index);
+            if (targetObject != null)
             {
-                references.Add(reference.Value);
+                targets.Add(new PdfHideActionTarget(targetObject));
             }
         }
 
-        return references;
+        return targets;
     }
 }

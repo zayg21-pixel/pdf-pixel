@@ -72,6 +72,39 @@ public abstract class PdfFormField
     internal static PdfFormField? GetField(IPdfDocumentInternal document, in PdfReference reference) => GetField(document, reference, []);
 
     /// <summary>
+    /// The fields at <paramref name="references"/> that belong to <paramref name="parent"/>, in order.
+    /// </summary>
+    /// <param name="references">References of the fields, or null when there are none.</param>
+    /// <param name="parent">The field that groups them, or null for the root fields.</param>
+    internal static List<PdfFormField> GetFields(PdfArray? references, PdfFormField? parent)
+    {
+        List<PdfFormField> fields = [];
+        if (references == null)
+        {
+            return fields;
+        }
+
+        for (int index = 0; index < references.Count; index++)
+        {
+            PdfReference? reference = references.GetReference(index);
+
+            // Without a partial name it is only a widget.
+            if (reference == null || references.GetDictionary(index)?.HasKey(PdfTokens.PartialFieldNameKey) != true)
+            {
+                continue;
+            }
+
+            PdfFormField? field = GetField(references.Document, reference.Value);
+            if (field != null && field.Parent == parent)
+            {
+                fields.Add(field);
+            }
+        }
+
+        return fields;
+    }
+
+    /// <summary>
     /// The field the widget at <paramref name="reference"/> belongs to, or <see langword="null"/> when it has none.
     /// </summary>
     /// <param name="dictionary">The widget dictionary, merged with its field when it has a partial name.</param>

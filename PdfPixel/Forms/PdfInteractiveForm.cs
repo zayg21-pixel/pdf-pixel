@@ -2,6 +2,8 @@ using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Resources;
 using PdfPixel.Text;
+using System;
+using System.Collections.Generic;
 
 namespace PdfPixel.Forms;
 
@@ -10,8 +12,14 @@ namespace PdfPixel.Forms;
 /// </summary>
 public sealed class PdfInteractiveForm
 {
+    private readonly PdfArray? _fieldReferences;
+    private List<PdfFormField>? _fields;
+
     private PdfInteractiveForm(PdfDictionary dictionary)
     {
+        _fieldReferences = dictionary.GetArray(PdfTokens.FieldsKey);
+
+
         PdfResourceDictionary? defaultResources = PdfResourceDictionary.GetResourceDictionary(dictionary, PdfTokens.DRKey);
         if (defaultResources != null)
         {
@@ -52,6 +60,38 @@ public sealed class PdfInteractiveForm
     internal PdfResourceNode? DefaultResources { get; }
 
     /// <summary>
+    /// Returns the root fields the form lists (/Fields), in order. A field that only its widgets refer to is not
+    /// among them.
+    /// </summary>
+    public IReadOnlyList<PdfFormField> GetFields()
+    {
+        if (_fields == null)
+        {
+            _fields = PdfFormField.GetFields(_fieldReferences, parent: null);
+        }
+
+        return _fields;
+    }
+
+    /// <summary>
+    /// Returns the fields of the form whose <see cref="PdfFormField.GetFullName"/> is <paramref name="fullName"/>;
+    /// several fields can share one name.
+    /// </summary>
+    /// <param name="fullName">Partial names of the ancestors and the field, separated by periods.</param>
+    public IReadOnlyList<PdfFormField> FindFields(string fullName)
+    {
+        if (fullName == null)
+        {
+            throw new ArgumentNullException(nameof(fullName));
+        }
+
+        List<PdfFormField> foundFields = [];
+        FindFields(GetFields(), fullName, foundFields);
+
+        return foundFields;
+    }
+
+    /// <summary>
     /// The interactive form of <paramref name="catalog"/>, or <see langword="null"/> when the catalog has none.
     /// </summary>
     internal static PdfInteractiveForm? FromCatalog(PdfDictionary catalog)
@@ -63,5 +103,22 @@ public sealed class PdfInteractiveForm
         }
 
         return new PdfInteractiveForm(dictionary);
+    }
+
+    private static void FindFields(IReadOnlyList<PdfFormField> fields, string fullName, List<PdfFormField> foundFields)
+    {
+        foreach (PdfFormField field in fields)
+        {
+            string? fieldName = field.GetFullName();
+
+            if (fieldName == fullName)
+            {
+                foundFields.Add(field);
+            }
+            else if (field is PdfFormFieldContainer container && fullName.StartsWith($"{fieldName}.", StringComparison.Ordinal))
+            {
+                FindFields(container.GetFields(), fullName, foundFields);
+            }
+        }
     }
 }

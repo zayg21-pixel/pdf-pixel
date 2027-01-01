@@ -299,9 +299,12 @@ public sealed class PdfPanelActions
     {
         lock (_panelDocument.DocumentLocker)
         {
-            foreach (PdfAnnotation annotation in action.GetAnnotations())
+            foreach (PdfHideActionTarget target in action.Targets)
             {
-                annotation.IsHidden = action.Hide;
+                foreach (PdfAnnotation annotation in target.GetAnnotations())
+                {
+                    annotation.IsHidden = action.Hide;
+                }
             }
         }
     }
