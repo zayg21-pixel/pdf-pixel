@@ -78,7 +78,7 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfString?>
             PdfRectangle square = CreateCenteredSquare(widget.UprightRectangle);
             PdfAnnotationBorderStyle roundStyle = PdfAppearanceRenderer.CreateBorderStyle(widget.BorderStyle, square.Width / 2f);
 
-            return new PdfFieldBox(square, roundStyle, widget.AppearanceCharacteristics, widget.GetContentPadding());
+            return new PdfFieldBox(square, roundStyle, widget.AppearanceCharacteristics, widget.GetContentPadding(), widget.HighlightMode);
         }
 
         return base.CreateBox(widget);
@@ -102,16 +102,7 @@ public abstract class PdfToggleButtonFormField : PdfValueFormField<PdfString?>
             return;
         }
 
-        PdfToggleButtonRenderer.Render(
-            processor,
-            page,
-            CreateBox(widget),
-            DefaultAppearance,
-            GetMark(widget),
-            isOn,
-            renderer,
-            renderingParameters,
-            observer);
+        PdfToggleButtonRenderer.Render(processor, page, widget, this, visualState, isOn, renderer, renderingParameters, observer);
     }
 
     /// <inheritdoc />

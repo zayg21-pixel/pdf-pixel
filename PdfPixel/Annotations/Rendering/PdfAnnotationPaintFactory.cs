@@ -5,6 +5,7 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Geometry;
 using PdfPixel.Transparency;
 using System;
+using System.Numerics;
 
 namespace PdfPixel.Annotations.Rendering;
 
@@ -18,6 +19,12 @@ internal static class PdfAnnotationPaintFactory
 {
     private const float BevelLightOpacity = 0.7f;
     private const float BevelShadeOpacity = 0.25f;
+    private const float PressedOpacity = 0.16f;
+
+    // Amount of black above which a background counts as dark.
+    private const float DarkInk = 0.5f;
+
+    private static readonly Vector4 InkWeights = new(0.3f, 0.59f, 0.11f, 1f);
 
     /// <summary>
     /// Resolves an annotation color to a fill paint in the device color space its component count selects.
@@ -32,6 +39,46 @@ internal static class PdfAnnotationPaintFactory
         }
 
         return CreatePaint(color.Value);
+    }
+
+    /// <summary>
+    /// Resolves an annotation color to a fill paint of the inverted color, one in DeviceCMYK to DeviceRGB.
+    /// </summary>
+    /// <param name="color">The color from the annotation.</param>
+    /// <returns>The fill paint, or null when there is no color or its component count selects no color space.</returns>
+    public static PdfPaint? ResolveInvertedPaint(PdfColor? color)
+    {
+        if (color == null)
+        {
+            return null;
+        }
+
+        ReadOnlySpan<float> components = color.Value.Components.Span;
+
+        switch (components.Length)
+        {
+            case 1:
+            {
+                return CreatePaint(new PdfColor([1f - components[0]]));
+            }
+            case 3:
+            {
+                return CreatePaint(new PdfColor([1f - components[0], 1f - components[1], 1f - components[2]]));
+            }
+            case 4:
+            {
+                // DeviceRGB is the inverse of each ink and the black together (ISO 32000-2 10.4.2.5).
+                float red = Math.Min(1f, components[0] + components[3]);
+                float green = Math.Min(1f, components[1] + components[3]);
+                float blue = Math.Min(1f, components[2] + components[3]);
+
+                return CreatePaint(new PdfColor([red, green, blue]));
+            }
+            default:
+            {
+                return null;
+            }
+        }
     }
 
     /// <summary>
@@ -88,6 +135,17 @@ internal static class PdfAnnotationPaintFactory
         => PdfPaintFactory.WithGray(new PdfPaint(PdfPaintStyle.Fill), gray: 0f).WithAlpha(BevelShadeOpacity);
 
     /// <summary>
+    /// Fill paint that tints a pressed field: lighter on a dark background, darker on any other.
+    /// </summary>
+    /// <param name="backgroundColor">The color of the background, or null when there is none or it is not known.</param>
+    public static PdfPaint CreatePressedPaint(PdfColor? backgroundColor)
+    {
+        float gray = (IsDark(backgroundColor)) ? PdfPaintFactory.WhiteGray : 0f;
+
+        return PdfPaintFactory.WithGray(new PdfPaint(PdfPaintStyle.Fill), gray).WithAlpha(PressedOpacity);
+    }
+
+    /// <summary>
     /// Plain stroke paint using default stroke styling (width 1, Butt cap, Miter join, no dash/border effect).
     /// </summary>
     public static PdfPaint CreateStrokePaint(PdfPaint paint) => CreateStrokePaint(paint, new PdfStrokeStyle());
@@ -123,5 +181,45 @@ internal static class PdfAnnotationPaintFactory
             default:
                 return CreateStrokePaint(paint, strokeStyle);
         }
+    }
+
+    /// <summary>
+    /// Returns whether an annotation color is dark by its gray level (ISO 32000-2 10.4.2), false when its component count
+    /// selects no color space.
+    /// </summary>
+    private static bool IsDark(PdfColor? color)
+    {
+        if (color == null)
+        {
+            return false;
+        }
+
+        ReadOnlySpan<float> components = color.Value.Components.Span;
+        Vector4 inks;
+
+        switch (components.Length)
+        {
+            case 1:
+            {
+                inks = new Vector4(new Vector3(1f - components[0]), 0f);
+                break;
+            }
+            case 3:
+            {
+                inks = new Vector4(1f - components[0], 1f - components[1], 1f - components[2], 0f);
+                break;
+            }
+            case 4:
+            {
+                inks = new Vector4(components[0], components[1], components[2], components[3]);
+                break;
+            }
+            default:
+            {
+                return false;
+            }
+        }
+
+        return Vector4.Dot(inks, InkWeights) > DarkInk;
     }
 }

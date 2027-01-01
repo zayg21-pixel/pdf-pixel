@@ -1,5 +1,6 @@
 using PdfPixel.Actions;
 using PdfPixel.Annotations.Rendering;
+using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Forms;
 using PdfPixel.Forms.Rendering;
@@ -17,6 +18,9 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
 {
     private const float PushDistance = 1f;
 
+    // Distance the inverted area reaches past the rectangle, for the edge pixels the appearance covers in part.
+    private const float InvertMargin = 1f;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="PdfWidgetAnnotation"/> class.
     /// </summary>
@@ -30,16 +34,7 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
         Action = PdfAction.GetAction(dictionary, PdfTokens.AKey);
         Field = PdfFormField.GetWidgetField(dictionary, annotationObject.Reference);
 
-        PdfString? highlightMode = dictionary.GetName(PdfTokens.HighlightModeKey);
-
-        if (highlightMode != null)
-        {
-            HighlightMode = highlightMode.Value.AsEnum<PdfWidgetHighlightMode>();
-        }
-        else
-        {
-            HighlightMode = Field?.DefaultHighlightMode ?? PdfWidgetHighlightMode.None;
-        }
+        HighlightMode = dictionary.GetName(PdfTokens.HighlightModeKey)?.AsEnum<PdfWidgetHighlightMode>();
     }
 
     /// <summary>
@@ -53,10 +48,9 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
     public override PdfString? AppearanceState => base.AppearanceState ?? Field?.GetAppearanceState(this);
 
     /// <summary>
-    /// Gets the highlighting mode (/H). When it is absent, <see cref="PdfWidgetHighlightMode.Invert"/> for a push button and
-    /// <see cref="PdfWidgetHighlightMode.None"/> for every other field.
+    /// Gets the highlighting mode (/H), or <see langword="null"/> when it is absent.
     /// </summary>
-    public PdfWidgetHighlightMode HighlightMode { get; }
+    public PdfWidgetHighlightMode? HighlightMode { get; }
 
     /// <summary>
     /// Gets the bounds of everything the widget draws: the rectangle, and where it moves to while pushed.
@@ -117,47 +111,47 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
         IPdfExecutionObserver observer)
     {
         var appearanceKind = PdfAnnotationVisualStateKind.Normal;
-        var effect = PdfWidgetHighlightMode.None;
+        bool hasAppearance = (GetAppearanceStates() & visualStateKind) != 0;
+        bool showsEffect = !hasAppearance && visualStateKind == PdfAnnotationVisualStateKind.Down;
 
-        if ((GetAppearanceStates() & visualStateKind) != 0)
+        if (hasAppearance)
         {
             appearanceKind = visualStateKind;
         }
-        else if (visualStateKind == PdfAnnotationVisualStateKind.Down)
-        {
-            effect = GetPressedEffect();
-        }
 
-        switch (effect)
+        switch (showsEffect ? GetPressedEffect() : PdfWidgetHighlightMode.None)
         {
             case PdfWidgetHighlightMode.None:
             {
                 DrawAppearance(processor, page, appearanceKind, renderer, renderingParameters, observer);
                 break;
             }
-            case PdfWidgetHighlightMode.Invert:
+            case null:
             {
-                PdfPath area = PdfAnnotationGeometry.CreateRectanglePath(Rectangle, borderStyle: null);
+                PdfPaint pressedPaint = PdfAnnotationPaintFactory.CreatePressedPaint(backgroundColor: null);
 
                 DrawAppearance(processor, page, appearanceKind, renderer, renderingParameters, observer);
-                SetAppearanceMask(processor, page, appearanceKind, renderer, renderingParameters, observer);
-                processor.Process(new DrawPathCommand(area, PdfAnnotationPaintFactory.CreateInvertFillPaint()));
-                processor.Process(ClearSoftMaskCommand.Instance);
+                DrawOverAppearance(processor, page, appearanceKind, pressedPaint, renderer, renderingParameters, observer);
+                break;
+            }
+            case PdfWidgetHighlightMode.Invert:
+            {
+                // Inverted twice, the page is unchanged, and the appearance between is inverted with its smooth edges. Inverting
+                // through its mask covers the edge pixels twice and leaves a gray line around it.
+                PdfPath area = PdfAnnotationGeometry.CreateRectanglePath(Rectangle.Inflate(InvertMargin), borderStyle: null);
+                DrawPathCommand invertCommand = new(area, PdfAnnotationPaintFactory.CreateInvertFillPaint());
+
+                processor.Process(invertCommand);
+                processor.Process(SaveStateCommand.Instance);
+                DrawAppearance(processor, page, appearanceKind, renderer, renderingParameters, observer);
+                processor.Process(RestoreStateCommand.Instance);
+                processor.Process(invertCommand);
                 break;
             }
             case PdfWidgetHighlightMode.Outline:
             {
-                PdfFieldBox box = Field?.CreateBox(this) ?? new PdfFieldBox(this);
-
-                DrawAppearance(processor, page, appearanceKind, renderer, renderingParameters, observer);
-                SetAppearanceMask(processor, page, appearanceKind, renderer, renderingParameters, observer);
-
-                processor.Process(SaveStateCommand.Instance);
-                processor.Process(new ConcatMatrixCommand(CreateRotationMatrix()));
-                box.InvertBorder(processor);
-                processor.Process(RestoreStateCommand.Instance);
-
-                processor.Process(ClearSoftMaskCommand.Instance);
+                // The box draws its border in the inverted color itself.
+                DrawAppearance(processor, page, visualStateKind, renderer, renderingParameters, observer);
                 break;
             }
             case PdfWidgetHighlightMode.Push:
@@ -190,7 +184,7 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
         }
         else
         {
-            new PdfFieldBox(this).Draw(processor);
+            new PdfFieldBox(this).Draw(processor, PdfAnnotationVisualStateKind.Normal);
         }
 
         processor.Process(RestoreStateCommand.Instance);
@@ -216,6 +210,25 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
         {
             base.DrawContent(processor, page, visualStateKind, renderer, renderingParameters, observer);
         }
+    }
+
+    /// <summary>
+    /// Fills the area the appearance covers with <paramref name="paint"/>.
+    /// </summary>
+    private void DrawOverAppearance(
+        IPdfCommandProcessor processor,
+        IPdfPageInternal page,
+        PdfAnnotationVisualStateKind visualStateKind,
+        PdfPaint paint,
+        PdfRenderer renderer,
+        PdfRenderingParameters renderingParameters,
+        IPdfExecutionObserver observer)
+    {
+        PdfPath area = PdfAnnotationGeometry.CreateRectanglePath(Rectangle, borderStyle: null);
+
+        SetAppearanceMask(processor, page, visualStateKind, renderer, renderingParameters, observer);
+        processor.Process(new DrawPathCommand(area, paint));
+        processor.Process(ClearSoftMaskCommand.Instance);
     }
 
     /// <summary>
@@ -245,15 +258,47 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
         if (NeedsFallback())
         {
             states = (Field?.GetFallbackStates(this) ?? PdfAnnotationVisualStateKind.Normal) | PdfAnnotationVisualStateKind.Normal;
+
+            if (HasPressedBox())
+            {
+                states |= PdfAnnotationVisualStateKind.Down;
+            }
         }
 
-        if (HighlightMode != PdfWidgetHighlightMode.Push && HighlightMode != PdfWidgetHighlightMode.Toggle)
+        if (!ShowsDownAppearance())
         {
             states &= ~PdfAnnotationVisualStateKind.Down;
         }
 
         return states;
     }
+
+    /// <summary>
+    /// Returns the visual state the caption and the icon of the fallback show in <paramref name="visualState"/>: the
+    /// normal one while pressed when the highlighting mode overrides the down appearance.
+    /// </summary>
+    /// <param name="visualState">The visual state the fallback is drawn in.</param>
+    internal PdfAnnotationVisualStateKind GetContentState(PdfAnnotationVisualStateKind visualState)
+    {
+        if (visualState == PdfAnnotationVisualStateKind.Down && !ShowsDownAppearance())
+        {
+            return PdfAnnotationVisualStateKind.Normal;
+        }
+
+        return visualState;
+    }
+
+    private bool ShowsDownAppearance()
+    {
+        return HighlightMode == PdfWidgetHighlightMode.Push
+            || HighlightMode == PdfWidgetHighlightMode.Toggle
+            || HasPressedBox();
+    }
+
+    /// <summary>
+    /// Returns whether the box of the field looks pressed while it is, instead of an effect /H asks for.
+    /// </summary>
+    private bool HasPressedBox() => HighlightMode == null && Field != null && Field.HasPressedEffect;
 
     /// <summary>
     /// Returns the distance between the rectangle and the content of the field. A beveled or inset border takes twice its
@@ -273,15 +318,23 @@ public class PdfWidgetAnnotation : PdfAnnotation, IPdfActivationActionHost
     }
 
     /// <summary>
-    /// Returns <see cref="HighlightMode"/>, or <see cref="PdfWidgetHighlightMode.None"/> when the field has no effect.
+    /// Returns <see cref="HighlightMode"/>, <see langword="null"/> when the widget is tinted instead, or
+    /// <see cref="PdfWidgetHighlightMode.None"/> when the field has no effect.
     /// </summary>
-    private PdfWidgetHighlightMode GetPressedEffect()
+    private PdfWidgetHighlightMode? GetPressedEffect()
     {
         if (Field == null || !Field.HasPressedEffect)
         {
             return PdfWidgetHighlightMode.None;
         }
 
+        // The border of an appearance stream is not known, so it is tinted.
+        if (HighlightMode == PdfWidgetHighlightMode.Outline && !NeedsFallback())
+        {
+            return null;
+        }
+
+        // Deviation from the specification: an absent mode means invert there (Table 191), which looks broken on most fields.
         return HighlightMode;
     }
 

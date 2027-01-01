@@ -59,16 +59,9 @@ public abstract class PdfTerminalFormField : PdfFormField
     internal virtual bool NeedsAppearance => _document.InteractiveForm?.NeedAppearances ?? false;
 
     /// <summary>
-    /// Whether the widgets show their highlighting mode (/H) while pressed. By default not: a press only starts editing
-    /// the field.
+    /// Whether the widgets react to being pressed. By default not: a press only starts editing the field.
     /// </summary>
     internal virtual bool HasPressedEffect => false;
-
-    /// <summary>
-    /// Highlighting mode of a widget without one. By default none, where the specification has
-    /// <see cref="PdfWidgetHighlightMode.Invert"/> for every field.
-    /// </summary>
-    internal virtual PdfWidgetHighlightMode DefaultHighlightMode => PdfWidgetHighlightMode.None;
 
     /// <summary>
     /// Returns the widgets that show the field, in order.
@@ -122,7 +115,7 @@ public abstract class PdfTerminalFormField : PdfFormField
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        CreateBox(widget).Draw(processor);
+        CreateBox(widget).Draw(processor, PdfAnnotationVisualStateKind.Normal);
     }
 
     private static List<PdfReference> ReadWidgetReferences(in PdfReference reference, PdfDictionary dictionary)

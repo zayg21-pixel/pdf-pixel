@@ -131,7 +131,7 @@ public abstract class PdfShapeAnnotation : PdfMarkupAnnotation
 
         if (outerPath != null && innerPath != null && !hasEffect)
         {
-            PdfAppearanceRenderer.DrawBevel(processor, BorderStyle, outerPath, innerPath);
+            PdfAppearanceRenderer.DrawBevel(processor, BorderStyle, outerPath, innerPath, invert: false);
         }
     }
 

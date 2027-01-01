@@ -149,12 +149,20 @@ internal static class PdfAppearanceRenderer
     /// <param name="borderStyle">The border style, or null for a solid border of width 1.</param>
     /// <param name="outerPath">The outer edge of the band, the inner one of the line.</param>
     /// <param name="innerPath">The inner edge of the band.</param>
-    public static void DrawBevel(IPdfCommandProcessor processor, PdfAnnotationBorderStyle? borderStyle, PdfPath outerPath, PdfPath innerPath)
+    /// <param name="invert">Whether a beveled border looks recessed and an inset one raised.</param>
+    public static void DrawBevel(
+        IPdfCommandProcessor processor,
+        PdfAnnotationBorderStyle? borderStyle,
+        PdfPath outerPath,
+        PdfPath innerPath,
+        bool invert)
     {
+        bool isBeveled = borderStyle?.StyleType == PdfAnnotationBorderStyleType.Beveled;
+        bool isInset = borderStyle?.StyleType == PdfAnnotationBorderStyleType.Inset;
         PdfRectangle bounds = outerPath.GetBounds();
         float bandWidth = GetStrokeStyle(borderStyle).LineWidth;
 
-        if (MathF.Min(bounds.Width, bounds.Height) <= bandWidth * 2f)
+        if ((!isBeveled && !isInset) || MathF.Min(bounds.Width, bounds.Height) <= bandWidth * 2f)
         {
             return;
         }
@@ -167,20 +175,15 @@ internal static class PdfAppearanceRenderer
         PdfPath topLeftArea = PdfAnnotationGeometry.CreateBoxSidesPath(bounds, new PdfPoint(bounds.Left, bounds.Bottom));
         PdfPath bottomRightArea = PdfAnnotationGeometry.CreateBoxSidesPath(bounds, new PdfPoint(bounds.Right, bounds.Top));
 
-        switch (borderStyle?.StyleType)
+        if (isBeveled != invert)
         {
-            case PdfAnnotationBorderStyleType.Beveled:
-            {
-                DrawClipped(processor, bandPath, topLeftArea, PdfAnnotationPaintFactory.CreateLightPaint());
-                DrawClipped(processor, bandPath, bottomRightArea, PdfAnnotationPaintFactory.CreateShadePaint());
-                break;
-            }
-            case PdfAnnotationBorderStyleType.Inset:
-            {
-                DrawClipped(processor, bandPath, topLeftArea, PdfAnnotationPaintFactory.CreateShadePaint());
-                DrawClipped(processor, bandPath, bottomRightArea, PdfAnnotationPaintFactory.CreateLightPaint());
-                break;
-            }
+            DrawClipped(processor, bandPath, topLeftArea, PdfAnnotationPaintFactory.CreateLightPaint());
+            DrawClipped(processor, bandPath, bottomRightArea, PdfAnnotationPaintFactory.CreateShadePaint());
+        }
+        else
+        {
+            DrawClipped(processor, bandPath, topLeftArea, PdfAnnotationPaintFactory.CreateShadePaint());
+            DrawClipped(processor, bandPath, bottomRightArea, PdfAnnotationPaintFactory.CreateLightPaint());
         }
     }
 

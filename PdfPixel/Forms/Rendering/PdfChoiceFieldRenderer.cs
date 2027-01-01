@@ -31,6 +31,7 @@ internal static class PdfChoiceFieldRenderer
         IPdfPageInternal page,
         PdfWidgetAnnotation widget,
         PdfChoiceFormField field,
+        PdfAnnotationVisualStateKind visualState,
         PdfRenderer renderer,
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
@@ -38,7 +39,7 @@ internal static class PdfChoiceFieldRenderer
         PdfFieldBox fieldBox = new(widget);
         PdfRectangle contentBox = fieldBox.ContentBox;
 
-        fieldBox.Draw(processor);
+        fieldBox.Draw(processor, visualState);
 
         if (!contentBox.HasArea)
         {

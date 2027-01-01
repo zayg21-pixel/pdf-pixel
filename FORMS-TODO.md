@@ -5,27 +5,19 @@ Open items in order, one at a time. The cases and their expected results are in
 
 ## 1. Draw and process on the page
 
-1. Fields, created from the widgets
-   - Check in Acrobat whether `/DA` on a separate widget is honored
-2. Background and border from `/MK`
-   - Check in Acrobat whether the text padding grows with beveled and inset borders
-3. Signature field: check what Acrobat draws
-4. All fields
-   - `NeedAppearances`: compare the "Check" cases of `PdfPixel.Gold/TestFiles/FormNeedAppearances.pdf` with Acrobat
-   - Rotation from `/MK`
-5. Actions
+1. Actions
    - Hide action by field name ([PdfHideAction.cs](PdfPixel/Actions/PdfHideAction.cs))
    - Widget additional actions (`/AA`)
 
 ## 2. Edit
 
-6. Edited values
+2. Edited values
    - Original and edited value on the field; set and discard from code
    - Radio group: choosing one button turns off the others
    - Edited text and choice fields drawn with the fallback
    - Panel notified of a change, and the page redrawn
    - Reset form action
-7. Editing in the panel
+3. Editing in the panel
    - Click on a check box or radio button
    - Investigate the editor over the page: native control or own drawing, for WPF, MAUI and Web
    - Text field, combo box and list box editors
@@ -33,8 +25,8 @@ Open items in order, one at a time. The cases and their expected results are in
 
 ## 3. Export and save
 
-8. Export the edited values
-9. Save them into the PDF
+4. Export the edited values
+5. Save them into the PDF
    - Object writer
    - Incremental update
    - New appearance streams

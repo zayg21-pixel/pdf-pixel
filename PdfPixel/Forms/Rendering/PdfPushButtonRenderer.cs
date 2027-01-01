@@ -32,7 +32,7 @@ internal static class PdfPushButtonRenderer
         PdfRectangle contentBox = fieldBox.ContentBox;
         float borderWidth = fieldBox.BorderStrokeStyle.LineWidth;
 
-        fieldBox.Draw(processor);
+        fieldBox.Draw(processor, visualState);
 
         if (characteristics == null || !contentBox.HasArea)
         {
@@ -40,8 +40,9 @@ internal static class PdfPushButtonRenderer
         }
 
         PdfCaptionPosition position = characteristics.CaptionPosition;
-        string caption = characteristics.Captions.GetValue(visualState)?.DecodePdfString() ?? string.Empty;
-        PdfForm? icon = characteristics.Icons.GetValue(visualState);
+        PdfAnnotationVisualStateKind contentState = widget.GetContentState(visualState);
+        string caption = characteristics.Captions.GetValue(contentState)?.DecodePdfString() ?? string.Empty;
+        PdfForm? icon = characteristics.Icons.GetValue(contentState);
         bool drawCaption = position != PdfCaptionPosition.IconOnly && caption.Length > 0;
         bool drawIcon = position != PdfCaptionPosition.CaptionOnly && icon != null;
 

@@ -20,9 +20,6 @@ public sealed class PdfPushButtonFormField : PdfTerminalFormField
     internal override bool HasPressedEffect => true;
 
     /// <inheritdoc />
-    internal override PdfWidgetHighlightMode DefaultHighlightMode => PdfWidgetHighlightMode.Invert;
-
-    /// <inheritdoc />
     internal override PdfAnnotationVisualStateKind GetFallbackStates(PdfWidgetAnnotation widget)
     {
         PdfAppearanceCharacteristics? characteristics = widget.AppearanceCharacteristics;

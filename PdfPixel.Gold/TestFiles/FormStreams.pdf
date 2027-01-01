@@ -1,0 +1,268 @@
+%PDF-1.7
+%‚„œ”
+% FormStreams.pdf - graphical unit tests for fields drawn from their own appearance streams.
+%
+% Rules
+% - NeedAppearances is not set: unlike in FormAppearance.pdf, the streams are drawn.
+% - One case per feature, valid PDF only. The page prints the name of each case and what is expected.
+% - Streams are blue for the normal state, green for the down state and red where they must not show.
+% - Cells are 200 wide and 100 high, with margins of 20.
+% - Objects: 1-3 fonts, 7 form, 8 catalog, 9 page tree, 10-18 appearance streams, then the fields and widgets, the
+%   page and its content.
+% - Edit by hand. The xref is a stub with a bogus startxref: readers repair it by scanning the objects,
+%   so no offsets need maintaining. Keep /Root in the trailer pointing at the catalog, and list every
+%   root field in the form.
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >>
+endobj
+
+7 0 obj
+<< /DR << /Font << /Helv 1 0 R /HeBo 2 0 R /ZaDb 3 0 R >> >>
+   /DA (/Helv 0 Tf 0 g)
+   /Fields [20 0 R 21 0 R 22 0 R 23 0 R 24 0 R 25 0 R 26 0 R 27 0 R 28 0 R 29 0 R 30 0 R 31 0 R 32 0 R 35 0 R 36 0 R 37 0 R] >>
+endobj
+
+8 0 obj
+<< /Type /Catalog /Pages 9 0 R /AcroForm 7 0 R >>
+endobj
+
+9 0 obj
+<< /Type /Pages /Count 1 /Kids [33 0 R] >>
+endobj
+
+10 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 180 24] /Resources << /Font << /F1 1 0 R >> >> /Length 68 >>
+stream
+0.7 0.85 1 rg 0 0 180 24 re f
+BT 0 g /F1 12 Tf 6 8 Td (Normal) Tj ET
+endstream
+endobj
+
+11 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 180 24] /Resources << /Font << /F1 1 0 R >> >> /Length 65 >>
+stream
+0.6 1 0.6 rg 0 0 180 24 re f
+BT 0 g /F1 12 Tf 6 8 Td (Down) Tj ET
+endstream
+endobj
+
+12 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Resources << /Font << /F1 1 0 R >> >> /Length 62 >>
+stream
+0.7 0.85 1 rg 0 0 20 20 re f
+BT 0 g /F1 9 Tf 3 7 Td (On) Tj ET
+endstream
+endobj
+
+13 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Resources << /Font << /F1 1 0 R >> >> /Length 28 >>
+stream
+0.7 0.85 1 rg 0 0 20 20 re f
+endstream
+endobj
+
+14 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Resources << /Font << /F1 1 0 R >> >> /Length 61 >>
+stream
+0.6 1 0.6 rg 0 0 20 20 re f
+BT 0 g /F1 9 Tf 3 7 Td (On) Tj ET
+endstream
+endobj
+
+15 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Resources << /Font << /F1 1 0 R >> >> /Length 143 >>
+stream
+0.7 0.85 1 rg 20 10 m 20 15.5 15.5 20 10 20 c 4.5 20 0 15.5 0 10 c 0 4.5 4.5 0 10 0 c 15.5 0 20 4.5 20 10 c f
+BT 0 g /F1 9 Tf 3 7 Td (On) Tj ET
+endstream
+endobj
+
+16 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 180 24] /Resources << /Font << /F1 1 0 R >> >> /Length 66 >>
+stream
+1 0.6 0.6 rg 0 0 180 24 re f
+BT 0 g /F1 12 Tf 6 8 Td (Wrong) Tj ET
+endstream
+endobj
+
+17 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Resources << /Font << /F1 1 0 R >> >> /Length 27 >>
+stream
+1 0.6 0.6 rg 0 0 20 20 re f
+endstream
+endobj
+
+18 0 obj
+<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Resources << /Font << /F1 1 0 R >> >> /Length 27 >>
+stream
+0.6 1 0.6 rg 0 0 20 20 re f
+endstream
+endobj
+
+20 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 388 210 412]
+   /T (Push button)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Wrong) >> /DA (/Helv 12 Tf 0 g) /AP << /N 10 0 R >> >>
+endobj
+
+21 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 388 410 412]
+   /T (Push button, D)
+   /FT /Btn /Ff 65536 /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Wrong) >> /DA (/Helv 12 Tf 0 g) /AP << /N 10 0 R /D 11 0 R >> >>
+endobj
+
+22 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 388 610 412]
+   /T (Push button, H P)
+   /FT /Btn /Ff 65536 /H /P /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Wrong) >> /DA (/Helv 12 Tf 0 g) /AP << /N 10 0 R >> >>
+endobj
+
+23 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 388 810 412]
+   /T (Push button, H P, D)
+   /FT /Btn /Ff 65536 /H /P /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Wrong) >> /DA (/Helv 12 Tf 0 g) /AP << /N 10 0 R /D 11 0 R >> >>
+endobj
+
+24 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 288 210 312]
+   /T (Push button, H N, D)
+   /FT /Btn /Ff 65536 /H /N /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Wrong) >> /DA (/Helv 12 Tf 0 g) /AP << /N 10 0 R /D 16 0 R >> >>
+endobj
+
+25 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 292 250 312]
+   /T (Check box, on)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /AP << /N << /Yes 12 0 R /Off 17 0 R >> >> >>
+endobj
+
+26 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 292 450 312]
+   /T (Check box, on, D)
+   /FT /Btn /V /Yes /AS /Yes /DA (/ZaDb 0 Tf 0 g) /AP << /N << /Yes 12 0 R /Off 17 0 R >> /D << /Yes 14 0 R /Off 17 0 R >> >> >>
+endobj
+
+27 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 292 650 312]
+   /T (Check box, off)
+   /FT /Btn /V /Off /AS /Off /DA (/ZaDb 0 Tf 0 g) /AP << /N << /Yes 17 0 R /Off 13 0 R >> >> >>
+endobj
+
+28 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 192 50 212]
+   /T (Check box, off, no off stream)
+   /FT /Btn /V /Off /AS /Off /DA (/ZaDb 0 Tf 0 g) /AP << /N << /Yes 17 0 R >> >> >>
+endobj
+
+29 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 192 250 212]
+   /T (Check box, off, only D)
+   /FT /Btn /V /Off /AS /Off /DA (/ZaDb 0 Tf 0 g) /AP << /N << /Yes 17 0 R >> /D << /Yes 17 0 R /Off 18 0 R >> >> >>
+endobj
+
+30 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 192 450 212]
+   /T (Radio button, round stream)
+   /FT /Btn /Ff 49152 /V /One /AS /One /DA (/ZaDb 0 Tf 0 g) /AP << /N << /One 15 0 R /Off 17 0 R >> >> >>
+endobj
+
+31 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 188 810 212]
+   /T (Combo box)
+   /FT /Ch /Ff 131072 /Opt [(Wrong)] /V (Wrong) /DA (/Helv 12 Tf 0 g) /AP << /N 10 0 R >> >>
+endobj
+
+32 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 88 210 112]
+   /T (Text field, D)
+   /FT /Tx /V (Wrong) /DA (/Helv 12 Tf 0 g) /AP << /N 10 0 R /D 16 0 R >> >>
+endobj
+
+35 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 88 410 112]
+   /T (Push button, H I)
+   /FT /Btn /Ff 65536 /H /I /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Wrong) >> /DA (/Helv 12 Tf 0 g) /AP << /N 10 0 R >> >>
+endobj
+
+36 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 92 450 112]
+   /T (Radio button, round stream, H I)
+   /FT /Btn /Ff 49152 /V /One /AS /One /H /I /DA (/ZaDb 0 Tf 0 g) /AP << /N << /One 15 0 R /Off 17 0 R >> >> >>
+endobj
+
+37 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 88 810 112]
+   /T (Push button, H O)
+   /FT /Btn /Ff 65536 /H /O /MK << /BC [0 0 0] /BG [0.8 0.8 0.8] /CA (Wrong) >> /DA (/Helv 12 Tf 0 g) /AP << /N 10 0 R >> >>
+endobj
+
+33 0 obj
+<< /Type /Page /Parent 9 0 R /MediaBox [0 0 840 440] /Contents 34 0 R
+   /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >>
+   /Annots [20 0 R 21 0 R 22 0 R 23 0 R 24 0 R 25 0 R 26 0 R 27 0 R 28 0 R 29 0 R 30 0 R 31 0 R 32 0 R 35 0 R 36 0 R 37 0 R] >>
+endobj
+
+34 0 obj
+<<  /Length 2267 >>
+stream
+0.85 G 0.5 w
+20 20 m 20 420 l S
+220 20 m 220 420 l S
+420 20 m 420 420 l S
+620 20 m 620 420 l S
+820 20 m 820 420 l S
+20 20 m 820 20 l S
+20 120 m 820 120 l S
+20 220 m 820 220 l S
+20 320 m 820 320 l S
+20 420 m 820 420 l S
+BT 0.35 g /F2 7 Tf 8 TL 30 348 Td (Push button) Tj /F1 6.5 Tf T* (The blue stream, darker while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 348 Td (Push button, D) Tj /F1 6.5 Tf T* (The blue stream; the green one while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 348 Td (Push button, H P) Tj /F1 6.5 Tf T* (The blue stream, moved right and down while) Tj T* (pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 348 Td (Push button, H P, D) Tj /F1 6.5 Tf T* (The blue stream; the green one while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 248 Td (Push button, H N, D) Tj /F1 6.5 Tf T* (The blue stream, no change while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 248 Td (Check box, on) Tj /F1 6.5 Tf T* (Blue with "On", darker while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 248 Td (Check box, on, D) Tj /F1 6.5 Tf T* (Blue with "On"; green while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 248 Td (Check box, off) Tj /F1 6.5 Tf T* (Blue without "On", darker while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 148 Td (Check box, off, no off stream) Tj /F1 6.5 Tf T* (Nothing, also while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 148 Td (Check box, off, only D) Tj /F1 6.5 Tf T* (Nothing; green while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 148 Td (Radio button, round stream) Tj /F1 6.5 Tf T* (A blue circle, darker while pressed. The page around) Tj T* (it stays white.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 148 Td (Combo box) Tj /F1 6.5 Tf T* (The blue stream, darker while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 48 Td (Text field, D) Tj /F1 6.5 Tf T* (The blue stream, no change while pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 48 Td (Push button, H I) Tj /F1 6.5 Tf T* (The blue stream; dark brown with white text while) Tj T* (pressed.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 48 Td (Radio button, round stream, H I) Tj /F1 6.5 Tf T* (A blue circle; dark brown with white text while) Tj T* (pressed, without a line around it.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 48 Td (Push button, H O) Tj /F1 6.5 Tf T* (The blue stream, darker while pressed.) Tj ET
+endstream
+endobj
+
+xref
+0 1
+0000000000 65535 f 
+trailer
+<< /Size 38 /Root 8 0 R >>
+startxref
+0
+%%EOF

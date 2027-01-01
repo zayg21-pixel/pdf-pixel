@@ -30,7 +30,7 @@ internal static class PdfTextFieldRenderer
         PdfFieldBox fieldBox = new(widget);
         PdfRectangle contentBox = fieldBox.ContentBox;
 
-        fieldBox.Draw(processor);
+        fieldBox.Draw(processor, PdfAnnotationVisualStateKind.Normal);
 
         if (!contentBox.HasArea)
         {

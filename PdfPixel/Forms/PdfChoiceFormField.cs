@@ -53,7 +53,7 @@ public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfStri
         PdfRenderingParameters renderingParameters,
         IPdfExecutionObserver observer)
     {
-        PdfChoiceFieldRenderer.Render(processor, page, widget, this, renderer, renderingParameters, observer);
+        PdfChoiceFieldRenderer.Render(processor, page, widget, this, visualState, renderer, renderingParameters, observer);
     }
 
     private int[] FindSelectedOptions(int[] listedIndices)
