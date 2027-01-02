@@ -16,7 +16,7 @@ PDF Pixel is a native C# PDF library for .NET, designed for specification-compli
 
 ## Documentation
 
-- [PdfPixel.Examples](PdfPixel.Examples) — a console project with runnable examples: rendering a PDF page, extracting its text and images, applying ICC transforms, decoding JPEG, JPEG 2000, JBIG2, CCITT and TIFF, and decoding and encoding PNG
+- [PdfPixel.Examples](PdfPixel.Examples) — a console project with runnable examples: rendering a PDF page, exporting it to PNG, PWG Raster and PSD, extracting its text and images, applying ICC transforms, decoding JPEG, JPEG 2000, JBIG2, CCITT and TIFF, and decoding and encoding PNG
 
 ---
 
@@ -66,6 +66,21 @@ PDF Pixel is a native C# PDF library for .NET, designed for specification-compli
 - ✅ Indexed
 - ✅ Separation, DeviceN
 - ✅ Pattern
+- ✅ Overprint *(`/OP`, `/op`)* and overprint modes *(`/OPM`, standard and nonzero)*
+- ✅ Overprint simulation *(a page is composited in its process and spot colorants, then shown in RGB or any other output color space)*
+- ✅ Spot color mixing
+- ✅ CMYK and separations output *(process and spot colorants as channels of their own)*
+
+### Transparency
+- ✅ Blend modes
+- ✅ Isolated and knockout groups
+- ✅ Text knockout
+- ✅ Soft masks *(alpha and luminosity)*
+
+### Export
+- ✅ PNG
+- ✅ PWG Raster *(driverless printing)*
+- ✅ PSD *(process and spot colorants as separate channels)*
 
 ### Encryption
 - ✅ RC4 40–128-bit *(R2–R4)*
@@ -87,7 +102,7 @@ PDF Pixel is a native C# PDF library for .NET, designed for specification-compli
 - ✅ Caret
 - ✅ FreeText
 - ✅ Redact
-- 🔲 Widget (AcroForm) *(planned)*
+- ✅ Widget (AcroForm)
 - ❌ Sound, Movie, Screen, 3D
 
 ### Interactive & Scripting
@@ -114,7 +129,7 @@ PDF Pixel is a native C# PDF library for .NET, designed for specification-compli
 - ✅ Triggers: document open, page open and close, outline items, link annotations, form fields
 - 🔲 Additional actions of form fields (`/AA`)
 - ✅ ResetForm
-- 🔲 SubmitForm, ImportData *(planned with AcroForm)*
+- 🔲 SubmitForm, ImportData *(planned with saving and submitting forms)*
 - 🔲 GoToDp *(planned with document parts)*
 - 🔲 Trans *(planned with presentation mode)*
 - 🔲 JavaScript *(planned with an external handler)*
@@ -139,7 +154,7 @@ PDF Pixel is a native C# PDF library for .NET, designed for specification-compli
 | Annotation interaction (popups, hover) | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Same-document navigation (links, destinations) | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Host-handled actions (URI, GoToR, …) | ✅ | ✅ | ⚠️ *(GoToE not supported)* | ❌ | ❌ | ❌ |
-| Interactive forms | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Interactive forms | ✅ | ✅ | ⚠️ *(no keyboard input yet)* | ❌ | ❌ | ❌ |
 | Optional content / layers | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | Outlines / bookmarks | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
 | File attachments | ✅ | ✅ | ✅ | ❌ | ❌ | ❌ |
@@ -166,6 +181,8 @@ PDF Pixel is a native C# PDF library for .NET, designed for specification-compli
 - ~~Stage 2 bug fixes~~
 - ~~Implement text extraction and text selection~~
 - ~~Implement `PdfPixel.Tiff`~~
+- ~~Add AcroForm / Widget annotation support: rendering, editing and reset of form fields~~
+- ~~Add digital signature reading: signature fields and dictionaries (`/V`)~~
 - ~~Documentation~~
 - ~~Release NuGet packages:~~
   - ~~`PdfPixel.Tiff`~~
@@ -174,8 +191,8 @@ PDF Pixel is a native C# PDF library for .NET, designed for specification-compli
   - ~~`PdfPixel.PdfPanel.Web`~~
 
 ### Stage 3
-- Add AcroForm / Widget annotation support
-- Add digital signature reading and verification: signature fields and dictionaries (`/V`, `/Lock`, `/SV`), `/Perms` (DocMDP, UR3) and `/DSS` validation data
+- Save and submit forms: export field values, save them into the PDF, and the SubmitForm and ImportData actions
+- Add digital signature verification: field lock and seed value dictionaries (`/Lock`, `/SV`), `/Perms` (DocMDP, UR3) and `/DSS` validation data
 - Add AESV4 crypt filter (ISO/TS 32003) and integrity protection (ISO/TS 32004)
 - Add presentation mode, viewer preferences and page boundary display: page transitions (`/Trans`, transition actions), sub-page navigation (`/PresSteps`), automatic advance (`/Dur`), `/ViewerPreferences` and `/BoxColorInfo`
 - Add portable collections (PDF Portfolios): `/Collection` (schema, sort, folders, initial document) and collection items (`/CI`)
