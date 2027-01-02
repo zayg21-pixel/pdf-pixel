@@ -1,12 +1,12 @@
 using System;
 
-namespace PdfPixel.Text.RichText;
+namespace PdfPixel.Text.Layout;
 
 /// <summary>
 /// The lines drawn with a text.
 /// </summary>
 [Flags]
-public enum PdfRichTextDecoration
+public enum PdfTextDecoration
 {
     /// <summary>
     /// No lines.

@@ -42,7 +42,8 @@
 %   22. Hover and bubble: hover areas and speech bubbles. Contents say what to check wherever the expected
 %       behavior is not settled. Cases without Contents carry their description in Subj.
 %   23. Redact: the overlay shows on hover, before the redaction is applied.
-% - Not covered until supported: Widget, underline border on FreeText, cloudy PolyLine, FreeText DS and rich text,
+%   24. Rich text in FreeText. RC is drawn, and Contents is the same text without styles.
+% - Not covered until supported: Widget, underline border on FreeText, cloudy PolyLine,
 %   Text State, Measure, StampImage and StampSnapshot appearances (they exist
 %   only as an appearance stream).
 %   Out of scope: Sound, Movie, Screen, PrinterMark, TrapNet, Watermark, 3D, RichMedia, Projection.
@@ -1969,7 +1970,7 @@ endobj
 endobj
 
 230 0 obj
-<< /Type /Pages /Count 23 /Kids [232 0 R 234 0 R 236 0 R 238 0 R 240 0 R 242 0 R 244 0 R 246 0 R 248 0 R 250 0 R 252 0 R 254 0 R 256 0 R 258 0 R 260 0 R 262 0 R 264 0 R 266 0 R 268 0 R 270 0 R 272 0 R 338 0 R 364 0 R] >>
+<< /Type /Pages /Count 24 /Kids [232 0 R 234 0 R 236 0 R 238 0 R 240 0 R 242 0 R 244 0 R 246 0 R 248 0 R 250 0 R 252 0 R 254 0 R 256 0 R 258 0 R 260 0 R 262 0 R 264 0 R 266 0 R 268 0 R 270 0 R 272 0 R 338 0 R 364 0 R 405 0 R] >>
 endobj
 
 231 0 obj
@@ -4604,11 +4605,241 @@ endobj
    /RO 362 0 R /IC [1 0 0] /OverlayText (IGNORED) /DA (/Helv 10 Tf 0 g) >>
 endobj
 
+388 0 obj
+<< /Type /Annot /Subtype /FreeText
+   /Rect [25 725 215 815]
+   /T (FreeText rich text - Bold and italic)
+   /Contents (Normal, bold, italic, both.\nBold and italic by style.)
+   /RC (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p>Normal, <b>bold</b>, <i>italic</i>, <b><i>both</i></b>.</p><p><span style="font-weight:bold">Bold</span> and <span style="font-style:italic">italic</span> by style.</p></body>)
+   /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+389 0 obj
+<< /Type /Annot /Subtype /FreeText
+   /Rect [225 725 415 815]
+   /T (FreeText rich text - Fonts and sizes)
+   /Contents (Times, Courier, Helvetica.\nSizes 8, 12 and 20 on one baseline.)
+   /RC (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p><span style="font-family:'Times New Roman'">Times</span>, <span style="font-family:Courier">Courier</span>, <span style="font-family:Helv">Helvetica</span>.</p><p>Sizes <span style="font-size:8pt">8</span>, 12 and <span style="font-size:20pt">20</span> on one baseline.</p></body>)
+   /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+390 0 obj
+<< /Type /Annot /Subtype /FreeText
+   /Rect [425 725 615 815]
+   /T (FreeText rich text - Colors)
+   /Contents (Black, red, green, blue.)
+   /RC (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p>Black, <span style="color:#FF0000">red</span>, <span style="color:#008000">green</span>, <span style="color:rgb\(0,0,255\)">blue</span>.</p></body>)
+   /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+391 0 obj
+<< /Type /Annot /Subtype /FreeText
+   /Rect [625 725 815 815]
+   /T (FreeText rich text - Lines)
+   /Contents (Underline, two lines,\nwords only here,\nline through, both red.)
+   /RC (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p><span style="text-decoration:underline">Underline</span>, <span style="text-decoration:double">two lines</span>,</p><p><span style="text-decoration:word">words only here</span>,</p><p><span style="text-decoration:line-through">line through</span>, <span style="color:#FF0000;text-decoration:underline line-through">both red</span>.</p></body>)
+   /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+392 0 obj
+<< /Type /Annot /Subtype /FreeText
+   /Rect [25 625 215 715]
+   /T (FreeText rich text - Subscript and superscript)
+   /Contents (H2O and x2 are smaller.\nRaised and lowered are not.)
+   /RC (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p>H<sub>2</sub>O and x<sup>2</sup> are smaller.</p><p><span style="vertical-align:4pt">Raised</span> and <span style="vertical-align:-4pt">lowered</span> are not.</p></body>)
+   /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+393 0 obj
+<< /Type /Annot /Subtype /FreeText
+   /Rect [225 625 415 715]
+   /T (FreeText rich text - Alignment)
+   /Contents (Left\nCenter\nRight)
+   /RC (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p style="text-align:left">Left</p><p style="text-align:center">Center</p><p style="text-align:right">Right</p></body>)
+   /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+394 0 obj
+<< /Type /Annot /Subtype /FreeText
+   /Rect [425 625 615 715]
+   /T (FreeText rich text - Justified)
+   /Contents (Justified lines reach both edges of the box, but the last line of the paragraph does not.)
+   /RC (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p style="text-align:justify">Justified lines reach both edges of the box, but the last line of the paragraph does not.</p></body>)
+   /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+395 0 obj
+<< /Type /Annot /Subtype /FreeText
+   /Rect [625 625 815 715]
+   /T (FreeText rich text - Margins and indent)
+   /Contents (Margins of 20 at both sides, 8 below.\nHanging indent: the first line starts at the edge.)
+   /RC (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p style="margin-left:20pt;margin-right:20pt;margin-bottom:8pt">Margins of 20 at both sides, 8 below.</p><p style="margin-left:20pt;text-indent:-20pt">Hanging indent: the first line starts at the edge.</p></body>)
+   /DA (/Helv 10 Tf 0 g) >>
+endobj
+
+396 0 obj
+<< /Type /Annot /Subtype /FreeText
+   /Rect [25 525 215 615]
+   /T (FreeText rich text - Line height)
+   /Contents (Line height 24:\nsecond line,\nthen the line height of the font,\nlast line.)
+   /RC (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p style="line-height:24pt">Line height 24:<br/>second line,</p><p>then the line height of the font,<br/>last line.</p></body>)
+   /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+397 0 obj
+<< /Type /Annot /Subtype /FreeText
+   /Rect [225 525 415 615]
+   /T (FreeText rich text - Tab stops)
+   /Contents (a\tleft\tright\t1.25\nb\tl\tr\t10.5\nc\t30\t60\t90)
+   /RC (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p style="tab-stops:left 40pt right 110pt decimal 145pt">a<span style="xfa-tab-count:1"/>left<span style="xfa-tab-count:1"/>right<span style="xfa-tab-count:1"/>1.25</p><p style="tab-stops:left 40pt right 110pt decimal 145pt">b<span style="xfa-tab-count:1"/>l<span style="xfa-tab-count:1"/>r<span style="xfa-tab-count:1"/>10.5</p><p style="tab-interval:30pt">c<span style="xfa-tab-count:1"/>30<span style="xfa-tab-count:1"/>60<span style="xfa-tab-count:1"/>90</p></body>)
+   /DA (/Helv 10 Tf 0 g) >>
+endobj
+
+398 0 obj
+<< /Type /Annot /Subtype /FreeText
+   /Rect [425 525 615 615]
+   /T (FreeText rich text - DA and Q)
+   /Contents (Times 14, blue and centered from DA and Q, also bold.)
+   /RC (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p>Times 14, blue and centered from DA and Q, <b>also bold</b>.</p></body>)
+   /DA (/TiRo 14 Tf 0 0 1 rg) /Q 1 >>
+endobj
+
+399 0 obj
+<< /Type /Annot /Subtype /FreeText
+   /Rect [625 525 815 615]
+   /T (FreeText rich text - DS)
+   /Contents (Courier 10, green and right from DS, this red.)
+   /RC (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p>Courier 10, green and right from DS, <span style="color:#FF0000">this red</span>.</p></body>)
+   /DA (/Helv 12 Tf 0 g) /DS (font: Courier 10pt; text-align:right; color:#008000) >>
+endobj
+
+400 0 obj
+<< /Type /Annot /Subtype /FreeText
+   /Rect [25 425 215 515]
+   /T (FreeText rich text - Line breaks and spaces)
+   /Contents (Line break\nin a paragraph.\nAn empty line above. Five     spaces.)
+   /RC (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p>Line break<br/>in a paragraph.</p><p/><p>An empty line above. Five     spaces.</p></body>)
+   /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+401 0 obj
+<< /Type /Annot /Subtype /FreeText
+   /Rect [225 425 415 515]
+   /T (FreeText rich text - Mixed styles wrapped)
+   /Contents (Wrapping continues across parts of different styles in one underlined blue sentence.)
+   /RC (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p>Wrapping <span style="font-size:16pt;font-family:Times">continues across</span> parts of <b>different</b> <i>styles</i> in <span style="color:#0000FF;text-decoration:underline">one underlined blue sentence</span>.</p></body>)
+   /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+402 0 obj
+<< /Length 169 >>
+stream
+<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p>RC is a <b>stream</b>.</p></body>
+endstream
+endobj
+
+403 0 obj
+<< /Type /Annot /Subtype /FreeText
+   /Rect [425 425 615 515]
+   /T (FreeText rich text - Stream)
+   /Contents (RC is a stream.)
+   /RC 402 0 R
+   /DA (/Helv 12 Tf 0 g) >>
+endobj
+
+404 0 obj
+<< /Type /Annot /Subtype /FreeText
+   /Rect [625 425 815 515]
+   /T (FreeText rich text - CA 0.5)
+   /Contents (Black, red, green, blue.\nUnderline, two lines,\nwords only here,\nline through, both red.)
+   /RC (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p>Black, <span style="color:#FF0000">red</span>, <span style="color:#008000">green</span>, <span style="color:rgb\(0,0,255\)">blue</span>.</p><p><span style="text-decoration:underline">Underline</span>, <span style="text-decoration:double">two lines</span>,</p><p><span style="text-decoration:word">words only here</span>,</p><p><span style="text-decoration:line-through">line through</span>, <span style="color:#FF0000;text-decoration:underline line-through">both red</span>.</p></body>)
+   /DA (/Helv 12 Tf 0 g) /CA 0.5 /C [1 1 0.6] >>
+endobj
+
+405 0 obj
+<< /Type /Page /Parent 230 0 R /MediaBox [0 0 840 840]
+   /Resources << /Font << /F1 1 0 R >> >>
+   /Contents 406 0 R
+   /Annots [388 0 R 389 0 R 390 0 R 391 0 R 392 0 R 393 0 R 394 0 R 395 0 R 396 0 R 397 0 R 398 0 R 399 0 R 400 0 R 401 0 R 403 0 R 404 0 R] >>
+endobj
+
+406 0 obj
+<< /Length 1344 >>
+stream
+q 0.85 G 0.5 w
+20 720 100 100 re S
+20 620 100 100 re S
+20 520 100 100 re S
+20 420 100 100 re S
+20 320 100 100 re S
+20 220 100 100 re S
+20 120 100 100 re S
+20 20 100 100 re S
+120 720 100 100 re S
+120 620 100 100 re S
+120 520 100 100 re S
+120 420 100 100 re S
+120 320 100 100 re S
+120 220 100 100 re S
+120 120 100 100 re S
+120 20 100 100 re S
+220 720 100 100 re S
+220 620 100 100 re S
+220 520 100 100 re S
+220 420 100 100 re S
+220 320 100 100 re S
+220 220 100 100 re S
+220 120 100 100 re S
+220 20 100 100 re S
+320 720 100 100 re S
+320 620 100 100 re S
+320 520 100 100 re S
+320 420 100 100 re S
+320 320 100 100 re S
+320 220 100 100 re S
+320 120 100 100 re S
+320 20 100 100 re S
+420 720 100 100 re S
+420 620 100 100 re S
+420 520 100 100 re S
+420 420 100 100 re S
+420 320 100 100 re S
+420 220 100 100 re S
+420 120 100 100 re S
+420 20 100 100 re S
+520 720 100 100 re S
+520 620 100 100 re S
+520 520 100 100 re S
+520 420 100 100 re S
+520 320 100 100 re S
+520 220 100 100 re S
+520 120 100 100 re S
+520 20 100 100 re S
+620 720 100 100 re S
+620 620 100 100 re S
+620 520 100 100 re S
+620 420 100 100 re S
+620 320 100 100 re S
+620 220 100 100 re S
+620 120 100 100 re S
+620 20 100 100 re S
+720 720 100 100 re S
+720 620 100 100 re S
+720 520 100 100 re S
+720 420 100 100 re S
+720 320 100 100 re S
+720 220 100 100 re S
+720 120 100 100 re S
+720 20 100 100 re S
+Q
+endstream
+endobj
+
 xref
 0 1
 0000000000 65535 f 
 trailer
-<< /Size 388 /Root 273 0 R >>
+<< /Size 407 /Root 273 0 R >>
 startxref
 0
 %%EOF

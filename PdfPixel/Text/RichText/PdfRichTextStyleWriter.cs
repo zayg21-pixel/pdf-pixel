@@ -38,7 +38,7 @@ internal sealed class PdfRichTextStyleWriter
             Add(PdfRichTextStyleNames.Color, GetColor(style.Color.Value));
         }
 
-        if (style.Decoration != PdfRichTextDecoration.None)
+        if (style.Decoration != PdfTextDecoration.None)
         {
             Add(PdfRichTextStyleNames.TextDecoration, GetDecoration(style.Decoration));
         }
@@ -98,9 +98,10 @@ internal sealed class PdfRichTextStyleWriter
 
     private static string GetFontFamily(string family)
     {
-        char quote = (family.Contains("'")) ? '"' : '\'';
+        // Neither can be written in quotes without escaping, which the reader does not support.
+        string name = family.Replace("\\", string.Empty).Replace("\"", string.Empty);
 
-        return (family.All(char.IsLetterOrDigit)) ? family : $"{quote}{family}{quote}";
+        return (name.All(char.IsLetterOrDigit)) ? name : $"\"{name}\"";
     }
 
     private static string GetColor(in PdfColor color)
@@ -112,11 +113,11 @@ internal sealed class PdfRichTextStyleWriter
 
     private static byte GetColorByte(float component) => (byte)MathF.Round(component * byte.MaxValue);
 
-    private static string GetDecoration(PdfRichTextDecoration decoration)
+    private static string GetDecoration(PdfTextDecoration decoration)
     {
         List<string> parts = [];
-        bool isDouble = (decoration & PdfRichTextDecoration.DoubleUnderline) != 0;
-        bool isWordsOnly = (decoration & PdfRichTextDecoration.WordsOnly) != 0;
+        bool isDouble = (decoration & PdfTextDecoration.DoubleUnderline) != 0;
+        bool isWordsOnly = (decoration & PdfTextDecoration.WordsOnly) != 0;
 
         if (isDouble)
         {
@@ -128,12 +129,12 @@ internal sealed class PdfRichTextStyleWriter
             parts.Add(PdfRichTextStyleNames.Word);
         }
 
-        if (!isDouble && !isWordsOnly && (decoration & PdfRichTextDecoration.Underline) != 0)
+        if (!isDouble && !isWordsOnly && (decoration & PdfTextDecoration.Underline) != 0)
         {
             parts.Add(PdfRichTextStyleNames.Underline);
         }
 
-        if ((decoration & PdfRichTextDecoration.LineThrough) != 0)
+        if ((decoration & PdfTextDecoration.LineThrough) != 0)
         {
             parts.Add(PdfRichTextStyleNames.LineThrough);
         }

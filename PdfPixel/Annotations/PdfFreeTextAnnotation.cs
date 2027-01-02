@@ -136,9 +136,14 @@ public class PdfFreeTextAnnotation : PdfMarkupAnnotation
             DrawCalloutLine(processor, CalloutLine, paint, backgroundPaint);
         }
 
-        if (Contents != null)
+        PdfRectangle textBox = ContentRectangle.Inflate(-2f * StrokeStyle.LineWidth);
+
+        if (RichContents?.HasMarkup == true)
         {
-            PdfRectangle textBox = ContentRectangle.Inflate(-2f * StrokeStyle.LineWidth);
+            PdfAppearanceRenderer.DrawRichText(processor, renderer, Document, state, RichContents, textBox, TextAlignment);
+        }
+        else if (Contents != null)
+        {
             PdfAppearanceRenderer.DrawText(processor, renderer, Document, state, Contents.Value.DecodePdfString(), textBox, TextAlignment);
         }
     }

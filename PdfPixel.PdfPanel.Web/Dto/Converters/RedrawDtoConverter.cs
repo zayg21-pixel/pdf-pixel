@@ -6,6 +6,7 @@ using PdfPixel.PdfPanel.Annotations;
 using PdfPixel.PdfPanel.Input;
 using PdfPixel.PdfPanel.Mvvm;
 using PdfPixel.PdfPanel.Text;
+using PdfPixel.Text.RichText;
 using System.Collections.Generic;
 using System.Runtime.Versioning;
 using System.Text.Json;
@@ -261,6 +262,7 @@ internal static class RedrawDtoConverter
             {
                 Title = message.Title,
                 Contents = message.Contents,
+                RichContents = (message.RichContents != null) ? PdfRichTextWriter.Write(message.RichContents) : null,
                 CreationDate = message.CreationDate?.ToString("o"),
                 Replies = CreateMessages(message.Replies)
             };

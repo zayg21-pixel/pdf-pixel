@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text;
 
 namespace PdfPixel.Text.RichText;
 
@@ -47,4 +49,29 @@ public sealed class PdfRichText
     /// Gets the paragraphs in the order of <see cref="Text"/>. There is always at least one.
     /// </summary>
     public IReadOnlyList<PdfRichTextParagraph> Paragraphs { get; }
+
+    /// <summary>
+    /// Returns the text as one paragraph, in the style of the first one, with a space in place of each line break.
+    /// </summary>
+    internal PdfRichText JoinLines()
+    {
+        StringBuilder text = new(Text.Length);
+        List<PdfRichTextStyle> styles = new(Text.Length);
+        int index = 0;
+
+        while (index < Text.Length)
+        {
+            int nextIndex = PdfTextCharacters.GetNextIndex(Text, index);
+            bool isLineBreak = Text[index] is '\n' or '\r';
+            string character = isLineBreak ? " " : Text.Substring(index, nextIndex - index);
+
+            text.Append(character);
+            styles.AddRange(Enumerable.Repeat(Styles[index], character.Length));
+            index = nextIndex;
+        }
+
+        PdfRichTextParagraph[] paragraphs = [new PdfRichTextParagraph(text.Length, Paragraphs[0].Style)];
+
+        return new PdfRichText(Source, HasMarkup, text.ToString(), styles, paragraphs);
+    }
 }

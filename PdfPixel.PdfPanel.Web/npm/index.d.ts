@@ -97,6 +97,8 @@ export interface PdfPixelSearchResult {
 export interface PdfPixelAnnotationMessage {
     title: string | null;
     contents: string;
+    /** Contents with styles, as an XHTML document, or `null` when the annotation has none. */
+    richContents: string | null;
     /** ISO 8601 creation date. */
     creationDate: string | null;
     replies: PdfPixelAnnotationMessage[];

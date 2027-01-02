@@ -27,7 +27,8 @@
 %   10. Push button icon
 %   11. Rotation
 %   12. Signature and shared features
-% - Not covered until supported: rich text (RV, DS), signed signatures, XFA.
+%   13. Rich text
+% - Not covered until supported: signed signatures, XFA.
 % - Edit by hand. The xref is a stub with a bogus startxref: readers repair it by scanning the objects,
 %   so no offsets need maintaining. Keep /Root in the trailer pointing at the catalog, and list every
 %   root field in the form.
@@ -90,6 +91,7 @@ endobj
       396 0 R 397 0 R 398 0 R 399 0 R 400 0 R 401 0 R 402 0 R 403 0 R
       404 0 R 405 0 R 406 0 R 407 0 R 408 0 R 409 0 R
       410 0 R 411 0 R
+      412 0 R 413 0 R 414 0 R 415 0 R 416 0 R 417 0 R 418 0 R 419 0 R 420 0 R 421 0 R 423 0 R 424 0 R
    ] >>
 endobj
 
@@ -99,8 +101,8 @@ endobj
 endobj
 
 9 0 obj
-<< /Type /Pages /Count 12
-   /Kids [69 0 R 107 0 R 173 0 R 204 0 R 224 0 R 240 0 R 255 0 R 272 0 R 295 0 R 322 0 R 352 0 R 377 0 R] >>
+<< /Type /Pages /Count 13
+   /Kids [69 0 R 107 0 R 173 0 R 204 0 R 224 0 R 240 0 R 255 0 R 272 0 R 295 0 R 322 0 R 352 0 R 377 0 R 425 0 R] >>
 endobj
 
 20 0 obj
@@ -3173,11 +3175,166 @@ BT 0.35 g /F2 7 Tf 8 TL 630 443 Td (Hidden layer) Tj /F1 6.5 Tf T* (Nothing draw
 endstream
 endobj
 
+% Page 13: Rich text
+
+412 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 672 210 812]
+   /T (Rich text - Character styles)
+   /FT /Tx /V (Normal, bold, italic, both.\nBold and italic by style.\nTimes, Courier, Helvetica.\nSizes 8, 12 and 20 on one baseline.)
+   /RV (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p>Normal, <b>bold</b>, <i>italic</i>, <b><i>both</i></b>.</p><p><span style="font-weight:bold">Bold</span> and <span style="font-style:italic">italic</span> by style.</p><p><span style="font-family:'Times New Roman'">Times</span>, <span style="font-family:Courier">Courier</span>, <span style="font-family:Helv">Helvetica</span>.</p><p>Sizes <span style="font-size:8pt">8</span>, 12 and <span style="font-size:20pt">20</span> on one baseline.</p></body>)
+   /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 33558528 >>
+endobj
+
+413 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 672 410 812]
+   /T (Rich text - Colors and lines)
+   /FT /Tx /V (Black, red, green, blue.\nUnderline, two lines,\nwords only here,\nline through, both red.)
+   /RV (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p>Black, <span style="color:#FF0000">red</span>, <span style="color:#008000">green</span>, <span style="color:rgb\(0,0,255\)">blue</span>.</p><p><span style="text-decoration:underline">Underline</span>, <span style="text-decoration:double">two lines</span>,</p><p><span style="text-decoration:word">words only here</span>,</p><p><span style="text-decoration:line-through">line through</span>, <span style="color:#FF0000;text-decoration:underline line-through">both red</span>.</p></body>)
+   /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 33558528 >>
+endobj
+
+414 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 672 610 812]
+   /T (Rich text - Alignment)
+   /FT /Tx /V (Left\nCenter\nRight\nJustified lines reach both edges of the box, but the last line of the paragraph does not.)
+   /RV (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p style="text-align:left">Left</p><p style="text-align:center">Center</p><p style="text-align:right">Right</p><p style="text-align:justify">Justified lines reach both edges of the box, but the last line of the paragraph does not.</p></body>)
+   /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Q 1 /Ff 33558528 >>
+endobj
+
+415 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 672 810 812]
+   /T (Rich text - Margins, line height and tabs)
+   /FT /Tx /V (Margins of 20 at both sides, 8 below.\nHanging indent: the first line starts at the edge.\nLine height 24:\nthen the line height of the font,\nlast line.\na\tleft\tright\t1.25\nb\tl\tr\t10.5\nc\t30\t60\t90)
+   /RV (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p style="margin-left:20pt;margin-right:20pt;margin-bottom:8pt">Margins of 20 at both sides, 8 below.</p><p style="margin-left:20pt;text-indent:-20pt">Hanging indent: the first line starts at the edge.</p><p style="line-height:24pt">Line height 24:</p><p>then the line height of the font,<br/>last line.</p><p style="tab-stops:left 40pt right 110pt decimal 145pt">a<span style="xfa-tab-count:1"/>left<span style="xfa-tab-count:1"/>right<span style="xfa-tab-count:1"/>1.25</p><p style="tab-stops:left 40pt right 110pt decimal 145pt">b<span style="xfa-tab-count:1"/>l<span style="xfa-tab-count:1"/>r<span style="xfa-tab-count:1"/>10.5</p><p style="tab-interval:30pt">c<span style="xfa-tab-count:1"/>30<span style="xfa-tab-count:1"/>60<span style="xfa-tab-count:1"/>90</p></body>)
+   /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 9 Tf 0 g) /Ff 33558528 >>
+endobj
+
+416 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 588 210 612]
+   /T (Rich text - One line)
+   /FT /Tx /V (One line with red\nSecond)
+   /RV (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p>One <b>line</b> with <span style="color:#FF0000">red</span></p><p>Second</p></body>)
+   /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 33554432 >>
+endobj
+
+417 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 588 410 612]
+   /T (Rich text - One line, auto size)
+   /FT /Tx /V (One line with red)
+   /RV (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p>One <b>line</b> with <span style="color:#FF0000">red</span></p></body>)
+   /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 0 Tf 0 g) /Ff 33554432 >>
+endobj
+
+418 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 588 610 612]
+   /T (Rich text - Auto size, sizes in RV)
+   /FT /Tx /V (Eight sixteen)
+   /RV (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p><span style="font-size:8pt">Eight</span> <span style="font-size:16pt">sixteen</span></p></body>)
+   /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 0 Tf 0 g) /Ff 33554432 >>
+endobj
+
+419 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 588 810 612]
+   /T (Rich text - Comb)
+   /FT /Tx /V (ABCD)
+   /RV (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p>A<b>B</b><span style="color:#FF0000">C</span><i>D</i></p></body>)
+   /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /MaxLen 6 /Ff 50331648 >>
+endobj
+
+420 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [30 272 210 412]
+   /T (Rich text - DS and DA)
+   /FT /Tx /V (Courier 10, green and right from DS, this red.)
+   /RV (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p>Courier 10, green and right from DS, <span style="color:#FF0000">this red</span>.</p></body>)
+   /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /DS (font: Courier 10pt; text-align:right; color:#008000) /Ff 33558528 >>
+endobj
+
+421 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [230 272 410 412]
+   /T (Rich text - Auto size, many lines)
+   /FT /Tx /V (Text with bold and italic words that is made smaller until all of it fits. Text with bold and italic words that is made smaller until all of it fits. Text with bold and italic words that is made smaller until all of it fits. Text with bold and italic words that is made smaller until all of it fits. Text with bold and italic words that is made smaller until all of it fits. Text with bold and italic words that is made smaller until all of it fits. Text with bold and italic words that is made smaller until all of it fits. Text with bold and italic words that is made smaller until all of it fits. Text with bold and italic words that is made smaller until all of it fits.)
+   /RV (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p>Text with <b>bold</b> and <i>italic</i> words that is made smaller until all of it fits. Text with <b>bold</b> and <i>italic</i> words that is made smaller until all of it fits. Text with <b>bold</b> and <i>italic</i> words that is made smaller until all of it fits. Text with <b>bold</b> and <i>italic</i> words that is made smaller until all of it fits. Text with <b>bold</b> and <i>italic</i> words that is made smaller until all of it fits. Text with <b>bold</b> and <i>italic</i> words that is made smaller until all of it fits. Text with <b>bold</b> and <i>italic</i> words that is made smaller until all of it fits. Text with <b>bold</b> and <i>italic</i> words that is made smaller until all of it fits. Text with <b>bold</b> and <i>italic</i> words that is made smaller until all of it fits.</p></body>)
+   /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 0 Tf 0 g) /Ff 33558528 >>
+endobj
+
+422 0 obj
+<< /Length 169 >>
+stream
+<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p>RV is a <b>stream</b>.</p></body>
+endstream
+endobj
+
+423 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [430 272 610 412]
+   /T (Rich text - RV as a stream)
+   /FT /Tx /V (RV is a stream.)
+   /RV 422 0 R
+   /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 33558528 >>
+endobj
+
+424 0 obj
+<< /Type /Annot /Subtype /Widget /F 4
+   /Rect [630 272 810 412]
+   /T (Rich text - No RichText flag)
+   /FT /Tx /V (Normal, bold, italic, both.\nBold and italic by style.)
+   /RV (<?xml version="1.0"?><body xmlns="http://www.w3.org/1999/xhtml" xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/" xfa:spec="2.0.2"><p>Normal, <b>bold</b>, <i>italic</i>, <b><i>both</i></b>.</p><p><span style="font-weight:bold">Bold</span> and <span style="font-style:italic">italic</span> by style.</p></body>)
+   /MK << /BC [0 0 0] /BG [0.9 0.95 1] >> /DA (/Helv 12 Tf 0 g) /Ff 4096 >>
+endobj
+
+425 0 obj
+<< /Type /Page /Parent 9 0 R /MediaBox [0 0 840 840] /Contents 426 0 R
+   /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >>
+   /Annots [
+      412 0 R 413 0 R 414 0 R 415 0 R 416 0 R 417 0 R 418 0 R 419 0 R 420 0 R 421 0 R 423 0 R 424 0 R
+   ] >>
+endobj
+
+426 0 obj
+<< /Length 1629 >>
+stream
+0.85 G 0.5 w
+20 20 m 20 820 l S
+220 20 m 220 820 l S
+420 20 m 420 820 l S
+620 20 m 620 820 l S
+820 20 m 820 820 l S
+20 20 m 820 20 l S
+20 220 m 820 220 l S
+20 420 m 820 420 l S
+20 620 m 820 620 l S
+20 820 m 820 820 l S
+BT 0 g /F2 9 Tf 20 826 Td (13. Rich text) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 643 Td (Character styles) Tj /F1 6.5 Tf T* (Bold, italic, fonts and sizes.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 643 Td (Colors and lines) Tj /F1 6.5 Tf T* (Colored text, underlined and struck out.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 643 Td (Alignment) Tj /F1 6.5 Tf T* (Each paragraph has its own alignment, the last is justified.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 643 Td (Margins, line height and tabs) Tj /F1 6.5 Tf T* (Indented paragraphs, wide lines, text at tab stops.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 443 Td (One line) Tj /F1 6.5 Tf T* (Centered vertically, a space between the paragraphs.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 443 Td (One line, auto size) Tj /F1 6.5 Tf T* (As large as fits.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 443 Td (Auto size, sizes in RV) Tj /F1 6.5 Tf T* (The sizes 8 and 16 from RV.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 443 Td (Comb) Tj /F1 6.5 Tf T* (One styled character in each cell.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 30 243 Td (DS and DA) Tj /F1 6.5 Tf T* (Green Courier from DS, one word red.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 230 243 Td (Auto size, many lines) Tj /F1 6.5 Tf T* (Smaller, the whole text fits.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 430 243 Td (RV as a stream) Tj /F1 6.5 Tf T* (Styled text.) Tj ET
+BT 0.35 g /F2 7 Tf 8 TL 630 243 Td (No RichText flag) Tj /F1 6.5 Tf T* (V is drawn, without styles.) Tj ET
+endstream
+endobj
+
 xref
 0 1
 0000000000 65535 f 
 trailer
-<< /Size 412 /Root 8 0 R >>
+<< /Size 427 /Root 8 0 R >>
 startxref
 0
 %%EOF

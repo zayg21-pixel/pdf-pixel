@@ -217,7 +217,7 @@ public sealed class PdfTextLayout
     internal ReadOnlySpan<ShapedGlyph> GetGlyphs(in PdfTextRun run) => _glyphs.Span.Slice(run.GlyphStart, run.GlyphCount);
 
     /// <summary>
-    /// Draws the lines together, as one object for each style.
+    /// Draws the lines together, as one object for each style, then the lines under and through them.
     /// </summary>
     /// <param name="processor">The command processor to emit commands to.</param>
     /// <param name="matrix">The matrix from the space of the layout, y down from its top-left corner.</param>
@@ -230,6 +230,20 @@ public sealed class PdfTextLayout
             PdfMatrix textMatrix = PdfMatrix.CreateScale(fontSize * _options.HorizontalScaling, fontSize);
 
             processor.Process(new DrawShapedTextCommand(PdfMatrix.Concat(matrix, textMatrix), PlaceGlyphs(style), style.Paint ?? paint));
+        }
+
+        foreach (PdfTextLine line in _lines)
+        {
+            foreach (PdfTextRun run in GetRuns(line))
+            {
+                PdfMatrix runMatrix = PdfMatrix.CreateScaleTranslation(1f, -1f, line.Left + run.Left, line.Baseline - run.Rise);
+                PdfPath? decorationPath = PdfTextDecorationGeometry.CreatePath(run, GetGlyphs(run), PdfMatrix.Concat(matrix, runMatrix));
+
+                if (decorationPath != null)
+                {
+                    processor.Process(new DrawPathCommand(decorationPath, run.Style.Paint ?? paint));
+                }
+            }
         }
     }
 
@@ -457,13 +471,15 @@ public sealed class PdfTextLayout
                 fixedHeight += GetSpaceBetween(segments[index - 1].ParagraphStyle, segments[index].ParagraphStyle);
             }
 
-            if (_options.LineHeight == null)
+            float? lineHeight = GetLineHeight(segments[index].ParagraphStyle);
+
+            if (lineHeight == null)
             {
                 relativeHeight += metrics.Descent + metrics.Gap + nextMetrics.Ascent;
             }
             else
             {
-                fixedHeight += _options.LineHeight.Value;
+                fixedHeight += lineHeight.Value;
             }
 
             metrics = nextMetrics;
@@ -518,6 +534,8 @@ public sealed class PdfTextLayout
     /// </summary>
     private float? GetAvailableWidth(PdfTextParagraphStyle paragraphStyle, float indent)
         => _options.MaximumWidth - paragraphStyle.LeftMargin - paragraphStyle.RightMargin - indent;
+
+    private float? GetLineHeight(PdfTextParagraphStyle paragraphStyle) => paragraphStyle.LineHeight ?? _options.LineHeight;
 
     private static float GetSpaceBetween(PdfTextParagraphStyle paragraphStyle, PdfTextParagraphStyle nextParagraphStyle)
         => Math.Max(paragraphStyle.SpaceAfter, nextParagraphStyle.SpaceBefore);
@@ -630,9 +648,11 @@ public sealed class PdfTextLayout
 
         float baseline = _nextLineTop + _lineSpaceBefore + metrics.Ascent;
 
-        if (_options.LineHeight != null && _lines.Count > 0)
+        float? lineHeight = GetLineHeight(paragraphStyle);
+
+        if (lineHeight != null && _lines.Count > 0)
         {
-            baseline = _lines[_lines.Count - 1].Baseline + _options.LineHeight.Value + _lineSpaceBefore;
+            baseline = _lines[_lines.Count - 1].Baseline + lineHeight.Value + _lineSpaceBefore;
         }
 
         _lines.Add(new PdfTextLine(

@@ -1,4 +1,5 @@
 using PdfPixel.Color;
+using PdfPixel.Text.Layout;
 
 namespace PdfPixel.Text.RichText;
 
@@ -40,7 +41,7 @@ public sealed class PdfRichTextStyle
     /// <summary>
     /// Gets the lines drawn with the text.
     /// </summary>
-    public PdfRichTextDecoration Decoration { get; internal set; }
+    public PdfTextDecoration Decoration { get; internal set; }
 
     /// <summary>
     /// Gets whether the text is a subscript or a superscript.

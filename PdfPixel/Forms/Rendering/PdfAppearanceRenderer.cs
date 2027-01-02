@@ -12,6 +12,7 @@ using PdfPixel.Rendering.Operators;
 using PdfPixel.Rendering.Text;
 using PdfPixel.Resources;
 using PdfPixel.Text.Layout;
+using PdfPixel.Text.RichText;
 using System;
 using System.Collections.Generic;
 
@@ -23,27 +24,6 @@ namespace PdfPixel.Forms.Rendering;
 internal static class PdfAppearanceRenderer
 {
     private const float DefaultFontSize = 12f;
-
-    /// <summary>
-    /// Acrobat's default resource names for the standard 14 fonts.
-    /// </summary>
-    private static readonly Dictionary<PdfString, PdfString> ShortFontNames = new()
-    {
-        [(PdfString)"Helv"u8] = (PdfString)"Helvetica"u8,
-        [(PdfString)"HeBo"u8] = (PdfString)"Helvetica-Bold"u8,
-        [(PdfString)"HeOb"u8] = (PdfString)"Helvetica-Oblique"u8,
-        [(PdfString)"HeBO"u8] = (PdfString)"Helvetica-BoldOblique"u8,
-        [(PdfString)"TiRo"u8] = (PdfString)"Times-Roman"u8,
-        [(PdfString)"TiBo"u8] = (PdfString)"Times-Bold"u8,
-        [(PdfString)"TiIt"u8] = (PdfString)"Times-Italic"u8,
-        [(PdfString)"TiBI"u8] = (PdfString)"Times-BoldItalic"u8,
-        [(PdfString)"Cour"u8] = (PdfString)"Courier"u8,
-        [(PdfString)"CoBo"u8] = (PdfString)"Courier-Bold"u8,
-        [(PdfString)"CoOb"u8] = (PdfString)"Courier-Oblique"u8,
-        [(PdfString)"CoBO"u8] = (PdfString)"Courier-BoldOblique"u8,
-        [(PdfString)"Symb"u8] = (PdfString)"Symbol"u8,
-        [(PdfString)"ZaDb"u8] = (PdfString)"ZapfDingbats"u8
-    };
 
     private static readonly PdfSubstitutionInfo DefaultFont = new(
         PdfStandardFontName.Helvetica,
@@ -245,6 +225,27 @@ internal static class PdfAppearanceRenderer
     }
 
     /// <summary>
+    /// Draws <paramref name="richText"/> as <see cref="DrawText"/> does, in its own styles. The state and
+    /// <paramref name="alignment"/> are for what it does not style.
+    /// </summary>
+    public static void DrawRichText(
+        IPdfCommandProcessor processor,
+        PdfRenderer renderer,
+        IPdfDocumentInternal document,
+        PdfGraphicsState state,
+        PdfRichText richText,
+        in PdfRectangle textBox,
+        PdfTextAlignment alignment)
+    {
+        PdfTextLayoutOptions options = CreateLayoutOptions(state.TextState, alignment);
+        options.MaximumWidth = textBox.Width;
+
+        PdfTextLayout layout = CreateRichTextLayout(document, state, richText, options);
+
+        DrawTextLayout(processor, renderer, state, layout, new PdfPoint(textBox.Left, textBox.Bottom));
+    }
+
+    /// <summary>
     /// Returns options with the spacing, scaling and leading of <paramref name="textState"/>.
     /// </summary>
     public static PdfTextLayoutOptions CreateLayoutOptions(PdfTextState textState, PdfTextAlignment alignment)
@@ -276,6 +277,19 @@ internal static class PdfAppearanceRenderer
         PdfTextLayoutOptions options)
     {
         return new(text, CreateTextStyle(document, state), options);
+    }
+
+    /// <summary>
+    /// Lays out <paramref name="richText"/>, with the font, size and paint of <paramref name="state"/> where it has none,
+    /// 12 points when the size is 0 (auto size).
+    /// </summary>
+    public static PdfTextLayout CreateRichTextLayout(
+        IPdfDocumentInternal document,
+        PdfGraphicsState state,
+        PdfRichText richText,
+        PdfTextLayoutOptions options)
+    {
+        return PdfRichTextLayoutFactory.Create(richText, CreateTextStyle(document, state), state.FillPaint, document.FontProvider, options);
     }
 
     /// <summary>
@@ -322,6 +336,13 @@ internal static class PdfAppearanceRenderer
                 state.FillPaint = run.Style.Paint ?? fillPaint;
                 state.TextMatrix = textMatrix.WithTranslation(lineStart + run.Left, baseline + run.Rise);
                 renderer.DrawTextSequence(processor, layout.GetGlyphs(run), state, run.Style.Font);
+
+                PdfPath? decorationPath = PdfTextDecorationGeometry.CreatePath(run, layout.GetGlyphs(run), state.TextMatrix);
+
+                if (decorationPath != null)
+                {
+                    processor.Process(new DrawPathCommand(decorationPath, state.FillPaint));
+                }
             }
 
             textLeft = MathF.Min(textLeft, lineStart);
@@ -370,7 +391,7 @@ internal static class PdfAppearanceRenderer
 
                 if (handled && fontName != null && state.TextState.Font == null)
                 {
-                    PdfNamedFont font = document.FontProvider.GetNamedFont(ParseFontName(fontName.Value));
+                    PdfNamedFont font = document.FontProvider.GetNamedFont(PdfFontNames.ParseFontName(fontName.Value.ToString()));
                     state.TextState = state.TextState.WithFont(font, state.TextState.FontSize);
                 }
             }
@@ -418,13 +439,6 @@ internal static class PdfAppearanceRenderer
 
         PdfSubstitutionInfo substitutionInfo = state.TextState.Font?.SubstitutionInfo ?? DefaultFont;
         return document.FontProvider.GetNamedFont(substitutionInfo);
-    }
-
-    private static PdfSubstitutionInfo ParseFontName(in PdfString fontName)
-    {
-        PdfString baseFont = (ShortFontNames.TryGetValue(fontName, out PdfString fullName)) ? fullName : fontName;
-
-        return PdfSubstitutionInfo.Parse(baseFont, descriptor: null);
     }
 
     private static PdfString? GetFontName(PdfValueList<PdfContentStreamValue> operandStack, in PdfParseContext parseContext)

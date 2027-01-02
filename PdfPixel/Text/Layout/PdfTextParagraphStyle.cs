@@ -18,7 +18,8 @@ internal sealed class PdfTextParagraphStyle
         float spaceAfter = 0f,
         float? tabInterval = null,
         IReadOnlyList<PdfTextTabStop>? tabStops = null,
-        char decimalSeparator = '.')
+        char decimalSeparator = '.',
+        float? lineHeight = null)
     {
         Alignment = alignment;
         Justification = justification;
@@ -30,6 +31,7 @@ internal sealed class PdfTextParagraphStyle
         TabInterval = tabInterval;
         TabStops = tabStops ?? Array.Empty<PdfTextTabStop>();
         DecimalSeparator = decimalSeparator;
+        LineHeight = lineHeight;
     }
 
     /// <summary>
@@ -66,6 +68,12 @@ internal sealed class PdfTextParagraphStyle
     /// The character put at a tab stop with <see cref="PdfTextTabAlignment.Decimal"/>.
     /// </summary>
     public char DecimalSeparator { get; }
+
+    /// <summary>
+    /// The distance from the baseline above to the one of each line, or <see langword="null"/> for
+    /// <see cref="PdfTextLayoutOptions.LineHeight"/>.
+    /// </summary>
+    public float? LineHeight { get; }
 
     public bool HasTabStops => TabStops.Count > 0 || TabInterval > 0f;
 

@@ -2,8 +2,10 @@ using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Text;
 using PdfPixel.Text.Layout;
+using PdfPixel.Text.RichText;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace PdfPixel.Forms.Rendering;
 
@@ -23,6 +25,7 @@ public sealed class PdfFieldTextContent
     private readonly bool _isPassword;
     private readonly int? _cellCount;
     private string _text = string.Empty;
+    private PdfRichText? _richText;
     private PdfTextLayout _layout;
     private PdfPoint _origin;
 
@@ -65,7 +68,8 @@ public sealed class PdfFieldTextContent
     }
 
     /// <summary>
-    /// Gets or sets the text. Where it is laid out in one line, it has a space in place of each line break.
+    /// Gets or sets the text. Where it is laid out in one line, it has a space in place of each line break. Setting it
+    /// replaces a text set by <see cref="SetRichText"/>.
     /// </summary>
     public string Text
     {
@@ -79,6 +83,7 @@ public sealed class PdfFieldTextContent
             }
 
             _text = (_isMultiline || _isPassword) ? value : PdfTextCharacters.JoinLines(value);
+            _richText = null;
             _layout = CreateLayout();
             _origin = GetOrigin();
         }
@@ -112,6 +117,29 @@ public sealed class PdfFieldTextContent
 
             return MapToArea(new PdfRectangle(left, 0f, right, _layout.Height));
         }
+    }
+
+    /// <summary>
+    /// Sets the text with its styles. A password has none.
+    /// </summary>
+    /// <param name="richText">The text, in the style of the field where it has none.</param>
+    public void SetRichText(PdfRichText richText)
+    {
+        if (richText == null)
+        {
+            throw new ArgumentNullException(nameof(richText));
+        }
+
+        if (_isPassword)
+        {
+            Text = richText.Text;
+            return;
+        }
+
+        _richText = _isMultiline ? richText : richText.JoinLines();
+        _text = _richText.Text;
+        _layout = CreateLayout();
+        _origin = GetOrigin();
     }
 
     /// <summary>
@@ -223,6 +251,19 @@ public sealed class PdfFieldTextContent
 
     private PdfTextLayout CreateLayout()
     {
+        if (_richText != null)
+        {
+            PdfTextLayoutOptions options = CreateLayoutOptions();
+
+            // Auto size is for text without a size of its own.
+            if (_richText.Styles.Any(style => style.FontSize != null))
+            {
+                options.FontSizeFit = PdfTextFontSizeFit.None;
+            }
+
+            return _style.CreateLayout(_richText, options);
+        }
+
         string shownText = _isPassword ? new string(PasswordCharacter, _text.Length) : _text;
 
         return _style.CreateLayout(shownText, CreateLayoutOptions());

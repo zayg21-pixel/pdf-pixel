@@ -28,13 +28,13 @@ internal static class PdfRichTextStyleReader
         [PdfRichTextStyleNames.Oblique] = true
     };
 
-    private static readonly Dictionary<string, PdfRichTextDecoration> Decorations = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, PdfTextDecoration> Decorations = new(StringComparer.OrdinalIgnoreCase)
     {
-        [PdfRichTextStyleNames.None] = PdfRichTextDecoration.None,
-        [PdfRichTextStyleNames.Underline] = PdfRichTextDecoration.Underline,
-        [PdfRichTextStyleNames.Double] = PdfRichTextDecoration.DoubleUnderline,
-        [PdfRichTextStyleNames.Word] = PdfRichTextDecoration.WordsOnly,
-        [PdfRichTextStyleNames.LineThrough] = PdfRichTextDecoration.LineThrough
+        [PdfRichTextStyleNames.None] = PdfTextDecoration.None,
+        [PdfRichTextStyleNames.Underline] = PdfTextDecoration.Underline,
+        [PdfRichTextStyleNames.Double] = PdfTextDecoration.DoubleUnderline,
+        [PdfRichTextStyleNames.Word] = PdfTextDecoration.WordsOnly,
+        [PdfRichTextStyleNames.LineThrough] = PdfTextDecoration.LineThrough
     };
 
     private static readonly Dictionary<string, PdfTextAlignment> Alignments = new(StringComparer.OrdinalIgnoreCase)
@@ -353,13 +353,13 @@ internal static class PdfRichTextStyleReader
         return isWeight ? weight : null;
     }
 
-    private static PdfRichTextDecoration? ReadDecoration(string value)
+    private static PdfTextDecoration? ReadDecoration(string value)
     {
-        var decoration = PdfRichTextDecoration.None;
+        var decoration = PdfTextDecoration.None;
 
         foreach (string part in Split(value, char.IsWhiteSpace))
         {
-            if (!Decorations.TryGetValue(part, out PdfRichTextDecoration line))
+            if (!Decorations.TryGetValue(part, out PdfTextDecoration line))
             {
                 return null;
             }
@@ -367,11 +367,11 @@ internal static class PdfRichTextStyleReader
             decoration |= line;
         }
 
-        bool hasUnderline = (decoration & (PdfRichTextDecoration.Underline | PdfRichTextDecoration.DoubleUnderline)) != 0;
+        bool hasUnderline = (decoration & (PdfTextDecoration.Underline | PdfTextDecoration.DoubleUnderline)) != 0;
 
-        if ((decoration & PdfRichTextDecoration.WordsOnly) != 0 && !hasUnderline)
+        if ((decoration & PdfTextDecoration.WordsOnly) != 0 && !hasUnderline)
         {
-            decoration |= PdfRichTextDecoration.Underline;
+            decoration |= PdfTextDecoration.Underline;
         }
 
         return decoration;

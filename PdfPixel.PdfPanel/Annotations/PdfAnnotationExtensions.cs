@@ -10,6 +10,7 @@ using PdfPixel.Forms;
 using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.PdfPanel.Input;
+using PdfPixel.Text.RichText;
 using System;
 using System.Collections.Generic;
 
@@ -273,7 +274,10 @@ internal static class PdfAnnotationExtensions
         DateTime? creationDate = markupAnnotation?.CreationDate;
         DateTimeOffset? messageDate = (creationDate != null) ? new DateTimeOffset(creationDate.Value) : (DateTimeOffset?)null;
 
-        return new PdfAnnotationMessage(messageDate, messageTitle, contents, replies);
+        PdfRichText? richContents = markupAnnotation?.RichContents;
+        PdfRichText? messageRichContents = (richContents?.HasMarkup == true) ? richContents : null;
+
+        return new PdfAnnotationMessage(messageDate, messageTitle, contents, messageRichContents, replies);
     }
 
     /// <summary>

@@ -30,15 +30,25 @@ internal static class PdfTextFieldRenderer
             fieldBox.DrawCellDividers(processor, field.CellCount.Value);
         }
 
+        bool isRichText = (field.Flags & PdfFormFieldFlags.RichTextOrRadiosInUnison) != 0 && field.RichValue?.HasMarkup == true;
         string text = field.Value?.DecodePdfString() ?? string.Empty;
 
-        if (text.Length == 0)
+        if (text.Length == 0 && !isRichText)
         {
             return;
         }
 
         PdfFieldTextStyle style = new(widget, renderingParameters, observer);
-        PdfFieldTextContent content = new(style, fieldBox.ContentBox, field) { Text = text };
+        PdfFieldTextContent content = new(style, fieldBox.ContentBox, field);
+
+        if (isRichText && field.RichValue != null)
+        {
+            content.SetRichText(field.RichValue);
+        }
+        else
+        {
+            content.Text = text;
+        }
 
         processor.Process(SaveStateCommand.Instance);
         fieldBox.ClipContent(processor);

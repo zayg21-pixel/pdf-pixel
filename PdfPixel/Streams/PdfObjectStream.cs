@@ -186,6 +186,7 @@ public sealed class PdfObjectStream
     /// </summary>
     public PdfString DecodeAsString(int category)
     {
+        // TODO: [LOW] read a large text without copies: now there is the decoded block, this string and the one decoded from it.
         using PdfMemoryBlock block = DecodeAsMemory(category);
         return new PdfString(block.Span.ToArray());
     }

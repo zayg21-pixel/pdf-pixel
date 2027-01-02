@@ -4,6 +4,7 @@ using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Rendering;
 using PdfPixel.Text.Layout;
+using PdfPixel.Text.RichText;
 using System;
 
 namespace PdfPixel.Forms.Rendering;
@@ -84,6 +85,12 @@ public sealed class PdfFieldTextStyle
     /// Lays out <paramref name="text"/>, from 12 points when the size is 0 (auto size).
     /// </summary>
     internal PdfTextLayout CreateLayout(string text, PdfTextLayoutOptions options) => PdfAppearanceRenderer.CreateTextLayout(_document, State, text, options);
+
+    /// <summary>
+    /// Lays out <paramref name="richText"/>, with this style where it has none.
+    /// </summary>
+    internal PdfTextLayout CreateLayout(PdfRichText richText, PdfTextLayoutOptions options)
+        => PdfAppearanceRenderer.CreateRichTextLayout(_document, State, richText, options);
 
     /// <summary>
     /// Draws <paramref name="layout"/> from <paramref name="origin"/>, its top-left corner, down.
