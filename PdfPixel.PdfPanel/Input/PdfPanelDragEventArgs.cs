@@ -6,10 +6,11 @@ namespace PdfPixel.PdfPanel.Input;
 public sealed class PdfPanelDragEventArgs : PdfPanelPointerEventArgs
 {
     /// <summary>
-    /// Initializes the event args with the position the drag started at and the current pointer position.
+    /// Initializes the event args with the position the drag started at, the current pointer position and the number
+    /// of clicks the press is part of.
     /// </summary>
-    public PdfPanelDragEventArgs(in PdfPanelPointerPosition startPosition, in PdfPanelPointerPosition position)
-        : base(position)
+    public PdfPanelDragEventArgs(in PdfPanelPointerPosition startPosition, in PdfPanelPointerPosition position, int clickCount)
+        : base(position, clickCount)
     {
         StartPosition = startPosition;
     }

@@ -32,6 +32,7 @@ public sealed class PanelScriptLine
         ["scroll_relative"] = 2,
         ["page"] = 1,
         ["click"] = 2,
+        ["double_click"] = 2,
         ["sleep"] = 1,
         ["close"] = 0,
         ["gc"] = 0,

@@ -146,6 +146,7 @@ class PdfPanelView {
             currentPage: 0,
             forcePageSet: 0,
             pointerPressed: false,
+            pointerClickCount: 1,
             shiftPressed: false,
             controlPressed: false,
             altPressed: false,
@@ -178,12 +179,16 @@ class PdfPanelView {
         // Tracks the initial pinch distance and scale for two-finger zoom gestures.
         this._touchStartDistance = 0;
         this._touchStartScale = null;
+        this._pointerType = null;
+        this._isLastPressInside = false;
 
         this.onWheel = this.onWheel.bind(this);
         this.onScroll = this.onScroll.bind(this);
         this.onMouseMove = this.onMouseMove.bind(this);
         this.onResizeRequested = this.onResizeRequested.bind(this);
         this.onPointerDown = this.onPointerDown.bind(this);
+        this.onMouseDown = this.onMouseDown.bind(this);
+        this.onDocumentPointerDown = this.onDocumentPointerDown.bind(this);
         this.onPointerUp = this.onPointerUp.bind(this);
         this.onTouchStart = this.onTouchStart.bind(this);
         this.onTouchMove = this.onTouchMove.bind(this);
@@ -246,6 +251,7 @@ class PdfPanelView {
             pointerX: pointerX,
             pointerY: pointerY,
             pointerPressed: this.state.pointerPressed,
+            pointerClickCount: this.state.pointerClickCount,
             shiftPressed: this.state.shiftPressed,
             controlPressed: this.state.controlPressed,
             altPressed: this.state.altPressed,
@@ -415,7 +421,28 @@ class PdfPanelView {
     }
 
     onPointerDown(e) {
+        this._pointerType = e.pointerType;
+
+        // Only the mouse event that follows counts the clicks.
+        if (e.pointerType !== 'mouse') {
+            this._press(e, 1);
+        }
+    }
+
+    onMouseDown(e) {
+        // A touch also raises mouse events, after its own.
+        if (this._pointerType === 'mouse') {
+            this._press(e, e.detail);
+        }
+    }
+
+    onDocumentPointerDown(e) {
+        this._isLastPressInside = this.container.contains(e.target);
+    }
+
+    _press(e, clickCount) {
         this.state.pointerPressed = true;
+        this.state.pointerClickCount = clickCount;
         this._updateModifiers(e);
         this.requestRender();
     }
@@ -474,10 +501,34 @@ class PdfPanelView {
     }
 
     onKeyDown(e) {
-        if (!(e.ctrlKey || e.metaKey) || e.key !== 'c') {
+        if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) {
             return;
         }
 
+        switch (e.key.toLowerCase()) {
+            case 'c':
+                this._copy(e);
+                break;
+            case 'a':
+                this._selectAll(e);
+                break;
+        }
+    }
+
+    _selectAll(e) {
+        // The keys of the whole document arrive here, and those of other elements are theirs.
+        const isInput = e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]') !== null;
+
+        if (!this._isLastPressInside || isInput) {
+            return;
+        }
+
+        e.preventDefault();
+        interop.SelectAll(this.id);
+        this.requestRender();
+    }
+
+    _copy(e) {
         const content = interop.GetSelectedContent(this.id);
         if (!content) {
             return;
@@ -506,6 +557,8 @@ class PdfPanelView {
         this.container.addEventListener('wheel', this.onWheel, { passive: false });
         this.scrollHost.addEventListener('scroll', this.onScroll);
         this.scrollHost.addEventListener('pointerdown', this.onPointerDown);
+        this.scrollHost.addEventListener('mousedown', this.onMouseDown);
+        document.addEventListener('pointerdown', this.onDocumentPointerDown, true);
         this.scrollHost.addEventListener('touchstart', this.onTouchStart, { passive: false });
         this.scrollHost.addEventListener('touchmove', this.onTouchMove, { passive: false });
         this.scrollHost.addEventListener('touchend', this.onTouchEnd);
@@ -521,6 +574,8 @@ class PdfPanelView {
         this.container.removeEventListener('wheel', this.onWheel);
         this.scrollHost.removeEventListener('scroll', this.onScroll);
         this.scrollHost.removeEventListener('pointerdown', this.onPointerDown);
+        this.scrollHost.removeEventListener('mousedown', this.onMouseDown);
+        document.removeEventListener('pointerdown', this.onDocumentPointerDown, true);
         this.scrollHost.removeEventListener('touchstart', this.onTouchStart);
         this.scrollHost.removeEventListener('touchmove', this.onTouchMove);
         this.scrollHost.removeEventListener('touchend', this.onTouchEnd);

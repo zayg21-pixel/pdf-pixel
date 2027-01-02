@@ -10,6 +10,7 @@ public sealed class PdfPanelInput
 {
     private PdfPanelPointerPosition? _pressPosition;
     private PdfPanelPointerPosition? _lastPosition;
+    private int _clickCount = 1;
 
     /// <summary>
     /// Initializes a new <see cref="PdfPanelInput"/>.
@@ -83,6 +84,12 @@ public sealed class PdfPanelInput
     /// Current pointer button state.
     /// </summary>
     public PdfPanelButtonState PointerState { get; set; }
+
+    /// <summary>
+    /// Number of clicks in quick succession the last press is part of, as the system counts them: 2 for a double-click. A host
+    /// that does not report it leaves it at 1.
+    /// </summary>
+    public int PointerClickCount { get; set; } = 1;
 
     /// <summary>
     /// Modifier keys held at the current pointer state.
@@ -220,7 +227,7 @@ public sealed class PdfPanelInput
             return;
         }
 
-        PdfPanelDragEventArgs dragArgs = new(pressPosition.Value, _lastPosition.Value);
+        PdfPanelDragEventArgs dragArgs = new(pressPosition.Value, _lastPosition.Value, _clickCount);
         DragEnded?.Invoke(this, dragArgs);
     }
 
@@ -228,9 +235,10 @@ public sealed class PdfPanelInput
     {
         _pressPosition = position;
         _lastPosition = position;
+        _clickCount = PointerClickCount;
         IsDragging = false;
 
-        PdfPanelPointerEventArgs args = new(position);
+        PdfPanelPointerEventArgs args = new(position, _clickCount);
         PointerPressed?.Invoke(this, args);
     }
 
@@ -246,7 +254,7 @@ public sealed class PdfPanelInput
             {
                 IsDragging = true;
 
-                PdfPanelDragEventArgs startArgs = new(pressPosition, position);
+                PdfPanelDragEventArgs startArgs = new(pressPosition, position, _clickCount);
                 DragStarted?.Invoke(this, startArgs);
                 Cursor = startArgs.Cursor;
                 return;
@@ -254,14 +262,14 @@ public sealed class PdfPanelInput
 
             if (IsDragging)
             {
-                PdfPanelDragEventArgs moveArgs = new(pressPosition, position);
+                PdfPanelDragEventArgs moveArgs = new(pressPosition, position, _clickCount);
                 DragMoved?.Invoke(this, moveArgs);
                 Cursor = moveArgs.Cursor;
                 return;
             }
         }
 
-        PdfPanelPointerEventArgs args = new(position);
+        PdfPanelPointerEventArgs args = new(position, _clickCount);
         PointerMoved?.Invoke(this, args);
         Cursor = args.Cursor;
     }
@@ -275,7 +283,7 @@ public sealed class PdfPanelInput
         _lastPosition = position;
         IsDragging = false;
 
-        PdfPanelPointerEventArgs releasedArgs = new(position);
+        PdfPanelPointerEventArgs releasedArgs = new(position, _clickCount);
         PointerReleased?.Invoke(this, releasedArgs);
 
         if (pressPosition == null)
@@ -285,12 +293,12 @@ public sealed class PdfPanelInput
 
         if (wasDragging)
         {
-            PdfPanelDragEventArgs dragArgs = new(pressPosition.Value, position);
+            PdfPanelDragEventArgs dragArgs = new(pressPosition.Value, position, _clickCount);
             DragEnded?.Invoke(this, dragArgs);
             return;
         }
 
-        PdfPanelPointerEventArgs clickArgs = new(pressPosition.Value);
+        PdfPanelPointerEventArgs clickArgs = new(pressPosition.Value, _clickCount);
         PointerClicked?.Invoke(this, clickArgs);
     }
 

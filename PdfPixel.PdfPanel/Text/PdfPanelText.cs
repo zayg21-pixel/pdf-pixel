@@ -33,9 +33,13 @@ public sealed class PdfPanelText
     private readonly PdfPanelGraphics _graphics;
     private readonly bool[] _extractedPages;
     private int _extractedPageCount;
-    private int? _anchorPageNumber;
-    private int? _anchorCharIndex;
-    private int? _currentCharIndex;
+    private int? _caretPageNumber;
+    private int _anchorIndex;
+    private int _caretIndex;
+    private int _selectedWordStart;
+    private int _selectedWordEnd;
+    private bool _isSelecting;
+    private PdfPanelTextSelectionUnit _selectionUnit;
     private PdfPanelTextRange? _drawnSelection;
     private PdfPaint? _drawnSelectionPaint;
     private float _drawnLineMergeThreshold;
@@ -70,6 +74,7 @@ public sealed class PdfPanelText
         _input.DragStarted += OnDragStarted;
         _input.DragMoved += OnDragMoved;
         _input.DragEnded += OnDragEnded;
+        _input.KeyPressed += OnKeyPressed;
     }
 
     /// <summary>
@@ -145,6 +150,27 @@ public sealed class PdfPanelText
 
             return (selection == null) ? string.Empty : GetText(selection.Value);
         }
+    }
+
+    /// <summary>
+    /// Selects the text of the page with the caret or the selection, or of the current page when there is neither. Nothing is
+    /// selected before the characters of the page have been extracted.
+    /// </summary>
+    public void SelectAll()
+    {
+        AdoptSelection();
+
+        int pageNumber = _caretPageNumber ?? _context.GetCurrentPage();
+        PdfPageText? text = GetPageText(pageNumber);
+
+        if (!AllowSelection || text == null)
+        {
+            return;
+        }
+
+        _caret.Hide();
+        _context.Content.ClearSelection();
+        SetSelection(pageNumber, 0, text.CharacterCount);
     }
 
     /// <summary>
@@ -375,50 +401,122 @@ public sealed class PdfPanelText
 
         _caret.Hide();
 
-        if (!AllowSelection)
-        {
-            return;
-        }
-
-        int? characterIndex = HitTestCharacter(args.Position);
-
-        if (characterIndex != null)
+        if (AllowSelection && StartSelection(args.Position, args.ClickCount))
         {
             args.IsHandled = true;
-            ShowCaret(args.Position, characterIndex.Value);
         }
     }
 
     /// <summary>
-    /// Shows the caret at the side of the character that is nearer to <paramref name="position"/>.
+    /// Moves the caret to the side of the character nearer to <paramref name="position"/>, or with a double-click selects
+    /// the word there, and returns whether there is a character.
     /// </summary>
-    private void ShowCaret(in PdfPanelPointerPosition position, int characterIndex)
+    private bool StartSelection(in PdfPanelPointerPosition position, int clickCount)
     {
         PdfPanelPagePoint? pagePoint = position.PagePoint;
+        int? characterIndex = HitTestCharacter(position);
 
-        if (pagePoint == null)
+        if (pagePoint == null || characterIndex == null)
         {
-            return;
+            return false;
         }
 
         PdfPageText? text = GetPageText(pagePoint.Value.PageNumber);
 
         if (text == null)
         {
+            return false;
+        }
+
+        _selectionUnit = GetSelectionUnit(clickCount);
+
+        if (_selectionUnit == PdfPanelTextSelectionUnit.Word)
+        {
+            int wordCharacterIndex = GetWordCharacter(text, characterIndex.Value);
+            _selectedWordStart = text.GetWordStart(wordCharacterIndex);
+            _selectedWordEnd = text.GetWordEnd(wordCharacterIndex);
+            SetSelection(pagePoint.Value.PageNumber, _selectedWordStart, _selectedWordEnd);
+        }
+        else
+        {
+            int index = GetNearestIndex(text, characterIndex.Value, pagePoint.Value.Position);
+            SetSelection(pagePoint.Value.PageNumber, index, index);
+            ShowCaret(text, characterIndex.Value, isAfter: index > characterIndex.Value);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Shows the caret at <see cref="_caretIndex"/>, or hides it while text is selected.
+    /// </summary>
+    private void UpdateCaret(PdfPageText text)
+    {
+        if (_anchorIndex != _caretIndex)
+        {
+            _caret.Hide();
+            return;
+        }
+
+        bool isAtLineEnd = _caretIndex == text.CharacterCount || (_caretIndex > 0 && IsLineBreak(text, _caretIndex));
+
+        ShowCaret(text, isAtLineEnd ? _caretIndex - 1 : _caretIndex, isAfter: isAtLineEnd);
+    }
+
+    /// <summary>
+    /// Shows the caret on the page of the caret, right before or after the character at <paramref name="characterIndex"/>.
+    /// </summary>
+    private void ShowCaret(PdfPageText text, int characterIndex, bool isAfter)
+    {
+        if (_caretPageNumber == null)
+        {
             return;
         }
 
         // The boxes are upright, as if the text was turned back by its angle.
-        float angle = text.GetAngle(characterIndex);
         PdfRectangle box = text.BoundingBoxes[characterIndex];
-        PdfPoint uprightPoint = PdfMatrix.CreateRotation(-angle).MapPoint(pagePoint.Value.Position);
-        float x = (uprightPoint.X < box.MidX) ? box.Left : box.Right;
-        PdfMatrix uprightToPage = PdfMatrix.CreateRotation(angle);
+        float x = isAfter ? box.Right : box.Left;
+        PdfMatrix uprightToPage = PdfMatrix.CreateRotation(text.GetAngle(characterIndex));
 
         _caret.Show(
-            pagePoint.Value.PageNumber,
+            _caretPageNumber.Value,
             uprightToPage.MapPoint(new PdfPoint(x, box.Top)),
             uprightToPage.MapPoint(new PdfPoint(x, box.Bottom)));
+    }
+
+    /// <summary>
+    /// Moves the caret by whole words with Ctrl+Left and Ctrl+Right, once a click placed it, and selects with Shift.
+    /// </summary>
+    private void OnKeyPressed(object? sender, PdfPanelKeyEventArgs args)
+    {
+        if (args.IsHandled
+            || !AllowSelection
+            || args.Key is not (PdfPanelKey.Left or PdfPanelKey.Right)
+            || (args.Modifiers & ~PdfPanelKeyModifiers.Shift) != PdfPanelKeyModifiers.Control
+            || _context.Forms.FocusedWidget != null)
+        {
+            return;
+        }
+
+        AdoptSelection();
+
+        PdfPageText? text = (_caretPageNumber != null) ? GetPageText(_caretPageNumber.Value) : null;
+
+        if (_caretPageNumber == null || text == null)
+        {
+            return;
+        }
+
+        bool isForward = args.Key == PdfPanelKey.Right;
+        bool extendsSelection = (args.Modifiers & PdfPanelKeyModifiers.Shift) != 0;
+        int index = isForward ? text.GetNextWordIndex(_caretIndex) : text.GetPreviousWordIndex(_caretIndex);
+
+        SetSelection(_caretPageNumber.Value, extendsSelection ? _anchorIndex : index, index);
+        UpdateCaret(text);
+
+        PdfRectangle characterBounds = text.GetPageBoundingBox(Math.Min(index, text.CharacterCount - 1));
+        _context.ScrollIntoView(_panelDocument.Pages[_caretPageNumber.Value - 1], characterBounds);
+        args.IsHandled = true;
     }
 
     private void OnPointerExited(object? sender, EventArgs args) => _isPointerOverText = false;
@@ -433,24 +531,7 @@ public sealed class PdfPanelText
         }
 
         _caret.Hide();
-
-        PdfPanelPagePoint? anchorPoint = args.StartPosition.PagePoint;
-
-        if (!AllowSelection || anchorPoint == null)
-        {
-            return;
-        }
-
-        int? charIndex = HitTestCharacter(args.StartPosition);
-
-        if (charIndex == null)
-        {
-            return;
-        }
-
-        _anchorPageNumber = anchorPoint.Value.PageNumber;
-        _anchorCharIndex = charIndex.Value;
-
+        _isSelecting = AllowSelection && StartSelection(args.StartPosition, args.ClickCount);
         ExtendSelection(args.Position);
     }
 
@@ -459,63 +540,123 @@ public sealed class PdfPanelText
     private void OnDragEnded(object? sender, PdfPanelDragEventArgs args)
     {
         ExtendSelection(args.Position);
-
-        if (SelectionPageNumber == null)
-        {
-            _anchorPageNumber = null;
-        }
-
-        _anchorCharIndex = null;
-        _currentCharIndex = null;
+        _isSelecting = false;
     }
 
     private void ExtendSelection(in PdfPanelPointerPosition position)
     {
         PdfPanelPagePoint? pagePoint = position.PagePoint;
 
-        if (_anchorPageNumber == null || _anchorCharIndex == null || pagePoint == null)
-        {
-            return;
-        }
-
-        if (pagePoint.Value.PageNumber != _anchorPageNumber.Value)
+        if (!_isSelecting || pagePoint == null || pagePoint.Value.PageNumber != _caretPageNumber)
         {
             return;
         }
 
         PdfPageText? text = GetPageText(pagePoint.Value.PageNumber);
+        int? characterIndex = (text != null) ? HitTestCharacterNearest(text, pagePoint.Value.Position) : null;
 
-        if (text == null)
+        if (text == null || characterIndex == null)
         {
             return;
         }
 
-        int? charIndex = HitTestCharacterNearest(text, pagePoint.Value.Position);
+        int anchorIndex = _anchorIndex;
+        int caretIndex;
 
-        if (charIndex == null || charIndex == _currentCharIndex)
+        if (_selectionUnit == PdfPanelTextSelectionUnit.Word)
         {
+            int wordCharacterIndex = GetWordCharacter(text, characterIndex.Value);
+            int wordStart = text.GetWordStart(wordCharacterIndex);
+            bool isBefore = wordStart < _selectedWordStart;
+
+            anchorIndex = isBefore ? _selectedWordEnd : _selectedWordStart;
+            caretIndex = isBefore ? wordStart : Math.Max(text.GetWordEnd(wordCharacterIndex), _selectedWordEnd);
+        }
+        else
+        {
+            caretIndex = GetNearestIndex(text, characterIndex.Value, pagePoint.Value.Position);
+        }
+
+        if (anchorIndex != _anchorIndex || caretIndex != _caretIndex)
+        {
+            SetSelection(pagePoint.Value.PageNumber, anchorIndex, caretIndex);
+            UpdateCaret(text);
+        }
+    }
+
+    /// <summary>
+    /// Selects the characters between <paramref name="anchorIndex"/> and the caret at <paramref name="caretIndex"/>, none when
+    /// they are the same.
+    /// </summary>
+    private void SetSelection(int pageNumber, int anchorIndex, int caretIndex)
+    {
+        _caretPageNumber = pageNumber;
+        _anchorIndex = anchorIndex;
+        _caretIndex = caretIndex;
+
+        bool hasSelection = anchorIndex != caretIndex;
+        SelectionPageNumber = hasSelection ? pageNumber : null;
+        SelectionStart = hasSelection ? Math.Min(anchorIndex, caretIndex) : 0;
+        SelectionLength = Math.Abs(anchorIndex - caretIndex);
+    }
+
+    /// <summary>
+    /// Moves the caret to the end of a selection the application set.
+    /// </summary>
+    private void AdoptSelection()
+    {
+        PdfPanelTextRange? selection = GetSelection();
+
+        if (selection == null)
+        {
+            _anchorIndex = _caretIndex;
             return;
         }
 
-        _currentCharIndex = charIndex;
-
-        int start =Math.Max(Math.Min(_anchorCharIndex.Value, charIndex.Value), 0);
-        int end = Math.Min(Math.Max(_anchorCharIndex.Value, charIndex.Value), text.CharacterCount - 1);
-
-        SelectionPageNumber = _anchorPageNumber.Value;
-        SelectionStart = start;
-        SelectionLength = end - start + 1;
+        if (selection.Value.PageNumber != _caretPageNumber
+            || selection.Value.StartIndex != Math.Min(_anchorIndex, _caretIndex)
+            || selection.Value.Length != Math.Abs(_anchorIndex - _caretIndex))
+        {
+            SetSelection(selection.Value.PageNumber, selection.Value.StartIndex, selection.Value.StartIndex + selection.Value.Length);
+        }
     }
 
     private void ClearSelection()
     {
-        _anchorPageNumber = null;
-        _anchorCharIndex = null;
-        _currentCharIndex = null;
+        _caretPageNumber = null;
+        _anchorIndex = 0;
+        _caretIndex = 0;
+        _isSelecting = false;
 
         SelectionPageNumber = null;
         SelectionStart = 0;
         SelectionLength = 0;
+    }
+
+    /// <summary>
+    /// Returns the index before or after the character at <paramref name="characterIndex"/>, whichever side is nearer to
+    /// <paramref name="point"/>; of a line break the one before it, at the end of its line.
+    /// </summary>
+    private static int GetNearestIndex(PdfPageText text, int characterIndex, in PdfPoint point)
+    {
+        PdfPoint uprightPoint = PdfMatrix.CreateRotation(-text.GetAngle(characterIndex)).MapPoint(point);
+        bool isBefore = uprightPoint.X < text.BoundingBoxes[characterIndex].MidX || IsLineBreak(text, characterIndex);
+
+        return isBefore ? characterIndex : characterIndex + 1;
+    }
+
+    /// <summary>
+    /// Returns the character whose word a double-click at <paramref name="characterIndex"/> selects: of a line break the one
+    /// before it.
+    /// </summary>
+    private static int GetWordCharacter(PdfPageText text, int characterIndex)
+        => (characterIndex > 0 && IsLineBreak(text, characterIndex)) ? characterIndex - 1 : characterIndex;
+
+    private static bool IsLineBreak(PdfPageText text, int characterIndex)
+    {
+        ReadOnlySpan<char> characterText = text.GetCharacterText(characterIndex, 1);
+
+        return characterText.Length > 0 && characterText[0] is '\r' or '\n';
     }
 
     /// <summary>
@@ -542,6 +683,12 @@ public sealed class PdfPanelText
 
         return HitTestCharacterNearest(text, pagePoint.Value.Position, maxDistance);
     }
+
+    /// <summary>
+    /// Returns what the last of <paramref name="clickCount"/> clicks in quick succession selects by.
+    /// </summary>
+    internal static PdfPanelTextSelectionUnit GetSelectionUnit(int clickCount)
+        => (clickCount == 2) ? PdfPanelTextSelectionUnit.Word : PdfPanelTextSelectionUnit.Character;
 
     /// <summary>
     /// Returns <paramref name="range"/> clamped to the characters of <paramref name="text"/>.
@@ -611,5 +758,6 @@ public sealed class PdfPanelText
         _input.DragStarted -= OnDragStarted;
         _input.DragMoved -= OnDragMoved;
         _input.DragEnded -= OnDragEnded;
+        _input.KeyPressed -= OnKeyPressed;
     }
 }

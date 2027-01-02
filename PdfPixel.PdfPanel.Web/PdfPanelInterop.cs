@@ -178,6 +178,27 @@ internal static partial class PdfPanelInterop
         return CreateSelectedText(text);
     }
 
+    /// <summary>
+    /// Selects the text of the focused text field of the given container, or of its page when there is none.
+    /// </summary>
+    [JSExport]
+    public static void SelectAll(string containerId)
+    {
+        if (!ResourcesMap.TryGetValue(containerId, out PdfPanelResources? resources) || resources.Context == null)
+        {
+            return;
+        }
+
+        if (resources.Context.Forms.IsEditingText)
+        {
+            resources.Context.Forms.SelectAllText();
+        }
+        else
+        {
+            resources.Context.Text.SelectAll();
+        }
+    }
+
     [JSExport]
     public static void UnregisterPanel(string containerId)
     {
@@ -618,6 +639,7 @@ internal static partial class PdfPanelInterop
             }
 
             resources.Context.Input.PointerState = (state.PointerPressed) ?PdfPanelButtonState.Pressed : PdfPanelButtonState.Default;
+            resources.Context.Input.PointerClickCount = state.PointerClickCount;
             resources.Context.Input.PointerModifiers = GetPointerModifiers(state);
 
             if (state.HorizontalWheelDistance != 0 || state.VerticalWheelDistance != 0)

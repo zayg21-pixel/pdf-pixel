@@ -8,14 +8,23 @@ namespace PdfPixel.PdfPanel.Input;
 public class PdfPanelPointerEventArgs : EventArgs
 {
     /// <summary>
-    /// Initializes the event args with the pointer position.
+    /// Initializes the event args with the pointer position and the number of clicks the press is part of.
     /// </summary>
-    public PdfPanelPointerEventArgs(in PdfPanelPointerPosition position) => Position = position;
+    public PdfPanelPointerEventArgs(in PdfPanelPointerPosition position, int clickCount)
+    {
+        Position = position;
+        ClickCount = clickCount;
+    }
 
     /// <summary>
     /// Pointer position.
     /// </summary>
     public PdfPanelPointerPosition Position { get; }
+
+    /// <summary>
+    /// Number of clicks in quick succession the last press is part of: 2 for a double-click.
+    /// </summary>
+    public int ClickCount { get; }
 
     /// <summary>
     /// Whether a subscriber has handled the event.

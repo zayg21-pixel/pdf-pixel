@@ -35,7 +35,7 @@ public sealed class PdfTextChunker
 
     /// <summary>
     /// Chunks a sequence of characters into the text of a page, its words in reading order.
-    /// Quote and other punctuation is a separate word. Whitespace is a <see cref="PdfWordType.Space"/> word, generated as a space
+    /// Quote and other punctuation is a separate word, but not an apostrophe between two letters. Whitespace is a <see cref="PdfWordType.Space"/> word, generated as a space
     /// between two words separated by a gap and as a line break at the end of a line when the characters have none.
     /// A word hyphenated at the end of a line continues on the next line in a word with the next <see cref="PdfWord.PartIndex"/>.
     /// A character whose angle differs from the previous one's starts a new line.
@@ -66,9 +66,10 @@ public sealed class PdfTextChunker
         float previousContentAngle = 0;
         var previousIsSpace = false;
 
-        foreach (PdfCharacter character in characters)
+        for (int index = 0; index < characters.Length; index++)
         {
-            PdfWordType type = GetWordType(character.Text);
+            PdfCharacter character = characters[index];
+            PdfWordType type = GetWordType(characters, index);
 
             if (type != PdfWordType.Space)
             {
@@ -207,8 +208,8 @@ public sealed class PdfTextChunker
         }
 
         return IsHyphen(GetCharacterText(count - 1))
-            && IsLetter(GetCharacterText(count - 2))
-            && IsLetter(currentText.AsSpan());
+            && PdfTextCharacters.IsLetter(GetCharacterText(count - 2))
+            && PdfTextCharacters.IsLetter(currentText.AsSpan());
     }
 
     private void FlushPart()
@@ -231,19 +232,28 @@ public sealed class PdfTextChunker
         _partIndex = 0;
     }
 
-    private static PdfWordType GetWordType(string? text)
+    /// <summary>
+    /// Returns what the character at <paramref name="index"/> is part of, with its neighbors on the same line and not
+    /// separated by a gap.
+    /// </summary>
+    private PdfWordType GetWordType(in ReadOnlySpan<PdfCharacter> characters, int index)
     {
-        if (text == null || text.Length == 0)
-        {
-            return PdfWordType.Normal;
-        }
+        ReadOnlySpan<char> previousText = (index > 0 && IsAdjacent(characters[index - 1], characters[index]))
+            ? characters[index - 1].Text.AsSpan()
+            : default;
 
-        if (IsWhiteSpace(text))
-        {
-            return PdfWordType.Space;
-        }
+        ReadOnlySpan<char> nextText = (index + 1 < characters.Length && IsAdjacent(characters[index], characters[index + 1]))
+            ? characters[index + 1].Text.AsSpan()
+            : default;
 
-        return (IsWordBreakingPunctuation(text[0])) ? PdfWordType.Punctuation : PdfWordType.Normal;
+        return PdfTextCharacters.GetWordType(characters[index].Text.AsSpan(), previousText, nextText);
+    }
+
+    private bool IsAdjacent(in PdfCharacter previousCharacter, in PdfCharacter character)
+    {
+        return IsSameAngle(previousCharacter.Angle, character.Angle)
+            && !IsNewLine(previousCharacter.BoundingBox, character.BoundingBox)
+            && !IsWordGap(previousCharacter.BoundingBox, character.BoundingBox);
     }
 
     /// <summary>
@@ -282,15 +292,6 @@ public sealed class PdfTextChunker
             Math.Max(previousBox.Bottom, currentBox.Bottom));
     }
 
-    private static bool IsWordBreakingPunctuation(char character)
-    {
-        UnicodeCategory category = char.GetUnicodeCategory(character);
-
-        return category == UnicodeCategory.InitialQuotePunctuation
-            || category == UnicodeCategory.FinalQuotePunctuation
-            || category == UnicodeCategory.OtherPunctuation;
-    }
-
     private static bool IsHyphen(in ReadOnlySpan<char> text)
     {
         if (text.Length != 1)
@@ -300,20 +301,5 @@ public sealed class PdfTextChunker
 
         return text[0] == SoftHyphen
             || char.GetUnicodeCategory(text[0]) == UnicodeCategory.DashPunctuation;
-    }
-
-    private static bool IsLetter(in ReadOnlySpan<char> text) => text.Length > 0 && char.IsLetter(text[0]);
-
-    private static bool IsWhiteSpace(string text)
-    {
-        foreach (char character in text)
-        {
-            if (!char.IsWhiteSpace(character))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 }

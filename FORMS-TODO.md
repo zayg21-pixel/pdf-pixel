@@ -12,10 +12,8 @@ no edit state, and the page can be scrolled while a field is edited.
    - Check separate fields with the same full name: they share one value (12.7.4.2), but editing one does not change the
      others
 2. Text field, in sections
-   1. Whole words: double-click selects one, Ctrl+Left and Ctrl+Right move by one, with Shift they select; Ctrl+Home
-      and Ctrl+End go to the start and the end of the text
-   2. Mark for text that does not fit
-   3. Editable combo box: the same editor in place of its value, the options opened by its arrow only; on-screen keyboard
+   1. Mark for text that does not fit
+   2. Editable combo box: the same editor in place of its value, the options opened by its arrow only; on-screen keyboard
       on Android and Web
 
 ## 2. Export and save

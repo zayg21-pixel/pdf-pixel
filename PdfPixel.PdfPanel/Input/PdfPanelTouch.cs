@@ -223,6 +223,7 @@ public sealed class PdfPanelTouch
     private void Click(in PdfPoint position)
     {
         _context.Input.PointerPosition = position;
+        _context.Input.PointerClickCount = 1;
         _context.Input.PointerState = PdfPanelButtonState.Default;
         _context.Synchronize();
 

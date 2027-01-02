@@ -113,6 +113,11 @@ public sealed class PdfPanelContent
         UpdateGraphics(SelectedImage, scale);
     }
 
+    /// <summary>
+    /// Clears <see cref="SelectedImage"/>.
+    /// </summary>
+    internal void ClearSelection() => SelectedImage = null;
+
     private void UpdateGraphics(PdfPanelImageContentItem? selection, float scale)
     {
         if (_drawnSelection != null && _drawnSelection.PageNumber != selection?.PageNumber)

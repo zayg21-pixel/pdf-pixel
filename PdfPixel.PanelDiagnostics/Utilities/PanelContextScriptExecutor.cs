@@ -6,6 +6,7 @@ using PdfPixel.PanelDiagnostics.Scripting;
 using PdfPixel.PdfPanel;
 using PdfPixel.PdfPanel.Forms;
 using PdfPixel.PdfPanel.Input;
+using PdfPixel.PdfPanel.Text;
 using System.Diagnostics.CodeAnalysis;
 
 namespace PdfPixel.PanelDiagnostics.Utilities;
@@ -171,7 +172,16 @@ public sealed class PanelContextScriptExecutor : PanelScriptExecutor
     }
 
     /// <inheritdoc />
-    protected override void Click(PdfPoint panelPosition)
+    protected override void Click(PdfPoint panelPosition) => Click(panelPosition, clickCount: 1);
+
+    /// <inheritdoc />
+    protected override void DoubleClick(PdfPoint panelPosition)
+    {
+        Click(panelPosition, clickCount: 1);
+        Click(panelPosition, clickCount: 2);
+    }
+
+    private void Click(PdfPoint panelPosition, int clickCount)
     {
         if (_openDocument == null)
         {
@@ -184,6 +194,7 @@ public sealed class PanelContextScriptExecutor : PanelScriptExecutor
         input.PointerPosition = panelPosition;
         input.PointerState = PdfPanelButtonState.Default;
         _openDocument.Render();
+        input.PointerClickCount = clickCount;
         input.PointerState = PdfPanelButtonState.Pressed;
         _openDocument.Render();
         input.PointerState = PdfPanelButtonState.Default;
@@ -220,6 +231,9 @@ public sealed class PanelContextScriptExecutor : PanelScriptExecutor
 
     /// <inheritdoc />
     protected override PdfPanelForms? GetForms() => TryGetContext(out PdfPanelContext? context) ? context.Forms : null;
+
+    /// <inheritdoc />
+    protected override PdfPanelText? GetText() => TryGetContext(out PdfPanelContext? context) ? context.Text : null;
 
     /// <inheritdoc />
     protected override void SaveScreenshot(string path)

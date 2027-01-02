@@ -18,15 +18,15 @@ public partial class WpfPdfPanel
     private const string PngClipboardFormat = "PNG";
 
     /// <summary>
-    /// Binds the commands for the clipboard and for undoing changes in form fields.
+    /// Binds the commands for the clipboard, for selecting everything and for undoing changes in form fields.
     /// </summary>
     private void AddEditingCommands()
     {
         CommandBindings.Add(new CommandBinding(ApplicationCommands.Copy, OnCopyExecuted, OnCopyCanExecute));
+        CommandBindings.Add(new CommandBinding(ApplicationCommands.SelectAll, OnSelectAllExecuted, OnSelectAllCanExecute));
 
         AddFormCommand(ApplicationCommands.Cut, forms => forms.SelectedText.Length > 0, CutText);
         AddFormCommand(ApplicationCommands.Paste, _ => Clipboard.ContainsText(), forms => forms.PasteText(Clipboard.GetText()));
-        AddFormCommand(ApplicationCommands.SelectAll, _ => true, forms => forms.SelectAllText());
         AddFormCommand(ApplicationCommands.Undo, forms => forms.CanUndo, forms => forms.Undo());
         AddFormCommand(ApplicationCommands.Redo, forms => forms.CanRedo, forms => forms.Redo());
     }
@@ -62,6 +62,30 @@ public partial class WpfPdfPanel
         // First, as the clipboard can be in use by another application.
         Clipboard.SetText(forms.SelectedText);
         forms.CutText();
+    }
+
+    private void OnSelectAllCanExecute(object sender, CanExecuteRoutedEventArgs e)
+    {
+        e.CanExecute = _context != null && (_context.Forms.IsEditingText || _context.Text.AllowSelection);
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// Selects the text of the focused text field, or of the page when there is none.
+    /// </summary>
+    private void OnSelectAllExecuted(object sender, ExecutedRoutedEventArgs e)
+    {
+        if (_context?.Forms.IsEditingText == true)
+        {
+            _context.Forms.SelectAllText();
+        }
+        else
+        {
+            _context?.Text.SelectAll();
+        }
+
+        e.Handled = true;
+        InvalidateVisual();
     }
 
     private void OnCopyCanExecute(object sender, CanExecuteRoutedEventArgs e)

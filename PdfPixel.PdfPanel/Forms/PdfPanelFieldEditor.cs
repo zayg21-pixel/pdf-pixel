@@ -178,14 +178,15 @@ internal abstract class PdfPanelFieldEditor
     }
 
     /// <summary>
-    /// Handles a click on the widget at <paramref name="point"/>.
+    /// Handles a click on the widget at <paramref name="point"/>, the <paramref name="clickCount"/>th in quick succession.
     /// </summary>
-    public abstract void Click(in PdfPoint point, PdfPanelKeyModifiers modifiers);
+    public abstract void Click(in PdfPoint point, PdfPanelKeyModifiers modifiers, int clickCount);
 
     /// <summary>
-    /// Handles the start of a drag at <paramref name="point"/>, over the editor.
+    /// Handles the start of a drag at <paramref name="point"/>, over the editor, with the
+    /// <paramref name="clickCount"/>th press in quick succession.
     /// </summary>
-    public virtual void StartDrag(in PdfPoint point, PdfPanelKeyModifiers modifiers)
+    public virtual void StartDrag(in PdfPoint point, PdfPanelKeyModifiers modifiers, int clickCount)
     {
     }
 

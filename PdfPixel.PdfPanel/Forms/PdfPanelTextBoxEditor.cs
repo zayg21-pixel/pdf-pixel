@@ -5,6 +5,7 @@ using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.PdfPanel.Annotations;
 using PdfPixel.PdfPanel.Input;
+using PdfPixel.PdfPanel.Text;
 using PdfPixel.Text;
 
 namespace PdfPixel.PdfPanel.Forms;
@@ -20,6 +21,7 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
     private PdfString? _originalValue;
     private bool _isCaretOutdated = true;
     private bool _isDraggingScrollBar;
+    private PdfPanelTextSelectionUnit _selectionUnit;
     private PdfRectangle? _shownCaret;
 
     /// <summary>
@@ -94,15 +96,30 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
     /// <inheritdoc />
     public override bool PressKey(PdfPanelKey key, PdfPanelKeyModifiers modifiers)
     {
-        if (modifiers is not (PdfPanelKeyModifiers.None or PdfPanelKeyModifiers.Shift))
+        if ((modifiers & ~(PdfPanelKeyModifiers.Shift | PdfPanelKeyModifiers.Control)) != 0)
         {
             return false;
         }
 
-        bool isShiftHeld = modifiers == PdfPanelKeyModifiers.Shift;
+        bool isShiftHeld = (modifiers & PdfPanelKeyModifiers.Shift) != 0;
+        bool isControlHeld = (modifiers & PdfPanelKeyModifiers.Control) != 0;
 
         switch (key)
         {
+            case PdfPanelKey.Left or PdfPanelKey.Right when isControlHeld:
+            {
+                _textBox.MoveWord(isForward: key == PdfPanelKey.Right, extendsSelection: isShiftHeld);
+                break;
+            }
+            case PdfPanelKey.Home or PdfPanelKey.End when isControlHeld:
+            {
+                _textBox.MoveToTextEdge(isForward: key == PdfPanelKey.End, extendsSelection: isShiftHeld);
+                break;
+            }
+            case var _ when isControlHeld:
+            {
+                return false;
+            }
             case PdfPanelKey.Left or PdfPanelKey.Right:
             {
                 _textBox.Move(isForward: key == PdfPanelKey.Right, extendsSelection: isShiftHeld);
@@ -229,11 +246,12 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
     }
 
     /// <inheritdoc />
-    public override void Click(in PdfPoint point, PdfPanelKeyModifiers modifiers)
-        => Press(point, modifiers);
+    public override void Click(in PdfPoint point, PdfPanelKeyModifiers modifiers, int clickCount)
+        => Press(point, modifiers, clickCount);
 
     /// <inheritdoc />
-    public override void StartDrag(in PdfPoint point, PdfPanelKeyModifiers modifiers) => _isDraggingScrollBar = Press(point, modifiers);
+    public override void StartDrag(in PdfPoint point, PdfPanelKeyModifiers modifiers, int clickCount)
+        => _isDraggingScrollBar = Press(point, modifiers, clickCount);
 
     /// <inheritdoc />
     public override void Drag(in PdfPoint point)
@@ -242,6 +260,11 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
         {
             _textBox.DragScrollBar(point);
             IsChanged = true;
+        }
+        else if (_selectionUnit == PdfPanelTextSelectionUnit.Word)
+        {
+            _textBox.ExtendSelectionByWord(point);
+            Update();
         }
         else
         {
@@ -271,10 +294,10 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
     }
 
     /// <summary>
-    /// Takes hold of the scroll bar at <paramref name="point"/> or moves the caret there, and returns whether it is the
-    /// scroll bar.
+    /// Takes hold of the scroll bar at <paramref name="point"/>, or with a double-click selects the word there and
+    /// otherwise moves the caret, and returns whether it is the scroll bar.
     /// </summary>
-    private bool Press(in PdfPoint point, PdfPanelKeyModifiers modifiers)
+    private bool Press(in PdfPoint point, PdfPanelKeyModifiers modifiers, int clickCount)
     {
         if (_textBox.GrabScrollBar(point))
         {
@@ -282,7 +305,17 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
             return true;
         }
 
-        MoveTo(point, extendsSelection: (modifiers & PdfPanelKeyModifiers.Shift) != 0);
+        _selectionUnit = PdfPanelText.GetSelectionUnit(clickCount);
+
+        if (_selectionUnit == PdfPanelTextSelectionUnit.Word)
+        {
+            _textBox.SelectWord(point);
+            Update();
+        }
+        else
+        {
+            MoveTo(point, extendsSelection: (modifiers & PdfPanelKeyModifiers.Shift) != 0);
+        }
 
         return false;
     }

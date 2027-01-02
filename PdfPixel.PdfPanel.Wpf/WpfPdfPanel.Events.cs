@@ -24,6 +24,11 @@ public partial class WpfPdfPanel
 
         if (Document != null && _context != null)
         {
+            if (e.ChangedButton == MouseButton.Left)
+            {
+                _context.Input.PointerClickCount = e.ClickCount;
+            }
+
             InvalidateVisual();
         }
     }

@@ -120,7 +120,7 @@ internal sealed class PdfPanelComboBoxEditor : PdfPanelFieldEditor
     }
 
     /// <inheritdoc />
-    public override void Click(in PdfPoint point, PdfPanelKeyModifiers modifiers)
+    public override void Click(in PdfPoint point, PdfPanelKeyModifiers modifiers, int clickCount)
     {
         if (_dropDown.ListBox != null)
         {
@@ -133,7 +133,7 @@ internal sealed class PdfPanelComboBoxEditor : PdfPanelFieldEditor
     }
 
     /// <inheritdoc />
-    public override void StartDrag(in PdfPoint point, PdfPanelKeyModifiers modifiers)
+    public override void StartDrag(in PdfPoint point, PdfPanelKeyModifiers modifiers, int clickCount)
         => _isDraggingScrollBar = _dropDown.ListBox?.GrabScrollBar(point) == true;
 
     /// <inheritdoc />

@@ -109,6 +109,75 @@ public sealed class PdfPageText
     public ReadOnlySpan<PdfRectangle> GetWordBoundingBoxes(in PdfWord word) => _boundingBoxes.AsSpan(word.StartIndex, word.CharacterCount);
 
     /// <summary>
+    /// Returns the index of the first character of the word the character at <paramref name="characterIndex"/> belongs to. A
+    /// word hyphenated across lines counts as one.
+    /// </summary>
+    public int GetWordStart(int characterIndex)
+    {
+        int wordIndex = FindWord(characterIndex);
+
+        while (_words[wordIndex].PartIndex > 0)
+        {
+            wordIndex--;
+        }
+
+        return _words[wordIndex].StartIndex;
+    }
+
+    /// <summary>
+    /// Returns the index after the last character of the word the character at <paramref name="characterIndex"/> belongs to. A
+    /// word hyphenated across lines counts as one.
+    /// </summary>
+    public int GetWordEnd(int characterIndex)
+    {
+        int wordIndex = FindWord(characterIndex);
+
+        while (wordIndex + 1 < _words.Length && _words[wordIndex + 1].PartIndex > 0)
+        {
+            wordIndex++;
+        }
+
+        return _words[wordIndex].StartIndex + _words[wordIndex].CharacterCount;
+    }
+
+    /// <summary>
+    /// Returns the index of the first character of the next word or punctuation mark after <paramref name="characterIndex"/>,
+    /// or <see cref="CharacterCount"/> when there is none.
+    /// </summary>
+    public int GetNextWordIndex(int characterIndex)
+    {
+        int nextIndex = Math.Max(characterIndex, 0);
+
+        if (nextIndex < CharacterCount && !IsSpace(nextIndex))
+        {
+            nextIndex = GetWordEnd(nextIndex);
+        }
+
+        while (nextIndex < CharacterCount && IsSpace(nextIndex))
+        {
+            nextIndex = GetWordEnd(nextIndex);
+        }
+
+        return Math.Min(nextIndex, CharacterCount);
+    }
+
+    /// <summary>
+    /// Returns the index of the first character of the word or punctuation mark before <paramref name="characterIndex"/>, or 0
+    /// when there is none.
+    /// </summary>
+    public int GetPreviousWordIndex(int characterIndex)
+    {
+        int previousIndex = Math.Min(characterIndex, CharacterCount);
+
+        while (previousIndex > 0 && IsSpace(previousIndex - 1))
+        {
+            previousIndex = GetWordStart(previousIndex - 1);
+        }
+
+        return (previousIndex > 0) ? GetWordStart(previousIndex - 1) : 0;
+    }
+
+    /// <summary>
     /// Returns the area the character at <paramref name="characterIndex"/> covers in page coordinates: its bounding box
     /// rotated by its angle, bounded along the page axes.
     /// </summary>
@@ -130,5 +199,37 @@ public sealed class PdfPageText
         }
 
         return boundingBox;
+    }
+
+    private bool IsSpace(int characterIndex) => _words[FindWord(characterIndex)].Type == PdfWordType.Space;
+
+    /// <summary>
+    /// Returns the index of the word the character at <paramref name="characterIndex"/> is in. Every character is in one.
+    /// </summary>
+    private int FindWord(int characterIndex)
+    {
+        if (characterIndex < 0 || characterIndex >= CharacterCount)
+        {
+            throw new ArgumentOutOfRangeException(nameof(characterIndex));
+        }
+
+        int first = 0;
+        int last = _words.Length - 1;
+
+        while (first < last)
+        {
+            int middle = (first + last + 1) / 2;
+
+            if (_words[middle].StartIndex <= characterIndex)
+            {
+                first = middle;
+            }
+            else
+            {
+                last = middle - 1;
+            }
+        }
+
+        return first;
     }
 }

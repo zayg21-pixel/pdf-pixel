@@ -4,6 +4,7 @@ using PdfPixel.Memory;
 using PdfPixel.PdfPanel;
 using PdfPixel.PdfPanel.Forms;
 using PdfPixel.PdfPanel.Input;
+using PdfPixel.PdfPanel.Text;
 using System.Diagnostics;
 
 namespace PdfPixel.PanelDiagnostics.Scripting;
@@ -147,6 +148,12 @@ public abstract class PanelScriptExecutor : IDisposable
     protected virtual void Click(PdfPoint panelPosition) => throw new NotSupportedException("The host takes no clicks from scripts.");
 
     /// <summary>
+    /// Clicks the panel twice at <paramref name="panelPosition"/>, in panel pixels, as a double-click; the default throws, for
+    /// hosts that take the pointer from the system only.
+    /// </summary>
+    protected virtual void DoubleClick(PdfPoint panelPosition) => throw new NotSupportedException("The host takes no clicks from scripts.");
+
+    /// <summary>
     /// Moves the pointer to <paramref name="panelPosition"/>, in panel pixels, and leaves it there; the default throws, for
     /// hosts that take the pointer from the system only.
     /// </summary>
@@ -175,6 +182,12 @@ public abstract class PanelScriptExecutor : IDisposable
     /// document is open; the default throws, for hosts that take these commands from the system only.
     /// </summary>
     protected virtual PdfPanelForms? GetForms() => throw new NotSupportedException("The host edits no text from scripts.");
+
+    /// <summary>
+    /// Returns the text of the panel for the commands that select and copy it, or <see langword="null"/> when no document is
+    /// open; the default throws, for hosts that take these commands from the system only.
+    /// </summary>
+    protected virtual PdfPanelText? GetText() => throw new NotSupportedException("The host selects no text from scripts.");
 
     /// <summary>
     /// Saves what the panel shows as a PNG file at <paramref name="path"/>; the default throws, for hosts that save none.
@@ -258,6 +271,9 @@ public abstract class PanelScriptExecutor : IDisposable
             case "click":
                 Click(new PdfPoint(arguments[0], arguments[1]));
                 break;
+            case "double_click":
+                DoubleClick(new PdfPoint(arguments[0], arguments[1]));
+                break;
             case "click_field":
                 if (line.FieldName != null)
                 {
@@ -290,7 +306,8 @@ public abstract class PanelScriptExecutor : IDisposable
 
                 break;
             case "copy":
-                Log($"copied '{GetForms()?.SelectedText}'");
+                string fieldText = GetForms()?.SelectedText ?? string.Empty;
+                Log($"copied '{((fieldText.Length > 0) ? fieldText : GetText()?.SelectedText)}'");
                 break;
             case "cut":
                 Log($"cut '{GetForms()?.CutText()}'");
@@ -303,7 +320,15 @@ public abstract class PanelScriptExecutor : IDisposable
 
                 break;
             case "select_all":
-                GetForms()?.SelectAllText();
+                if (GetForms()?.IsEditingText == true)
+                {
+                    GetForms()?.SelectAllText();
+                }
+                else
+                {
+                    GetText()?.SelectAll();
+                }
+
                 break;
             case "undo":
                 GetForms()?.Undo();

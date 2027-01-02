@@ -88,7 +88,7 @@ internal sealed class PdfPanelFormInput
 
             if (point != null)
             {
-                _forms.Editor?.Click(point.Value, _input.PointerModifiers);
+                _forms.Editor?.Click(point.Value, _input.PointerModifiers, args.ClickCount);
             }
         }
         else
@@ -185,7 +185,7 @@ internal sealed class PdfPanelFormInput
         {
             args.IsHandled = true;
             _draggedEditor = _forms.Editor;
-            _forms.Editor.StartDrag(startPoint.Value, _input.PointerModifiers);
+            _forms.Editor.StartDrag(startPoint.Value, _input.PointerModifiers, args.ClickCount);
             OnDragMoved(sender, args);
         }
     }

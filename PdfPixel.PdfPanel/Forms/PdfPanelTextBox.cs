@@ -28,6 +28,8 @@ internal sealed class PdfPanelTextBox
     private int _anchorIndex;
     private int _caretIndex;
     private float? _lineMoveX;
+    private int _selectedWordStart;
+    private int _selectedWordEnd;
     private float _horizontalOffset;
     private float _verticalOffset;
 
@@ -228,6 +230,28 @@ internal sealed class PdfPanelTextBox
         => MoveCaret(isForward ? _content.GetLineEnd(_caretIndex) : _content.GetLineStart(_caretIndex), extendsSelection);
 
     /// <summary>
+    /// Moves the caret to the start of the next word, or of the previous one. A password is one word, as its dots do not show
+    /// where the words are.
+    /// </summary>
+    public void MoveWord(bool isForward, bool extendsSelection)
+    {
+        if (_isPassword)
+        {
+            MoveToTextEdge(isForward, extendsSelection);
+            return;
+        }
+
+        int index = isForward ? PdfTextCharacters.GetNextWordIndex(Text, _caretIndex) : PdfTextCharacters.GetPreviousWordIndex(Text, _caretIndex);
+
+        MoveCaret(index, extendsSelection);
+    }
+
+    /// <summary>
+    /// Moves the caret to the start of the text, or to the end.
+    /// </summary>
+    public void MoveToTextEdge(bool isForward, bool extendsSelection) => MoveCaret(isForward ? Text.Length : 0, extendsSelection);
+
+    /// <summary>
     /// Moves the caret to the next line, or to the previous one. Several moves in a row keep to the horizontal place the
     /// first one started at.
     /// </summary>
@@ -243,7 +267,36 @@ internal sealed class PdfPanelTextBox
     /// Moves the caret to the place nearest to <paramref name="point"/>.
     /// </summary>
     public void MoveTo(in PdfPoint point, bool extendsSelection)
-        => MoveCaret(_content.GetTextIndex(new PdfPoint(point.X + _horizontalOffset, point.Y - _verticalOffset)), extendsSelection);
+        => MoveCaret(GetTextIndex(point), extendsSelection);
+
+    /// <summary>
+    /// Selects the word at <paramref name="point"/>, the whole text of a password.
+    /// </summary>
+    public void SelectWord(in PdfPoint point)
+    {
+        int? characterIndex = GetCharacterIndex(point);
+
+        // Without a character, on an empty line, only the caret moves.
+        _selectedWordStart = (characterIndex != null) ? GetWordStart(characterIndex.Value) : GetTextIndex(point);
+        _selectedWordEnd = (characterIndex != null) ? GetWordEnd(characterIndex.Value) : _selectedWordStart;
+
+        MoveCaret(_selectedWordStart, extendsSelection: false);
+        MoveCaret(_selectedWordEnd, extendsSelection: true);
+    }
+
+    /// <summary>
+    /// Selects by whole words from the one <see cref="SelectWord"/> selected up to the one at <paramref name="point"/>.
+    /// </summary>
+    public void ExtendSelectionByWord(in PdfPoint point)
+    {
+        int? characterIndex = GetCharacterIndex(point);
+        int start = (characterIndex != null) ? GetWordStart(characterIndex.Value) : GetTextIndex(point);
+        int end = (characterIndex != null) ? GetWordEnd(characterIndex.Value) : start;
+        bool isBefore = start < _selectedWordStart;
+
+        MoveCaret(isBefore ? _selectedWordEnd : _selectedWordStart, extendsSelection: false);
+        MoveCaret(isBefore ? start : Math.Max(end, _selectedWordEnd), extendsSelection: true);
+    }
 
     /// <summary>
     /// Selects the whole text, without scrolling to its end.
@@ -355,6 +408,34 @@ internal sealed class PdfPanelTextBox
 
         processor.Process(RestoreStateCommand.Instance);
     }
+
+    private PdfPoint GetContentPoint(in PdfPoint point) => new(point.X + _horizontalOffset, point.Y - _verticalOffset);
+
+    private int GetTextIndex(in PdfPoint point) => _content.GetTextIndex(GetContentPoint(point));
+
+    /// <summary>
+    /// Returns the index of the character at <paramref name="point"/>, the last one of the line after its end, or
+    /// <see langword="null"/> on an empty line.
+    /// </summary>
+    private int? GetCharacterIndex(in PdfPoint point)
+    {
+        PdfPoint contentPoint = GetContentPoint(point);
+        int index = _content.GetTextIndex(contentPoint);
+        int previousIndex = PdfTextCharacters.GetPreviousIndex(Text, index);
+        bool isAtLineEnd = index == _content.GetLineEnd(index);
+
+        if (index > _content.GetLineStart(index)
+            && (isAtLineEnd || _content.GetBounds(previousIndex, index - previousIndex)[0].Right > contentPoint.X))
+        {
+            return previousIndex;
+        }
+
+        return isAtLineEnd ? null : index;
+    }
+
+    private int GetWordStart(int characterIndex) => _isPassword ? 0 : PdfTextCharacters.GetWordStart(Text, characterIndex);
+
+    private int GetWordEnd(int characterIndex) => _isPassword ? Text.Length : PdfTextCharacters.GetWordEnd(Text, characterIndex);
 
     private int GetAdjacentIndex(bool isForward)
         => isForward ? PdfTextCharacters.GetNextIndex(Text, _caretIndex) : PdfTextCharacters.GetPreviousIndex(Text, _caretIndex);

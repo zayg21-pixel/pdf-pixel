@@ -74,7 +74,7 @@ internal sealed class PdfPanelListBoxEditor : PdfPanelFieldEditor
     }
 
     /// <inheritdoc />
-    public override void Click(in PdfPoint point, PdfPanelKeyModifiers modifiers)
+    public override void Click(in PdfPoint point, PdfPanelKeyModifiers modifiers, int clickCount)
     {
         if (_listBox.GrabScrollBar(point))
         {
@@ -87,7 +87,7 @@ internal sealed class PdfPanelListBoxEditor : PdfPanelFieldEditor
     }
 
     /// <inheritdoc />
-    public override void StartDrag(in PdfPoint point, PdfPanelKeyModifiers modifiers)
+    public override void StartDrag(in PdfPoint point, PdfPanelKeyModifiers modifiers, int clickCount)
     {
         _isDraggingScrollBar = _listBox.GrabScrollBar(point);
         bool isSelected = !_isDraggingScrollBar && SelectAt(point, modifiers);
