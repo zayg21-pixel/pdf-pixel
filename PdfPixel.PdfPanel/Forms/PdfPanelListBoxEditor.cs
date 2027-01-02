@@ -117,7 +117,7 @@ internal sealed class PdfPanelListBoxEditor : PdfPanelFieldEditor
     }
 
     /// <inheritdoc />
-    public override bool IsOverScrollBar(in PdfPoint point) => _listBox.IsOverScrollBar(point);
+    public override bool HasArrowCursor(in PdfPoint point) => _listBox.IsOverScrollBar(point);
 
     /// <inheritdoc />
     public override bool CanScrollAt(in PdfPoint point) => _listBox.CanScroll;

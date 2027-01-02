@@ -38,6 +38,7 @@ internal sealed class PdfPanelDropDown
     private bool _needsOutline;
     private PdfMatrix _contentToPanel;
     private PdfRectangle _visibleRegion;
+    private int? _pressedIndex;
 
     /// <summary>
     /// Initializes a closed <see cref="PdfPanelDropDown"/> and subscribes it to <paramref name="input"/>, before everything
@@ -87,10 +88,11 @@ internal sealed class PdfPanelDropDown
     public bool IsChanged { get; set; }
 
     /// <summary>
-    /// Opens the list with the options of <paramref name="field"/>, the combo box in <paramref name="space"/>, and returns
-    /// whether it did: it does not without options or while the page is not visible.
+    /// Opens the list with the options of <paramref name="field"/>, the combo box in <paramref name="space"/>, the one at
+    /// <paramref name="selectedIndex"/> selected, and returns whether it did: it does not without options or while the page is
+    /// not visible.
     /// </summary>
-    public bool Open(PdfPanelFieldSpace space, PdfChoiceFormField field, PdfFieldTextStyle style)
+    public bool Open(PdfPanelFieldSpace space, PdfChoiceFormField field, PdfFieldTextStyle style, int? selectedIndex)
     {
         PdfPanelFramePage? page = space.FindFramePage();
         IReadOnlyList<PdfChoiceFormFieldOption> options = field.Options;
@@ -115,11 +117,10 @@ internal sealed class PdfPanelDropDown
             IReadOnlyList<int> selectedIndices = Array.Empty<int>();
             int topIndex = 0;
 
-            if (field.SelectedIndices.Count > 0)
+            if (selectedIndex != null)
             {
-                int selectedIndex = field.SelectedIndices[0];
-                selectedIndices = new int[] { selectedIndex };
-                topIndex = Math.Max(0, Math.Min(selectedIndex - (rowCount / 2), options.Count - rowCount));
+                selectedIndices = new int[] { selectedIndex.Value };
+                topIndex = Math.Max(0, Math.Min(selectedIndex.Value - (rowCount / 2), options.Count - rowCount));
             }
 
             PdfFieldBox box = new(annotation, _rectangle);
@@ -145,9 +146,10 @@ internal sealed class PdfPanelDropDown
     }
 
     /// <summary>
-    /// Closes the list when its page was scrolled, zoomed or rotated, or another part of it is visible.
+    /// Closes the list when its page was scrolled, zoomed or rotated, or another part of it is visible, and makes the option
+    /// at <paramref name="pressedPoint"/> look pressed.
     /// </summary>
-    public void Synchronize()
+    public void Synchronize(PdfPoint? pressedPoint)
     {
         if (_space == null)
         {
@@ -159,6 +161,46 @@ internal sealed class PdfPanelDropDown
         if (page == null || page.Value.ContentToPanel != _contentToPanel || page.Value.VisibleRegion != _visibleRegion)
         {
             Close();
+        }
+
+        int? pressedIndex = (pressedPoint != null) ? ListBox?.GetOptionAt(pressedPoint.Value) : null;
+        IsChanged |= pressedIndex != _pressedIndex;
+        _pressedIndex = pressedIndex;
+    }
+
+    /// <summary>
+    /// Selects the next or previous option, and returns whether the list is open.
+    /// </summary>
+    public bool Move(int step)
+    {
+        if (ListBox == null)
+        {
+            return false;
+        }
+
+        ListBox.Move(step, extendsSelection: false);
+        IsChanged = true;
+
+        return true;
+    }
+
+    /// <summary>
+    /// Returns whether the mouse wheel or a finger at <paramref name="point"/> scrolls the list.
+    /// </summary>
+    public bool CanScrollAt(in PdfPoint point) => ListBox?.CanScroll == true && Contains(point);
+
+    /// <summary>
+    /// Scrolls the list by <paramref name="distance"/>, and selects the option that is then at
+    /// <paramref name="pointerPoint"/>, if the mouse is there.
+    /// </summary>
+    public void Scroll(float distance, PdfPoint? pointerPoint)
+    {
+        ListBox?.ScrollBy(distance);
+        IsChanged = true;
+
+        if (pointerPoint != null)
+        {
+            SelectAt(pointerPoint.Value);
         }
     }
 
@@ -186,8 +228,7 @@ internal sealed class PdfPanelDropDown
     /// Draws the list, if it is open.
     /// </summary>
     /// <param name="processor">The command processor to emit commands to.</param>
-    /// <param name="pressedIndex">The index of the option that looks pressed, or <see langword="null"/> for none.</param>
-    public void Draw(IPdfCommandProcessor processor, int? pressedIndex)
+    public void Draw(IPdfCommandProcessor processor)
     {
         if (ListBox == null)
         {
@@ -205,7 +246,7 @@ internal sealed class PdfPanelDropDown
             processor.Process(new DrawPathCommand(outlinePath, OutlinePaint));
         }
 
-        ListBox.Draw(processor, pressedIndex);
+        ListBox.Draw(processor, _pressedIndex);
     }
 
     /// <summary>

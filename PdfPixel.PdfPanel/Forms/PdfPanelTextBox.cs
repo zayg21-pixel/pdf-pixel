@@ -18,6 +18,7 @@ internal sealed class PdfPanelTextBox
     private const string Space = " ";
 
     private readonly PdfFieldBox _box;
+    private readonly PdfRectangle _area;
     private readonly PdfFieldTextContent _content;
     private readonly PdfPanelScrollBar _scrollBar;
     private readonly int? _maximumLength;
@@ -40,13 +41,26 @@ internal sealed class PdfPanelTextBox
     public PdfPanelTextBox(PdfPanelFieldSpace space, PdfFieldBox box, PdfFieldTextStyle style, PdfTextFormField field, string text)
     {
         _box = box;
-        _content = new PdfFieldTextContent(style, box.ContentBox, field) { Text = text };
-        _scrollBar = new PdfPanelScrollBar(space, box.ContentBox);
+        _area = box.ContentBox;
+        _content = new PdfFieldTextContent(style, _area, field) { Text = text };
+        _scrollBar = new PdfPanelScrollBar(space, _area);
         _maximumLength = field.MaximumLength;
         _cellCount = field.CellCount;
         _acceptsOnlyFittingText = (field.Flags & PdfFormFieldFlags.DoNotScroll) != 0;
         _isPassword = (field.Flags & PdfFormFieldFlags.Password) != 0;
         IsMultiline = (field.Flags & PdfFormFieldFlags.Multiline) != 0;
+    }
+
+    /// <summary>
+    /// Initializes a text box of one line in <paramref name="area"/>, a part of <paramref name="box"/>, with the caret before
+    /// <paramref name="text"/>.
+    /// </summary>
+    public PdfPanelTextBox(PdfPanelFieldSpace space, PdfFieldBox box, in PdfRectangle area, PdfFieldTextStyle style, string text)
+    {
+        _box = box;
+        _area = area;
+        _content = new PdfFieldTextContent(style, _area) { Text = text };
+        _scrollBar = new PdfPanelScrollBar(space, _area);
     }
 
     /// <summary>
@@ -354,9 +368,8 @@ internal sealed class PdfPanelTextBox
         }
 
         PdfRectangle bounds = _content.GetCaretBounds(_caretIndex);
-        PdfRectangle contentBox = _box.ContentBox;
-        float top = Math.Max(bounds.Top + _verticalOffset, contentBox.Top);
-        float bottom = Math.Min(bounds.Bottom + _verticalOffset, contentBox.Bottom);
+        float top = Math.Max(bounds.Top + _verticalOffset, _area.Top);
+        float bottom = Math.Min(bounds.Bottom + _verticalOffset, _area.Bottom);
 
         if (top >= bottom)
         {
@@ -364,7 +377,7 @@ internal sealed class PdfPanelTextBox
         }
 
         // Spaces at the end of a wrapped line can reach out of the box.
-        float x = Math.Max(contentBox.Left, Math.Min(bounds.Left - _horizontalOffset, contentBox.Right));
+        float x = Math.Max(_area.Left, Math.Min(bounds.Left - _horizontalOffset, _area.Right));
 
         return new PdfRectangle(x, top, x, bottom);
     }
@@ -385,6 +398,7 @@ internal sealed class PdfPanelTextBox
 
         processor.Process(SaveStateCommand.Instance);
         _box.ClipContent(processor);
+        processor.ClipRectangle(_area);
         processor.Process(SaveStateCommand.Instance);
         processor.Process(new ConcatMatrixCommand(PdfMatrix.CreateTranslation(-_horizontalOffset, _verticalOffset)));
         _content.Draw(processor);

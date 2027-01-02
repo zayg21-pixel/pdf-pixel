@@ -3,16 +3,18 @@ using PdfPixel.Commands;
 using PdfPixel.Forms;
 using PdfPixel.Forms.Rendering;
 using PdfPixel.Geometry;
+using PdfPixel.Objects;
 using PdfPixel.PdfPanel.Annotations;
 using PdfPixel.PdfPanel.Input;
+using PdfPixel.Text;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace PdfPixel.PdfPanel.Forms;
 
 /// <summary>
-/// Edits the value of a combo box, which the user chooses in a list that opens next to it.
+/// Edits the value of a combo box, which the user chooses in a list that opens next to it, or types when the field takes any
+/// text.
 /// </summary>
 internal sealed class PdfPanelComboBoxEditor : PdfPanelFieldEditor
 {
@@ -21,10 +23,12 @@ internal sealed class PdfPanelComboBoxEditor : PdfPanelFieldEditor
     private readonly PdfFieldTextStyle _style;
     private readonly PdfFieldComboBoxContent _content;
     private readonly PdfPanelDropDown _dropDown;
-    private IReadOnlyList<int>? _chosenIndices;
+    private readonly PdfPanelTextControl? _textControl;
+    private PdfString? _originalValue;
+    private int? _chosenIndex;
     private PdfAnnotationVisualStateKind _visualState;
-    private int? _pressedIndex;
     private bool _isDraggingScrollBar;
+    private bool _isDraggingText;
 
     /// <summary>
     /// Initializes the editor of <paramref name="field"/>, which opens <paramref name="dropDown"/>.
@@ -44,13 +48,29 @@ internal sealed class PdfPanelComboBoxEditor : PdfPanelFieldEditor
         _content = new PdfFieldComboBoxContent(style, box.ContentBox);
         _dropDown = dropDown;
         _dropDown.OptionClicked += OnOptionClicked;
+        _originalValue = GetValue();
+
+        if (field.AllowsText)
+        {
+            PdfPanelTextBox textBox = new(Space, box, _content.ValueBox, style, PdfFieldComboBoxContent.GetValueText(field));
+            _textControl = new PdfPanelTextControl(context, Space, textBox);
+        }
     }
 
     /// <inheritdoc />
     public override PdfRectangle? OuterBounds => _dropDown.Bounds;
 
     /// <inheritdoc />
-    protected override bool HasChanges => _chosenIndices?.Count > 0 && !_chosenIndices.SequenceEqual(_field.SelectedIndices);
+    public override PdfPanelTextControl? TextControl => _textControl;
+
+    /// <inheritdoc />
+    public override bool IsFieldChanged => _textControl != null && GetValue() != _originalValue;
+
+    /// <inheritdoc />
+    public override PdfPanelCursor DragCursor => _isDraggingText ? PdfPanelCursor.IBeam : PdfPanelCursor.Arrow;
+
+    /// <inheritdoc />
+    protected override bool HasChanges => _textControl?.IsTextChanged == true || (_chosenIndex != null && _chosenIndex != GetSelectedIndex());
 
     /// <inheritdoc />
     public override void Close()
@@ -62,32 +82,48 @@ internal sealed class PdfPanelComboBoxEditor : PdfPanelFieldEditor
     /// <inheritdoc />
     public override void Synchronize()
     {
-        _dropDown.Synchronize();
+        // The user went on in the text instead of choosing in the list.
+        if (_textControl?.IsChanged == true)
+        {
+            _dropDown.Close();
+        }
 
-        PdfPoint? pressedPoint = GetPressedPoint();
-        int? pressedIndex = (pressedPoint != null) ? _dropDown.ListBox?.GetOptionAt(pressedPoint.Value) : null;
+        base.Synchronize();
+        _dropDown.Synchronize(GetPressedPoint());
+
         PdfAnnotationVisualStateKind visualState = (Widget.PanelAnnotation.PointerState == PdfPanelPointerState.Pressed)
             ? PdfAnnotationVisualStateKind.Down
             : PdfAnnotationVisualStateKind.Normal;
 
-        IsChanged |= _dropDown.IsChanged || pressedIndex != _pressedIndex || visualState != _visualState;
+        IsChanged |= _dropDown.IsChanged || visualState != _visualState;
         _dropDown.IsChanged = false;
-        _pressedIndex = pressedIndex;
         _visualState = visualState;
     }
 
     /// <inheritdoc />
     public override void Draw(IPdfCommandProcessor processor)
     {
-        _box.Draw(processor, _visualState);
+        if (_textControl != null)
+        {
+            _textControl.Draw(processor);
+        }
+        else
+        {
+            _box.Draw(processor, _visualState);
+        }
 
         processor.Process(SaveStateCommand.Instance);
         _box.ClipContent(processor);
         _content.DrawArrow(processor, isOpen: _dropDown.ListBox != null);
-        _content.DrawValue(processor, _field);
+
+        if (_textControl == null)
+        {
+            _content.DrawValue(processor, _field);
+        }
+
         processor.Process(RestoreStateCommand.Instance);
 
-        _dropDown.Draw(processor, _pressedIndex);
+        _dropDown.Draw(processor);
     }
 
     /// <inheritdoc />
@@ -97,13 +133,13 @@ internal sealed class PdfPanelComboBoxEditor : PdfPanelFieldEditor
         {
             case PdfPanelKey.Up or PdfPanelKey.Down when modifiers is PdfPanelKeyModifiers.None or PdfPanelKeyModifiers.Shift:
             {
-                return Move((key == PdfPanelKey.Down) ? 1 : -1);
+                return _dropDown.Move((key == PdfPanelKey.Down) ? 1 : -1) || Open();
             }
-            case PdfPanelKey.Space when modifiers == PdfPanelKeyModifiers.None:
+            case PdfPanelKey.Space when modifiers == PdfPanelKeyModifiers.None && _textControl == null:
             {
                 return ChooseOption() || Open();
             }
-            case PdfPanelKey.Enter when modifiers == PdfPanelKeyModifiers.None:
+            case PdfPanelKey.Enter when modifiers == PdfPanelKeyModifiers.None && _dropDown.ListBox != null:
             {
                 return ChooseOption();
             }
@@ -114,7 +150,7 @@ internal sealed class PdfPanelComboBoxEditor : PdfPanelFieldEditor
             }
             default:
             {
-                return false;
+                return base.PressKey(key, modifiers);
             }
         }
     }
@@ -122,11 +158,14 @@ internal sealed class PdfPanelComboBoxEditor : PdfPanelFieldEditor
     /// <inheritdoc />
     public override void Click(in PdfPoint point, PdfPanelKeyModifiers modifiers, int clickCount)
     {
-        if (_dropDown.ListBox != null)
+        bool isOpen = _dropDown.ListBox != null;
+        _dropDown.Close();
+
+        if (_textControl != null && IsOverText(point))
         {
-            _dropDown.Close();
+            _textControl.Click(point, modifiers, clickCount);
         }
-        else
+        else if (!isOpen)
         {
             Open();
         }
@@ -134,12 +173,25 @@ internal sealed class PdfPanelComboBoxEditor : PdfPanelFieldEditor
 
     /// <inheritdoc />
     public override void StartDrag(in PdfPoint point, PdfPanelKeyModifiers modifiers, int clickCount)
-        => _isDraggingScrollBar = _dropDown.ListBox?.GrabScrollBar(point) == true;
+    {
+        _isDraggingScrollBar = _dropDown.ListBox?.GrabScrollBar(point) == true;
+        _isDraggingText = IsOverText(point);
+
+        if (_isDraggingText)
+        {
+            _dropDown.Close();
+            _textControl?.StartDrag(point, modifiers, clickCount);
+        }
+    }
 
     /// <inheritdoc />
     public override void Drag(in PdfPoint point)
     {
-        if (_isDraggingScrollBar)
+        if (_isDraggingText)
+        {
+            _textControl?.Drag(point);
+        }
+        else if (_isDraggingScrollBar)
         {
             _dropDown.ListBox?.DragScrollBar(point);
             IsChanged = true;
@@ -147,50 +199,74 @@ internal sealed class PdfPanelComboBoxEditor : PdfPanelFieldEditor
     }
 
     /// <inheritdoc />
-    public override bool CanScrollAt(in PdfPoint point) => _dropDown.ListBox?.CanScroll == true && _dropDown.Contains(point);
+    public override bool HasArrowCursor(in PdfPoint point) => _textControl != null && !IsOverText(point);
 
     /// <inheritdoc />
-    public override void Scroll(float distance, PdfPoint? pointerPoint)
-    {
-        _dropDown.ListBox?.ScrollBy(distance);
-        IsChanged = true;
+    public override bool CanScrollAt(in PdfPoint point) => _dropDown.CanScrollAt(point);
 
-        if (pointerPoint != null)
-        {
-            _dropDown.SelectAt(pointerPoint.Value);
-        }
-    }
+    /// <inheritdoc />
+    public override void Scroll(float distance, PdfPoint? pointerPoint) => _dropDown.Scroll(distance, pointerPoint);
 
     /// <inheritdoc />
     protected override void Write()
     {
-        if (_chosenIndices != null)
+        int? index = (_textControl != null) ? FindOption(_textControl.Text) : _chosenIndex;
+
+        if (index != null)
         {
-            _field.Select(_chosenIndices);
-            _chosenIndices = null;
+            _field.Select([index.Value]);
         }
+        else if (_textControl != null)
+        {
+            _field.SetText(_textControl.Text.EncodePdfString());
+        }
+
+        _chosenIndex = null;
+        _textControl?.AcceptText();
+        _originalValue = GetValue();
     }
 
-    private bool Open() => _dropDown.Open(Space, _field, _style);
+    private bool Open()
+        => _dropDown.Open(Space, _field, _style, selectedIndex: (_textControl != null) ? FindOption(_textControl.Text) : GetSelectedIndex());
+
+    private PdfString? GetValue() => (_field.Value.Count > 0) ? _field.Value[0] : null;
+
+    private int? GetSelectedIndex() => (_field.SelectedIndices.Count > 0) ? _field.SelectedIndices[0] : null;
+
+    private string GetOptionText(int index) => PdfTextCharacters.JoinLines(_field.Options[index].DisplayText.DecodePdfString());
 
     /// <summary>
-    /// Selects the next or previous option of the open list, or opens it, and returns whether it did either.
+    /// Returns whether <paramref name="point"/> is over the part of the field the user types into.
     /// </summary>
-    private bool Move(int step)
+    private bool IsOverText(in PdfPoint point) => _textControl != null && point.X < _content.ArrowBox.Left && !_dropDown.Contains(point);
+
+    /// <summary>
+    /// Returns the index of the option that shows <paramref name="text"/>, or <see langword="null"/> when there is none. Of
+    /// several ones, it is the one the user chose, or the one selected before.
+    /// </summary>
+    private int? FindOption(string text)
     {
-        if (_dropDown.ListBox == null)
+        int? preferredIndex = _chosenIndex ?? GetSelectedIndex();
+
+        if (preferredIndex != null && GetOptionText(preferredIndex.Value) == text)
         {
-            return Open();
+            return preferredIndex;
         }
 
-        _dropDown.ListBox.Move(step, extendsSelection: false);
-        IsChanged = true;
+        for (int index = 0; index < _field.Options.Count; index++)
+        {
+            if (GetOptionText(index) == text)
+            {
+                return index;
+            }
+        }
 
-        return true;
+        return null;
     }
 
     /// <summary>
-    /// Writes the option selected in the list to the field, closes the list and returns whether it was open.
+    /// Takes the option selected in the list, closes the list and returns whether it was open. The option is written to the
+    /// field at once, unless the user can edit its text further.
     /// </summary>
     private bool ChooseOption()
     {
@@ -199,10 +275,20 @@ internal sealed class PdfPanelComboBoxEditor : PdfPanelFieldEditor
             return false;
         }
 
-        _chosenIndices = _dropDown.ListBox.SelectedIndices;
+        IReadOnlyList<int> selectedIndices = _dropDown.ListBox.SelectedIndices;
+        _chosenIndex = (selectedIndices.Count > 0) ? selectedIndices[0] : null;
         _dropDown.Close();
-        Commit();
-        _chosenIndices = null;
+
+        if (_textControl != null && _chosenIndex != null)
+        {
+            _textControl.ReplaceText(GetOptionText(_chosenIndex.Value));
+        }
+
+        if (_textControl == null || (_field.Flags & PdfFormFieldFlags.CommitOnSelChange) != 0)
+        {
+            Commit();
+            _chosenIndex = null;
+        }
 
         return true;
     }

@@ -28,11 +28,8 @@ public sealed class PdfFieldComboBoxContent
     {
         _style = style ?? throw new ArgumentNullException(nameof(style));
 
-        float arrowScale = Math.Min(1f, Math.Min(area.Height, area.Width / 2f) / ArrowAreaWidth);
-        float arrowLeft = area.Right - (ArrowAreaWidth * arrowScale);
-
-        ValueBox = new PdfRectangle(area.Left, area.Top, arrowLeft, area.Bottom);
-        ArrowBox = new PdfRectangle(arrowLeft, area.Top, area.Right, area.Bottom);
+        ArrowBox = GetArrowBox(area);
+        ValueBox = new PdfRectangle(area.Left, area.Top, ArrowBox.Left, area.Bottom);
     }
 
     /// <summary>
@@ -44,6 +41,36 @@ public sealed class PdfFieldComboBoxContent
     /// Gets the part of the area the arrow is drawn in.
     /// </summary>
     public PdfRectangle ArrowBox { get; }
+
+    /// <summary>
+    /// Returns the part of <paramref name="area"/> the arrow of a combo box is drawn in.
+    /// </summary>
+    /// <param name="area">The area inside the border.</param>
+    public static PdfRectangle GetArrowBox(in PdfRectangle area)
+    {
+        float arrowScale = Math.Min(1f, Math.Min(area.Height, area.Width / 2f) / ArrowAreaWidth);
+
+        return new PdfRectangle(area.Right - (ArrowAreaWidth * arrowScale), area.Top, area.Right, area.Bottom);
+    }
+
+    /// <summary>
+    /// Returns the text of the value of <paramref name="field"/>, which is empty when it has none.
+    /// </summary>
+    /// <param name="field">The combo box.</param>
+    public static string GetValueText(PdfChoiceFormField field)
+    {
+        if (field == null)
+        {
+            throw new ArgumentNullException(nameof(field));
+        }
+
+        if (field.SelectedIndices.Count > 0)
+        {
+            return PdfFieldTextRenderer.GetOptionText(field.Options[field.SelectedIndices[0]]);
+        }
+
+        return (field.Value.Count > 0) ? PdfTextCharacters.JoinLines(field.Value[0].DecodePdfString()) : string.Empty;
+    }
 
     /// <summary>
     /// Draws the text of the value of <paramref name="field"/>, clipped to <see cref="ValueBox"/>.
@@ -109,15 +136,5 @@ public sealed class PdfFieldComboBoxContent
         _style.Apply(processor);
         processor.Process(new DrawPathCommand(builder.ToPath(), _style.State.FillPaint));
         processor.Process(RestoreStateCommand.Instance);
-    }
-
-    private static string GetValueText(PdfChoiceFormField field)
-    {
-        if (field.SelectedIndices.Count > 0)
-        {
-            return PdfFieldTextRenderer.GetOptionText(field.Options[field.SelectedIndices[0]]);
-        }
-
-        return (field.Value.Count > 0) ? PdfTextCharacters.JoinLines(field.Value[0].DecodePdfString()) : string.Empty;
     }
 }

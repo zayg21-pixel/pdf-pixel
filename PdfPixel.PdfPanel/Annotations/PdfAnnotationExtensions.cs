@@ -119,12 +119,14 @@ internal static class PdfAnnotationExtensions
     }
 
     /// <summary>
-    /// Gets whether the annotation is the widget of a text field the user can type into: any but one that selects a file.
+    /// Gets whether the annotation is the widget of a field the user can type into: a text field, but not one that selects a file,
+    /// or an editable combo box.
     /// </summary>
     public static bool IsEditableTextWidget(this PdfAnnotation annotation)
     {
-        return annotation is PdfWidgetAnnotation { Field: PdfTextFormField field }
-            && (field.Flags & PdfFormFieldFlags.FileSelect) == 0
+        return annotation is PdfWidgetAnnotation widget
+            && (widget.Field is PdfChoiceFormField { AllowsText: true }
+                || (widget.Field is PdfTextFormField field && (field.Flags & PdfFormFieldFlags.FileSelect) == 0))
             && annotation.IsEditableWidget();
     }
 

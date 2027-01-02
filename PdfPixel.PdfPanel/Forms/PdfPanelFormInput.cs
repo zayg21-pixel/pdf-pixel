@@ -1,5 +1,6 @@
 using PdfPixel.Annotations;
 using PdfPixel.Forms;
+using PdfPixel.Forms.Rendering;
 using PdfPixel.Geometry;
 using PdfPixel.PdfPanel.Annotations;
 using PdfPixel.PdfPanel.Input;
@@ -66,10 +67,29 @@ internal sealed class PdfPanelFormInput
     {
         PdfPoint? point = GetPointInEditor(args.Position);
 
-        if (point != null && _forms.Editor?.IsOverScrollBar(point.Value) == true)
+        if ((point != null && _forms.Editor?.HasArrowCursor(point.Value) == true) || IsOverComboBoxArrow(args.Position))
         {
             args.Cursor = PdfPanelCursor.Arrow;
         }
+    }
+
+    /// <summary>
+    /// Returns whether <paramref name="position"/> is over the arrow of an editable combo box, which does not have the cursor
+    /// of its text. The combo box needs no focus.
+    /// </summary>
+    private bool IsOverComboBoxArrow(in PdfPanelPointerPosition position)
+    {
+        PdfAnnotationPopup? widget = _annotations.ActiveAnnotation;
+
+        if (widget?.PageAnnotation.Content is not PdfWidgetAnnotation { Field: PdfChoiceFormField { AllowsText: true } } annotation)
+        {
+            return false;
+        }
+
+        PdfPoint? point = new PdfPanelFieldSpace(_context, widget).GetPoint(position);
+        PdfFieldBox box = new(annotation, annotation.UprightRectangle);
+
+        return point?.X >= PdfFieldComboBoxContent.GetArrowBox(box.ContentBox).Left;
     }
 
     private void OnPointerClicked(object? sender, PdfPanelPointerEventArgs args)
@@ -143,9 +163,10 @@ internal sealed class PdfPanelFormInput
 
     private void OnTextEntered(object? sender, PdfPanelTextEventArgs args)
     {
-        if (!args.IsHandled && _forms.Editor != null)
+        if (!args.IsHandled && _forms.Editor?.TextControl != null)
         {
-            args.IsHandled = _forms.Editor.EnterText(args.Text);
+            _forms.Editor.TextControl.EnterText(args.Text);
+            args.IsHandled = true;
         }
     }
 

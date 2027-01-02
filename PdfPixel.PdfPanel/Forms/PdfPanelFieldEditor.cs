@@ -48,29 +48,15 @@ internal abstract class PdfPanelFieldEditor
     public virtual PdfRectangle? OuterBounds => null;
 
     /// <summary>
-    /// Whether the user can type into the editor.
+    /// Control for the part of the editor the user types into, or <see langword="null"/> when there is none. It gets the keys,
+    /// the entered text and the commands of the clipboard.
     /// </summary>
-    public virtual bool IsTextEditor => false;
+    public virtual PdfPanelTextControl? TextControl => null;
 
     /// <summary>
     /// Cursor of the pointer during a drag that started over the editor.
     /// </summary>
     public virtual PdfPanelCursor DragCursor => PdfPanelCursor.Arrow;
-
-    /// <summary>
-    /// The text selected in the editor that may be copied, or an empty one.
-    /// </summary>
-    public virtual string SelectedText => string.Empty;
-
-    /// <summary>
-    /// Whether there is a change to undo.
-    /// </summary>
-    public virtual bool CanUndo => false;
-
-    /// <summary>
-    /// Whether there is an undone change to redo.
-    /// </summary>
-    public virtual bool CanRedo => false;
 
     /// <summary>
     /// Context of the panel.
@@ -118,6 +104,12 @@ internal abstract class PdfPanelFieldEditor
     /// </summary>
     public virtual void Synchronize()
     {
+        if (TextControl != null)
+        {
+            TextControl.Synchronize();
+            IsChanged |= TextControl.IsChanged;
+            TextControl.IsChanged = false;
+        }
     }
 
     /// <summary>
@@ -126,55 +118,29 @@ internal abstract class PdfPanelFieldEditor
     public abstract void Draw(IPdfCommandProcessor processor);
 
     /// <summary>
-    /// Handles a key press, and returns whether the editor uses the key.
+    /// Handles a key press, and returns whether the editor uses the key. Enter writes the text, if the
+    /// <see cref="TextControl"/> does not use it.
     /// </summary>
-    public virtual bool PressKey(PdfPanelKey key, PdfPanelKeyModifiers modifiers) => false;
-
-    /// <summary>
-    /// Takes <paramref name="text"/> the user entered, and returns whether the user can type into the editor.
-    /// </summary>
-    public virtual bool EnterText(string text) => false;
-
-    /// <summary>
-    /// Selects the text for typing over it, if the user can type into the editor, after the focus moved to it in tab order.
-    /// </summary>
-    public virtual void SelectText()
+    public virtual bool PressKey(PdfPanelKey key, PdfPanelKeyModifiers modifiers)
     {
-    }
+        if (TextControl == null)
+        {
+            return false;
+        }
 
-    /// <summary>
-    /// Selects the whole text.
-    /// </summary>
-    public virtual void SelectAll()
-    {
-    }
+        if (TextControl.PressKey(key, modifiers))
+        {
+            return true;
+        }
 
-    /// <summary>
-    /// Removes <see cref="SelectedText"/>.
-    /// </summary>
-    public virtual void RemoveSelectedText()
-    {
-    }
+        if (key != PdfPanelKey.Enter || modifiers != PdfPanelKeyModifiers.None)
+        {
+            return false;
+        }
 
-    /// <summary>
-    /// Takes <paramref name="text"/> from the clipboard.
-    /// </summary>
-    public virtual void Paste(string text)
-    {
-    }
+        Commit();
 
-    /// <summary>
-    /// Takes back the last change.
-    /// </summary>
-    public virtual void Undo()
-    {
-    }
-
-    /// <summary>
-    /// Makes the last change that was taken back again.
-    /// </summary>
-    public virtual void Redo()
-    {
+        return true;
     }
 
     /// <summary>
@@ -198,10 +164,10 @@ internal abstract class PdfPanelFieldEditor
     }
 
     /// <summary>
-    /// Returns whether <paramref name="point"/> is over the scroll bar of the editor, which does not have the cursor of the
-    /// field.
+    /// Returns whether <paramref name="point"/> is over a part of the editor that has the arrow cursor instead of the cursor of
+    /// the field, such as its scroll bar.
     /// </summary>
-    public virtual bool IsOverScrollBar(in PdfPoint point) => false;
+    public virtual bool HasArrowCursor(in PdfPoint point) => false;
 
     /// <summary>
     /// Returns whether the mouse wheel or a finger at <paramref name="point"/>, over the editor, scrolls it.

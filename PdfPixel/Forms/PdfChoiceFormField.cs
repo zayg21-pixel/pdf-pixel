@@ -51,15 +51,20 @@ public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfStri
     public bool IsListBox => (Flags & PdfFormFieldFlags.Combo) == 0;
 
     /// <summary>
+    /// Gets whether the value can be any text, not only one of the options: the field is an editable combo box.
+    /// </summary>
+    public bool AllowsText => !IsListBox && (Flags & PdfFormFieldFlags.Edit) != 0;
+
+    /// <summary>
     /// Gets whether several options can be selected at once.
     /// </summary>
     public bool AllowsSeveralOptions => IsListBox && (Flags & PdfFormFieldFlags.MultiSelect) != 0;
 
     /// <summary>
-    /// Whether the widgets react to being pressed: those of a combo box do, as it opens. A press on a list box only starts
-    /// editing it.
+    /// Whether the widgets react to being pressed: those of a combo box do, as it opens. A press on a list box or
+    /// an editable combo box only starts editing it.
     /// </summary>
-    internal override bool HasPressedEffect => !IsListBox;
+    internal override bool HasPressedEffect => !IsListBox && !AllowsText;
 
     /// <summary>
     /// Whether the widgets are drawn from the field; an edited one always is, as the appearance streams show the original
@@ -106,7 +111,7 @@ public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfStri
     /// <param name="text">The new text; empty for no value.</param>
     public void SetText(in PdfString text)
     {
-        if (IsListBox || (Flags & PdfFormFieldFlags.Edit) == 0)
+        if (!AllowsText)
         {
             throw new InvalidOperationException("The field is not an editable combo box.");
         }
