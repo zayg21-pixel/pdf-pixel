@@ -1,3 +1,4 @@
+using PdfPixel.Memory;
 using PdfPixel.Streams;
 using System;
 using System.IO;
@@ -72,4 +73,9 @@ public class PdfObject
     /// Gets the self-contained stream source for this object, created lazily on first access.
     /// </summary>
     public PdfObjectStream Stream => _stream ??= PdfObjectStream.FromPdfObject(this);
+
+    /// <summary>
+    /// Returns the text of a text string or a text stream, or <see langword="null"/> when the object is neither.
+    /// </summary>
+    public PdfString? GetText() => HasStream ? Stream.DecodeAsString((int)PdfMemoryCategory.Resources) : Value.AsString();
 }

@@ -3,12 +3,21 @@ namespace PdfPixel.Text.Layout;
 /// <summary>
 /// Which place of the text after a tab, up to the next tab or the end of the line, is put at the tab stop.
 /// </summary>
-internal enum PdfTextTabAlignment
+public enum PdfTextTabAlignment
 {
+    /// <summary>
+    /// The left edge.
+    /// </summary>
     Left,
 
+    /// <summary>
+    /// The center.
+    /// </summary>
     Centered,
 
+    /// <summary>
+    /// The right edge.
+    /// </summary>
     Right,
 
     /// <summary>

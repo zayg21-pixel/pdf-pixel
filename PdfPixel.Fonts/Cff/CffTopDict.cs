@@ -39,6 +39,16 @@ public class CffTopDict
     public float? ItalicAngle { get; set; }
 
     /// <summary>
+    /// Gets or sets the height of the middle of the underline in design units. Feeds PdfFontMetrics.
+    /// </summary>
+    public float? UnderlinePosition { get; set; }
+
+    /// <summary>
+    /// Gets or sets the thickness of the underline in design units. Feeds PdfFontMetrics.
+    /// </summary>
+    public float? UnderlineThickness { get; set; }
+
+    /// <summary>
     /// Gets or sets the paint type (0 = filled, 2 = stroked).
     /// </summary>
     public int? PaintType { get; set; }

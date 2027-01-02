@@ -56,6 +56,27 @@ public sealed class PdfFontMetrics
     public float XHeight { get; set; }
 
     /// <summary>
+    /// Height of the middle of the underline, negative below the baseline, in em-relative units, or null when the font
+    /// states none.
+    /// </summary>
+    public float? UnderlinePosition { get; set; }
+
+    /// <summary>
+    /// Thickness of the underline, in em-relative units, or null when the font states none.
+    /// </summary>
+    public float? UnderlineThickness { get; set; }
+
+    /// <summary>
+    /// Height of the middle of the line through struck out text, in em-relative units, or null when the font states none.
+    /// </summary>
+    public float? StrikeoutPosition { get; set; }
+
+    /// <summary>
+    /// Thickness of the line through struck out text, in em-relative units, or null when the font states none.
+    /// </summary>
+    public float? StrikeoutThickness { get; set; }
+
+    /// <summary>
     /// Italic angle of the font, in degrees counter-clockwise from vertical.
     /// </summary>
     public float ItalicAngle { get; set; }

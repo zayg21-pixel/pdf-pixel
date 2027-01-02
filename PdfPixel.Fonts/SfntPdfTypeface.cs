@@ -282,7 +282,7 @@ public sealed class SfntPdfTypeface : IPdfTypeface
         float italicAngle = post?.ItalicAngle ?? 0f;
         ushort fsSelection = os2?.FsSelection ?? 0;
 
-        return new PdfFontMetrics
+        PdfFontMetrics metrics = new()
         {
             FontName = ResolveFontName(font.Name),
             FamilyName = ResolveFamilyName(font.Name),
@@ -301,6 +301,21 @@ public sealed class SfntPdfTypeface : IPdfTypeface
             IsItalic = italicAngle != 0f || (fsSelection & 0x0001) != 0, // OS/2 fsSelection bit 0: ITALIC
             Panose = os2?.Panose
         };
+
+        // "post" and "OS/2" give the top of these lines.
+        if (post?.UnderlineThickness > 0)
+        {
+            metrics.UnderlinePosition = (post.UnderlinePosition - (post.UnderlineThickness / 2f)) / unitsPerEm;
+            metrics.UnderlineThickness = post.UnderlineThickness / unitsPerEm;
+        }
+
+        if (os2?.YStrikeoutSize > 0)
+        {
+            metrics.StrikeoutPosition = (os2.YStrikeoutPosition - (os2.YStrikeoutSize / 2f)) / unitsPerEm;
+            metrics.StrikeoutThickness = os2.YStrikeoutSize / unitsPerEm;
+        }
+
+        return metrics;
     }
 
     private static (float Ascent, float Descent) ResolveVerticalExtents(SfntOs2? os2, SfntHhea? hhea, SfntHead head)

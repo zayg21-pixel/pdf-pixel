@@ -181,6 +181,16 @@ public sealed class PdfObjectStream
     }
 
     /// <summary>
+    /// Decodes the stream and returns the decoded bytes as a string. They are decoded in the document's memory pool for
+    /// <paramref name="category"/>.
+    /// </summary>
+    public PdfString DecodeAsString(int category)
+    {
+        using PdfMemoryBlock block = DecodeAsMemory(category);
+        return new PdfString(block.Span.ToArray());
+    }
+
+    /// <summary>
     /// Decodes the stream, appending the decoded bytes to <paramref name="writer"/>.
     /// </summary>
     internal void DecodeInto(PdfMemoryBlockWriter writer, IPdfExecutionObserver? observer)

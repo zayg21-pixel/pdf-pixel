@@ -1,6 +1,6 @@
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
-using PdfPixel.Text;
+using PdfPixel.Text.RichText;
 using System;
 
 namespace PdfPixel.Annotations;
@@ -24,8 +24,8 @@ public abstract class PdfMarkupAnnotation : PdfAnnotation
             throw new ArgumentNullException(nameof(annotationObject));
         }
 
-        RichContents = annotationObject.Dictionary.GetString(PdfTokens.RichContentsKey);
-        Contents = base.Contents ?? PdfRichTextContentParser.ExtractPlainText(RichContents);
+        RichContents = PdfRichTextReader.ReadEntry(annotationObject.Dictionary, PdfTokens.RichContentsKey);
+        Contents = base.Contents ?? RichContents?.Text.EncodePdfString();
 
         Title = annotationObject.Dictionary.GetString(PdfTokens.TitleKey);
         Subject = annotationObject.Dictionary.GetString(PdfTokens.SubjectKey);
@@ -42,10 +42,9 @@ public abstract class PdfMarkupAnnotation : PdfAnnotation
     public override PdfString? Contents { get; }
 
     /// <summary>
-    /// Gets the annotation's rich text contents (the RC entry), an XHTML-subset
-    /// markup representation of <see cref="PdfAnnotation.Contents"/>.
+    /// Gets the annotation's contents with styles (the RC entry).
     /// </summary>
-    public PdfString? RichContents { get; }
+    public PdfRichText? RichContents { get; }
 
     /// <summary>
     /// Gets the annotation title/author.

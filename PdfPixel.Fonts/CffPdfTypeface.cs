@@ -11,6 +11,10 @@ namespace PdfPixel.Fonts;
 /// </summary>
 public sealed class CffPdfTypeface : IPdfTypeface
 {
+    // Default values of the Top DICT operators.
+    private const float DefaultUnderlinePosition = -100f;
+    private const float DefaultUnderlineThickness = 50f;
+
     private static readonly CffCharStringEvaluator PathEvaluator = new(NullLogger<CffCharStringEvaluator>.Instance);
 
     private readonly CffFont _font;
@@ -108,6 +112,8 @@ public sealed class CffPdfTypeface : IPdfTypeface
         {
             FontName = font.Name,
             UnitsPerEm = unitsPerEm,
+            UnderlinePosition = (font.Dict.TopDict.UnderlinePosition ?? DefaultUnderlinePosition) / unitsPerEm,
+            UnderlineThickness = (font.Dict.TopDict.UnderlineThickness ?? DefaultUnderlineThickness) / unitsPerEm,
             ItalicAngle = italicAngle,
             IsItalic = italicAngle != 0f
         };

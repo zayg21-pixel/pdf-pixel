@@ -1,11 +1,10 @@
 using PdfPixel.Annotations;
 using PdfPixel.Commands;
 using PdfPixel.Forms.Rendering;
-using PdfPixel.Memory;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Rendering;
-using PdfPixel.Text;
+using PdfPixel.Text.RichText;
 
 namespace PdfPixel.Forms;
 
@@ -14,10 +13,34 @@ namespace PdfPixel.Forms;
 /// </summary>
 public sealed class PdfTextFormField : PdfValueFormField<PdfString?>
 {
+    private readonly PdfRichText? _originalRichValue;
+
     internal PdfTextFormField(in PdfReference reference, PdfDictionary dictionary, PdfFormField? parent, PdfFormFieldAttributes attributes)
-        : base(reference, dictionary, parent, attributes, ReadValue(dictionary, attributes), ReadText(attributes.DefaultValue))
+        : this(reference, dictionary, parent, attributes, PdfRichTextReader.ReadEntry(dictionary, PdfTokens.RichValueKey))
     {
     }
+
+    private PdfTextFormField(
+        in PdfReference reference,
+        PdfDictionary dictionary,
+        PdfFormField? parent,
+        PdfFormFieldAttributes attributes,
+        PdfRichText? richValue)
+        : base(
+            reference,
+            dictionary,
+            parent,
+            attributes,
+            attributes.Value?.GetText() ?? richValue?.Text.EncodePdfString(),
+            attributes.DefaultValue?.GetText())
+    {
+        _originalRichValue = richValue;
+    }
+
+    /// <summary>
+    /// Gets the value with styles (/RV), or <see langword="null"/> when the field has none or is edited.
+    /// </summary>
+    public PdfRichText? RichValue => IsEdited ? null : _originalRichValue;
 
     /// <summary>
     /// Gets the maximum length of the text in characters (/MaxLen), or <see langword="null"/> when unlimited.
@@ -73,31 +96,5 @@ public sealed class PdfTextFormField : PdfValueFormField<PdfString?>
         IPdfExecutionObserver observer)
     {
         PdfTextFieldRenderer.Render(processor, widget, this, renderingParameters, observer);
-    }
-
-    /// <summary>
-    /// Returns the value (/V), or the plain text of the rich text value (/RV) when there is none.
-    /// </summary>
-    private static PdfString? ReadValue(PdfDictionary dictionary, PdfFormFieldAttributes attributes)
-    {
-        PdfString? value = ReadText(attributes.Value);
-
-        if (value != null)
-        {
-            return value;
-        }
-
-        return PdfRichTextContentParser.ExtractPlainText(ReadText(dictionary.GetObject(PdfTokens.RichValueKey)));
-    }
-
-    private static PdfString? ReadText(PdfObject? valueObject)
-    {
-        if (valueObject?.HasStream == true)
-        {
-            using PdfMemoryBlock textBlock = valueObject.Stream.DecodeAsMemory((int)PdfMemoryCategory.Resources);
-            return new PdfString(textBlock.Span.ToArray());
-        }
-
-        return valueObject?.Value.AsString();
     }
 }

@@ -123,6 +123,16 @@ public class CffTopDictReader
                     result.ItalicAngle = operands.LastAsFloat();
                     break;
                 }
+            case CffConstants.TopDictEscapedOperatorUnderlinePosition:
+                {
+                    result.UnderlinePosition = operands.LastAsFloat();
+                    break;
+                }
+            case CffConstants.TopDictEscapedOperatorUnderlineThickness:
+                {
+                    result.UnderlineThickness = operands.LastAsFloat();
+                    break;
+                }
             case CffConstants.TopDictEscapedOperatorPaintType:
                 {
                     result.PaintType = operands.LastAsInt();

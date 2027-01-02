@@ -42,6 +42,8 @@ internal static class CffConstants
 
     // CFF Top DICT operator codes (escaped, 12 xx)
     public const byte TopDictEscapedOperatorItalicAngle = 2;
+    public const byte TopDictEscapedOperatorUnderlinePosition = 3;
+    public const byte TopDictEscapedOperatorUnderlineThickness = 4;
     public const byte TopDictEscapedOperatorPaintType = 5;
     public const byte TopDictEscapedOperatorCharstringType = 6;
     public const byte TopDictEscapedOperatorFontMatrix = 7;
