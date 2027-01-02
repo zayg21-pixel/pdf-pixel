@@ -18,6 +18,7 @@ internal sealed class PdfPanelListBox
 {
     private readonly PdfFieldBox _box;
     private readonly PdfFieldOptionRows _rows;
+    private readonly PdfPanelScrollBar _scrollBar;
     private readonly int _optionCount;
     private readonly bool _allowsSeveralOptions;
     private int? _anchorIndex;
@@ -27,6 +28,7 @@ internal sealed class PdfPanelListBox
     /// <summary>
     /// Initializes a list of <paramref name="options"/>.
     /// </summary>
+    /// <param name="space">The space of the field the list belongs to.</param>
     /// <param name="box">The box around the list.</param>
     /// <param name="style">The style of the text.</param>
     /// <param name="options">The options, in order.</param>
@@ -34,6 +36,7 @@ internal sealed class PdfPanelListBox
     /// <param name="selectedIndices">The indices of the options selected at first, in ascending order.</param>
     /// <param name="topIndex">The index of the option visible first.</param>
     public PdfPanelListBox(
+        PdfPanelFieldSpace space,
         PdfFieldBox box,
         PdfFieldTextStyle style,
         IReadOnlyList<PdfChoiceFormFieldOption> options,
@@ -43,6 +46,7 @@ internal sealed class PdfPanelListBox
     {
         _box = box;
         _rows = new PdfFieldOptionRows(style, options, box.ContentBox);
+        _scrollBar = new PdfPanelScrollBar(space, box.ContentBox);
         _optionCount = options.Count;
         _allowsSeveralOptions = allowsSeveralOptions;
         SelectedIndices = selectedIndices;
@@ -71,21 +75,33 @@ internal sealed class PdfPanelListBox
     public bool CanScroll => _rows.MaximumTopIndex > 0;
 
     /// <summary>
-    /// Returns the index of the option at <paramref name="point"/>, or <see langword="null"/> when there is none.
+    /// Returns the index of the option at <paramref name="point"/>, or <see langword="null"/> when there is none or the
+    /// scroll bar is over it.
     /// </summary>
-    public int? GetOptionAt(in PdfPoint point) => _rows.GetOptionAt(point, TopIndex);
+    public int? GetOptionAt(in PdfPoint point)
+    {
+        if (IsOverScrollBar(point))
+        {
+            return null;
+        }
+
+        return _rows.GetOptionAt(point, TopIndex);
+    }
 
     /// <summary>
     /// Selects the option at <paramref name="point"/> as a click with <paramref name="modifiers"/> held does: Shift
     /// selects up to it, and Control adds or removes it.
     /// </summary>
-    public void Click(in PdfPoint point, PdfPanelKeyModifiers modifiers)
+    /// <param name="point">The point.</param>
+    /// <param name="modifiers">The modifiers held.</param>
+    /// <returns><see langword="false"/> when there is no option at the point.</returns>
+    public bool Click(in PdfPoint point, PdfPanelKeyModifiers modifiers)
     {
         int? index = GetOptionAt(point);
 
         if (index == null)
         {
-            return;
+            return false;
         }
 
         if (_allowsSeveralOptions && (modifiers & PdfPanelKeyModifiers.Shift) != 0)
@@ -99,6 +115,46 @@ internal sealed class PdfPanelListBox
         else
         {
             Select(index.Value);
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Selects the option a drag reached at <paramref name="point"/>, or the options up to it when the list allows several.
+    /// Above and below the box, it is the next option out of view, which scrolls into it.
+    /// </summary>
+    public void DragTo(in PdfPoint point)
+    {
+        PdfRectangle area = _box.ContentBox;
+        int lastIndex = _optionCount - 1;
+        int index;
+
+        if (point.Y > area.Bottom)
+        {
+            index = Math.Max(TopIndex - 1, 0);
+        }
+        else if (point.Y < area.Top)
+        {
+            index = Math.Min(TopIndex + _rows.WholeRowCount, lastIndex);
+        }
+        else
+        {
+            index = _rows.GetOptionAt(new PdfPoint(area.MidX, point.Y), TopIndex) ?? lastIndex;
+        }
+
+        if (_allowsSeveralOptions)
+        {
+            SelectTo(index);
+        }
+        else
+        {
+            Select(index);
+        }
+
+        if (point.Y > area.Bottom || point.Y < area.Top)
+        {
+            ScrollIntoView(index);
         }
     }
 
@@ -176,12 +232,42 @@ internal sealed class PdfPanelListBox
     }
 
     /// <summary>
+    /// Returns whether <paramref name="point"/> is over the scroll bar.
+    /// </summary>
+    public bool IsOverScrollBar(in PdfPoint point) => CanScroll && _scrollBar.Contains(point);
+
+    /// <summary>
+    /// Takes hold of the scroll bar at <paramref name="point"/>, and returns whether it is there. Next to its thumb, the list
+    /// scrolls to the point.
+    /// </summary>
+    public bool GrabScrollBar(in PdfPoint point)
+    {
+        if (!IsOverScrollBar(point))
+        {
+            return false;
+        }
+
+        _scrollBar.Grab(point, GetScrollPosition(), GetVisibleFraction());
+        DragScrollBar(point);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Scrolls to where the scroll bar is dragged to with <paramref name="point"/>, by whole rows.
+    /// </summary>
+    public void DragScrollBar(in PdfPoint point)
+    {
+        TopIndex = (int)Math.Round(_scrollBar.GetPosition(point, GetVisibleFraction()) * _rows.MaximumTopIndex);
+        _remainingDistance = 0f;
+    }
+
+    /// <summary>
     /// Draws the box with the list and, when it can scroll, a scroll bar.
     /// </summary>
     /// <param name="processor">The command processor to emit commands to.</param>
     /// <param name="pressedIndex">The index of the option that looks pressed, or <see langword="null"/> for none.</param>
-    /// <param name="unit">One point at a zoom of 100%.</param>
-    public void Draw(IPdfCommandProcessor processor, int? pressedIndex, float unit)
+    public void Draw(IPdfCommandProcessor processor, int? pressedIndex)
     {
         _box.Draw(processor, PdfAnnotationVisualStateKind.Normal);
 
@@ -197,14 +283,15 @@ internal sealed class PdfPanelListBox
 
         if (CanScroll)
         {
-            float position = Math.Max(0f, Math.Min((float)TopIndex / _rows.MaximumTopIndex, 1f));
-            float visibleFraction = (float)_rows.WholeRowCount / _optionCount;
-
-            PdfPanelScrollBar.Draw(processor, _box.ContentBox, position, visibleFraction, unit);
+            _scrollBar.Draw(processor, GetScrollPosition(), GetVisibleFraction());
         }
 
         processor.Process(RestoreStateCommand.Instance);
     }
+
+    private float GetScrollPosition() => Math.Max(0f, Math.Min((float)TopIndex / _rows.MaximumTopIndex, 1f));
+
+    private float GetVisibleFraction() => (float)_rows.WholeRowCount / _optionCount;
 
     private void Select(int index)
     {

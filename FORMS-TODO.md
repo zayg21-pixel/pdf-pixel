@@ -11,9 +11,6 @@ no edit state, and the page can be scrolled while a field is edited.
 1. Editable values on the fields
    - Check separate fields with the same full name: they share one value (12.7.4.2), but editing one does not change the
      others
-   - List box: a drag selects the options it passes, and a press that moves a little selects as a click does; now a drag in
-     a focused list box does nothing
-   - List box: a click on the scroll bar selects the option under it
 2. Text field, in sections
    1. Whole words: double-click selects one, Ctrl+Left and Ctrl+Right move by one, with Shift they select; Ctrl+Home
       and Ctrl+End go to the start and the end of the text

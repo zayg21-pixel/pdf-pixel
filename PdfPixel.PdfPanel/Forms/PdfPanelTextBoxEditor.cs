@@ -19,6 +19,7 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
     private string _originalText;
     private PdfString? _originalValue;
     private bool _isCaretOutdated = true;
+    private bool _isDraggingScrollBar;
     private PdfRectangle? _shownCaret;
 
     /// <summary>
@@ -33,7 +34,7 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
         : base(context, widget)
     {
         _field = field;
-        _textBox = new PdfPanelTextBox(box, style, field, field.Value?.DecodePdfString() ?? string.Empty);
+        _textBox = new PdfPanelTextBox(Space, box, style, field, field.Value?.DecodePdfString() ?? string.Empty);
         _originalText = _textBox.Text;
         _originalValue = field.Value;
     }
@@ -43,6 +44,9 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
 
     /// <inheritdoc />
     public override bool IsTextEditor => true;
+
+    /// <inheritdoc />
+    public override PdfPanelCursor DragCursor => _isDraggingScrollBar ? PdfPanelCursor.Arrow : PdfPanelCursor.IBeam;
 
     /// <inheritdoc />
     public override string SelectedText => _textBox.SelectedText;
@@ -71,9 +75,9 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
             return;
         }
 
-        PdfMatrix uprightToPage = GetUprightToPageMatrix();
-        PdfPoint start = uprightToPage.MapPoint(new PdfPoint(bounds.Value.Left, bounds.Value.Top));
-        PdfPoint end = uprightToPage.MapPoint(new PdfPoint(bounds.Value.Left, bounds.Value.Bottom));
+        PdfMatrix spaceToPage = Space.ToPageMatrix;
+        PdfPoint start = spaceToPage.MapPoint(new PdfPoint(bounds.Value.Left, bounds.Value.Top));
+        PdfPoint end = spaceToPage.MapPoint(new PdfPoint(bounds.Value.Left, bounds.Value.Bottom));
         PdfRectangle caret = new(start.X, start.Y, end.X, end.Y);
 
         if (_isCaretOutdated || caret != _shownCaret)
@@ -85,7 +89,7 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
     }
 
     /// <inheritdoc />
-    public override void Draw(IPdfCommandProcessor processor, float unit) => _textBox.Draw(processor, Context.Text.SelectionPaint, unit);
+    public override void Draw(IPdfCommandProcessor processor) => _textBox.Draw(processor, Context.Text.SelectionPaint);
 
     /// <inheritdoc />
     public override bool PressKey(PdfPanelKey key, PdfPanelKeyModifiers modifiers)
@@ -225,30 +229,36 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
     }
 
     /// <inheritdoc />
-    public override void Click(in PdfPanelPointerPosition position, PdfPanelKeyModifiers modifiers)
-        => MoveTo(position, extendsSelection: (modifiers & PdfPanelKeyModifiers.Shift) != 0);
+    public override void Click(in PdfPoint point, PdfPanelKeyModifiers modifiers)
+        => Press(point, modifiers);
 
     /// <inheritdoc />
-    public override void StartDrag(PdfPanelDragEventArgs args, PdfPanelKeyModifiers modifiers)
+    public override void StartDrag(in PdfPoint point, PdfPanelKeyModifiers modifiers) => _isDraggingScrollBar = Press(point, modifiers);
+
+    /// <inheritdoc />
+    public override void Drag(in PdfPoint point)
     {
-        MoveTo(args.StartPosition, extendsSelection: (modifiers & PdfPanelKeyModifiers.Shift) != 0);
-        Drag(args);
+        if (_isDraggingScrollBar)
+        {
+            _textBox.DragScrollBar(point);
+            IsChanged = true;
+        }
+        else
+        {
+            MoveTo(point, extendsSelection: true);
+        }
     }
 
     /// <inheritdoc />
-    public override void Drag(PdfPanelDragEventArgs args)
-    {
-        MoveTo(args.Position, extendsSelection: true);
-        args.Cursor = PdfPanelCursor.IBeam;
-    }
+    public override bool IsOverScrollBar(in PdfPoint point) => _textBox.IsOverScrollBar(point);
 
     /// <inheritdoc />
-    public override bool CanScrollAt(in PdfPanelPointerPosition position) => _textBox.CanScroll && Contains(position);
+    public override bool CanScrollAt(in PdfPoint point) => _textBox.CanScroll;
 
     /// <inheritdoc />
-    public override void Scroll(float distance, PdfPanelPointerPosition? pointerPosition)
+    public override void Scroll(float distance, PdfPoint? pointerPoint)
     {
-        _textBox.ScrollBy(GetUprightDistance(distance));
+        _textBox.ScrollBy(distance);
         IsChanged = true;
     }
 
@@ -260,15 +270,27 @@ internal sealed class PdfPanelTextBoxEditor : PdfPanelFieldEditor
         _originalValue = _field.Value;
     }
 
-    private void MoveTo(in PdfPanelPointerPosition position, bool extendsSelection)
+    /// <summary>
+    /// Takes hold of the scroll bar at <paramref name="point"/> or moves the caret there, and returns whether it is the
+    /// scroll bar.
+    /// </summary>
+    private bool Press(in PdfPoint point, PdfPanelKeyModifiers modifiers)
     {
-        PdfPoint? point = GetUprightPoint(position);
-
-        if (point != null)
+        if (_textBox.GrabScrollBar(point))
         {
-            _textBox.MoveTo(point.Value, extendsSelection);
-            Update();
+            IsChanged = true;
+            return true;
         }
+
+        MoveTo(point, extendsSelection: (modifiers & PdfPanelKeyModifiers.Shift) != 0);
+
+        return false;
+    }
+
+    private void MoveTo(in PdfPoint point, bool extendsSelection)
+    {
+        _textBox.MoveTo(point, extendsSelection);
+        Update();
     }
 
     private void Update()

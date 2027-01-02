@@ -55,8 +55,11 @@ public sealed class PdfChoiceFormField : PdfValueFormField<IReadOnlyList<PdfStri
     /// </summary>
     public bool AllowsSeveralOptions => IsListBox && (Flags & PdfFormFieldFlags.MultiSelect) != 0;
 
-    /// <inheritdoc />
-    internal override bool HasPressedEffect => true;
+    /// <summary>
+    /// Whether the widgets react to being pressed: those of a combo box do, as it opens. A press on a list box only starts
+    /// editing it.
+    /// </summary>
+    internal override bool HasPressedEffect => !IsListBox;
 
     /// <summary>
     /// Whether the widgets are drawn from the field; an edited one always is, as the appearance streams show the original

@@ -241,7 +241,7 @@ public sealed class PdfPanelAnnotations
 
         ActiveAnnotation = annotation;
         annotation.PanelAnnotation.PointerState = GetPointerState();
-        annotation.PanelAnnotation.IsPointerOverContent = IsOverContent(annotation, args);
+        annotation.PanelAnnotation.IsPointerOverContent = IsOverContent(annotation, args.Position);
         args.IsHandled = true;
         args.Cursor = annotation.PageAnnotation.Content.GetCursor();
     }
@@ -269,14 +269,13 @@ public sealed class PdfPanelAnnotations
     }
 
     /// <summary>
-    /// Returns whether the pointer of <paramref name="args"/> is over <paramref name="annotation"/> itself rather than its
-    /// bubble.
+    /// Returns whether <paramref name="position"/> is over <paramref name="annotation"/> itself rather than its bubble.
     /// </summary>
-    private bool IsOverContent(PdfAnnotationPopup annotation, PdfPanelPointerEventArgs args)
+    internal bool IsOverContent(PdfAnnotationPopup annotation, in PdfPanelPointerPosition position)
     {
-        PdfPanelPagePoint? pagePoint = args.Position.PagePoint;
+        PdfPanelPagePoint? pagePoint = position.PagePoint;
 
-        if (pagePoint == null)
+        if (pagePoint == null || pagePoint.Value.PageNumber != annotation.PageAnnotation.Page.PageNumber)
         {
             return false;
         }

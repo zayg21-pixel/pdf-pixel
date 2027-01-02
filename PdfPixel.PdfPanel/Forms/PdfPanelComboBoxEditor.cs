@@ -24,6 +24,7 @@ internal sealed class PdfPanelComboBoxEditor : PdfPanelFieldEditor
     private IReadOnlyList<int>? _chosenIndices;
     private PdfAnnotationVisualStateKind _visualState;
     private int? _pressedIndex;
+    private bool _isDraggingScrollBar;
 
     /// <summary>
     /// Initializes the editor of <paramref name="field"/>, which opens <paramref name="dropDown"/>.
@@ -76,7 +77,7 @@ internal sealed class PdfPanelComboBoxEditor : PdfPanelFieldEditor
     }
 
     /// <inheritdoc />
-    public override void Draw(IPdfCommandProcessor processor, float unit)
+    public override void Draw(IPdfCommandProcessor processor)
     {
         _box.Draw(processor, _visualState);
 
@@ -86,11 +87,8 @@ internal sealed class PdfPanelComboBoxEditor : PdfPanelFieldEditor
         _content.DrawValue(processor, _field);
         processor.Process(RestoreStateCommand.Instance);
 
-        _dropDown.Draw(processor, _pressedIndex, unit);
+        _dropDown.Draw(processor, _pressedIndex);
     }
-
-    /// <inheritdoc />
-    public override bool Contains(in PdfPanelPointerPosition position) => _dropDown.Contains(position) || base.Contains(position);
 
     /// <inheritdoc />
     public override bool PressKey(PdfPanelKey key, PdfPanelKeyModifiers modifiers)
@@ -122,7 +120,7 @@ internal sealed class PdfPanelComboBoxEditor : PdfPanelFieldEditor
     }
 
     /// <inheritdoc />
-    public override void Click(in PdfPanelPointerPosition position, PdfPanelKeyModifiers modifiers)
+    public override void Click(in PdfPoint point, PdfPanelKeyModifiers modifiers)
     {
         if (_dropDown.ListBox != null)
         {
@@ -135,17 +133,31 @@ internal sealed class PdfPanelComboBoxEditor : PdfPanelFieldEditor
     }
 
     /// <inheritdoc />
-    public override bool CanScrollAt(in PdfPanelPointerPosition position) => _dropDown.ListBox?.CanScroll == true && _dropDown.Contains(position);
+    public override void StartDrag(in PdfPoint point, PdfPanelKeyModifiers modifiers)
+        => _isDraggingScrollBar = _dropDown.ListBox?.GrabScrollBar(point) == true;
 
     /// <inheritdoc />
-    public override void Scroll(float distance, PdfPanelPointerPosition? pointerPosition)
+    public override void Drag(in PdfPoint point)
     {
-        _dropDown.ListBox?.ScrollBy(GetUprightDistance(distance));
+        if (_isDraggingScrollBar)
+        {
+            _dropDown.ListBox?.DragScrollBar(point);
+            IsChanged = true;
+        }
+    }
+
+    /// <inheritdoc />
+    public override bool CanScrollAt(in PdfPoint point) => _dropDown.ListBox?.CanScroll == true && _dropDown.Contains(point);
+
+    /// <inheritdoc />
+    public override void Scroll(float distance, PdfPoint? pointerPoint)
+    {
+        _dropDown.ListBox?.ScrollBy(distance);
         IsChanged = true;
 
-        if (pointerPosition != null)
+        if (pointerPoint != null)
         {
-            _dropDown.SelectAt(pointerPosition.Value);
+            _dropDown.SelectAt(pointerPoint.Value);
         }
     }
 
@@ -159,7 +171,7 @@ internal sealed class PdfPanelComboBoxEditor : PdfPanelFieldEditor
         }
     }
 
-    private bool Open() => _dropDown.Open(Widget, _field, _style);
+    private bool Open() => _dropDown.Open(Space, _field, _style);
 
     /// <summary>
     /// Selects the next or previous option of the open list, or opens it, and returns whether it did either.

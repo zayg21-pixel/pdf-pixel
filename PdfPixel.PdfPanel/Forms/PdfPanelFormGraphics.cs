@@ -95,8 +95,8 @@ internal sealed class PdfPanelFormGraphics
             _graphics.SetRecording(
                 widget.PageAnnotation.Page.PageNumber,
                 PdfPanelGraphicsLayer.Forms,
-                CreateRecording(widget, editor, frame, unit),
-                GetDrawnArea(widget, editor, frame, unit));
+                CreateRecording(editor, frame, unit),
+                GetDrawnArea(editor, frame, unit));
         }
 
         _drawnWidget = widget;
@@ -120,34 +120,30 @@ internal sealed class PdfPanelFormGraphics
     /// <summary>
     /// Returns the area of the page the frame and the editor are drawn in.
     /// </summary>
-    private PdfRectangle GetDrawnArea(PdfAnnotationPopup widget, PdfPanelFieldEditor? editor, in PdfRectangle frame, float unit)
+    private PdfRectangle GetDrawnArea(PdfPanelFieldEditor? editor, in PdfRectangle frame, float unit)
     {
         PdfRectangle area = frame;
 
         if (editor?.OuterBounds != null)
         {
-            PdfMatrix uprightToPage = widget.GetUprightToPageMatrix(_context.Scale, _context.ReferenceScale);
-            area = PdfRectangle.Union(area, uprightToPage.MapRect(editor.OuterBounds.Value));
+            area = PdfRectangle.Union(area, editor.Space.ToPageMatrix.MapRect(editor.OuterBounds.Value));
         }
 
         return area.Inflate(DrawnAreaMargin * unit);
     }
 
-    private PdfCommandRecorder CreateRecording(PdfAnnotationPopup widget, PdfPanelFieldEditor? editor, in PdfRectangle frame, float unit)
+    private PdfCommandRecorder CreateRecording(PdfPanelFieldEditor? editor, in PdfRectangle frame, float unit)
     {
         PdfCommandRecorder recorder = new();
 
         if (editor != null)
         {
-            PdfMatrix uprightToPage = widget.GetUprightToPageMatrix(_context.Scale, _context.ReferenceScale);
-            float editorUnit = unit / uprightToPage.GetAxisLengths().Height;
-
             recorder.Process(SaveStateCommand.Instance);
-            recorder.Process(new ConcatMatrixCommand(uprightToPage));
+            recorder.Process(new ConcatMatrixCommand(editor.Space.ToPageMatrix));
 
             lock (_context.Document.DocumentLocker)
             {
-                editor.Draw(recorder, editorUnit);
+                editor.Draw(recorder);
             }
 
             recorder.Process(RestoreStateCommand.Instance);

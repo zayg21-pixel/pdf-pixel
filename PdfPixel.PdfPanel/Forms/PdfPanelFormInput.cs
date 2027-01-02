@@ -1,5 +1,6 @@
 using PdfPixel.Annotations;
 using PdfPixel.Forms;
+using PdfPixel.Geometry;
 using PdfPixel.PdfPanel.Annotations;
 using PdfPixel.PdfPanel.Input;
 using System;
@@ -21,7 +22,7 @@ internal sealed class PdfPanelFormInput
 
     /// <summary>
     /// Subscribes <paramref name="forms"/> to the given input, after <paramref name="annotations"/>, whose clicks it
-    /// handles.
+    /// handles and whose cursor it replaces.
     /// </summary>
     public PdfPanelFormInput(PdfPanelContext context, PdfPanelInput input, PdfPanelAnnotations annotations, PdfPanelForms forms)
     {
@@ -30,6 +31,7 @@ internal sealed class PdfPanelFormInput
         _annotations = annotations;
         _forms = forms;
 
+        _input.PointerMoved += OnPointerMoved;
         _input.PointerClicked += OnPointerClicked;
         _input.DragStarted += OnDragStarted;
         _input.DragMoved += OnDragMoved;
@@ -47,6 +49,7 @@ internal sealed class PdfPanelFormInput
     /// </summary>
     public void Dispose()
     {
+        _input.PointerMoved -= OnPointerMoved;
         _input.PointerClicked -= OnPointerClicked;
         _input.DragStarted -= OnDragStarted;
         _input.DragMoved -= OnDragMoved;
@@ -57,6 +60,16 @@ internal sealed class PdfPanelFormInput
         _context.Touch.PanStarted -= OnPanStarted;
         _context.Touch.PanMoved -= OnPanMoved;
         _context.Touch.PanEnded -= OnPanEnded;
+    }
+
+    private void OnPointerMoved(object? sender, PdfPanelPointerEventArgs args)
+    {
+        PdfPoint? point = GetPointInEditor(args.Position);
+
+        if (point != null && _forms.Editor?.IsOverScrollBar(point.Value) == true)
+        {
+            args.Cursor = PdfPanelCursor.Arrow;
+        }
     }
 
     private void OnPointerClicked(object? sender, PdfPanelPointerEventArgs args)
@@ -71,7 +84,12 @@ internal sealed class PdfPanelFormInput
         if (widget != null && widget.CanFocus())
         {
             _forms.Focus(widget);
-            _forms.Editor?.Click(args.Position, _input.PointerModifiers);
+            PdfPoint? point = _forms.Editor?.Space.GetPoint(args.Position);
+
+            if (point != null)
+            {
+                _forms.Editor?.Click(point.Value, _input.PointerModifiers);
+            }
         }
         else
         {
@@ -140,10 +158,12 @@ internal sealed class PdfPanelFormInput
 
         PdfPanelPointerPosition position = _context.ResolvePointerPosition(_input.PointerPosition.Value);
 
-        if (_forms.Editor.CanScrollAt(position))
+        PdfPoint? point = GetPointInEditor(position);
+
+        if (point != null && _forms.Editor.CanScrollAt(point.Value))
         {
             args.IsHandled = true;
-            _forms.Editor.Scroll(args.VerticalDistance, position);
+            _forms.Editor.Scroll(_forms.Editor.Space.GetDistance(args.VerticalDistance), point);
         }
     }
 
@@ -154,16 +174,19 @@ internal sealed class PdfPanelFormInput
             return;
         }
 
-        if (_forms.Editor?.Contains(args.StartPosition) != true)
+        if (GetPointInEditor(args.StartPosition) == null)
         {
             MoveFocusToDrag(args.StartPosition);
         }
 
-        if (_forms.Editor?.Contains(args.StartPosition) == true)
+        PdfPoint? startPoint = GetPointInEditor(args.StartPosition);
+
+        if (_forms.Editor != null && startPoint != null)
         {
             args.IsHandled = true;
             _draggedEditor = _forms.Editor;
-            _forms.Editor.StartDrag(args, _input.PointerModifiers);
+            _forms.Editor.StartDrag(startPoint.Value, _input.PointerModifiers);
+            OnDragMoved(sender, args);
         }
     }
 
@@ -187,10 +210,19 @@ internal sealed class PdfPanelFormInput
 
     private void OnDragMoved(object? sender, PdfPanelDragEventArgs args)
     {
-        if (_draggedEditor != null && _draggedEditor == _forms.Editor)
+        if (_draggedEditor == null || _draggedEditor != _forms.Editor)
         {
-            _draggedEditor.Drag(args);
+            return;
         }
+
+        PdfPoint? point = _draggedEditor.Space.GetPoint(args.Position);
+
+        if (point != null)
+        {
+            _draggedEditor.Drag(point.Value);
+        }
+
+        args.Cursor = _draggedEditor.DragCursor;
     }
 
     private void OnDragEnded(object? sender, PdfPanelDragEventArgs args)
@@ -201,7 +233,8 @@ internal sealed class PdfPanelFormInput
 
     private void OnPanStarted(object? sender, PdfPanelPanEventArgs args)
     {
-        bool scrollsEditor = !args.IsHandled && _forms.Editor?.CanScrollAt(args.Position) == true;
+        PdfPoint? point = GetPointInEditor(args.Position);
+        bool scrollsEditor = !args.IsHandled && point != null && _forms.Editor?.CanScrollAt(point.Value) == true;
         _pannedEditor = scrollsEditor ? _forms.Editor : null;
     }
 
@@ -210,7 +243,7 @@ internal sealed class PdfPanelFormInput
         if (!args.IsHandled && _pannedEditor != null && _pannedEditor == _forms.Editor)
         {
             args.IsHandled = true;
-            _pannedEditor.Scroll(-args.Translation.Y, pointerPosition: null);
+            _pannedEditor.Scroll(_pannedEditor.Space.GetDistance(-args.Translation.Y), pointerPoint: null);
         }
     }
 
@@ -218,6 +251,25 @@ internal sealed class PdfPanelFormInput
     {
         args.IsHandled |= _pannedEditor != null && _pannedEditor == _forms.Editor;
         _pannedEditor = null;
+    }
+
+    /// <summary>
+    /// Returns <paramref name="position"/> in the space of the open editor, or <see langword="null"/> when it is over neither
+    /// the widget nor what the editor draws outside of it.
+    /// </summary>
+    private PdfPoint? GetPointInEditor(in PdfPanelPointerPosition position)
+    {
+        PdfPanelFieldEditor? editor = _forms.Editor;
+        PdfPoint? point = editor?.Space.GetPoint(position);
+
+        if (editor == null || point == null)
+        {
+            return null;
+        }
+
+        bool isOverEditor = editor.OuterBounds?.Contains(point.Value) == true || _annotations.IsOverContent(editor.Space.Widget, position);
+
+        return isOverEditor ? point : null;
     }
 
     /// <summary>

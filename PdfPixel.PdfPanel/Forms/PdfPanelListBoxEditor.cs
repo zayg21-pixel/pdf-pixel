@@ -19,7 +19,9 @@ internal sealed class PdfPanelListBoxEditor : PdfPanelFieldEditor
     private IReadOnlyList<int> _originalSelectedIndices;
     private int _originalTopIndex;
     private int? _pressedIndex;
-    private bool _isShown;
+    private bool _isSelectingByDrag;
+    private bool _isDraggingScrollBar;
+    private PdfPoint? _dragPoint;
 
     /// <summary>
     /// Initializes the editor of <paramref name="field"/>.
@@ -33,7 +35,7 @@ internal sealed class PdfPanelListBoxEditor : PdfPanelFieldEditor
         : base(context, widget)
     {
         _field = field;
-        _listBox = new PdfPanelListBox(box, style, field.Options, field.AllowsSeveralOptions, field.SelectedIndices, field.TopIndex);
+        _listBox = new PdfPanelListBox(Space, box, style, field.Options, field.AllowsSeveralOptions, field.SelectedIndices, field.TopIndex);
         _originalSelectedIndices = field.SelectedIndices;
         _originalTopIndex = field.TopIndex;
     }
@@ -52,11 +54,10 @@ internal sealed class PdfPanelListBoxEditor : PdfPanelFieldEditor
 
         IsChanged |= pressedIndex != _pressedIndex;
         _pressedIndex = pressedIndex;
-        _isShown = true;
     }
 
     /// <inheritdoc />
-    public override void Draw(IPdfCommandProcessor processor, float unit) => _listBox.Draw(processor, _pressedIndex, unit);
+    public override void Draw(IPdfCommandProcessor processor) => _listBox.Draw(processor, _pressedIndex);
 
     /// <inheritdoc />
     public override bool PressKey(PdfPanelKey key, PdfPanelKeyModifiers modifiers)
@@ -73,25 +74,58 @@ internal sealed class PdfPanelListBoxEditor : PdfPanelFieldEditor
     }
 
     /// <inheritdoc />
-    public override void Click(in PdfPanelPointerPosition position, PdfPanelKeyModifiers modifiers)
+    public override void Click(in PdfPoint point, PdfPanelKeyModifiers modifiers)
     {
-        PdfPoint? point = GetUprightPoint(position);
-
-        // The click that opens the editor selects nothing, as in a text field.
-        if (_isShown && point != null)
+        if (_listBox.GrabScrollBar(point))
         {
-            _listBox.Click(point.Value, modifiers);
+            IsChanged = true;
+        }
+        else
+        {
+            SelectAt(point, modifiers);
+        }
+    }
+
+    /// <inheritdoc />
+    public override void StartDrag(in PdfPoint point, PdfPanelKeyModifiers modifiers)
+    {
+        _isDraggingScrollBar = _listBox.GrabScrollBar(point);
+        bool isSelected = !_isDraggingScrollBar && SelectAt(point, modifiers);
+
+        // With Control, the drag only adds or removes the option it starts on, and keeps the others.
+        _isSelectingByDrag = isSelected && (modifiers & PdfPanelKeyModifiers.Control) == 0;
+        _dragPoint = null;
+    }
+
+    /// <inheritdoc />
+    public override void Drag(in PdfPoint point)
+    {
+        if (_isDraggingScrollBar)
+        {
+            _listBox.DragScrollBar(point);
+            IsChanged = true;
+            return;
+        }
+
+        // The end of a drag reports its last point again, which must not scroll further.
+        if (_isSelectingByDrag && _dragPoint != point)
+        {
+            _dragPoint = point;
+            _listBox.DragTo(point);
             IsChanged = true;
         }
     }
 
     /// <inheritdoc />
-    public override bool CanScrollAt(in PdfPanelPointerPosition position) => _listBox.CanScroll && Contains(position);
+    public override bool IsOverScrollBar(in PdfPoint point) => _listBox.IsOverScrollBar(point);
 
     /// <inheritdoc />
-    public override void Scroll(float distance, PdfPanelPointerPosition? pointerPosition)
+    public override bool CanScrollAt(in PdfPoint point) => _listBox.CanScroll;
+
+    /// <inheritdoc />
+    public override void Scroll(float distance, PdfPoint? pointerPoint)
     {
-        _listBox.ScrollBy(GetUprightDistance(distance));
+        _listBox.ScrollBy(distance);
         IsChanged = true;
     }
 
@@ -110,6 +144,21 @@ internal sealed class PdfPanelListBoxEditor : PdfPanelFieldEditor
 
         _originalSelectedIndices = _field.SelectedIndices;
         _originalTopIndex = _field.TopIndex;
+    }
+
+    /// <summary>
+    /// Selects the option at <paramref name="point"/> as a click does, and returns whether there is one.
+    /// </summary>
+    private bool SelectAt(in PdfPoint point, PdfPanelKeyModifiers modifiers)
+    {
+        if (!_listBox.Click(point, modifiers))
+        {
+            return false;
+        }
+
+        IsChanged = true;
+
+        return true;
     }
 
     private bool IsSelectionChanged() => !_listBox.SelectedIndices.SequenceEqual(_originalSelectedIndices);

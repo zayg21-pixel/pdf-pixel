@@ -19,6 +19,7 @@ internal sealed class PdfPanelTextBox
 
     private readonly PdfFieldBox _box;
     private readonly PdfFieldTextContent _content;
+    private readonly PdfPanelScrollBar _scrollBar;
     private readonly int? _maximumLength;
     private readonly bool _acceptsOnlyFittingText;
     private readonly int? _cellCount;
@@ -31,13 +32,14 @@ internal sealed class PdfPanelTextBox
     private float _verticalOffset;
 
     /// <summary>
-    /// Initializes the text box of <paramref name="field"/> in <paramref name="box"/>, with the caret before
-    /// <paramref name="text"/>.
+    /// Initializes the text box of <paramref name="field"/> in <paramref name="box"/>, a part of <paramref name="space"/>,
+    /// with the caret before <paramref name="text"/>.
     /// </summary>
-    public PdfPanelTextBox(PdfFieldBox box, PdfFieldTextStyle style, PdfTextFormField field, string text)
+    public PdfPanelTextBox(PdfPanelFieldSpace space, PdfFieldBox box, PdfFieldTextStyle style, PdfTextFormField field, string text)
     {
         _box = box;
         _content = new PdfFieldTextContent(style, box.ContentBox, field) { Text = text };
+        _scrollBar = new PdfPanelScrollBar(space, box.ContentBox);
         _maximumLength = field.MaximumLength;
         _cellCount = field.CellCount;
         _acceptsOnlyFittingText = (field.Flags & PdfFormFieldFlags.DoNotScroll) != 0;
@@ -260,6 +262,34 @@ internal sealed class PdfPanelTextBox
     public void ScrollBy(float distance) => _verticalOffset = Math.Max(Math.Min(_verticalOffset + distance, GetMaximumVerticalOffset()), 0f);
 
     /// <summary>
+    /// Returns whether <paramref name="point"/> is over the scroll bar.
+    /// </summary>
+    public bool IsOverScrollBar(in PdfPoint point) => CanScroll && _scrollBar.Contains(point);
+
+    /// <summary>
+    /// Takes hold of the scroll bar at <paramref name="point"/>, and returns whether it is there. Next to its thumb, the lines
+    /// scroll to the point.
+    /// </summary>
+    public bool GrabScrollBar(in PdfPoint point)
+    {
+        if (!IsOverScrollBar(point))
+        {
+            return false;
+        }
+
+        _scrollBar.Grab(point, GetScrollPosition(), GetVisibleFraction());
+        DragScrollBar(point);
+
+        return true;
+    }
+
+    /// <summary>
+    /// Scrolls to where the scroll bar is dragged to with <paramref name="point"/>.
+    /// </summary>
+    public void DragScrollBar(in PdfPoint point)
+        => _verticalOffset = _scrollBar.GetPosition(point, GetVisibleFraction()) * GetMaximumVerticalOffset();
+
+    /// <summary>
     /// Returns the visible place of the caret, a rectangle without width, or <see langword="null"/> while text is selected or
     /// the caret is scrolled out of the box.
     /// </summary>
@@ -291,8 +321,7 @@ internal sealed class PdfPanelTextBox
     /// </summary>
     /// <param name="processor">The command processor to emit commands to.</param>
     /// <param name="selectionPaint">The paint drawn over the selection.</param>
-    /// <param name="unit">One point at a zoom of 100%.</param>
-    public void Draw(IPdfCommandProcessor processor, PdfPaint selectionPaint, float unit)
+    public void Draw(IPdfCommandProcessor processor, PdfPaint selectionPaint)
     {
         _box.Draw(processor, PdfAnnotationVisualStateKind.Normal);
 
@@ -319,12 +348,9 @@ internal sealed class PdfPanelTextBox
 
         processor.Process(RestoreStateCommand.Instance);
 
-        float maximumOffset = GetMaximumVerticalOffset();
-
-        if (maximumOffset > 0f)
+        if (CanScroll)
         {
-            float visibleFraction = _content.TextArea.Height / _content.TextBounds.Height;
-            PdfPanelScrollBar.Draw(processor, _box.ContentBox, _verticalOffset / maximumOffset, visibleFraction, unit);
+            _scrollBar.Draw(processor, GetScrollPosition(), GetVisibleFraction());
         }
 
         processor.Process(RestoreStateCommand.Instance);
@@ -398,6 +424,10 @@ internal sealed class PdfPanelTextBox
 
         return _content.GetBounds(start, PdfTextCharacters.GetNextIndex(Text, start) - start)[0];
     }
+
+    private float GetScrollPosition() => _verticalOffset / GetMaximumVerticalOffset();
+
+    private float GetVisibleFraction() => _content.TextArea.Height / _content.TextBounds.Height;
 
     private float GetMaximumVerticalOffset() => IsMultiline ? Math.Max(_content.TextArea.Top - _content.TextBounds.Top, 0f) : 0f;
 }

@@ -8,7 +8,7 @@ namespace PdfPixel.PdfPanel.Forms;
 
 /// <summary>
 /// Edits the field of a focused widget and draws it in place of the annotation. What the user changes stays in the editor
-/// until <see cref="Commit"/>.
+/// until <see cref="Commit"/>. Points and distances are in <see cref="Space"/>.
 /// </summary>
 internal abstract class PdfPanelFieldEditor
 {
@@ -19,6 +19,7 @@ internal abstract class PdfPanelFieldEditor
     {
         Context = context;
         Widget = widget;
+        Space = new PdfPanelFieldSpace(context, widget);
     }
 
     /// <summary>
@@ -37,8 +38,12 @@ internal abstract class PdfPanelFieldEditor
     public virtual bool IsFieldChanged => false;
 
     /// <summary>
-    /// Area the editor draws in outside of the widget, in the space the widget is upright in, or <see langword="null"/>
-    /// when there is none.
+    /// Space the editor is drawn in and takes input in.
+    /// </summary>
+    public PdfPanelFieldSpace Space { get; }
+
+    /// <summary>
+    /// Area of the editor outside of the widget, or <see langword="null"/> when there is none.
     /// </summary>
     public virtual PdfRectangle? OuterBounds => null;
 
@@ -46,6 +51,11 @@ internal abstract class PdfPanelFieldEditor
     /// Whether the user can type into the editor.
     /// </summary>
     public virtual bool IsTextEditor => false;
+
+    /// <summary>
+    /// Cursor of the pointer during a drag that started over the editor.
+    /// </summary>
+    public virtual PdfPanelCursor DragCursor => PdfPanelCursor.Arrow;
 
     /// <summary>
     /// The text selected in the editor that may be copied, or an empty one.
@@ -111,16 +121,9 @@ internal abstract class PdfPanelFieldEditor
     }
 
     /// <summary>
-    /// Draws the editor in the space the widget is upright in.
+    /// Draws the editor.
     /// </summary>
-    /// <param name="processor">The command processor to emit commands to.</param>
-    /// <param name="unit">One point at a zoom of 100%.</param>
-    public abstract void Draw(IPdfCommandProcessor processor, float unit);
-
-    /// <summary>
-    /// Returns whether <paramref name="position"/> is over the editor.
-    /// </summary>
-    public virtual bool Contains(in PdfPanelPointerPosition position) => IsOverWidget(position);
+    public abstract void Draw(IPdfCommandProcessor processor);
 
     /// <summary>
     /// Handles a key press, and returns whether the editor uses the key.
@@ -175,35 +178,41 @@ internal abstract class PdfPanelFieldEditor
     }
 
     /// <summary>
-    /// Handles a click on the widget.
+    /// Handles a click on the widget at <paramref name="point"/>.
     /// </summary>
-    public abstract void Click(in PdfPanelPointerPosition position, PdfPanelKeyModifiers modifiers);
+    public abstract void Click(in PdfPoint point, PdfPanelKeyModifiers modifiers);
 
     /// <summary>
-    /// Handles the start of a drag over the editor.
+    /// Handles the start of a drag at <paramref name="point"/>, over the editor.
     /// </summary>
-    public virtual void StartDrag(PdfPanelDragEventArgs args, PdfPanelKeyModifiers modifiers)
+    public virtual void StartDrag(in PdfPoint point, PdfPanelKeyModifiers modifiers)
     {
     }
 
     /// <summary>
-    /// Handles the pointer moving during a drag that started over the editor.
+    /// Handles the pointer moving to <paramref name="point"/> during a drag that started over the editor.
     /// </summary>
-    public virtual void Drag(PdfPanelDragEventArgs args)
+    public virtual void Drag(in PdfPoint point)
     {
     }
 
     /// <summary>
-    /// Returns whether the mouse wheel or a finger at <paramref name="position"/> scrolls the editor.
+    /// Returns whether <paramref name="point"/> is over the scroll bar of the editor, which does not have the cursor of the
+    /// field.
     /// </summary>
-    public virtual bool CanScrollAt(in PdfPanelPointerPosition position) => false;
+    public virtual bool IsOverScrollBar(in PdfPoint point) => false;
 
     /// <summary>
-    /// Scrolls by <paramref name="distance"/> in panel pixels, positive towards the end.
+    /// Returns whether the mouse wheel or a finger at <paramref name="point"/>, over the editor, scrolls it.
+    /// </summary>
+    public virtual bool CanScrollAt(in PdfPoint point) => false;
+
+    /// <summary>
+    /// Scrolls by <paramref name="distance"/>, positive towards the end.
     /// </summary>
     /// <param name="distance">The distance.</param>
-    /// <param name="pointerPosition">The position of the mouse, or <see langword="null"/> when a finger scrolls.</param>
-    public virtual void Scroll(float distance, PdfPanelPointerPosition? pointerPosition)
+    /// <param name="pointerPoint">The point the mouse is at, or <see langword="null"/> when a finger scrolls.</param>
+    public virtual void Scroll(float distance, PdfPoint? pointerPoint)
     {
     }
 
@@ -213,34 +222,7 @@ internal abstract class PdfPanelFieldEditor
     protected abstract void Write();
 
     /// <summary>
-    /// Returns the transformation from the space the widget is upright in to page space.
-    /// </summary>
-    protected PdfMatrix GetUprightToPageMatrix() => Widget.GetUprightToPageMatrix(Context.Scale, Context.ReferenceScale);
-
-    /// <summary>
-    /// Returns <paramref name="distance"/> in panel pixels as a distance in the space the widget is upright in.
-    /// </summary>
-    protected float GetUprightDistance(float distance) => distance / (Context.Scale * GetUprightToPageMatrix().GetAxisLengths().Height);
-
-    /// <summary>
-    /// Returns <paramref name="position"/> in the space the widget is upright in, or <see langword="null"/> when it is not
-    /// on the page of the widget.
-    /// </summary>
-    protected PdfPoint? GetUprightPoint(in PdfPanelPointerPosition position)
-    {
-        PdfPanelPagePoint? pagePoint = position.PagePoint;
-
-        if (pagePoint == null || pagePoint.Value.PageNumber != Widget.PageAnnotation.Page.PageNumber)
-        {
-            return null;
-        }
-
-        return GetUprightToPageMatrix().Invert().MapPoint(pagePoint.Value.Position);
-    }
-
-    /// <summary>
-    /// Returns the point the pointer is pressed at, in the space the widget is upright in, or <see langword="null"/> when it
-    /// is not pressed or drags.
+    /// Returns the point the pointer is pressed at, or <see langword="null"/> when it is not pressed or drags.
     /// </summary>
     protected PdfPoint? GetPressedPoint()
     {
@@ -251,21 +233,6 @@ internal abstract class PdfPanelFieldEditor
             return null;
         }
 
-        return GetUprightPoint(Context.ResolvePointerPosition(input.PointerPosition.Value));
-    }
-
-    private bool IsOverWidget(in PdfPanelPointerPosition position)
-    {
-        PdfPanelPagePoint? pagePoint = position.PagePoint;
-
-        if (pagePoint == null || pagePoint.Value.PageNumber != Widget.PageAnnotation.Page.PageNumber)
-        {
-            return false;
-        }
-
-        PdfPanelPage page = Context.Document.Pages[pagePoint.Value.PageNumber - 1];
-        PdfPoint pdfPoint = page.PdfToPageMatrix.Invert().MapPoint(pagePoint.Value.Position);
-
-        return Widget.IsOverContent(pdfPoint, Context.Scale, Context.ReferenceScale);
+        return Space.GetPoint(Context.ResolvePointerPosition(input.PointerPosition.Value));
     }
 }
