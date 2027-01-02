@@ -1,4 +1,4 @@
-namespace PdfPixel.Text;
+namespace PdfPixel.Text.Layout;
 
 /// <summary>
 /// How the lines of a <see cref="PdfTextLayout"/> are broken, spaced and aligned.

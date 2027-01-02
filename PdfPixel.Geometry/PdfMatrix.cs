@@ -190,6 +190,12 @@ public readonly struct PdfMatrix : IEquatable<PdfMatrix>
     public PdfMatrix PostConcat(in PdfMatrix matrix) => Concat(matrix, this);
 
     /// <summary>
+    /// Returns this matrix with its translation replaced.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public PdfMatrix WithTranslation(float translateX, float translateY) => new(ScaleX, SkewX, translateX, SkewY, ScaleY, translateY);
+
+    /// <summary>
     /// Transforms <paramref name="point"/> by this matrix.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

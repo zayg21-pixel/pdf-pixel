@@ -103,7 +103,7 @@ PDF Pixel is a native C# PDF library for .NET, designed for specification-compli
 - ✅ FreeText
 - ✅ Redact
 - ✅ Widget (AcroForm)
-- ❌ Sound, Movie, Screen, 3D
+- ❌ Sound, Movie, Screen, 3D, RichMedia
 
 ### Interactive & Scripting
 - ✅ Text Extraction
@@ -198,7 +198,6 @@ PDF Pixel is a native C# PDF library for .NET, designed for specification-compli
 - Add portable collections (PDF Portfolios): `/Collection` (schema, sort, folders, initial document) and collection items (`/CI`)
 - Add document parts: `/DPartRoot` hierarchy (page ranges, `/DPM` metadata) and the GoToDp action
 - Add WinForms, Avalonia and MAUI support
-- Investigate rich text (`RC`) and default style strings (`DS`) for FreeText and fields: support or drop
 - Unit tests with full test coverage
 
 ---

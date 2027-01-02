@@ -11,7 +11,7 @@ using PdfPixel.Rendering;
 using PdfPixel.Rendering.Operators;
 using PdfPixel.Rendering.Text;
 using PdfPixel.Resources;
-using PdfPixel.Text;
+using PdfPixel.Text.Layout;
 using System;
 using System.Collections.Generic;
 
@@ -241,7 +241,7 @@ internal static class PdfAppearanceRenderer
 
         PdfTextLayout layout = CreateTextLayout(document, state, text, options);
 
-        return DrawTextLayout(processor, renderer, document, state, layout, new PdfPoint(textBox.Left, textBox.Bottom));
+        return DrawTextLayout(processor, renderer, state, layout, new PdfPoint(textBox.Left, textBox.Bottom));
     }
 
     /// <summary>
@@ -275,7 +275,14 @@ internal static class PdfAppearanceRenderer
         string text,
         PdfTextLayoutOptions options)
     {
-        PdfNamedFont font = GetNamedFont(document, state);
+        return new(text, CreateTextStyle(document, state), options);
+    }
+
+    /// <summary>
+    /// Returns the font and size of <paramref name="state"/>, 12 points when the size is 0 (auto size).
+    /// </summary>
+    public static PdfTextStyle CreateTextStyle(IPdfDocumentInternal document, PdfGraphicsState state)
+    {
         float fontSize = state.TextState.FontSize;
 
         if (fontSize == 0f)
@@ -283,26 +290,23 @@ internal static class PdfAppearanceRenderer
             fontSize = DefaultFontSize;
         }
 
-        return new PdfTextLayout(text, font.Shaper, fontSize, options);
+        return new PdfTextStyle(GetNamedFont(document, state), fontSize);
     }
 
     /// <summary>
-    /// Draws <paramref name="layout"/> from <paramref name="origin"/>, its top-left corner, down, in the font and paint
-    /// of <paramref name="state"/>.
+    /// Draws <paramref name="layout"/> from <paramref name="origin"/>, its top-left corner, down, in the paint of
+    /// <paramref name="state"/>, except in styles that have their own.
     /// </summary>
     /// <returns>The area the lines take: across the widest line, and from the top down by one line height per line.</returns>
     public static PdfRectangle DrawTextLayout(
         IPdfCommandProcessor processor,
         PdfRenderer renderer,
-        IPdfDocumentInternal document,
         PdfGraphicsState state,
         PdfTextLayout layout,
         in PdfPoint origin)
     {
         PdfTextState textState = state.TextState;
-        state.TextState = textState.WithFontSize(layout.FontSize);
-
-        PdfNamedFont font = GetNamedFont(document, state);
+        PdfPaint fillPaint = state.FillPaint;
         PdfMatrix textMatrix = state.TextMatrix;
         float textLeft = float.PositiveInfinity;
         float textRight = float.NegativeInfinity;
@@ -310,16 +314,22 @@ internal static class PdfAppearanceRenderer
         foreach (PdfTextLine line in layout.Lines)
         {
             float lineStart = origin.X + line.Left;
-            float baseline = origin.Y - line.Top - layout.FirstBaseline;
+            float baseline = origin.Y - line.Baseline;
 
-            state.TextMatrix = new PdfMatrix(textMatrix.ScaleX, textMatrix.SkewX, lineStart, textMatrix.SkewY, textMatrix.ScaleY, baseline);
-            renderer.DrawTextSequence(processor, layout.GetGlyphs(line), state, font);
+            foreach (PdfTextRun run in layout.GetRuns(line))
+            {
+                state.TextState = textState.WithFont(run.Style.Font, run.FontSize);
+                state.FillPaint = run.Style.Paint ?? fillPaint;
+                state.TextMatrix = textMatrix.WithTranslation(lineStart + run.Left, baseline + run.Rise);
+                renderer.DrawTextSequence(processor, layout.GetGlyphs(run), state, run.Style.Font);
+            }
 
             textLeft = MathF.Min(textLeft, lineStart);
             textRight = MathF.Max(textRight, lineStart + line.Width);
         }
 
         state.TextState = textState;
+        state.FillPaint = fillPaint;
         state.TextMatrix = textMatrix;
 
         return new PdfRectangle(textLeft, origin.Y - layout.Height, textRight, origin.Y);

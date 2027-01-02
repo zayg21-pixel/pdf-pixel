@@ -1,5 +1,5 @@
 using PdfPixel.Geometry;
-using PdfPixel.Text;
+using PdfPixel.Text.Layout;
 
 namespace PdfPixel.Annotations.Rendering;
 

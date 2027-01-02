@@ -4,7 +4,7 @@ using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.Rendering;
-using PdfPixel.Text;
+using PdfPixel.Text.Layout;
 using System;
 
 namespace PdfPixel.Forms.Rendering;

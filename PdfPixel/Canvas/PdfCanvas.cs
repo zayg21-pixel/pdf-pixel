@@ -7,7 +7,7 @@ using PdfPixel.Geometry;
 using PdfPixel.Imaging;
 using PdfPixel.Memory;
 using PdfPixel.Shading;
-using PdfPixel.Text;
+using PdfPixel.Text.Layout;
 using PdfPixel.Transparency;
 using System;
 using System.IO;
@@ -147,9 +147,9 @@ public sealed class PdfCanvas
             throw new ArgumentOutOfRangeException(nameof(fontSize), fontSize, "The font size must be positive.");
         }
 
-        PdfTextShaper shaper = _resources.FontProvider.GetNamedFont(font).Shaper;
+        PdfTextStyle style = new(_resources.FontProvider.GetNamedFont(font), fontSize);
 
-        return new PdfTextLayout(text, shaper, fontSize, options ?? new PdfTextLayoutOptions());
+        return new PdfTextLayout(text, style, options ?? new PdfTextLayoutOptions());
     }
 
     /// <summary>

@@ -1,6 +1,7 @@
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Text;
+using PdfPixel.Text.Layout;
 using System;
 using System.Collections.Generic;
 

@@ -19,7 +19,7 @@ using PdfPixel.Objects;
 using PdfPixel.Pattern;
 using PdfPixel.Shading;
 using PdfPixel.Snap;
-using PdfPixel.Text;
+using PdfPixel.Text.Layout;
 using PdfPixel.Transparency;
 
 namespace PdfPixel.Examples;

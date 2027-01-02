@@ -1,7 +1,7 @@
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Resources;
-using PdfPixel.Text;
+using PdfPixel.Text.Layout;
 using System;
 using System.Collections.Generic;
 

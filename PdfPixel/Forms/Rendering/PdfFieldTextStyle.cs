@@ -3,7 +3,7 @@ using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
 using PdfPixel.Rendering;
-using PdfPixel.Text;
+using PdfPixel.Text.Layout;
 using System;
 
 namespace PdfPixel.Forms.Rendering;
@@ -89,5 +89,15 @@ public sealed class PdfFieldTextStyle
     /// Draws <paramref name="layout"/> from <paramref name="origin"/>, its top-left corner, down.
     /// </summary>
     internal void DrawLayout(IPdfCommandProcessor processor, PdfTextLayout layout, in PdfPoint origin)
-        => PdfAppearanceRenderer.DrawTextLayout(processor, _renderer, _document, State, layout, origin);
+        => PdfAppearanceRenderer.DrawTextLayout(processor, _renderer, State, layout, origin);
+
+    /// <summary>
+    /// Returns the distance between baselines: the leading, or the line height of the font when there is none.
+    /// </summary>
+    internal float GetLineHeight()
+    {
+        PdfTextStyle textStyle = PdfAppearanceRenderer.CreateTextStyle(_document, State);
+
+        return CreateLayoutOptions(Alignment).LineHeight ?? textStyle.Metrics.LineHeight * textStyle.FontSize;
+    }
 }

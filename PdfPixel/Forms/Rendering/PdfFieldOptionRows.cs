@@ -3,7 +3,7 @@ using PdfPixel.Color;
 using PdfPixel.Color.Paint;
 using PdfPixel.Commands;
 using PdfPixel.Geometry;
-using PdfPixel.Text;
+using PdfPixel.Text.Layout;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -39,7 +39,7 @@ public sealed class PdfFieldOptionRows
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _area = area;
         _textBox = PdfFieldTextRenderer.GetTextBox(area);
-        RowHeight = GetRowHeight(style);
+        RowHeight = style.GetLineHeight();
     }
 
     /// <summary>
@@ -69,7 +69,7 @@ public sealed class PdfFieldOptionRows
             throw new ArgumentNullException(nameof(style));
         }
 
-        return (GetRowHeight(style) * rowCount) + (PdfFieldTextRenderer.MaximumPadding * 2f);
+        return (style.GetLineHeight() * rowCount) + (PdfFieldTextRenderer.MaximumPadding * 2f);
     }
 
     /// <summary>
@@ -149,7 +149,4 @@ public sealed class PdfFieldOptionRows
 
         processor.Process(RestoreStateCommand.Instance);
     }
-
-    private static float GetRowHeight(PdfFieldTextStyle style)
-        => style.CreateLayout(string.Empty, style.CreateLayoutOptions(style.Alignment)).LineHeight;
 }

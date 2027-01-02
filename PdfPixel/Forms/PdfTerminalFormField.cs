@@ -5,7 +5,7 @@ using PdfPixel.Forms.Rendering;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Rendering;
-using PdfPixel.Text;
+using PdfPixel.Text.Layout;
 using System.Collections.Generic;
 
 namespace PdfPixel.Forms;

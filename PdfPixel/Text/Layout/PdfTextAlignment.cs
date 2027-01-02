@@ -1,4 +1,4 @@
-namespace PdfPixel.Text;
+namespace PdfPixel.Text.Layout;
 
 /// <summary>
 /// Justification of variable text within its box (Q entry).

@@ -8,7 +8,7 @@ using PdfPixel.Geometry;
 using PdfPixel.Objects;
 using PdfPixel.Parsing;
 using PdfPixel.Rendering;
-using PdfPixel.Text;
+using PdfPixel.Text.Layout;
 using System;
 
 namespace PdfPixel.Annotations;
@@ -99,18 +99,19 @@ public class PdfStampAnnotation : PdfMarkupAnnotation
         borderPathBuilder.AddRoundRect(borderRect, cornerRadius, cornerRadius);
         PdfPath borderPath = borderPathBuilder.ToPath();
 
-        PdfTextLayout? label = CreateLabel(labelText, page.Document.FontProvider.GetNamedFont(LabelFont).Shaper);
+        PdfTextLayout? label = CreateLabel(labelText, page.Document.FontProvider.GetNamedFont(LabelFont));
 
         DrawImpression(processor, borderPath, label, shadowTiltMatrix, tiltedBorderWidth, shadowPaint);
         DrawImpression(processor, borderPath, label, tiltMatrix, tiltedBorderWidth, paint);
     }
 
-    private PdfTextLayout? CreateLabel(string labelText, PdfTextShaper shaper)
+    private PdfTextLayout? CreateLabel(string labelText, PdfNamedFont font)
     {
-        PdfTextLayout unitLabel = new(labelText, shaper, fontSize: 1f, LabelOptions);
-        float capHeight = shaper.Metrics.CapHeight;
+        PdfTextStyle unitStyle = new(font, fontSize: 1f);
+        PdfTextLayout unitLabel = new(labelText, unitStyle, LabelOptions);
+        float capHeight = unitStyle.Metrics.CapHeight;
 
-        if (unitLabel.Width <= 0f || capHeight <= 0f)
+        if (!Rectangle.HasArea || unitLabel.Width <= 0f || capHeight <= 0f)
         {
             return null;
         }
@@ -119,7 +120,7 @@ public class PdfStampAnnotation : PdfMarkupAnnotation
             Rectangle.Width * LabelWidthFraction / unitLabel.Width,
             Rectangle.Height * LabelHeightFraction / capHeight);
 
-        return new PdfTextLayout(labelText, shaper, fontSize, LabelOptions);
+        return new PdfTextLayout(labelText, new PdfTextStyle(font, fontSize), LabelOptions);
     }
 
     /// <summary>
@@ -138,8 +139,10 @@ public class PdfStampAnnotation : PdfMarkupAnnotation
 
         if (label != null)
         {
-            float baseline = Rectangle.MidY - (label.Metrics.CapHeight * label.FontSize / 2f);
-            PdfPoint labelOrigin = new(Rectangle.MidX - (label.Width / 2f), baseline + label.FirstBaseline);
+            PdfTextLine labelLine = label.Lines[0];
+            PdfTextStyle labelStyle = label.GetRuns(labelLine)[0].Style;
+            float baseline = Rectangle.MidY - (labelStyle.Metrics.CapHeight * label.FontSize / 2f);
+            PdfPoint labelOrigin = new(Rectangle.MidX - (label.Width / 2f), baseline + labelLine.Baseline);
 
             PdfAnnotationTextRenderer.DrawText(processor, label, matrix, labelOrigin, paint);
         }

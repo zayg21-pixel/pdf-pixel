@@ -40,16 +40,5 @@ internal readonly struct SnapGlyphPlacement
     /// Gets the matrix from glyph space to device space, the glyph's origin at its rounded device position.
     /// </summary>
     public PdfMatrix DevicePlacement
-    {
-        get
-        {
-            return new PdfMatrix(
-                SubpixelPlacement.ScaleX,
-                SubpixelPlacement.SkewX,
-                SubpixelPlacement.TranslateX + OriginX,
-                SubpixelPlacement.SkewY,
-                SubpixelPlacement.ScaleY,
-                SubpixelPlacement.TranslateY + OriginY);
-        }
-    }
+        => SubpixelPlacement.WithTranslation(SubpixelPlacement.TranslateX + OriginX, SubpixelPlacement.TranslateY + OriginY);
 }

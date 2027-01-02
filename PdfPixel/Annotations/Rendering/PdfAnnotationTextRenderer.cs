@@ -4,7 +4,7 @@ using PdfPixel.Commands;
 using PdfPixel.Fonts;
 using PdfPixel.Fonts.Substitution;
 using PdfPixel.Geometry;
-using PdfPixel.Text;
+using PdfPixel.Text.Layout;
 
 namespace PdfPixel.Annotations.Rendering;
 
@@ -79,8 +79,8 @@ internal static class PdfAnnotationTextRenderer
             return null;
         }
 
-        PdfTextShaper shaper = document.FontProvider.GetNamedFont(LineCaptionFont).Shaper;
-        PdfTextLayout caption = new(text, shaper, LineCaptionFontSize, LineCaptionOptions);
+        PdfTextStyle style = new(document.FontProvider.GetNamedFont(LineCaptionFont), LineCaptionFontSize);
+        PdfTextLayout caption = new(text, style, LineCaptionOptions);
         bool isInline = position == PdfLineCaptionPosition.Inline
             && caption.Width + LineCaptionFontSize <= PdfPoint.Distance(lineStart, lineEnd);
         bool isTopBelowLine = leaderLength < 0f;

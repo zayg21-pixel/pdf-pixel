@@ -25,12 +25,8 @@ public static partial class PdfSnapGrid
         int subpixelX = stepX - (originX * GlyphSubpixelSteps);
         int subpixelY = stepY - (originY * GlyphSubpixelSteps);
 
-        PdfMatrix subpixelPlacement = new(
-            glyphToDevice.ScaleX,
-            glyphToDevice.SkewX,
+        PdfMatrix subpixelPlacement = glyphToDevice.WithTranslation(
             subpixelX / (float)GlyphSubpixelSteps,
-            glyphToDevice.SkewY,
-            glyphToDevice.ScaleY,
             subpixelY / (float)GlyphSubpixelSteps);
 
         return new SnapGlyphPlacement(originX, originY, subpixelPlacement);

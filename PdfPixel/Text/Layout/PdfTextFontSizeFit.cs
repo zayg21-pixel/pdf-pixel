@@ -1,4 +1,4 @@
-namespace PdfPixel.Text;
+namespace PdfPixel.Text.Layout;
 
 /// <summary>
 /// How the font size of a <see cref="PdfTextLayout"/> is fitted to its maximum width and height.

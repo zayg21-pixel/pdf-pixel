@@ -18,6 +18,13 @@ comments.
 ## PdfPixel
 
 - [MEDIUM] User text: ligatures, kerning, right-to-left text, vertical alignment and vertical writing ([PdfTextShaper.cs](PdfPixel/Text/PdfTextShaper.cs))
+- Rich text (`/RC`, `/RV`) with its default style (`/DS`)
+  - `PdfRichText` in the model: the original XHTML, and the same content flat, as a string with a shared, immutable style
+    for each character
+  - Draw it in FreeText annotations and text fields without an appearance stream: lines of mixed fonts and sizes in
+    [PdfTextLayout.cs](PdfPixel/Text/Layout/PdfTextLayout.cs)
+  - Give it to the annotation popups of the panel, for hosts that can show it
+  - Editing a field drops the styles
 
 ## PdfPixel.Snap
 
